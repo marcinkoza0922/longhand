@@ -16,9 +16,9 @@ pub(super) fn column(view: &super::ImportView, cx: &App) -> Div {
     let destination = if view.new_project {
         "These chapters will start a new project.".to_owned()
     } else if let Some(title) = &view.destination {
-        format!("Added to “{title}” after its last {}.", levels.lowest().lower())
+        format!("Added to “{title}” after its last {}.", levels.chapter_level().lower())
     } else {
-        format!("Added after the project's last {}.", levels.lowest().lower())
+        format!("Added after the project's last {}.", levels.chapter_level().lower())
     };
     let theme = cx.theme();
     let (fg, muted, border) = (theme.foreground, theme.muted_foreground, theme.border);
@@ -106,5 +106,5 @@ pub(super) fn column(view: &super::ImportView, cx: &App) -> Div {
                     .child(div().text_xs().text_color(muted).child("The original file stays unchanged.")),
             )
         })
-        .child(v_flex().child(heading(&plural(&levels.lowest().name), cx)).children(chapters).children(empty))
+        .child(v_flex().child(heading(&plural(&levels.chapter_level().name), cx)).children(chapters).children(empty))
 }

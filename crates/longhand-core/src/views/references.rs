@@ -159,7 +159,7 @@ impl Project {
             .filter_map(|s| {
                 let v: View = s.definition.ok()?;
                 let applicable = v.queries(None).values().any(|q| {
-                    (q.source == Source::Scenes && field.target == "scene")
+                    (q.source == Source::Scenes && field.on_text_files(self.levels()))
                         || (q.source == Source::Codex
                             && q.entry_type
                                 .as_ref()

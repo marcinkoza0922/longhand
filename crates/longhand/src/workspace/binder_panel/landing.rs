@@ -70,25 +70,67 @@ impl Workspace {
     }
 
     fn scene_landing(&self, scene: &Slug, at: BinderRef, over: &Over, cx: &App) -> Option<Marked> {
-        let structure = &self.project.structure;
-        let from = structure.section_of(scene).map(|s| (s.id.clone(), s.scenes.iter().position(|id| id == scene)));
-        let (section, at, mark) = if let BinderRef::Section(id) = at {
-            let section = structure.section(&id).filter(|s| self.project.levels().is_lowest(&s.level))?;
-            let others = section.scenes.iter().filter(|id| *id != scene).count();
-            (id, others, Mark::Into)
-        } else if let BinderRef::Scene(id) = at {
-            let section = structure.section_of(&id)?;
+        let (structure, levels) = (&self.project.structure, self.project.levels());
+        let moving_leaf = structure.section_of(scene).filter(|s| levels.is_leaf(&s.level));
+        if let BinderRef::Section(id) = at {
+            let section = structure.section(&id)?;
+            if !levels.has_leaf_child(&section.level) && !levels.is_leaf(&section.level) {
+                return None;
+            }
+            let children = structure.direct_children(Some(&id));
+            let others = children
+                .iter()
+                .filter(|ix| moving_leaf.is_none_or(|m| structure.sections.get(**ix).map(|s| &s.id) != Some(&m.id)))
+                .count();
+            let already_last = moving_leaf.is_some_and(|m| {
+                m.parent.as_ref() == Some(&id)
+                    && children.last().and_then(|ix| structure.sections.get(*ix)).map(|s| &s.id) == Some(&m.id)
+            });
+            return (!already_last).then(|| (Landing::Scene { section: id, at: others }, over.row.clone(), Mark::Into));
+        }
+        if let BinderRef::Scene(id) = at {
+            if &id == scene {
+                return None;
+            }
+            let target_sec = structure.section_of(&id)?;
             let before = over.down < 0.5;
-            // Counted without the scene itself, which leaves its place first.
-            let ix = section.scenes.iter().filter(|other| *other != scene).position(|other| *other == id)?;
             let depth = self.depth_of(&over.row, cx);
             let mark = if before { Mark::Above { depth } } else { Mark::Below { depth } };
-            (section.id.clone(), if before { ix } else { ix + 1 }, mark)
-        } else {
-            return None;
-        };
-        let stays = from == Some((section.clone(), Some(at)));
-        (!stays).then(|| (Landing::Scene { section, at }, over.row.clone(), mark))
+            if levels.is_leaf(&target_sec.level) {
+                if let Some(parent_id) = &target_sec.parent {
+                    let children = structure.direct_children(Some(parent_id));
+                    let ix = children
+                        .iter()
+                        .filter_map(|i| structure.sections.get(*i))
+                        .filter(|s| moving_leaf.is_none_or(|m| m.id != s.id))
+                        .position(|s| s.id == target_sec.id)?;
+                    let pos = if before { ix } else { ix + 1 };
+                    let stays = moving_leaf.is_some_and(|m| {
+                        m.parent.as_ref() == Some(parent_id)
+                            && children
+                                .iter()
+                                .position(|i| structure.sections.get(*i).map(|s| &s.id) == Some(&m.id))
+                                == Some(pos)
+                    });
+                    return (!stays).then(|| (Landing::Scene { section: parent_id.clone(), at: pos }, over.row.clone(), mark));
+                }
+                // Top-level leaf item (e.g. single-level Chapter schema).
+                let moving_id = moving_leaf.map(|m| m.id.clone())?;
+                if !structure.can_be_beside(&moving_id, &target_sec.id, levels) {
+                    return None;
+                }
+                let mut moved = structure.clone();
+                let ok = moved.move_section_beside(&moving_id, &target_sec.id, !before, levels).is_ok()
+                    && moved != *structure;
+                return ok.then(|| (Landing::Beside { section: target_sec.id.clone(), after: !before }, over.row.clone(), mark));
+            }
+            let ix = target_sec.scenes.iter().filter(|other| *other != scene).position(|other| *other == id)?;
+            let pos = if before { ix } else { ix + 1 };
+            let from = structure.section_of(scene).map(|s| (s.id.clone(), s.scenes.iter().position(|x| x == scene)));
+            let stays = from == Some((target_sec.id.clone(), Some(pos)));
+            return (!stays).then(|| (Landing::Scene { section: target_sec.id.clone(), at: pos }, over.row.clone(), mark));
+        }
+        None
     }
 
     /// On a section's own row, its upper half is before it and its lower half
@@ -216,6 +258,11 @@ impl Workspace {
         let proposed = match (item, landing) {
             (BinderRef::Scene(scene), Landing::Scene { section, at }) => {
                 self.project.plan_scene_placement(scene, Some((&section, at)))
+            }
+            (BinderRef::Scene(scene), Landing::Beside { section, after }) => {
+                let Some(moving) = self.project.structure.section_of(scene).map(|s| s.id.clone()) else { return };
+                let mut order = self.project.structure.clone();
+                order.move_section_beside(&moving, &section, after, self.project.levels()).map(|()| order)
             }
             (BinderRef::Section(moving), Landing::Beside { section, after }) => {
                 let mut order = self.project.structure.clone();

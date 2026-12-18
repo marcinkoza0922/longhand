@@ -19,13 +19,13 @@ fn cancel_keeps_format_then_save_defines_a_scene_field(cx: &mut TestAppContext) 
     cx.simulate_resize(size(px(1400.), px(920.)));
     ws.update_in(cx, |ws, w, cx| ws.open_novel_settings(Some("Schemas"), None, w, cx));
     cx.run_until_parked();
-    click(cx, "schema-scene");
-    click(cx, "add-field-scene");
+    click(cx, "schema-level:scene");
+    click(cx, "add-field-level:scene");
     cx.simulate_input("Discard me");
     cx.run_until_parked();
     click(cx, "cancel-field");
     assert_eq!(Project::open(&root).unwrap().manifest.format, 4);
-    click(cx, "add-field-scene");
+    click(cx, "add-field-level:scene");
     cx.simulate_input("Turning point");
     cx.run_until_parked();
     click(cx, "save-field");
@@ -194,7 +194,7 @@ fn binder_menus_open_the_clicked_schema_without_navigating(cx: &mut TestAppConte
     for (row, action, result) in [
         ("binder-row-group:manuscript", "menu-item-Edit structure…", "project-add-level"),
         ("binder-row-section:chapter-1", "menu-item-Edit chapter schema…", "add-field-level:chapter"),
-        ("binder-row-scene:untitled-scene", "menu-item-Edit scene schema…", "add-field-scene"),
+        ("binder-row-scene:untitled-scene", "menu-item-Edit scene schema…", "add-field-level:scene"),
         ("binder-row-type:location", "menu-item-Edit location schema…", "add-field-codex:location"),
         ("binder-row-group:codex", "menu-item-Manage schemas…", "schema-new"),
     ] {
@@ -232,7 +232,7 @@ fn project_schema_tree_behaves_like_directories_with_manuscript_and_delete_guard
     assert!(cx.debug_bounds("schema-level-in-book").is_none());
     assert!(cx.debug_bounds("schema-level-manuscripts").is_some());
     click(cx, "level-delete");
-    assert_eq!(Project::open(&root).unwrap().levels().count(), 2, "disabled while Part has child Chapter");
+    assert_eq!(Project::open(&root).unwrap().levels().count(), 3, "disabled while Part has child Chapter");
 
     // Pressing '+' on Project adds a top-level directory; pressing '+' on that adds a sublevel (not a field).
     click(cx, "tree-add-top-level");
@@ -356,18 +356,18 @@ fn drag_and_drop_moves_levels_codex_types_and_reorders_fields(cx: &mut TestAppCo
     );
 
     // Reorder two fields on Scene by dragging the second above the first.
-    click(cx, "schema-scene");
+    click(cx, "schema-level:scene");
     for name in ["Alpha", "Beta"] {
-        click(cx, "add-field-scene");
+        click(cx, "add-field-level:scene");
         cx.simulate_input(name);
         cx.run_until_parked();
         click(cx, "save-field");
     }
     let alpha_top = {
-        let b = cx.debug_bounds("field-row-scene-alpha").unwrap();
+        let b = cx.debug_bounds("field-row-level:scene-alpha").unwrap();
         gpui::point(b.center().x, b.top() + px(3.))
     };
-    drag(cx, "field-row-scene-beta", alpha_top);
+    drag(cx, "field-row-level:scene-beta", alpha_top);
     let keys: Vec<String> = Project::open(&root).unwrap().manifest.manuscript.fields.into_iter().map(|f| f.key).collect();
     assert_eq!(keys, ["beta", "alpha"]);
 }

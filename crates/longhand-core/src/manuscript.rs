@@ -220,13 +220,43 @@ impl Book {
         };
         // The level of each division, as its place in the schema.
         let mut depths: Vec<usize> = Vec::new();
+        let mut consumed: std::collections::HashSet<Slug> = std::collections::HashSet::new();
         for chapter in sections {
+            if consumed.contains(&chapter.id) {
+                continue;
+            }
+            let levels = project.levels();
+            let is_chapter = levels.is_chapter_level(&chapter.level);
+            let scene_ids: Vec<Slug> = if is_chapter {
+                if levels.is_leaf(&chapter.level) {
+                    chapter.scenes.clone()
+                } else {
+                    let mut ids = chapter.scenes.clone();
+                    if let Some(sub) = project.structure.subtree(&chapter.id) {
+                        for inner in project.structure.sections.get(sub.start + 1..sub.end).unwrap_or_default() {
+                            if levels.is_chapter_level(&inner.level) {
+                                break;
+                            }
+                            let prints_heading = levels.get(&inner.level).is_some_and(|l| l.in_book || l.role.is_some());
+                            if levels.is_leaf(&inner.level) && !prints_heading {
+                                consumed.insert(inner.id.clone());
+                                ids.extend(inner.scenes.iter().cloned());
+                            }
+                        }
+                    }
+                    ids
+                }
+            } else if !chapter.scenes.is_empty() {
+                chapter.scenes.clone()
+            } else {
+                continue;
+            };
             if let Some(sample) = &mut sample && !sample.includes(&chapter.id) {
                 continue;
             }
             let template = project.template(crate::templates::Kind::Chapter, manuscript, chapter.template.as_ref());
             let mut scenes = Vec::new();
-            for id in &chapter.scenes {
+            for id in &scene_ids {
                 let Some(file) = project.scene(id) else {
                     if sample.is_some() {
                         return Err(crate::Error::Invalid(format!("Check the missing scene “{id}” before exporting.")));

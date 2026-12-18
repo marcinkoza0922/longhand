@@ -4,12 +4,15 @@
 
 use super::{MANIFEST_FILE, Problem, check_file_unchanged, write_toml};
 use crate::fields::FieldKind;
-use crate::levels::{Level, Levels};
-use crate::manifest::{DRAFT_FORMAT, SERIES_FORMAT, SINGLE_FORMAT};
+use crate::levels::Levels;
+use crate::manifest::DRAFT_FORMAT;
 use crate::structure::moves::no_section;
 use crate::structure::schema::{LevelChange, Reshaped};
 use crate::structure::{STRUCTURE_FILE, Section, Structure};
 use crate::{Error, Project, Result, Slug};
+
+mod levels;
+use levels::with_levels;
 
 /// A scene's place among the novel's chapters.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -35,7 +38,7 @@ impl Project {
 
     pub fn chapter_place(&self, scene: &Slug) -> Option<ChapterPlace<'_>> {
         self.chapters().enumerate().find_map(|(ix, section)| {
-            let at = section.scenes.iter().position(|s| s == scene)?;
+            let at = self.structure.scenes_in(&section.id).position(|s| s == scene)?;
             Some(ChapterPlace { section, number: ix + 1, scene: at + 1 })
         })
     }
@@ -57,18 +60,28 @@ impl Project {
         self.structure.scenes_in(id).map(|s| self.scene_word_count(s)).sum()
     }
 
-    /// Add an empty section of the lowest level at the end of the
-    /// manuscript (in the last part, if there are any).
+    /// Add a section of the primary chapter level at the end of the
+    /// manuscript (in the last part, if there are any). If the chapter level
+    /// is itself a leaf text file, creates its backing text file too.
     pub fn create_chapter(&mut self, title: &str) -> Result<Slug> {
-        let level = self.levels().lowest().id.clone();
+        let level = self.levels().chapter_level().id.clone();
         self.create_section(&level, title, None)
     }
 
-    /// Add an empty section of `level` near the section `near`, or at the
-    /// end ([`Structure::add_section`]).
+    /// Add a section of `level` near the section `near`, or at the
+    /// end ([`Structure::add_section`]). Leaf levels always get a backing text
+    /// file; parent container levels start empty.
     pub fn create_section(&mut self, level: &Slug, title: &str, near: Option<&Slug>) -> Result<Slug> {
         let mut structure = self.structure.clone();
         let id = structure.add_section(level, title, near, self.levels())?;
+        if self.levels().is_leaf(level) {
+            let parent = structure.section(&id).and_then(|s| s.parent.clone());
+            let pov = parent.as_ref().and_then(|p| self.initial_pov(p, None));
+            let scene_id = self.create_unplaced_scene(title, "", |meta| meta.pov = pov)?;
+            if let Some(section) = structure.section_mut(&id) {
+                section.scenes.push(scene_id);
+            }
+        }
         self.set_structure(structure)?;
         Ok(id)
     }
@@ -91,8 +104,20 @@ impl Project {
             return Err(Error::Invalid("a section needs a title".into()));
         }
         let mut structure = self.structure.clone();
-        structure.section_mut(id).ok_or_else(|| no_section(id))?.title = title.to_owned();
-        self.set_structure(structure)
+        let leaf_scene = {
+            let section = structure.section_mut(id).ok_or_else(|| no_section(id))?;
+            section.title = title.to_owned();
+            (self.levels().is_leaf(&section.level) && section.scenes.len() == 1)
+                .then(|| section.scenes.first().cloned())
+                .flatten()
+        };
+        self.set_structure(structure)?;
+        if let Some(scene_id) = leaf_scene
+            && self.scene(&scene_id).is_some_and(|s| s.meta().title != title)
+        {
+            self.rename_scene(&scene_id, title)?;
+        }
+        Ok(())
     }
 
     /// Change a section's id, here and in the sections that are in it.
@@ -165,10 +190,28 @@ impl Project {
         self.set_structure(self.structure.clone())
     }
 
+    /// Read `structure.toml` from disk, applying the same legacy normalization
+    /// used on project load so change-detection comparisons match.
+    pub(super) fn read_structure_on_disk(&self) -> Result<Structure> {
+        let path = self.root.join(STRUCTURE_FILE);
+        let mut disk = super::read_toml::<Structure>(&path)?;
+        if disk.normalize_legacy(self.levels()) {
+            for section in &mut disk.sections {
+                if self.levels().is_leaf(&section.level)
+                    && let [scene_id] = section.scenes.as_slice()
+                    && let Some(scene) = self.scenes.get(scene_id)
+                {
+                    section.title = scene.meta().title.clone();
+                }
+            }
+        }
+        Ok(disk)
+    }
+
     /// Commit a previewed move only against the order the writer saw.
     pub fn apply_move(&mut self, before: &Structure, after: Structure) -> Result<()> {
         let path = self.root.join(STRUCTURE_FILE);
-        if &self.structure != before || super::read_toml::<Structure>(&path)? != *before {
+        if &self.structure != before || self.read_structure_on_disk()? != *before {
             return Err(Error::ChangedOnDisk(path));
         }
         self.set_structure(after)
@@ -257,12 +300,14 @@ impl Project {
     /// shown marked, and none are lost. The caller commits before and after
     /// a change that has effects on the sections.
     pub fn change_levels(&mut self, change: &LevelChange) -> Result<Reshaped> {
-        let planned = self.plan_levels(change)?;
+        let mut planned = self.plan_levels(change)?;
         let path = self.root.join(MANIFEST_FILE);
         let (text, disk) = self.read_current_manifest()?;
         if disk.manuscript != self.manifest.manuscript {
             return Err(Error::ChangedOnDisk(path));
         }
+        let old_levels = self.levels().clone();
+        let scene_meta_updates = self.prepare_leaf_conversions(&old_levels, &mut planned)?;
         let stale_books: Vec<Slug> = self
             .structure
             .sections
@@ -318,6 +363,9 @@ impl Project {
         // A longhand.toml that can't be written back must not cost the
         // sections their levels.
         self.write_structure_and_manifest(&planned.structure, &text, &edited)?;
+        for meta in scene_meta_updates {
+            self.set_scene_meta(meta)?;
+        }
         for (type_id, next) in codex_changes {
             self.save_entity_type(&type_id, next)?;
         }
@@ -330,7 +378,7 @@ impl Project {
         toml::from_str::<super::Manifest>(edited).map_err(|e| Error::parse(&path, e))?.check_format()?;
         let old = self.structure.clone();
         let path_on_disk = self.root.join(STRUCTURE_FILE);
-        if (path_on_disk.is_file() || !old.sections.is_empty()) && super::read_toml::<Structure>(&path_on_disk)? != old {
+        if (path_on_disk.is_file() || !old.sections.is_empty()) && self.read_structure_on_disk()? != old {
             return Err(Error::ChangedOnDisk(path_on_disk));
         }
         if next != &old {
@@ -345,96 +393,6 @@ impl Project {
         }
         Ok(())
     }
-}
-
-/// `longhand.toml` with these levels, everything else in it kept as it is.
-fn with_levels(
-    text: &str,
-    levels: &Levels,
-    replaced: Option<&(Slug, Slug)>,
-    stale_books: &[Slug],
-) -> std::result::Result<String, toml_edit::TomlError> {
-    use toml_edit::{ArrayOfTables, DocumentMut, Item, Table};
-    let mut doc: DocumentMut = text.parse()?;
-    let old = doc.get("manuscript").and_then(|m| m.get("level")).and_then(Item::as_array_of_tables).cloned();
-    let old = old.unwrap_or_default();
-    let table = |level: &Level| {
-        let lookup = match replaced {
-            Some((old_id, new_id)) if new_id == &level.id => old_id.as_str(),
-            _ => level.id.as_str(),
-        };
-        let same = |t: &&Table| t.get("id").and_then(Item::as_str) == Some(lookup);
-        let mut table = old.iter().find(same).cloned().unwrap_or_default();
-        let set = |table: &mut Table, key: &str, mut now: toml_edit::Value| {
-            // With the comment beside the old value.
-            if let Some(old) = table.get(key).and_then(Item::as_value) {
-                *now.decor_mut() = old.decor().clone();
-            }
-            table.insert(key, Item::Value(now));
-        };
-        set(&mut table, "id", level.id.as_str().into());
-        set(&mut table, "name", level.name.as_str().into());
-        if let Some(parent) = &level.parent {
-            set(&mut table, "parent", parent.as_str().into());
-        } else {
-            table.remove("parent");
-        }
-        table.remove("required");
-        if level.role.is_some() {
-            set(&mut table, "role", "manuscript".into());
-            table.remove("in_book");
-        } else {
-            table.remove("role");
-            if level.in_book {
-                if table.contains_key("in_book") {
-                    set(&mut table, "in_book", true.into());
-                }
-            } else {
-                set(&mut table, "in_book", false.into());
-            }
-        }
-        table
-    };
-    let tables: ArrayOfTables = levels.iter().map(table).collect();
-    let mut implicit = Table::new();
-    implicit.set_implicit(true);
-    let version = if let Some(current) = doc.get("format").and_then(Item::as_integer)
-        && current >= i64::from(DRAFT_FORMAT) {
-        current
-    } else if levels.has_manuscripts() {
-        i64::from(SERIES_FORMAT)
-    } else {
-        i64::from(SINGLE_FORMAT)
-    };
-    if let Some(old) = doc.get_mut("format").and_then(Item::as_value_mut)
-        && old.as_integer() != Some(version)
-    {
-        let mut value = toml_edit::Value::from(version);
-        *value.decor_mut() = old.decor().clone();
-        *old = value;
-    }
-    let manuscript = doc.entry("manuscript").or_insert(Item::Table(implicit));
-    if let Some(manuscript) = manuscript.as_table_like_mut() {
-        if !levels.has_manuscripts() && old.iter().any(|level| level.contains_key("role")) {
-            manuscript.remove("books");
-        } else if !stale_books.is_empty()
-            && let Some(books) = manuscript.get_mut("books").and_then(Item::as_table_like_mut)
-        {
-            for id in stale_books {
-                books.remove(id.as_str());
-            }
-            if books.is_empty() {
-                manuscript.remove("books");
-            }
-        }
-        if levels.needs_tree_flag() {
-            manuscript.insert("level_tree", Item::Value(true.into()));
-        } else {
-            manuscript.remove("level_tree");
-        }
-        manuscript.insert("level", Item::ArrayOfTables(tables));
-    }
-    Ok(doc.to_string())
 }
 
 #[cfg(test)]

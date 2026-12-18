@@ -27,7 +27,7 @@ pub fn project_info(server: &mut Server) -> ToolResult {
     let levels = project.levels();
     let sections: Vec<String> = (levels.iter())
         .map(|level| (level, project.structure.sections.iter().filter(|s| s.level == level.id).count()))
-        .filter(|(level, n)| *n > 0 || levels.is_lowest(&level.id))
+        .filter(|(level, n)| !levels.is_leaf(&level.id) && (*n > 0 || levels.is_chapter_level(&level.id)))
         .map(|(level, n)| level.count(n))
         .collect();
     let scenes = project.scenes().count();
@@ -40,7 +40,7 @@ pub fn project_info(server: &mut Server) -> ToolResult {
         project.manuscript_word_count()
     ).ok();
     if unplaced > 0 {
-        write!(out, " ({unplaced} scene{} not placed in any {})", plural(unplaced), levels.lowest().lower()).ok();
+        write!(out, " ({unplaced} scene{} not placed in any {})", plural(unplaced), levels.chapter_level().lower()).ok();
     }
     out.push('\n');
     if levels.has_manuscripts() {

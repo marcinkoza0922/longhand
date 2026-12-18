@@ -174,7 +174,7 @@ pub fn apply_into(project: &mut Project, plan: &ImportPlan, source: &str, manusc
             summary.sections += 1;
         }
         let title = non_empty(&chapter.title, "Untitled chapter");
-        let chapter_id = project.append_section(&levels.lowest().id, title, inside.as_ref())?;
+        let chapter_id = project.append_section(&levels.chapter_level().id, title, inside.as_ref())?;
         summary.chapters += 1;
         for (index, scene) in chapter.scenes.iter().enumerate() {
             let title = non_empty(&scene.title, crate::scene::UNTITLED);
@@ -221,8 +221,7 @@ pub fn apply_into(project: &mut Project, plan: &ImportPlan, source: &str, manusc
 /// only `plan`: unlike [`Project::create`], with no starting chapter.
 pub fn new_project(dir: &Path, title: &str, plan: &ImportPlan, source: &str) -> Result<(Project, ImportSummary)> {
     let mut project = Project::create(dir, title)?;
-    let sections: Vec<_> = project.structure.sections.iter().map(|c| c.id.clone()).collect();
-    for section in sections {
+    while let Some(section) = project.structure.sections.first().map(|c| c.id.clone()) {
         for scene in project.delete_section(&section)? {
             project.delete_scene(&scene)?;
         }

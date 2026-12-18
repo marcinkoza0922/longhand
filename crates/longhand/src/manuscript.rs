@@ -102,16 +102,21 @@ impl ManuscriptDoc {
         match self {
             Self::Corkboard(v) => v.update(cx, |view, cx| view.dismiss(window, cx)),
             Self::Outline(v) => v.update(cx, |view, cx| view.dismiss(window, cx)),
-            Self::Reading(v) => v.read(cx).focus_handle(cx).focus(window, cx),
+            Self::Reading(v) => {
+                if let Some(editor) = v.read(cx).active_editor() {
+                    editor.update(cx, |ed, cx| ed.focus(window, cx));
+                } else {
+                    v.read(cx).focus_handle(cx).focus(window, cx);
+                }
+            }
         }
     }
 
-    /// The selected scene, for the inspector and the binder. Nothing is
-    /// selected while reading.
+    /// The selected scene, for the inspector and the binder.
     pub fn selected(&self, cx: &App) -> Option<BinderRef> {
         match self {
             Self::Corkboard(_) | Self::Outline(_) => self.place(cx).map(BinderRef::Scene),
-            Self::Reading(_) => None,
+            Self::Reading(v) => v.read(cx).active_scene().cloned().map(BinderRef::Scene),
         }
     }
 

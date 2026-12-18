@@ -206,8 +206,7 @@ fn active_sequel_is_selected_and_unplaced_scenes_are_separate(cx: &mut TestAppCo
     let chapter = p.structure.sections[0].id.clone();
     let loose = p.create_scene(&chapter, "Loose").unwrap();
     p.save_scene_prose(&loose, OPEN).unwrap();
-    p.structure.sections[0].scenes.retain(|s| s != &loose);
-    p.save_structure().unwrap();
+    p.place_scene(&loose, None).unwrap();
     p.convert_to_series("Harbour").unwrap();
     let second = p.create_section(&slug("manuscript"), "Open Water", None).unwrap();
     let chapter = p.create_section(&slug("chapter"), "Chapter 1", Some(&second)).unwrap();

@@ -79,7 +79,7 @@ impl Page {
         let Some(ws) = self.workspace.upgrade() else { return };
         let levels = ws.read(cx).project.levels().clone();
         if !levels.can_add_child(parent.as_ref()) {
-            self.error = Some("A manuscript has four levels at most.".into());
+            self.error = Some("A manuscript has five levels at most.".into());
             cx.notify();
             return;
         }
@@ -174,20 +174,30 @@ impl Page {
         for level in levels.tree_order() {
             let depth = levels.ancestors(&level.id).len();
             let is_ms = level.role.is_some();
+            let is_leaf = levels.is_leaf(&level.id);
             let count = p.structure.sections.iter().filter(|s| s.level == level.id).count();
             let fields_count = p.manifest.manuscript.fields.iter().filter(|f| f.on_level(&level.id)).count();
-            let mut meta = vec![format!("id: {}", level.id)];
+            let mut meta = vec![
+                if is_leaf { "text file".to_owned() } else { "folder".to_owned() },
+                format!("id: {}", level.id),
+            ];
             if levels.has_manuscript_ancestor(&level.id) && !level.in_book {
                 meta.push("excluded from manuscript".into());
             }
-            meta.push(format!("{count} {}", if count == 1 { "section" } else { "sections" }));
+            meta.push(level.count(count));
             if fields_count > 0 {
                 meta.push(format!("{fields_count} {}", if fields_count == 1 { "field" } else { "fields" }));
             }
             let id_sel = level.id.clone();
             let id_del = level.id.clone();
             let block = level_delete_block_reason(p, &level.id);
-            let icon_path = if is_ms { LucideIcon::BookMarked.path() } else { LucideIcon::Folder.path() };
+            let icon_path = if is_ms {
+                LucideIcon::BookMarked.path()
+            } else if is_leaf {
+                LucideIcon::FileText.path()
+            } else {
+                LucideIcon::Folder.path()
+            };
             let icon_color = if is_ms { manuscript_color } else { project_color };
             let del_selector = format!("project-delete-{}", level.id);
             list = list.child(

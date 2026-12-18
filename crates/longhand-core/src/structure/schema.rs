@@ -154,8 +154,16 @@ impl Reshaped {
         if on && self.levels.has_manuscript_descendant(level) {
             return Err(Error::Invalid("a sublevel is already a manuscript".into()));
         }
-        let descendants: HashSet<Slug> =
-            if on { HashSet::new() } else { self.levels.descendants(level).into_iter().map(|l| l.id.clone()).collect() };
+        let descendants: HashSet<Slug> = if on {
+            HashSet::new()
+        } else {
+            self.levels
+                .descendants(level)
+                .into_iter()
+                .filter(|l| !self.levels.is_leaf(&l.id))
+                .map(|l| l.id.clone())
+                .collect()
+        };
         self.levels = self.levels.edit(|levels| {
             for item in levels.iter_mut() {
                 if &item.id == level {

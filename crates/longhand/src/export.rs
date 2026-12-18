@@ -296,7 +296,7 @@ mod tests {
     fn summaries_count_and_pluralize() {
         let summary = Summary { chapters: 12, scenes: 48, words: 84_210 };
         use longhand_core::levels::{Level, Levels};
-        let level = Levels::default().lowest().clone();
+        let level = Levels::default().chapter_level().clone();
         assert_eq!(summary.text(&level), "12 chapters, 48 scenes, 84,210 words");
         assert_eq!(Summary { chapters: 1, scenes: 1, words: 1 }.text(&level), "1 chapter, 1 scene, 1 word");
         let act = Level { name: "Act".into(), ..level };

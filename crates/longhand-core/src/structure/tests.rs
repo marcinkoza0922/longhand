@@ -117,7 +117,7 @@ title = "Later"
 "#;
     let structure: Structure = toml::from_str(text).unwrap();
     assert_eq!(show(&structure), "prologue(a) two[late(c) later]");
-    assert_eq!(mistakes(&structure, &Levels::default()), [""; 0]);
+    assert_eq!(mistakes(&structure, &levels("Part Chapter")), [""; 0]);
     let written = toml::to_string_pretty(&structure).unwrap();
     assert!(written.starts_with("[[section]]\nlevel = \"chapter\"\nid = \"prologue\"\ntitle = \"Prologue\"\n"), "{written}");
     assert!(written.contains("id = \"late\"\nin = \"two\"\n"), "{written}");
@@ -135,7 +135,7 @@ fn a_file_with_unknown_tables_is_refused() {
 
 #[test]
 fn mistakes_are_shown_where_the_file_has_them() {
-    let default = Levels::default();
+    let default = levels("Part Chapter");
     let s = read("a1[c1(a)] c2(b)");
     assert_eq!(mistakes(&s, &default), ["section a1 is of the level act, which longhand.toml doesn't have"]);
     assert_eq!(mistakes(&read("c1[c2(a)]"), &default), ["the chapter c2 is in c1, a chapter, which isn't a higher level"]);
@@ -158,7 +158,7 @@ fn sections_inside_each_other_are_kept() {
     s.sections[3].parent = Some(slug("c2"));
     s.arrange();
     assert_eq!(show(&s), "p1[p2[c1(a)]] c2(b)");
-    let found = mistakes(&s, &Levels::default());
+    let found = mistakes(&s, &levels("Part Chapter"));
     assert_eq!(found[0], "the part p1 is in p2, which is inside it");
     assert_eq!(found.len(), 3, "{found:?}");
     let again: Structure = toml::from_str(&toml::to_string(&s).unwrap()).unwrap();
@@ -177,7 +177,7 @@ fn ids_and_scenes_appear_once() {
 
 #[test]
 fn scenes_step_within_and_across_chapters() {
-    let levels = Levels::default();
+    let levels = levels("Part Chapter");
     let mut s = read("c1(a b) p1[c2(c)]");
     let mut step = |scene: &str, up| if s.step_scene(&slug(scene), up, &levels) { show(&s) } else { String::new() };
     assert_eq!(step("b", true), "c1(b a) p1[c2(c)]");
@@ -214,7 +214,7 @@ fn a_chapter_steps_through_parts_and_between_them() {
 
 #[test]
 fn a_part_takes_its_chapters_along() {
-    let steps = walk("p1[c1(a) c2] c3 p2[c4]", "p1", false, &Levels::default());
+    let steps = walk("p1[c1(a) c2] c3 p2[c4]", "p1", false, &levels("Part Chapter"));
     assert_eq!(steps, ["c3 p1[c1(a) c2] p2[c4]", "c3 p2[c4] p1[c1(a) c2]"]);
     // Into the next part, past the book between the two.
     let deep = levels("Book Part* Chapter");

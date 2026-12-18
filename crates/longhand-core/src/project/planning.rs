@@ -13,6 +13,14 @@ fn invalid(e: impl ToString) -> Error {
 }
 
 impl Project {
+    fn is_text_target(&self, target: &str) -> bool {
+        target == "scene"
+            || target
+                .strip_prefix("level:")
+                .and_then(|s| Slug::new(s).ok())
+                .is_some_and(|id| self.levels().is_leaf(&id))
+    }
+
     pub(crate) fn planning_field(&self, target: &str, key: &str) -> Option<&Field> {
         self.manifest.manuscript.fields.iter().find(|f| f.target == target && f.key == key)
     }
@@ -26,7 +34,7 @@ impl Project {
                 .map_err(invalid)
                 .map(Option::unwrap_or_default),
             Target::FieldValue { target, item, key } => {
-                let values = if target == "scene" {
+                let values = if self.is_text_target(target) {
                     self.scene(item).map(|s| &s.meta().custom)
                 } else {
                     self.structure.section(item).filter(|s| target == &format!("level:{}", s.level)).map(|s| &s.custom)
@@ -83,7 +91,7 @@ impl Project {
                     })?;
                 let value: Value = serde_json::from_str(&p.proposed).map_err(invalid)?;
                 field.validate(self, &value)?;
-                if target == "scene" {
+                if self.is_text_target(target) {
                     let scene = self.scenes.get_mut(item).ok_or_else(|| super::no_scene(item))?;
                     scene.correct_meta(|meta| {
                         meta.custom.insert(key.clone(), value);
@@ -124,7 +132,7 @@ impl Project {
                 self.check_review_target(scene)?;
             }
             if let Target::FieldValue { target, item, .. } = &p.target {
-                if target == "scene" {
+                if self.is_text_target(target) {
                     self.check_review_target(item)?;
                 } else {
                     self.check_field_structure()?;
@@ -177,7 +185,7 @@ impl Project {
                 let before = super::read_if_exists(&path)?;
                 let text = p.to_toml()?;
                 write_checked(&path, before.as_deref(), &text)?;
-                let save = if target == "scene" {
+                let save = if self.is_text_target(target) {
                     self.check_review_target(item).and_then(|()| self.set_scene_field(item, key, Some(value)))
                 } else {
                     self.set_section_field(item, key, Some(value))

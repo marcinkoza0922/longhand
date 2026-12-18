@@ -12,11 +12,13 @@ fn read(text: &str) -> std::result::Result<Levels, toml::de::Error> {
 }
 
 #[test]
-fn no_table_means_part_and_chapter() {
+fn no_table_means_part_chapter_and_scene() {
     let levels = read("").unwrap();
     assert_eq!(levels, Levels::default());
-    assert_eq!(levels.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["Part", "Chapter"]);
+    assert_eq!(levels.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["Part", "Chapter", "Scene"]);
     assert_eq!(levels.get(&slug("chapter")).unwrap().parent, Some(slug("part")));
+    assert_eq!(levels.get(&slug("scene")).unwrap().parent, Some(slug("chapter")));
+    assert!(!levels.get(&slug("scene")).unwrap().in_book);
     assert_eq!(read("level = []").unwrap(), Levels::default());
     assert_eq!(toml::to_string(&ManuscriptSettings::default()).unwrap(), "");
 }
@@ -98,8 +100,8 @@ fn bad_schemas_are_refused() {
     let twice = level("part", "Part") + &level("part", "Chapter");
     assert!(read(&twice).unwrap_err().to_string().contains("two levels have the id part"));
     assert!(read(&level("part", " ")).unwrap_err().to_string().contains("needs a name"));
-    let five: String = ["a", "b", "c", "d", "e"].iter().map(|id| level(id, id)).collect();
-    assert!(read(&five).unwrap_err().to_string().contains("at most 4 levels"));
+    let six: String = ["a", "b", "c", "d", "e", "f"].iter().map(|id| level(id, id)).collect();
+    assert!(read(&six).unwrap_err().to_string().contains("at most 5 levels"));
 
     let nested_ms = r#"
 [[level]]
@@ -122,6 +124,8 @@ fn plurals() {
         assert_eq!(plural(one), many);
     }
     let levels = Levels::default();
-    assert_eq!(levels.lowest().count(1), "1 chapter");
-    assert_eq!(levels.lowest().count(0), "0 chapters");
+    assert_eq!(levels.lowest().count(1), "1 scene");
+    assert_eq!(levels.lowest().count(0), "0 scenes");
+    assert_eq!(levels.chapter_level().count(1), "1 chapter");
+    assert_eq!(levels.chapter_level().count(0), "0 chapters");
 }

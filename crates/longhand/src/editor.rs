@@ -104,6 +104,13 @@ pub enum SceneEditorEvent {
     Finding(findings::FindingRequest),
     /// The writer asked to accept a word as spelled right in this project.
     AddToDictionary(String),
+    /// The editor received keyboard focus (used by inline parent views).
+    Focused,
+    /// An inline editor's wrapped content height changed.
+    HeightChanged,
+    /// In an inline editor, the writer pressed Up at the start or Down at the end.
+    BoundaryUp,
+    BoundaryDown,
 }
 
 impl SceneEditorEvent {
@@ -111,8 +118,15 @@ impl SceneEditorEvent {
     /// change, which can also come from outside it.
     pub fn is_request(&self) -> bool {
         match self {
-            Self::Changed | Self::SelectionChanged | Self::AnnotationsChanged => false,
-            Self::TitleChanged(_) | Self::OpenEntity { .. }
+            Self::Changed
+            | Self::SelectionChanged
+            | Self::AnnotationsChanged
+            | Self::Focused
+            | Self::HeightChanged
+            | Self::BoundaryUp
+            | Self::BoundaryDown => false,
+            Self::TitleChanged(_)
+            | Self::OpenEntity { .. }
             | Self::Create(_)
             | Self::AddAlias(..)
             | Self::Finding(_)
@@ -181,6 +195,11 @@ pub struct SceneEditor {
     /// When embedded inside a document that draws its own sheet backdrop and
     /// top formatting toolbar (e.g. an entity sheet), skip drawing them here.
     embedded: bool,
+    /// When stacked inline inside a parent combined view:
+    /// auto-sizes to its wrapped content height so the outer page scrolls.
+    inline: bool,
+    /// Last measured height in inline mode, to notify the parent when it grows.
+    inline_height: f32,
     /// Focus mode (`focus`): the toolbar is hidden and text away from the
     /// cursor dimmed, by its own decoration collection.
     focus_mode: bool,
@@ -238,10 +257,10 @@ impl SceneEditor {
         let subscriptions = vec![
             // Emitted before the `Change` that follows it.
             cx.subscribe(&state, |this, _, event: &InputEditsEvent, cx| this.text_edited(event, cx)),
-            cx.subscribe_in(&state, window, |this, _, event: &InputEvent, _, cx| {
-                if matches!(event, InputEvent::Change) {
-                    this.text_changed(cx);
-                }
+            cx.subscribe_in(&state, window, |this, _, event: &InputEvent, _, cx| match event {
+                InputEvent::Change => this.text_changed(cx),
+                InputEvent::Focus => cx.emit(SceneEditorEvent::Focused),
+                InputEvent::Blur | InputEvent::PressEnter { .. } => {}
             }),
             cx.observe(&state, |this, _, cx| this.state_notified(cx)),
             // After the change it replayed.
@@ -293,6 +312,8 @@ impl SceneEditor {
             formatting: false,
             diagnostics: diagnostics::DiagnosticLayer::default(),
             embedded: false,
+            inline: false,
+            inline_height: 0.,
             focus_mode: false,
             dim,
             lit: None,

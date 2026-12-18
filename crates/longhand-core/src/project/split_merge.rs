@@ -50,10 +50,28 @@ impl Project {
             meta.pov = pov;
             meta.template = template;
         };
-        let place = self.structure.section_of(id).map(|s| s.id.clone()).zip(self.structure.position(id));
-        let new = match place {
-            Some((section, (_, ix))) => self.create_scene_with(&section, ix + 1, title, second.text(), fill)?,
-            None => self.create_unplaced_scene(title, second.text(), fill)?,
+        let leaf_place = self
+            .structure
+            .section_of(id)
+            .filter(|s| self.levels().is_leaf(&s.level) && s.scenes.len() == 1)
+            .map(|s| {
+                let parent = s.parent.clone();
+                let children = self.structure.direct_children(parent.as_ref());
+                let pos = self
+                    .structure
+                    .section_index(&s.id)
+                    .and_then(|ix| children.iter().position(|c| *c == ix))
+                    .map_or(children.len(), |p| p + 1);
+                (s.level.clone(), parent, pos)
+            });
+        let new = if let Some((level, parent, pos)) = leaf_place {
+            self.create_leaf_item(&level, title, parent.as_ref(), Some(pos), second.text(), fill)?
+        } else {
+            let place = self.structure.section_of(id).map(|s| s.id.clone()).zip(self.structure.position(id));
+            match place {
+                Some((section, (_, ix))) => self.create_scene_with(&section, ix + 1, title, second.text(), fill)?,
+                None => self.create_unplaced_scene(title, second.text(), fill)?,
+            }
         };
         self.set_annotations(&new, second_notes)?;
         self.overwrite_scene_prose(id, first.text())?;
@@ -104,8 +122,13 @@ impl Project {
                 meta.custom.insert(key.clone(), value.clone());
             }
         }
+        let leaf_level = self.scene_level(first).map(|l| l.id.clone());
         super::fields::retarget(&self.manifest.manuscript.fields, None, &mut meta.custom,
             crate::fields::FieldKind::Scene, second, first);
+        if let Some(level) = &leaf_level {
+            super::fields::retarget(&self.manifest.manuscript.fields, Some(level), &mut meta.custom,
+                crate::fields::FieldKind::Scene, second, first);
+        }
         scene.set_meta(meta)?;
         scene.set_prose(joined.text());
         self.check_scene_files(first)?;

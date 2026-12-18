@@ -8,7 +8,7 @@ const PROSE: &str =
     "Mara came in on the tide. Nobody was waiting.\n\nThe sea turned with the tide. Mara watched the tide.\n\nShe left.\n";
 
 fn scene_with_prose(project: &mut Project) -> Slug {
-    let scene = project.structure.sections[0].scenes[0].clone();
+    let scene = project.structure.scenes().next().unwrap().clone();
     project.save_scene_prose(&scene, PROSE).unwrap();
     scene
 }

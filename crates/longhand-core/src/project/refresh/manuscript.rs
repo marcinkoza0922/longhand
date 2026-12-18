@@ -66,7 +66,17 @@ impl Project {
             .map_err(|e| Error::parse(&path, e))
             .and_then(|s| s.validate().map_err(|e| Error::parse(&path, e)).map(|()| s));
         match structure {
-            Ok(structure) => {
+            Ok(mut structure) => {
+                if structure.normalize_legacy(&self.manifest.manuscript.levels) {
+                    for sec in &mut structure.sections {
+                        if let [scene_id] = sec.scenes.as_slice()
+                            && self.manifest.manuscript.levels.is_leaf(&sec.level)
+                            && let Some(scene) = self.scenes.get(scene_id)
+                        {
+                            sec.title.clone_from(&scene.meta().title);
+                        }
+                    }
+                }
                 if structure != self.structure {
                     self.structure = structure;
                     changes.structure = true;

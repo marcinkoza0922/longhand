@@ -133,14 +133,30 @@ impl Manuscript {
         let fields = &project.manifest.manuscript.fields;
         this.fields = fields.iter().map(|f| custom::Question::new(project, f)).collect();
         let reader = Reader::new(project, pending);
+        let levels = project.levels();
         for (section, depth) in structure.sections.iter().zip(structure.depths()).skip(range.start).take(range.len()) {
+            if levels.is_leaf(&section.level) {
+                let parent = section.parent.as_ref().and_then(|pid| structure.section(pid));
+                for id in &section.scenes {
+                    this.push(reader.scene(id, parent));
+                }
+                continue;
+            }
+            let direct_scenes = structure
+                .direct_children(Some(&section.id))
+                .into_iter()
+                .filter_map(|ix| structure.sections.get(ix))
+                .filter(|s| levels.is_leaf(&s.level))
+                .map(|s| s.scenes.len())
+                .sum::<usize>()
+                + section.scenes.len();
             this.lines.push(Line::Heading(Heading {
                 section: Some(section.id.clone()),
                 title: section.title.clone(),
                 depth,
                 words: project.section_word_count(&section.id),
-                scenes: section.scenes.len(),
-                holds_scenes: project.levels().is_lowest(&section.level),
+                scenes: direct_scenes,
+                holds_scenes: levels.has_leaf_child(&section.level),
                 details: fields.iter().filter(|f| f.on_level(&section.level)).map(|f| {
                     let display = section.custom.get(&f.key).map_or_else(|| "—".into(), |v| f.display(project, v));
                     (f.key.clone(), f.name.clone(), display)

@@ -135,20 +135,25 @@ POV, Synopsis, Goal, Words, Time and Threads.
 
 ## Reading
 
-The scenes of a chapter, a part or the whole novel on one page, as in
-the scene editor, each under its title in small, quiet letters (parts and chapters
-have proper ones).
+The text files of a chapter, a part, any parent folder, or the whole novel on
+one continuous editable page, each under its quiet title (or proper heading for
+levels printed in the book).
 [Chapter and scene templates](../../improvements/chapter-and-scene-templates.md)
 control the heading and the marker before each subsequent written scene.
-Read keeps empty scene labels available for editing.
+Read keeps empty child text files available for editing.
 
-- A double-click edits a scene at that word, `Enter` at the paragraph at the
-  top of the page. Clicking a scene title edits from its beginning.
-- Arrows and `Space` scroll; `[` and `]` go from scene to scene. The header
-  has the words of what is on the page.
-- A chapter's page is a document of its own, so two can be [side by
+- Clicking into any child text file edits it directly in place (views up to 20
+  children mount inline editors for every child on open; larger views mount
+  them on click without leaving the page). Each child saves back to its own
+  file with its own undo history, annotations and inspector details. Pressing
+  `Up` on the first line or `Down` on the last line steps into the neighbouring
+  child.
+- Double-clicking a scene title opens it standalone; `Enter` opens the top
+  scene. Arrows and `Space` scroll; `[` and `]` go from scene to scene. The
+  header has the live word count of what is on the page.
+- A parent folder's page is a document of its own, so two can be [side by
   side](../side-by-side.md), and it is in Go to recent….
-- Comments, findings, spelling and revision marks appear only while editing.
+- An empty parent folder offers a button to create its first direct child item.
 
 **Editing a transition** ([milestone 26](../../improvements/coming-back-tomorrow.md)).
 The scene takes the middle of the page. Up to two lines each of the

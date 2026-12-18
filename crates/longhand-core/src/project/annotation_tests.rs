@@ -16,7 +16,7 @@ fn slug(s: &str) -> Slug {
 }
 
 fn first_scene(project: &Project) -> Slug {
-    project.structure.sections[0].scenes[0].clone()
+    project.structure.scenes().next().unwrap().clone()
 }
 
 /// Add an annotation of `kind` (a link if `target` is set) at `range` of

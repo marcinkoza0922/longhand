@@ -73,6 +73,9 @@ impl Workspace {
             self.set_open(open, cx);
             // A kept view missed what changed since.
             self.refresh_open_view(cx);
+            if let Some(ManuscriptDoc::Reading(view)) = self.manuscript().cloned() {
+                self.mount_reading_editors(&view, window, cx);
+            }
             if let (Some(scene), Some(doc)) = (from, self.manuscript()) {
                 doc.reveal(&scene, cx);
             }
@@ -151,6 +154,7 @@ impl Workspace {
                 let section = if let BinderRef::Section(id) = &target { Some(id.clone()) } else { None };
                 let v = cx.new(|cx| ReadingView::new(&self.project, section, cx));
                 let s = events(&v, window, cx);
+                self.mount_reading_editors(&v, window, cx);
                 (ManuscriptDoc::Reading(v), s)
             }
         };

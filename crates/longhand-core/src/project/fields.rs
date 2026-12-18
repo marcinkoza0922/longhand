@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 
-use super::{check_file_unchanged, no_scene, read_toml};
+use super::{check_file_unchanged, no_scene};
 use crate::fields::{Field, FieldKind, Values};
 use crate::manifest::{FORMAT_VERSION, MANIFEST_FILE, edit};
 use crate::structure::{STRUCTURE_FILE, Structure, schema::Reshaped};
@@ -58,9 +58,11 @@ impl Project {
                 values.insert(id.clone(), answer.clone());
             }
         };
-        if source.target == "scene" {
+        if source.on_text_files(self.levels()) {
             for (id, scene) in self.scenes() {
-                include(id, &scene.meta().custom);
+                if source.matches_leaf(self.scene_level(id).map(|l| &l.id)) {
+                    include(id, &scene.meta().custom);
+                }
             }
         } else {
             for s in self.structure.sections.iter().filter(|s| source.on_level(&s.level)) {
@@ -78,7 +80,7 @@ impl Project {
             return Err(Error::Invalid("The answers or fields changed. Review the copies again.".into()));
         }
         let key = &plan.destination.key;
-        if plan.source.target == "scene" {
+        if plan.source.on_text_files(self.levels()) {
             let mut changed = Vec::new();
             for (id, value) in &plan.values {
                 self.check_unchanged_on_disk(id)?;
@@ -150,7 +152,15 @@ impl Project {
 
     pub fn set_scene_field(&mut self, id: &Slug, key: &str, value: Option<Value>) -> Result<()> {
         let mut meta = self.scene(id).ok_or_else(|| no_scene(id))?.meta().clone();
-        self.set_answer("scene", key, &mut meta.custom, value)?;
+        let leaf = self.scene_level(id).map(|l| l.id.clone());
+        let target = self
+            .manifest
+            .manuscript
+            .fields
+            .iter()
+            .find(|f| f.key == key && f.matches_leaf(leaf.as_ref()))
+            .map_or_else(|| leaf.as_ref().map_or_else(|| "scene".to_owned(), |l| format!("level:{l}")), |f| f.target.clone());
+        self.set_answer(&target, key, &mut meta.custom, value)?;
         self.set_scene_meta(meta)?;
         self.check_fields();
         Ok(())
@@ -194,8 +204,11 @@ impl Project {
             let value = values.get(&field.key)?;
             Some(format!("{title} — {}", field.display(self, value)))
         };
-        if field.target == "scene" {
-            self.scenes().filter_map(|(_, scene)| label(&scene.meta().title, &scene.meta().custom)).collect()
+        if field.on_text_files(self.levels()) {
+            self.scenes()
+                .filter(|(id, _)| field.matches_leaf(self.scene_level(id).map(|l| &l.id)))
+                .filter_map(|(_, scene)| label(&scene.meta().title, &scene.meta().custom))
+                .collect()
         } else {
             self.structure.sections.iter().filter(|s| field.on_level(&s.level))
                 .filter_map(|s| label(&s.title, &s.custom)).collect()
@@ -238,9 +251,11 @@ impl Project {
                     warnings.push(Problem { path, message: format!("{WARNING}{} in {name} — {e}", field.name) });
                 }
             };
-            if field.target == "scene" {
+            if field.on_text_files(self.levels()) {
                 for (id, scene) in self.scenes() {
-                    if let Some(value) = scene.meta().custom.get(&field.key) {
+                    if field.matches_leaf(self.scene_level(id).map(|l| &l.id))
+                        && let Some(value) = scene.meta().custom.get(&field.key)
+                    {
                         inspect(&scene.meta().title, value, self.scene_path(id));
                     }
                 }
@@ -257,7 +272,7 @@ impl Project {
 
     pub(super) fn check_field_structure(&self) -> Result<()> {
         let path = self.root.join(STRUCTURE_FILE);
-        if read_toml::<Structure>(&path)? != self.structure {
+        if self.read_structure_on_disk()? != self.structure {
             return Err(Error::ChangedOnDisk(path));
         }
         Ok(())
@@ -275,7 +290,12 @@ impl Project {
         let mut changes = Vec::new();
         for (id, scene) in self.scenes() {
             let mut meta = scene.meta().clone();
-            if retarget(fields, None, &mut meta.custom, FieldKind::Section, old, new) {
+            let leaf = self.scene_level(id).map(|l| &l.id);
+            let mut hit = retarget(fields, None, &mut meta.custom, FieldKind::Section, old, new);
+            if let Some(leaf) = leaf {
+                hit |= retarget(fields, Some(leaf), &mut meta.custom, FieldKind::Section, old, new);
+            }
+            if hit {
                 self.check_unchanged_on_disk(id)?;
                 changes.push(meta);
             }

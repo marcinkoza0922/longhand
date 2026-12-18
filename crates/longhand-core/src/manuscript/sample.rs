@@ -98,7 +98,8 @@ impl Sample {
             .sections
             .iter()
             .filter(|section| {
-                (project.levels().is_lowest(&section.level) || !section.scenes.is_empty())
+                (project.levels().is_chapter_level(&section.level)
+                    || (!project.levels().is_leaf(&section.level) && !section.scenes.is_empty()))
                     && project.manuscript_of(&section.id).map(|s| &s.id) == manuscript
             })
             .collect::<Vec<_>>();

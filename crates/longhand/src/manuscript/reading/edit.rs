@@ -1,0 +1,206 @@
+//! Inline editing inside the combined parent view:
+//! mounting per-child `SceneEditor`s, tracking unsaved edits and active
+//! selection, and crossing cursor boundaries between adjacent children.
+
+use gpui_kit::*;
+use longhand_core::Slug;
+
+use super::{ReadingView, Row};
+use crate::binder::BinderRef;
+use crate::editor::{SceneEditor, SceneEditorEvent};
+use crate::story::StoryEvent;
+
+/// Parent views with up to this many child text files mount every inline
+/// editor on open so the writer can click and edit anywhere immediately.
+/// Larger views mount inline editors lazily on click.
+pub const EAGER_EDITOR_LIMIT: usize = 20;
+
+impl ReadingView {
+    /// Whether this view should mount inline editors for all its children up front.
+    pub fn should_mount_all(&self) -> bool {
+        !self.scenes.is_empty() && self.scenes.len() <= EAGER_EDITOR_LIMIT
+    }
+
+    /// IDs of child text files that don't have a mounted inline editor yet.
+    pub fn unmounted_scene_ids(&self) -> Vec<Slug> {
+        self.scenes.iter().filter(|s| s.editor.is_none()).map(|s| s.id.clone()).collect()
+    }
+
+    /// The currently active (focused or last-focused) inline editor, if any.
+    pub fn active_editor(&self) -> Option<Entity<SceneEditor>> {
+        let active = self.active.as_ref()?;
+        self.scenes.iter().find(|s| &s.id == active).and_then(|s| s.editor.clone())
+    }
+
+    /// The scene ID of the currently active inline editor, if any.
+    pub fn active_scene(&self) -> Option<&Slug> {
+        self.active.as_ref()
+    }
+
+    /// Live word counts for every mounted inline child editor.
+    pub fn live_words(&self) -> std::collections::HashMap<Slug, usize> {
+        self.scenes.iter().filter(|s| s.editor.is_some()).map(|s| (s.id.clone(), s.words)).collect()
+    }
+
+    /// Mounted editors whose prose or annotations changed since last save.
+    pub fn dirty_editors(&self) -> Vec<(Slug, Entity<SceneEditor>)> {
+        self.scenes
+            .iter()
+            .filter(|s| s.dirty)
+            .filter_map(|s| s.editor.as_ref().map(|e| (s.id.clone(), e.clone())))
+            .collect()
+    }
+
+    /// Whether any inline child editor has unsaved edits.
+    pub fn has_dirty(&self) -> bool {
+        self.scenes.iter().any(|s| s.dirty)
+    }
+
+    /// Record that `id` was just saved with `prose`.
+    pub fn mark_saved(&mut self, id: &Slug, prose: &str) {
+        if let Some(scene) = self.scenes.iter_mut().find(|s| &s.id == id) {
+            scene.dirty = false;
+            scene.prose = prose.to_owned();
+        }
+    }
+
+    /// Install a fully-wired inline `SceneEditor` for `scene_id`.
+    /// If `focus_at` is `Some(offset)`, focuses the editor (`usize::MAX` = end).
+    pub fn mount_editor(
+        &mut self,
+        scene_id: &Slug,
+        editor: Entity<SceneEditor>,
+        ws_sub: Subscription,
+        focus_at: Option<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(ix) = self.scenes.iter().position(|s| &s.id == scene_id) else { return };
+        let id = scene_id.clone();
+        let view_sub = cx.subscribe_in(&editor, window, move |this, ed, event: &SceneEditorEvent, window, cx| {
+            this.on_child_editor_event(&id, ed.clone(), event, window, cx);
+        });
+        let words = editor.read(cx).words();
+        if let Some(scene) = self.scenes.get_mut(ix) {
+            scene.editor = Some(editor.clone());
+            scene.words = words;
+            scene._subs = vec![view_sub, ws_sub];
+        }
+        self.recompute_words();
+        self.rebuild_rows_keeping_scroll();
+        if let Some(offset) = focus_at {
+            self.active = Some(scene_id.clone());
+            editor.update(cx, |ed, cx| {
+                if offset == usize::MAX {
+                    ed.focus_at_end(window, cx);
+                } else {
+                    ed.focus_at(offset, window, cx);
+                }
+            });
+            if let Some(row) = self.row_of_editor(ix) {
+                self.list.scroll_to_reveal_item(row);
+            }
+            cx.emit(StoryEvent::Selected(Some(BinderRef::Scene(scene_id.clone()))));
+        }
+        cx.notify();
+    }
+
+    /// Focus an already-mounted child editor, or ask the workspace to mount it.
+    pub(super) fn edit_inline(&mut self, scene_ix: usize, at: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(scene) = self.scenes.get(scene_ix) else { return };
+        let id = scene.id.clone();
+        if let Some(editor) = scene.editor.clone() {
+            self.active = Some(id.clone());
+            editor.update(cx, |ed, cx| {
+                if at == usize::MAX {
+                    ed.focus_at_end(window, cx);
+                } else {
+                    ed.focus_at(at, window, cx);
+                }
+            });
+            if let Some(row) = self.row_of_editor(scene_ix) {
+                self.list.scroll_to_reveal_item(row);
+            }
+            cx.emit(StoryEvent::Selected(Some(BinderRef::Scene(id))));
+            cx.notify();
+        } else {
+            cx.emit(StoryEvent::MountEditor { scene: id, at: Some(at) });
+        }
+    }
+
+    fn on_child_editor_event(
+        &mut self,
+        scene_id: &Slug,
+        editor: Entity<SceneEditor>,
+        event: &SceneEditorEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match event {
+            SceneEditorEvent::Changed | SceneEditorEvent::AnnotationsChanged => {
+                let words = editor.read(cx).words();
+                if let Some(scene) = self.scenes.iter_mut().find(|s| &s.id == scene_id) {
+                    scene.dirty = true;
+                    scene.words = words;
+                }
+                self.recompute_words();
+                cx.emit(StoryEvent::Changed);
+                cx.notify();
+            }
+            SceneEditorEvent::Focused => {
+                let changed = self.active.as_ref() != Some(scene_id);
+                self.active = Some(scene_id.clone());
+                if changed {
+                    cx.emit(StoryEvent::Selected(Some(BinderRef::Scene(scene_id.clone()))));
+                }
+                cx.notify();
+            }
+            SceneEditorEvent::HeightChanged => {
+                self.list.remeasure();
+                cx.notify();
+            }
+            SceneEditorEvent::SelectionChanged => {
+                cx.notify();
+            }
+            SceneEditorEvent::BoundaryUp => {
+                if let Some(ix) = self.scenes.iter().position(|s| &s.id == scene_id)
+                    && let Some(prev) = ix.checked_sub(1)
+                {
+                    self.edit_inline(prev, usize::MAX, window, cx);
+                }
+            }
+            SceneEditorEvent::BoundaryDown => {
+                if let Some(ix) = self.scenes.iter().position(|s| &s.id == scene_id)
+                    && ix + 1 < self.scenes.len()
+                {
+                    self.edit_inline(ix + 1, 0, window, cx);
+                }
+            }
+            SceneEditorEvent::TitleChanged(_)
+            | SceneEditorEvent::OpenEntity { .. }
+            | SceneEditorEvent::Create(_)
+            | SceneEditorEvent::AddAlias(..)
+            | SceneEditorEvent::Finding(_)
+            | SceneEditorEvent::AddToDictionary(_) => {}
+        }
+    }
+
+    pub(super) fn recompute_words(&mut self) {
+        self.words = self.scenes.iter().map(|s| s.words).sum();
+    }
+
+    pub(super) fn row_of_editor(&self, scene: usize) -> Option<usize> {
+        self.rows.iter().position(|row| matches!(row, Row::Editor { scene: ix } if *ix == scene))
+    }
+
+    pub(super) fn rebuild_rows_keeping_scroll(&mut self) {
+        let top = self.list.logical_scroll_top();
+        let was_scene = self.rows.get(top.item_ix).and_then(Row::scene);
+        self.rebuild_rows();
+        let item_ix = was_scene
+            .and_then(|s| self.row_of_editor(s).or_else(|| self.row_of(s, None)))
+            .unwrap_or_else(|| top.item_ix.min(self.rows.len().saturating_sub(1)));
+        self.list.reset(self.rows.len());
+        self.list.scroll_to(ListOffset { item_ix, offset_in_item: px(0.) });
+    }
+}

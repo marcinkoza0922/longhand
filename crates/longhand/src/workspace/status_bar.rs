@@ -37,16 +37,47 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Live word counts: the open scene's from its editor, the rest as saved.
+    /// Live word counts: open scene or inline child editors' from their editors, the rest as saved.
     pub(super) fn word_counts(&self, cx: &App) -> WordCounts {
-        let live = self.pane.open.as_ref().and_then(|open| {
-            let (id, Doc::Scene(editor)) = (open.scene_id()?, &open.doc) else { return None };
-            Some((id.clone(), editor.read(cx).words()))
-        });
-        let scene = |id: &Slug| match &live {
-            Some((open, words)) if open == id => *words,
-            _ => self.project.scene_word_count(id),
-        };
+        let mut live: HashMap<Slug, usize> = HashMap::new();
+        let mut open_scene_words = None;
+        if let Some(open) = &self.pane.open {
+            match &open.doc {
+                Doc::Scene(editor) => {
+                    if let Some(id) = open.scene_id() {
+                        let words = editor.read(cx).words();
+                        live.insert(id.clone(), words);
+                        open_scene_words = Some(words);
+                    }
+                }
+                Doc::Manuscript(crate::manuscript::ManuscriptDoc::Reading(reading)) => {
+                    let reading = reading.read(cx);
+                    let counts = reading.live_words();
+                    if let Some(active) = reading.active_scene() {
+                        open_scene_words = counts.get(active).copied();
+                    }
+                    live.extend(counts);
+                }
+                Doc::Manuscript(
+                    crate::manuscript::ManuscriptDoc::Corkboard(_) | crate::manuscript::ManuscriptDoc::Outline(_),
+                )
+                | Doc::Entity(_)
+                | Doc::Note(_)
+                | Doc::Research(_)
+                | Doc::Editorial(_)
+                | Doc::Timeline(_)
+                | Doc::Knowledge(_)
+                | Doc::Threads(_)
+                | Doc::Findings(_)
+                | Doc::Record(_)
+                | Doc::Calendar(_)
+                | Doc::Manual(_)
+                | Doc::Settings(_)
+                | Doc::Progress(_)
+                | Doc::Import(_) => {}
+            }
+        }
+        let scene = |id: &Slug| live.get(id).copied().unwrap_or_else(|| self.project.scene_word_count(id));
         let mut by_item = HashMap::new();
         let mut manuscript = 0;
         let sections = &self.project.structure.sections;
@@ -70,7 +101,31 @@ impl Workspace {
             by_item.insert(BinderRef::Scene(id.clone()).id(), scene(id));
         }
         by_item.insert(crate::binder::MANUSCRIPT.id(), manuscript);
-        let open_scene = self.open_scene_id();
+        let open_scene = self.open_scene_id().cloned().or_else(|| {
+            self.pane.open.as_ref().and_then(|o| match &o.doc {
+                Doc::Manuscript(crate::manuscript::ManuscriptDoc::Reading(reading)) => {
+                    reading.read(cx).active_scene().cloned()
+                }
+                Doc::Manuscript(
+                    crate::manuscript::ManuscriptDoc::Corkboard(_) | crate::manuscript::ManuscriptDoc::Outline(_),
+                )
+                | Doc::Scene(_)
+                | Doc::Entity(_)
+                | Doc::Note(_)
+                | Doc::Research(_)
+                | Doc::Editorial(_)
+                | Doc::Timeline(_)
+                | Doc::Knowledge(_)
+                | Doc::Threads(_)
+                | Doc::Findings(_)
+                | Doc::Record(_)
+                | Doc::Calendar(_)
+                | Doc::Manual(_)
+                | Doc::Settings(_)
+                | Doc::Progress(_)
+                | Doc::Import(_) => None,
+            })
+        });
         let mut label = if self.project.levels().manuscript().is_some() { "Project".to_owned() } else { "Manuscript".to_owned() };
         if let Some(id) = self.open_book() && let Some(book) = self.project.manuscript(id) {
             manuscript = by_item.get(&BinderRef::Section(id.clone()).id()).copied().unwrap_or_default();
@@ -82,9 +137,10 @@ impl Workspace {
         }
         WordCounts {
             selection: self.prose_editor(cx).map_or(0, |editor| editor.read(cx).selection_words()),
-            scene: live.as_ref().map(|(_, words)| *words),
+            scene: open_scene_words,
             chapter: open_scene
-                .and_then(|id| self.project.structure.section_of(id))
+                .as_ref()
+                .and_then(|id| self.project.scene_parent(id))
                 .and_then(|c| {
                     let words = by_item.get(&BinderRef::Section(c.id.clone()).id()).copied()?;
                     Some((self.project.level_name(c), words))

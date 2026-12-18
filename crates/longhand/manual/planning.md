@@ -105,20 +105,20 @@ Choose **Restore manuscript order** above the table to stop sorting.
 Sort by **Status** to see what is still an idea, by **Words** for the longest scenes, or by **Time** for the order things happen in.
 
 ## Reading a chapter or the whole novel
-<!-- keywords: read through, proofread, continuous, scrivenings, reading mode, preview, full manuscript -->
+<!-- keywords: read through, proofread, continuous, reading mode, preview, full manuscript, combined view -->
 
-Click the name of a chapter or a part in the binder to read it as one page: its scenes one after another, without any marks, each under its title in small letters. **Read the manuscript** ({workspace::OpenReading}) does the same for the whole novel. To only show or hide a chapter's scenes in the binder, click the arrow beside its name.
+Click the name of a chapter, a part or any parent folder in the binder to view and edit all of its child text files together on one continuous page. **Read the manuscript** ({workspace::OpenReading}) does the same for the whole novel. To only show or hide a folder's children in the binder, click the arrow beside its name.
+
+Click into any child's text to write and edit it directly in place—each child keeps its own undo history, comments and file on disk, and saves automatically. Moving the cursor up from the first line or down from the last line steps into the neighbouring child. Double-click a child's title to open that file on its own. For very long views, click any paragraph to edit it in place without leaving the page.
 
 | To | Press |
 |---|---|
 | Scroll | `Up` and `Down` (`j` and `k` in Helix and Vim) |
 | Go on by a page, or back | `Page Down` and `Page Up`, or `Space` and `Shift+Space` in the Standard keymap |
 | Go to the next or the previous scene | {manuscript_view::NextScene} and {manuscript_view::PreviousScene} |
-| Change something | `Enter`, which opens the scene at the top of the page |
+| Open the top scene on its own | `Enter` |
 
-Double-click a word to edit its scene in Read. You can also click a scene title. The end of the previous scene and the start of the next stay visible where available. Click either excerpt to edit that scene, or use **Edit previous scene in Read** ({workspace::EditPreviousScene}) and **Edit next scene in Read** ({workspace::EditNextScene}). Reading a chapter keeps you inside that chapter.
-
-Each scene keeps its own undo history and comments. Choose **Continue reading** ({workspace::ContinueReading}) to return to the page at the paragraph you edited. If the scene is already open in another pane, Longhand takes you there and leaves Read open alongside it.
+When you open a single scene from Read, the end of the previous scene and the start of the next stay visible where available. Click either excerpt to edit that scene, or use **Edit previous scene in Read** ({workspace::EditPreviousScene}) and **Edit next scene in Read** ({workspace::EditNextScene}). Choose **Continue reading** ({workspace::ContinueReading}) to return to the combined page at the paragraph you edited. If the scene is already open in another pane, Longhand takes you there and leaves Read open alongside it.
 
 ## Reader mode
 <!-- keywords: compiled book, read through, ebook, epub, bookmark, highlight, footnote -->

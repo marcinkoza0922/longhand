@@ -138,6 +138,16 @@ impl Workspace {
                     self.project.save_note(path, fields.as_ref(), &prose).map_err(SaveError::from)
                 })
             }
+            Doc::Manuscript(crate::manuscript::ManuscriptDoc::Reading(view)) => {
+                let view = view.clone();
+                if matches!(self.pane.save_state, SaveState::Saved)
+                    && self.pending_meta.is_empty()
+                    && !view.read(cx).has_dirty()
+                {
+                    return;
+                }
+                self.save_reading_editors(&view, cx)
+            }
             Doc::Timeline(_)
             | Doc::Knowledge(_)
             | Doc::Threads(_)

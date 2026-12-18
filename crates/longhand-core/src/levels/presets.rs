@@ -23,20 +23,20 @@ impl ProjectPreset {
 
     pub const fn label(self) -> &'static str {
         match self {
-            Self::PartChapter => "Part › Chapter",
-            Self::ChapterOnly => "Chapter",
-            Self::ActChapter => "Act › Chapter",
-            Self::BookPartChapter => "Book › Part › Chapter",
-            Self::Series => "Series (Manuscript › Part › Chapter)",
+            Self::PartChapter => "Part › Chapter › Scene",
+            Self::ChapterOnly => "Chapter › Scene",
+            Self::ActChapter => "Act › Chapter › Scene",
+            Self::BookPartChapter => "Book › Part › Chapter › Scene",
+            Self::Series => "Series (Manuscript › Part › Chapter › Scene)",
         }
     }
 
     pub const fn description(self) -> &'static str {
         match self {
-            Self::PartChapter => "Standard novel with optional parts and chapters",
-            Self::ChapterOnly => "Flat list of chapters",
-            Self::ActChapter => "Acts and chapters",
-            Self::BookPartChapter => "One work divided into books, parts and chapters",
+            Self::PartChapter => "Standard novel with optional parts, chapters and scenes",
+            Self::ChapterOnly => "Chapters holding scenes",
+            Self::ActChapter => "Acts, chapters and scenes",
+            Self::BookPartChapter => "One work divided into books, parts, chapters and scenes",
             Self::Series => "Multiple manuscripts sharing a Codex",
         }
     }
@@ -44,10 +44,10 @@ impl ProjectPreset {
     pub fn levels(self) -> Levels {
         match self {
             Self::PartChapter => Levels::default(),
-            Self::ChapterOnly => Levels::from_chain(&["Chapter"], None),
-            Self::ActChapter => Levels::from_chain(&["Act", "Chapter"], None),
-            Self::BookPartChapter => Levels::from_chain(&["Book", "Part", "Chapter"], None),
-            Self::Series => Levels::from_chain(&["Manuscript", "Part", "Chapter"], Some(0)),
+            Self::ChapterOnly => Levels::from_chain_scene(&["Chapter", "Scene"], None),
+            Self::ActChapter => Levels::from_chain_scene(&["Act", "Chapter", "Scene"], None),
+            Self::BookPartChapter => Levels::from_chain_scene(&["Book", "Part", "Chapter", "Scene"], None),
+            Self::Series => Levels::from_chain_scene(&["Manuscript", "Part", "Chapter", "Scene"], Some(0)),
         }
     }
 }

@@ -42,7 +42,7 @@ The order of parts, chapters and scenes is kept in one file, `manuscript/structu
 
 Open **Project settings › Schemas** or run **Manage schemas…**.
 The live **Schema tree** on the left shows **Project** (your levels nested like
-directories, plus **Scene**) and **Codex** (every [entry type](codex.md#the-type-editor),
+directories, where base levels with no sublevels are text files) and **Codex** (every [entry type](codex.md#the-type-editor),
 with its subtypes). Select any item to edit its settings and fields in the
 right-hand pane, and choose **Add field** or **Edit** to edit a field in a modal
 dialog. Drag levels or Codex types in the tree to rearrange or reparent them,
@@ -137,23 +137,24 @@ Saving templates or explicit assignments switches the project to
 ## Levels
 <!-- keywords: parts, acts, books, volumes, prologue, sequence, hierarchy, manuscript structure, schema -->
 
-What the project is divided into above its scenes is up to you. Choose a starting structure preset when creating a [new project](getting-started.md#creating-or-opening-a-project) (**Part › Chapter** by default), or shape the levels at any time under **Project** on the **Schemas** page of [Project settings](settings.md#project-settings):
+What the project is divided into is up to you. Choose a starting structure preset when creating a [new project](getting-started.md#creating-or-opening-a-project) (**Part › Chapter › Scene** by default), or shape the levels at any time under **Project** on the **Schemas** page of [Project settings](settings.md#project-settings):
 
-- **Add levels like directories**: click **+** on **Project** (or **New level…**) to add a top-level item, or click **+** on any level to add a sublevel underneath it with any name you like. Any leaf level (one with no sublevels) can hold scenes, and you can build separate branches side by side.
+- **Base levels are text files**: any level with no sublevels is a text file (shown with a file icon). Parent levels that have sublevels are folders; clicking a parent section in the binder opens all of its descendant text files on one editable page.
+- **Add levels like directories**: click **+** on **Project** (or **New level…**) to add a top-level item, or click **+** on any level to add a sublevel underneath it with any name you like. Giving a base text-file level a child automatically converts its existing text files into folders holding child text files with their prose intact.
 - **Rearrange by dragging**: drag a level in the schema tree onto **Project** or onto, above or below another level to reparent or reorder it.
 - **Rename** a level by editing its **Name** field. Its ID derives automatically from its name, updating its sections, custom fields, section references and saved views. The app uses the new name everywhere: rename Chapter to "Sequence" and the binder's menu says **New sequence**.
 - **Delete**: delete any level once it has no sublevels and no sections (and is not the only remaining level).
-- **Include in manuscript**: shown only on sublevels of a **Manuscript** level (never alongside **Manuscript**). On by default, the level's titles are printed in [exports](export.md#parts-in-the-book). Turn it off for a level that only helps you plan, such as acts.
+- **Include in manuscript**: shown only on sublevels of a **Manuscript** level (never alongside **Manuscript**). On by default, the level's titles are printed in [exports](export.md#parts-in-the-book). Turn it off for a level whose titles shouldn't print as headings, such as scenes or planning acts.
 - **Manuscript**: shown only on levels outside a manuscript (never alongside **Include in manuscript**). Marks each section at this level as its own manuscript with a distinct color and book icon in the tree and binder. Manuscripts cannot be nested: this toggle is disabled if any sublevel is already marked **Manuscript**, though you can organize multiple manuscript levels under different non-manuscript parent levels.
 
-Where this manual says "chapter", it means a section of a leaf level, whatever you call it.
+Where this manual says "chapter", it means the project's chapter level, whatever you call it.
 
 A change that moves or wraps sections asks first, and says what:
 
 | Change | What happens |
 |---|---|
 | Rename a level, or add a top-level item | Nothing moves; renaming updates the level's ID and references |
-| Add a sublevel under a leaf level | Scenes held by that level's sections move into new sections of the new sublevel |
+| Add a sublevel under a base text-file level | Existing text files become folders, each holding a child text file with its prose intact |
 | Move a level to another parent | Sections stay in reading order and reattach to valid ancestors |
 | Turn on **Manuscript** | Sections below it that sit outside one are wrapped in a new manuscript section |
 
@@ -212,11 +213,11 @@ Rest on a collapsed row to open it, or near the top or bottom of the binder to s
 
 ### The right-click menu
 
-Right-click a row for its commands. The menu leaves your current page in place. **Open in right pane** or **Open in left pane** opens the item [in the other pane](getting-started.md#two-documents-side-by-side). In the manuscript you can create, rename, change an ID, move, merge with the next scene or delete.
+Right-click a row for its commands. The menu leaves your current page in place. **Open in right pane** or **Open in left pane** opens the item [in the other pane](getting-started.md#two-documents-side-by-side). Each folder offers only the **New** commands for its direct child levels or entry type, along with **Rename…**, **Move to…**, **Edit … schema…** and **Delete…**.
 
-- **Project** offers **Edit structure…**. A scene, section, entry, group or type offers **Edit … schema…** for its fields.
-- Entries, events, facts and threads offer **Mark reviewed** and **Mark up to date**. Entries also offer **Move to group…**.
-- **Codex** offers **New entry…**, **Manage schemas…** and **Show empty types**.
+- **Project** offers its top-level **New** items, **Edit structure…**, and links to **Corkboard**, **Outline** and **Read**.
+- A text file offers **Rename…**, **Move to…**, **Merge with next …**, **Edit … schema…** and **Delete…**.
+- **Codex** offers **New entry…**, **Manage schemas…** and **Show empty types**. A Codex type or subtype offers **New \<type\>…**, **Edit … schema…** and **Delete…**. An entry offers **Rename…**, **Change type…**, **Edit … schema…**, **Move to Notes…** and **Delete…**.
 - **Story Tools** opens each view. Its groups let you create events, facts and threads. Right-click a finding to dismiss, resolve or reopen it.
 - The rows of **Notes** have [their own commands](notes.md#making-and-arranging-notes).
 

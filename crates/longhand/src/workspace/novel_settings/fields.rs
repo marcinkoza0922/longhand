@@ -29,7 +29,6 @@ mod tree_rows;
 pub(super) enum SchemaNode {
     Project,
     Level(Slug),
-    Scene,
     MissingLevel(String),
     Codex,
     CodexType(Slug),
@@ -43,8 +42,10 @@ impl SchemaNode {
         if target == "codex" {
             return Self::Codex;
         }
-        if target == "scene" {
-            return Self::Scene;
+        if target == "scene"
+            && let Ok(slug) = Slug::new("scene")
+        {
+            return Self::Level(slug);
         }
         if let Some(id) = target.strip_prefix("level:")
             && let Ok(slug) = Slug::new(id)
@@ -161,7 +162,6 @@ impl Page {
             SchemaNode::CodexType(id) => Some(id.clone()),
             SchemaNode::Project
             | SchemaNode::Level(_)
-            | SchemaNode::Scene
             | SchemaNode::MissingLevel(_)
             | SchemaNode::Codex => None,
         }
@@ -189,7 +189,13 @@ impl Page {
                 .map(|def| def.field(target))
                 .collect();
         }
-        p.manifest.manuscript.fields.iter().filter(|f| f.target == target).cloned().collect()
+        p.manifest
+            .manuscript
+            .fields
+            .iter()
+            .filter(|f| f.target == target || (target == "level:scene" && f.target == "scene"))
+            .cloned()
+            .collect()
     }
 
     pub(super) fn target_title(&self, target: &str, p: &Project) -> String {
@@ -249,7 +255,7 @@ impl Render for Page {
         let project_levels_missing = match &self.node {
             SchemaNode::Level(id) => ws.read(cx).project.levels().get(id).is_none(),
             SchemaNode::CodexType(id) => ws.read(cx).project.entity_type(id).is_none(),
-            SchemaNode::Project | SchemaNode::Scene | SchemaNode::MissingLevel(_) | SchemaNode::Codex => false,
+            SchemaNode::Project | SchemaNode::MissingLevel(_) | SchemaNode::Codex => false,
         };
         if project_levels_missing {
             match &self.node {
@@ -260,7 +266,7 @@ impl Render for Page {
                 SchemaNode::CodexType(_) => {
                     self.node = SchemaNode::Codex;
                 }
-                SchemaNode::Project | SchemaNode::Scene | SchemaNode::MissingLevel(_) | SchemaNode::Codex => {}
+                SchemaNode::Project | SchemaNode::MissingLevel(_) | SchemaNode::Codex => {}
             }
         }
         if let SchemaNode::Level(id) = self.node.clone() {
@@ -286,7 +292,6 @@ impl Render for Page {
         let detail = match self.node.clone() {
             SchemaNode::Project => self.render_project_root(p, cx),
             SchemaNode::Level(id) => self.render_level_detail(&id, p, cx),
-            SchemaNode::Scene => self.render_scene_detail(p, cx),
             SchemaNode::MissingLevel(target) => self.render_missing_detail(&target, p, cx),
             SchemaNode::Codex => self.render_codex_root(p, cx),
             SchemaNode::CodexType(id) => self.render_codex_type(&id, p, cx),

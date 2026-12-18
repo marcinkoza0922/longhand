@@ -49,8 +49,9 @@ fn places<'a>(p: &'a Project, q: &Query) -> Result<Vec<Place<'a>>, String> {
         let (position, start) = offsets.entry(book).or_default();
         for scene in &chapter.scenes {
             let words = p.scene_word_count(scene);
+            let chapter_id = p.chapter_place(scene).map(|c| &c.section.id).unwrap_or(&chapter.id);
             out.push(Place {
-                scene, book, chapter: Some(&chapter.id), position: Some(*position), start: Some(*start), words,
+                scene, book, chapter: Some(chapter_id), position: Some(*position), start: Some(*start), words,
             });
             *position += 1;
             *start += words;
@@ -102,7 +103,15 @@ pub(super) fn collect(p: &Project, q: &Query) -> Result<Input, String> {
                     "title": section.title, "position": index, "scene_count": p.structure.scenes_in(&section.id).count(),
                     "words": p.section_word_count(&section.id),
                 });
-                for (key, value) in &section.custom {
+                let answers = if p.levels().is_leaf(&section.level)
+                    && let [scene_id] = section.scenes.as_slice()
+                    && let Some(scene) = p.scene(scene_id)
+                {
+                    &scene.meta().custom
+                } else {
+                    &section.custom
+                };
+                for (key, value) in answers {
                     custom(&mut values, key, Some(value));
                 }
                 input.add(Link::record(&section.id), values)?;

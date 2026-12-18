@@ -24,10 +24,14 @@ pub fn id(field: &Field) -> String {
 
 impl Question {
     pub fn new(project: &Project, field: &Field) -> Self {
-        let scene = field.target == "scene";
-        let name = match project.levels().iter().find(|level| field.on_level(&level.id)) {
-            Some(level) => format!("{} · {}", level.name, field.name),
-            None => field.name.clone(),
+        let scene = field.on_text_files(project.levels());
+        let name = if scene {
+            field.name.clone()
+        } else {
+            match project.levels().iter().find(|level| field.on_level(&level.id)) {
+                Some(level) => format!("{} · {}", level.name, field.name),
+                None => field.name.clone(),
+            }
         };
         Self { id: id(field), key: field.key.clone(), name, scene, kind: field.kind, choices: field.choices(project) }
     }
@@ -82,7 +86,7 @@ pub fn answers(project: &Project, scene: &Values, section: Option<&Section>) -> 
     let mut add = |field: &Field, values: &Values| {
         answers.insert(id(field), values.get(&field.key).map(|v| Answer::new(project, field, v)));
     };
-    for field in fields.iter().filter(|f| f.target == "scene") {
+    for field in fields.iter().filter(|f| f.on_text_files(project.levels())) {
         add(field, scene);
     }
     if let Some(section) = section {
@@ -154,8 +158,8 @@ mod tests {
     fn planning_filters_distinguish_missing_sections_and_answers() {
         let dir = tempfile::tempdir().unwrap();
         let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
-        let first = project.structure.sections[0].id.clone();
-        let scene = project.structure.sections[0].scenes[0].clone();
+        let first = project.chapters().next().unwrap().id.clone();
+        let scene = project.structure.scenes().next().unwrap().clone();
         let second = project.create_chapter("Second").unwrap();
         project.create_scene(&second, "After").unwrap();
         let last = project.create_scene(&first, "Unused").unwrap();

@@ -117,7 +117,9 @@ impl Data {
         let chapters = project
             .chapters()
             .map(|chapter| {
-                let goals: Vec<u64> = (chapter.scenes.iter())
+                let goals: Vec<u64> = project
+                    .structure
+                    .scenes_in(&chapter.id)
                     .filter_map(|id| project.scene(id)?.meta().goal_words.map(u64::from))
                     .collect();
                 ChapterRow {
@@ -137,7 +139,7 @@ impl Data {
         recent.sort_by_key(|(s, running)| std::cmp::Reverse((*running, s.start)));
         recent.truncate(RECENT_SESSIONS);
         let scene_titles = project.scenes().map(|(id, s)| (id.to_string(), crate::scene_title::label(s))).collect();
-        let level = project.levels().lowest().clone();
+        let level = project.levels().chapter_level().clone();
         Self { progress, settings, revision, books, chapters, level, sessions: recent, scene_titles, problems, tz }
     }
 }

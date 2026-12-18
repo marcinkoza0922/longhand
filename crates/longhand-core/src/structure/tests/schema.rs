@@ -122,7 +122,7 @@ fn level_names_are_checked_per_sibling_and_depth_is_capped() {
     let refuse = |change: LevelChange| read("").reshaped(&Levels::default(), &change).unwrap_err().to_string();
     assert!(refuse(LevelChange::Add { parent: None, name: "part".into() }).contains("already a level"));
     assert!(refuse(LevelChange::Rename { level: slug("part"), name: " ".into() }).contains("needs a name"));
-    let four = levels("Act Book Part Chapter");
-    let fifth = LevelChange::Add { parent: Some(slug("chapter")), name: "Beat".into() };
-    assert!(read("").reshaped(&four, &fifth).unwrap_err().to_string().contains("at most 4"));
+    let five = levels("Act Book Part Chapter Scene");
+    let sixth = LevelChange::Add { parent: Some(slug("scene")), name: "Beat".into() };
+    assert!(read("").reshaped(&five, &sixth).unwrap_err().to_string().contains("at most 5"));
 }

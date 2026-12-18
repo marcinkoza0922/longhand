@@ -150,7 +150,7 @@ fn the_inspector_can_finish_a_missing_synopsis_before_the_selection_moves(cx: &m
 fn the_selection_stays_in_sight_in_a_long_book(cx: &mut TestAppContext) {
     let mut book = novel(cx);
     book.workspace.update(book.cx, |ws, cx| {
-        let chapter = ws.project.structure.sections[1].id.clone();
+        let chapter = ws.project.chapters().nth(1).unwrap().id.clone();
         for i in 4..=120 {
             let id = ws.project.create_scene(&chapter, &format!("Scene {i}")).unwrap();
             if i % 20 == 0 {

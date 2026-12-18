@@ -184,7 +184,7 @@ fn new_project_dialog_applies_chosen_structure_preset(cx: &mut TestAppContext) {
     assert_eq!(project.manifest.format, 5);
     assert!(project.levels().has_manuscripts());
     let names: Vec<&str> = project.levels().tree_order().into_iter().map(|l| l.name.as_str()).collect();
-    assert_eq!(names, ["Manuscript", "Part", "Chapter"]);
+    assert_eq!(names, ["Manuscript", "Part", "Chapter", "Scene"]);
     assert_eq!(project.manuscripts().count(), 1);
 }
 

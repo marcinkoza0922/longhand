@@ -134,7 +134,7 @@ impl TemplateEditor {
 
     fn number_style(&self, t: &Template, p: &Project, cx: &Context<Self>) -> Div {
         let choices = [(NumberStyle::Decimal, "Decimal (1, 2, 3)"), (NumberStyle::Roman, "Roman (I, II, III)")];
-        let example = t.chapter_title(&p.levels().lowest().name, 4);
+        let example = t.chapter_title(&p.levels().chapter_level().name, 4);
         h_flex()
             .gap_2()
             .flex_wrap()

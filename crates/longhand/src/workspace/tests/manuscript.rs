@@ -347,26 +347,25 @@ fn reads_a_chapter_and_opens_a_scene_where_it_was_clicked(cx: &mut TestAppContex
     init(cx);
     let prose = [("untitled-scene", "The *ship* came in."), ("harbour", "She ran.\n\nNobody saw her go.")];
     let mut novel = start(cx, &prose);
-    let chapter = novel.workspace.read_with(novel.cx, |ws, _| ws.project.structure.sections[0].id.clone());
+    let chapter = novel.workspace.read_with(novel.cx, |ws, _| ws.project.chapters().next().unwrap().id.clone());
     novel.click(format!("binder-section:{chapter}").leak());
     assert_eq!(
         novel.at(),
         (Some(BinderRef::Section(chapter.clone())), None, Some(BinderRef::Section(chapter.clone())))
     );
     assert!(novel.cx.debug_bounds("reading-scene-harbour").is_some(), "both scenes, one after the other");
+    assert!(novel.cx.debug_bounds("reading-editor-harbour").is_some(), "inline editor mounted for each child");
     assert!(novel.cx.debug_bounds("reading-scene-storm").is_none(), "and no other chapter's");
 
-    // The chapter's title, then each scene's title and paragraphs.
-    let at = novel.cx.debug_bounds("reading-text-5").unwrap();
-    let place = point(at.left() + px(2.), at.bottom() - px(8.));
+    // Double-clicking a scene's title opens it standalone; Back returns to the parent page.
+    let at = novel.cx.debug_bounds("reading-scene-harbour").unwrap();
+    let place = at.center();
     for count in [1, 2] {
         novel.cx.simulate_event(gpui::MouseDownEvent { position: place, click_count: count, ..Default::default() });
         novel.cx.simulate_event(gpui::MouseUpEvent { position: place, click_count: count, ..Default::default() });
     }
     novel.cx.run_until_parked();
     assert_eq!(novel.at().0, Some(scene("harbour")));
-    let cursor = novel.workspace.read_with(novel.cx, |ws, cx| ws.prose_editor(cx).unwrap().read(cx).cursor(cx));
-    assert_eq!(cursor, "She ran.\n\n".len(), "at the paragraph clicked");
     novel.keys("alt-left");
     assert_eq!(novel.at().0, Some(BinderRef::Section(chapter)), "Back to the page");
 }
@@ -377,18 +376,18 @@ fn reading_and_editing_use_the_same_page_in_focus_mode(cx: &mut TestAppContext) 
     let mut novel = start(cx, &[("untitled-scene", "The ship came in.")]);
     novel.cx.simulate_resize(size(px(1920.), px(900.)));
     novel.keys("ctrl-alt-v r");
-    let paragraph = |novel: &mut Novel<'_>| novel.cx.debug_bounds("reading-text-2").unwrap().size.width;
-    let normal = paragraph(&mut novel);
+    let column = |novel: &mut Novel<'_>| novel.cx.debug_bounds("reading-editor-untitled-scene").unwrap().size.width;
+    let normal = column(&mut novel);
     novel.keys("ctrl-alt-z");
-    let wide = paragraph(&mut novel);
+    let wide = column(&mut novel);
     assert!(wide > normal);
     novel.keys("enter");
     let sheet = novel.cx.debug_bounds("sheet").unwrap().size.width;
-    assert_eq!(sheet, wide + px(2. * crate::editor::TEXT_PADDING));
+    assert_eq!(sheet, wide);
     novel.keys("ctrl-k r");
-    assert_eq!(paragraph(&mut novel), wide);
+    assert_eq!(column(&mut novel), wide);
     novel.keys("ctrl-alt-z");
-    assert_eq!(paragraph(&mut novel), normal);
+    assert_eq!(column(&mut novel), normal);
 }
 
 #[gpui::test]
@@ -417,7 +416,7 @@ fn reads_the_whole_novel(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_chapter_read_follows_its_id_and_goes_when_deleted(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
-    let chapter = novel.workspace.read_with(novel.cx, |ws, _| ws.project.structure.sections[1].id.clone());
+    let chapter = novel.workspace.read_with(novel.cx, |ws, _| ws.project.chapters().nth(1).unwrap().id.clone());
     novel.workspace.update_in(novel.cx, |ws, window, cx| {
         ws.open_item(BinderRef::Section(chapter.clone()), true, window, cx);
     });

@@ -9,12 +9,15 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Error, Result, Slug};
 
-/// More levels inside a single manuscript would leave headings inside scenes
-/// no room under the divisions'.
-pub const MAX_LEVELS: usize = 4;
+/// More levels inside a single manuscript would leave headings inside text
+/// files no room under the divisions'. Up to four container levels plus the
+/// leaf text level fit cleanly.
+pub const MAX_LEVELS: usize = 5;
 
 mod presets;
+mod settings;
 pub use presets::ProjectPreset;
+pub use settings::{BookSettings, ManuscriptSettings};
 
 #[cfg(test)]
 mod tests;
@@ -96,7 +99,7 @@ pub struct Levels(Vec<Level>);
 
 impl Default for Levels {
     fn default() -> Self {
-        Self::from_chain(&["Part", "Chapter"], None)
+        Self::from_chain_scene(&["Part", "Chapter", "Scene"], None)
     }
 }
 
@@ -171,8 +174,19 @@ impl Levels {
     /// Build a linear chain of levels from top to bottom, optionally marking
     /// one index as `Role::Manuscript`.
     pub fn from_chain(names: &[&str], manuscript_index: Option<usize>) -> Self {
+        Self::from_chain_with_leaf(names, manuscript_index, true)
+    }
+
+    /// Build a linear chain whose leaf level does not print its own titles as
+    /// chapter headings in exports (e.g. `Part › Chapter › Scene`).
+    pub fn from_chain_scene(names: &[&str], manuscript_index: Option<usize>) -> Self {
+        Self::from_chain_with_leaf(names, manuscript_index, false)
+    }
+
+    fn from_chain_with_leaf(names: &[&str], manuscript_index: Option<usize>, leaf_in_book: bool) -> Self {
         let mut out: Vec<Level> = Vec::with_capacity(names.len());
         let mut parent: Option<Slug> = None;
+        let last = names.len().saturating_sub(1);
         for (ix, name) in names.iter().enumerate() {
             let base = Slug::from_title(name).unwrap_or_else(|| Slug::new("level").expect("a valid id"));
             let id = Slug::unique(base, |s| out.iter().any(|l| &l.id == s));
@@ -182,6 +196,8 @@ impl Levels {
             };
             if manuscript_index == Some(ix) {
                 level.role = Some(Role::Manuscript);
+            } else if ix == last && !leaf_in_book {
+                level.in_book = false;
             }
             parent = Some(id);
             out.push(level);
@@ -260,14 +276,53 @@ impl Levels {
         out
     }
 
-    /// Whether `id` has no child levels (and therefore holds scenes).
+    /// Whether `id` has no child levels (a base level: its items are text files).
     pub fn is_leaf(&self, id: &Slug) -> bool {
         self.get(id).is_some() && !self.has_children(id)
     }
 
-    /// Alias for [`Self::is_leaf`]: any leaf level holds scenes.
+    /// Whether `id` has child levels (a container/folder level).
+    pub fn is_container(&self, id: &Slug) -> bool {
+        self.get(id).is_some() && self.has_children(id)
+    }
+
+    /// Alias for [`Self::is_leaf`].
     pub fn is_lowest(&self, id: &Slug) -> bool {
         self.is_leaf(id)
+    }
+
+    /// Whether `id` is a container whose direct child levels include a leaf
+    /// (text-file) level, such as `Chapter` in `Part › Chapter › Scene`.
+    pub fn has_leaf_child(&self, id: &Slug) -> bool {
+        self.children(Some(id)).into_iter().any(|c| self.is_leaf(&c.id))
+    }
+
+    /// The first direct leaf child level of `parent` (`None` = top-level root),
+    /// if any.
+    pub fn leaf_child(&self, parent: Option<&Slug>) -> Option<&Level> {
+        self.children(parent).into_iter().find(|c| self.is_leaf(&c.id))
+    }
+
+    /// Whether `id` acts as a chapter level for numbering, templates and exports:
+    /// either a leaf level whose titles print in the book (`in_book`), or a
+    /// non-manuscript container holding a leaf level whose titles don't print
+    /// (e.g. `Chapter` above `Scene`).
+    pub fn is_chapter_level(&self, id: &Slug) -> bool {
+        let Some(level) = self.get(id) else { return false };
+        if self.is_leaf(id) {
+            return level.in_book || level.role.is_some() || level.parent.is_none();
+        }
+        level.role.is_none()
+            && self.children(Some(id)).into_iter().any(|c| self.is_leaf(&c.id) && !c.in_book && c.role.is_none())
+    }
+
+    /// The primary chapter level (first level in tree order that acts as a
+    /// chapter, falling back to the primary leaf level).
+    pub fn chapter_level(&self) -> &Level {
+        self.tree_order()
+            .into_iter()
+            .find(|l| self.is_chapter_level(&l.id))
+            .unwrap_or_else(|| self.lowest())
     }
 
     /// The primary leaf level (first leaf in tree order), used as default when
@@ -343,10 +398,10 @@ impl Levels {
     }
 
     /// Where an imported part or a printed division can go along the primary
-    /// branch: non-manuscript ancestors of [`Self::lowest`] below any
+    /// branch: non-manuscript ancestors of [`Self::chapter_level`] below any
     /// manuscript ancestor.
     pub fn divisions(&self) -> Vec<&Level> {
-        let chain = self.ancestors(&self.lowest().id);
+        let chain = self.ancestors(&self.chapter_level().id);
         match chain.iter().position(|l| l.role == Some(Role::Manuscript)) {
             Some(pos) => chain.get(pos + 1..).unwrap_or_default().to_vec(),
             None => chain,
@@ -393,100 +448,5 @@ impl Levels {
             return Err(Error::Invalid("a project needs at least one level".into()));
         }
         Self::try_from(levels)
-    }
-}
-
-/// `[manuscript]` in `longhand.toml`.
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
-pub struct ManuscriptSettings {
-    #[serde(rename = "field", skip_serializing_if = "Vec::is_empty")]
-    pub fields: Vec<crate::fields::Field>,
-    #[serde(rename = "level", skip_serializing_if = "is_default_levels")]
-    pub levels: Levels,
-    /// Disambiguates multiple top-level sibling levels (all `parent = None`)
-    /// from legacy parentless linear chains.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub level_tree: bool,
-    /// Overrides keyed by manuscript section id.
-    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
-    pub books: std::collections::BTreeMap<Slug, BookSettings>,
-    /// Keys this version doesn't know.
-    #[serde(flatten)]
-    pub extra: toml::Table,
-}
-
-#[derive(Deserialize)]
-#[serde(default)]
-struct RawManuscriptSettings {
-    #[serde(rename = "field")]
-    fields: Vec<crate::fields::Field>,
-    #[serde(rename = "level")]
-    levels: Vec<Level>,
-    level_tree: bool,
-    books: std::collections::BTreeMap<Slug, BookSettings>,
-    #[serde(flatten)]
-    extra: toml::Table,
-}
-
-impl Default for RawManuscriptSettings {
-    fn default() -> Self {
-        Self {
-            fields: Vec::new(),
-            levels: Vec::new(),
-            level_tree: false,
-            books: std::collections::BTreeMap::new(),
-            extra: toml::Table::new(),
-        }
-    }
-}
-
-impl<'de> Deserialize<'de> for ManuscriptSettings {
-    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        let mut raw = RawManuscriptSettings::deserialize(deserializer)?;
-        // Upgrade legacy linear `[[manuscript.level]]` lists that omitted `parent`.
-        if !raw.level_tree && raw.levels.len() > 1 && raw.levels.iter().all(|l| l.parent.is_none()) {
-            for ix in 1..raw.levels.len() {
-                if let Some(prev_id) = raw.levels.get(ix - 1).map(|l| l.id.clone())
-                    && let Some(cur) = raw.levels.get_mut(ix)
-                {
-                    cur.parent = Some(prev_id);
-                }
-            }
-        }
-        let levels = Levels::try_from(raw.levels).map_err(serde::de::Error::custom)?;
-        let level_tree = levels.needs_tree_flag();
-        Ok(Self { fields: raw.fields, levels, level_tree, books: raw.books, extra: raw.extra })
-    }
-}
-
-/// Missing fields inherit the project defaults independently.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct BookSettings {
-    #[serde(skip_serializing_if = "crate::templates::Offers::is_empty")]
-    pub templates: crate::templates::Offers,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub byline: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub cover: Option<String>,
-    #[serde(skip_serializing_if = "crate::manifest::Goals::is_default")]
-    pub goals: crate::manifest::Goals,
-    /// Retain the original EPUB identifier across a section id refactor.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub epub_id: Option<uuid::Uuid>,
-    #[serde(flatten)]
-    pub extra: toml::Table,
-}
-
-fn is_default_levels(levels: &Levels) -> bool {
-    levels == &Levels::default()
-}
-
-impl ManuscriptSettings {
-    pub fn is_default(&self) -> bool {
-        self == &Self::default()
     }
 }

@@ -27,13 +27,21 @@ impl Page {
             return self.render_project_root(p, cx);
         };
         let is_ms = level.role.is_some();
+        let is_leaf = levels.is_leaf(id);
         let under_ms = levels.has_manuscript_ancestor(id);
         let above_ms = levels.has_manuscript_descendant(id);
         let count = p.structure.sections.iter().filter(|s| &s.level == id).count();
         let live_name = self.live_level_name(id, &level.name, cx);
         let block = level_delete_block_reason(p, id);
-        let icon_path = if is_ms { LucideIcon::BookMarked.path() } else { LucideIcon::Folder.path() };
+        let icon_path = if is_ms {
+            LucideIcon::BookMarked.path()
+        } else if is_leaf {
+            LucideIcon::FileText.path()
+        } else {
+            LucideIcon::Folder.path()
+        };
         let icon_color = if is_ms { manuscript_color } else { project_color };
+        let kind_label = if is_leaf { "text file" } else { "folder" };
 
         let id_del = id.clone();
         let header = h_flex()
@@ -56,10 +64,9 @@ impl Page {
                     .text_xs()
                     .text_color(theme.muted_foreground)
                     .child(format!(
-                        "id: {} · {} {}",
+                        "{kind_label} · id: {} · {}",
                         level.id,
-                        count,
-                        if count == 1 { "section" } else { "sections" }
+                        level.count(count),
                     )),
             )
             .child(
@@ -139,13 +146,6 @@ impl Page {
             .child(header)
             .child(v_flex().gap_2().children(name_row).child(options))
             .child(self.render_field_list(target, format!("{live_name} fields"), p, cx))
-    }
-
-    pub(super) fn render_scene_detail(&self, p: &Project, cx: &Context<Self>) -> Div {
-        v_flex()
-            .gap_3()
-            .child(div().text_base().font_semibold().child("Scene"))
-            .child(self.render_field_list("scene".into(), "Scene fields".into(), p, cx))
     }
 
     pub(super) fn render_missing_detail(&self, target: &str, p: &Project, cx: &Context<Self>) -> Div {

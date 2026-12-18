@@ -98,6 +98,8 @@ impl Workspace {
             StoryEvent::Open(_)
             | StoryEvent::OpenPassage(_)
             | StoryEvent::OpenScene { .. }
+            | StoryEvent::MountEditor { .. }
+            | StoryEvent::NewChildSection { .. }
             | StoryEvent::SaveFact(_)
             | StoryEvent::MarkUpToDate(_)
             | StoryEvent::ReviewFact(_)
@@ -114,6 +116,14 @@ impl Workspace {
             StoryEvent::Open(item) => self.open_item(item.clone(), true, window, cx),
             StoryEvent::OpenPassage(id) => self.open_passage(id, None, window, cx),
             StoryEvent::OpenScene { scene, at } => self.edit_while_reading(scene, *at, window, cx),
+            StoryEvent::MountEditor { scene, at } => {
+                if let Some(crate::manuscript::ManuscriptDoc::Reading(view)) = self.manuscript().cloned() {
+                    self.mount_inline_editor(&view, scene, *at, window, cx);
+                }
+            }
+            StoryEvent::NewChildSection { level } => {
+                self.on_new_section_of(&super::sections::NewSectionOf { level: level.clone() }, window, cx);
+            }
             StoryEvent::Selected(selection) => {
                 if self.pane.story_selection != *selection {
                     // Edits to the scene shown before are written first.

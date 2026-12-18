@@ -33,38 +33,66 @@ impl Workspace {
 
     fn new_scene_near(&mut self, target: Option<BinderRef>, choice: Option<Slug>, window: &mut Window, cx: &mut Context<Self>) {
         let structure = &self.project.structure;
-        let lowest = |id: &Slug| structure.section(id).is_some_and(|s| self.project.levels().is_lowest(&s.level));
-        // After the selected scene, at the end of the selected chapter (the
-        // last one in a selected part), or at the end of the manuscript.
+        let levels = self.project.levels();
+        let holds_leaves = |id: &Slug| structure.section(id).is_some_and(|s| levels.has_leaf_child(&s.level));
+        // After the selected leaf item, at the end of the selected container
+        // (or the last leaf-holding container inside it), or at the end of the project.
+        if let Some(BinderRef::Scene(id)) = &target
+            && let Some(sec) = structure.section_of(id)
+            && levels.is_leaf(&sec.level)
+        {
+            let level = sec.level.clone();
+            let parent = sec.parent.clone();
+            let children = structure.direct_children(parent.as_ref());
+            let at = structure
+                .section_index(&sec.id)
+                .and_then(|ix| children.iter().position(|c| *c == ix))
+                .map(|p| p + 1);
+            let title = if levels.get(&level).is_some_and(|l| !l.in_book) {
+                longhand_core::scene::UNTITLED.to_owned()
+            } else {
+                let book = parent.as_ref().and_then(|p| self.project.manuscript_of(p));
+                let number = self.new_section_number(&level, book);
+                let name = levels.get(&level).map_or("Scene", |l| l.name.as_str());
+                format!("{name} {number}")
+            };
+            let result = self.project.create_leaf_item(&level, &title, parent.as_ref(), at, "", |meta| {
+                meta.template = choice;
+            });
+            return self.created_scene(result, window, cx);
+        }
         let place = match target {
             Some(BinderRef::Scene(id)) => {
                 structure.position(&id).and_then(|(c, s)| Some((structure.sections.get(c)?.id.clone(), s + 1)))
             }
             Some(BinderRef::Section(id)) => {
                 let inside = structure.subtree(&id).and_then(|range| structure.sections.get(range)).unwrap_or_default();
-                let last = inside.iter().rfind(|s| lowest(&s.id));
+                let last = inside.iter().rfind(|s| holds_leaves(&s.id));
                 match last {
-                    Some(last) => Some((last.id.clone(), last.scenes.len())),
-                    // An upper section with no leaf section yet gets its first.
+                    Some(last) => Some((last.id.clone(), structure.direct_children(Some(&last.id)).len())),
                     None => {
                         let level = structure
                             .section(&id)
-                            .map(|s| self.project.levels().lowest_under(&s.level).id.clone())
-                            .unwrap_or_else(|| self.project.levels().lowest().id.clone());
+                            .and_then(|s| levels.children(Some(&s.level)).into_iter().next())
+                            .map_or_else(|| levels.chapter_level().id.clone(), |l| l.id.clone());
                         return self.new_section_near(&level, Some(id), Some((Kind::Scene, choice)), window, cx);
                     }
                 }
             }
             _ => None,
         };
-        let place = place.filter(|(id, _)| lowest(id));
-        let place = place
-            .or_else(|| structure.sections.iter().rfind(|s| lowest(&s.id)).map(|s| (s.id.clone(), s.scenes.len())));
+        let place = place.filter(|(id, _)| holds_leaves(id)).or_else(|| {
+            structure
+                .sections
+                .iter()
+                .rfind(|s| holds_leaves(&s.id))
+                .map(|s| (s.id.clone(), structure.direct_children(Some(&s.id)).len()))
+        });
         if let Some((chapter, index)) = place {
             let result = self.project.create_scene_from_template(&chapter, index, choice);
             self.created_scene(result, window, cx);
         } else {
-            let level = self.project.levels().lowest().id.clone();
+            let level = levels.chapter_level().id.clone();
             self.new_section_near(&level, None, Some((Kind::Scene, choice)), window, cx);
         }
     }
@@ -75,7 +103,11 @@ impl Workspace {
                 let Some(scene) = self.project.scene(&id) else { return };
                 let meta = self.pending_meta.get(&id).unwrap_or(scene.meta());
                 let title = crate::scene_title::field_text(&meta.title).to_owned();
-                self.prompt("Rename scene", "Title (optional)", title, "Rename", move |this, title, _, cx| {
+                let word = self
+                    .project
+                    .scene_level(&id)
+                    .map_or_else(|| "scene".to_owned(), |l| l.lower());
+                self.prompt(format!("Rename {word}"), "Title (optional)", title, "Rename", move |this, title, _, cx| {
                     this.save_now(cx);
                     this.project.rename_scene(&id, crate::scene_title::stored(&title)).map_err(|e| e.to_string())?;
                     this.structure_changed(cx);

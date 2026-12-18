@@ -3,16 +3,17 @@
 //! [`super::sections`].
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-use super::{
-    Problem, StoryTarget, check_file_unchanged, files_with_extension, no_scene, remove_file_if_exists,
-};
+use super::{Problem, StoryTarget, check_file_unchanged, no_scene, remove_file_if_exists};
 use crate::fsutil::{read_to_string, write_atomic};
 use crate::scene::{SCENES_DIR, SceneFile, SceneMeta};
 use crate::structure::Section;
 use crate::structure::moves::no_section;
 use crate::{Error, Project, Result, Slug};
+
+mod load;
+pub(super) use load::parse_scene;
 
 impl Project {
     // ---- Scenes ---------------------------------------------------------
@@ -27,6 +28,25 @@ impl Project {
 
     pub fn scenes(&self) -> impl Iterator<Item = (&Slug, &SceneFile)> {
         self.scenes.iter()
+    }
+
+    /// The leaf level of `scene` (e.g. `Scene`, `Story`, `Chapter`), if placed
+    /// in a leaf section.
+    pub fn scene_level(&self, id: &Slug) -> Option<&crate::levels::Level> {
+        let section = self.structure.section_of(id)?;
+        let level = self.levels().get(&section.level)?;
+        self.levels().is_leaf(&level.id).then_some(level)
+    }
+
+    /// The enclosing parent container section of `scene` (e.g. `Chapter 1` for
+    /// a `Scene` in `Part › Chapter › Scene`, or `None` for a top-level leaf).
+    pub fn scene_parent(&self, id: &Slug) -> Option<&Section> {
+        let section = self.structure.section_of(id)?;
+        if self.levels().is_leaf(&section.level) {
+            section.parent.as_ref().and_then(|pid| self.structure.section(pid))
+        } else {
+            Some(section)
+        }
     }
 
     /// Scenes that have a file but aren't placed in any section.
@@ -112,6 +132,7 @@ impl Project {
     }
 
     /// Change a scene's title. Its id, and so its file name, stay the same.
+    /// Keeps its owning leaf section's title in sync.
     pub fn rename_scene(&mut self, id: &Slug, title: &str) -> Result<()> {
         let title = title.trim();
         if title.is_empty() {
@@ -126,6 +147,22 @@ impl Project {
         updated.set_meta(meta)?;
         write_atomic(&path, updated.to_text().as_bytes())?;
         *scene = updated;
+        self.sync_leaf_title(id, title)?;
+        Ok(())
+    }
+
+    fn sync_leaf_title(&mut self, scene_id: &Slug, title: &str) -> Result<()> {
+        let Some((ix, _)) = self.structure.position(scene_id) else { return Ok(()) };
+        let needs_sync = self.structure.sections.get(ix).is_some_and(|s| {
+            self.levels().is_leaf(&s.level) && s.scenes.len() == 1 && s.title != title
+        });
+        if needs_sync {
+            let mut next = self.structure.clone();
+            if let Some(section) = next.sections.get_mut(ix) {
+                section.title = title.to_owned();
+            }
+            self.set_structure(next)?;
+        }
         Ok(())
     }
 
@@ -194,20 +231,71 @@ impl Project {
         self.scenes.contains_key(id) || self.scene_path(id).exists() || self.structure.position(id).is_some()
     }
 
-    /// The section `id`, if scenes can be put in it: one of the lowest level.
-    fn scene_holder(&self, id: &Slug) -> Result<&Section> {
+    /// The section `id` and the leaf level to place a scene under it: either a
+    /// container section with a direct leaf child level (e.g. `Chapter` above
+    /// `Scene`), or a leaf section itself.
+    fn scene_holder(&self, id: &Slug) -> Result<(&Section, Option<Slug>)> {
         let section = self.structure.section(id).ok_or_else(|| no_section(id))?;
-        if !self.levels().is_lowest(&section.level) {
-            let (title, lowest) = (&section.title, self.levels().lowest_under(&section.level).lower());
-            return Err(Error::Invalid(format!("“{title}” can't hold scenes itself; they go in a {lowest}")));
+        if let Some(leaf) = self.levels().leaf_child(Some(&section.level)) {
+            return Ok((section, Some(leaf.id.clone())));
         }
-        Ok(section)
+        if self.levels().is_leaf(&section.level) {
+            return Ok((section, None));
+        }
+        let target = self
+            .levels()
+            .children(Some(&section.level))
+            .into_iter()
+            .next()
+            .unwrap_or_else(|| self.levels().lowest_under(&section.level))
+            .lower();
+        let title = &section.title;
+        Err(Error::Invalid(format!("“{title}” can't hold scenes itself; they go in a {target}")))
     }
 
-    /// Create an empty scene at the end of `chapter`, a section of the
-    /// lowest level.
+    /// Create a new leaf-level text file (both its `SceneFile` and its leaf
+    /// `Section` in `structure.toml`) inside `parent` (`None` = top-level) at
+    /// child position `index` (`None` = end). Returns the scene ID.
+    pub fn create_leaf_item(
+        &mut self,
+        level: &Slug,
+        title: &str,
+        parent: Option<&Slug>,
+        index: Option<usize>,
+        prose: &str,
+        fill: impl FnOnce(&mut SceneMeta),
+    ) -> Result<Slug> {
+        if !self.levels().is_leaf(level) {
+            return Err(Error::Invalid(format!("level {level} is a folder, not a text file")));
+        }
+        let parent_level = match parent {
+            Some(pid) => Some(&self.structure.section(pid).ok_or_else(|| no_section(pid))?.level),
+            None => None,
+        };
+        if !self.levels().allows(parent_level, level) {
+            let name = self.levels().get(level).map_or_else(|| level.to_string(), |l| l.lower());
+            return Err(Error::Invalid(format!("a {name} cannot be placed here")));
+        }
+        let pov = parent.and_then(|p| self.initial_pov(p, None));
+        let id = self.create_unplaced_scene(title, prose, |meta| {
+            meta.pov = pov;
+            fill(meta);
+        })?;
+        let mut next = self.structure.clone();
+        next.insert_leaf_section(level, title, parent, index, id.clone());
+        self.set_structure(next)?;
+        Ok(id)
+    }
+
+    /// Create an empty scene at the end of `chapter`, a section that holds
+    /// leaf text files.
     pub fn create_scene(&mut self, chapter: &Slug, title: &str) -> Result<Slug> {
-        let len = self.scene_holder(chapter)?.scenes.len();
+        let (_, leaf) = self.scene_holder(chapter)?;
+        let len = if leaf.is_some() {
+            self.structure.direct_children(Some(chapter)).len()
+        } else {
+            self.structure.section(chapter).map_or(0, |s| s.scenes.len())
+        };
         self.create_scene_at(chapter, len, title)
     }
 
@@ -228,7 +316,10 @@ impl Project {
         prose: &str,
         fill: impl FnOnce(&mut SceneMeta),
     ) -> Result<Slug> {
-        self.scene_holder(chapter)?;
+        let leaf = self.scene_holder(chapter)?.1;
+        if let Some(leaf_level) = leaf {
+            return self.create_leaf_item(&leaf_level, title, Some(chapter), Some(index), prose, fill);
+        }
         let pov = self.initial_pov(chapter, None);
         let id = self.create_unplaced_scene(title, prose, |meta| { meta.pov = pov; fill(meta); })?;
         let scenes = &mut self.structure.section_mut(chapter).expect("checked").scenes;
@@ -284,29 +375,52 @@ impl Project {
 
     /// Preview a placement using the same checks and indices as a move.
     pub fn plan_scene_placement(&self, id: &Slug, target: Option<(&Slug, usize)>) -> Result<crate::structure::Structure> {
-        if !self.scenes.contains_key(id) {
-            return Err(no_scene(id));
-        }
-        if let Some((chapter, _)) = target {
-            self.scene_holder(chapter)?;
-        }
+        let scene = self.scenes.get(id).ok_or_else(|| no_scene(id))?;
+        let target_leaf = match target {
+            Some((chapter, _)) => Some(self.scene_holder(chapter)?.1),
+            None => None,
+        };
         let mut structure = self.structure.clone();
-        structure.unplace(id);
-        if let Some((chapter, index)) = target {
-            let scenes = &mut structure.section_mut(chapter).expect("checked").scenes;
-            scenes.insert(index.min(scenes.len()), id.clone());
+        let existing_leaf = structure
+            .section_of(id)
+            .filter(|s| self.levels().is_leaf(&s.level) && s.scenes.len() == 1)
+            .map(|s| s.id.clone());
+        match (target, target_leaf, existing_leaf) {
+            (None, _, _) => {
+                structure.unplace_with_levels(id, self.levels());
+            }
+            (Some((chapter, index)), Some(Some(leaf_level)), Some(sec_id)) => {
+                let keep_level = structure
+                    .section(&sec_id)
+                    .zip(structure.section(chapter))
+                    .is_some_and(|(s, c)| self.levels().allows(Some(&c.level), &s.level));
+                let next_level = (!keep_level).then_some(&leaf_level);
+                structure.move_leaf_section(&sec_id, Some(chapter), index, next_level)?;
+            }
+            (Some((chapter, index)), Some(Some(leaf_level)), None) => {
+                structure.unplace_with_levels(id, self.levels());
+                structure.insert_leaf_section(&leaf_level, &scene.meta().title, Some(chapter), Some(index), id.clone());
+            }
+            (Some((chapter, index)), Some(None), _) => {
+                structure.unplace_with_levels(id, self.levels());
+                if let Some(sec) = structure.section_mut(chapter) {
+                    sec.scenes.insert(index.min(sec.scenes.len()), id.clone());
+                }
+            }
+            (Some(_), None, _) => unreachable!("target implies target_leaf"),
         }
         Ok(structure)
     }
 
     /// Delete a scene's file and its annotations file, and remove it from
-    /// the manuscript. Findings' passages in it are orphaned.
+    /// the manuscript (also removing its leaf section). Findings' passages in
+    /// it are orphaned.
     ///
     /// The files are gone from the folder but not from history: callers
     /// commit a snapshot first, so the scene can be restored.
     pub fn delete_scene(&mut self, id: &Slug) -> Result<()> {
         let path = self.scene_path(id);
-        if self.structure.unplace(id) {
+        if self.structure.unplace_with_levels(id, &self.manifest.manuscript.levels) {
             self.save_structure()?;
         }
         self.scenes.remove(id);
@@ -339,10 +453,12 @@ impl Project {
         else if meta.template.is_some() { self.ensure_format(crate::manifest::TEMPLATE_FORMAT)?; }
         let path = self.scene_path(&id);
         let scene = self.scenes.get_mut(&id).expect("checked");
+        let title = meta.title.clone();
         let mut updated = scene.clone();
         updated.set_meta(meta)?;
         write_atomic(&path, updated.to_text().as_bytes())?;
         *scene = updated;
+        self.sync_leaf_title(&id, &title)?;
         Ok(())
     }
 
@@ -357,70 +473,4 @@ impl Project {
     pub fn manuscript_word_count(&self) -> usize {
         self.structure.scenes().map(|s| self.scene_word_count(s)).sum()
     }
-
-    // ---- Loading --------------------------------------------------------
-
-    pub(super) fn load_scenes(&mut self, problems: &mut Vec<Problem>) {
-        let dir = self.root.join(SCENES_DIR);
-        let files = files_with_extension(&dir, "html", problems);
-        let threads = std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get).min(8);
-        if files.len() < 16 || threads <= 1 {
-            for (id, path) in files {
-                match read_to_string(&path).and_then(|text| parse_scene(&id, &path, &text)) {
-                    Ok((scene, wrong_id)) => {
-                        problems.extend(wrong_id);
-                        self.words.insert(id.clone(), crate::text::word_count(scene.prose()));
-                        self.scenes.insert(id, scene);
-                    }
-                    Err(e) => problems.push(Problem { path, message: e.to_string() }),
-                }
-            }
-            return;
-        }
-        let chunk_size = files.len().div_ceil(threads);
-        let chunks: Vec<_> = std::thread::scope(|scope| {
-            let handles: Vec<_> = files
-                .chunks(chunk_size)
-                .map(|chunk| {
-                    scope.spawn(move || {
-                        let mut loaded = Vec::with_capacity(chunk.len());
-                        let mut chunk_problems = Vec::new();
-                        for (id, path) in chunk {
-                            match read_to_string(path).and_then(|text| parse_scene(id, path, &text)) {
-                                Ok((scene, wrong_id)) => {
-                                    chunk_problems.extend(wrong_id);
-                                    let words = crate::text::word_count(scene.prose());
-                                    loaded.push((id.clone(), scene, words));
-                                }
-                                Err(e) => chunk_problems.push(Problem { path: path.clone(), message: e.to_string() }),
-                            }
-                        }
-                        (loaded, chunk_problems)
-                    })
-                })
-                .collect();
-            handles.into_iter().filter_map(|h| h.join().ok()).collect()
-        });
-        for (loaded, chunk_problems) in chunks {
-            problems.extend(chunk_problems);
-            for (id, scene, words) in loaded {
-                self.words.insert(id.clone(), words);
-                self.scenes.insert(id, scene);
-            }
-        }
-    }
-}
-
-/// Parse the scene file of `id`. The file name decides the id: later code
-/// finds the scene's file by the one in its metadata, so another id in the
-/// metadata is corrected there, and reported as the problem returned.
-/// The file keeps it until the scene's details are next written.
-pub(super) fn parse_scene(id: &Slug, path: &Path, text: &str) -> Result<(SceneFile, Option<Problem>)> {
-    let mut scene = SceneFile::parse(path, text, || SceneMeta::new(id.clone(), id.to_string()))?;
-    if &scene.meta().id == id {
-        return Ok((scene, None));
-    }
-    let message = format!("metadata id {} doesn't match the file name; using {id}", scene.meta().id);
-    scene.correct_meta(|meta| meta.id = id.clone());
-    Ok((scene, Some(Problem { path: path.to_path_buf(), message })))
 }

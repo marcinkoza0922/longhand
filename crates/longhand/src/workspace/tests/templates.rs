@@ -44,10 +44,11 @@ fn escape_cancels_both_commands_and_a_chapter_asks_only_once(cx: &mut TestAppCon
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     let p = Project::open(&root).unwrap();
-    let chapter = p.structure.sections.last().unwrap();
+    let chapter = p.chapters().last().unwrap();
+    let first_scene = p.structure.scenes_in(&chapter.id).next().unwrap().clone();
     assert_eq!(chapter.template, Some(slug("sky")));
     assert_eq!(chapter.title, "Chapter II");
-    assert_eq!(p.scene(&chapter.scenes[0]).unwrap().meta().template, Some(slug("star")));
+    assert_eq!(p.scene(&first_scene).unwrap().meta().template, Some(slug("star")));
     cx.simulate_input("Visible.");
     cx.simulate_keystrokes("ctrl-s");
     cx.run_until_parked();
@@ -56,7 +57,7 @@ fn escape_cancels_both_commands_and_a_chapter_asks_only_once(cx: &mut TestAppCon
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     let saved = Project::open(&root).unwrap();
-    let file = saved.scene(&chapter.scenes[0]).unwrap();
+    let file = saved.scene(&first_scene).unwrap();
     assert_eq!(file.prose(), "Visible.");
     assert_eq!(file.meta().template, None);
     cx.simulate_keystrokes("ctrl-n");
@@ -76,16 +77,17 @@ fn a_single_scene_choice_skips_the_picker_even_with_several_chapters(cx: &mut Te
         both(&mut ws.project);
         ws.project.save_template(Kind::Scene, None, None, vec![slug("star")]).unwrap();
         ws.project.save_template(Kind::Chapter, None, None, vec![slug("sky"), slug("default")]).unwrap();
-        let id = ws.project.structure.sections[0].id.clone();
+        let id = ws.project.chapters().next().unwrap().id.clone();
         ws.project.delete_section(&id).unwrap();
     });
     cx.simulate_keystrokes("ctrl-n");
     cx.run_until_parked();
     let saved = Project::open(&root).unwrap();
-    assert_eq!(saved.structure.sections.len(), 1);
-    assert_eq!(saved.structure.sections[0].scenes.len(), 1);
-    assert_eq!(saved.structure.sections[0].template, None);
-    assert_eq!(saved.structure.sections[0].title, "Chapter I");
+    let chapters: Vec<_> = saved.chapters().collect();
+    assert_eq!(chapters.len(), 1);
+    assert_eq!(saved.structure.scenes_in(&chapters[0].id).count(), 1);
+    assert_eq!(chapters[0].template, None);
+    assert_eq!(chapters[0].title, "Chapter I");
 }
 
 fn click(cx: &mut VisualTestContext, selector: &'static str) {

@@ -434,7 +434,7 @@ pub(super) const KEYWORDS: &[(&str, &[&str])] = &[
     ("manuscript_view::ColumnOptions", &["outline", "adjust selected column", "column width", "wrap"]),
     ("manuscript_view::ToggleThreadLegend", &["thread colors", "thread dots"]),
     ("workspace::OpenOutline", &["table", "outliner", "spreadsheet", "synopsis", "scene list"]),
-    ("workspace::OpenReading", &["whole novel", "continuous", "scrivenings", "read through", "one page"]),
+    ("workspace::OpenReading", &["whole novel", "continuous", "combined", "read through", "one page"]),
     ("workspace::ReaderMode", &["read", "book", "epub", "bookmark", "highlight"]),
     ("workspace::NewFinding", &["plot hole", "contradiction", "inconsistency", "problem", "issue"]),
     ("workspace::ResolveFinding", &["fixed", "done"]),

@@ -26,17 +26,17 @@ name = "Chapter"
 parent = "part"
 ```
 
-- **Any leaf level (one with no sublevels) holds scenes.** Scenes in none of
-  those sections are Unplaced scenes.
+- **Any base/leaf level (one with no sublevels) is a text file.** Parent levels (ones with sublevels) are folders; clicking a parent section opens all of its descendant text files together in one editable combined page.
 - **No `required` flag.** All non-manuscript levels are optional (e.g. a
   chapter may stand outside a part, as a prologue does). Legacy `required`
   keys in older manifests are ignored on load and stripped on save.
-- **`in_book`** (**Include in manuscript**, on by default) is for levels that
-  only help to plan: many writers think in acts and never print them.
-- **At most four levels inside any manuscript**, so that headings inside
-  scenes still fit under them in exports. Multiple branches can sit side by
-  side.
-- **No `[manuscript]` table** means the default, `Part › Chapter`. Existing
+- **`in_book`** (**Include in manuscript**, on by default for container and
+  heading levels, off by default for `Scene` in presets) controls whether a
+  level's titles are printed as headings in manuscript exports.
+- **At most five levels inside any manuscript** (four container levels plus a
+  leaf text level), so that headings inside text files still fit under them in
+  exports. Multiple branches can sit side by side.
+- **No `[manuscript]` table** means the default, `Part › Chapter › Scene`. Existing
   parentless multi-level lists upgrade automatically to a linear chain on
   load; multi-root trees write `level_tree = true` when every level is a root.
 
@@ -87,18 +87,19 @@ Each level has its own definitions in `[[manuscript.field]]`.
 
 ## Changing the schema
 
-Starting presets (**Part › Chapter**, **Chapter**, **Act › Chapter**,
-**Book › Part › Chapter**, **Series**) are chosen in the **New project**
+Starting presets (**Part › Chapter › Scene**, **Chapter › Scene**, **Act › Chapter › Scene**,
+**Book › Part › Chapter › Scene**, **Series**) are chosen in the **New project**
 dialog when creating a project.
 
 Project settings has a unified **Schemas** page whose live tree shows **Project**
-(nested levels acting like directories, plus **Scene**) alongside **Codex**
+(nested levels acting as folders when they have sublevels and as text files at
+the leaves) alongside **Codex**
 (types and subtypes). In both trees, **+** adds a child level/subtype, fields
 are added and edited in the right-hand pane, tree items can be dragged to
 reparent/reorder, and fields can be dragged to reorder. Each Project level has
 its **Name** (renaming automatically derives its fresh ID and migrates sections,
 custom fields, section references and saved views), either **Include in
-manuscript** (default on, only on sublevels of a manuscript level) or
+manuscript** (only on sublevels of a manuscript level) or
 **Manuscript** (only outside a manuscript, and disabled whenever a sublevel is
 already a manuscript — the two toggles never appear on the same level), and
 a red **Delete** button (disabled while the level has sublevels, sections, or is
@@ -109,10 +110,10 @@ What a change does to the novel's sections:
 |---|---|
 | Rename a level | nothing moves; its ID updates and sections, fields, references and views migrate automatically |
 | Add a top-level item | nothing moves |
-| Add a sublevel under a leaf level | scenes in that level's sections move into new sections of the new sublevel |
+| Add a sublevel under a base text-file level | existing text files convert automatically into folders, each holding a child text file with its prose intact (and custom fields for the parent level move onto the folder) |
 | Move a level to another parent | sections stay in reading order and reattach to valid ancestors |
 | Mark a level as **Manuscript** | runs of descendant sections outside one are wrapped in a new manuscript section |
-| Delete an empty leaf level | nothing moves (refused if it has sublevels, sections, or is the sole level) |
+| Delete an empty leaf level | nothing moves (refused if it has sublevels, sections, or is the sole level); if its parent becomes a leaf again, empty parent folders convert into empty text files |
 
 - A change that moves or removes sections **asks first**, with counts
   ("Remove Part? Its 3 titles are lost; the 24 chapters stay in order"),
@@ -125,10 +126,12 @@ What a change does to the novel's sections:
 ## In the app
 
 - **Commands.** **New chapter** (`workspace::NewSection`, with the Standard
-  key it had) makes a section of the lowest level, and its label uses that
+  key it had) makes a section of the chapter level, and its label uses that
   level's name ("New chapter"). **New section…**
   (`workspace::NewSectionOfLevel`) asks which level. The binder's context
-  menu lists every level ("New part", "New chapter", "New scene").
+  menu and **+** button on each directory list only its direct child levels
+  (e.g. **New part** on Project, **New chapter** on a part, **New scene** on
+  a chapter). **Change ID…** is omitted from the binder context menu.
   **Move to…** (`workspace::MoveTo`) works on scenes, sections and notes.
   For manuscript items it lists only the places the schema allows.
 - **Moving** up or down goes among a section's neighbours and, at the edge,

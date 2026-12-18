@@ -36,7 +36,7 @@ impl Project {
                 let mut next = self.structure.clone();
                 let section = next
                     .section_mut(id)
-                    .filter(|s| self.levels().is_lowest(&s.level))
+                    .filter(|s| self.levels().is_chapter_level(&s.level))
                     .ok_or_else(|| Error::Invalid(format!("No chapter “{id}”")))?;
                 section.template = choice;
                 self.apply_move(&self.structure.clone(), next)
@@ -60,9 +60,10 @@ impl Project {
         requested: Kind,
         choice: Option<Slug>,
     ) -> Result<Slug> {
-        let level = &self.levels().lowest().id;
+        let level = self.levels().chapter_level().id.clone();
+        let is_leaf = self.levels().is_leaf(&level);
         let mut structure = self.structure.clone();
-        let id = structure.add_section(level, title, near, self.levels())?;
+        let id = structure.add_section(&level, title, near, self.levels())?;
         let first = match requested {
             Kind::Chapter => {
                 let book = structure.manuscript_of(&id, self.levels()).map(|s| &s.id);
@@ -72,6 +73,19 @@ impl Project {
             }
             Kind::Scene => choice,
         };
+        if is_leaf {
+            let parent = structure.section(&id).and_then(|s| s.parent.clone());
+            let pov = parent.as_ref().and_then(|p| self.initial_pov(p, first.as_ref()));
+            let scene_id = self.create_unplaced_scene(title, "", |meta| {
+                meta.template = first;
+                meta.pov = pov;
+            })?;
+            if let Some(section) = structure.section_mut(&id) {
+                section.scenes.push(scene_id.clone());
+            }
+            self.set_structure(structure)?;
+            return Ok(scene_id);
+        }
         self.set_structure(structure)?;
         self.create_scene_from_template(&id, 0, first)
     }

@@ -143,7 +143,13 @@ impl Workspace {
             SceneEditorEvent::AddAlias(id, name) => self.add_alias(id, name, window, cx),
             SceneEditorEvent::AddToDictionary(word) => self.add_to_dictionary(word, cx),
             // Comments and findings are about scenes.
-            SceneEditorEvent::TitleChanged(_) | SceneEditorEvent::AnnotationsChanged | SceneEditorEvent::Finding(_) => {}
+            SceneEditorEvent::TitleChanged(_)
+            | SceneEditorEvent::AnnotationsChanged
+            | SceneEditorEvent::Finding(_)
+            | SceneEditorEvent::Focused
+            | SceneEditorEvent::HeightChanged
+            | SceneEditorEvent::BoundaryUp
+            | SceneEditorEvent::BoundaryDown => {}
         }
     }
 

@@ -72,7 +72,7 @@ fn levels_are_nested_and_named() {
     let mut h = Harness::new();
     let manifest = h.root.join("longhand.toml");
     let text = fs::read_to_string(&manifest).unwrap();
-    let levels = "\n[[manuscript.level]]\nid = \"part\"\nname = \"Act\"\n\n[[manuscript.level]]\nid = \"chapter\"\nname = \"Sequence\"\n";
+    let levels = "\n[[manuscript.level]]\nid = \"part\"\nname = \"Act\"\n\n[[manuscript.level]]\nid = \"chapter\"\nname = \"Sequence\"\nin = \"part\"\n\n[[manuscript.level]]\nid = \"scene\"\nname = \"Scene\"\nin = \"chapter\"\nin_book = false\n";
     fs::write(&manifest, format!("{text}{levels}")).unwrap();
     let section = |level: &str, id: &str, rest: &str| format!("[[section]]\nlevel = \"{level}\"\nid = \"{id}\"\n{rest}\n");
     let structure = [

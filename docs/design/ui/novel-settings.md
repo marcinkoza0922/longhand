@@ -53,18 +53,20 @@ use that selection. Reset removes an override and restores inheritance.
 - **Schemas** merges [Project structure](../sections/manuscript-levels.md#changing-the-schema)
   (milestones 16 and 32) and custom [fields](../improvements/manuscript-fields.md)
   into a full-pane split view: a live **Schema tree** on the left showing
-  **Project** (nested directory-like levels and **Scene**) and
+  **Project** (nested folder levels with base leaf levels as text files) and
   **Codex** (every [Codex type](../sections/codex.md), including hidden empty
   types, with its nested [subtypes](../sections/codex.md#subtypes)), and
   the selected item's editor on the right. In both trees, items with no children
   aren't expandable, **+** adds a child level or subtype (never a field), and
-  items can be dragged to reparent or reorder. Fields are added, edited,
+  items can be dragged to reparent or reorder. Giving a base text-file level a
+  child converts its existing text files into folders holding child text files
+  automatically. Fields are added, edited,
   drag-reordered, and deleted in the right-hand pane. Renaming a Project level
   or Codex type derives its ID automatically, rejecting duplicate sibling names.
   Red **Delete** buttons are disabled whenever a Project level still has
   sublevels or sections (or is the sole level), or a Codex type still has
   subtypes or entries. Project levels inside a manuscript show **Include in
-  manuscript** (default on) and never **Manuscript**; levels outside a
+  manuscript** and never **Manuscript**; levels outside a
   manuscript show **Manuscript** (disabled when a sublevel is already a
   manuscript; manuscript levels have a distinct color and book icon) and never
   **Include in manuscript**. **Type details…** opens a modal

@@ -174,8 +174,11 @@ fn marks(cx: &mut VisualTestContext) -> (bool, bool) {
 
 fn manuscript(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> String {
     workspace.read_with(cx, |ws, _| {
-        let sections = ws.project.structure.sections.iter().map(|s| {
-            let scenes: Vec<&str> = s.scenes.iter().map(Slug::as_str).collect();
+        let (levels, structure) = (ws.project.levels(), &ws.project.structure);
+        let sections = structure.sections.iter().filter(|s| !levels.is_leaf(&s.level)).map(|s| {
+            let scenes: Vec<&str> = structure.direct_children(Some(&s.id)).into_iter()
+                .filter_map(|ix| structure.sections.get(ix)).filter(|c| levels.is_leaf(&c.level))
+                .flat_map(|c| c.scenes.iter().map(Slug::as_str)).collect();
             let parent = s.parent.as_ref().map_or_else(String::new, |p| format!("{p}/"));
             format!("{parent}{}({})", s.id, scenes.join(" "))
         });
@@ -479,21 +482,18 @@ fn codex_context_menu_starts_the_same_picker_in_a_blank_novel(cx: &mut TestAppCo
     cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::none());
     cx.simulate_mouse_up(at, MouseButton::Right, Modifiers::none());
     cx.run_until_parked();
-    assert!(cx.debug_bounds("menu-item-New type…").is_none());
-    assert!(cx.debug_bounds("menu-item-New calendar…").is_none());
+    assert!(cx.debug_bounds("menu-item-New type…").is_none() && cx.debug_bounds("menu-item-New calendar…").is_none());
     assert!(cx.debug_bounds("menu-item-Show empty types").is_some());
     click("menu-item-New entry…", cx);
-    let expected = [
+    assert_eq!(rows(cx), [
         "Character", "Concept", "Faction", "Item", "Location",
         "Character › Main", "Character › Minor", "Character › Supporting", "Calendar",
-    ];
-    assert_eq!(rows(cx), expected);
+    ]);
     click("picker-create", cx);
-    answer("Spell", cx);
-    answer("The Fog", cx);
-    check_entry(&ws, "the-fog", "spell", cx);
-    add_to("group:codex", cx);
-    answer("Boat", cx);
-    answer("Ferry", cx);
-    check_entry(&ws, "ferry", "boat", cx);
+    for (a, b, slug) in [("Spell", "The Fog", "the-fog"), ("Boat", "Ferry", "ferry")] {
+        if slug == "ferry" { add_to("group:codex", cx); }
+        answer(a, cx);
+        answer(b, cx);
+        check_entry(&ws, slug, &a.to_lowercase(), cx);
+    }
 }

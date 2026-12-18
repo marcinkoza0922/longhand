@@ -83,12 +83,14 @@ impl ReadingView {
         }
         let shown = block.clone();
         root.on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-            this.focus.focus(window, cx);
-            if event.click_count() == 2 {
-                let at = layouts
-                    .iter()
-                    .find_map(|(start, layout)| layout.index_for_position(event.position()).ok().map(|i| start + i));
-                this.open(scene, shown.source(at.unwrap_or_default()), cx);
+            let at = layouts
+                .iter()
+                .find_map(|(start, layout)| layout.index_for_position(event.position()).ok().map(|i| start + i))
+                .unwrap_or_default();
+            if event.click_count() >= 2 {
+                this.open(scene, shown.source(at), cx);
+            } else {
+                this.edit_inline(scene, shown.source(at), window, cx);
             }
         }))
         .into_any_element()

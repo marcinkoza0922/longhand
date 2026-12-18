@@ -64,6 +64,11 @@ pub enum StoryEvent {
     FilterScenes(crate::manuscript::model::Filters),
     FilterField(String),
     EditField { target: BinderRef, key: String },
+    /// Mount an inline prose editor for `scene` inside the active ReadingView,
+    /// optionally focusing at byte offset `at`.
+    MountEditor { scene: Slug, at: Option<usize> },
+    /// Create a new direct child item inside an empty parent section in Read.
+    NewChildSection { level: Slug },
     /// The view changed a mode worth remembering (order, lanes, scrubber
     /// position): persist the UI state.
     StateChanged,
