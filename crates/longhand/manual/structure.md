@@ -23,13 +23,13 @@ If a move would change what a POV character or the reader knows, [check the prev
 
 In the tree these commands act on the highlighted row. A group such as **Project** or **Editorial** and an empty result list have no scene to move, rename or delete. Right-click commands apply to the row you clicked. In the corkboard and outline, commands follow the selected card or row.
 
-A new scene opens ready to type in. You can leave the title blank. After a save, the binder shows the opening words in place of “Untitled scene”. You can [filter](#filtering) by those words or use them in **Go to scene…**. Giving the scene a title replaces that label. Clear the title to show the opening words again.
+Adding a scene or section from the binder's **+**, right-click menu, or planning views prompts for its title and follows any detected numbering pattern in existing titles (such as *Act 1*, *Act 2* → *Act 3* or *Act I*, *Act II* → *Act III*). Pressing **New scene** from a chapter's Read text editor skips the prompt and inherits the chapter's title. For a scene, you can leave the title blank: after a save, the binder shows the opening words in place of “Untitled scene”. You can [filter](#filtering) by those words or use them in **Go to scene…**. Giving the scene a title replaces that label. Clear the title to show the opening words again.
 
 **Moving.** A scene moved up from the top of its chapter goes to the end of the previous chapter, and moved down from the bottom, to the start of the next. A chapter moves the same way among parts, stopping between two parts on its way if chapters may stand on their own. A part takes everything in it along. Moving and deleting only work from the binder's tree (with the keyboard in it) or from the [corkboard and the outline](planning.md), so they can't happen by accident while you write.
 
 **IDs.** Every scene, chapter and part has an ID, such as `dockside`, made from its first title. The ID is the scene's file name and is how everything else refers to it, so renaming a scene keeps its ID. **Change ID…** renames the file and updates every reference to the scene in the project. IDs are lowercase letters, digits and hyphens.
 
-**Deleting.** Longhand asks you to confirm each deletion. Press `Escape` to cancel. If edits can't be saved, Longhand asks about them first. When you confirm, Longhand saves a snapshot in [History](files.md#history) before removing anything. Deleting a chapter moves its scenes to **Unplaced scenes**. Deleting a part keeps its chapters in their place in the order.
+**Deleting.** Completely blank entries (an empty, untitled or default-named scene with no prose or metadata, or an empty default-named section) delete immediately without a confirmation dialog—and can still be restored with **Undo** in the status bar. For anything with prose, metadata, custom title or children, Longhand asks you to confirm first. Press `Escape` to cancel. If edits can't be saved, Longhand asks about them first. Before removing anything, Longhand saves a snapshot in [History](files.md#history). Deleting a chapter moves its scenes to **Unplaced scenes**. Deleting a part keeps its chapters in their place in the order.
 
 **Undoing a binder change.** After a deletion, a move or a change of group, click **Undo** in the status bar. A deleted scene returns to its place with its annotations. In the binder tree, corkboard or outline, press {workspace::UndoBinder} repeatedly to go further back. **Edit → Undo Binder Change** works from the page too. Each undo makes its own [commit](files.md#version-control). If a file it would restore has changed or its name is taken, Longhand leaves the change in place and tells you why. Closing the project clears the undo steps. The snapshot stays in History.
 
@@ -261,6 +261,8 @@ The inspector shows the details of what is open. With a story view, the corkboar
 - **Ambiguous names**: names that more than one entry uses, which aren't linked automatically. See [The Codex](codex.md).
 - **Comments & suggestions**, **Orphaned** and **Closed**: the scene's annotations. See [comments and suggestions](annotations.md#comments-and-suggestions).
 - **Events shown** and **Based on this scene** list the events the scene depicts and what uses it as a source, with stale items marked.
+
+**For a section (act, part or chapter):** its level, rolled-up word count, editable **Synopsis**, and any custom [planning fields](#planning-fields) defined for its level.
 
 **For a Codex entry:** whether it is stale, the scenes that mention it, in reading order (**Mentioned in**), and what refers to it (**Referenced by**).
 

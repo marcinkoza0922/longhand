@@ -376,6 +376,7 @@ impl Reshaped {
                         id: id.clone(),
                         parent: valid_parent,
                         title,
+                        synopsis: String::new(),
                         scenes: Vec::new(),
                     };
                     ids.sections.push(new.clone());
@@ -429,6 +430,7 @@ impl Reshaped {
                     id,
                     parent,
                     title,
+                    synopsis: String::new(),
                     scenes,
                 };
                 ids.sections.push(new.clone());

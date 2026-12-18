@@ -1,8 +1,9 @@
 //! The Manuscript document: the corkboard and the outline, what is edited
 //! and moved in them, and the binder's selection going along.
 
-mod planning;
 mod continuity;
+mod outlining;
+mod planning;
 
 use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px, size};
 use longhand_core::manifest::StartupOpen;
@@ -192,14 +193,14 @@ fn moves_a_card_with_the_keyboard_and_the_mouse(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_new_scene_is_described_where_it_was_made(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
-    novel.keys("ctrl-alt-v c ctrl-n");
+    novel.keys("ctrl-alt-v c ctrl-n enter");
     novel.type_text("A letter comes.");
     assert_eq!(novel.order(), ["untitled-scene", "untitled-scene-2", "harbour", "storm"]);
     assert_eq!(novel.meta("untitled-scene-2").synopsis, "A letter comes.");
     novel.keys("ctrl-alt-v o ctrl-n");
     novel.type_text("The letter");
     novel.keys("enter");
-    assert_eq!(novel.meta("untitled-scene-3").title, "The letter");
+    assert_eq!(novel.meta("the-letter").title, "The letter");
 }
 
 #[gpui::test]
@@ -280,7 +281,7 @@ fn sorting_the_outline_leaves_the_manuscript_alone(cx: &mut TestAppContext) {
     novel.click("outline-sort-title");
     novel.keys("home");
     assert_eq!(novel.selected(), Some(scene("untitled-scene")), "the other way");
-    novel.keys("s home down down");
+    novel.keys("s home down down down down");
     assert_eq!(novel.selected(), Some(scene("storm")), "the manuscript's order again");
     assert_eq!(novel.order(), before);
 }
@@ -316,7 +317,7 @@ fn planning_views_confirm_and_undo_with_the_keyboard(cx: &mut TestAppContext) {
 
     let mut novel = setup(cx);
     let original = novel.order();
-    for keys in ["ctrl-alt-v c right", "ctrl-alt-v o home down"] {
+    for keys in ["ctrl-alt-v c right", "ctrl-alt-v o home down down"] {
         novel.keys(keys);
         assert_eq!(novel.selected(), Some(scene("harbour")));
         novel.keys("delete");

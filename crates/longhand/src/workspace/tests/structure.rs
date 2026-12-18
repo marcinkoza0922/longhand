@@ -11,8 +11,10 @@ use super::{SCENE, editor_text, setup, setup_with_root};
 
 #[gpui::test]
 fn new_scene_shortcut_creates_and_opens_a_scene(cx: &mut TestAppContext) {
-    let (_dir, root, workspace, cx) = setup(cx);
+    let (_dir, root, workspace, cx) = setup_with_root(cx);
     cx.simulate_keystrokes("ctrl-n");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert!(root.join("manuscript/scenes/untitled-scene-2.html").is_file());
     workspace.read_with(cx, |ws, cx| {
@@ -32,8 +34,11 @@ fn new_scene_shortcut_creates_and_opens_a_scene(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn binder_keys_reorder_scenes(cx: &mut TestAppContext) {
-    let (_dir, root, workspace, cx) = setup(cx);
+    let (_dir, root, workspace, cx) = setup_with_root(cx);
     cx.simulate_keystrokes("ctrl-n");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
     cx.simulate_keystrokes("ctrl-1");
     cx.run_until_parked();
     cx.simulate_keystrokes("alt-up");
@@ -122,6 +127,9 @@ fn deleting_a_scene_waits_for_confirmation_then_commits_before_removal(cx: &mut 
     let (_dir, root, workspace, cx) = setup_with_root(cx);
     let path = "manuscript/scenes/untitled-scene-2.html";
     cx.simulate_keystrokes("ctrl-n");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
     cx.simulate_input("Doomed prose.");
     cx.simulate_keystrokes("ctrl-1");
     cx.run_until_parked();
@@ -160,6 +168,8 @@ fn deleting_a_scene_waits_for_confirmation_then_commits_before_removal(cx: &mut 
 fn move_to_chapter_asks_which_chapter(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup_with_root(cx);
     cx.simulate_keystrokes("ctrl-alt-n");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     workspace.update_in(cx, |ws, window, cx| ws.open_scene(Slug::new("untitled-scene").unwrap(), true, window, cx));
     cx.run_until_parked();

@@ -100,6 +100,11 @@ impl Workspace {
             | StoryEvent::OpenScene { .. }
             | StoryEvent::MountEditor { .. }
             | StoryEvent::NewChildSection { .. }
+            | StoryEvent::ScopeSection(_)
+            | StoryEvent::SectionSynopsis { .. }
+            | StoryEvent::RenameSection { .. }
+            | StoryEvent::AddItem { .. }
+            | StoryEvent::DeleteItem(_)
             | StoryEvent::SaveFact(_)
             | StoryEvent::MarkUpToDate(_)
             | StoryEvent::ReviewFact(_)
@@ -122,7 +127,28 @@ impl Workspace {
                 }
             }
             StoryEvent::NewChildSection { level } => {
-                self.on_new_section_of(&super::sections::NewSectionOf { level: level.clone() }, window, cx);
+                self.new_child_from_reader(level, window, cx);
+            }
+            StoryEvent::ScopeSection(section) => {
+                self.scope_manuscript(section.clone(), window, cx);
+            }
+            StoryEvent::SectionSynopsis { section, synopsis } => {
+                self.section_synopsis_edited(section, synopsis, cx);
+            }
+            StoryEvent::RenameSection { section, title } => {
+                if let Err(e) = self.project.rename_section(section, title) {
+                    self.report_error(e, cx);
+                } else {
+                    self.structure_changed(cx);
+                }
+            }
+            StoryEvent::AddItem { parent, level } => {
+                self.add_item_in(parent.clone(), level, window, cx);
+            }
+            StoryEvent::DeleteItem(item) => {
+                if self.can_delete(item) {
+                    self.ask_to_delete(item.clone(), window, cx);
+                }
             }
             StoryEvent::Selected(selection) => {
                 if self.pane.story_selection != *selection {

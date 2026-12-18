@@ -114,9 +114,113 @@ impl Workspace {
         inside.iter().filter(|s| &s.level == level).count() + 1
     }
 
+    /// Create a direct child from the combined chapter/section text editor.
+    /// For leaf scenes inside a chapter, inherit the chapter's title without prompting.
+    pub(super) fn new_child_from_reader(&mut self, level: &Slug, window: &mut Window, cx: &mut Context<Self>) {
+        if self.project.levels().is_leaf(level)
+            && let Some(BinderRef::Section(parent_id)) = self.pane.target().cloned()
+            && let Some(parent_title) = self.project.structure.section(&parent_id).map(|s| s.title.clone())
+        {
+            let level = level.clone();
+            let near = parent_id.clone();
+            return self.pick_new_template(Kind::Scene, Some(&near), window, cx, move |ws, choice, window, cx| {
+                let result = ws.project.create_leaf_item(&level, &parent_title, Some(&parent_id), None, "", |meta| {
+                    meta.template = choice;
+                });
+                ws.created_scene(result, window, cx);
+            });
+        }
+        self.new_section(level, window, cx);
+    }
+
+    /// Add a new child of `level` inside `parent` (from Outline or Corkboard),
+    /// prompting with a smart pattern-detected title.
+    pub(super) fn add_item_in(
+        &mut self,
+        parent: Option<Slug>,
+        level: &Slug,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let levels = self.project.levels();
+        let is_leaf = levels.is_leaf(level);
+        let is_chapter = levels.is_chapter_level(level);
+        let level = level.clone();
+        let near = parent.clone();
+        if is_chapter && !is_leaf {
+            self.pick_new_template(Kind::Chapter, near.as_ref(), window, cx, move |ws, choice, window, cx| {
+                ws.new_section_near(&level, parent, Some((Kind::Chapter, choice)), window, cx);
+            });
+        } else if is_leaf {
+            self.pick_new_template(Kind::Scene, near.as_ref(), window, cx, move |ws, choice, window, cx| {
+                ws.new_section_near(&level, parent, Some((Kind::Scene, choice)), window, cx);
+            });
+        } else {
+            self.new_section_near(&level, parent, None, window, cx);
+        }
+    }
+
     pub(super) fn new_section_near(
         &mut self,
         level: &Slug,
+        near: Option<Slug>,
+        template: Option<(Kind, Option<Slug>)>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(level_def) = self.project.levels().get(level).cloned() else { return };
+        let is_leaf = self.project.levels().is_leaf(level);
+        let word = level_def.lower();
+        let required = !is_leaf || level_def.in_book;
+        let book = near.as_ref().and_then(|id| self.project.manuscript_of(id));
+        let default_roman = self.project.levels().is_chapter_level(level)
+            && self
+                .project
+                .template(
+                    Kind::Chapter,
+                    book.map(|s| &s.id),
+                    template.as_ref().and_then(|(k, c)| matches!(k, Kind::Chapter).then_some(c.as_ref()).flatten()),
+                )
+                .number_style
+                == longhand_core::templates::NumberStyle::Roman;
+        let parent_hint = near.as_ref().and_then(|id| {
+            let sec = self.project.structure.section(id)?;
+            if self.project.levels().allows(Some(&sec.level), level) {
+                Some(sec.id.clone())
+            } else {
+                sec.parent.clone()
+            }
+        });
+        let suggested = self.project.suggest_next_title(level, parent_hint.as_ref(), default_roman);
+        let detail = if required { "Title" } else { "Title (optional)" };
+        let level = level.clone();
+        self.prompt(
+            format!("New {word}"),
+            detail,
+            suggested,
+            "Create",
+            move |ws, title, window, cx| {
+                let trimmed = title.trim();
+                if required && trimmed.is_empty() {
+                    return Err(format!("A {word} needs a title."));
+                }
+                let chosen = if is_leaf {
+                    crate::scene_title::stored(trimmed).to_owned()
+                } else {
+                    trimmed.to_owned()
+                };
+                ws.create_section_now(&level, Some(chosen), near.clone(), template.clone(), window, cx);
+                Ok(())
+            },
+            window,
+            cx,
+        );
+    }
+
+    pub(super) fn create_section_now(
+        &mut self,
+        level: &Slug,
+        explicit_title: Option<String>,
         near: Option<Slug>,
         template: Option<(Kind, Option<Slug>)>,
         window: &mut Window,
@@ -127,14 +231,16 @@ impl Workspace {
         let book = near.as_ref().and_then(|id| self.project.manuscript_of(id));
         let number = self.new_section_number(level, book);
         if self.project.levels().is_leaf(level) {
-            let title = if !level_def.in_book {
-                longhand_core::scene::UNTITLED.to_owned()
-            } else if let Some((Kind::Chapter, ref choice)) = template {
-                let chapter = self.project.template(Kind::Chapter, book.map(|s| &s.id), choice.as_ref());
-                chapter.chapter_title(name, number)
-            } else {
-                format!("{name} {number}")
-            };
+            let title = explicit_title.unwrap_or_else(|| {
+                if !level_def.in_book {
+                    longhand_core::scene::UNTITLED.to_owned()
+                } else if let Some((Kind::Chapter, ref choice)) = template {
+                    let chapter = self.project.template(Kind::Chapter, book.map(|s| &s.id), choice.as_ref());
+                    chapter.chapter_title(name, number)
+                } else {
+                    format!("{name} {number}")
+                }
+            });
             let parent = near.as_ref().filter(|pid| {
                 self.project
                     .structure
@@ -160,22 +266,26 @@ impl Workspace {
         if let Some((kind, choice)) = template
             && self.project.levels().is_chapter_level(level)
         {
-            // A chapter made to hold a new scene uses the book's default
-            // chapter template, even when the scene has an explicit choice.
             let explicit = match kind {
                 Kind::Chapter => choice.as_ref(),
                 Kind::Scene => None,
             };
-            let chapter = self.project.template(Kind::Chapter, book.map(|s| &s.id), explicit);
-            let title = chapter.chapter_title(name, number);
+            let title = explicit_title.unwrap_or_else(|| {
+                let chapter = self.project.template(Kind::Chapter, book.map(|s| &s.id), explicit);
+                chapter.chapter_title(name, number)
+            });
             let result = self.project.create_chapter_with_scene(&title, near.as_ref(), kind, choice);
             return self.created_scene(result, window, cx);
         }
-        let title = format!("{name} {number}");
+        let title = explicit_title.unwrap_or_else(|| format!("{name} {number}"));
         match self.project.create_section(level, &title, near.as_ref()) {
             Ok(id) => {
                 self.structure_changed(cx);
-                self.select_in_binder(&BinderRef::Section(id), cx);
+                if let Some(doc) = self.manuscript().filter(|doc| doc.has_scenes()).cloned() {
+                    doc.reveal_section(&id, cx);
+                } else {
+                    self.select_in_binder(&BinderRef::Section(id), cx);
+                }
             }
             Err(e) => self.report_error(e, cx),
         }
@@ -276,15 +386,19 @@ impl Workspace {
         }
         let heading = format!("Delete the {word} “{}”?", section.title);
         Self::confirm_delete(heading, &description, window, cx, move |ws, _, cx| {
-            let Some(change) = ws.commit_before_deleting(&BinderRef::Section(id.clone()), cx) else { return };
-            match ws.project.delete_section(&id) {
-                Ok(_) => {
-                    ws.structure_changed(cx);
-                    ws.record_change(change, cx);
-                }
-                Err(e) => ws.report_error(e, cx),
-            }
+            ws.delete_section_now(&id, cx);
         });
+    }
+
+    pub(super) fn delete_section_now(&mut self, id: &Slug, cx: &mut Context<Self>) {
+        let Some(change) = self.commit_before_deleting(&BinderRef::Section(id.clone()), cx) else { return };
+        match self.project.delete_section(id) {
+            Ok(_) => {
+                self.structure_changed(cx);
+                self.record_change(change, cx);
+            }
+            Err(e) => self.report_error(e, cx),
+        }
     }
 
     /// Move to…: the places the levels allow for the selected scene or

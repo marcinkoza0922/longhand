@@ -77,6 +77,8 @@ fn unnamed_scenes_follow_their_openings_without_renaming_files(cx: &mut TestAppC
     for text in ["The ship left.", "Wind rose."] {
         cx.simulate_keystrokes("ctrl-n");
         draw(cx);
+        cx.simulate_keystrokes("enter");
+        draw(cx);
         cx.simulate_input(text);
         cx.simulate_keystrokes("ctrl-s");
         draw(cx);

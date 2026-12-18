@@ -94,13 +94,18 @@ impl Workspace {
         self.open_scene_id().cloned().or_else(|| self.manuscript()?.place(cx))
     }
 
-    /// Switching views on a manuscript keeps that section as the pane's
+    /// Switching views on a container section keeps that section as the pane's
     /// document. The Project row always opens the unscoped views.
     pub(super) fn switch_manuscript(&mut self, view: ManuscriptView, window: &mut Window, cx: &mut Context<Self>) {
         let Some(BinderRef::Section(id)) = self.pane.target() else {
             return self.open_manuscript(view, true, window, cx);
         };
-        if self.project.manuscript(id).is_none() {
+        let is_container = self
+            .project
+            .structure
+            .section(id)
+            .is_some_and(|s| !self.project.levels().is_leaf(&s.level));
+        if !is_container {
             return self.open_manuscript(view, true, window, cx);
         }
         if self.manuscript().is_some_and(|d| d.view() == view) {
@@ -124,6 +129,39 @@ impl Workspace {
         cx.notify();
     }
 
+    /// Navigate the open Outline or Corkboard up to a parent container (`None`
+    /// = Project root) or down into a specific container section.
+    pub(super) fn scope_manuscript(&mut self, section: Option<Slug>, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(doc) = self.manuscript().filter(|doc| doc.has_scenes()) else { return };
+        let view = doc.view();
+        if let Some(id) = &section
+            && !self
+                .project
+                .structure
+                .section(id)
+                .is_some_and(|s| !self.project.levels().is_leaf(&s.level))
+        {
+            return;
+        }
+        let target = match section {
+            Some(id) => BinderRef::Section(id),
+            None => BinderRef::Manuscript(view),
+        };
+        if self.pane.target() == Some(&target) {
+            return self.focus_open(window, cx);
+        }
+        self.leave_place(cx);
+        if let Some(open) = &mut self.pane.open {
+            open.target = target;
+        }
+        self.refresh_open_view(cx);
+        self.pane.story_selection = self.view_selection(cx);
+        self.inspector_dirty = true;
+        self.select_open_in_binder(cx);
+        self.focus_open(window, cx);
+        cx.notify();
+    }
+
     fn new_manuscript_view(&mut self, target: BinderRef, view: ManuscriptView, window: &mut Window, cx: &mut Context<Self>) -> OpenDoc {
         let state = self.view_states.get(view.key()).cloned().unwrap_or_default();
         fn events<V: EventEmitter<StoryEvent>>(
@@ -135,15 +173,16 @@ impl Workspace {
                 this.on_story_event(view.entity_id(), event, window, cx);
             })
         }
+        let scope = if let BinderRef::Section(id) = &target { Some(id) } else { None };
         let (doc, subscription) = match view {
             ManuscriptView::Corkboard => {
-                let v = cx.new(|cx| Corkboard::new(&self.project, &self.pending_meta, &state, cx));
+                let v = cx.new(|cx| Corkboard::new(&self.project, &self.pending_meta, scope, &state, cx));
                 let s = events(&v, window, cx);
                 (ManuscriptDoc::Corkboard(v), s)
             }
             ManuscriptView::Outline => {
                 let v = cx.new(|cx| {
-                    let mut v = OutlineView::new(&self.project, &self.pending_meta, cx);
+                    let mut v = OutlineView::new(&self.project, &self.pending_meta, scope, cx);
                     v.restore_view_state(&state, cx);
                     v
                 });
@@ -151,7 +190,7 @@ impl Workspace {
                 (ManuscriptDoc::Outline(v), s)
             }
             ManuscriptView::Reading => {
-                let section = if let BinderRef::Section(id) = &target { Some(id.clone()) } else { None };
+                let section = scope.cloned();
                 let v = cx.new(|cx| ReadingView::new(&self.project, section, cx));
                 let s = events(&v, window, cx);
                 self.mount_reading_editors(&v, window, cx);
@@ -243,6 +282,15 @@ impl Workspace {
             self.refresh_open_view(cx);
         }
         self.schedule_save(window, cx);
+    }
+
+    pub(super) fn section_synopsis_edited(&mut self, id: &Slug, synopsis: &str, cx: &mut Context<Self>) {
+        if let Err(e) = self.project.set_section_synopsis(id, synopsis) {
+            return self.report_error(e, cx);
+        }
+        self.inspector_dirty = true;
+        self.refresh_open_view(cx);
+        self.schedule_commit(cx);
     }
 
     /// Choose the POV or the threads of the scene selected in the outline,

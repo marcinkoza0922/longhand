@@ -113,6 +113,8 @@ fn new_scene_and_import_stay_in_the_selected_book(cx: &mut TestAppContext) {
         ws.on_new_scene(&NewScene, w, cx);
     });
     cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
     let draft = dir.path().join("draft.md");
     fs::write(&draft, "# New chapter\n\nOnly in the first book.").unwrap();
     ws.update_in(cx, |ws, w, cx| ws.import_manuscript_from(draft, w, cx));
@@ -216,6 +218,8 @@ fn creating_from_project_waits_for_a_destination(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(Project::open(&root).unwrap().structure.scenes().count(), 2);
     cx.simulate_keystrokes("down enter");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     let saved = Project::open(&root).unwrap();
     assert_eq!(saved.structure.scenes_in(&slug("harbour")).count(), 1);

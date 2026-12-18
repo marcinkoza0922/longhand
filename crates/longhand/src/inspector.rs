@@ -45,6 +45,7 @@ pub(crate) use editing::parse_goal;
 pub use finding::{FindingAction, FindingInfo, PassagePlace, PassageRow, ScenePassageRow};
 pub use form::MoreFields;
 use render::{empty_note, field};
+pub(crate) use render::thousands;
 pub use story::{Link, RecordInfo, StaleScene, TimeShown};
 
 pub const CONTEXT: &str = "Inspector";
@@ -56,12 +57,21 @@ actions!(inspector, [CancelValue]);
 #[derive(Clone)]
 pub enum Subject {
     None,
-    Section(String),
+    Section(SectionInfo),
     Scene(SceneInfo),
     Entity(EntityInfo),
     /// An event, fact or thread.
     Record(RecordInfo),
     Finding(FindingInfo),
+}
+
+#[derive(Clone)]
+pub struct SectionInfo {
+    pub id: Slug,
+    pub title: String,
+    pub level: String,
+    pub words: usize,
+    pub synopsis: String,
 }
 
 #[derive(Clone)]
@@ -118,6 +128,8 @@ pub enum InspectorEvent {
     SetBoolField { key: String, value: bool },
     /// The writer edited the scene's metadata in the inspector.
     SceneMetaChanged(SceneMeta),
+    /// The writer edited a section's synopsis in the inspector.
+    SectionSynopsisChanged { section: Slug, synopsis: String },
     /// The writer opened or closed More in the scene's form.
     MoreToggled,
     /// Choose the scene's time in a panel.
@@ -384,6 +396,12 @@ impl Inspector {
             same = matches!(&self.subject, Subject::Scene(old) if old.meta.id == info.meta.id);
             self.load_scene(&info.meta, !same, window, cx);
             self.load_time(info, !same, window, cx);
+        } else if let Subject::Section(info) = &subject {
+            same = matches!(&self.subject, Subject::Section(old) if old.id == info.id);
+            let (focused, text) = textarea_state(&self.synopsis, window, cx);
+            if !(same && (focused || text.trim() == info.synopsis)) {
+                self.synopsis.update(cx, |input, cx| input.set_value(info.synopsis.clone(), window, cx));
+            }
         }
         if !same {
             self.draft = None;
@@ -472,19 +490,6 @@ fn input_state(input: &Entity<InputState>, window: &Window, cx: &App) -> (bool, 
 fn textarea_state(input: &Entity<TextareaState>, window: &Window, cx: &App) -> (bool, SharedString) {
     let input = input.read(cx);
     (input.focus_handle(cx).is_focused(window), input.value())
-}
-
-/// `1234567` → `1,234,567`.
-pub(crate) fn thousands(n: usize) -> String {
-    let digits = n.to_string();
-    let mut out = String::new();
-    for (i, ch) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(ch);
-    }
-    out
 }
 
 #[cfg(test)]

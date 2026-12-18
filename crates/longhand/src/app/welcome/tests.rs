@@ -174,15 +174,15 @@ fn new_project_dialog_uses_documents_dir_and_supports_presets_and_special_leaves
     assert!(cx.debug_bounds("new-project-preset-3").is_some(), "4 presets (0..=3)");
     assert!(cx.debug_bounds("new-project-preset-4").is_none(), "redundant preset removed");
 
-    // Preset 3 is Series (Volume › Act › Chapter › Scene), plus Foreword, Prologue and Epilogue.
+    // Preset 3 is Series (Volume › Act › Chapter › Scene), plus Foreword, Preface and Afterword.
     create_through_dialog(
         dir.path(),
         "Trilogy",
         Some("new-project-preset-3"),
         &[
-            "new-project-special-epilogue",
+            "new-project-special-afterword",
             "new-project-special-foreword",
-            "new-project-special-prologue",
+            "new-project-special-preface",
         ],
         cx,
     );
@@ -190,10 +190,10 @@ fn new_project_dialog_uses_documents_dir_and_supports_presets_and_special_leaves
     assert_eq!(project.manifest.format, 5);
     assert!(project.levels().has_manuscripts());
     let names: Vec<&str> = project.levels().tree_order().into_iter().map(|l| l.name.as_str()).collect();
-    assert_eq!(names, ["Volume", "Act", "Chapter", "Scene", "Foreword", "Prologue", "Epilogue"]);
+    assert_eq!(names, ["Volume", "Act", "Chapter", "Scene", "Foreword", "Preface", "Afterword"]);
     assert_eq!(project.manuscripts().count(), 1);
     let titles: Vec<&str> = project.structure.sections.iter().map(|s| s.title.as_str()).collect();
-    assert_eq!(titles, ["Trilogy", "Foreword", "Prologue", "Chapter 1", "Untitled scene", "Epilogue"]);
+    assert_eq!(titles, ["Trilogy", "Foreword", "Preface", "Chapter 1", "Untitled scene", "Afterword"]);
 }
 
 fn choose_file(path: &std::path::Path, cx: &mut VisualTestContext) {

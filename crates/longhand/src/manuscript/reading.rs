@@ -74,6 +74,8 @@ pub struct ReadingView {
     trailing_headings: Vec<(SharedString, usize, Option<longhand_core::draft::Properties>)>,
     /// Direct child level to offer creating when this parent section is empty.
     empty_child: Option<(Slug, String)>,
+    /// Direct leaf child level when viewing a chapter/container that holds scenes.
+    leaf_child: Option<(Slug, String)>,
     /// Currently focused / active child scene ID.
     active: Option<Slug>,
     styles: longhand_core::draft::Styles,
@@ -97,6 +99,7 @@ impl ReadingView {
             scenes: Vec::new(),
             trailing_headings: Vec::new(),
             empty_child: None,
+            leaf_child: None,
             active: None,
             styles: Default::default(),
             rows: Vec::new(),
@@ -228,6 +231,12 @@ impl ReadingView {
             Some(sec) => levels.children(Some(&sec.level)).into_iter().next().map(|l| (l.id.clone(), l.lower())),
             None => levels.children(None).into_iter().next().map(|l| (l.id.clone(), l.lower())),
         };
+        self.leaf_child = self
+            .section
+            .as_ref()
+            .and_then(|id| structure.section(id))
+            .and_then(|sec| levels.leaf_child(Some(&sec.level)))
+            .map(|l| (l.id.clone(), l.lower()));
         let mut pending_headings = Vec::new();
         let mut written_in_chapter: HashMap<Option<Slug>, bool> = HashMap::new();
         for (section, depth) in read {

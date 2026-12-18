@@ -22,9 +22,6 @@ pub enum SpecialLeaf {
     Foreword,
     Preface,
     Introduction,
-    Prologue,
-    Denouement,
-    Epilogue,
     Afterword,
     Acknowledgments,
     Appendix,
@@ -32,32 +29,26 @@ pub enum SpecialLeaf {
 
 impl SpecialLeaf {
     /// Front-matter leaf nodes in canonical book order (before the main body).
-    pub const FRONT: [Self; 5] = [
+    pub const FRONT: [Self; 4] = [
         Self::Dedication,
         Self::Foreword,
         Self::Preface,
         Self::Introduction,
-        Self::Prologue,
     ];
 
     /// Back-matter leaf nodes in canonical book order (after the main body).
-    pub const BACK: [Self; 5] = [
-        Self::Denouement,
-        Self::Epilogue,
+    pub const BACK: [Self; 3] = [
         Self::Afterword,
         Self::Acknowledgments,
         Self::Appendix,
     ];
 
     /// Every special leaf node in canonical reading order.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 7] = [
         Self::Dedication,
         Self::Foreword,
         Self::Preface,
         Self::Introduction,
-        Self::Prologue,
-        Self::Denouement,
-        Self::Epilogue,
         Self::Afterword,
         Self::Acknowledgments,
         Self::Appendix,
@@ -69,9 +60,6 @@ impl SpecialLeaf {
             Self::Foreword => "Foreword",
             Self::Preface => "Preface",
             Self::Introduction => "Introduction",
-            Self::Prologue => "Prologue",
-            Self::Denouement => "Denouement",
-            Self::Epilogue => "Epilogue",
             Self::Afterword => "Afterword",
             Self::Acknowledgments => "Acknowledgments",
             Self::Appendix => "Appendix",
@@ -84,9 +72,6 @@ impl SpecialLeaf {
             Self::Foreword => "foreword",
             Self::Preface => "preface",
             Self::Introduction => "introduction",
-            Self::Prologue => "prologue",
-            Self::Denouement => "denouement",
-            Self::Epilogue => "epilogue",
             Self::Afterword => "afterword",
             Self::Acknowledgments => "acknowledgments",
             Self::Appendix => "appendix",
@@ -99,8 +84,8 @@ impl SpecialLeaf {
 
     pub const fn is_front(self) -> bool {
         match self {
-            Self::Dedication | Self::Foreword | Self::Preface | Self::Introduction | Self::Prologue => true,
-            Self::Denouement | Self::Epilogue | Self::Afterword | Self::Acknowledgments | Self::Appendix => false,
+            Self::Dedication | Self::Foreword | Self::Preface | Self::Introduction => true,
+            Self::Afterword | Self::Acknowledgments | Self::Appendix => false,
         }
     }
 }

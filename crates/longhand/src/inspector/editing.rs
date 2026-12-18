@@ -68,6 +68,14 @@ impl Inspector {
             return;
         }
         let synopsis = self.synopsis.read(cx).value().trim().to_owned();
+        if let Subject::Section(info) = &mut self.subject {
+            if info.synopsis != synopsis {
+                info.synopsis.clone_from(&synopsis);
+                cx.emit(InspectorEvent::SectionSynopsisChanged { section: info.id.clone(), synopsis });
+                cx.notify();
+            }
+            return;
+        }
         self.apply(|meta| meta.synopsis = synopsis, cx);
     }
 

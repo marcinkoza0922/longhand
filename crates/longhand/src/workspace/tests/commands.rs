@@ -45,6 +45,8 @@ fn scene_picker_opens_the_scene(cx: &mut TestAppContext) {
     });
     cx.simulate_keystrokes("ctrl-n");
     cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
     workspace.read_with(cx, |ws, _| assert_eq!(ws.open_scene_id().unwrap().as_str(), "untitled-scene-2"));
 
     cx.simulate_keystrokes("ctrl-p");

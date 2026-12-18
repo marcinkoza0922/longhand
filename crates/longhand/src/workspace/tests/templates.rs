@@ -43,6 +43,8 @@ fn escape_cancels_both_commands_and_a_chapter_asks_only_once(cx: &mut TestAppCon
     cx.simulate_input("Sky");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
     let p = Project::open(&root).unwrap();
     let chapter = p.chapters().last().unwrap();
     let first_scene = p.structure.scenes_in(&chapter.id).next().unwrap().clone();
@@ -65,6 +67,8 @@ fn escape_cancels_both_commands_and_a_chapter_asks_only_once(cx: &mut TestAppCon
     cx.simulate_input("Starlight");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
     let saved = Project::open(&root).unwrap();
     let last = saved.structure.scenes().last().unwrap();
     assert_eq!(saved.scene(last).unwrap().meta().template, Some(slug("star")));
@@ -81,6 +85,8 @@ fn a_single_scene_choice_skips_the_picker_even_with_several_chapters(cx: &mut Te
         ws.project.delete_section(&id).unwrap();
     });
     cx.simulate_keystrokes("ctrl-n");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     let saved = Project::open(&root).unwrap();
     let chapters: Vec<_> = saved.chapters().collect();
@@ -126,6 +132,8 @@ fn roman_numbers_apply_to_headings_and_only_new_binder_titles(cx: &mut TestAppCo
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     cx.simulate_keystrokes("ctrl-alt-n");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     let p = Project::open(&root).unwrap();
     let chapters = p.chapters().collect::<Vec<_>>();

@@ -19,7 +19,7 @@ When Longhand starts without a project, the welcome screen offers three ways to 
 - **Import a manuscript…** ({workspace::ImportManuscript}) lets you [preview a draft](export.md#importing-a-manuscript) from Word, OpenDocument, Markdown or plain text and create a project with just those chapters.
 - **Import from Scrivener…** ({longhand::ImportScrivener}) makes a new project from a Scrivener project (see [Importing a Scrivener project](export.md#importing-a-scrivener-project)).
 
-When creating a project, enter a project name, choose its folder location (`~/Documents/Longhand Projects` by default), pick a starting structure preset (**Act › Chapter › Scene** by default, or **Chapter › Scene**, **Book › Act › Chapter › Scene** or **Series (Volume › Act › Chapter › Scene)**), and optionally tick any special front- or back-matter sections (such as **Foreword**, **Introduction**, **Prologue**, **Denouement** or **Epilogue**). Longhand creates the starter chapter with an empty scene, any ticked special sections, the default Codex types and a first commit.
+When creating a project, enter a project name, choose its folder location (`~/Documents/Longhand Projects` by default), pick a starting structure preset (**Act › Chapter › Scene** by default, or **Chapter › Scene**, **Book › Act › Chapter › Scene** or **Series (Volume › Act › Chapter › Scene)**), and optionally tick any special front- or back-matter sections (such as **Foreword**, **Preface**, **Introduction**, **Afterword** or **Appendix**). Longhand creates the starter chapter with an empty scene, any ticked special sections, the default Codex types and a first commit.
 
 Under **Open** you can return to an existing novel or try the sample.
 

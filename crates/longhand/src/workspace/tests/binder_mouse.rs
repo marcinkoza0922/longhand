@@ -369,9 +369,9 @@ fn add_to(row: &str, cx: &mut VisualTestContext) {
 fn the_plus_of_a_row_adds_to_that_row(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     // A chapter: a scene in it. A part: a chapter in it, with its first scene.
-    add_to("section:beta", cx);
+    add_to("section:beta", cx); cx.simulate_keystrokes("enter"); cx.run_until_parked();
     assert_eq!(manuscript(&workspace, cx), "one() one/alpha(a1 a2) one/beta(b1 untitled-scene) two() two/gamma(c1)");
-    add_to("section:one", cx);
+    add_to("section:one", cx); cx.simulate_keystrokes("enter"); cx.run_until_parked();
     let made = "one() one/alpha(a1 a2) one/beta(b1 untitled-scene) one/chapter-4(untitled-scene-2) two() two/gamma(c1)";
     assert_eq!(manuscript(&workspace, cx), made);
 

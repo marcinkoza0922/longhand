@@ -67,7 +67,7 @@ fn filters_combine_follow_the_view_and_leave_read_and_the_book_alone(cx: &mut Te
     book.keys("s");
     assert!(!book.drawn("planning-gap-1-3"), "no distance in a sorted table");
     assert!(!book.drawn("outline-harbour"));
-    book.keys("s s up");
+    book.keys("s s up up");
     assert_eq!(book.selected(), Some(scene("untitled-scene")));
     book.pick("f", "Smuggling");
     assert!(book.drawn("planning-matches-2"), "the event counts too");
@@ -194,7 +194,7 @@ fn the_legend_toggles_a_thread_in_both_panes_and_new_reveals_its_card(cx: &mut T
     assert!(book.drawn("card-harbour"));
     assert!(book.drawn("outline-harbour"));
     book.click("legend-smuggling");
-    book.keys("f6 ctrl-n");
+    book.keys("f6 ctrl-n enter");
     book.type_text("An interlude.");
     book.keys("escape");
     assert_eq!(book.meta("untitled-scene-2").synopsis, "An interlude.");

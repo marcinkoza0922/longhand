@@ -39,11 +39,13 @@ fn select(workspace: &Entity<Workspace>, id: &str, cx: &mut VisualTestContext) {
     cx.run_until_parked();
 }
 
-/// Pick `level` in New section….
+/// Pick `level` in New section… and accept the suggested title.
 fn new_section(level: &str, cx: &mut VisualTestContext) {
     cx.dispatch_action(crate::workspace::NewSectionOfLevel);
     cx.run_until_parked();
     cx.simulate_input(level);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
 }
@@ -81,6 +83,8 @@ fn a_part_is_made_and_chapters_move_into_it(cx: &mut TestAppContext) {
 
     // A new scene in an empty part needs a chapter there, and gets one.
     cx.simulate_keystrokes("ctrl-n");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert_eq!(sections(&workspace, cx), ["chapter-1", "part-1", "chapter-2 in part-1"]);
 

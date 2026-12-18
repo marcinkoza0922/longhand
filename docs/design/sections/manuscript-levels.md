@@ -90,8 +90,8 @@ Each level has its own definitions in `[[manuscript.field]]`.
 Starting presets (**Act › Chapter › Scene**, **Chapter › Scene**,
 **Book › Act › Chapter › Scene**, **Series (Volume › Act › Chapter › Scene)**)
 and optional special front- and back-matter leaf sections (**Dedication**,
-**Foreword**, **Preface**, **Introduction**, **Prologue**, **Denouement**,
-**Epilogue**, **Afterword**, **Acknowledgments**, **Appendix**) are chosen in
+**Foreword**, **Preface**, **Introduction**, **Afterword**, **Acknowledgments**,
+**Appendix**) are chosen in
 the **New project** dialog when creating a project (default location
 `~/Documents/Longhand Projects`).
 

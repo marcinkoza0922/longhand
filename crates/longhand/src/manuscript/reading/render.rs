@@ -217,6 +217,16 @@ impl Render for ReadingView {
             .vertical_scrollbar(&self.list);
         let theme = cx.theme();
         let read = self.progress().map(|read| format!("{:.0} %", read * 100.));
+        let add_leaf = (!empty).then(|| self.leaf_child.clone()).flatten().map(|(level, name)| {
+            Button::new("reading-header-new")
+                .debug_selector(|| "reading-header-new".into())
+                .xsmall()
+                .outline()
+                .label(format!("New {name}"))
+                .on_click(cx.listener(move |_, _, _, cx| {
+                    cx.emit(crate::story::StoryEvent::NewChildSection { level: level.clone() });
+                }))
+        });
         v_flex()
             .size_full()
             .bg(theme.background)
@@ -228,6 +238,7 @@ impl Render for ReadingView {
                         .on_click(|_, window, cx| window.dispatch_action(crate::workspace::reader::ReaderMode.boxed_clone(), cx)))
                     .child(div().min_w_0().truncate().text_sm().child(self.title.clone()))
                     .child(div().flex_none().text_xs().text_color(muted).child(words(self.words)))
+                    .children(add_leaf)
                     .child(div().flex_1())
                     .children(read.map(|read| div().flex_none().text_xs().text_color(muted).child(read))),
             )

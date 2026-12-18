@@ -1,11 +1,13 @@
-//! Drawing the outline: the header with the columns' titles, the chapters'
-//! headings and a row of cells per scene.
+//! Drawing the outline: the header with column titles, selectable/expandable
+//! section rows with drill-down/add/delete actions, and indented scene rows.
 
 use gpui_kit::component::scroll::{ScrollableElement as _, Scrollbar, ScrollbarMode};
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use longhand_core::num::LossyFrom as _;
 
+use super::super::ItemRef;
 use super::super::model::{Heading, Line, SceneRow, When};
 use super::{CONTEXT, Column, OutlineView};
 use crate::binder::BinderRef;
@@ -15,9 +17,10 @@ use crate::manuscript::dropdown::{Host, Kind};
 use crate::story::StoryEvent;
 
 const ROW_H: f32 = 30.;
+const INDENT: f32 = 16.;
 
 impl OutlineView {
-    fn cell(&self, column: Column) -> Div {
+    pub(super) fn cell(&self, column: Column) -> Div {
         h_flex()
             .flex_none()
             .min_h(px(ROW_H - 1.))
@@ -95,15 +98,20 @@ impl OutlineView {
     }
 
     fn render_row(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let focused = self.focus.is_focused(window);
         match self.rows.get(ix).cloned() {
-            Some(Line::Heading(heading)) => v_flex()
-                .w_full()
-                .child(render_heading(ix, &heading, cx))
-                .children(controls::details(&heading, cx))
-                .into_any_element(),
+            Some(Line::Section(sec_ix)) => match self.manuscript.sections.get(sec_ix).cloned() {
+                Some(section) => v_flex()
+                    .w_full()
+                    .child(self.render_section(&section, focused, cx))
+                    .children(controls::details(&section, cx))
+                    .into_any_element(),
+                None => div().into_any_element(),
+            },
+            Some(Line::Unplaced(heading)) => render_unplaced(&heading, cx),
             Some(Line::Gap(gap)) => controls::gap(gap, cx).into_any_element(),
             Some(Line::Scene(scene)) => match self.manuscript.scenes.get(scene).cloned() {
-                Some(scene) => self.render_scene(&scene, self.focus.is_focused(window), cx),
+                Some(scene) => self.render_scene(&scene, focused, cx),
                 None => div().into_any_element(),
             },
             None => div().into_any_element(),
@@ -112,13 +120,16 @@ impl OutlineView {
 
     fn render_scene(&self, scene: &SceneRow, focused: bool, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
-        let selected = self.selected.as_ref() == Some(scene.id());
+        let target = ItemRef::Scene(scene.id().clone());
+        let selected = self.selected.as_ref() == Some(&target);
         let divider = theme.muted_foreground.opacity(0.35);
         let (border, hover, active, ring) = (theme.border, theme.list_hover, theme.list_active, theme.primary);
         let id = scene.id().clone();
+        let group_name = SharedString::from(format!("outline-scene-{id}"));
         h_flex()
             .id(SharedString::from(format!("outline-{id}")))
             .debug_selector(|| format!("outline-{id}"))
+            .group(group_name.clone())
             .w_full()
             .min_h(px(ROW_H))
             .border_b_1()
@@ -131,8 +142,9 @@ impl OutlineView {
             .when(!selected, |this| this.hover(|s| s.bg(hover)))
             .child(self.cells(divider, |column| {
                 let id = scene.id().clone();
+                let target = ItemRef::Scene(id.clone());
                 let here = selected && self.column == column;
-                let editing = self.editing.as_ref().filter(|e| here && e.scene == id && e.column == column);
+                let editing = self.editing.as_ref().filter(|e| here && e.target == target && e.column == column);
                 let key = column.key(&self.manuscript);
                 self.cell(column)
                     .id(SharedString::from(format!("{id}-{key}")))
@@ -146,15 +158,15 @@ impl OutlineView {
                     .cursor_pointer()
                     .child(match editing {
                         Some(editing) => editing.render(column.label(&self.manuscript), cx),
-                        None => self.render_cell(scene, column, cx),
+                        None => self.render_cell(scene, column, selected, &group_name, cx),
                     })
                     .when(editing.is_none(), |this| {
                         this.on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                             this.focus.focus(window, cx);
                             this.finish(cx);
-                            let was_here = this.selected.as_ref() == Some(&id) && this.column == column;
+                            let was_here = this.selected.as_ref() == Some(&target) && this.column == column;
                             this.column = column;
-                            this.select(Some(id.clone()), cx);
+                            this.select(Some(target.clone()), cx);
                             let twice = event.click_count() == 2;
                             match column {
                                 Column::Title | Column::Words if twice => this.open(cx),
@@ -177,38 +189,69 @@ impl OutlineView {
             .into_any_element()
     }
 
-    fn render_cell(&self, scene: &SceneRow, column: Column, cx: &mut Context<Self>) -> AnyElement {
+    fn render_cell(
+        &self,
+        scene: &SceneRow,
+        column: Column,
+        selected: bool,
+        group_name: &SharedString,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let theme = cx.theme();
         let (muted, danger) = (theme.muted_foreground, theme.danger);
         let key = column.key(&self.manuscript);
         let wrap = self.wrapped.iter().any(|k| k == key);
         let text = |text: String| div().min_w_0().when(!wrap, |cell| cell.truncate()).child(text);
         match column {
-            Column::Title => v_flex()
-                .min_w_0()
-                .w_full()
-                .child(text(scene.label.clone()).font_medium())
-                // Sorted, it isn't under its chapter.
-                .when(self.sort.is_some(), |this| {
-                    this.child(
-                        text(scene.chapter.clone())
-                            .text_xs()
-                            .text_color(muted)
-                            .id(SharedString::from(format!("chapter-{}", scene.id())))
-                            .debug_selector(|| format!("outline-chapter-{}", scene.id()))
-                            .when_some(scene.section.clone(), |chapter, id| {
-                                chapter
-                                    .cursor_pointer()
-                                    .hover(|s| s.underline())
-                                    .tooltip(crate::keys::tip(format!("Open {}", scene.chapter)))
-                                    .on_click(cx.listener(move |_, _, _, cx| {
-                                        cx.stop_propagation();
-                                        cx.emit(StoryEvent::Open(BinderRef::Section(id.clone())));
-                                    }))
+            Column::Title => {
+                let indent = if self.sort.is_none() {
+                    px(f32::lossy_from(scene.depth) * INDENT + 18.)
+                } else {
+                    px(0.)
+                };
+                let del = div()
+                    .flex_none()
+                    .when(!selected, |d| d.invisible().group_hover(group_name.clone(), |s| s.visible()))
+                    .child(controls::delete_button(
+                        &format!("scene-{}", scene.id()),
+                        format!("Delete {}", scene.label),
+                        BinderRef::Scene(scene.id().clone()),
+                        cx,
+                    ));
+                h_flex()
+                    .w_full()
+                    .min_w_0()
+                    .pl(indent)
+                    .items_center()
+                    .gap_1()
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .child(text(scene.label.clone()).font_medium())
+                            .when(self.sort.is_some(), |this| {
+                                this.child(
+                                    text(scene.chapter.clone())
+                                        .text_xs()
+                                        .text_color(muted)
+                                        .id(SharedString::from(format!("chapter-{}", scene.id())))
+                                        .debug_selector(|| format!("outline-chapter-{}", scene.id()))
+                                        .when_some(scene.section.clone(), |chapter, id| {
+                                            chapter
+                                                .cursor_pointer()
+                                                .hover(|s| s.underline())
+                                                .tooltip(crate::keys::tip(format!("Open {}", scene.chapter)))
+                                                .on_click(cx.listener(move |_, _, _, cx| {
+                                                    cx.stop_propagation();
+                                                    cx.emit(StoryEvent::Open(BinderRef::Section(id.clone())));
+                                                }))
+                                        }),
+                                )
                             }),
                     )
-                })
-                .into_any_element(),
+                    .child(del)
+                    .into_any_element()
+            }
             Column::Status => text(scene.meta.status.label().to_owned()).into_any_element(),
             Column::Pov => text(scene.pov.clone().unwrap_or_default()).into_any_element(),
             Column::Synopsis => text(scene.meta.synopsis.replace('\n', " ")).text_color(muted).into_any_element(),
@@ -236,11 +279,8 @@ impl OutlineView {
     }
 }
 
-/// A part's or a chapter's title, which opens it to read.
-fn render_heading(ix: usize, heading: &Heading, cx: &mut Context<OutlineView>) -> AnyElement {
+fn render_unplaced(heading: &Heading, cx: &mut Context<OutlineView>) -> AnyElement {
     let theme = cx.theme();
-    let muted = theme.muted_foreground;
-    let top = heading.depth == 0 && !heading.holds_scenes;
     h_flex()
         .w_full()
         .px_4()
@@ -250,25 +290,8 @@ fn render_heading(ix: usize, heading: &Heading, cx: &mut Context<OutlineView>) -
         .items_baseline()
         .border_b_1()
         .border_color(theme.border)
-        .child(
-            div()
-                .id(("outline-heading", ix))
-                .debug_selector(|| format!("outline-heading-{}", heading.title))
-                .min_w_0()
-                .truncate()
-                .font_semibold()
-                .map(|this| if top { this.text_base() } else { this.text_sm() })
-                .child(heading.title.clone())
-                .when_some(heading.section.clone(), |this, section| {
-                    this.cursor_pointer()
-                        .hover(|s| s.underline())
-                        .tooltip(crate::keys::tip("Read it as one page"))
-                        .on_click(cx.listener(move |_, _, _, cx| {
-                            cx.emit(StoryEvent::Open(BinderRef::Section(section.clone())));
-                        }))
-                }),
-        )
-        .child(div().flex_none().text_xs().text_color(muted).child(words(heading.words)))
+        .child(div().min_w_0().truncate().font_semibold().text_sm().child(heading.title.clone()))
+        .child(div().flex_none().text_xs().text_color(theme.muted_foreground).child(words(heading.words)))
         .into_any_element()
 }
 
@@ -280,7 +303,18 @@ impl Render for OutlineView {
             Kind::Columns => Some((menu.kind, self.column_menu(menu, cx))),
             Kind::Heading(_) | Kind::Details => None,
         });
-        let header = controls::Header { width: self.viewport, compact: None, legend: self.legend, popup };
+        let has_sections = self.sort.is_none() && !self.manuscript.sections.is_empty();
+        let any_collapsed = has_sections && self.manuscript.sections.iter().any(|s| self.collapsed.contains(&s.id));
+        let any_expanded = has_sections && self.manuscript.sections.iter().any(|s| !self.collapsed.contains(&s.id));
+        let header = controls::Header {
+            width: self.viewport,
+            compact: None,
+            legend: self.legend,
+            has_sections,
+            any_collapsed,
+            any_expanded,
+            popup,
+        };
         let sort = self.sort.map(|sort| {
             let arrow = if sort.descending { "↓" } else { "↑" };
             h_flex()

@@ -196,8 +196,11 @@ fn restores_scene_cursor(cx: &mut TestAppContext) {
     let root = Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
     let state = dir.path().join("state/ui.toml");
     {
-        let (workspace, cx) = open(cx, &root, UiStateStore::at(state.clone()));
+        let (workspace, cx) = open_with_root(cx, &root, UiStateStore::at(state.clone()));
         cx.simulate_keystrokes("ctrl-n");
+        cx.run_until_parked();
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
         cx.simulate_input("Hello there, world.");
         cx.run_until_parked();
         select(&workspace, 5..5, cx);
@@ -217,9 +220,12 @@ fn restores_scene_cursor(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn word_counts_are_live(cx: &mut TestAppContext) {
-    let (_dir, _root, workspace, cx) = setup(cx);
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
     cx.simulate_input("One two three.");
     cx.simulate_keystrokes("ctrl-n");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
     cx.simulate_input("Four five.");
     cx.run_until_parked();
     select(&workspace, 0..4, cx);

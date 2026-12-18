@@ -1,6 +1,6 @@
 //! What the Manuscript document's views show, worked out from the project
-//! without GPUI: the sections and scenes in reading order, and for each
-//! scene what its card and its row in the outline say.
+//! without GPUI: the sections and scenes in reading order, breadcrumbs for
+//! navigating up/down levels, and what each card or outline row shows.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -49,14 +49,31 @@ impl When {
     }
 }
 
+/// One step in the scope breadcrumb path (`None` = Project root).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Crumb {
+    pub section: Option<Slug>,
+    pub title: String,
+}
+
+/// A direct child level that can be added inside a container: `(id, name, is_leaf)`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChildLevel {
+    pub id: Slug,
+    pub name: String,
+    pub is_leaf: bool,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct SceneRow {
     pub meta: SceneMeta,
     /// The title or its opening words, never copied into editable metadata.
     pub label: String,
     pub words: usize,
-    /// The section it is in; none if it is unplaced.
+    /// The enclosing container section it is in; none if unplaced or top-level.
     pub section: Option<Slug>,
+    /// Depth relative to the current scope (0 = direct child of scope).
+    pub depth: usize,
     /// That section's title, or "Unplaced".
     pub chapter: String,
     pub pov: Option<String>,
@@ -78,37 +95,62 @@ impl SceneRow {
     }
 }
 
-/// A part's or a chapter's title over what is in it, or "Unplaced".
+/// A container section (Act, Part, Chapter, Book…) shown as a first-class row
+/// or card in Outline and Corkboard.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SectionRow {
+    pub id: Slug,
+    pub level: Slug,
+    pub level_name: String,
+    pub parent: Option<Slug>,
+    pub title: String,
+    pub synopsis: String,
+    /// Depth relative to the current scope (0 = direct child of scope).
+    pub depth: usize,
+    /// Words in it and in everything inside it.
+    pub words: usize,
+    /// How many direct scenes it holds (via leaf child sections or legacy direct list).
+    pub scenes: usize,
+    /// Total direct children (child container sections + direct scenes).
+    pub child_count: usize,
+    /// Human summary of direct children, e.g. "3 chapters", "2 scenes", "Empty".
+    pub child_summary: String,
+    /// Whether scenes can be placed directly in it.
+    pub holds_scenes: bool,
+    /// Direct child levels allowed inside this section.
+    pub child_levels: Vec<ChildLevel>,
+    /// Key, label and displayed answer for each of this level's custom fields.
+    pub details: Vec<(String, String, String)>,
+}
+
+/// A synthetic heading, used for "Unplaced".
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Heading {
-    /// None over the scenes in no section.
-    pub section: Option<Slug>,
     pub title: String,
-    /// How many sections it is in.
-    pub depth: usize,
-    /// Words in it and in everything in it.
     pub words: usize,
-    /// How many scenes are in it itself.
     pub scenes: usize,
-    /// Whether scenes can be put in it.
-    pub holds_scenes: bool,
-    /// Key, label and displayed answer for each of this level's fields.
-    pub details: Vec<(String, String, String)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Line {
-    Heading(Heading),
+    /// An index in [`Manuscript::sections`].
+    Section(usize),
+    /// The "Unplaced" divider at Project root.
+    Unplaced(Heading),
     Gap(Gap),
     /// An index in [`Manuscript::scenes`].
     Scene(usize),
 }
 
-/// The manuscript in reading order, then the scenes in no section.
+/// The manuscript (or one container section of it) in reading order.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Manuscript {
+    pub scope_id: Option<Slug>,
     pub scope: Option<String>,
+    pub breadcrumbs: Vec<Crumb>,
+    pub scope_child_levels: Vec<ChildLevel>,
     pub lines: Vec<Line>,
+    pub sections: Vec<SectionRow>,
     pub scenes: Vec<SceneRow>,
     /// The novel's calendars, to read a date as it's typed.
     pub calendars: Calendars,
@@ -117,53 +159,114 @@ pub struct Manuscript {
 }
 
 impl Manuscript {
+    #[cfg(test)]
     pub fn of(project: &Project, pending: &Pending) -> Self {
         Self::in_section(project, pending, None)
     }
 
     pub fn in_section(project: &Project, pending: &Pending, section: Option<&Slug>) -> Self {
         let structure = &project.structure;
+        let levels = project.levels();
         let range = section.map_or(0..structure.sections.len(), |id| structure.subtree(id).unwrap_or_default());
-        let scope = match section {
-            Some(id) => structure.section(id).map(|s| s.title.clone()),
-            None if project.levels().manuscript().is_some() => Some("Project".to_owned()),
+        let scope_sec = section.and_then(|id| structure.section(id));
+        let scope = match scope_sec {
+            Some(sec) => Some(sec.title.clone()),
+            None if levels.manuscript().is_some() => Some("Project".to_owned()),
             None => None,
         };
-        let mut this = Self { scope, calendars: project.calendars().clone(), ..Self::default() };
+        let mut breadcrumbs = vec![Crumb { section: None, title: "Project".to_owned() }];
+        if let Some(id) = section {
+            for ancestor in structure.ancestors(id) {
+                breadcrumbs.push(Crumb { section: Some(ancestor.id.clone()), title: ancestor.title.clone() });
+            }
+            if let Some(sec) = scope_sec {
+                breadcrumbs.push(Crumb { section: Some(sec.id.clone()), title: sec.title.clone() });
+            }
+        }
+        let child_levels_of = |parent_level: Option<&Slug>| -> Vec<ChildLevel> {
+            levels
+                .children(parent_level)
+                .into_iter()
+                .map(|l| ChildLevel { id: l.id.clone(), name: l.name.clone(), is_leaf: levels.is_leaf(&l.id) })
+                .collect()
+        };
+        let scope_child_levels = child_levels_of(scope_sec.map(|s| &s.level));
+        let mut this = Self {
+            scope_id: section.cloned(),
+            scope,
+            breadcrumbs,
+            scope_child_levels,
+            calendars: project.calendars().clone(),
+            ..Self::default()
+        };
         let fields = &project.manifest.manuscript.fields;
         this.fields = fields.iter().map(|f| custom::Question::new(project, f)).collect();
         let reader = Reader::new(project, pending);
-        let levels = project.levels();
-        for (section, depth) in structure.sections.iter().zip(structure.depths()).skip(range.start).take(range.len()) {
-            if levels.is_leaf(&section.level) {
-                let parent = section.parent.as_ref().and_then(|pid| structure.section(pid));
-                for id in &section.scenes {
-                    this.push(reader.scene(id, parent));
+        let depths = structure.depths();
+        let base_depth = section
+            .and_then(|id| structure.section_index(id))
+            .and_then(|ix| depths.get(ix).copied())
+            .map(|d| d + 1)
+            .unwrap_or(0);
+        for (sec, abs_depth) in structure.sections.iter().zip(depths.iter().copied()).skip(range.start).take(range.len()) {
+            // The scoped container itself is the header/breadcrumb, not a row inside itself.
+            if section == Some(&sec.id) {
+                for id in &sec.scenes {
+                    this.push_scene(reader.scene(id, Some(sec), 0));
                 }
                 continue;
             }
-            let direct_scenes = structure
-                .direct_children(Some(&section.id))
-                .into_iter()
-                .filter_map(|ix| structure.sections.get(ix))
+            let rel_depth = abs_depth.saturating_sub(base_depth);
+            if levels.is_leaf(&sec.level) {
+                let parent = sec.parent.as_ref().and_then(|pid| structure.section(pid));
+                for id in &sec.scenes {
+                    this.push_scene(reader.scene(id, parent, rel_depth));
+                }
+                continue;
+            }
+            let direct = structure.direct_children(Some(&sec.id));
+            let direct_containers = direct
+                .iter()
+                .filter_map(|ix| structure.sections.get(*ix))
+                .filter(|s| !levels.is_leaf(&s.level))
+                .count();
+            let direct_scenes = direct
+                .iter()
+                .filter_map(|ix| structure.sections.get(*ix))
                 .filter(|s| levels.is_leaf(&s.level))
                 .map(|s| s.scenes.len())
                 .sum::<usize>()
-                + section.scenes.len();
-            this.lines.push(Line::Heading(Heading {
-                section: Some(section.id.clone()),
-                title: section.title.clone(),
-                depth,
-                words: project.section_word_count(&section.id),
+                + sec.scenes.len();
+            let child_count = direct_containers + direct_scenes;
+            let child_levels = child_levels_of(Some(&sec.level));
+            let child_summary = summarize_children(direct_containers, direct_scenes, &child_levels);
+            let sec_ix = this.sections.len();
+            this.sections.push(SectionRow {
+                id: sec.id.clone(),
+                level: sec.level.clone(),
+                level_name: project.level_name(sec),
+                parent: sec.parent.clone(),
+                title: sec.title.clone(),
+                synopsis: sec.synopsis.clone(),
+                depth: rel_depth,
+                words: project.section_word_count(&sec.id),
                 scenes: direct_scenes,
-                holds_scenes: levels.has_leaf_child(&section.level),
-                details: fields.iter().filter(|f| f.on_level(&section.level)).map(|f| {
-                    let display = section.custom.get(&f.key).map_or_else(|| "—".into(), |v| f.display(project, v));
-                    (f.key.clone(), f.name.clone(), display)
-                }).collect(),
-            }));
-            for id in &section.scenes {
-                this.push(reader.scene(id, Some(section)));
+                child_count,
+                child_summary,
+                holds_scenes: levels.has_leaf_child(&sec.level),
+                child_levels,
+                details: fields
+                    .iter()
+                    .filter(|f| f.on_level(&sec.level))
+                    .map(|f| {
+                        let display = sec.custom.get(&f.key).map_or_else(|| "—".into(), |v| f.display(project, v));
+                        (f.key.clone(), f.name.clone(), display)
+                    })
+                    .collect(),
+            });
+            this.lines.push(Line::Section(sec_ix));
+            for id in &sec.scenes {
+                this.push_scene(reader.scene(id, Some(sec), rel_depth + 1));
             }
         }
         if section.is_some() {
@@ -171,24 +274,19 @@ impl Manuscript {
         }
         let unplaced = project.unplaced_scenes();
         if !unplaced.is_empty() {
-            this.lines.push(Line::Heading(Heading {
-                section: None,
+            this.lines.push(Line::Unplaced(Heading {
                 title: "Unplaced".to_owned(),
-                depth: 0,
                 words: unplaced.iter().map(|id| project.scene_word_count(id)).sum(),
                 scenes: unplaced.len(),
-                holds_scenes: false,
-                details: Vec::new(),
             }));
             for id in &unplaced {
-                this.push(reader.scene(id, None));
+                this.push_scene(reader.scene(id, None, 0));
             }
         }
         this
     }
 
-    /// A scene that couldn't be read isn't listed: a warning says which.
-    fn push(&mut self, scene: Option<SceneRow>) {
+    fn push_scene(&mut self, scene: Option<SceneRow>) {
         if let Some(scene) = scene {
             self.lines.push(Line::Scene(self.scenes.len()));
             self.scenes.push(scene);
@@ -202,6 +300,56 @@ impl Manuscript {
     pub fn position(&self, id: &Slug) -> Option<usize> {
         self.scenes.iter().position(|scene| scene.id() == id)
     }
+
+    pub fn section(&self, id: &Slug) -> Option<&SectionRow> {
+        self.sections.iter().find(|sec| &sec.id == id)
+    }
+
+    pub fn section_position(&self, id: &Slug) -> Option<usize> {
+        self.sections.iter().position(|sec| &sec.id == id)
+    }
+
+    /// The immediate parent breadcrumb when scoped inside a section.
+    pub fn parent_crumb(&self) -> Option<&Crumb> {
+        (self.breadcrumbs.len() >= 2).then(|| self.breadcrumbs.get(self.breadcrumbs.len() - 2)).flatten()
+    }
+
+    /// Ancestor section IDs within the current scope for `item` (used to expand
+    /// collapsed sections when revealing a newly created item).
+    pub fn ancestors_of(&self, item: &super::ItemRef) -> Vec<Slug> {
+        let mut parent = match item {
+            super::ItemRef::Scene(id) => self.scene(id).and_then(|s| s.section.clone()),
+            super::ItemRef::Section(id) => self.section(id).and_then(|s| s.parent.clone()),
+        };
+        let mut out = Vec::new();
+        while let Some(id) = parent {
+            let Some(sec) = self.section(&id) else { break };
+            out.push(sec.id.clone());
+            parent = sec.parent.clone();
+        }
+        out
+    }
+}
+
+fn summarize_children(containers: usize, scenes: usize, child_levels: &[ChildLevel]) -> String {
+    let total = containers + scenes;
+    if total == 0 {
+        return "Empty".to_owned();
+    }
+    let container_name = child_levels.iter().find(|c| !c.is_leaf).map(|c| c.name.to_lowercase());
+    let leaf_name = child_levels.iter().find(|c| c.is_leaf).map(|c| c.name.to_lowercase());
+    let mut parts = Vec::new();
+    if containers > 0 {
+        let word = container_name.as_deref().unwrap_or("section");
+        let label = if containers == 1 { word.to_owned() } else { longhand_core::levels::plural(word) };
+        parts.push(format!("{containers} {label}"));
+    }
+    if scenes > 0 {
+        let word = leaf_name.as_deref().unwrap_or("scene");
+        let label = if scenes == 1 { word.to_owned() } else { longhand_core::levels::plural(word) };
+        parts.push(format!("{scenes} {label}"));
+    }
+    parts.join(", ")
 }
 
 /// What is looked up for every scene, worked out once.
@@ -224,7 +372,7 @@ impl<'a> Reader<'a> {
         Self { project, pending, timeline: project.timeline(), shown }
     }
 
-    fn scene(&self, id: &Slug, section: Option<&longhand_core::structure::Section>) -> Option<SceneRow> {
+    fn scene(&self, id: &Slug, section: Option<&longhand_core::structure::Section>, depth: usize) -> Option<SceneRow> {
         let scene = self.project.scene(id)?;
         let saved = scene.meta();
         let meta = self.pending.get(id).unwrap_or(saved).clone();
@@ -237,6 +385,7 @@ impl<'a> Reader<'a> {
             label: crate::scene_title::display(&meta.title, scene.prose()),
             words: self.project.scene_word_count(id),
             section: section.map(|s| s.id.clone()),
+            depth,
             chapter: section.map_or_else(|| "Unplaced".to_owned(), |s| s.title.clone()),
             pov,
             when: self.when(&meta, saved, events),
@@ -288,60 +437,4 @@ impl<'a> Reader<'a> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn slug(s: &str) -> Slug {
-        Slug::new(s).unwrap()
-    }
-
-    #[test]
-    fn lists_sections_scenes_and_the_unplaced() {
-        let dir = tempfile::tempdir().unwrap();
-        let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
-        let chapter = project.structure.sections[0].id.clone();
-        project.create_scene(&chapter, "Harbour").unwrap();
-        project.create_scene(&chapter, "Storm").unwrap();
-        project.save_scene_prose(&slug("harbour"), "Two words").unwrap();
-        project.place_scene(&slug("storm"), None).unwrap();
-        project.create_entity(&slug("character"), "Mara").unwrap();
-        let mut meta = project.scene(&slug("harbour")).unwrap().meta().clone();
-        meta.pov = Some(slug("mara"));
-        meta.goal_words = Some(4);
-        let pending = Pending::from([(slug("harbour"), meta)]);
-
-        let manuscript = Manuscript::of(&project, &pending);
-        let lines: Vec<String> = (manuscript.lines.iter())
-            .map(|line| match line {
-                Line::Heading(heading) => format!("# {} ({})", heading.title, heading.words),
-                Line::Gap(_) => panic!("unfiltered"),
-                Line::Scene(ix) => manuscript.scenes[*ix].meta.title.clone(),
-            })
-            .collect();
-        assert_eq!(lines, ["# Chapter 1 (2)", "Untitled scene", "Harbour", "# Unplaced (0)", "Storm"]);
-        let harbour = manuscript.scene(&slug("harbour")).unwrap();
-        assert_eq!(
-            (harbour.pov.as_deref(), harbour.progress()),
-            (Some("Mara"), Some(0.5)),
-            "with what isn't saved yet"
-        );
-        assert_eq!(manuscript.scene(&slug("storm")).unwrap().section, None);
-    }
-
-    #[test]
-    fn a_scene_is_dated_by_its_events() {
-        let dir = tempfile::tempdir().unwrap();
-        let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
-        let thread = project.create_record::<Thread>("Smuggling").unwrap();
-        let event = project.create_record::<Event>("The ship lands").unwrap();
-        let mut record = project.record::<Event>(&event).unwrap().clone();
-        record.time = Some(longhand_core::story::TimeSpec::at("1182-01-14"));
-        record.depicted_in = vec![slug("untitled-scene")];
-        record.threads = vec![thread];
-        project.save_record(record).unwrap();
-        let manuscript = Manuscript::of(&project, &Pending::new());
-        let scene = manuscript.scene(&slug("untitled-scene")).unwrap();
-        assert!(matches!(&scene.when, When::FromEvents(text, _) if text.contains("1182")), "{:?}", scene.when);
-        assert_eq!(scene.threads.iter().map(|t| t.title.as_str()).collect::<Vec<_>>(), ["Smuggling"]);
-    }
-}
+mod tests;

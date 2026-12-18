@@ -12,6 +12,7 @@ use crate::structure::{STRUCTURE_FILE, Section, Structure};
 use crate::{Error, Project, Result, Slug};
 
 mod levels;
+mod outlining;
 use levels::with_levels;
 
 /// A scene's place among the novel's chapters.

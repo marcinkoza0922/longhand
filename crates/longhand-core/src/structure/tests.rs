@@ -55,6 +55,7 @@ fn read(text: &str) -> Structure {
                 id: slug(id),
                 parent: open.last().cloned(),
                 title: id.to_owned(),
+                synopsis: String::new(),
                 scenes: Vec::new(),
             }),
         }

@@ -19,6 +19,7 @@ use crate::levels::Levels;
 use crate::{Error, Result, Slug};
 
 pub mod moves;
+pub mod naming;
 pub mod schema;
 
 #[cfg(test)]
@@ -61,6 +62,8 @@ pub struct Section {
     #[serde(default, rename = "in", skip_serializing_if = "Option::is_none")]
     pub parent: Option<Slug>,
     pub title: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub synopsis: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub template: Option<Slug>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -144,6 +147,7 @@ impl Structure {
                         id,
                         parent: Some(parent_id.clone()),
                         title: scene_id.to_string(),
+                        synopsis: String::new(),
                         template: None,
                         scenes: vec![scene_id],
                         custom: Default::default(),

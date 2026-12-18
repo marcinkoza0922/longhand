@@ -5,7 +5,7 @@
 //! [`model`] works out what the first two show. Committed changes go to
 //! the workspace via [`StoryEvent::SceneMeta`], as in the inspector.
 
-mod cards;
+pub(crate) mod cards;
 mod controls;
 pub mod corkboard;
 pub(crate) mod dropdown;
@@ -59,8 +59,30 @@ actions!(
         ChooseColumns,
         ColumnOptions,
         ToggleThreadLegend,
+        /// Navigate up to the parent container level.
+        GoToParent,
+        /// Expand all lower levels in the current scope.
+        ExpandAll,
+        /// Collapse lower levels in the current scope.
+        CollapseAll,
     ]
 );
+
+/// One selectable/editable item inside Outline or Corkboard.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ItemRef {
+    Scene(Slug),
+    Section(Slug),
+}
+
+impl ItemRef {
+    pub fn to_binder(&self) -> BinderRef {
+        match self {
+            Self::Scene(id) => BinderRef::Scene(id.clone()),
+            Self::Section(id) => BinderRef::Section(id.clone()),
+        }
+    }
+}
 
 /// One of the views, open.
 #[derive(Clone)]
@@ -112,10 +134,11 @@ impl ManuscriptDoc {
         }
     }
 
-    /// The selected scene, for the inspector and the binder.
+    /// The selected scene or section, for the inspector and the binder.
     pub fn selected(&self, cx: &App) -> Option<BinderRef> {
         match self {
-            Self::Corkboard(_) | Self::Outline(_) => self.place(cx).map(BinderRef::Scene),
+            Self::Corkboard(v) => v.read(cx).selected_item(),
+            Self::Outline(v) => v.read(cx).selected_item(),
             Self::Reading(v) => v.read(cx).active_scene().cloned().map(BinderRef::Scene),
         }
     }
@@ -144,6 +167,15 @@ impl ManuscriptDoc {
             Self::Corkboard(v) => v.update(cx, |v, cx| v.reveal(scene, cx)),
             Self::Outline(v) => v.update(cx, |v, cx| v.reveal(scene, cx)),
             Self::Reading(v) => v.update(cx, |v, cx| v.reveal(scene, cx)),
+        }
+    }
+
+    /// Select a section and bring it into view in Outline or Corkboard.
+    pub fn reveal_section(&self, section: &Slug, cx: &mut App) {
+        match self {
+            Self::Corkboard(v) => v.update(cx, |v, cx| v.reveal_section(section, cx)),
+            Self::Outline(v) => v.update(cx, |v, cx| v.reveal_section(section, cx)),
+            Self::Reading(_) => {}
         }
     }
 

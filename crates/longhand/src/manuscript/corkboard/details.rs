@@ -108,7 +108,7 @@ impl Corkboard {
                         .on_click(cx.listener(move |this, _, window, cx| {
                             cx.stop_propagation();
                             this.focus.focus(window, cx);
-                            this.select(Some(target.clone()), cx);
+                            this.select(Some(crate::manuscript::ItemRef::Scene(target.clone())), cx);
                             cx.emit(StoryEvent::EditField {
                                 target: BinderRef::Scene(target.clone()),
                                 key: key.clone(),

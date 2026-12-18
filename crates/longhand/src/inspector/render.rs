@@ -3,6 +3,7 @@
 //! subject.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::input::Textarea;
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -157,8 +158,30 @@ impl Render for Inspector {
         let c = Colors::new(cx);
         let subject = self.subject.clone();
         let body = match &subject {
-            Subject::Section(title) => v_flex().gap_3().px_1().child(div().font_semibold().child(title.clone()))
-                .child(self.render_fields(c, cx)).into_any_element(),
+            Subject::Section(info) => v_flex()
+                .gap_3()
+                .px_1()
+                .child(
+                    v_flex()
+                        .gap_0p5()
+                        .child(div().font_semibold().child(info.title.clone()))
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(c.muted)
+                                .child(format!("{} · {}", info.level, crate::manuscript::cards::words(info.words))),
+                        ),
+                )
+                .child(field(
+                    "Synopsis",
+                    div()
+                        .debug_selector(|| "inspector-section-synopsis".into())
+                        .child(Textarea::new(&self.synopsis).h(px(96.)).aria_label("Synopsis")),
+                    None,
+                    c,
+                ))
+                .child(self.render_fields(c, cx))
+                .into_any_element(),
             Subject::None => div().pt_2().child(Empty::Inspector.render(Room::Section, cx)).into_any_element(),
             Subject::Scene(info) => self.render_scene(info, c, cx),
             Subject::Entity(info) => self.render_entity(info, c, cx),
@@ -219,4 +242,17 @@ pub(super) fn field(label: &'static str, control: impl IntoElement, note: Option
 
 pub(super) fn empty_note(text: &'static str, c: Colors) -> AnyElement {
     div().px_1().text_sm().text_color(c.muted).child(text).into_any_element()
+}
+
+/// `1234567` → `1,234,567`.
+pub(crate) fn thousands(n: usize) -> String {
+    let digits = n.to_string();
+    let mut out = String::new();
+    for (i, ch) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(ch);
+    }
+    out
 }

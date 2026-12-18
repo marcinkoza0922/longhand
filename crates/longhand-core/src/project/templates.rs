@@ -91,8 +91,18 @@ impl Project {
     }
 
     pub fn create_scene_from_template(&mut self, chapter: &Slug, index: usize, choice: Option<Slug>) -> Result<Slug> {
+        self.create_scene_from_template_titled(chapter, index, crate::scene::UNTITLED, choice)
+    }
+
+    pub fn create_scene_from_template_titled(
+        &mut self,
+        chapter: &Slug,
+        index: usize,
+        title: &str,
+        choice: Option<Slug>,
+    ) -> Result<Slug> {
         let pov = self.initial_pov(chapter, choice.as_ref());
-        self.create_scene_with(chapter, index, crate::scene::UNTITLED, "", |meta| {
+        self.create_scene_with(chapter, index, title, "", |meta| {
             meta.template = choice;
             meta.pov = pov;
         })

@@ -1,18 +1,19 @@
 //! Shared planning controls, the filter dropdown and the gaps between matches.
 
+mod header;
+pub(super) use header::{Header, delete_button, details, drill_button, section_add_button};
+
 use gpui_kit::component::button::Button;
-use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu};
-use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::fields::FieldKind;
 
-use super::cards::{new_scene_button, words};
-use super::dropdown::{Dropdown, Host, Kind, Row};
+use super::cards::words;
+use super::dropdown::{Dropdown, Host, Row};
 use super::model::custom::Condition;
-use super::model::{Filters, Gap, Heading, Manuscript};
-use super::{ClearFilters, FilterScenes, ToggleThreadLegend};
-use crate::binder::BinderRef;
+use super::model::{Filters, Gap, Manuscript};
+use super::ClearFilters;
 use crate::inspector::STATUSES;
 use crate::story::StoryEvent;
 use crate::story::colors::thread_color;
@@ -332,137 +333,4 @@ fn button(
             focus.dispatch_action(&action, window, cx);
         });
     div().debug_selector(move || id.into()).flex_none().child(button).into_any_element()
-}
-
-pub(super) struct Header {
-    pub width: Pixels,
-    pub compact: Option<bool>,
-    pub legend: bool,
-    pub popup: Option<(Kind, AnyElement)>,
-}
-
-impl Header {
-    pub(super) fn render<V: EventEmitter<StoryEvent> + Focusable>(
-        self,
-        book: &Manuscript,
-        focus: &FocusHandle,
-        cx: &mut Context<V>,
-    ) -> Div {
-        let Self { width, compact, legend, mut popup } = self;
-        let details = compact.is_some();
-        let narrow = width < px(if details { 500. } else { 380. });
-        let small = width < px(345.);
-        let mut attach = |button: AnyElement, kind: Kind| {
-            let menu = popup.take_if(|(k, _)| *k == kind);
-            div().relative().flex_none().child(button).children(menu.map(|(_, menu)| menu)).into_any_element()
-        };
-        let filter = attach(
-            button("filter-scenes", "Filter", "Filter scenes", FilterScenes, book.planning.filters.active(), focus, cx),
-            Kind::Filters,
-        );
-        let layout = match compact {
-            Some(on) => button("compact", "Compact", "Toggle compact cards", super::ToggleCompactCards, on, focus, cx),
-            None => attach(
-                button("columns", "Columns", "Outline columns", super::ChooseColumns, false, focus, cx),
-                Kind::Columns,
-            ),
-        };
-        let extras = if narrow {
-            let context = focus.clone();
-            let more =
-                Button::new("planning-more").xsmall().outline().label("More").dropdown_caret(true).dropdown_menu(
-                    move |menu: PopupMenu, _, _| {
-                        menu.action_context(context.clone())
-                            .when(small, |m| m.menu("New scene", Box::new(crate::workspace::NewScene)))
-                            .when(details, |m| m.menu("Card details", Box::new(super::ChooseCardDetails)))
-                            .menu_with_check("Thread legend", legend, Box::new(ToggleThreadLegend))
-                    },
-                );
-            attach(more.into_any_element(), Kind::Details)
-        } else {
-            h_flex()
-                .flex_none()
-                .gap_2()
-                .when(details, |this| {
-                    this.child(attach(
-                        button(
-                            "card-details",
-                            "Card details",
-                            "Choose fields on cards",
-                            super::ChooseCardDetails,
-                            false,
-                            focus,
-                            cx,
-                        ),
-                        Kind::Details,
-                    ))
-                })
-                .child(button(
-                    "toggle-legend",
-                    "Legend",
-                    "Show thread names and colors",
-                    ToggleThreadLegend,
-                    legend,
-                    focus,
-                    cx,
-                ))
-                .into_any_element()
-        };
-        v_flex()
-            .flex_none()
-            .w_full()
-            .child(
-                h_flex()
-                    .flex_none()
-                    .flex_wrap()
-                    .w_full()
-                    .px_2()
-                    .py_1p5()
-                    .gap_1p5()
-                    .border_b_1()
-                    .border_color(cx.theme().border)
-                    .children(
-                        book.scope
-                            .clone()
-                            .map(|scope| div().min_w_0().max_w(px(185.)).truncate().text_sm().child(scope)),
-                    )
-                    .when(!small, |this| this.child(new_scene_button(focus, cx)))
-                    .child(filter)
-                    .child(layout)
-                    .child(extras),
-            )
-            .children(book.filter_bar(focus, cx))
-            .when(legend, |this| this.child(book.legend(cx)))
-    }
-}
-
-/// Section answers stay below the heading even when the card grid narrows.
-pub(super) fn details<V: EventEmitter<StoryEvent>>(heading: &Heading, cx: &mut Context<V>) -> Vec<AnyElement> {
-    let Some(id) = &heading.section else { return Vec::new() };
-    heading
-        .details
-        .iter()
-        .map(|(key, name, value)| {
-            let label = format!("{name} · {value}");
-            let target = BinderRef::Section(id.clone());
-            let key = key.clone();
-            div()
-                .id(SharedString::from(format!("detail-{id}-{key}")))
-                .debug_selector(|| format!("detail-{id}-{key}"))
-                .px_4()
-                .w_full()
-                .text_xs()
-                .text_color(cx.theme().muted_foreground)
-                .truncate()
-                .cursor_pointer()
-                .hover(|s| s.underline())
-                .tooltip(crate::keys::tip(label.clone()))
-                .child(label.replace('\n', " "))
-                .on_click(cx.listener(move |_, _, _, cx| {
-                    cx.stop_propagation();
-                    cx.emit(StoryEvent::EditField { target: target.clone(), key: key.clone() });
-                }))
-                .into_any_element()
-        })
-        .collect()
 }
