@@ -48,6 +48,8 @@ actions!(
 #[derive(Clone)]
 pub struct PickerItem {
     pub label: SharedString,
+    /// Optional SVG asset path drawn before the label.
+    pub icon: Option<SharedString>,
     /// Muted text after the label: a chapter, an entity type.
     pub detail: Option<SharedString>,
     /// A key hint at the end of the row.
@@ -72,6 +74,7 @@ impl PickerItem {
     pub fn new(label: impl Into<SharedString>) -> Self {
         Self {
             label: label.into(),
+            icon: None,
             detail: None,
             keys: None,
             aliases: &[],
@@ -80,6 +83,11 @@ impl PickerItem {
             dimmed: false,
             note: None,
         }
+    }
+
+    pub fn icon(mut self, path: impl Into<SharedString>) -> Self {
+        self.icon = Some(path.into());
+        self
     }
 
     pub fn detail(mut self, detail: impl Into<SharedString>) -> Self {

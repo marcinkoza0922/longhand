@@ -220,14 +220,17 @@ impl Workspace {
         self.open_view(self.story_doc.views.last, focus, window, cx);
     }
 
-    /// A click on the name of a row that opens with one.
+    /// A click on a binder row that opens a document in the last-focused pane.
     pub(super) fn click_row_name(&mut self, row: BinderRef, twice: bool, window: &mut Window, cx: &mut Context<Self>) {
         if row == binder::MANUSCRIPT {
             self.click_manuscript_row(window, cx);
         } else if row.in_story() {
             self.click_story_row(row, twice, window, cx);
         } else {
-            self.open_item(row, true, window, cx);
+            self.open_item(row.clone(), true, window, cx);
+            if self.is_open(&row) {
+                self.select_open_in_binder(cx);
+            }
         }
     }
 

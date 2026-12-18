@@ -447,3 +447,41 @@ fn toolbar_targets_the_scene_beside_the_focused_sheet(cx: &mut TestAppContext) {
     assert_eq!(super::editor_text(&novel.workspace, novel.cx), "[First]{.run underline=yes}.");
     assert_eq!(novel.text_beside(), "");
 }
+
+#[gpui::test]
+fn clicking_a_calendar_or_other_binder_item_opens_in_the_last_focused_pane(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.workspace.update(novel.cx, |ws, cx| {
+        let toml = "name = \"Calder\"\n\n[[month]]\nname = \"Thaw\"\ndays = 365\n";
+        ws.project.save_calendar_text(&slug("calder"), toml).unwrap();
+        ws.story_changed(cx);
+        for row in [crate::binder::CALENDARS.id(), crate::binder::EDITORIAL.id()] {
+            ws.binder.update(cx, |tree, cx| tree.expand(&row, cx));
+        }
+    });
+    novel.cx.run_until_parked();
+    let calder = BinderRef::Calendar(slug("calder"));
+    let gregorian = BinderRef::Calendar(slug("gregorian"));
+    let style = BinderRef::Editorial(Editorial::Guide(longhand_core::editorial::Guide::Style));
+
+    // Right pane was focused last: clicking a calendar opens it in the right pane.
+    novel.beside(entity("mara"));
+    assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(entity("mara")), true));
+    novel.click("binder-calendar:calder");
+    assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(calder.clone()), true));
+
+    // Focus the left pane, then click another calendar and an editorial item: both open on the left.
+    novel.click("pane-left");
+    assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(calder.clone()), false));
+    novel.click("binder-calendar:gregorian");
+    assert_eq!(novel.panes(), (Some(gregorian.clone()), Some(calder.clone()), false));
+    novel.click("binder-editorial:style");
+    assert_eq!(novel.panes(), (Some(style.clone()), Some(calder.clone()), false));
+
+    // Focus the right pane, filter the binder, and click a scene: opens on the right even while filter has focus.
+    novel.click("pane-right");
+    novel.keys("ctrl-1 ctrl-f");
+    novel.type_text("harbour");
+    novel.click("binder-scene:harbour");
+    assert_eq!(novel.panes(), (Some(style), Some(scene("harbour")), true));
+}

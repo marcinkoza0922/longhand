@@ -7,11 +7,12 @@ Part of [Story records in the app](story-records.md).
 ```toml
 # codex/calendars/calder.toml
 name = "Calder Reckoning"
+system = "custom"          # or: gregorian, julian, chinese, hebrew, islamic, persian, french_republican
 epoch_label = "AC"         # written after the year: "14 Thaw 1182 AC"
 hours_per_day = 24         # default 24; an hour is always 60 minutes of 60 seconds
 weekdays = ["Firstday", "Tideday", "Midweek", "Marketday", "Restday"]   # optional
 first_weekday = "Tideday"  # the weekday of 1-01-01; default the first
-epoch = { at = "1-03-21", calendar = "gregorian" }   # optional, see below
+epoch = { date = "1-01-01", at = "803-03-21", calendar = "gregorian" }  # optional, see below
 
 [[month]]
 name = "Thaw"
@@ -23,17 +24,34 @@ except_every = 100         # …except those divisible by 100…
 but_every = 400            # …but including those divisible by 400
 month = "Thaw"
 extra_days = 1
+
+[[holiday]]                # optional important dates and multi-day festivals
+name = "Festival of Tides"
+month = 1
+day = 14
+days = 7                   # default 1; multi-day festivals span across month/year boundaries
+note = "Seven days of harbour bonfires."
 ```
 
-- **The tick line.** A tick is a second. Tick 0 is the start of year 1,
+- **Real-world and historical calendar systems.** Setting `system` to
+  `gregorian`, `julian`, `chinese`, `hebrew`, `islamic`, `persian` or
+  `french_republican` uses that calendar's exact solar, lunar or lunisolar
+  rules (including variable month counts and leap months for Chinese and
+  Hebrew), curated built-in holidays (hideable via `hide_builtin_holidays = true`),
+  and automatic synchronization via universal Rata Die day counts. All
+  real-world calendars have 24-hour days and stay synced with Gregorian and
+  with one another automatically.
+- **The tick line and syncing.** A tick is a second. Tick 0 is the start of year 1,
   month 1, day 1 in the **default calendar**: `[timeline] calendar = "<id>"`
   in `longhand.toml`, or the built-in `gregorian` if none is set. Another
-  calendar's `epoch` says where its own 1-01-01 falls in some other
-  calendar (resolved through it, so chains work; a cycle is a problem);
-  without one, it starts at tick 0 too. The default calendar's `epoch`
-  places the calendar it names instead (if that one has no epoch of its
-  own), so a project in its own calendar can say how it lines up with the
-  Gregorian.
+  calendar's `epoch` aligns `date` in this calendar (defaulting to `1-01-01`
+  when omitted) with `at` in `calendar` (resolved through it, so chains work;
+  a cycle is a problem). **Both synced calendars must have the same
+  `hours_per_day`**; attempting to sync calendars with different day lengths
+  is reported as a problem and leaves them unsynced. The default calendar's
+  `epoch` places the calendar it names instead (if that one has no epoch of
+  its own), so a project in its own calendar can say how it lines up with the
+  Gregorian or another alternate calendar.
 - **Gregorian** (proleptic, with the 100/400 leap rule, weekdays from
   Monday on 1-01-01) is built in (`defaults/calendars/gregorian.toml`), so
   a novel set in our world needs no calendar file; a project file named

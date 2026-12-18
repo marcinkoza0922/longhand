@@ -80,6 +80,10 @@ pub enum StoryEvent {
     AddItem { parent: Option<Slug>, level: Slug },
     /// Delete a scene or section directly from Outline or Corkboard.
     DeleteItem(BinderRef),
+    /// Make this calendar the project's default calendar.
+    SetDefaultCalendar(Slug),
+    /// Create an editable project copy of a read-only built-in calendar.
+    CustomizeBuiltinCalendar(Slug),
     /// The view changed a mode worth remembering (order, lanes, scrubber
     /// position): persist the UI state.
     StateChanged,

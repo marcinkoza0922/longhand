@@ -60,28 +60,59 @@ to open its [form](#event-fact-and-thread-forms). A group's chevron shows
 what is in it without opening anything.
 
 ## Calendars
-<!-- keywords: dates, fantasy calendar, custom calendar, weekdays -->
+<!-- keywords: dates, fantasy calendar, custom calendar, weekdays, julian, chinese, hebrew, islamic, persian, holidays, festivals -->
 
 Every date in a project is counted in a calendar. A novel set in our world
-needs nothing: the Gregorian calendar is built in. For an invented world,
-click **+** on **Codex** and choose **Calendar**. You can also run
-**New calendar…** from Story Tools, the command palette or the Calendars
-row. Give it a name. It starts with twelve months of 30 days, ready to edit.
+starts with the Gregorian calendar built in. To add another real-world
+calendar or invent one for your world, click **+** on **Codex** and choose
+**Calendar** (or run **New calendar…** from Story Tools, the command palette,
+or the Calendars row).
+
+You can choose from:
+
+- **Fictional / custom calendar**: define your own day length, number of days
+  in a week, months and total year length, leap-year rule, syncing, and
+  in-universe holidays or multi-day festivals.
+- **Real-world & historical calendars**: **Gregorian**, **Julian**, **Chinese
+  (Lunisolar)**, **Hebrew**, **Islamic (Hijri)**, **Persian (Solar Hijri)**
+  and **French Republican**. All real-world calendars have 24-hour days and
+  sync automatically with Gregorian and with one another — so a story set in
+  medieval China can use the Chinese calendar while showing exact Gregorian
+  and Julian equivalents at a glance.
 
 ### The calendar editor
 
-A calendar opens as text in an editor, with a preview beside it:
-**Months** (with leap days), **Year** (its length and the leap rule in
-words), **Week**, and **On the time line** (how it lines up with the
-project's other calendars). While the text has a mistake, the preview says
-what is wrong and on which line instead, and the calendar isn't saved: the
-file keeps its last valid version. Opening something else then asks before
-dropping what you typed. {calendar_editor::GoToProblem} puts the
-cursor on the problem.
+A calendar opens in a **Visual** graphical editor (switch to **TOML** in the
+header at any time to edit the raw file by hand) beside an interactive
+**Date converter & sync** sidebar:
 
-The built-in Gregorian calendar opens read-only. To change it, make a
-calendar and change its ID to `gregorian`: a project file of that name
-replaces the built-in one.
+- **General & day length**: set the calendar's name, era label (such as `AC`
+  or `AH`) and day length in hours.
+- **Week structure**: add or remove days in a week, name each weekday, and
+  choose the weekday of year 1, month 1, day 1.
+- **Year & months**: see the total days in a year, use **Quick setup** to
+  apply uniform month lengths or split a total year length evenly across
+  months, and add, rename, reorder or resize individual months.
+- **Leap years**: optionally add extra leap days to any month on a repeating
+  cycle (`every`, `except every`, `unless every`).
+- **Sync with another calendar**: align any date in a fictional calendar with
+  any date in another calendar (for example `1182-01-14 = 2024-03-21`). Both
+  calendars must share the **same day length**; calendars with a different
+  number of hours per day cannot be synced.
+- **Important dates & holidays**: kept slightly out of sight in a collapsible
+  section. Expand it to view curated built-in holidays (with synced Gregorian
+  dates on non-Gregorian real-world calendars) or add your own annual or
+  one-time holidays and multi-day festivals (such as a 7-day festival).
+- **Date converter & sync** (sidebar): enter any date to see its weekday,
+  equivalent dates in every synced calendar, and any holidays falling on that
+  day, along with the month list for that year and timeline placement.
+
+While the calendar has a mistake, it isn't saved and keeps its last valid
+file. {calendar_editor::GoToProblem} switches to TOML mode and moves the
+cursor to the problem.
+
+The built-in Gregorian calendar opens read-only; click **Make editable copy**
+in its header to save `codex/calendars/gregorian.toml` in your project.
 
 ### Writing a calendar
 
@@ -93,7 +124,7 @@ epoch_label = "AC"         # written after the year: "14 Thaw 1182 AC"
 hours_per_day = 24         # an hour is always 60 minutes
 weekdays = ["Firstday", "Tideday", "Midweek", "Marketday", "Restday"]
 first_weekday = "Tideday"  # the weekday of the first day of year 1
-epoch = { at = "1-03-21", calendar = "gregorian" }
+epoch = { date = "1-01-01", at = "803-03-21", calendar = "gregorian" }
 
 [[month]]
 name = "Thaw"
@@ -109,18 +140,29 @@ except_every = 100         # …except those divisible by 100…
 but_every = 400            # …but including those divisible by 400
 month = "Thaw"
 extra_days = 1
+
+[[holiday]]
+name = "Festival of Tides"
+month = 1
+day = 14
+days = 7
+note = "Seven days of harbour bonfires."
 ```
 
-- `name` and at least one `[[month]]` are required; month and weekday
-  names must differ. Everything else is optional.
-- `epoch` says where this calendar's first day (year 1, month 1, day 1)
-  falls in another calendar. Without one, a calendar starts where the
-  project's default calendar starts.
+- For real-world presets, set `system` to `gregorian`, `julian`, `chinese`,
+  `hebrew`, `islamic`, `persian` or `french_republican`; months and weekdays
+  are supplied automatically.
+- For fictional calendars (`system = "custom"`, the default), `name` and at
+  least one `[[month]]` are required; month and weekday names must differ.
+- `epoch` aligns `date` in this calendar (default `1-01-01`) with `at` in
+  another calendar that has the same `hours_per_day`.
 - `[leap]` adds `extra_days` to `month` in leap years. `except_every` and
   `but_every` refine the rule as the Gregorian calendar does.
+- `[[holiday]]` marks an annual or one-time (`year = …`) date or multi-day
+  festival (`days = 7`) with an optional `note`.
 - Years can be 0 or negative; year 0 is the year before year 1.
 
-Comments and layout are kept as you typed them.
+When edited in TOML mode, comments and layout are kept as you typed them.
 
 ### The default calendar
 <!-- keywords: real dates, standard calendar -->

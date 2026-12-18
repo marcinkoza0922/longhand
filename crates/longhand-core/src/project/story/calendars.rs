@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use super::{MANIFEST_FILE, Problem, StoryTarget, no_calendar, read_if_exists, remove_file_if_exists};
 use crate::fsutil::write_atomic;
-use crate::story::calendar::{CALENDARS_DIR, Calendar, Calendars};
+use crate::story::calendar::{CALENDARS_DIR, Calendar, CalendarSystem, Calendars};
 use crate::{Error, Project, Result, Slug};
 
 impl Project {
@@ -43,16 +43,33 @@ impl Project {
         Ok(())
     }
 
-    /// A new calendar named `name`, made from a short template (twelve
+    /// A new fictional calendar named `name`, made from a short template (twelve
     /// months of 30 days); returns its id.
     pub fn create_calendar(&mut self, name: &str) -> Result<Slug> {
+        self.create_calendar_with_system(name, CalendarSystem::Custom)
+    }
+
+    /// Create a new calendar using `system` (a real-world/historical preset or
+    /// `CalendarSystem::Custom` for a fictional calendar); returns its id.
+    /// When adding `Gregorian` and no `gregorian.toml` file exists yet, it uses
+    /// the id `"gregorian"` so it replaces the read-only built-in calendar cleanly.
+    pub fn create_calendar_with_system(&mut self, name: &str, system: CalendarSystem) -> Result<Slug> {
         let name = name.trim();
         if name.is_empty() {
             return Err(Error::Invalid("a calendar needs a name".into()));
         }
-        let base = Slug::from_title(name).unwrap_or_else(|| Slug::new("calendar").expect("valid"));
-        let id = Slug::unique(base, |s| self.calendar_id_taken(s));
-        self.save_calendar_text(&id, &calendar_template(name))?;
+        let base = if system != CalendarSystem::Custom {
+            Slug::new(system.slug()).unwrap_or_else(|_| Slug::new("calendar").expect("valid"))
+        } else {
+            Slug::from_title(name).unwrap_or_else(|| Slug::new("calendar").expect("valid"))
+        };
+        let id = if system == CalendarSystem::Gregorian && !self.story.calendar_texts.contains_key(&base) && !self.calendar_path(&base).exists() {
+            base
+        } else {
+            Slug::unique(base, |s| self.calendar_id_taken(s))
+        };
+        let text = system.toml_template(name);
+        self.save_calendar_text(&id, &text)?;
         Ok(id)
     }
 
@@ -155,11 +172,4 @@ impl Project {
     }
 }
 
-/// A new calendar's text: twelve months of 30 days.
-fn calendar_template(name: &str) -> String {
-    let mut text = format!("name = {}\nhours_per_day = 24\n", toml::Value::String(name.to_owned()));
-    for month in 1..=12 {
-        text.push_str(&format!("\n[[month]]\nname = \"Month {month}\"\ndays = 30\n"));
-    }
-    text
-}
+

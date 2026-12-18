@@ -42,10 +42,12 @@ entry, and Calendars once the novel has one of its own. The types stay on
 disk, so agents see no difference.
 
 - **New entry…** is the only creation command on the Codex row. Its **+**
-  opens the picker directly. It offers every type and a separate Calendar
-  choice that starts the calendar editor. Pickers for references, prose
-  names and note templates keep to entity types. On a type or subtype, **+**
-  asks for the entry's name directly.
+  opens the picker directly, showing each type's icon with parent types always
+  above their child subtypes. It offers every type and a separate Calendar
+  choice (with a calendar icon) that opens the calendar preset picker
+  (fictional or real-world calendars). Pickers for references, prose names
+  and note templates keep to entity types. On a type or subtype, **+** asks
+  for the entry's name directly.
 - **Show empty types**, in the Codex's menu and the palette, lists them all,
   and is kept in the UI state (`show_empty_types`).
 - A type the writer made is always listed, and a filter finds every type.

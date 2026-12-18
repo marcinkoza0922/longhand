@@ -2,6 +2,8 @@
 //! years, months and days ("3 – 5 Thaw 1182 AC"), and gaps between events
 //! ("2 days").
 
+use std::borrow::Cow;
+
 use super::{Calendar, Calendars, DateTime, counted};
 use crate::Slug;
 use crate::num::LossyFrom;
@@ -46,6 +48,18 @@ impl Calendars {
         }
     }
 
+    /// Format a date (as a whole day) in `calendar`, e.g. `"14 Thaw 1182 AC"`.
+    pub fn format_day(&self, tick: i64, calendar: Option<&Slug>) -> String {
+        let shown = self.shown(calendar);
+        shown.day(&shown.date(tick))
+    }
+
+    /// The weekday name at `tick` in `calendar` (or the default).
+    pub fn weekday_at(&self, tick: i64, calendar: Option<&Slug>) -> Option<&str> {
+        let shown = self.shown(calendar);
+        shown.calendar.weekday(tick.saturating_sub(shown.offset))
+    }
+
     /// The length of a gap between two ticks, in words, for the timeline:
     /// "the same day", "3 hours later", "2 days later", "about 3 months
     /// later", "5 years earlier". Months and years are approximate (the
@@ -63,7 +77,8 @@ impl Calendars {
         let calendar = self.default_calendar();
         let day = f64::lossy_from(calendar.seconds_per_day().max(1));
         let year = calendar.average_year_days() * day;
-        let month = year / f64::lossy_from(calendar.months.len().max(1));
+        let months = usize::try_from(calendar.max_months()).unwrap_or(12).max(1);
+        let month = year / f64::lossy_from(months);
         let count = |n: f64, unit: &str| counted(i64::lossy_from(n.max(1.0)), unit);
         let words = if seconds < 3600.0 {
             count((seconds / 60.0).floor(), "minute")
@@ -71,7 +86,7 @@ impl Calendars {
             count((seconds / 3600.0).floor(), "hour")
         } else if seconds < month {
             count((seconds / day).floor(), "day")
-        } else if (seconds / month).round() < f64::lossy_from(calendar.months.len()) {
+        } else if (seconds / month).round() < f64::lossy_from(months) {
             format!("about {}", count((seconds / month).round(), "month"))
         } else {
             count((seconds / year).round(), "year")
@@ -112,14 +127,11 @@ impl Shown<'_> {
 
     /// "1182 AC", or "1182" for a calendar without an epoch label.
     fn year(&self, year: i64) -> String {
-        match self.calendar.epoch_label.as_str() {
-            "" => year.to_string(),
-            label => format!("{year} {label}"),
-        }
+        self.calendar.format_year(year)
     }
 
-    fn month(&self, d: &DateTime) -> &str {
-        self.calendar.month(d.month).map_or("", |m| m.name.as_str())
+    fn month(&self, d: &DateTime) -> Cow<'_, str> {
+        self.calendar.month_name(d.year, d.month)
     }
 
     /// "14 Thaw 1182 AC".

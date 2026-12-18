@@ -7,7 +7,7 @@ use gpui::{AppContext as _, Entity, TestAppContext, VisualTestContext};
 use longhand_core::story::calendar::GREGORIAN_TOML;
 use longhand_core::{Project, Slug};
 
-use super::{CalendarEditor, GoToProblem};
+use super::{CalendarEditor, EditorMode, GoToProblem};
 use crate::story::StoryEvent;
 
 const CALDER: &str = "name = \"Calder\"\n\n[[month]]\nname = \"Thaw\"\ndays = 30\n";
@@ -61,7 +61,10 @@ fn typing_updates_the_preview_and_what_can_be_saved(cx: &mut TestAppContext) {
     let months = editor.read_with(cx, |e, _| e.preview().as_ref().unwrap().months.clone());
     assert_eq!(months, [("Thaw".to_string(), 30, 0)]);
 
-    editor.update_in(cx, |e, window, cx| e.focus(window, cx));
+    editor.update_in(cx, |e, window, cx| {
+        e.set_mode(EditorMode::Toml, window, cx);
+        e.focus(window, cx);
+    });
     cx.simulate_keystrokes("ctrl-end");
     cx.simulate_input("[[month]]\nname = \"Frost\"\ndays = ");
     cx.run_until_parked();
@@ -90,7 +93,10 @@ fn typing_updates_the_preview_and_what_can_be_saved(cx: &mut TestAppContext) {
 fn gregorian_is_shown_read_only(cx: &mut TestAppContext) {
     let (_dir, editor, changes, cx) = open(cx, "gregorian");
     assert!(editor.read_with(cx, |e, cx| e.is_read_only() && !e.can_save(cx)));
-    editor.update_in(cx, |e, window, cx| e.focus(window, cx));
+    editor.update_in(cx, |e, window, cx| {
+        e.set_mode(EditorMode::Toml, window, cx);
+        e.focus(window, cx);
+    });
     cx.simulate_input("x");
     cx.simulate_keystrokes("enter backspace");
     cx.run_until_parked();
@@ -101,4 +107,30 @@ fn gregorian_is_shown_read_only(cx: &mut TestAppContext) {
     // Without one set in longhand.toml, it's the default calendar.
     assert!(preview.placement[0].starts_with("It's the default calendar"));
     assert_eq!(preview.placement[1], "Its 1-01-01 is 1 Thaw 1 in Calder.");
+}
+
+#[gpui::test]
+fn visual_editor_updates_day_length_weeks_months_and_festivals(cx: &mut TestAppContext) {
+    let (_dir, editor, changes, cx) = open(cx, "calder");
+    assert_eq!(editor.read_with(cx, |e, _| e.mode()), EditorMode::Visual);
+
+    // Add a weekday and a month, and add a 7-day festival via visual controls.
+    editor.update_in(cx, |e, window, cx| {
+        e.add_weekday(window, cx);
+        e.add_weekday(window, cx);
+        e.add_month(window, cx);
+        e.visual.new_holiday_name.update(cx, |s, cx| s.set_value("Seven-Day Lantern Festival", window, cx));
+        e.visual.new_holiday_day.update(cx, |s, cx| s.set_value("14", window, cx));
+        e.visual.new_holiday_days.update(cx, |s, cx| s.set_value("7", window, cx));
+        e.visual.new_holiday_note.update(cx, |s, cx| s.set_value("Harbour lanterns.", window, cx));
+        e.add_holiday(window, cx);
+    });
+    cx.run_until_parked();
+    assert!(*changes.borrow() > 0);
+    assert!(editor.read_with(cx, |e, cx| e.can_save(cx)));
+    let text = editor.read_with(cx, |e, cx| e.text(cx));
+    assert!(text.contains("weekdays = [\"Day 1\", \"Day 2\"]"), "{text}");
+    assert!(text.contains("name = \"Month 2\""), "{text}");
+    assert!(text.contains("name = \"Seven-Day Lantern Festival\""), "{text}");
+    assert!(text.contains("days = 7"), "{text}");
 }

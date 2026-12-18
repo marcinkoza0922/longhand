@@ -92,7 +92,8 @@ impl Workspace {
         self.report_info(format!("“{name}” is another name for {of}").into(), None, cx);
     }
 
-    /// Pick one of the entry types, the one used last first, or make one.
+    /// Pick one of the entry types, with parent types always above their
+    /// subtypes (putting the last-used type's family first), or make one.
     pub(super) fn pick_type(
         &mut self,
         title: impl Into<SharedString>,
@@ -101,14 +102,20 @@ impl Workspace {
         cx: &mut Context<Self>,
         then: impl Fn(&mut Self, Slug, &mut Window, &mut Context<Self>) + 'static,
     ) {
-        let mut types: Vec<_> = self.project.entity_types().collect();
-        types.sort_by_key(|(id, _)| Some(*id) != self.last_type.as_ref());
-        let (types, mut items): (Vec<Slug>, Vec<PickerItem>) = types
-            .into_iter()
-            .map(|(id, _)| (id.clone(), PickerItem::new(self.project.entity_type_breadcrumb(id))))
-            .unzip();
+        let types = self.project.entity_types_in_tree_order(self.last_type.as_ref());
+        let mut items: Vec<PickerItem> = types
+            .iter()
+            .map(|id| {
+                let icon = crate::assets::type_icon(self.project.entity_type_effective_icon(id));
+                PickerItem::new(self.project.entity_type_breadcrumb(id)).icon(icon)
+            })
+            .collect();
         if choices == Choices::Codex {
-            items.push(PickerItem::new("Calendar").detail("Open the calendar editor"));
+            items.push(
+                PickerItem::new("Calendar")
+                    .icon(assets::IconName::CalendarDays.path())
+                    .detail("Add a real-world or fictional calendar"),
+            );
         }
         let this = cx.entity().downgrade();
         let picker = Picker::open_or_create(

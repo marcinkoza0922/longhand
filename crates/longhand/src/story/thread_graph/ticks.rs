@@ -38,11 +38,12 @@ pub(super) enum Unit {
 pub(super) fn unit(calendar: &Calendar, scale: f64) -> Unit {
     let day = f64::lossy_from(calendar.seconds_per_day().max(1));
     let year = calendar.average_year_days() * day;
-    let month = year / f64::lossy_from(calendar.months.len().max(1));
+    let month_count = usize::try_from(calendar.max_months()).unwrap_or(12).max(1);
+    let month = year / f64::lossy_from(month_count);
     let px = |seconds: f64| f32::lossy_from(seconds * scale);
     let hours = [1, 2, 3, 6, 12].into_iter().filter(|h| *h < calendar.hours_per_day).map(Unit::Hours);
     let days = [1, 2, 5, 10].into_iter().map(Unit::Days);
-    let months = [1, 2, 3, 6].into_iter().filter(|m| usize::lossy_from(*m) < calendar.months.len()).map(Unit::Months);
+    let months = [1, 2, 3, 6].into_iter().filter(|m| usize::lossy_from(*m) < month_count).map(Unit::Months);
     let years = (0..7).flat_map(|p| [1, 2, 5].map(|m| Unit::Years(m * 10_i64.pow(p))));
     hours
         .chain(days)
@@ -130,7 +131,6 @@ fn starts(calendar: &Calendar, offset: i64, unit: Unit, t0: i64, t1: i64) -> Vec
             }
         }
         Unit::Months(step) => {
-            let count = u32::try_from(calendar.months.len()).unwrap_or(u32::MAX).max(1);
             let (mut year, mut month) = (start.year, start.month);
             for _ in 0..MAX_TICKS * usize::lossy_from(step) {
                 let Some(s) = span(date(year, Some(month), None)) else { break };
@@ -140,6 +140,7 @@ fn starts(calendar: &Calendar, offset: i64, unit: Unit, t0: i64, t1: i64) -> Vec
                 if s.start >= t0 && (month - 1) % step == 0 {
                     out.push((s, None));
                 }
+                let count = calendar.month_count(year).max(1);
                 (year, month) = if month >= count { (year + 1, 1) } else { (year, month + 1) };
             }
         }
@@ -184,7 +185,7 @@ fn starts(calendar: &Calendar, offset: i64, unit: Unit, t0: i64, t1: i64) -> Vec
 
 /// The day after a date.
 fn next_day(calendar: &Calendar, year: i64, month: u32, day: u32) -> (i64, u32, u32) {
-    let count = u32::try_from(calendar.months.len()).unwrap_or(u32::MAX).max(1);
+    let count = calendar.month_count(year).max(1);
     if day < calendar.days_in_month(year, month) {
         (year, month, day + 1)
     } else if month < count {

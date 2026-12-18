@@ -257,16 +257,22 @@ impl Workspace {
 
     fn entity_items(&self) -> Vec<(BinderRef, PickerItem)> {
         self.project
-            .entity_types()
+            .entity_types_in_tree_order(None)
+            .into_iter()
+            .filter_map(|type_id| self.project.entity_type(&type_id).map(|ty| (type_id, ty)))
             .flat_map(|(type_id, ty)| {
-                self.project.entities_of(type_id).into_iter().map(|e| {
+                let icon = crate::assets::type_icon(self.project.entity_type_effective_icon(&type_id));
+                self.project.entities_of(&type_id).into_iter().map(move |e| {
                     let meta = e.meta();
                     // Aliases are searchable too: "the Voss girl" finds Mara.
                     let mut detail = ty.name.clone();
                     if !meta.aliases.is_empty() {
                         detail = format!("{detail} · {}", meta.aliases.join(", "));
                     }
-                    (BinderRef::Entity(meta.id.clone()), PickerItem::new(meta.name.clone()).detail(detail))
+                    (
+                        BinderRef::Entity(meta.id.clone()),
+                        PickerItem::new(meta.name.clone()).icon(icon.clone()).detail(detail),
+                    )
                 })
             })
             .collect()

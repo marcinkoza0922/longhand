@@ -158,7 +158,7 @@ pub fn get_timeline(server: &mut Server, args: &Args) -> ToolResult {
     Ok(out)
 }
 
-/// One line about a calendar: name, months, leap rule, epoch.
+/// One line about a calendar: name, system, months, leap rule, epoch and holidays.
 fn describe_calendar(project: &Project, id: &Slug, calendar: &Calendar) -> String {
     let calendars = project.calendars();
     let mut out = format!("`{id}`: {}", calendar.name);
@@ -168,12 +168,20 @@ fn describe_calendar(project: &Project, id: &Slug, calendar: &Calendar) -> Strin
     if project.calendar_text(id).is_none() {
         out.push_str(" (built in)");
     }
+    let sys = calendar.effective_system();
+    if sys.is_real_world() {
+        write!(out, "; system: {}", sys.default_name()).ok();
+    }
     if !calendar.epoch_label.is_empty() {
         write!(out, "; years are written \"1182 {}\"", calendar.epoch_label).ok();
     }
-    let months: Vec<String> =
-        calendar.months.iter().enumerate().map(|(n, m)| format!("{} {} ({})", n + 1, m.name, m.days)).collect();
-    write!(out, "; months: {}", months.join(", ")).ok();
+    if sys.is_real_world() {
+        write!(out, "; synced automatically with other real-world calendars").ok();
+    } else {
+        let months: Vec<String> =
+            calendar.months.iter().enumerate().map(|(n, m)| format!("{} {} ({})", n + 1, m.name, m.days)).collect();
+        write!(out, "; months: {}", months.join(", ")).ok();
+    }
     if let Some(leap) = &calendar.leap {
         write!(out, "; leap years every {}", leap.every).ok();
         if let Some(except) = leap.except_every {
@@ -188,11 +196,19 @@ fn describe_calendar(project: &Project, id: &Slug, calendar: &Calendar) -> Strin
     if calendar.hours_per_day != 24 {
         write!(out, "; {}-hour days", calendar.hours_per_day).ok();
     }
-    if !calendar.weekdays.is_empty() {
-        write!(out, "; weekdays: {}", calendar.weekdays.join(", ")).ok();
+    let weekdays = calendar.effective_weekdays();
+    if !weekdays.is_empty() {
+        write!(out, "; weekdays: {}", weekdays.join(", ")).ok();
     }
     if let Some(epoch) = &calendar.epoch {
-        write!(out, "; its 1-01-01 is {} in `{}`", epoch.at, epoch.calendar).ok();
+        match &epoch.date {
+            Some(local) => write!(out, "; its {local} is {} in `{}`", epoch.at, epoch.calendar).ok(),
+            None => write!(out, "; its 1-01-01 is {} in `{}`", epoch.at, epoch.calendar).ok(),
+        };
+    }
+    if !calendar.holidays.is_empty() {
+        let names: Vec<&str> = calendar.holidays.iter().map(|h| h.name.as_str()).collect();
+        write!(out, "; custom holidays: {}", names.join(", ")).ok();
     }
     out
 }

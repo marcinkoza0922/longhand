@@ -33,9 +33,11 @@ You can change these and add your own: a ship, a spell, a family.
 Until a novel has items, factions or concepts, the binder doesn't list those
 types; Characters and Locations, and the types you made, are always there.
 Click **+** on **Codex** or right-click it and choose **New entry…**.
-Search all types, including hidden ones. Making the first entry brings
-its type into the binder. Choose **Calendar** to make a calendar and open
-its editor. Calendars appear in the binder once the novel has one of its own.
+Search all types (shown with their icons, parent types always above their
+subtypes), including hidden ones. Making the first entry brings its type into
+the binder. Choose **Calendar** to add a real-world, historical or fictional
+calendar and open its editor. Calendars appear in the binder once the novel
+has one of its own.
 
 To see them all, choose **Show empty types** in the right-click menu of
 **Codex**, or run **Show or hide empty types** from the command palette. The
