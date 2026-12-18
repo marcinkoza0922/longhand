@@ -223,12 +223,13 @@ fn project_schema_tree_behaves_like_directories_with_manuscript_and_delete_guard
     assert!(cx.debug_bounds("project-series").is_none());
 
     // Part has child Chapter -> cannot be deleted; Chapter has Chapter 1 -> cannot be deleted.
+    // Neither belongs to a manuscript yet, so only Manuscript (never Include in manuscript) appears.
     click(cx, "schema-level:part");
     assert!(cx.debug_bounds("level-add-above").is_none());
     assert!(cx.debug_bounds("level-add-below").is_none());
     assert!(cx.debug_bounds("level-replace").is_none());
     assert!(cx.debug_bounds("schema-level-required").is_none());
-    assert!(cx.debug_bounds("schema-level-in-book").is_some());
+    assert!(cx.debug_bounds("schema-level-in-book").is_none());
     assert!(cx.debug_bounds("schema-level-manuscripts").is_some());
     click(cx, "level-delete");
     assert_eq!(Project::open(&root).unwrap().levels().count(), 2, "disabled while Part has child Chapter");
@@ -245,19 +246,33 @@ fn project_schema_tree_behaves_like_directories_with_manuscript_and_delete_guard
     let p = Project::open(&root).unwrap();
     assert_eq!(p.levels().get(&Slug::new("story").unwrap()).unwrap().parent, Some(Slug::new("anthology").unwrap()));
 
-    // Mark Part as Manuscript -> Manuscript checkbox disappears on Chapter (sublevel of a manuscript),
-    // but remains available on Story under Anthology.
+    // Mark Part as Manuscript -> Part keeps only Manuscript; Chapter (inside Part) shows only Include in manuscript;
+    // Story on a separate branch shows only Manuscript.
     click(cx, "schema-level:part");
     click(cx, "schema-level-manuscripts");
     // Confirm wrapping Chapter 1 into Part 1.
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
+    assert!(cx.debug_bounds("schema-level-in-book").is_none(), "never alongside Manuscript");
+    assert!(cx.debug_bounds("schema-level-manuscripts").is_some());
     click(cx, "schema-level:chapter");
+    assert!(cx.debug_bounds("schema-level-in-book").is_some(), "shown on sublevel of manuscript");
     assert!(cx.debug_bounds("schema-level-manuscripts").is_none(), "hidden on sublevel of manuscript");
     click(cx, "schema-level:story");
+    assert!(cx.debug_bounds("schema-level-in-book").is_none(), "hidden outside manuscript");
     assert!(cx.debug_bounds("schema-level-manuscripts").is_some(), "allowed on separate branch");
 
+    // Mark Story as Manuscript -> Anthology (parent of a Manuscript) cannot toggle Manuscript and has no Include in manuscript.
+    click(cx, "schema-level-manuscripts");
+    assert!(Project::open(&root).unwrap().levels().is_manuscript(&Slug::new("story").unwrap()));
+    click(cx, "schema-level:anthology");
+    assert!(cx.debug_bounds("schema-level-in-book").is_none());
+    assert!(cx.debug_bounds("schema-level-manuscripts").is_some());
+    click(cx, "schema-level-manuscripts");
+    assert!(!Project::open(&root).unwrap().levels().is_manuscript(&Slug::new("anthology").unwrap()), "disabled above manuscript");
+
     // Deleting Story (empty leaf) succeeds, then deleting Anthology (now empty leaf) succeeds.
+    click(cx, "schema-level:story");
     click(cx, "level-delete");
     assert!(Project::open(&root).unwrap().levels().get(&Slug::new("story").unwrap()).is_none());
     click(cx, "schema-level:anthology");

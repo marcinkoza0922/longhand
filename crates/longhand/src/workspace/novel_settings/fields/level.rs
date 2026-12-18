@@ -80,11 +80,9 @@ impl Page {
         });
 
         let mut options = h_flex().gap_4().flex_wrap();
-        let mut has_options = false;
-
-        // "Include in manuscript" (default on) for non-manuscript levels that sit inside or form a manuscript.
-        if !is_ms && !above_ms {
-            has_options = true;
+        if under_ms {
+            // Only levels that already belong to a manuscript show "Include in manuscript",
+            // and manuscripts cannot be nested.
             let level_id = id.clone();
             options = options.child(
                 div()
@@ -106,11 +104,8 @@ impl Page {
                             })),
                     ),
             );
-        }
-
-        // "Manuscript" does not appear at sublevels of a manuscript level.
-        if !under_ms {
-            has_options = true;
+        } else {
+            // Levels outside a manuscript offer "Manuscript" (disabled when a sublevel is already a manuscript).
             let level_id = id.clone();
             let tip = if above_ms {
                 "A sublevel is already a manuscript"
@@ -142,7 +137,7 @@ impl Page {
         v_flex()
             .gap_3()
             .child(header)
-            .child(v_flex().gap_2().children(name_row).when(has_options, |d| d.child(options)))
+            .child(v_flex().gap_2().children(name_row).child(options))
             .child(self.render_field_list(target, format!("{live_name} fields"), p, cx))
     }
 

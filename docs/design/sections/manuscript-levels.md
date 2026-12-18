@@ -97,8 +97,10 @@ Project settings has a unified **Schemas** page whose live tree shows **Project*
 are added and edited in the right-hand pane, tree items can be dragged to
 reparent/reorder, and fields can be dragged to reorder. Each Project level has
 its **Name** (renaming automatically derives its fresh ID and migrates sections,
-custom fields, section references and saved views), **Include in manuscript**
-(default on), **Manuscript** (hidden at sublevels of a manuscript level), and
+custom fields, section references and saved views), either **Include in
+manuscript** (default on, only on sublevels of a manuscript level) or
+**Manuscript** (only outside a manuscript, and disabled whenever a sublevel is
+already a manuscript — the two toggles never appear on the same level), and
 a red **Delete** button (disabled while the level has sublevels, sections, or is
 the sole level).
 What a change does to the novel's sections:

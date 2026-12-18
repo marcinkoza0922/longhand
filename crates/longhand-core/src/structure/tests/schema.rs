@@ -39,9 +39,36 @@ fn marking_manuscript_wraps_orphan_descendants() {
     assert_eq!((after.as_str(), names.as_str()), ("part-1[c1(a)] p1[c2(b)] part-3[c3(c) c4(d)]", "Part* Chapter"));
     assert!(effects[0].contains("3 sections outside any part are put in 2 new parts."));
 
-    // Sublevels of a manuscript cannot also be marked as manuscripts.
+    // Sublevels and ancestors of a manuscript cannot also be marked as manuscripts.
     let nested = read("p1[c1(a)]").reshaped(&levels("Part* Chapter"), &LevelChange::Manuscript { level: slug("chapter"), on: true });
     assert!(nested.unwrap_err().to_string().contains("sublevel of a manuscript"));
+    let parent_ms = read("").reshaped(&levels("Series Book* Chapter"), &LevelChange::Manuscript { level: slug("series"), on: true });
+    assert!(parent_ms.unwrap_err().to_string().contains("sublevel is already a manuscript"));
+}
+
+#[test]
+fn in_book_requires_a_manuscript_and_resets_when_leaving_one() {
+    let mut tree = levels("Series Book* Part Chapter");
+    tree = read("").reshaped(&tree, &LevelChange::Add { parent: None, name: "Notes".into() }).unwrap().levels;
+
+    // Allowed on sublevels of a manuscript; refused on the manuscript itself, above it, or outside it.
+    let inside = read("").reshaped(&tree, &LevelChange::InBook { level: slug("part"), in_book: false }).unwrap();
+    assert!(!inside.levels.get(&slug("part")).unwrap().in_book);
+    assert!(read("").reshaped(&tree, &LevelChange::InBook { level: slug("book"), in_book: false }).is_err());
+    assert!(read("").reshaped(&tree, &LevelChange::InBook { level: slug("series"), in_book: false }).is_err());
+    assert!(read("").reshaped(&tree, &LevelChange::InBook { level: slug("notes"), in_book: false }).is_err());
+
+    // Moving Part outside Book* resets in_book to true.
+    let moved = read("")
+        .reshaped(&inside.levels, &LevelChange::Move { level: slug("part"), parent: None, at: None })
+        .unwrap();
+    assert!(moved.levels.get(&slug("part")).unwrap().in_book);
+
+    // Clearing Manuscript on Book* resets descendants' in_book to true.
+    let cleared = read("")
+        .reshaped(&inside.levels, &LevelChange::Manuscript { level: slug("book"), on: false })
+        .unwrap();
+    assert!(cleared.levels.get(&slug("part")).unwrap().in_book);
 }
 
 #[test]

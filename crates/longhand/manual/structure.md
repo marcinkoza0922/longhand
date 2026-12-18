@@ -143,8 +143,8 @@ What the project is divided into above its scenes is up to you. Choose a startin
 - **Rearrange by dragging**: drag a level in the schema tree onto **Project** or onto, above or below another level to reparent or reorder it.
 - **Rename** a level by editing its **Name** field. Its ID derives automatically from its name, updating its sections, custom fields, section references and saved views. The app uses the new name everywhere: rename Chapter to "Sequence" and the binder's menu says **New sequence**.
 - **Delete**: delete any level once it has no sublevels and no sections (and is not the only remaining level).
-- **Include in manuscript**: on by default, the level's titles are printed in [exports](export.md#parts-in-the-book). Turn it off for a level that only helps you plan, such as acts.
-- **Manuscript**: marks each section at this level as its own manuscript with a distinct color and book icon in the tree and binder. This option does not appear on sublevels of a manuscript level, though you can organize multiple manuscript levels under different non-manuscript parent levels.
+- **Include in manuscript**: shown only on sublevels of a **Manuscript** level (never alongside **Manuscript**). On by default, the level's titles are printed in [exports](export.md#parts-in-the-book). Turn it off for a level that only helps you plan, such as acts.
+- **Manuscript**: shown only on levels outside a manuscript (never alongside **Include in manuscript**). Marks each section at this level as its own manuscript with a distinct color and book icon in the tree and binder. Manuscripts cannot be nested: this toggle is disabled if any sublevel is already marked **Manuscript**, though you can organize multiple manuscript levels under different non-manuscript parent levels.
 
 Where this manual says "chapter", it means a section of a leaf level, whatever you call it.
 

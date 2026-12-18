@@ -63,9 +63,11 @@ use that selection. Reset removes an override and restores inheritance.
   or Codex type derives its ID automatically, rejecting duplicate sibling names.
   Red **Delete** buttons are disabled whenever a Project level still has
   sublevels or sections (or is the sole level), or a Codex type still has
-  subtypes or entries. Project levels have **Include in manuscript** (default
-  on) and **Manuscript** (hidden on sublevels of a manuscript level; manuscript
-  levels have a distinct color and book icon). **Type details…** opens a modal
+  subtypes or entries. Project levels inside a manuscript show **Include in
+  manuscript** (default on) and never **Manuscript**; levels outside a
+  manuscript show **Manuscript** (disabled when a sublevel is already a
+  manuscript; manuscript levels have a distinct color and book icon) and never
+  **Include in manuscript**. **Type details…** opens a modal
   dialog to edit a Codex type's name, plural and icon; subtypes show inherited
   fields with **Disable** / **Enable** toggles alongside their own fields;
   adding or editing a field opens a modal field editor over the schema tree.

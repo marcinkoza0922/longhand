@@ -177,7 +177,7 @@ impl Page {
             let count = p.structure.sections.iter().filter(|s| s.level == level.id).count();
             let fields_count = p.manifest.manuscript.fields.iter().filter(|f| f.on_level(&level.id)).count();
             let mut meta = vec![format!("id: {}", level.id)];
-            if !is_ms && !level.in_book && !levels.has_manuscript_descendant(&level.id) {
+            if levels.has_manuscript_ancestor(&level.id) && !level.in_book {
                 meta.push("excluded from manuscript".into());
             }
             meta.push(format!("{count} {}", if count == 1 { "section" } else { "sections" }));
