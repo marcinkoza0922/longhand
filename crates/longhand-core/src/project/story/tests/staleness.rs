@@ -23,7 +23,7 @@ fn records_go_stale_when_their_scenes_change_or_go() {
     meta.source_hashes.insert(dockside.clone(), hash.clone());
     project.overwrite_entity(meta, "").unwrap();
     assert!(project.stale_records().is_empty());
-    assert_eq!(project.based_on(&dockside), [RecordRef::Entity(mara.clone()), RecordRef::Event(arrival.clone())]);
+    assert_eq!(project.based_on(&dockside), [RecordRef::Entity(arrival.clone()), RecordRef::Entity(mara.clone())]);
 
     // Changing the frontmatter isn't changing the scene.
     let mut meta = project.scene(&dockside).unwrap().meta().clone();
@@ -37,19 +37,19 @@ fn records_go_stale_when_their_scenes_change_or_go() {
     assert_eq!(
         stale,
         [
-            StaleRecord { record: RecordRef::Entity(mara.clone()), scenes: vec![(dockside.clone(), StaleReason::Changed)] },
             StaleRecord {
-                record: RecordRef::Event(arrival.clone()),
+                record: RecordRef::Entity(arrival.clone()),
                 scenes: vec![(dockside.clone(), StaleReason::Changed), (letter.clone(), StaleReason::Missing)]
             },
+            StaleRecord { record: RecordRef::Entity(mara.clone()), scenes: vec![(dockside.clone(), StaleReason::Changed)] },
             StaleRecord { record: RecordRef::Thread(thread.clone()), scenes: vec![(letter.clone(), StaleReason::Missing)] },
         ]
     );
-    assert_eq!(project.staleness(&RecordRef::Event(arrival.clone())), Some(stale[1].clone()));
+    assert_eq!(project.staleness(&RecordRef::Entity(arrival.clone())), Some(stale[0].clone()));
     assert_eq!(project.staleness(&RecordRef::Fact(slug("nothing"))), None);
 
     // Marking up to date restamps and drops, and keeps provenance.
-    project.mark_up_to_date(&RecordRef::Event(arrival.clone())).unwrap();
+    project.mark_up_to_date(&RecordRef::Entity(arrival.clone())).unwrap();
     let event = project.record::<Event>(&arrival).unwrap();
     assert_eq!(event.provenance, Provenance::Agent);
     assert_eq!(event.source_hashes, [(dockside.clone(), project.scene_hash(&dockside).unwrap())].into());

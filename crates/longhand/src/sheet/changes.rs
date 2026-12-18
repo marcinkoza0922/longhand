@@ -285,7 +285,7 @@ impl EntitySheet {
                 let selected = existing.and_then(Value::as_str).map(str::to_owned);
                 (None, Some(choice_state(choices, selected, window, cx)), None)
             }
-            FieldKind::Scene | FieldKind::Section if !multiple => {
+            FieldKind::Scene | FieldKind::Section | FieldKind::Thread if !multiple => {
                 let mut choices = vec![Choice::new("Clear (none)", None)];
                 if let Some(field) = self.fields.iter().find(|f| f.def.key == field_key) {
                     choices.extend(field.targets.iter().map(|(id, title)| Choice::new(title.clone(), Some(id.clone()))));
@@ -307,11 +307,13 @@ impl EntitySheet {
             | FieldKind::Longtext
             | FieldKind::Number
             | FieldKind::Quantity
+            | FieldKind::Time
             | FieldKind::List
             | FieldKind::Enum
             | FieldKind::Ref
             | FieldKind::Scene
             | FieldKind::Section
+            | FieldKind::Thread
             | FieldKind::Facts
             | FieldKind::Knowledge => {
                 let text = match existing {

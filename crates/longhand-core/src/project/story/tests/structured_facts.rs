@@ -34,7 +34,6 @@ fn structured_facts_project_by_viewpoint_and_filter_self_knowledge() {
             None,
             None,
             true,
-            None,
             &[],
         )
         .unwrap();
@@ -64,7 +63,6 @@ fn structured_facts_project_by_viewpoint_and_filter_self_knowledge() {
             None,
             None,
             true,
-            None,
             &[],
         )
         .unwrap();
@@ -80,7 +78,6 @@ fn structured_facts_project_by_viewpoint_and_filter_self_knowledge() {
             None,
             None,
             true,
-            None,
             &[],
         )
         .unwrap();
@@ -90,7 +87,6 @@ fn structured_facts_project_by_viewpoint_and_filter_self_knowledge() {
             None,
             None,
             true,
-            None,
             &[],
         )
         .unwrap();
@@ -116,7 +112,6 @@ fn structured_facts_project_by_viewpoint_and_filter_self_knowledge() {
             Some("Admiral Hale is Mara's father.".into()),
             None,
             true,
-            None,
             std::slice::from_ref(&mara),
         )
         .unwrap();
@@ -153,7 +148,6 @@ fn temporal_fact_spans_and_retargeting_work_across_story_points() {
             None,
             None,
             true,
-            None,
             &[],
         )
         .unwrap();
@@ -166,7 +160,6 @@ fn temporal_fact_spans_and_retargeting_work_across_story_points() {
             None,
             Some(FactSpan { from: Some(SpanAnchor::Scene(letter.clone())), until: None }),
             true,
-            None,
             &[],
         )
         .unwrap();

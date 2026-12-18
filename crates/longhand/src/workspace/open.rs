@@ -40,9 +40,8 @@ impl Workspace {
             BinderRef::Manuscript(view) => self.open_manuscript(view, focus, window, cx),
             BinderRef::Editorial(view) => self.open_editorial(view, focus, window, cx),
             BinderRef::Finding(id) => self.open_finding(id, focus, window, cx),
-            BinderRef::Event(id) => self.open_record(RecordKind::Event, id, focus, window, cx),
+            BinderRef::Event(id) => self.open_entity(id, focus, window, cx),
             BinderRef::Fact(id) => self.open_record(RecordKind::Fact, id, focus, window, cx),
-            BinderRef::FactGroup(id) => self.open_codex_view_row(BinderRef::FactGroup(id), crate::binder::StoryView::Knowledge, window, cx),
             BinderRef::Thread(id) => self.open_record(RecordKind::Thread, id, focus, window, cx),
             BinderRef::Calendar(id) => self.open_calendar(id, focus, window, cx),
             BinderRef::Manual => self.open_manual(None, focus, window, cx),
@@ -51,11 +50,7 @@ impl Workspace {
             BinderRef::Research(path) => self.open_research(path, focus, window, cx),
             BinderRef::Note(path) => self.open_note(path, focus, window, cx),
             BinderRef::Section(id) => self.open_section(id, focus, window, cx),
-            other @ (BinderRef::Group(_)
-            | BinderRef::FactType(_)
-            | BinderRef::FactEntity(_)
-            | BinderRef::ResearchFolder(_)
-            | BinderRef::NoteFolder(_)) => {
+            other @ (BinderRef::Group(_) | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_)) => {
                 self.show_binder = true;
                 self.select_in_binder(&other, cx);
                 if focus {
@@ -76,11 +71,8 @@ impl Workspace {
             BinderRef::Group(_) => false,
             BinderRef::View(_) | BinderRef::Manuscript(_) => true,
             BinderRef::Calendar(id) => self.project.calendars().get(id).is_some(),
-            BinderRef::Event(id) => self.project.record::<Event>(id).is_some(),
+            BinderRef::Event(id) => self.project.entity(id).is_some() || self.project.record::<Event>(id).is_some(),
             BinderRef::Fact(id) => self.project.record::<Fact>(id).is_some(),
-            BinderRef::FactGroup(id) => self.project.fact_group(id).is_some(),
-            BinderRef::FactType(id) => self.project.entity_type(id).is_some(),
-            BinderRef::FactEntity(id) => self.project.entity(id).is_some(),
             BinderRef::Thread(id) => self.project.record::<Thread>(id).is_some(),
             BinderRef::Finding(id) => self.project.finding(id).is_some(),
             BinderRef::Manual | BinderRef::Settings | BinderRef::Editorial(_) => true,

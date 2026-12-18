@@ -4,11 +4,12 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use super::events::{apply_event_to_meta, event_from_entity};
 use super::{StoryReference, StoryTarget, Stored, a_kind, no_record, parse_record, same_value, title_key};
-use crate::entity::Provenance;
+use crate::entity::{self, EntityFile, EntityMeta, Provenance};
 use crate::fsutil::{read_to_string, write_atomic};
 use crate::project::{read_if_exists, remove_file_if_exists};
-use crate::story::records::{self, RecordKind};
+use crate::story::records::{self, Event, RecordKind};
 use crate::{Error, Project, Result, Slug};
 
 impl Project {
@@ -21,8 +22,14 @@ impl Project {
         R::map(&self.story).get(id)
     }
 
-    /// The record's file: `<kind dir>/<id>.toml`.
+    /// The record's file: `codex/events/<id>.md` for events, or
+    /// `<kind dir>/<id>.toml` for facts and threads.
     pub fn record_path<R: Stored>(&self, id: &Slug) -> PathBuf {
+        if R::KIND == RecordKind::Event {
+            return self
+                .entity_path(id)
+                .unwrap_or_else(|| self.root().join(R::KIND.dir()).join(format!("{id}.md")));
+        }
         self.root().join(R::KIND.dir()).join(format!("{id}.toml"))
     }
 
@@ -33,6 +40,10 @@ impl Project {
         let title = title.trim();
         if title.is_empty() {
             return Err(Error::Invalid(format!("{} needs {}", a_kind(R::KIND), title_key(R::KIND))));
+        }
+        if R::KIND == RecordKind::Event {
+            let kind = self.event_type_id();
+            return self.create_entity(&kind, title);
         }
         let base = Slug::from_title(title).unwrap_or_else(|| Slug::new(R::KIND.key()).expect("valid"));
         let id = Slug::unique(base, |s| !self.record_id_free::<R>(s));
@@ -76,6 +87,9 @@ impl Project {
 
     /// Re-read a record from disk (after "Reload").
     pub fn reload_record<R: Stored>(&mut self, id: &Slug) -> Result<()> {
+        if R::KIND == RecordKind::Event {
+            return self.reload_entity(id);
+        }
         let path = self.record_path::<R>(id);
         let text = read_to_string(&path)?;
         let record = parse_record::<R>(&text, id).map_err(|e| Error::parse(&path, e))?;
@@ -85,6 +99,9 @@ impl Project {
     }
 
     pub fn delete_record<R: Stored>(&mut self, id: &Slug) -> Result<()> {
+        if R::KIND == RecordKind::Event {
+            return self.delete_entity(id);
+        }
         if self.record::<R>(id).is_none() {
             return Err(no_record(R::KIND, id));
         }
@@ -99,6 +116,14 @@ impl Project {
     /// (`docs/design/file-formats/story-records.md`, "Ids"). Returns how
     /// many files changed besides the record's own.
     pub fn change_record_id<R: Stored>(&mut self, id: &Slug, new_id: &Slug) -> Result<usize> {
+        if R::KIND == RecordKind::Event {
+            if id == new_id {
+                return Ok(0);
+            }
+            let other_files = self.other_files_referencing_event(id);
+            self.change_entity_id(id, new_id)?;
+            return Ok(other_files);
+        }
         let current = self.record::<R>(id).cloned().ok_or_else(|| no_record(R::KIND, id))?;
         if id == new_id {
             return Ok(0);
@@ -129,6 +154,9 @@ impl Project {
     /// Mark reviewed (`confirmed`), or any other provenance, without
     /// touching anything else.
     pub fn set_record_provenance<R: Stored>(&mut self, id: &Slug, provenance: Provenance) -> Result<()> {
+        if R::KIND == RecordKind::Event {
+            return self.set_entity_provenance(id, provenance);
+        }
         let mut record = self.record::<R>(id).cloned().ok_or_else(|| no_record(R::KIND, id))?;
         if record.provenance() == provenance {
             return Ok(());
@@ -148,6 +176,57 @@ impl Project {
         self.plan_retarget(target, &id).refs.into_iter().collect()
     }
 
+    fn other_files_referencing_event(&self, id: &Slug) -> usize {
+        use std::collections::BTreeSet;
+        let mut files: BTreeSet<String> = BTreeSet::new();
+        for r in self.references_to(id) {
+            match r {
+                entity::Reference::ScenePov(scene) => {
+                    files.insert(format!("scene:{scene}"));
+                }
+                entity::Reference::EntityField { entity, .. } if &entity != id => {
+                    files.insert(format!("entity:{entity}"));
+                }
+                entity::Reference::EntityField { .. } => {}
+            }
+        }
+        for target in [StoryTarget::Entity(id.clone()), StoryTarget::Event(id.clone())] {
+            for r in self.story_references_to(&target) {
+                match r {
+                    StoryReference::Event { event, .. } if &event != id => {
+                        files.insert(format!("entity:{event}"));
+                    }
+                    StoryReference::Entity { entity, .. } if &entity != id => {
+                        files.insert(format!("entity:{entity}"));
+                    }
+                    StoryReference::Fact { fact, .. } => {
+                        files.insert(format!("fact:{fact}"));
+                    }
+                    StoryReference::Thread { thread, .. } => {
+                        files.insert(format!("thread:{thread}"));
+                    }
+                    StoryReference::Finding { finding, .. } => {
+                        files.insert(format!("finding:{finding}"));
+                    }
+                    StoryReference::Scene { scene, .. } => {
+                        files.insert(format!("scene:{scene}"));
+                    }
+                    StoryReference::Section(sec) => {
+                        files.insert(format!("section:{sec}"));
+                    }
+                    StoryReference::Calendar { calendar, .. } => {
+                        files.insert(format!("calendar:{calendar}"));
+                    }
+                    StoryReference::Manifest => {
+                        files.insert("manifest".into());
+                    }
+                    StoryReference::Event { .. } | StoryReference::Entity { .. } => {}
+                }
+            }
+        }
+        files.len()
+    }
+
     /// Give a new record what it gets by default ([`Stored::on_create`]).
     pub(crate) fn fill_in_new_record<R: Stored>(&self, record: &mut R) {
         record.on_create(&self.story);
@@ -156,6 +235,9 @@ impl Project {
     /// Whether a new record of this kind may take `id`: no record, and no
     /// file (one that didn't load, say), has it.
     pub(crate) fn record_id_free<R: Stored>(&self, id: &Slug) -> bool {
+        if R::KIND == RecordKind::Event {
+            return !self.entity_id_taken(id);
+        }
         self.record::<R>(id).is_none() && !self.record_path::<R>(id).exists()
     }
 
@@ -163,6 +245,12 @@ impl Project {
     /// what was last read or written (compared by value, as `refresh`
     /// does). A missing file is not a conflict.
     pub(crate) fn check_record_on_disk<R: Stored>(&self, id: &Slug) -> Result<()> {
+        if R::KIND == RecordKind::Event {
+            if self.entities.contains_key(id) {
+                return self.check_entity_unchanged_on_disk(id);
+            }
+            return Ok(());
+        }
         let Some(current) = self.record::<R>(id) else { return Ok(()) };
         let path = self.record_path::<R>(id);
         match read_if_exists(&path)? {
@@ -177,10 +265,54 @@ impl Project {
     /// Write a record's file as given, provenance and hashes included, and
     /// keep it in memory. Returns the file's path.
     pub(crate) fn put_record<R: Stored>(&mut self, record: R) -> Result<PathBuf> {
+        if R::KIND == RecordKind::Event {
+            let value = serde_json::to_value(&record).map_err(|e| Error::serialize("event", e))?;
+            let event: Event = serde_json::from_value(value).map_err(|e| Error::serialize("event", e))?;
+            return self.put_event_entity(event);
+        }
         let path = self.record_path::<R>(record.id());
         write_atomic(&path, records::to_toml(&record)?.as_bytes())?;
         self.problems.retain(|p| p.path != path);
         R::map_mut(&mut self.story).insert(record.id().clone(), record);
+        Ok(path)
+    }
+
+    /// Persist an [`Event`] as a first-class Codex entity sheet (`codex/<plural>/<id>.md`).
+    pub(crate) fn put_event_entity(&mut self, event: Event) -> Result<PathBuf> {
+        let id = event.id.clone();
+        if let Some(existing) = self.entities.get(&id).cloned() {
+            let mut meta = existing.meta().clone();
+            let prose = existing.prose().to_owned();
+            let path = self.entity_path(&id).ok_or_else(|| no_record(RecordKind::Event, &id))?;
+            apply_event_to_meta(&event, &mut meta);
+            let mut updated = existing;
+            updated.set_meta(meta)?;
+            updated.set_prose(&prose);
+            write_atomic(&path, updated.to_text().as_bytes())?;
+            self.problems.retain(|p| p.path != path);
+            let projected = event_from_entity(&updated);
+            self.entities.insert(id.clone(), updated);
+            self.story.events.insert(id, projected);
+            self.rebuild_mentions();
+            return Ok(path);
+        }
+        let kind = self.event_type_id();
+        let plural = self
+            .entity_type(&kind)
+            .map(|ty| ty.plural.clone())
+            .unwrap_or_else(|| Slug::new("events").expect("valid"));
+        let mut meta = EntityMeta::new(id.clone(), kind, event.title.clone());
+        apply_event_to_meta(&event, &mut meta);
+        let entity = EntityFile::new(meta, "")?;
+        let dir = self.root.join(entity::CODEX_DIR).join(plural.as_str());
+        std::fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
+        let path = self.sheet_path(&plural, &id);
+        write_atomic(&path, entity.to_text().as_bytes())?;
+        self.problems.retain(|p| p.path != path);
+        let projected = event_from_entity(&entity);
+        self.entities.insert(id.clone(), entity);
+        self.story.events.insert(id, projected);
+        self.rebuild_mentions();
         Ok(path)
     }
 }

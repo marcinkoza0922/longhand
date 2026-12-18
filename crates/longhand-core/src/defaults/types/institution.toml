@@ -16,6 +16,7 @@ options = ["school", "university", "company", "government", "guild", "hospital",
 [[field]]
 key = "summary"
 kind = "longtext"
+metadata = true
 help = "What this institution is and what role it plays in the story."
 
 [[field]]

@@ -268,7 +268,7 @@ impl Workspace {
                             };
                             let span = FactSpan { from: Some(anchor), until: None };
                             ws.project
-                                .create_structured_fact(structure, None, Some(span), true, None, &[])
+                                .create_structured_fact(structure, None, Some(span), true, &[])
                                 .map_err(|e| e.to_string())?;
                         }
                         ws.story_changed(cx);

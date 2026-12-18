@@ -3,7 +3,6 @@
 
 use std::collections::HashMap;
 
-use longhand_core::story::fact_groups::GroupKnowledgeSummary;
 use longhand_core::story::knowledge::{self, Cell, Knowledge, Order, Step};
 use longhand_core::story::records::{Anchor, Change, CharacterStates, Fact, KnowledgeState, READER};
 use longhand_core::story::time::{TimeRef, TimeSpec};
@@ -76,20 +75,12 @@ struct EventInfo {
     depicted: bool,
 }
 
-/// One Fact Group in the matrix, pointing at its member indices in `Matrix.facts`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GroupEntry {
-    pub id: Slug,
-    pub name: String,
-    pub fact_indices: Vec<usize>,
-}
-
 /// Everything the matrix shows.
 pub struct Matrix {
-    /// By id, as the binder lists them.
+    /// Facts sorted with Codex-linked facts first (by id), then unlinked facts.
     pub facts: Vec<Fact>,
-    /// Fact groups that have at least one fact, sorted by name.
-    pub groups: Vec<GroupEntry>,
+    /// Primary live Codex entry display name per fact (`None` if unlinked).
+    pub subjects: Vec<Option<String>>,
     /// By name, the reader last.
     pub characters: Vec<Character>,
     reading: OrderSteps,
@@ -182,23 +173,15 @@ impl Matrix {
         };
 
         let facts: Vec<Fact> = project.records::<Fact>().values().cloned().collect();
-        let mut groups: Vec<GroupEntry> = project
-            .fact_groups()
-            .values()
-            .filter_map(|g| {
-                let fact_indices: Vec<usize> = facts
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(ix, f)| (f.group.as_ref() == Some(&g.id)).then_some(ix))
-                    .collect();
-                (!fact_indices.is_empty()).then(|| GroupEntry {
-                    id: g.id.clone(),
-                    name: g.name.clone(),
-                    fact_indices,
-                })
+        let subjects: Vec<Option<String>> = facts
+            .iter()
+            .map(|f| {
+                project
+                    .fact_primary_entity(f)
+                    .and_then(|id| project.entity(id))
+                    .map(|e| e.meta().name.clone())
             })
             .collect();
-        groups.sort_by_key(|g| g.name.to_lowercase());
         let entity_names: HashMap<String, String> =
             project.entities().map(|(id, e)| (id.to_string(), e.meta().name.clone())).collect();
         let mut characters: Vec<Character> = knowledge::characters(&facts)
@@ -217,7 +200,7 @@ impl Matrix {
 
         Self {
             facts,
-            groups,
+            subjects,
             characters,
             reading: order_steps(Order::Reading),
             story: order_steps(Order::Story),
@@ -241,15 +224,6 @@ impl Matrix {
             (Some(fact), Some(character)) => self.order(order).knowledge.cell(fact, &character.who, step),
             _ => Cell { state: KnowledgeState::Unaware, change: None, unplaced: 0 },
         }
-    }
-
-    /// Rollup completeness summary for `groups[group_ix]` and `characters[col]` at `step`.
-    pub fn group_summary(&self, order: Order, group_ix: usize, col: usize, step: usize) -> GroupKnowledgeSummary {
-        let Some(group) = self.groups.get(group_ix) else {
-            return GroupKnowledgeSummary::from_states(std::iter::empty());
-        };
-        let states = group.fact_indices.iter().map(|&fi| self.cell(order, fi, col, step).state);
-        GroupKnowledgeSummary::from_states(states)
     }
 
     /// Whether the reader knows or suspects more than the character does

@@ -19,26 +19,14 @@ impl Workspace {
         let sections = [
             (binder::MANUSCRIPT, LucideIcon::BookOpen),
             (binder::CODEX, LucideIcon::Library),
-            (binder::EVENTS, LucideIcon::Clock),
-            (binder::FACTS, LucideIcon::Lightbulb),
+            (BinderRef::View(binder::StoryView::Timeline), LucideIcon::Clock),
+            (BinderRef::View(binder::StoryView::Knowledge), LucideIcon::Eye),
             (binder::CALENDARS, LucideIcon::CalendarDays),
             (binder::NOTES, LucideIcon::Notebook),
             (binder::EDITORIAL, LucideIcon::Book),
             (BinderRef::View(binder::StoryView::Findings), LucideIcon::Flag),
             (binder::RESEARCH, LucideIcon::Folder),
         ];
-        let fact_groups = self
-            .project
-            .fact_groups()
-            .keys()
-            .map(|id| (BinderRef::FactGroup(id.clone()).id(), LucideIcon::Folder.path()));
-        let fact_types = self.project.entity_types().map(|(id, _)| {
-            (BinderRef::FactType(id.clone()).id(), type_icon(self.project.entity_type_effective_icon(id)))
-        });
-        let fact_entities = self
-            .project
-            .entities()
-            .map(|(id, _)| (BinderRef::FactEntity(id.clone()).id(), LucideIcon::Folder.path()));
         // So that an empty one doesn't look like a note.
         let folders = (self.project.note_folders().into_iter())
             .map(|folder| (BinderRef::NoteFolder(folder.clone()).id(), LucideIcon::Folder.path()));
@@ -67,9 +55,6 @@ impl Workspace {
             (row.id(), LucideIcon::BookMarked.path())
         });
         types
-            .chain(fact_groups)
-            .chain(fact_types)
-            .chain(fact_entities)
             .chain(container_sections)
             .chain(manuscripts)
             .chain(research)

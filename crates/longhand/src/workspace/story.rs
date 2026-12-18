@@ -11,7 +11,7 @@ use longhand_core::story::calendar::GREGORIAN_TOML;
 use longhand_core::story::{Event, Fact, RecordKind, Thread};
 
 use super::{
-    Doc, MarkUpToDate, NewCalendar, NewEvent, NewFact, NewFactGroup, NewThread, OpenDoc, Workspace,
+    Doc, MarkUpToDate, NewCalendar, NewEvent, NewFact, NewThread, OpenDoc, Workspace,
 };
 use super::binder_panel::Landing;
 use crate::binder::BinderRef;
@@ -29,6 +29,10 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if kind == RecordKind::Event {
+            self.open_entity(id, focus, window, cx);
+            return;
+        }
         let target = BinderRef::story(kind, id.clone());
         if !self.show_open(&target, window, cx) {
             let again = id.clone();
@@ -107,8 +111,7 @@ impl Workspace {
             | StoryEvent::DeleteItem(_)
             | StoryEvent::SetDefaultCalendar(_)
             | StoryEvent::CustomizeBuiltinCalendar(_)
-            | StoryEvent::SplitFactIntoGroup(_)
-            | StoryEvent::NewFactGroupForFact(_)
+            | StoryEvent::PromoteFieldFact
             | StoryEvent::SaveFact(_)
             | StoryEvent::MarkUpToDate(_)
             | StoryEvent::ReviewFact(_)
@@ -181,8 +184,7 @@ impl Workspace {
                     }
                 }
             }
-            StoryEvent::SplitFactIntoGroup(id) => self.split_fact_into_group(id, window, cx),
-            StoryEvent::NewFactGroupForFact(id) => self.open_fact_group_dialog(None, Some(id.clone()), window, cx),
+            StoryEvent::PromoteFieldFact => self.open_promote_field_fact_picker(window, cx),
             StoryEvent::Selected(selection) => {
                 if self.pane.story_selection != *selection {
                     // Edits to the scene shown before are written first.
@@ -351,48 +353,12 @@ impl Workspace {
     }
 
     pub(super) fn on_new_fact(&mut self, _: &NewFact, window: &mut Window, cx: &mut Context<Self>) {
-        let (subject, group) = match self.target(cx) {
-            Some(BinderRef::FactGroup(gid)) => (self.project.fact_group_primary_entity(&gid), Some(gid)),
-            Some(BinderRef::FactEntity(eid)) => (Some(eid), None),
-            _ => (self.target_entity(cx), None),
-        };
         let init = super::fact_groups::FactBuilderInit {
-            subject,
-            group,
+            subject: self.target_entity(cx),
             open_after_create: true,
             ..super::fact_groups::FactBuilderInit::default()
         };
         self.open_fact_builder(init, window, cx);
-    }
-
-    pub(super) fn on_new_fact_group(&mut self, _: &NewFactGroup, window: &mut Window, cx: &mut Context<Self>) {
-        let entity_link = match self.target(cx) {
-            Some(BinderRef::FactEntity(eid)) => Some((eid, false)),
-            _ => None,
-        };
-        self.open_fact_group_dialog(entity_link, None, window, cx);
-    }
-
-    pub(super) fn delete_fact_group(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(group) = self.project.fact_group(&id) else { return };
-        let count = self.project.facts_in_group(Some(&id)).len();
-        let heading = format!("Delete the fact group “{}”?", group.name);
-        let detail = if count == 0 {
-            "It holds no facts.".to_owned()
-        } else {
-            format!(
-                "Its {count} {} will remain as ungrouped facts.",
-                if count == 1 { "fact" } else { "facts" }
-            )
-        };
-        Self::confirm_delete(heading, &detail, window, cx, move |ws, _, cx| {
-            if let Err(e) = ws.project.delete_fact_group(&id) {
-                ws.report_error(e, cx);
-            } else {
-                ws.story_changed(cx);
-                ws.schedule_commit(cx);
-            }
-        });
     }
 
     pub(super) fn on_new_thread(&mut self, _: &NewThread, window: &mut Window, cx: &mut Context<Self>) {

@@ -10,6 +10,7 @@ help = "Other names for this group. Used for automatic links."
 [[field]]
 key = "summary"
 kind = "longtext"
+metadata = true
 
 [[field]]
 key = "affiliations"

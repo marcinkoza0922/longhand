@@ -38,8 +38,14 @@ impl Workspace {
             return;
         }
         let selected = tree.read(cx).selected_item().and_then(|item| BinderRef::parse(&item.id));
-        // In sight already: in the other pane, or on the corkboard.
-        if selected.as_ref().is_some_and(|item| self.is_beside(item) || self.is_manuscript_selection(item)) {
+        // In sight already: in the other pane, on the corkboard, or selected in the open timeline.
+        let is_timeline_selection = |item: &BinderRef| {
+            matches!((&self.pane.story_selection, item), (Some(BinderRef::Event(a)), BinderRef::Entity(b)) if a == b)
+        };
+        if selected
+            .as_ref()
+            .is_some_and(|item| self.is_beside(item) || self.is_manuscript_selection(item) || is_timeline_selection(item))
+        {
             return;
         }
         // Scenes, entities, notes and research open as the selection moves; entity types
@@ -141,20 +147,10 @@ impl Workspace {
         if let Some(BinderRef::EntityType(id)) = &row {
             return self.open_entity_type(id.clone(), false, window, cx);
         }
-        if let Some(BinderRef::FactEntity(id)) = &row {
-            return self.open_entity(id.clone(), true, window, cx);
-        }
         if row == Some(binder::MANUSCRIPT) {
             return self.click_manuscript_row(window, cx);
         }
-        // The Codex world-record groups (Events, Facts) open Timeline / Knowledge.
-        if let Some((row, view)) =
-            row.filter(|row| matches!(row, BinderRef::Group(_) | BinderRef::FactGroup(_)))
-                .and_then(|r| Some((r.clone(), r.codex_view()?)))
-        {
-            return self.open_codex_view_row(row, view, window, cx);
-        }
-        // Other groups have nothing to open; everything else opens in the editor area.
+        // Groups have nothing to open; everything else opens in the editor area.
         if let Some(item) = self.command_row(cx).and_then(|id| BinderRef::parse(&id)).filter(BinderRef::opens) {
             self.open_item(item, true, window, cx);
             self.on_focus_editor(&FocusEditor, window, cx);
@@ -179,23 +175,20 @@ impl Workspace {
     }
 
     pub(super) fn select_in_binder(&self, item: &BinderRef, cx: &mut Context<Self>) {
-        // Map standalone Codex views to their Codex binder rows; Findings is
-        // its own leaf row under Editorial.
         let id = match item {
-            BinderRef::View(binder::StoryView::Timeline) => binder::EVENTS.id(),
-            BinderRef::View(binder::StoryView::Knowledge) => binder::FACTS.id(),
             BinderRef::View(binder::StoryView::Progress) => {
                 self.binder.update(cx, |tree, cx| tree.set_selected_index(None, cx));
                 return;
             }
+            BinderRef::Event(id) => BinderRef::Entity(id.clone()).id(),
             BinderRef::Manuscript(_) if self.binder.read(cx).index_of(&item.id()).is_none() => binder::MANUSCRIPT.id(),
             BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::Scene(_) | BinderRef::EntityType(_)
-            | BinderRef::Entity(_) | BinderRef::View(binder::StoryView::Findings) | BinderRef::Manuscript(_)
-            | BinderRef::Editorial(_) | BinderRef::Calendar(_) | BinderRef::Event(_) | BinderRef::Fact(_)
-            | BinderRef::FactGroup(_) | BinderRef::FactType(_) | BinderRef::FactEntity(_)
-            | BinderRef::Thread(_) | BinderRef::Finding(_) | BinderRef::Manual
-            | BinderRef::Settings | BinderRef::Import | BinderRef::Note(_) | BinderRef::NoteFolder(_)
-            | BinderRef::Research(_) | BinderRef::ResearchFolder(_) => item.id(),
+            | BinderRef::Entity(_)
+            | BinderRef::View(binder::StoryView::Timeline | binder::StoryView::Knowledge | binder::StoryView::Findings)
+            | BinderRef::Manuscript(_) | BinderRef::Editorial(_) | BinderRef::Calendar(_) | BinderRef::Fact(_)
+            | BinderRef::Thread(_) | BinderRef::Finding(_) | BinderRef::Manual | BinderRef::Settings
+            | BinderRef::Import | BinderRef::Note(_) | BinderRef::NoteFolder(_) | BinderRef::Research(_)
+            | BinderRef::ResearchFolder(_) => item.id(),
         };
         self.select_row(&id, cx);
     }
@@ -474,11 +467,10 @@ impl Workspace {
 }
 
 /// Whether a click on this binder row opens a document in the last-focused
-/// pane: every openable item (scenes, sections, entries, events, facts,
-/// calendars, notes, research, editorial pages, views) plus Project and
-/// Codex's Events / Facts view rows.
+/// pane: every openable item (scenes, sections, entries, calendars, notes,
+/// research, editorial pages, views) plus Project.
 fn opens_on_click(row: &BinderRef) -> bool {
-    *row == binder::MANUSCRIPT || row.codex_view().is_some() || row.opens()
+    *row == binder::MANUSCRIPT || row.opens()
 }
 
 /// How far in a row at this depth of the tree is.

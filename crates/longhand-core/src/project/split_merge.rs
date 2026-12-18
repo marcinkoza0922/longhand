@@ -138,13 +138,15 @@ impl Project {
         // Their own times are in the merged details; the passages are below.
         plan.scenes.retain(|meta| &meta.id != first && &meta.id != second);
         plan.findings.clear();
-        for event in &mut plan.events {
-            let mut seen = Vec::new();
-            event.depicted_in.retain(|scene| {
-                let new = !seen.contains(scene);
-                seen.push(scene.clone());
-                new
-            });
+        for meta in &mut plan.entities {
+            if let Some(serde_json::Value::Array(items)) = meta.extra.get_mut("depicted_in") {
+                let mut seen = Vec::new();
+                items.retain(|scene| {
+                    let new = !seen.contains(scene);
+                    seen.push(scene.clone());
+                    new
+                });
+            }
         }
         self.check_retarget(&plan)?;
         let based = self.up_to_date_with(&[first, second]);

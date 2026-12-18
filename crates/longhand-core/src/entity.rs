@@ -28,8 +28,8 @@ pub use resolve::{
 pub const CODEX_DIR: &str = "codex";
 pub const TYPES_DIR: &str = "codex/types";
 /// Folders under `codex/` that aren't a type's: the type definitions and
-/// built-in world records (calendars, events, facts, travel). No type may use one for its sheets.
-pub const RESERVED_FOLDERS: &[&str] = &["types", "calendars", "events", "facts", "travel"];
+/// built-in world records (calendars, facts, travel). No type may use one for its sheets.
+pub const RESERVED_FOLDERS: &[&str] = &["types", "calendars", "facts", "travel"];
 
 /// The entity types a new project starts with, as `(id, toml)`.
 pub const DEFAULT_TYPES: &[(&str, &str)] = &[
@@ -38,6 +38,7 @@ pub const DEFAULT_TYPES: &[(&str, &str)] = &[
     ("character-supporting", include_str!("defaults/types/character-supporting.toml")),
     ("character-minor", include_str!("defaults/types/character-minor.toml")),
     ("location", include_str!("defaults/types/location.toml")),
+    ("event", include_str!("defaults/types/event.toml")),
     ("polity", include_str!("defaults/types/polity.toml")),
     ("institution", include_str!("defaults/types/institution.toml")),
     ("item", include_str!("defaults/types/item.toml")),
@@ -64,6 +65,10 @@ pub struct EntityType {
     /// Keys of inherited parent fields disabled on this subtype.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub disabled_fields: Vec<String>,
+    /// When `true`, entry names of this type are not auto-linked in prose
+    /// (explicit `aliases` still link). Used by default on `event`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_auto_link: bool,
     #[serde(default, rename = "field", skip_serializing_if = "Vec::is_empty")]
     pub fields: Vec<FieldDef>,
     #[serde(flatten)]
@@ -112,6 +117,10 @@ pub struct FieldDef {
     /// `"preferences"`, `"affiliations"`). `None` shows other/uncategorized facts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub category: Option<String>,
+    /// When `true`, this field holds authorial/editorial metadata (such as
+    /// `role` or `summary`) rather than a canonical in-world fact.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub metadata: bool,
     #[serde(flatten)]
     pub extra: toml::Table,
 }
@@ -131,6 +140,7 @@ impl FieldDef {
             to: None,
             multiple: false,
             category: None,
+            metadata: false,
             extra: toml::Table::new(),
         }
     }
@@ -156,6 +166,7 @@ impl FieldDef {
             to: self.to.clone(),
             multiple: self.multiple,
             category: self.category.clone(),
+            metadata: self.metadata,
             min: self.min,
             max: self.max,
             extra: self.extra.clone(),
@@ -183,6 +194,7 @@ impl From<Field> for FieldDef {
             to: f.to,
             multiple: f.multiple,
             category: f.category,
+            metadata: f.metadata,
             min: f.min,
             max: f.max,
             extra: f.extra,

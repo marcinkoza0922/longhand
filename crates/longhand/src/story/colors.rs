@@ -6,7 +6,6 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::{App, Hsla};
 use longhand_core::finding::FindingKind;
-use longhand_core::story::fact_groups::GroupKnowledgeStatus;
 use longhand_core::story::records::{KnowledgeState, THREAD_COLORS};
 
 /// A thread's color: its `color` key (`thread-1` … `thread-8`), or by its
@@ -38,20 +37,6 @@ pub fn state_icon(state: KnowledgeState) -> &'static str {
         KnowledgeState::BelievesFalse => "✗",
         KnowledgeState::Forgot => "◐",
     }
-}
-
-/// A Fact Group knowledge rollup's color (Green / Yellow / Orange / Red / muted).
-/// Always paired with [`GroupKnowledgeStatus::icon`] and label.
-pub fn group_status_color(status: GroupKnowledgeStatus, cx: &App) -> Hsla {
-    let slot = match status {
-        GroupKnowledgeStatus::Unaware => return cx.theme().muted_foreground,
-        GroupKnowledgeStatus::Full => "thread-3",
-        GroupKnowledgeStatus::Incomplete => "thread-7",
-        GroupKnowledgeStatus::Mixed => "thread-6",
-        GroupKnowledgeStatus::Wrong => "thread-2",
-        GroupKnowledgeStatus::Forgot => "thread-4",
-    };
-    crate::theme::semantic_color(slot, cx)
 }
 
 /// Findings' color wherever they are marked: orange, which no annotation,

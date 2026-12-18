@@ -1,5 +1,5 @@
-//! Changing ids: every reference to a scene, entity, event, fact group,
-//! thread or calendar from story records, scenes, sections, sheets, calendars,
+//! Changing ids: every reference to a scene, entity, event, thread or
+//! calendar from story records, scenes, sections, sheets, calendars,
 //! findings and the manifest (`docs/design/file-formats/story-records.md`, "Ids").
 //!
 //! A change is planned first ([`Project::plan_retarget`]: what every
@@ -18,14 +18,13 @@ use crate::note::NotePath;
 use crate::project::fields::retarget;
 use crate::project::{no_entity, no_scene};
 use crate::scene::SceneMeta;
-use crate::story::fact_groups::FactGroup;
 use crate::story::records::{Event, Fact, RecordKind, Thread};
 use crate::{Project, Result, Slug};
 
 mod helpers;
 use helpers::{
-    retarget_entity, retarget_epoch, retarget_event, retarget_fact, retarget_finding, retarget_option, retarget_scene,
-    retarget_slugs, retarget_thread,
+    retarget_entity, retarget_epoch, retarget_fact, retarget_finding, retarget_option, retarget_scene, retarget_slugs,
+    retarget_thread,
 };
 
 /// What changing an id does to everything that refers to it.
@@ -35,7 +34,6 @@ pub(crate) struct Retarget {
     views: Option<Result<Vec<crate::views::references::Change>>>,
     pub events: Vec<Event>,
     pub facts: Vec<Fact>,
-    pub fact_groups: Vec<FactGroup>,
     pub threads: Vec<Thread>,
     /// Scenes' new frontmatter.
     pub scenes: Vec<SceneMeta>,
@@ -73,6 +71,12 @@ impl Retarget {
         let at = self.scenes.iter().position(|m| &m.id == id)?;
         Some(self.scenes.remove(at))
     }
+
+    /// The new frontmatter of the entity being renamed, if it refers to itself.
+    pub fn take_entity(&mut self, id: &Slug) -> Option<EntityMeta> {
+        let at = self.entities.iter().position(|m| &m.id == id)?;
+        Some(self.entities.remove(at))
+    }
 }
 
 impl Project {
@@ -82,13 +86,12 @@ impl Project {
         let kind = match target {
             None => Some(FieldKind::Section),
             Some(StoryTarget::Scene(_)) => Some(FieldKind::Scene),
+            Some(StoryTarget::Thread(_)) => Some(FieldKind::Thread),
             Some(
                 StoryTarget::Entity(_)
                 | StoryTarget::Calendar(_)
                 | StoryTarget::Event(_)
-                | StoryTarget::Fact(_)
-                | StoryTarget::FactGroup(_)
-                | StoryTarget::Thread(_),
+                | StoryTarget::Fact(_),
             ) => None,
         };
         if let Some(kind) = kind {
@@ -130,29 +133,12 @@ impl Project {
     pub(crate) fn plan_retarget(&self, target: &StoryTarget, new: &Slug) -> Retarget {
         let mut plan = self.sheet_links(Some(target), target.id(), new);
         plan.views = Some(self.view_changes(Some(target), target.id(), new));
-        for (id, event) in &self.story.events {
-            let mut event = event.clone();
-            let fields = retarget_event(&mut event, target, new);
-            if !fields.is_empty() {
-                plan.refs.extend(fields.into_iter().map(|field| StoryReference::Event { event: id.clone(), field }));
-                plan.events.push(event);
-            }
-        }
         for (id, fact) in &self.story.facts {
             let mut fact = fact.clone();
             let fields = retarget_fact(&mut fact, target, new);
             if !fields.is_empty() {
                 plan.refs.extend(fields.into_iter().map(|field| StoryReference::Fact { fact: id.clone(), field }));
                 plan.facts.push(fact);
-            }
-        }
-        if let StoryTarget::Entity(old) = target {
-            for (id, group) in &self.story.fact_groups {
-                let mut group = group.clone();
-                if retarget_option(&mut group.subject, old, new) {
-                    plan.refs.insert(StoryReference::FactGroup { group: id.clone(), field: "subject" });
-                    plan.fact_groups.push(group);
-                }
             }
         }
         for (id, thread) in &self.story.threads {
@@ -168,7 +154,7 @@ impl Project {
             StoryTarget::Entity(_) => Some(FieldKind::Ref),
             StoryTarget::Scene(_) => Some(FieldKind::Scene),
             StoryTarget::Calendar(_) => Some(FieldKind::Date),
-            StoryTarget::Event(_) | StoryTarget::Thread(_) | StoryTarget::Fact(_) | StoryTarget::FactGroup(_) => None,
+            StoryTarget::Event(_) | StoryTarget::Thread(_) | StoryTarget::Fact(_) => None,
         };
         if let Some(kind) = kind {
             for section in &self.structure.sections {
@@ -251,9 +237,6 @@ impl Project {
         for fact in &plan.facts {
             self.check_record_on_disk::<Fact>(&fact.id)?;
         }
-        for group in &plan.fact_groups {
-            self.check_fact_group_on_disk(&group.id)?;
-        }
         for thread in &plan.threads {
             self.check_record_on_disk::<Thread>(&thread.id)?;
         }
@@ -304,10 +287,6 @@ impl Project {
             self.put_record(fact)?;
             written += 1;
         }
-        for group in plan.fact_groups {
-            self.put_fact_group(group)?;
-            written += 1;
-        }
         for thread in plan.threads {
             self.put_record(thread)?;
             written += 1;
@@ -320,6 +299,7 @@ impl Project {
             write_atomic(&path, scene.to_text().as_bytes())?;
             written += 1;
         }
+        let had_entities = !plan.entities.is_empty();
         for meta in plan.entities {
             let id = meta.id.clone();
             let path = self.entity_path(&id).ok_or_else(|| no_entity(&id))?;
@@ -327,6 +307,9 @@ impl Project {
             entity.set_meta(meta)?;
             write_atomic(&path, entity.to_text().as_bytes())?;
             written += 1;
+        }
+        if had_entities {
+            self.rebuild_events();
         }
         for placed in plan.findings {
             self.write_finding(placed)?;

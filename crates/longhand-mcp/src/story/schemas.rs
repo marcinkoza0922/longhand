@@ -100,8 +100,11 @@ pub fn fact_properties() -> Value {
         "id": id_schema("fact", "admiral-is-maras-father"),
         "statement": { "type": "string", "description": "The fact, as a single atomic sentence, e.g. \"Admiral Hale is Mara's father.\" Optional when `structure` is provided (generated automatically)." },
         "truth": { "type": ["boolean", "null"], "description": "Whether the statement is true (default true)." },
-        "group": nullable_text("Optional fact group id this fact belongs to. null removes it from its group."),
         "subjects": id_list("Codex entity ids this fact is about (shown in their Facts field)."),
+        "field": {
+            "type": ["object", "null"],
+            "description": "Optional link to a canonical Codex field value (or timed change): {\"entity\": \"<id>\", \"key\": \"<field_key>\", \"change_from\": <optional anchor>}. null clears the field link.",
+        },
         "structure": {
             "type": ["object", "null"],
             "description": "Optional structured Subject–Predicate–Target form so the fact projects by viewpoint onto Codex sections (Relationships, Likes & dislikes, Places & affiliations). null clears structure.",
@@ -126,15 +129,6 @@ pub fn fact_properties() -> Value {
         },
         "sources": sources_schema(),
         "note": note_schema(),
-    })
-}
-
-pub fn fact_group_properties() -> Value {
-    json!({
-        "id": { "type": "string", "description": "Fact group id to update. Omit to create from name." },
-        "name": { "type": "string", "description": "Group name, e.g. \"True nature of the villain\". Required when creating." },
-        "description": nullable_text("Short description of what this group of facts covers."),
-        "subject": nullable_text("Optional primary Codex entity id this fact group belongs to in the Facts binder."),
     })
 }
 

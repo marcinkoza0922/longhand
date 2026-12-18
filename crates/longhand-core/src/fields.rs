@@ -21,29 +21,31 @@ pub enum FieldKind {
     List,
     Bool,
     Date,
+    Time,
     Ref,
     Scene,
     Section,
+    Thread,
     Facts,
     Knowledge,
 }
 
 impl FieldKind {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 15] = [
         Self::Text, Self::Longtext, Self::Number, Self::Quantity, Self::Enum, Self::List,
-        Self::Bool, Self::Date, Self::Ref, Self::Scene, Self::Section,
-        Self::Facts, Self::Knowledge,
+        Self::Bool, Self::Date, Self::Time, Self::Ref, Self::Scene, Self::Section,
+        Self::Thread, Self::Facts, Self::Knowledge,
     ];
 
     /// Field kinds valid on manuscript levels and scenes (excludes Codex-only
-    /// knowledge-base projections).
+    /// knowledge-base and event-timeline projections).
     pub const MANUSCRIPT: [Self; 11] = [
         Self::Text, Self::Longtext, Self::Number, Self::Quantity, Self::Enum, Self::List,
         Self::Bool, Self::Date, Self::Ref, Self::Scene, Self::Section,
     ];
 
     pub fn is_codex_only(self) -> bool {
-        matches!(self, Self::Facts | Self::Knowledge)
+        matches!(self, Self::Time | Self::Thread | Self::Facts | Self::Knowledge)
     }
 
     pub fn key(self) -> &'static str {
@@ -56,9 +58,11 @@ impl FieldKind {
             Self::List => "list",
             Self::Bool => "bool",
             Self::Date => "date",
+            Self::Time => "time",
             Self::Ref => "ref",
             Self::Scene => "scene",
             Self::Section => "section",
+            Self::Thread => "thread",
             Self::Facts => "facts",
             Self::Knowledge => "knowledge",
         }
@@ -74,16 +78,18 @@ impl FieldKind {
             Self::List => "List",
             Self::Bool => "Yes / No",
             Self::Date => "Date",
+            Self::Time => "Story time",
             Self::Ref => "Codex reference",
             Self::Scene => "Scene reference",
             Self::Section => "Section reference",
+            Self::Thread => "Thread reference",
             Self::Facts => "Facts",
             Self::Knowledge => "Knowledge",
         }
     }
 
     pub fn supports_multiple(self) -> bool {
-        matches!(self, Self::Enum | Self::Ref | Self::Scene | Self::Section)
+        matches!(self, Self::Enum | Self::Ref | Self::Scene | Self::Section | Self::Thread)
     }
 }
 
@@ -113,6 +119,10 @@ pub struct Field {
     /// `"preferences"`, `"affiliations"`). `None` shows uncategorized/other facts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub category: Option<String>,
+    /// When `true`, this field holds authorial/editorial metadata rather than
+    /// a canonical in-world fact.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub metadata: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -126,7 +136,7 @@ impl Field {
         Self {
             target: target.into(), key: key.into(), name: name.into(), kind,
             help: String::new(), options: Vec::new(), allow_custom: false, dimension: None,
-            to: None, multiple: false, category: None, min: None, max: None,
+            to: None, multiple: false, category: None, metadata: false, min: None, max: None,
             extra: toml::Table::new(),
         }
     }
@@ -199,8 +209,8 @@ impl Field {
                 FieldKind::Ref => owner == Some(to) || project.entity_type(to).is_some(),
                 FieldKind::Section => project.levels().get(to).is_some(),
                 FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::Quantity | FieldKind::List
-                | FieldKind::Bool | FieldKind::Date | FieldKind::Enum | FieldKind::Scene | FieldKind::Facts
-                | FieldKind::Knowledge => false,
+                | FieldKind::Bool | FieldKind::Date | FieldKind::Time | FieldKind::Enum | FieldKind::Scene
+                | FieldKind::Thread | FieldKind::Facts | FieldKind::Knowledge => false,
             };
             if !valid {
                 return Err(Error::Invalid(format!("Unknown reference type “{to}”")));
@@ -256,7 +266,10 @@ impl Field {
                 }
             }
             FieldKind::Date => { Self::date_tick(project, value)?; }
-            FieldKind::Ref | FieldKind::Scene | FieldKind::Section => {
+            FieldKind::Time => {
+                serde_json::from_value::<crate::story::time::TimeSpec>(value.clone()).map_err(|_| error())?;
+            }
+            FieldKind::Ref | FieldKind::Scene | FieldKind::Section | FieldKind::Thread => {
                 let id = value.as_str().ok_or_else(error)?;
                 if self.reference_name(project, id).is_none() {
                     return Err(Error::Invalid(format!("Unknown {} “{id}”", self.kind.label())));
@@ -290,8 +303,10 @@ impl Field {
                 let section = project.structure.section(&id)?;
                 self.to.as_ref().is_none_or(|to| to == &section.level).then_some(&section.title)
             }
+            FieldKind::Thread => Some(&project.record::<crate::story::Thread>(&id)?.title),
             FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::Quantity | FieldKind::List
-            | FieldKind::Bool | FieldKind::Date | FieldKind::Enum | FieldKind::Facts | FieldKind::Knowledge => None,
+            | FieldKind::Bool | FieldKind::Date | FieldKind::Time | FieldKind::Enum | FieldKind::Facts
+            | FieldKind::Knowledge => None,
         }
     }
 
@@ -304,10 +319,11 @@ impl Field {
             FieldKind::Ref => project.entities().filter_map(|(id, _)| refs(id)).collect(),
             FieldKind::Section => project.structure.sections.iter().filter_map(|s| refs(&s.id)).collect(),
             FieldKind::Scene => project.scenes().filter_map(|(id, _)| refs(id)).collect(),
+            FieldKind::Thread => project.records::<crate::story::Thread>().keys().filter_map(refs).collect(),
             FieldKind::Enum => self.options.iter().map(|s| (s.clone(), s.clone())).collect(),
             FieldKind::Bool => vec![("true".into(), "Yes".into()), ("false".into(), "No".into())],
             FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::Quantity | FieldKind::List
-            | FieldKind::Date | FieldKind::Facts | FieldKind::Knowledge => Vec::new(),
+            | FieldKind::Date | FieldKind::Time | FieldKind::Facts | FieldKind::Knowledge => Vec::new(),
         }
     }
 
@@ -330,9 +346,13 @@ impl Field {
                     Some((at, calendar)) => json!({"at":at.trim(), "calendar":calendar.trim()}),
                     None => json!({"at":text}),
                 },
+                FieldKind::Time => match text.split_once('@') {
+                    Some((at, calendar)) => json!({"at":at.trim(), "calendar":calendar.trim()}),
+                    None => json!({"at":text}),
+                },
                 FieldKind::Text | FieldKind::Longtext => input.into(),
-                FieldKind::Enum | FieldKind::Ref | FieldKind::Scene | FieldKind::Section | FieldKind::List
-                | FieldKind::Facts | FieldKind::Knowledge => text.into(),
+                FieldKind::Enum | FieldKind::Ref | FieldKind::Scene | FieldKind::Section | FieldKind::Thread
+                | FieldKind::List | FieldKind::Facts | FieldKind::Knowledge => text.into(),
             }
         };
         self.validate(project, &value)?;
@@ -351,7 +371,31 @@ impl Field {
         {
             return project.units().format(&qty);
         }
-        if matches!(self.kind, FieldKind::Ref | FieldKind::Scene | FieldKind::Section)
+        if self.kind == FieldKind::Time
+            && let Ok(spec) = serde_json::from_value::<crate::story::time::TimeSpec>(value.clone())
+        {
+            if let Some(label) = spec.label.as_deref().filter(|s| !s.is_empty()) {
+                return label.to_owned();
+            }
+            if let Some(at) = spec.at.as_ref() {
+                return project
+                    .calendars()
+                    .span(at.as_str(), spec.calendar.as_ref())
+                    .map_or_else(|_| at.as_str().to_owned(), |s| project.calendars().format(&s, spec.calendar.as_ref()));
+            }
+            if let (Some(from), Some(to)) = (spec.from.as_ref(), spec.to.as_ref()) {
+                return format!("{} to {}", from.as_str(), to.as_str());
+            }
+            if let Some(after) = &spec.after {
+                let target = after.event.as_ref().or(after.scene.as_ref()).map(Slug::as_str).unwrap_or("?");
+                return format!("after {target}");
+            }
+            if let Some(before) = &spec.before {
+                let target = before.event.as_ref().or(before.scene.as_ref()).map(Slug::as_str).unwrap_or("?");
+                return format!("before {target}");
+            }
+        }
+        if matches!(self.kind, FieldKind::Ref | FieldKind::Scene | FieldKind::Section | FieldKind::Thread)
             && let Some(id) = value.as_str()
         {
             return self.reference_name(project, id).map_or_else(|| format!("{id} (missing)"), str::to_owned);
@@ -430,7 +474,8 @@ impl Field {
                 Some(Order::Choices(ranks))
             }
             FieldKind::Bool | FieldKind::Text | FieldKind::Longtext | FieldKind::List
-            | FieldKind::Ref | FieldKind::Scene | FieldKind::Section | FieldKind::Facts | FieldKind::Knowledge => {
+            | FieldKind::Time | FieldKind::Ref | FieldKind::Scene | FieldKind::Section | FieldKind::Thread
+            | FieldKind::Facts | FieldKind::Knowledge => {
                 Some(Order::Text(self.display(project, value).to_lowercase()))
             }
         }

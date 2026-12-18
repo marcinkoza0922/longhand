@@ -349,7 +349,6 @@ pub const MENUS: &[Menu] = &[
             cmd("New Type…", "workspace::NewEntityType"),
             cmd("New Event…", "workspace::NewEvent"),
             cmd("New Fact…", "workspace::NewFact"),
-            cmd("New Fact Group…", "workspace::NewFactGroup"),
             cmd("New Calendar…", "workspace::NewCalendar"),
             SEP,
             cmd("Manage Schemas…", "workspace::ManageSchemas"),
@@ -360,7 +359,7 @@ pub const MENUS: &[Menu] = &[
             cmd("Mark Up to Date", "workspace::MarkUpToDate"),
             SEP,
             cmd("Timeline", "workspace::OpenTimeline"),
-            cmd("Knowledge", "workspace::OpenKnowledge"),
+            cmd("Knowledge Matrix", "workspace::OpenKnowledge"),
         ],
     },
     Menu {

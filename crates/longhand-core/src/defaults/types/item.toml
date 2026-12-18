@@ -23,6 +23,7 @@ help = "Worth in a currency defined in Units."
 [[field]]
 key = "summary"
 kind = "longtext"
+metadata = true
 
 [[field]]
 key = "possessions"

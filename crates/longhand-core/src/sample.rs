@@ -57,14 +57,14 @@ const FILES: &[(&str, &str)] = &[
     sample!("stats/sessions.jsonl"),
     sample!("threads/smuggling-ring.toml"),
     sample!("threads/the-inheritance.toml"),
-    sample!("codex/events/mara-arrives.toml"),
-    sample!("codex/events/mara-is-born.toml"),
-    sample!("codex/events/mara-reads-the-letter.toml"),
-    sample!("codex/events/supper-at-the-lantern.toml"),
-    sample!("codex/events/the-affair.toml"),
-    sample!("codex/events/the-audience-held.toml"),
-    sample!("codex/events/the-run-to-the-teeth.toml"),
-    sample!("codex/events/tobin-borrows.toml"),
+    sample!("codex/events/mara-arrives.md"),
+    sample!("codex/events/mara-is-born.md"),
+    sample!("codex/events/mara-reads-the-letter.md"),
+    sample!("codex/events/supper-at-the-lantern.md"),
+    sample!("codex/events/the-affair.md"),
+    sample!("codex/events/the-audience-held.md"),
+    sample!("codex/events/the-run-to-the-teeth.md"),
+    sample!("codex/events/tobin-borrows.md"),
 ];
 
 /// What its `longhand.toml` has besides what every novel's has. The prose is

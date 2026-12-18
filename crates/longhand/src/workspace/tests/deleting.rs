@@ -16,7 +16,7 @@ use crate::ui_state::UiStateStore;
 use crate::workspace::{SaveState, Workspace};
 
 const TOBIN: &str = "codex/characters/tobin.md";
-const WEDDING: &str = "codex/events/the-wedding.toml";
+const WEDDING: &str = "codex/events/the-wedding.md";
 const CALDER: &str = "codex/calendars/calder.toml";
 
 fn slug(s: &str) -> Slug {
@@ -29,7 +29,7 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspa
     let root = Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
     for (path, text) in [
         (TOBIN, "---\nid: tobin\ntype: character\nname: Tobin\n---\n\nA boatman.\n"),
-        (WEDDING, "id = \"the-wedding\"\ntitle = \"The wedding\"\n"),
+        (WEDDING, "---\nid: the-wedding\ntype: event\nname: The wedding\n---\n"),
         (CALDER, "name = \"Calder\"\n\n[[month]]\nname = \"Thaw\"\ndays = 365\n"),
     ] {
         fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
@@ -126,7 +126,7 @@ fn every_kind_of_document_asks(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     for (path, item) in [
         (TOBIN, BinderRef::Entity(slug("tobin"))),
-        (WEDDING, BinderRef::Event(slug("the-wedding"))),
+        (WEDDING, BinderRef::Entity(slug("the-wedding"))),
         (CALDER, BinderRef::Calendar(slug("calder"))),
     ] {
         for state in [SaveState::Conflict, SaveState::Failed("disk full".into())] {

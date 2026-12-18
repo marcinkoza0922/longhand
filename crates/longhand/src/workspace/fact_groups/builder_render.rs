@@ -9,7 +9,7 @@ use gpui_kit::component::select::Select;
 use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use longhand_core::story::{FactObject, TargetMode, category_label, compound_fact_hint};
+use longhand_core::story::{FactObject, TargetMode, category_label};
 
 use super::{AnchorControls, FactBuilderView};
 use crate::sheet::{form_row, tab_moves_focus};
@@ -17,12 +17,11 @@ use crate::sheet::{form_row, tab_moves_focus};
 impl Render for FactBuilderView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
-        let (muted, border, secondary, accent, warning, danger) = (
+        let (muted, border, secondary, accent, danger) = (
             theme.muted_foreground,
             theme.border,
             theme.secondary,
             theme.accent_foreground,
-            theme.warning,
             theme.danger,
         );
 
@@ -52,15 +51,12 @@ impl Render for FactBuilderView {
         let body: AnyElement = if self.mode.is_some() {
             self.render_structured_body(muted, border, secondary, accent, cx)
         } else {
-            let text = self.freeform.read(cx).value().to_string();
-            let hint = compound_fact_hint(&text);
             v_flex()
                 .gap_2()
                 .child(
                     form_row("Statement", cx)
                         .child(div().flex_1().min_w_0().child(Input::new(&self.freeform).small())),
                 )
-                .when_some(hint, |el, msg| el.child(div().text_xs().text_color(warning).child(msg)))
                 .into_any_element()
         };
 

@@ -253,15 +253,12 @@ impl Workspace {
             | BinderRef::Fact(_)
             | BinderRef::Thread(_)
             | BinderRef::Note(_)
-            | BinderRef::NoteFolder(_)
-            | BinderRef::FactGroup(_) => true,
+            | BinderRef::NoteFolder(_) => true,
             BinderRef::Calendar(id) => {
                 self.project.calendar_text(id).is_some()
                     && !self.project.calendars().get(id).is_some_and(longhand_core::story::Calendar::is_real_world)
             }
             BinderRef::Group(_)
-            | BinderRef::FactType(_)
-            | BinderRef::FactEntity(_)
             | BinderRef::Editorial(_)
             | BinderRef::Research(_)
             | BinderRef::ResearchFolder(_)

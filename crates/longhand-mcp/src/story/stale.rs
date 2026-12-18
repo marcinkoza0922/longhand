@@ -78,6 +78,7 @@ fn stale_record_line(project: &Project, record: &RecordRef) -> String {
     }
     match record {
         RecordRef::Entity(id) => match project.entity(id) {
+            Some(e) if project.is_event_entity(e) => story::<Event>(project, id, "upsert_event"),
             Some(e) => {
                 let meta = e.meta();
                 format!(

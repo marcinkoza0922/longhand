@@ -1,13 +1,15 @@
 # Entity sheets
 
 Entity types are **user-defined templates**. A new project comes with
-`character`, `location`, `item`, `faction` and `concept`.
+`character`, `location`, `event`, `item`, `faction`, `institution`, `polity`,
+`species`, `vehicle`, and `concept`.
 
 ```toml
 # codex/types/character.toml
 name = "Character"
 plural = "characters"
 icon = "user"            # icon name
+# no_auto_link = true    # optional (default on event): skip auto-linking entry name, still link aliases
 
 [[field]]
 key = "first_name"
@@ -21,13 +23,14 @@ kind = "text"
 
 [[field]]
 key = "aliases"
-kind = "list"            # text | longtext | number | enum | list | ref | date | bool | scene | section
+kind = "list"            # text | longtext | number | quantity | enum | list | ref | date | time | bool | scene | section | thread | facts | knowledge
 help = "Other names the manuscript uses for this character; used for auto-linking."
 
 [[field]]
 key = "role"
 kind = "enum"
 options = ["protagonist", "antagonist", "ally", "rival", "mentor", "other"]
+metadata = true          # authorial metadata: excluded from canonical fact promotion
 
 [[field]]
 key = "born"
@@ -90,24 +93,31 @@ ID changes cascade into both `changes` values and anchors.
 **Subtypes** inherit their parent's fields by default and can add their own or
 disable inherited ones ([The Codex](../sections/codex.md#subtypes)).
 
-**In the app** (milestone 3), an entity sheet opens in the editor area: a
-form with one control per effective type field (text, long text, number, a choice for
-`enum`, a list of text boxes for `list`, a picker for `ref`, the `at` of a `date`),
-above the sheet's prose in the same prose editor as scenes. Fields a sheet
+**In the app** (milestone 3), an entity sheet opens in the editor area as a
+single scrolling document with a pinned formatting toolbar: header,
+collapsible Details form (one control per effective type field, plus an eye
+icon beside canonical fields to lazily promote and track them as facts),
+divider, and inline prose notes scrolling together. Fields a sheet
 has but its type doesn't are kept and shown read-only. [Schemas](../ui/novel-settings.md#the-pages)
 edits types (whose IDs derive automatically from their names), and the binder
 creates, renames, re-identifies and deletes entries. Changing an entity's id
 updates every reference to it: scene `pov` and `ref` fields of other
 entities (and, once they exist, events, facts and annotations). Deleting
-an entity leaves references to it in place and says how many there are.
+an entity leaves references to it in place, warns when tracked facts are only
+about that entry (letting the writer delete them or leave them unlinked), and
+says how many references remain.
 
 ## Shared field settings
 
-The same ten kinds apply to sheets, typed notes and manuscript fields.
+The shared kinds apply to sheets, typed notes and manuscript fields; Codex
+types also support `time` (story time: exact date, range, or relative anchor),
+`thread` (plot thread reference), `facts`, and `knowledge`, plus the
+`metadata = true` flag distinguishing authorial notes from canonical in-world
+facts.
 A field's optional `name` labels its stable `key`. With no name the label
 comes from the key as before. Numbers accept inclusive `min` and `max`.
-A `bool` stores true or false. For `enum`, `ref`, `scene` and `section`,
-`multiple = true` stores a list. A section's `to` names a level ID.
+A `bool` stores true or false. For `enum`, `ref`, `scene`, `section` and
+`thread`, `multiple = true` stores a list. A section's `to` names a level ID.
 Scene and section IDs follow renames in their own namespaces, including
 on notes. The Codex keeps its existing date spellings and aliases list.
 The MCP type and value tools use the same kinds and constraints.

@@ -144,8 +144,8 @@ fn open(
                     EntitySheetEvent::AddSubjectFact(id) => format!("add subject fact {id}"),
                     EntitySheetEvent::RemoveSubjectFact { entity, fact } => format!("remove subject {entity} {fact}"),
                     EntitySheetEvent::SetKnowledge { entity, fact } => format!("set knowledge {entity} {fact:?}"),
-                    EntitySheetEvent::CreateFactGroupForEntity { entity, as_knowledge } => {
-                        format!("create fact group {entity} {as_knowledge}")
+                    EntitySheetEvent::TrackFieldFact { entity, key, .. } => {
+                        format!("track field fact {entity} {key}")
                     }
                     EntitySheetEvent::QuickAddStructuredFact { subject, predicate, .. } => {
                         format!("quick structured {subject} {predicate}")

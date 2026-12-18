@@ -13,7 +13,7 @@
 
 pub mod calendar;
 pub mod continuity;
-pub mod fact_groups;
+pub mod field_facts;
 pub mod knowledge;
 pub mod predicates;
 pub mod records;
@@ -23,7 +23,10 @@ pub mod time;
 pub mod timeline;
 
 pub use calendar::{Calendar, CalendarSystem, Calendars, Holiday, ResolvedHoliday};
-pub use fact_groups::{FactGroup, GroupKnowledgeStatus, GroupKnowledgeSummary, compound_fact_hint};
+pub use field_facts::{
+    FieldFactCandidate, FieldFactSource, change_anchor_to_span, display_field_value, is_canonical_field,
+    render_field_statement,
+};
 pub use predicates::{
     BUILTIN_CATEGORIES, CAT_AFFILIATIONS, CAT_PREFERENCES, CAT_RELATIONSHIPS, PREDICATES_FILE, PredicateCatalog,
     PredicateDef, PredicateFile, SelfAwareness, TargetMode, category_label,

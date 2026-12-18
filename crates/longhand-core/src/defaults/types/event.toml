@@ -1,0 +1,59 @@
+name = "Event"
+plural = "events"
+icon = "calendar"
+no_auto_link = true
+
+[[field]]
+key = "aliases"
+kind = "list"
+help = "Other names for this event. Used for automatic links."
+
+[[field]]
+key = "time"
+name = "When"
+kind = "time"
+help = "Exact date, range, or relative to another event or scene."
+
+[[field]]
+key = "location"
+name = "Location"
+kind = "ref"
+to = "location"
+
+[[field]]
+key = "participants"
+name = "Participants"
+kind = "ref"
+multiple = true
+
+[[field]]
+key = "leads_to"
+name = "Leads to"
+kind = "ref"
+to = "event"
+multiple = true
+
+[[field]]
+key = "depicted_in"
+name = "Depicted in"
+kind = "scene"
+multiple = true
+metadata = true
+
+[[field]]
+key = "threads"
+name = "Threads"
+kind = "thread"
+multiple = true
+metadata = true
+
+[[field]]
+key = "summary"
+kind = "longtext"
+metadata = true
+
+[[field]]
+key = "facts"
+name = "Facts"
+kind = "facts"
+help = "Canonical facts about this event."

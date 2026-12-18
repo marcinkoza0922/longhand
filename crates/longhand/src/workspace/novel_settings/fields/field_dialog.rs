@@ -39,6 +39,7 @@ pub(super) struct FieldEditor {
     fact_category: Entity<ChoiceState>,
     allow_custom: bool,
     multiple: bool,
+    metadata: bool,
     sample: Entity<InputState>,
     error: Option<String>,
     _subscriptions: Vec<Subscription>,
@@ -114,6 +115,7 @@ impl FieldEditor {
             fact_category,
             allow_custom: f.allow_custom,
             multiple: f.multiple,
+            metadata: f.metadata,
             name,
             key: input(f.key, "Leave empty to use the name"),
             help: input(f.help, "Optional instructions"),
@@ -210,6 +212,9 @@ impl FieldEditor {
         }
         field.help = text(&self.help);
         field.multiple = self.multiple && kind.supports_multiple();
+        field.metadata = self.target.starts_with("codex:")
+            && !matches!(kind, FieldKind::Facts | FieldKind::Knowledge)
+            && self.metadata;
         if kind == FieldKind::Enum {
             field.options = self
                 .options
@@ -334,10 +339,30 @@ impl Render for FieldEditor {
             | FieldKind::Longtext
             | FieldKind::List
             | FieldKind::Date
+            | FieldKind::Time
             | FieldKind::Bool
             | FieldKind::Scene
+            | FieldKind::Thread
             | FieldKind::Knowledge => {}
         }
+        let show_metadata = self.target.starts_with("codex:") && !matches!(kind, FieldKind::Facts | FieldKind::Knowledge);
+        form = form.when(show_metadata, |form| {
+            form.child(
+                form_row("In-world fact", cx).child(
+                    div().pt(px(4.)).child(
+                        Checkbox::new("field-metadata")
+                            .debug_selector(|| "field-metadata".into())
+                            .checked(self.metadata)
+                            .label("Author metadata (not a canonical in-world fact)")
+                            .on_click(cx.listener(|this, on: &bool, _, cx| {
+                                this.metadata = *on;
+                                this.error = None;
+                                cx.notify();
+                            })),
+                    ),
+                ),
+            )
+        });
         form = form.when(kind.supports_multiple(), |form| {
             form.child(
                 form_row("Multiple", cx).child(

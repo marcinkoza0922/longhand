@@ -55,7 +55,9 @@ impl Project {
         let fields = if parent.is_none() {
             let mut aliases = FieldDef::new("aliases", FieldKind::List);
             aliases.help = format!("Other names for this {}. Used for automatic links.", name.to_lowercase());
-            vec![aliases, FieldDef::new("summary", FieldKind::Longtext)]
+            let mut summary = FieldDef::new("summary", FieldKind::Longtext);
+            summary.metadata = true;
+            vec![aliases, summary]
         } else {
             Vec::new()
         };
@@ -66,6 +68,7 @@ impl Project {
             icon: None,
             parent: parent.cloned(),
             disabled_fields: Vec::new(),
+            no_auto_link: false,
             fields,
             extra: toml::Table::new(),
         };

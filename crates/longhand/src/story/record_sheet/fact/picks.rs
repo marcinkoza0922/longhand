@@ -1,6 +1,6 @@
 //! What a fact's form asks for with a picker: a character to add, where a
 //! change happens (start, scene, event, or calendar date), who it was learned
-//! from, which Fact Group it belongs to, and which Codex entries it is about.
+//! from, and which Codex entries it is about.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -19,39 +19,8 @@ use super::super::{RecordSheet, Target};
 use crate::create::What;
 use crate::picker::{Picked, Picker, PickerItem};
 use crate::sheet::{Choice, choice_state, form_row_required};
-use crate::story::StoryEvent;
 
 impl RecordSheet {
-    /// Choose or change this fact's Fact Group (or create a new one).
-    pub(in crate::story::record_sheet) fn pick_group(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(fact_id) = self.fact().map(|f| f.record.id.clone()) else { return };
-        let mut options: Vec<Option<Slug>> = vec![None];
-        let mut items = vec![PickerItem::new("None (ungrouped)").detail("Top-level fact")];
-        for g in &self.lookup.fact_groups {
-            options.push(Some(g.id.clone()));
-            items.push(PickerItem::new(g.name.clone()).detail(g.detail.clone()));
-        }
-        let new_ix = options.len();
-        items.push(PickerItem::new("New fact group…").detail("Create a group and move this fact into it"));
-        let this = cx.entity().downgrade();
-        Picker::open(
-            "Fact group…",
-            items,
-            move |picked, _, cx| {
-                this.update(cx, |sheet, cx| {
-                    if picked == new_ix {
-                        cx.emit(StoryEvent::NewFactGroupForFact(fact_id.clone()));
-                    } else if let Some(group) = options.get(picked).cloned() {
-                        sheet.set_fact_group(group, cx);
-                    }
-                })
-                .ok(); // gone with its window
-            },
-            window,
-            cx,
-        );
-    }
-
     /// Link a Codex entry this fact is about (`Fact.subjects`).
     pub(in crate::story::record_sheet) fn pick_subject(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(form) = self.fact() else { return };

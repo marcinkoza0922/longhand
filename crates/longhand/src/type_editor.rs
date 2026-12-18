@@ -81,6 +81,7 @@ impl TypeEditor {
             icon,
             parent: self.ty.parent.clone(),
             disabled_fields: self.ty.disabled_fields.clone(),
+            no_auto_link: self.ty.no_auto_link,
             fields: self.ty.fields.clone(),
             extra: self.ty.extra.clone(),
         })

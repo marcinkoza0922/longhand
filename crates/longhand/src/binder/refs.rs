@@ -8,7 +8,7 @@ use longhand_core::note::NotePath;
 use longhand_core::proposal::Target;
 use longhand_core::story::RecordKind;
 
-use super::{EVENTS, FACTS, MANUSCRIPT};
+use super::MANUSCRIPT;
 
 /// What a binder row refers to. Encoded in the tree item id as `kind:slug`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,11 +28,6 @@ pub enum BinderRef {
     Calendar(Slug),
     Event(Slug),
     Fact(Slug),
-    FactGroup(Slug),
-    /// A mirrored Codex type or subtype folder inside Facts.
-    FactType(Slug),
-    /// A mirrored Codex entry folder inside Facts.
-    FactEntity(Slug),
     Thread(Slug),
     /// A problem found in the story (`longhand_core::finding`).
     Finding(Slug),
@@ -120,7 +115,7 @@ impl StoryView {
     pub fn label(self) -> &'static str {
         match self {
             Self::Timeline => "Timeline",
-            Self::Knowledge => "Knowledge",
+            Self::Knowledge => "Knowledge Matrix",
             Self::Findings => "Findings",
             Self::Progress => "Progress",
         }
@@ -131,7 +126,7 @@ impl StoryView {
     pub fn path(self) -> String {
         match self {
             Self::Timeline => "Codex › Timeline".to_owned(),
-            Self::Knowledge => "Codex › Knowledge".to_owned(),
+            Self::Knowledge => "Codex › Knowledge Matrix".to_owned(),
             Self::Findings => "Editorial › Findings".to_owned(),
             Self::Progress => "View › Progress".to_owned(),
         }
@@ -203,9 +198,6 @@ impl BinderRef {
             Self::Calendar(id) => format!("calendar:{id}").into(),
             Self::Event(id) => format!("event:{id}").into(),
             Self::Fact(id) => format!("fact:{id}").into(),
-            Self::FactGroup(id) => format!("fact-group:{id}").into(),
-            Self::FactType(id) => format!("fact-type:{id}").into(),
-            Self::FactEntity(id) => format!("fact-entity:{id}").into(),
             Self::Thread(id) => format!("thread:{id}").into(),
             Self::Finding(id) => format!("finding:{id}").into(),
             Self::Manual => "manual:".into(),
@@ -234,9 +226,6 @@ impl BinderRef {
             "calendar" => Self::Calendar(slug()?),
             "event" => Self::Event(slug()?),
             "fact" => Self::Fact(slug()?),
-            "fact-group" => Self::FactGroup(slug()?),
-            "fact-type" => Self::FactType(slug()?),
-            "fact-entity" => Self::FactEntity(slug()?),
             "thread" => Self::Thread(slug()?),
             "finding" => Self::Finding(slug()?),
             "manual" => Self::Manual,
@@ -256,22 +245,9 @@ impl BinderRef {
     }
 
     /// What a row of the tree refers to: as [`Self::parse`], plus the group
-    /// rows whose name opens a view (`Project`, `Events`, `Facts`).
+    /// row whose name opens a view (`Project`).
     pub fn of_row(id: &str) -> Option<Self> {
-        let groups = [MANUSCRIPT, EVENTS, FACTS];
-        groups.into_iter().find(|group| group.id() == id).or_else(|| Self::parse(id))
-    }
-
-    /// The view opened by clicking a Codex world-record group (`Events` →
-    /// Timeline, `Facts` → Knowledge) or `FactGroup` (Knowledge).
-    pub fn codex_view(&self) -> Option<StoryView> {
-        if *self == EVENTS {
-            Some(StoryView::Timeline)
-        } else if *self == FACTS || matches!(self, Self::FactGroup(_)) {
-            Some(StoryView::Knowledge)
-        } else {
-            None
-        }
+        if MANUSCRIPT.id() == id { Some(MANUSCRIPT) } else { Self::parse(id) }
     }
 
     /// Whether it opens in the editor area, rather than being a row that only
@@ -287,7 +263,6 @@ impl BinderRef {
             | Self::Calendar(_)
             | Self::Event(_)
             | Self::Fact(_)
-            | Self::FactGroup(_)
             | Self::Thread(_)
             | Self::Finding(_)
             | Self::Manual
@@ -296,18 +271,16 @@ impl BinderRef {
             | Self::Note(_) => true,
             Self::Group(_)
             | Self::EntityType(_)
-            | Self::FactType(_)
-            | Self::FactEntity(_)
             | Self::Import
             | Self::NoteFolder(_)
             | Self::ResearchFolder(_) => false,
         }
     }
 
-    /// An event, fact or thread.
+    /// An event, fact or thread. Events are first-class Codex entries.
     pub fn story(kind: RecordKind, id: Slug) -> Self {
         match kind {
-            RecordKind::Event => Self::Event(id),
+            RecordKind::Event => Self::Entity(id),
             RecordKind::Fact => Self::Fact(id),
             RecordKind::Thread => Self::Thread(id),
         }
@@ -324,9 +297,8 @@ impl BinderRef {
                     Self::Section(item.clone())
                 }
             }
-            Target::Entity(id) => Self::Entity(id.clone()),
+            Target::Entity(id) | Target::Event(id) => Self::Entity(id.clone()),
             Target::EntityType(id) => Self::EntityType(id.clone()),
-            Target::Event(id) => Self::Event(id.clone()),
             Target::Fact(id) => Self::Fact(id.clone()),
             Target::Thread(id) => Self::Thread(id.clone()),
         })

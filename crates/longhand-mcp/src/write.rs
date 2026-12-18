@@ -133,9 +133,17 @@ pub fn upsert_entity_type(server: &mut Server, args: &Args) -> ToolResult {
         if let Some(old) = existing.as_ref().and_then(|t| t.fields.iter().find(|f| f.key == field.key)) {
             field.extra = old.extra.clone();
         }
+        if let Some(metadata) = item.get("metadata").and_then(Value::as_bool) {
+            field.metadata = metadata;
+        }
         fields.push(field);
     }
     let note = args.str("note")?.unwrap_or_default().trim().to_owned();
+    let no_auto_link = args
+        .raw()
+        .get("no_auto_link")
+        .and_then(Value::as_bool)
+        .unwrap_or_else(|| existing.as_ref().is_some_and(|t| t.no_auto_link));
     let ty = EntityType {
         id: Some(id.clone()),
         name,
@@ -143,6 +151,7 @@ pub fn upsert_entity_type(server: &mut Server, args: &Args) -> ToolResult {
         icon,
         parent,
         disabled_fields,
+        no_auto_link,
         fields,
         extra: existing.as_ref().map(|t| t.extra.clone()).unwrap_or_default(),
     };

@@ -47,7 +47,7 @@ impl Workspace {
             BinderRef::Entity(id) => (self.project.entity_path(id)?, DiffKind::Entity),
             BinderRef::EntityType(id) => (self.project.entity_type_path(id), DiffKind::Lines),
             BinderRef::Calendar(id) => (self.project.calendar_path(id), DiffKind::Lines),
-            BinderRef::Event(id) => (self.record_path(RecordKind::Event, id), DiffKind::Record),
+            BinderRef::Event(id) => (self.project.entity_path(id)?, DiffKind::Entity),
             BinderRef::Fact(id) => (self.record_path(RecordKind::Fact, id), DiffKind::Record),
             BinderRef::Thread(id) => (self.record_path(RecordKind::Thread, id), DiffKind::Record),
             BinderRef::Finding(id) => (self.project.finding_path(id), DiffKind::Record),
@@ -55,7 +55,7 @@ impl Workspace {
             BinderRef::Note(path) => (self.project.note_file(path), DiffKind::Entity),
             BinderRef::Research(path) => (self.project.root().join(path), DiffKind::Research),
             BinderRef::NoteFolder(_) | BinderRef::ResearchFolder(_) => return None,
-            BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::FactGroup(_) | BinderRef::FactType(_) | BinderRef::FactEntity(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Editorial(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {
+            BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Editorial(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {
                 return None;
             }
         };
@@ -72,7 +72,7 @@ impl Workspace {
             BinderRef::Note(_) => "Note",
             BinderRef::Research(_) => "Research",
             BinderRef::NoteFolder(_) | BinderRef::ResearchFolder(_) => "",
-            BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::FactGroup(_) | BinderRef::FactType(_) | BinderRef::FactEntity(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Editorial(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => "",
+            BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Editorial(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => "",
         };
         let title = self.title_of(target).unwrap_or_else(|| path.clone());
         let label = if kind_label.is_empty() { title } else { format!("{kind_label} {title}") };

@@ -169,6 +169,11 @@ pub struct EntitySheet {
     /// Fields the type doesn't define, as `(label, text)`.
     others: Vec<(String, String)>,
     body: Entity<SceneEditor>,
+    /// Single-document scroll container holding header, fields, and prose notes.
+    scroll: ScrollHandle,
+    /// When true, the next post-layout pass ensures the prose caret is visible
+    /// inside `scroll`.
+    scroll_to_caret: bool,
     /// The scenes that changed since the entity was derived from them.
     stale: Vec<StaleScene>,
     /// In focus mode the header and the form are hidden, unless the writer
@@ -200,13 +205,31 @@ impl EntitySheet {
     ) -> Self {
         let body = cx.new(|cx| {
             SceneEditor::new_with(prose, ProseKind::Formatted, window, cx, |editor, window, cx| {
-                editor.set_embedded(true);
+                editor.set_inline_document(true);
                 editor.set_placeholder("Write notes…", window, cx);
             })
         });
         let name = cx.new(|cx| InputState::new(window, cx).placeholder("Name").default_value(meta.name.clone()));
         let subscriptions = vec![
-            cx.subscribe(&body, |_, _, event: &SceneEditorEvent, cx| {
+            cx.subscribe(&body, |this, _, event: &SceneEditorEvent, cx| {
+                match event {
+                    SceneEditorEvent::Changed
+                    | SceneEditorEvent::SelectionChanged
+                    | SceneEditorEvent::HeightChanged
+                    | SceneEditorEvent::Focused => {
+                        this.scroll_to_caret = true;
+                        cx.notify();
+                    }
+                    SceneEditorEvent::TitleChanged(_)
+                    | SceneEditorEvent::OpenEntity { .. }
+                    | SceneEditorEvent::AnnotationsChanged
+                    | SceneEditorEvent::Create(_)
+                    | SceneEditorEvent::AddAlias(..)
+                    | SceneEditorEvent::Finding(_)
+                    | SceneEditorEvent::AddToDictionary(_)
+                    | SceneEditorEvent::BoundaryUp
+                    | SceneEditorEvent::BoundaryDown => {}
+                }
                 cx.emit(match event {
                     // Findings are about scenes; a sheet's text has none.
                     SceneEditorEvent::TitleChanged(_)
@@ -255,6 +278,8 @@ impl EntitySheet {
             others: Vec::new(),
             form_subscriptions: Vec::new(),
             body,
+            scroll: ScrollHandle::new(),
+            scroll_to_caret: false,
             stale: Vec::new(),
             form_open: false,
             fields_collapsed: false,
@@ -301,11 +326,42 @@ impl EntitySheet {
         &self.body
     }
 
-    /// Enter or leave focus mode: only the prose shows.
+    /// Enter or leave focus mode: only the prose shows (with its own full-height
+    /// typewriter scroll). Outside focus mode, the entire sheet scrolls as one document.
     pub fn set_focus_mode(&mut self, on: bool, cx: &mut Context<Self>) {
-        self.body.update(cx, |body, cx| body.set_focus_mode(on, cx));
+        self.body.update(cx, |body, cx| {
+            body.set_inline_document(!on);
+            body.set_focus_mode(on, cx);
+        });
         self.form_open = false;
         cx.notify();
+    }
+
+    /// Scroll the single-document container so the prose caret is visible with a
+    /// comfortable margin.
+    pub(super) fn scroll_caret_into_view(&self, cx: &App) {
+        let viewport = self.scroll.bounds();
+        if viewport.size.height <= px(0.) {
+            return;
+        }
+        let Some(caret) = self.body.read(cx).caret_bounds(cx) else { return };
+        let margin = px(32.);
+        let offset = self.scroll.offset();
+        let max_y = self.scroll.max_offset().y.as_f32().max(0.);
+        let mut new_y = offset.y.as_f32();
+        if caret.bottom() + margin > viewport.bottom() {
+            let delta = (caret.bottom() + margin - viewport.bottom()).as_f32();
+            new_y -= delta;
+        } else if caret.top() - margin < viewport.top() {
+            let delta = (viewport.top() - (caret.top() - margin)).as_f32();
+            new_y += delta;
+        } else {
+            return;
+        }
+        let clamped = new_y.clamp(-max_y, 0.);
+        if (clamped - offset.y.as_f32()).abs() > 0.5 {
+            self.scroll.set_offset(point(px(0.), px(clamped)));
+        }
     }
 
     /// After the project's entities change (names for reference fields, links).

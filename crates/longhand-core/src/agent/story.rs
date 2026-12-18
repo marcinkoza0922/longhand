@@ -127,13 +127,33 @@ impl Project {
         let abs = self.record_path::<R>(&id);
         let base = match fs::read_to_string(&abs) {
             Ok(text) => text,
-            Err(_) => records::to_toml(current)?,
+            Err(_) => {
+                if R::KIND == RecordKind::Event
+                    && let Some(entity) = self.entity(&id)
+                {
+                    entity.to_text()
+                } else {
+                    records::to_toml(current)?
+                }
+            }
         };
         let target = target(R::KIND, id.clone());
         let earlier = self.own_proposals(agent, &target);
         // Build on the agent's open proposal, if it was made against the
         // file as it is now and still parses as this record.
-        let start = earlier.iter().filter(|p| p.base == base).find_map(|p| parse_record::<R>(&p.proposed, &id).ok());
+        let start = earlier.iter().filter(|p| p.base == base).find_map(|p| {
+            if R::KIND == RecordKind::Event && p.proposed.trim_start().starts_with("---") {
+                let kind = self.entity(&id).map(|e| e.meta().kind.clone()).unwrap_or_else(|| self.event_type_id());
+                let doc = crate::entity::EntityFile::parse(&abs, &p.proposed, || {
+                    crate::entity::EntityMeta::new(id.clone(), kind.clone(), id.to_string())
+                })
+                .ok()?;
+                let ev = crate::project::story::events::event_from_entity(&doc);
+                serde_json::to_value(ev).ok().and_then(|v| serde_json::from_value::<R>(v).ok())
+            } else {
+                parse_record::<R>(&p.proposed, &id).ok()
+            }
+        });
         let builds_on_earlier = start.is_some();
         let start = start.unwrap_or_else(|| current.clone());
         let mut updated = self.merge_record_input(&start, input)?;
@@ -160,7 +180,20 @@ impl Project {
             return Ok(unchanged);
         }
         let path = rel_string(&self.relative(&abs));
-        let draft = Draft { target, path, base, proposed: records::to_toml(&updated)?, note: &input.note };
+        let proposed = if R::KIND == RecordKind::Event
+            && let Some(existing) = self.entity(&id)
+        {
+            let value = serde_json::to_value(&updated).map_err(|e| crate::Error::serialize("event", e))?;
+            let event: Event = serde_json::from_value(value).map_err(|e| crate::Error::serialize("event", e))?;
+            let mut doc = existing.clone();
+            let mut meta = doc.meta().clone();
+            crate::project::story::events::apply_event_to_meta(&event, &mut meta);
+            doc.set_meta(meta)?;
+            doc.to_text()
+        } else {
+            records::to_toml(&updated)?
+        };
+        let draft = Draft { target, path, base, proposed, note: &input.note };
         let (proposal, path) = self.write_proposal(agent, draft, &earlier)?;
         Ok(WriteOutcome::Proposed { id, proposal, path })
     }

@@ -28,13 +28,11 @@ mod timeline;
 mod writes;
 
 pub use knowledge::get_knowledge;
-pub use schemas::{event_properties, fact_group_properties, fact_properties, sources_schema, thread_properties};
+pub use schemas::{event_properties, fact_properties, sources_schema, thread_properties};
 pub use stale::list_stale;
 pub use threads::get_threads;
 pub use timeline::get_timeline;
-pub use writes::{
-    same_entity_but_hashes, sources_arg, sources_note, upsert_event, upsert_fact, upsert_fact_group, upsert_thread,
-};
+pub use writes::{same_entity_but_hashes, sources_arg, sources_note, upsert_event, upsert_fact, upsert_thread};
 
 // ---- Shared reading -----------------------------------------------------------
 
@@ -124,7 +122,11 @@ impl<'a> Story<'a> {
     }
 
     fn stale_of(&self, record: &RecordRef) -> Option<String> {
-        self.stale.get(record).map(|scenes| stale_text(scenes))
+        let scenes = self.stale.get(record).or_else(|| match record {
+            RecordRef::Event(id) => self.stale.get(&RecordRef::Entity(id.clone())),
+            RecordRef::Entity(_) | RecordRef::Fact(_) | RecordRef::Thread(_) => None,
+        })?;
+        Some(stale_text(scenes))
     }
 
     /// An item of the timeline, on two lines: what and when, then details.

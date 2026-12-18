@@ -40,6 +40,10 @@ impl Workspace {
         match made {
             Ok(id) => {
                 let said = format!("{said}: “{name}”");
+                if matches!(create.what, What::Event) {
+                    self.codex_changed(cx);
+                }
+                self.refresh_sheet_targets(cx);
                 self.story_changed(cx);
                 self.schedule_commit(cx);
                 self.report_info(said.into(), None, cx);

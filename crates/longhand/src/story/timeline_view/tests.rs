@@ -65,15 +65,15 @@ fn novel(root: &Path) {
         (
             "meeting",
             "The meeting",
-            "time = { at = \"1900-05-01T10:00\" }\nparticipants = [\"alice\", \"bob\"]\ndepicted_in = [\"opening\"]\n",
+            "time: { at: \"1900-05-01T10:00\" }\nparticipants: [alice, bob]\ndepicted_in: [opening]\n",
         ),
-        ("war", "The war", "time = { at = \"1890\" }\nparticipants = [\"bob\"]\nthreads = [\"main\"]\n"),
-        ("letter", "A letter", "time = { at = \"1880-02-10\" }\n"),
-        ("lost", "Lost", "time = { after = { event = \"missing\", offset = \"1d\" } }\n"),
+        ("war", "The war", "time: { at: \"1890\" }\nparticipants: [bob]\nthreads: [main]\n"),
+        ("letter", "A letter", "time: { at: \"1880-02-10\" }\n"),
+        ("lost", "Lost", "time: { after: { event: missing, offset: 1d } }\n"),
         ("someday", "Someday", ""),
     ];
     for (id, title, rest) in events {
-        write(root, &format!("codex/events/{id}.toml"), &format!("id = \"{id}\"\ntitle = \"{title}\"\n{rest}"));
+        write(root, &format!("codex/events/{id}.md"), &format!("---\nid: {id}\ntype: event\nname: {title}\n{rest}---\n"));
     }
     write(root, "threads/main.toml", "id = \"main\"\ntitle = \"Main\"\nkind = \"main\"\ncolor = \"thread-1\"\n");
     for (id, name) in [("alice", "Alice Ames"), ("bob", "Bob Brand")] {

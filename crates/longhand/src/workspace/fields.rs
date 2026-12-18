@@ -153,13 +153,13 @@ impl Workspace {
         let field = &edit.field;
         let title = field.name.clone();
         match field.kind {
-            FieldKind::Bool | FieldKind::Enum | FieldKind::Ref | FieldKind::Scene | FieldKind::Section => {
+            FieldKind::Bool | FieldKind::Enum | FieldKind::Ref | FieldKind::Scene | FieldKind::Section | FieldKind::Thread => {
                 self.pick_field(edit, window, cx);
             }
-            FieldKind::Date => {
+            FieldKind::Date | FieldKind::Time => {
                 let time = edit.before.clone().and_then(|v| serde_json::from_value(v).ok());
                 let mut init = self.date_panel_init(time, None);
-                init.only_date = true;
+                init.only_date = field.kind == FieldKind::Date;
                 let this = cx.entity().downgrade();
                 self.open_date_panel(title, init, window, cx, move |time, _, cx| {
                     this.update(cx, |this, cx| {

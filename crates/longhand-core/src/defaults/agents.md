@@ -87,9 +87,8 @@ in findings. Never propose fixes during a review.
 | `annotations/<scene>.jsonl` | Comments, suggestions and link overrides, per scene |
 | `proposals/<id>.toml` | Agents' proposed changes to the writer's records |
 | `codex/calendars/<id>.toml` | Calendars (the writer's; the default is in `longhand.toml`) |
-| `codex/events/<id>.toml` | Events: what happens when, on the page or off it |
-| `codex/facts/<id>.toml` | Facts: who knows what, and from when |
-| `codex/facts/groups/<id>.toml` | Fact groups: named collections of atomic facts |
+| `codex/events/<id>.md` | Events (first-class Codex sheets): what happens when, on the page or off it |
+| `codex/facts/<id>.toml` | Tracked facts (including lazily promoted Codex field facts): who knows what, and from when |
 | `codex/units.toml` | Custom measurement units, currencies and dimensions |
 | `codex/travel/frames.toml` | Optional 2D, globe or 3D coordinate frames |
 | `codex/travel/modes.toml` | Custom travel modes (and overrides of built-in modes) |
@@ -114,12 +113,15 @@ in findings. Never propose fixes during a review.
 - **Entity types**: TOML with `name`, `plural` (the sheets' folder),
   optional `icon`, optional `parent` (for a subtype that inherits its
   parent's fields, such as `character-main` under `character`), optional
-  `disabled_fields` (inherited field keys turned off on a subtype), and
-  `[[field]]` entries: `key`, `kind` (`text`, `longtext`, `number`, `quantity`, `enum`,
-  `list`, `ref`, `date`, `bool`, `scene`, `section`, `facts`, `knowledge`), `options` and optional
-  `allow_custom` (enum), `dimension` (quantity), `to`
-  (ref: the type it points to — subtypes match too), `multiple` (ref: a list
-  of ids), `help`.
+  `disabled_fields` (inherited field keys turned off on a subtype), optional
+  `no_auto_link` (skip auto-linking primary names while still linking aliases;
+  true by default on `event`), and `[[field]]` entries: `key`, `kind` (`text`,
+  `longtext`, `number`, `quantity`, `enum`, `list`, `ref`, `date`, `time`,
+  `bool`, `scene`, `section`, `thread`, `facts`, `knowledge`), optional
+  `metadata` (authorial metadata excluded from canonical fact promotion),
+  `options` and optional `allow_custom` (enum), `dimension` (quantity), `to`
+  (ref: the type it points to — subtypes match too), `multiple` (ref/thread: a
+  list of ids), `help`.
 - Entity **names and `aliases` are linked automatically** wherever they
   appear in the manuscript, so list every name the text uses for an entity
   in `aliases`; `list_mentions` relies on them.

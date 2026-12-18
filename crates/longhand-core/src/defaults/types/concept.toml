@@ -16,6 +16,7 @@ options = ["theme", "motif", "magic", "technology", "custom", "other"]
 [[field]]
 key = "summary"
 kind = "longtext"
+metadata = true
 
 [[field]]
 key = "facts"

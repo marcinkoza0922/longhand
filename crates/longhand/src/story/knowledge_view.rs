@@ -16,7 +16,6 @@
 
 mod actions;
 mod grid;
-mod group_rows;
 mod history;
 mod menu;
 mod model;
@@ -25,8 +24,6 @@ mod scrubber;
 #[cfg(test)]
 mod tests;
 mod view_state;
-
-use std::collections::HashSet;
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
@@ -82,15 +79,7 @@ const FACT_MIN_W: f32 = 220.;
 const FACT_MAX_W: f32 = 420.;
 const HISTORY_H: f32 = 176.;
 
-/// A visible row in the matrix: either a collapsible Fact Group header or an
-/// individual atomic fact.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum DisplayRow {
-    Group(usize),
-    Fact(usize),
-}
-
-/// The selected cell: a display row, and a character's column or the row's
+/// The selected cell: a fact row, and a character's column or the row's
 /// own header (`None`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Selection {
@@ -101,9 +90,6 @@ struct Selection {
 pub struct KnowledgeView {
     focus: FocusHandle,
     matrix: Matrix,
-    /// Visible rows: groups (with their expanded facts) followed by ungrouped facts.
-    rows: Vec<DisplayRow>,
-    collapsed_groups: HashSet<Slug>,
     order: Order,
     /// The scrubber's position in `order`'s steps.
     step: usize,
@@ -128,13 +114,9 @@ impl KnowledgeView {
         // The end of the story: everything anyone ever learns.
         let step = matrix.order(order).steps.len().saturating_sub(1);
         let selection = Selection { row: 0, col: (!matrix.characters.is_empty()).then_some(0) };
-        let collapsed_groups = HashSet::new();
-        let rows = build_display_rows(&matrix, &collapsed_groups);
         Self {
             focus: cx.focus_handle(),
             matrix,
-            rows,
-            collapsed_groups,
             order,
             step,
             selection,
@@ -154,11 +136,10 @@ impl KnowledgeView {
         let who = self.selected_character().map(|c| c.who.clone());
         let before = self.selection;
         self.matrix = Matrix::build(project);
-        self.rows = build_display_rows(&self.matrix, &self.collapsed_groups);
         let steps = self.matrix.order(self.order).knowledge.steps.len();
         self.step = step.and_then(|s| self.matrix.order(self.order).knowledge.step_of(&s)).unwrap_or(self.step);
         self.step = self.step.min(steps.saturating_sub(1));
-        let row = fact.and_then(|id| self.display_row_for_fact(&id)).unwrap_or(before.row);
+        let row = fact.and_then(|id| self.matrix.fact_index(&id)).unwrap_or(before.row);
         let col = match (who, before.col) {
             (Some(who), _) => self.matrix.character_index(&who).or(before.col),
             (None, col) => col,
@@ -184,33 +165,11 @@ impl KnowledgeView {
         self.selected_fact().map(|f| BinderRef::Fact(f.id.clone()))
     }
 
-    /// Select a fact's row (expanding its group if collapsed).
+    /// Select a fact's row.
     pub fn reveal(&mut self, fact: &Slug, cx: &mut Context<Self>) {
-        if let Some(fi) = self.matrix.fact_index(fact)
-            && let Some(gid) = self.matrix.facts.get(fi).and_then(|f| f.group.clone())
-            && self.collapsed_groups.remove(&gid)
-        {
-            self.rows = build_display_rows(&self.matrix, &self.collapsed_groups);
-        }
-        if let Some(row) = self.display_row_for_fact(fact) {
+        if let Some(row) = self.matrix.fact_index(fact) {
             self.select(Selection { row, col: self.selection.col }, cx);
         }
-    }
-
-    pub(super) fn toggle_group(&mut self, group_ix: usize, cx: &mut Context<Self>) {
-        let Some(gid) = self.matrix.groups.get(group_ix).map(|g| g.id.clone()) else { return };
-        if !self.collapsed_groups.remove(&gid) {
-            self.collapsed_groups.insert(gid);
-        }
-        self.rows = build_display_rows(&self.matrix, &self.collapsed_groups);
-        self.selection = self.clamped(self.selection);
-        self.menu = None;
-        cx.notify();
-    }
-
-    fn display_row_for_fact(&self, fact: &Slug) -> Option<usize> {
-        let fi = self.matrix.fact_index(fact)?;
-        self.rows.iter().position(|r| *r == DisplayRow::Fact(fi))
     }
 
     // ---- State ----------------------------------------------------------
@@ -224,17 +183,7 @@ impl KnowledgeView {
     }
 
     pub(super) fn selected_fact_index(&self) -> Option<usize> {
-        match self.rows.get(self.selection.row) {
-            Some(DisplayRow::Fact(fi)) => Some(*fi),
-            Some(DisplayRow::Group(_)) | None => None,
-        }
-    }
-
-    pub(super) fn selected_group_index(&self) -> Option<usize> {
-        match self.rows.get(self.selection.row) {
-            Some(DisplayRow::Group(gi)) => Some(*gi),
-            Some(DisplayRow::Fact(_)) | None => None,
-        }
+        (self.selection.row < self.matrix.facts.len()).then_some(self.selection.row)
     }
 
     fn selected_fact(&self) -> Option<&longhand_core::story::Fact> {
@@ -248,7 +197,7 @@ impl KnowledgeView {
     fn clamped(&self, selection: Selection) -> Selection {
         let cols = self.matrix.characters.len();
         Selection {
-            row: selection.row.min(self.rows.len().saturating_sub(1)),
+            row: selection.row.min(self.matrix.facts.len().saturating_sub(1)),
             col: selection.col.filter(|_| cols > 0).map(|c| c.min(cols - 1)),
         }
     }
@@ -326,29 +275,6 @@ impl Focusable for KnowledgeView {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus.clone()
     }
-}
-
-fn build_display_rows(matrix: &Matrix, collapsed: &HashSet<Slug>) -> Vec<DisplayRow> {
-    let mut rows = Vec::with_capacity(matrix.facts.len() + matrix.groups.len());
-    let mut grouped = vec![false; matrix.facts.len()];
-    for (gix, group) in matrix.groups.iter().enumerate() {
-        rows.push(DisplayRow::Group(gix));
-        let open = !collapsed.contains(&group.id);
-        for &fi in &group.fact_indices {
-            if let Some(slot) = grouped.get_mut(fi) {
-                *slot = true;
-            }
-            if open {
-                rows.push(DisplayRow::Fact(fi));
-            }
-        }
-    }
-    for (fi, &in_group) in grouped.iter().enumerate() {
-        if !in_group {
-            rows.push(DisplayRow::Fact(fi));
-        }
-    }
-    rows
 }
 
 /// Theme colors used while rendering, copied out so `cx` stays free.

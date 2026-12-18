@@ -53,6 +53,7 @@ impl EntitySheet {
             FieldKind::Number => fields::number(&field.def, &text),
             FieldKind::Quantity => fields::parse_quantity(&text),
             FieldKind::Date => Ok(self.read_date(ix, &text, window, cx)),
+            FieldKind::Time => self.read_time(ix, &text),
             FieldKind::Text | FieldKind::Longtext => Ok(fields::text_value(&text)),
             FieldKind::Enum if field.def.allow_custom => Ok(fields::text_value(&text)),
             FieldKind::List
@@ -61,6 +62,7 @@ impl EntitySheet {
             | FieldKind::Bool
             | FieldKind::Scene
             | FieldKind::Section
+            | FieldKind::Thread
             | FieldKind::Facts
             | FieldKind::Knowledge => {
                 return;
@@ -205,17 +207,49 @@ impl EntitySheet {
             }
             let (ids, items): (Vec<_>, Vec<_>) = choices.into_iter().unzip();
             let sheet = cx.entity().downgrade();
-            Picker::open(
-                def.label(),
-                items,
-                move |index, _, cx| {
-                    if let Some(id) = ids.get(index) {
-                        sheet.update(cx, |s, cx| s.put_ref(ix, id.clone(), multiple, cx)).ok(); // sheet closed
-                    }
-                },
-                window,
-                cx,
-            );
+            if def.kind == FieldKind::Thread {
+                Picker::open_or_create(
+                    format!("{}: choose a thread…", def.label()),
+                    items,
+                    "New thread",
+                    move |picked, _, cx| {
+                        sheet
+                            .update(cx, |s, cx| match picked {
+                                Picked::Item(index) => {
+                                    if let Some(id) = ids.get(index) {
+                                        s.put_ref(ix, id.clone(), multiple, cx);
+                                    }
+                                }
+                                Picked::New(name) => {
+                                    let this = cx.entity().downgrade();
+                                    cx.emit(EntitySheetEvent::Create(Create::new(
+                                        crate::create::What::Thread,
+                                        name,
+                                        move |id, _, cx| {
+                                            this.update(cx, |s, cx| s.put_ref(ix, Some(id.to_string()), multiple, cx))
+                                                .ok();
+                                        },
+                                    )));
+                                }
+                            })
+                            .ok(); // sheet closed
+                    },
+                    window,
+                    cx,
+                );
+            } else {
+                Picker::open(
+                    def.label(),
+                    items,
+                    move |index, _, cx| {
+                        if let Some(id) = ids.get(index) {
+                            sheet.update(cx, |s, cx| s.put_ref(ix, id.clone(), multiple, cx)).ok(); // sheet closed
+                        }
+                    },
+                    window,
+                    cx,
+                );
+            }
             return;
         }
         let mut cards: Vec<_> = self
@@ -277,6 +311,13 @@ impl EntitySheet {
         self.set_refs(ix, ids, cx);
     }
 
+    #[cfg(test)]
+    pub(crate) fn pick_field_by_key(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(ix) = self.fields.iter().position(|f| f.def.key == key) {
+            self.pick_ref(ix, window, cx);
+        }
+    }
+
     /// The display name of a type, from any card of that type.
     pub(super) fn type_name(&self, ty: &Slug) -> Option<String> {
         self.cards.values().find(|c| &c.type_id == ty).map(|c| c.type_name.clone())
@@ -291,6 +332,7 @@ impl EntitySheet {
         match field.def.kind {
             FieldKind::Scene => cx.emit(EntitySheetEvent::OpenManuscript(BinderRef::Scene(target))),
             FieldKind::Section => cx.emit(EntitySheetEvent::OpenManuscript(BinderRef::Section(target))),
+            FieldKind::Thread => cx.emit(EntitySheetEvent::OpenManuscript(BinderRef::Thread(target))),
             FieldKind::Ref => self.open_entity(id, cx),
             FieldKind::Enum
             | FieldKind::List
@@ -299,6 +341,7 @@ impl EntitySheet {
             | FieldKind::Number
             | FieldKind::Quantity
             | FieldKind::Date
+            | FieldKind::Time
             | FieldKind::Bool
             | FieldKind::Facts
             | FieldKind::Knowledge => {}
@@ -314,12 +357,17 @@ impl EntitySheet {
     pub(super) fn on_focus_fields(&mut self, _: &FocusFields, window: &mut Window, cx: &mut Context<Self>) {
         self.form_open = true;
         self.fields_collapsed = false;
+        self.body.update(cx, |body, _| body.set_inline_document(true));
+        self.scroll.set_offset(point(px(0.), px(0.)));
         self.focus_fields(window, cx);
         cx.notify();
     }
 
     pub(super) fn on_focus_prose(&mut self, _: &FocusProse, window: &mut Window, cx: &mut Context<Self>) {
         self.form_open = false;
+        let focus_mode = self.body.read(cx).focus_mode();
+        self.body.update(cx, |body, _| body.set_inline_document(!focus_mode));
+        self.scroll_to_caret = !focus_mode;
         self.focus(window, cx);
         cx.notify();
     }

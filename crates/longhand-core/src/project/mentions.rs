@@ -21,7 +21,14 @@ impl Project {
         let names: Vec<(&Slug, &str, Vec<String>)> = self
             .entities
             .iter()
-            .map(|(id, e)| (id, e.meta().name.as_str(), crate::entity::link_names(e.meta())))
+            .map(|(id, e)| {
+                let no_auto = self.resolved_entity_type(&e.meta().kind).is_some_and(|ty| ty.no_auto_link);
+                if no_auto {
+                    (id, "", e.meta().aliases.clone())
+                } else {
+                    (id, e.meta().name.as_str(), crate::entity::link_names(e.meta()))
+                }
+            })
             .collect();
         self.linker = Linker::new(names.iter().map(|(id, name, aliases)| (*id, *name, aliases.as_slice())));
         self.mentions = MentionIndex::default();

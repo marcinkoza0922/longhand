@@ -11,7 +11,7 @@ use longhand_core::num::{LossyFrom as _, LossyInto as _};
 use longhand_core::story::records::KnowledgeState;
 
 use super::view_state::order_key;
-use super::{COL_W, Colors, DisplayRow, FACT_MAX_W, FACT_MIN_W, HEAD_H, KnowledgeView, ROW_H, Selection, model};
+use super::{COL_W, Colors, FACT_MAX_W, FACT_MIN_W, HEAD_H, KnowledgeView, ROW_H, Selection, model};
 use crate::story::colors::{state_color, state_icon};
 
 impl KnowledgeView {
@@ -32,8 +32,8 @@ impl KnowledgeView {
         c: Colors,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let rows = self.rows.len();
-        let fact_count = self.matrix.facts.len();
+        let rows = self.matrix.facts.len();
+        let fact_count = rows;
         let cols = self.scrolling_columns();
         let reader = self.has_reader().then_some(cols);
         let mut viewport = self.grid_scroll.bounds().size;
@@ -195,10 +195,7 @@ impl KnowledgeView {
         c: Colors,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let fact_ix = match self.rows.get(row)? {
-            DisplayRow::Group(gix) => return self.render_group_cell(row, *gix, col, x, y, focused, c, cx),
-            DisplayRow::Fact(fi) => *fi,
-        };
+        let fact_ix = row;
         let (order, step) = (self.order, self.step);
         let knowledge = &self.matrix.order(order).knowledge;
         let fact = self.matrix.facts.get(fact_ix)?;
@@ -350,16 +347,20 @@ impl KnowledgeView {
         c: Colors,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let fact_ix = match self.rows.get(row)? {
-            DisplayRow::Group(gix) => return self.render_group_header(row, *gix, oy, focused, c, cx),
-            DisplayRow::Fact(fi) => *fi,
-        };
-        let fact = self.matrix.facts.get(fact_ix)?;
-        let indented = fact.group.is_some();
+        let fact = self.matrix.facts.get(row)?;
+        let subject = self.matrix.subjects.get(row).and_then(Option::as_deref);
         let selected = self.selection.row == row && self.selection.col.is_none();
         let crossed = self.selection.row == row;
         let statement = fact.statement.clone();
-        let tip = if fact.truth { statement.clone() } else { format!("{statement}\nNot true in the story.") };
+        let mut tip = statement.clone();
+        if let Some(sub) = subject {
+            tip.push_str(&format!("\nAbout: {sub}"));
+        } else {
+            tip.push_str("\nUnlinked — not attached to any Codex entry.");
+        }
+        if !fact.truth {
+            tip.push_str("\nNot true in the story.");
+        }
         let header = h_flex()
             .id(("knowledge-fact", row))
             .debug_selector(move || format!("knowledge-fact-{row}"))
@@ -368,7 +369,7 @@ impl KnowledgeView {
             .right_0()
             .top(px(f32::lossy_from(row) * ROW_H - oy))
             .h(px(ROW_H))
-            .pl(if indented { px(24.) } else { px(12.) })
+            .pl(px(12.))
             .pr_2()
             .gap_2()
             .border_b_1()
@@ -380,6 +381,19 @@ impl KnowledgeView {
             .when(!selected, |this| this.hover(|s| s.bg(c.hover)))
             .cursor_pointer()
             .child(div().flex_1().min_w_0().truncate().text_sm().child(statement))
+            .when(subject.is_none(), |this| {
+                this.child(
+                    div()
+                        .flex_none()
+                        .px_1()
+                        .rounded_sm()
+                        .border_1()
+                        .border_color(c.warning.opacity(0.6))
+                        .text_size(px(10.))
+                        .text_color(c.warning)
+                        .child("Unlinked"),
+                )
+            })
             .when(!fact.truth, |this| {
                 this.child(
                     div()

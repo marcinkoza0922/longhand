@@ -94,7 +94,6 @@ impl Project {
         custom_statement: Option<String>,
         valid: Option<FactSpan>,
         truth: bool,
-        group: Option<Slug>,
         unaware_participants: &[Slug],
     ) -> Result<Slug> {
         if let FactObject::Text(ref mut text) = structure.object {
@@ -127,7 +126,6 @@ impl Project {
             return Err(Error::Invalid(format!("created fact {id} disappeared")));
         };
         fact.truth = truth;
-        fact.group = group;
         fact.structure = Some(structure);
         fact.valid = valid.filter(|s| !s.is_empty());
         self.sync_structured_fact(&mut fact);

@@ -250,6 +250,8 @@ pub fn codex_preset_types(genre: GenrePreset, world: WorldSetting) -> Vec<(Slug,
 
 /// Build a blank custom Codex entity type for quick addition during project setup.
 pub fn custom_entity_type(id: Slug, name: &str, plural: Slug) -> (Slug, EntityType) {
+    let mut summary = longtext_field("summary", "Summary");
+    summary.metadata = true;
     let ty = EntityType {
         id: Some(id.clone()),
         name: name.to_owned(),
@@ -257,7 +259,8 @@ pub fn custom_entity_type(id: Slug, name: &str, plural: Slug) -> (Slug, EntityTy
         icon: Some("file-text".to_owned()),
         parent: None,
         disabled_fields: Vec::new(),
-        fields: vec![longtext_field("summary", "Summary"), facts_field()],
+        no_auto_link: false,
+        fields: vec![summary, facts_field()],
         extra: toml::Table::new(),
     };
     (id, ty)
@@ -285,6 +288,7 @@ fn make_type(id: &str, name: &str, plural: &str, icon: &str, fields: Vec<FieldDe
         icon: Some(icon.to_owned()),
         parent: None,
         disabled_fields: Vec::new(),
+        no_auto_link: false,
         fields,
         extra: toml::Table::new(),
     };

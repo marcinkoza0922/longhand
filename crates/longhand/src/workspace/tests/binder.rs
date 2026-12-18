@@ -145,7 +145,7 @@ fn vim_keys_move_in_the_binder(cx: &mut TestAppContext) {
     assert_eq!(selected(&workspace, cx).as_deref(), Some("group:editorial"));
     cx.simulate_keystrokes("k");
     cx.run_until_parked();
-    assert_eq!(selected(&workspace, cx).as_deref(), Some("group:facts"));
+    assert_eq!(selected(&workspace, cx).as_deref(), Some("view:knowledge"));
     cx.simulate_keystrokes("j");
     cx.simulate_keystrokes("j");
     cx.run_until_parked();

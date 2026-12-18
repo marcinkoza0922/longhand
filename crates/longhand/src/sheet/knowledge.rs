@@ -1,17 +1,16 @@
 //! Bidirectional `Facts` and `Knowledge` field controls on Codex entity sheets.
 //!
 //! Neither field duplicates data into the entity's Markdown frontmatter: both
-//! project directly from `codex/facts/*.toml` (and `codex/facts/groups/*.toml`),
-//! resolving against the sheet's active **View as of…** story point.
+//! project directly from `codex/facts/*.toml`, resolving against the sheet's
+//! active **View as of…** story point.
 
 use std::collections::{BTreeMap, HashSet};
 
 use gpui_kit::*;
 use longhand_core::entity::{FieldKind, StoryPoint};
-use longhand_core::story::fact_groups::GroupKnowledgeSummary;
 use longhand_core::story::knowledge::state_at_point;
 use longhand_core::story::records::{Anchor, Fact, KnowledgeState};
-use longhand_core::story::{EntityFactView, TargetMode, ValidityStatus, view_for_entity};
+use longhand_core::story::{EntityFactView, SpanAnchor, TargetMode, ValidityStatus, view_for_entity};
 use longhand_core::{Project, Slug};
 
 use super::EntitySheet;
@@ -23,7 +22,6 @@ mod render;
 pub struct SubjectFact {
     pub id: Slug,
     pub statement: String,
-    pub group_name: Option<String>,
     pub truth: bool,
 }
 
@@ -39,15 +37,6 @@ pub struct KnowledgeEntry {
     pub belief: Option<String>,
     pub source: Option<String>,
     pub note: Option<String>,
-}
-
-/// A Fact Group with its rolled-up completeness status for this entry.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct KnowledgeGroup {
-    pub group_id: Slug,
-    pub name: String,
-    pub summary: GroupKnowledgeSummary,
-    pub entries: Vec<KnowledgeEntry>,
 }
 
 /// Compact predicate metadata for inline quick-add controls on Codex sheets.
@@ -76,8 +65,10 @@ pub struct SheetKnowledge {
     pub predicates_by_category: BTreeMap<String, Vec<QuickPredicate>>,
     pub target_entities: Vec<TargetEntityChoice>,
     pub subject_facts: Vec<SubjectFact>,
-    pub knowledge_groups: Vec<KnowledgeGroup>,
-    pub ungrouped_knowledge: Vec<KnowledgeEntry>,
+    pub knowledge: Vec<KnowledgeEntry>,
+    /// Canonical fields/changes on this entry that are already promoted into
+    /// tracked facts: `(field_key, change_from)` → `(fact_id, tracked_count)`.
+    pub tracked_fields: BTreeMap<(String, Option<SpanAnchor>), (Slug, usize)>,
 }
 
 impl SheetKnowledge {
@@ -101,7 +92,15 @@ impl SheetKnowledge {
 
         let mut structured_sections: BTreeMap<String, Vec<EntityFactView>> = BTreeMap::new();
         let mut subject_facts = Vec::new();
+        let mut tracked_fields: BTreeMap<(String, Option<SpanAnchor>), (Slug, usize)> = BTreeMap::new();
         for f in project.facts_about_entity(entity) {
+            if let Some(src) = &f.field
+                && &src.entity == entity
+            {
+                tracked_fields.insert((src.key.clone(), src.change_from.clone()), (f.id.clone(), f.states.len()));
+                // Field-backed facts already show inline on their field control; omit from Other facts.
+                continue;
+            }
             if let Some(view) = view_for_entity(project, &timeline, &reading, f, entity, point) {
                 let claimed = claimed_categories.contains(&view.category);
                 let visible_at_point = point.is_none() || view.validity == ValidityStatus::Active;
@@ -112,7 +111,6 @@ impl SheetKnowledge {
                     subject_facts.push(SubjectFact {
                         id: f.id.clone(),
                         statement: f.statement.clone(),
-                        group_name: f.group.as_ref().and_then(|g| project.fact_group(g)).map(|g| g.name.clone()),
                         truth: f.truth,
                     });
                 }
@@ -128,7 +126,6 @@ impl SheetKnowledge {
                     subject_facts.push(SubjectFact {
                         id: f.id.clone(),
                         statement: f.statement.clone(),
-                        group_name: f.group.as_ref().and_then(|g| project.fact_group(g)).map(|g| g.name.clone()),
                         truth: f.truth,
                     });
                 }
@@ -210,30 +207,9 @@ impl SheetKnowledge {
             }
         };
 
-        let mut knowledge_groups = Vec::new();
-        for group in project.fact_groups().values() {
-            let members = project.facts_in_group(Some(&group.id));
-            if members.is_empty() {
-                continue;
-            }
-            let involves_who = members.iter().any(|f| f.states.iter().any(|s| s.who == who));
-            if !involves_who {
-                continue;
-            }
-            let entries: Vec<KnowledgeEntry> = members.iter().map(|f| make_entry(f)).collect();
-            let summary = GroupKnowledgeSummary::from_states(entries.iter().map(|e| e.state));
-            knowledge_groups.push(KnowledgeGroup {
-                group_id: group.id.clone(),
-                name: group.name.clone(),
-                summary,
-                entries,
-            });
-        }
-
-        let ungrouped_knowledge: Vec<KnowledgeEntry> = project
-            .facts_in_group(None)
+        let knowledge: Vec<KnowledgeEntry> = project
+            .facts_known_by(who)
             .into_iter()
-            .filter(|f| f.states.iter().any(|s| s.who == who))
             .map(make_entry)
             .collect();
 
@@ -242,8 +218,8 @@ impl SheetKnowledge {
             predicates_by_category,
             target_entities,
             subject_facts,
-            knowledge_groups,
-            ungrouped_knowledge,
+            knowledge,
+            tracked_fields,
         }
     }
 }

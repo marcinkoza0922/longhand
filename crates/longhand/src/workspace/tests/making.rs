@@ -12,7 +12,6 @@ use longhand_core::story::{Event, RecordKind, Thread};
 use super::{select, setup_with_root};
 use crate::binder::BinderRef;
 use crate::picker::testing;
-use crate::story::record_sheet::ListField;
 use crate::workspace::{Doc, MoveNote, MoveToGroup, NewEntity, Workspace};
 
 fn slug(s: &str) -> Slug {
@@ -85,22 +84,28 @@ fn a_record_form_makes_what_it_refers_to(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup_with_root(cx);
     let id = workspace.update(cx, |ws, cx| {
         let id = ws.project.create_record::<Event>("Arrival").unwrap();
+        ws.codex_changed(cx);
         ws.story_changed(cx);
         id
     });
     open_item(&workspace, BinderRef::story(RecordKind::Event, id.clone()), cx);
-    for (field, name) in [
-        (ListField::Participants, "Mara"),
-        (ListField::Location, "Dockside"),
-        (ListField::Threads, "Smugglers"),
-        (ListField::LeadsTo, "Departure"),
+    for (field, name, kind_choice) in [
+        ("participants", "Mara", Some("character")),
+        ("location", "Dockside", None),
+        ("threads", "Smugglers", None),
+        ("leads_to", "Departure", None),
     ] {
         workspace.update_in(cx, |ws, window, cx| {
-            let Some(Doc::Record(sheet)) = ws.pane.open.as_ref().map(|open| &open.doc) else { panic!("no event open") };
-            sheet.update(cx, |sheet, cx| sheet.pick(field, window, cx));
+            let Some(Doc::Entity(sheet)) = ws.pane.open.as_ref().map(|open| &open.doc) else {
+                panic!("no event sheet open");
+            };
+            sheet.update(cx, |sheet, cx| sheet.pick_field_by_key(field, window, cx));
         });
         cx.run_until_parked();
         answer(name, cx);
+        if let Some(choice) = kind_choice {
+            answer(choice, cx);
+        }
     }
     workspace.update(cx, |ws, cx| ws.save_now(cx));
     let event = workspace.read_with(cx, |ws, _| ws.project.record::<Event>(&id).unwrap().clone());

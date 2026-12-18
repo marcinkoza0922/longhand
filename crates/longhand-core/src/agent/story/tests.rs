@@ -84,7 +84,7 @@ fn creates_an_event_as_agent() {
     new.sources = vec![slug("dockside"), slug("nowhere")];
     let outcome = project.agent_upsert_record(&claude(), new).unwrap();
     let id = slug("mara-arrives");
-    let path = PathBuf::from("codex/events/mara-arrives.toml");
+    let path = PathBuf::from("codex/events/mara-arrives.md");
     assert_eq!(outcome, WriteOutcome::Created { id: id.clone(), path: path.clone() });
 
     let event = project.record::<Event>(&id).unwrap();
@@ -161,7 +161,7 @@ fn ids_come_from_titles_and_duplicates_are_refused() {
     let error = message(project.agent_upsert_record(&claude(), input(RecordKind::Fact, None, json!({ "title": "x" }))));
     assert!(error.contains("needs a statement"), "{error}");
 
-    fs::write(project.root().join("codex/events/broken.toml"), "nope = [").unwrap();
+    fs::write(project.root().join("codex/events/broken.md"), "---\nnope: [\n---\n").unwrap();
     let error = message(project.agent_upsert_record(&claude(), event(Some("broken"), json!({ "title": "B" }))));
     assert!(error.contains("didn't load"), "{error}");
 }
@@ -302,7 +302,7 @@ fn merges_into_the_agents_own_record() {
     project.agent_upsert_record(&claude(), new).unwrap();
     let change = event(Some("arrival"), json!({ "participants": ["tobin"], "location": null, "summary": "" }));
     let outcome = project.agent_upsert_record(&claude(), change).unwrap();
-    let path = PathBuf::from("codex/events/arrival.toml");
+    let path = PathBuf::from("codex/events/arrival.md");
     assert_eq!(outcome, WriteOutcome::Updated { id: slug("arrival"), path });
     let event_now = project.record::<Event>(&slug("arrival")).unwrap();
     assert_eq!(event_now.participants, [slug("tobin")]);
@@ -341,25 +341,28 @@ fn merges_into_the_agents_own_record() {
 fn the_writers_records_get_proposals_that_add_up() {
     let (_dir, mut project) = project();
     let id = project.create_record::<Event>("Arrival").unwrap();
-    let before = file(&project, "codex/events/arrival.toml");
+    let before = file(&project, "codex/events/arrival.md");
     let mut change = event(Some("arrival"), json!({ "summary": "At dusk." }));
     change.note = "Scene 1 says dusk.".into();
     let outcome = project.agent_upsert_record(&claude(), change).unwrap();
     let WriteOutcome::Proposed { proposal, path, .. } = outcome else { panic!("{outcome:?}") };
     assert_eq!(path, PathBuf::from(format!("proposals/{proposal}.toml")));
-    assert_eq!(file(&project, "codex/events/arrival.toml"), before, "the record is untouched");
+    assert_eq!(file(&project, "codex/events/arrival.md"), before, "the record is untouched");
     let p = project.proposal(&proposal).unwrap();
-    assert_eq!((p.target.clone(), p.path.as_str(), p.note.as_str()), (Target::Event(id.clone()), "codex/events/arrival.toml", "Scene 1 says dusk."));
+    assert_eq!((p.target.clone(), p.path.as_str(), p.note.as_str()), (Target::Event(id.clone()), "codex/events/arrival.md", "Scene 1 says dusk."));
     assert_eq!(p.author, "agent:claude");
     assert_eq!(p.task.as_deref(), Some("Timeline pass"));
     assert_eq!(project.proposal_state(&p), ProposalState::Current);
-    assert!(p.proposed.contains("provenance = \"human\""), "the proposal keeps provenance");
+    assert!(p.proposed.contains("provenance: human"), "the proposal keeps provenance");
 
     // A second write builds on the first, in the same proposal.
     let outcome = project.agent_upsert_record(&claude(), event(Some("arrival"), json!({ "participants": ["mara-voss"] })));
     assert!(matches!(&outcome, Ok(WriteOutcome::Proposed { proposal: p2, .. }) if p2 == &proposal), "{outcome:?}");
     assert_eq!(project.proposals().0.len(), 1);
-    let proposed: Event = records::from_toml(&project.proposal(&proposal).unwrap().proposed).unwrap();
+    let proposed = crate::project::story::events::event_from_entity(&crate::entity::EntityFile::parse(
+        std::path::Path::new("codex/events/arrival.md"), &project.proposal(&proposal).unwrap().proposed,
+        || crate::entity::EntityMeta::new(slug("arrival"), slug("event"), "Arrival"),
+    ).unwrap());
     assert_eq!((proposed.summary.as_str(), proposed.participants.as_slice()), ("At dusk.", &[slug("mara-voss")][..]));
     // The same again: nothing new.
     let again = event(Some("arrival"), json!({ "participants": ["mara-voss"] }));
@@ -423,7 +426,7 @@ fn sources_alone_are_written_in_place_on_the_writers_records() {
     let mut sourced = event(Some("arrival"), json!({ "title": "Arrival" }));
     sourced.sources = vec![dockside.clone(), letter.clone()];
     let outcome = project.agent_upsert_record(&claude(), sourced.clone()).unwrap();
-    assert_eq!(outcome, WriteOutcome::Updated { id: id.clone(), path: PathBuf::from("codex/events/arrival.toml") });
+    assert_eq!(outcome, WriteOutcome::Updated { id: id.clone(), path: PathBuf::from("codex/events/arrival.md") });
     let record = project.record::<Event>(&id).unwrap();
     assert_eq!(record.provenance, Provenance::Confirmed, "provenance stays");
     assert_eq!(record.source_hashes.len(), 2);
@@ -445,7 +448,10 @@ fn sources_alone_are_written_in_place_on_the_writers_records() {
     let mut change = event(Some("arrival"), json!({ "summary": "Late." }));
     change.sources = vec![dockside.clone()];
     let WriteOutcome::Proposed { proposal, .. } = project.agent_upsert_record(&claude(), change).unwrap() else { panic!() };
-    let proposed: Event = records::from_toml(&project.proposal(&proposal).unwrap().proposed).unwrap();
+    let proposed = crate::project::story::events::event_from_entity(&crate::entity::EntityFile::parse(
+        std::path::Path::new("codex/events/arrival.md"), &project.proposal(&proposal).unwrap().proposed,
+        || crate::entity::EntityMeta::new(slug("arrival"), slug("event"), "Arrival"),
+    ).unwrap());
     assert_eq!(proposed.source_hashes[&dockside], project.scene_hash(&dockside).unwrap());
     assert_ne!(project.record::<Event>(&id).unwrap().source_hashes[&dockside], proposed.source_hashes[&dockside]);
     // Taking the change back, with sources: the proposal goes, the hashes are written.
@@ -462,14 +468,9 @@ fn entities_take_sources_too() {
     let (_dir, mut project) = project();
     let dockside = slug("dockside");
     let entity = |id: Option<&str>, name: Option<&str>, fields: Value| EntityInput {
-        kind: slug("character"),
-        id: id.map(slug),
-        name: name.map(str::to_owned),
+        kind: slug("character"), id: id.map(slug), name: name.map(str::to_owned),
         fields: fields.as_object().unwrap().clone().into_iter().collect(),
-        changes: None,
-        prose: None,
-        sources: vec![dockside.clone()],
-        note: String::new(),
+        changes: None, prose: None, sources: vec![dockside.clone()], note: String::new(),
     };
     // A new entity is stamped.
     project.agent_upsert_entity(&claude(), entity(None, Some("Reyes"), json!({}))).unwrap();

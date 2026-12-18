@@ -175,6 +175,13 @@ impl Workspace {
             .collect();
         let target = longhand_core::project::StoryTarget::Entity(id.clone());
         referenced_by.extend(self.story_references(&target));
+        if self.project.entity(id).is_some_and(|e| self.project.is_event_entity(e)) {
+            for r in self.story_references(&longhand_core::project::StoryTarget::Event(id.clone())) {
+                if !referenced_by.contains(&r) {
+                    referenced_by.push(r);
+                }
+            }
+        }
         let stale = self.stale_scenes(&longhand_core::story::RecordRef::Entity(id.clone()));
         let provenance = self
             .project

@@ -13,11 +13,15 @@ cell is outlined (dramatic irony).
 
 Settled while building it:
 
-- **Layout.** Facts in id order (as the binder lists them), characters
+- **Layout.** Purely a visualizer of tracked facts (opened from the single
+  **Knowledge Matrix** row under **Codex › World**), with a **Track field…**
+  button in the scrubber that lazily promotes any canonical Codex field value
+  into a tracked fact on demand. Facts in id order, characters
   by name; the fact column and the header row stay put while the grid
   scrolls both ways, and the reader's column is pinned at the right
   edge, so it is always beside the characters it is compared with. Only
-  the cells in sight are drawn. A false fact is marked `FALSE`. A
+  the cells in sight are drawn. A false fact is marked `FALSE`; an orphaned
+  fact whose subjects are all missing or empty is marked `Unlinked`. A
   column whose `who` names no entity shows the id with a warning. A
   legend under the grid explains the icons and marks.
 - **Cells.** Icon and a short word ("mistaken" for `believes_false`,

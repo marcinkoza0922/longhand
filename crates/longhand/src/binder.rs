@@ -7,10 +7,8 @@ use gpui_kit::component::tree::TreeItem;
 use longhand_core::entity::{DEFAULT_TYPES, EntityFile};
 use longhand_core::note::NotePath;
 use longhand_core::story::time::TimeRef;
-use longhand_core::story::Event;
 use longhand_core::{Project, Slug};
 
-mod facts;
 mod refs;
 
 pub use refs::{BinderRef, Editorial, ManuscriptView, StoryView};
@@ -18,9 +16,6 @@ pub use refs::{BinderRef, Editorial, ManuscriptView, StoryView};
 pub const MANUSCRIPT: BinderRef = BinderRef::Group("manuscript");
 pub const UNPLACED: BinderRef = BinderRef::Group("unplaced");
 pub const CODEX: BinderRef = BinderRef::Group("codex");
-/// Built-in world records under the Codex, visually separated from user-defined entity types.
-pub const EVENTS: BinderRef = BinderRef::Group("events");
-pub const FACTS: BinderRef = BinderRef::Group("facts");
 pub const CALENDARS: BinderRef = BinderRef::Group("calendars");
 /// Loose notes: what fits nowhere else, as the writer likes it.
 pub const RESEARCH: BinderRef = BinderRef::Group("research");
@@ -48,12 +43,15 @@ impl Section {
         if [MANUSCRIPT, UNPLACED].iter().any(|row| row.id() == *id) {
             return Some(Self::Manuscript);
         }
-        if [CODEX, EVENTS, FACTS, CALENDARS].iter().any(|row| row.id() == *id) {
+        if [CODEX, CALENDARS].iter().any(|row| row.id() == *id)
+            || *id == BinderRef::View(StoryView::Timeline).id()
+            || *id == BinderRef::View(StoryView::Knowledge).id()
+        {
             return Some(Self::Codex);
         }
         match id.split_once(':')?.0 {
             "section" => Some(Self::Manuscript),
-            "type" | "fact-group" | "fact-type" | "fact-entity" => Some(Self::Codex),
+            "type" => Some(Self::Codex),
             _ => None,
         }
     }
@@ -171,10 +169,11 @@ fn section_items(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool)
     made.remove(&None).unwrap_or_default().into_iter().rev().collect()
 }
 
-/// Whether a type is listed while it has no entries: Characters and
+/// Whether a type is listed while it has no entries: Characters, Events and
 /// Locations, which a novel starts with, and the types its writer made.
 fn listed_when_empty(kind: &Slug) -> bool {
-    matches!(kind.as_str(), "character" | "location") || DEFAULT_TYPES.iter().all(|(id, _)| *id != kind.as_str())
+    matches!(kind.as_str(), "character" | "location" | "event")
+        || DEFAULT_TYPES.iter().all(|(id, _)| *id != kind.as_str())
 }
 
 /// "Characters (3)", or "Characters" when there are none.
@@ -211,9 +210,29 @@ fn codex_type_item(
             children.push(item);
         }
     }
-    for entity in project.entities_of(kind) {
-        if all || shown(entity) {
-            children.push(entity_item(entity));
+    if project.is_event_type(kind) {
+        let mut placed = std::collections::HashSet::new();
+        for item in project.timeline().story {
+            if let TimeRef::Event(id) = item.item
+                && let Some(entity) = project.entity(&id)
+                && &entity.meta().kind == kind
+            {
+                placed.insert(id);
+                if all || shown(entity) {
+                    children.push(entity_item(entity));
+                }
+            }
+        }
+        for entity in project.entities_of(kind) {
+            if !placed.contains(&entity.meta().id) && (all || shown(entity)) {
+                children.push(entity_item(entity));
+            }
+        }
+    } else {
+        for entity in project.entities_of(kind) {
+            if all || shown(entity) {
+                children.push(entity_item(entity));
+            }
         }
     }
     let expanded = if is_subtype { true } else { filtering };
@@ -221,13 +240,13 @@ fn codex_type_item(
         .then(|| TreeItem::new(BinderRef::EntityType(kind.clone()).id(), label).expanded(expanded).children(children))
 }
 
-/// The Codex: user-defined entity types first, then a visual divider, then
-/// built-in world records (Events, Facts with Fact Groups, and Calendars).
+/// The Codex: entity types first (including Events), then a visual divider,
+/// then world visualizers (Timeline, Knowledge Matrix) and Calendars.
 fn codex_item(
     project: &Project,
     filtering: bool,
     hit: &dyn Fn(&str) -> bool,
-    expanded: &HashMap<SharedString, bool>,
+    _expanded: &HashMap<SharedString, bool>,
     empty_types: bool,
 ) -> Option<TreeItem> {
     let everything = filtering || empty_types;
@@ -240,31 +259,14 @@ fn codex_item(
 
     let mut world_rows = Vec::new();
 
-    // Events (always visible even when empty; dated by time, then undated).
-    let events_all = codex_hit || hit("Events") || hit("Timeline");
-    let all_events: Vec<&Event> = project
-        .timeline()
-        .story
-        .into_iter()
-        .filter_map(|item| match item.item {
-            TimeRef::Event(id) => project.record::<Event>(&id),
-            TimeRef::Scene(_) => None,
-        })
-        .collect();
-    let event_children: Vec<TreeItem> = all_events
-        .iter()
-        .filter(|e| events_all || hit(&e.title))
-        .map(|e| TreeItem::new(BinderRef::Event(e.id.clone()).id(), e.title.clone()))
-        .collect();
-    if !filtering || events_all || !event_children.is_empty() {
-        let label = counted("Events", all_events.len());
-        world_rows.push(TreeItem::new(EVENTS.id(), label).expanded(filtering).children(event_children));
+    if !filtering || codex_hit || hit("Timeline") {
+        world_rows.push(TreeItem::new(BinderRef::View(StoryView::Timeline).id(), "Timeline"));
     }
 
-    // Facts (always visible even when empty; mirrors Codex types/subtypes/entries,
-    // followed by world-level Fact Groups and ungrouped facts).
-    if let Some(facts) = facts::facts_item(project, codex_hit, filtering, hit, expanded) {
-        world_rows.push(facts);
+    if !filtering || codex_hit || hit("Knowledge Matrix") || hit("Knowledge") || hit("Facts") {
+        let total_facts = project.records::<longhand_core::story::Fact>().len();
+        let label = counted("Knowledge Matrix", total_facts);
+        world_rows.push(TreeItem::new(BinderRef::View(StoryView::Knowledge).id(), label));
     }
 
     // Calendars.
@@ -385,14 +387,12 @@ mod tests {
         }
         for row in [
             CODEX,
-            EVENTS,
-            FACTS,
             CALENDARS,
+            BinderRef::View(StoryView::Timeline),
+            BinderRef::View(StoryView::Knowledge),
             BinderRef::EntityType(slug("character")),
             BinderRef::EntityType(slug("character-main")),
-            BinderRef::FactGroup(slug("villain")),
-            BinderRef::FactType(slug("character")),
-            BinderRef::FactEntity(slug("mara")),
+            BinderRef::EntityType(slug("event")),
         ] {
             assert_eq!(section(row.clone()), Some(Section::Codex), "{row:?}");
         }

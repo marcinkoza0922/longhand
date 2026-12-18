@@ -28,7 +28,6 @@ mod render;
 pub(in crate::workspace) struct FactBuilderInit {
     pub subject: Option<Slug>,
     pub category: Option<String>,
-    pub group: Option<Slug>,
     pub initial_text: String,
     pub for_knowledge_of: Option<Slug>,
     pub open_after_create: bool,

@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
+use super::field_facts::FieldFactSource;
 use super::structured::{FactSpan, FactStructure};
 use super::time::TimeSpec;
 use crate::Slug;
@@ -150,15 +151,15 @@ pub struct Fact {
     pub statement: String,
     #[serde(default = "yes")]
     pub truth: bool,
-    /// Optional Fact Group id (`codex/facts/groups/<id>.toml`).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub group: Option<Slug>,
     /// Codex entry ids this fact is about (powers the Codex `Facts` field).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub subjects: Vec<Slug>,
     /// Optional Subject–Predicate–Object structure for viewpoint-projected facts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub structure: Option<FactStructure>,
+    /// Optional link to a canonical Codex field value (or timed change).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub field: Option<FieldFactSource>,
     /// Optional story-time validity span (`from` / `until`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub valid: Option<FactSpan>,
@@ -173,10 +174,14 @@ pub struct Fact {
 }
 
 impl Fact {
-    /// The primary Codex entry this fact belongs to: the structured subject
-    /// when structured, otherwise the first entry listed in `subjects`.
+    /// The primary Codex entry this fact belongs to: the structured subject or
+    /// field owner when present, otherwise the first entry listed in `subjects`.
     pub fn primary_subject(&self) -> Option<&Slug> {
-        self.structure.as_ref().map(|s| &s.subject).or_else(|| self.subjects.first())
+        self.structure
+            .as_ref()
+            .map(|s| &s.subject)
+            .or_else(|| self.field.as_ref().map(|f| &f.entity))
+            .or_else(|| self.subjects.first())
     }
 }
 
@@ -429,9 +434,9 @@ story_record!(Fact, RecordKind::Fact, statement, |id, statement| Fact {
     id,
     statement: statement.to_owned(),
     truth: true,
-    group: None,
     subjects: Vec::new(),
     structure: None,
+    field: None,
     valid: None,
     provenance: Provenance::Human,
     source_hashes: SourceHashes::new(),

@@ -211,7 +211,7 @@ fn following_a_project_change_keeps_the_selection(cx: &mut TestAppContext) {
     s.take_events();
 
     // A new event before everything: rows move, the selection stays.
-    write(&s.root, "codex/events/dawn.toml", "id = \"dawn\"\ntitle = \"Dawn\"\ntime = { at = \"1800\" }\n");
+    write(&s.root, "codex/events/dawn.md", "---\nid: dawn\ntype: event\nname: Dawn\ntime: { at: \"1800\" }\n---\n");
     let project = Project::open(&s.root).unwrap();
     s.view.update(s.cx, |view, cx| view.project_changed(&project, cx));
     assert_eq!(s.selected(), scene_ref("opening"));
@@ -229,7 +229,7 @@ fn following_a_project_change_keeps_the_selection(cx: &mut TestAppContext) {
     s.keys("end");
     assert_eq!(s.selected(), event_ref("lost"));
     s.take_events();
-    fs::remove_file(s.root.join("codex/events/lost.toml")).unwrap();
+    fs::remove_file(s.root.join("codex/events/lost.md")).unwrap();
     let project = Project::open(&s.root).unwrap();
     s.view.update(s.cx, |view, cx| view.project_changed(&project, cx));
     assert_eq!(s.selected(), event_ref("someday"));

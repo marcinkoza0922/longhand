@@ -13,12 +13,28 @@ use super::{
 
 impl SceneEditor {
     /// Auto-size vertically to full wrapped content inside a parent combined
-    /// view. Implies `embedded = true`.
+    /// view (with Up/Down boundary crossing for multi-scene reading views).
+    /// Implies `embedded = true`.
     pub fn set_inline(&mut self, inline: bool) {
         self.inline = inline;
+        self.inline_boundaries = inline;
         if inline {
             self.embedded = true;
         }
+    }
+
+    /// Auto-size vertically to full wrapped content inside a single-document
+    /// container such as an entity sheet (keeps normal Up/Down line movement).
+    /// Keeps `embedded = true`.
+    pub fn set_inline_document(&mut self, inline: bool) {
+        self.inline = inline;
+        self.inline_boundaries = false;
+        self.embedded = true;
+    }
+
+    /// The active caret bounds in window coordinates after layout, if available.
+    pub fn caret_bounds(&self, cx: &App) -> Option<Bounds<Pixels>> {
+        self.state.read(cx).prepaint_caret_geometry().map(|g| g.cursor_bounds())
     }
 
     /// Measured or estimated pixel height for inline stacking.
@@ -103,7 +119,9 @@ impl Render for SceneEditor {
             .size_full()
             .key_context(key_context)
             .capture_key_down(cx.listener(Self::on_modal_key_down))
-            .when(self.inline, |this| this.capture_key_down(cx.listener(Self::on_inline_key_down)));
+            .when(self.inline && self.inline_boundaries, |this| {
+                this.capture_key_down(cx.listener(Self::on_inline_key_down))
+            });
         let root = Self::diagnostic_actions(root, cx);
         let root = Self::prose_key_actions(root, cx);
         let root = Self::clipboard_actions(root, cx);
