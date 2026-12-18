@@ -100,6 +100,8 @@ pub enum StoryReference {
     /// A fact's change (`who`, `source`, `at_scene`, `at_event`) or
     /// `source_hashes`.
     Fact { fact: Slug, field: &'static str },
+    /// A fact group's primary Codex `subject`.
+    FactGroup { group: Slug, field: &'static str },
     /// A thread's `events` or `source_hashes`.
     Thread { thread: Slug, field: &'static str },
     /// A scene's `threads` or `time`.

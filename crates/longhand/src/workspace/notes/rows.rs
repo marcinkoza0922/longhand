@@ -27,8 +27,19 @@ impl Workspace {
         if !self.expanded_notes.filtered {
             for entry in (0..).map_while(|ix| tree.entry(ix)).filter(|entry| entry.is_folder()) {
                 let id = &entry.item().id;
-                if *id == binder::NOTES.id() || *id == binder::RESEARCH.id()
-                    || matches!(BinderRef::parse(id), Some(BinderRef::NoteFolder(_) | BinderRef::ResearchFolder(_)))
+                if *id == binder::NOTES.id()
+                    || *id == binder::RESEARCH.id()
+                    || *id == binder::FACTS.id()
+                    || matches!(
+                        BinderRef::parse(id),
+                        Some(
+                            BinderRef::NoteFolder(_)
+                                | BinderRef::ResearchFolder(_)
+                                | BinderRef::FactType(_)
+                                | BinderRef::FactEntity(_)
+                                | BinderRef::FactGroup(_)
+                        )
+                    )
                 {
                     self.expanded_notes.rows.insert(id.clone(), entry.is_expanded());
                 }

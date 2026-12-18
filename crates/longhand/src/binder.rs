@@ -7,9 +7,10 @@ use gpui_kit::component::tree::TreeItem;
 use longhand_core::entity::{DEFAULT_TYPES, EntityFile};
 use longhand_core::note::NotePath;
 use longhand_core::story::time::TimeRef;
-use longhand_core::story::{Event, Fact};
+use longhand_core::story::Event;
 use longhand_core::{Project, Slug};
 
+mod facts;
 mod refs;
 
 pub use refs::{BinderRef, Editorial, ManuscriptView, StoryView};
@@ -52,7 +53,7 @@ impl Section {
         }
         match id.split_once(':')?.0 {
             "section" => Some(Self::Manuscript),
-            "type" | "fact-group" => Some(Self::Codex),
+            "type" | "fact-group" | "fact-type" | "fact-entity" => Some(Self::Codex),
             _ => None,
         }
     }
@@ -97,7 +98,7 @@ pub fn items(
         roots.push(TreeItem::new(UNPLACED.id(), "Unplaced scenes").expanded(true).children(unplaced));
     }
 
-    roots.extend(codex_item(project, filtering, &hit, empty_types));
+    roots.extend(codex_item(project, filtering, &hit, expanded, empty_types));
     roots.extend(editorial_item(project, filtering, &hit));
 
     let notes = notes_item(project, filtering, &hit, expanded);
@@ -222,7 +223,13 @@ fn codex_type_item(
 
 /// The Codex: user-defined entity types first, then a visual divider, then
 /// built-in world records (Events, Facts with Fact Groups, and Calendars).
-fn codex_item(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool, empty_types: bool) -> Option<TreeItem> {
+fn codex_item(
+    project: &Project,
+    filtering: bool,
+    hit: &dyn Fn(&str) -> bool,
+    expanded: &HashMap<SharedString, bool>,
+    empty_types: bool,
+) -> Option<TreeItem> {
     let everything = filtering || empty_types;
     let codex_hit = !filtering || hit("Codex");
     let mut rows: Vec<TreeItem> = project
@@ -254,33 +261,10 @@ fn codex_item(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool, em
         world_rows.push(TreeItem::new(EVENTS.id(), label).expanded(filtering).children(event_children));
     }
 
-    // Facts (always visible even when empty; Fact Groups nested first, then ungrouped facts).
-    let facts_all = codex_hit || hit("Facts") || hit("Knowledge");
-    let total_facts = project.records::<Fact>().len();
-    let mut fact_children = Vec::new();
-    for group in project.fact_groups().values() {
-        let members = project.facts_in_group(Some(&group.id));
-        let group_all = facts_all || hit(&group.name);
-        let items: Vec<TreeItem> = members
-            .iter()
-            .filter(|f| group_all || hit(&f.statement))
-            .map(|f| TreeItem::new(BinderRef::Fact(f.id.clone()).id(), f.statement.clone()))
-            .collect();
-        if !filtering || group_all || !items.is_empty() {
-            let label = counted(&group.name, members.len());
-            fact_children.push(
-                TreeItem::new(BinderRef::FactGroup(group.id.clone()).id(), label).expanded(filtering).children(items),
-            );
-        }
-    }
-    for fact in project.facts_in_group(None) {
-        if facts_all || hit(&fact.statement) {
-            fact_children.push(TreeItem::new(BinderRef::Fact(fact.id.clone()).id(), fact.statement.clone()));
-        }
-    }
-    if !filtering || facts_all || !fact_children.is_empty() {
-        let label = counted("Facts", total_facts);
-        world_rows.push(TreeItem::new(FACTS.id(), label).expanded(filtering).children(fact_children));
+    // Facts (always visible even when empty; mirrors Codex types/subtypes/entries,
+    // followed by world-level Fact Groups and ungrouped facts).
+    if let Some(facts) = facts::facts_item(project, codex_hit, filtering, hit, expanded) {
+        world_rows.push(facts);
     }
 
     // Calendars.
@@ -407,6 +391,8 @@ mod tests {
             BinderRef::EntityType(slug("character")),
             BinderRef::EntityType(slug("character-main")),
             BinderRef::FactGroup(slug("villain")),
+            BinderRef::FactType(slug("character")),
+            BinderRef::FactEntity(slug("mara")),
         ] {
             assert_eq!(section(row.clone()), Some(Section::Codex), "{row:?}");
         }

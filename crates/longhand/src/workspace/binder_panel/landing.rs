@@ -207,6 +207,8 @@ impl Workspace {
             | BinderRef::Event(_)
             | BinderRef::Fact(_)
             | BinderRef::FactGroup(_)
+            | BinderRef::FactType(_)
+            | BinderRef::FactEntity(_)
             | BinderRef::Thread(_)
             | BinderRef::Finding(_)
             | BinderRef::Manual
@@ -244,20 +246,33 @@ impl Workspace {
     }
 
     fn fact_landing(&self, fact_id: &Slug, at: Option<BinderRef>, over: &Over) -> Option<Marked> {
-        let current = self.project.record::<longhand_core::story::Fact>(fact_id)?.group.clone();
-        let into = if let Some(BinderRef::FactGroup(gid)) = at {
-            Some(gid)
+        let fact = self.project.record::<longhand_core::story::Fact>(fact_id)?;
+        let current = fact.group.clone();
+        let (into, row) = if let Some(BinderRef::FactGroup(gid)) = at {
+            (Some(gid.clone()), BinderRef::FactGroup(gid))
+        } else if let Some(BinderRef::FactEntity(eid)) = at {
+            (None, BinderRef::FactEntity(eid))
         } else if let Some(BinderRef::Fact(other)) = at {
-            self.project.record::<longhand_core::story::Fact>(&other)?.group.clone()
+            let other_fact = self.project.record::<longhand_core::story::Fact>(&other)?;
+            match other_fact.group.clone() {
+                Some(gid) => (Some(gid.clone()), BinderRef::FactGroup(gid)),
+                None => {
+                    let target_row = self
+                        .project
+                        .fact_primary_entity(other_fact)
+                        .cloned()
+                        .map_or(binder::FACTS, BinderRef::FactEntity);
+                    (None, target_row)
+                }
+            }
         } else if over.row == binder::FACTS.id() {
-            None
+            (None, binder::FACTS)
         } else {
             return None;
         };
         if into == current {
             return None;
         }
-        let row = into.clone().map_or(binder::FACTS, BinderRef::FactGroup);
         Some((Landing::FactGroup(into), row.id(), Mark::Into))
     }
 

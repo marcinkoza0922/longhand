@@ -133,6 +133,7 @@ pub fn fact_group_properties() -> Value {
         "id": { "type": "string", "description": "Fact group id to update. Omit to create from name." },
         "name": { "type": "string", "description": "Group name, e.g. \"True nature of the villain\". Required when creating." },
         "description": nullable_text("Short description of what this group of facts covers."),
+        "subject": nullable_text("Optional primary Codex entity id this fact group belongs to in the Facts binder."),
     })
 }
 

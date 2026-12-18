@@ -137,7 +137,18 @@ impl Workspace {
                         .map(ToOwned::to_owned)
                         .collect();
                     let result = this_ok.update(cx, |ws, cx| -> Result<(), String> {
-                        let gid = ws.project.create_fact_group(&name, &desc).map_err(|e| e.to_string())?;
+                        let group_subject = match (&entity_link_ok, &assign_ok) {
+                            (Some((entity_id, false)), _) => Some(entity_id.clone()),
+                            (_, Some(existing_id)) => ws
+                                .project
+                                .record::<Fact>(existing_id)
+                                .and_then(|f| ws.project.fact_primary_entity(f).cloned()),
+                            _ => None,
+                        };
+                        let gid = ws
+                            .project
+                            .create_fact_group_for(&name, &desc, group_subject)
+                            .map_err(|e| e.to_string())?;
                         if let Some(existing_id) = &assign_ok {
                             ws.project.move_fact_to_group(existing_id, Some(gid.clone())).map_err(|e| e.to_string())?;
                         }

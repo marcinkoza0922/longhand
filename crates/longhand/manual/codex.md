@@ -7,7 +7,8 @@ the top, and free notes below it in the same editor you write scenes in.
 
 Entries are listed in the binder under **Codex**, by type and
 [subtype](#subtypes). Under a **World** divider below your types sit
-**Events**, **Facts** (with optional [Fact Groups](story.md#fact-groups)), and
+**Events**, **Facts** (which mirrors your Codex types, subtypes, and entries
+for entry-specific facts and [Fact Groups](story.md#fact-groups)), and
 your [calendars](story.md#calendars). **Events** and **Facts** are always
 visible under **Codex**, even when empty. Longhand finds the entries' names in
 your prose and links them, so a character is never more than a key away from a

@@ -191,6 +191,11 @@ fn row_menu(
             .separator()
             .menu("Rename…", Box::new(RenameItem))
             .menu("Delete…", Box::new(DeleteItem)),
+        Some(BinderRef::FactEntity(_)) => menu
+            .menu("New fact…", Box::new(NewFact))
+            .menu("New fact group…", Box::new(NewFactGroup))
+            .separator()
+            .menu("Open entry", Box::new(OpenItem)),
         Some(BinderRef::View(binder::StoryView::Findings)) => menu
             .menu("Open findings", Box::new(OpenFindings))
             .separator()

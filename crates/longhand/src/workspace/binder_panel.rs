@@ -141,6 +141,9 @@ impl Workspace {
         if let Some(BinderRef::EntityType(id)) = &row {
             return self.open_entity_type(id.clone(), false, window, cx);
         }
+        if let Some(BinderRef::FactEntity(id)) = &row {
+            return self.open_entity(id.clone(), true, window, cx);
+        }
         if row == Some(binder::MANUSCRIPT) {
             return self.click_manuscript_row(window, cx);
         }
@@ -189,7 +192,8 @@ impl Workspace {
             BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::Scene(_) | BinderRef::EntityType(_)
             | BinderRef::Entity(_) | BinderRef::View(binder::StoryView::Findings) | BinderRef::Manuscript(_)
             | BinderRef::Editorial(_) | BinderRef::Calendar(_) | BinderRef::Event(_) | BinderRef::Fact(_)
-            | BinderRef::FactGroup(_) | BinderRef::Thread(_) | BinderRef::Finding(_) | BinderRef::Manual
+            | BinderRef::FactGroup(_) | BinderRef::FactType(_) | BinderRef::FactEntity(_)
+            | BinderRef::Thread(_) | BinderRef::Finding(_) | BinderRef::Manual
             | BinderRef::Settings | BinderRef::Import | BinderRef::Note(_) | BinderRef::NoteFolder(_)
             | BinderRef::Research(_) | BinderRef::ResearchFolder(_) => item.id(),
         };

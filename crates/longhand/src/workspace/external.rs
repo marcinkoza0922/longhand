@@ -280,7 +280,7 @@ impl Workspace {
             BinderRef::Research(path) => Some(("research file", path.clone(), changes.research)),
             BinderRef::Note(path) => Some(("note", path.to_string(), changes.notes.contains(path))),
             // Views follow every change (`story_changed`); nothing to reload.
-            BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::FactGroup(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Finding(_) | BinderRef::Editorial(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => {
+            BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::FactGroup(_) | BinderRef::FactType(_) | BinderRef::FactEntity(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Finding(_) | BinderRef::Editorial(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => {
                 None
             }
         };

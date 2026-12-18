@@ -391,6 +391,7 @@ impl Workspace {
             BinderRef::FactGroup(id) => self.delete_fact_group(id, window, cx),
             // Nothing that can be deleted.
             BinderRef::Research(_) | BinderRef::ResearchFolder(_) | BinderRef::Editorial(_)
+            | BinderRef::FactType(_) | BinderRef::FactEntity(_)
             | BinderRef::Group(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {}
         }
     }

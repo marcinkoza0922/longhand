@@ -56,7 +56,37 @@ impl Project {
         self.story.facts.values().filter(|f| f.states.iter().any(|s| s.who == who)).collect()
     }
 
+    /// The primary live Codex entry `fact` belongs to in the Facts binder:
+    /// its structured subject when present and live, otherwise the first live
+    /// entry in `fact.subjects`.
+    pub fn fact_primary_entity<'a>(&self, fact: &'a Fact) -> Option<&'a Slug> {
+        fact.structure
+            .as_ref()
+            .map(|s| &s.subject)
+            .filter(|id| self.entity(id).is_some())
+            .or_else(|| fact.subjects.iter().find(|id| self.entity(id).is_some()))
+    }
+
+    /// The primary live Codex entry `group_id` belongs to in the Facts binder:
+    /// its explicit `subject` when set and live, otherwise the common primary
+    /// entity shared by all of its member facts (if non-empty and unanimous).
+    pub fn fact_group_primary_entity(&self, group_id: &Slug) -> Option<Slug> {
+        let group = self.fact_group(group_id)?;
+        if let Some(subject) = &group.subject
+            && self.entity(subject).is_some()
+        {
+            return Some(subject.clone());
+        }
+        let members = self.facts_in_group(Some(group_id));
+        let first = self.fact_primary_entity(members.first()?)?;
+        members.iter().skip(1).all(|f| self.fact_primary_entity(f) == Some(first)).then(|| first.clone())
+    }
+
     pub fn create_fact_group(&mut self, name: &str, description: &str) -> Result<Slug> {
+        self.create_fact_group_for(name, description, None)
+    }
+
+    pub fn create_fact_group_for(&mut self, name: &str, description: &str, subject: Option<Slug>) -> Result<Slug> {
         let name = name.trim();
         if name.is_empty() {
             return Err(Error::Invalid("a fact group needs a name".into()));
@@ -65,6 +95,7 @@ impl Project {
         let id = Slug::unique(base, |s| self.fact_group(s).is_some() || self.fact_group_path(s).exists());
         let mut group = FactGroup::new(id.clone(), name);
         group.description = description.trim().to_owned();
+        group.subject = subject;
         self.put_fact_group(group)?;
         Ok(id)
     }
@@ -161,7 +192,7 @@ impl Project {
         }
     }
 
-    fn put_fact_group(&mut self, group: FactGroup) -> Result<()> {
+    pub(super) fn put_fact_group(&mut self, group: FactGroup) -> Result<()> {
         let path = self.fact_group_path(&group.id);
         let text = group.to_toml()?;
         write_atomic(&path, text.as_bytes())?;

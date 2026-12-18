@@ -159,6 +159,8 @@ impl Workspace {
                     | BinderRef::Event(_)
                     | BinderRef::Fact(_)
                     | BinderRef::FactGroup(_)
+                    | BinderRef::FactType(_)
+                    | BinderRef::FactEntity(_)
                     | BinderRef::Thread(_)
                     | BinderRef::Manual
                     | BinderRef::Settings
@@ -294,6 +296,8 @@ impl Workspace {
             BinderRef::Event(id) => self.project.record::<Event>(id).map(|r| r.title.clone()),
             BinderRef::Fact(id) => self.project.record::<Fact>(id).map(|r| r.statement.clone()),
             BinderRef::FactGroup(id) => self.project.fact_group(id).map(|g| g.name.clone()),
+            BinderRef::FactType(id) => self.project.entity_type(id).map(|t| t.name.clone()),
+            BinderRef::FactEntity(id) => self.project.entity(id).map(|e| e.meta().name.clone()),
             BinderRef::Thread(id) => self.project.record::<Thread>(id).map(|r| r.title.clone()),
             BinderRef::Finding(id) => self.project.finding(id).map(|f| f.finding().summary.clone()),
             BinderRef::Manual => Some("Manual".to_owned()),

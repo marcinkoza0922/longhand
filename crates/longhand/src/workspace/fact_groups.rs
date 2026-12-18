@@ -32,6 +32,23 @@ impl Workspace {
         }
     }
 
+    /// Secondary label for a fact in pickers: its primary Codex entry and/or
+    /// Fact Group name so short statements like "Likes Burgers" stay clear.
+    fn fact_picker_detail(&self, fact: &Fact) -> String {
+        let entity = self
+            .project
+            .fact_primary_entity(fact)
+            .and_then(|id| self.project.entity(id))
+            .map(|e| e.meta().name.as_str());
+        let group = fact.group.as_ref().and_then(|g| self.project.fact_group(g)).map(|g| g.name.as_str());
+        match (entity, group) {
+            (Some(e), Some(g)) => format!("{e} · {g}"),
+            (Some(e), None) => e.to_owned(),
+            (None, Some(g)) => g.to_owned(),
+            (None, None) => "Fact".to_owned(),
+        }
+    }
+
     /// Link an existing or newly created fact to `entity` via `Fact.subjects`.
     pub(super) fn add_subject_fact(&mut self, entity: Slug, window: &mut Window, cx: &mut Context<Self>) {
         let mut facts: Vec<(Slug, String, String)> = self
@@ -39,14 +56,7 @@ impl Workspace {
             .records::<Fact>()
             .values()
             .filter(|f| !f.subjects.contains(&entity))
-            .map(|f| {
-                let detail = f
-                    .group
-                    .as_ref()
-                    .and_then(|g| self.project.fact_group(g))
-                    .map_or_else(|| "Fact".to_owned(), |g| g.name.clone());
-                (f.id.clone(), f.statement.clone(), detail)
-            })
+            .map(|f| (f.id.clone(), f.statement.clone(), self.fact_picker_detail(f)))
             .collect();
         facts.sort_by_key(|(_, s, _)| s.to_lowercase());
         let items: Vec<PickerItem> = facts
@@ -174,14 +184,7 @@ impl Workspace {
             .records::<Fact>()
             .values()
             .filter(|f| !is_self_known_for(f, &entity, catalog))
-            .map(|f| {
-                let detail = f
-                    .group
-                    .as_ref()
-                    .and_then(|g| self.project.fact_group(g))
-                    .map_or_else(|| "Fact".to_owned(), |g| g.name.clone());
-                (f.id.clone(), f.statement.clone(), detail)
-            })
+            .map(|f| (f.id.clone(), f.statement.clone(), self.fact_picker_detail(f)))
             .collect();
         facts.sort_by_key(|(_, s, _)| s.to_lowercase());
         let items: Vec<PickerItem> = facts
