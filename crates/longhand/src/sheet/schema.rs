@@ -25,6 +25,33 @@ impl EntitySheet {
                 cx.notify();
             }
         }
+        let mut events: Vec<(String, String)> = project
+            .records::<longhand_core::story::Event>()
+            .values()
+            .map(|e| {
+                let title = if e.title.trim().is_empty() { e.id.to_string() } else { e.title.clone() };
+                (e.id.to_string(), title)
+            })
+            .collect();
+        events.sort_by_key(|(_, title)| title.to_lowercase());
+        let mut scenes: Vec<(String, String)> = Vec::new();
+        for id in project.reading_order() {
+            if let Some(scene) = project.scene(&id) {
+                let title = if scene.meta().title.trim().is_empty() { id.to_string() } else { scene.meta().title.clone() };
+                scenes.push((id.to_string(), title));
+            }
+        }
+        for (id, scene) in project.scenes() {
+            if !scenes.iter().any(|(s, _)| s == id.as_str()) {
+                let title = if scene.meta().title.trim().is_empty() { id.to_string() } else { scene.meta().title.clone() };
+                scenes.push((id.to_string(), title));
+            }
+        }
+        let next_story = changes::StoryChoices { events, scenes };
+        if self.story != next_story {
+            self.story = next_story;
+            cx.notify();
+        }
         for f in &mut self.fields {
             if matches!(f.def.kind, FieldKind::Scene | FieldKind::Section) {
                 let mut choices = f.def.field("").choices(project);
@@ -182,10 +209,19 @@ impl EntitySheet {
                     .placeholder(placeholder.clone())
                     .default_value(text)
             });
-            let subscription = cx.subscribe_in(&input, window, move |this, _, event: &InputEvent, window, cx| match event {
-                InputEvent::Change => this.field_edited(ix, window, cx),
-                InputEvent::Focus | InputEvent::Blur => cx.notify(),
-                InputEvent::PressEnter { .. } => {}
+            let is_name_part = matches!(
+                def.key.as_str(),
+                longhand_core::entity::FIRST_NAME_KEY | longhand_core::entity::LAST_NAME_KEY
+            );
+            let subscription = cx.subscribe_in(&input, window, move |this, _, event: &InputEvent, window, cx| {
+                match event {
+                    InputEvent::Change => this.field_edited(ix, window, cx),
+                    InputEvent::Focus | InputEvent::Blur => cx.notify(),
+                    InputEvent::PressEnter { .. } => {}
+                }
+                if is_name_part {
+                    this.name_input(event, cx);
+                }
             });
             (Control::Line(input), vec![subscription])
         };

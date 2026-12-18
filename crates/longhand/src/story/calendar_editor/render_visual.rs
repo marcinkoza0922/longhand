@@ -341,7 +341,13 @@ impl CalendarEditor {
                 .child(
                     form_row("Sync with", cx)
                         .child(div().w(px(240.)).child(Select::new(&self.visual.sync_target).small().disabled(ro)))
-                        .child(div().pl_2().text_xs().text_color(muted).child(format!("Only {hours}-hour calendars can sync."))),
+                        .child(
+                            div()
+                                .pl_2()
+                                .text_xs()
+                                .text_color(muted)
+                                .child(format!("Calendars with the same day length ({hours}h) can sync.")),
+                        ),
                 )
                 .child(
                     h_flex()

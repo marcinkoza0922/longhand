@@ -135,7 +135,10 @@ Through `longhand mcp`, an agent can:
   types and entries, which entries each scene mentions, comments and
   suggestions, the timeline, the knowledge tracker, the threads, the
   findings, and full-text search.
-- **Write the Codex**: create and change entries and types.
+- **Write the Codex**: create and change entries (including time-spanned
+  `changes` over dates, events, or scenes) and types. `read_entity` and
+  `list_entities` can also resolve entries at a specific `at_scene`,
+  `at_event`, or `at_date`.
 - **Write the story**: events, facts (who knows what) and threads.
 - **Annotate scenes**: add comments, suggestions, links to entries and
   "don't link here" marks; reply to comments; resolve their own comments and

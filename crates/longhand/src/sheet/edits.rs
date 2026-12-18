@@ -27,6 +27,9 @@ impl EntitySheet {
     }
 
     pub(super) fn name_edited(&mut self, cx: &mut Context<Self>) {
+        if self.syncing_name {
+            return;
+        }
         let name = self.name.read(cx).value().trim().to_owned();
         // An empty name can't be saved; keep the last one until there's text.
         if name.is_empty() || name == self.meta.name {
@@ -62,7 +65,26 @@ impl EntitySheet {
             field.error = error;
         }
         if let Some(value) = value {
+            let is_name_part = matches!(
+                key.as_str(),
+                longhand_core::entity::FIRST_NAME_KEY | longhand_core::entity::LAST_NAME_KEY
+            );
+            let prev_composed = is_name_part
+                .then(|| longhand_core::entity::entity_composed_name(&self.meta))
+                .flatten();
             self.apply(&key, value, cx);
+            if is_name_part && self.note.is_none() {
+                let old_name = self.meta.name.clone();
+                longhand_core::entity::sync_name_from_parts(&mut self.meta, prev_composed.as_deref());
+                if self.meta.name != old_name {
+                    let next = self.meta.name.clone();
+                    self.syncing_name = true;
+                    self.name.update(cx, |input, cx| input.set_value(next, window, cx));
+                    self.syncing_name = false;
+                    self.editing_names = true;
+                    cx.emit(EntitySheetEvent::Changed);
+                }
+            }
         }
         cx.notify();
     }

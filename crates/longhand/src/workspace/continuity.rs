@@ -11,13 +11,19 @@ use longhand_core::story::timeline::Timeline;
 use super::Workspace;
 use crate::binder::BinderRef;
 use crate::inspector::Link;
-use crate::inspector::continuity::{FactRow, SceneContinuity, StateRow};
+use crate::inspector::continuity::{AnachronismRow, FactRow, SceneContinuity, StateRow};
 
 impl Workspace {
     pub(super) fn scene_continuity(&self, meta: &SceneMeta, timeline: &Timeline) -> SceneContinuity {
+        let reading = self.project.reading_order();
+        let anachronisms: Vec<AnachronismRow> =
+            longhand_core::entity::scene_anachronisms(&self.project, timeline, &reading, &meta.id)
+                .into_iter()
+                .map(|a| AnachronismRow { entity: a.entity, matched: a.matched, reason: a.reason })
+                .collect();
         let facts = self.project.records::<Fact>();
         if facts.is_empty() {
-            return SceneContinuity::default();
+            return SceneContinuity { anachronisms, ..SceneContinuity::default() };
         }
         let orders = Continuity::new(&self.project, timeline);
         let pov = meta.pov.as_ref().map(Slug::as_str);
@@ -71,7 +77,7 @@ impl Workspace {
             let unknown = row.states.iter().all(|s| s.answer == Answer::Unknown);
             (!changes, row.stale.is_empty(), !row.tracked, unknown)
         });
-        SceneContinuity { summary: summary.into(), facts: rows }
+        SceneContinuity { summary: summary.into(), facts: rows, anachronisms }
     }
 
     pub(super) fn fact_statement(fact: &Fact) -> String {

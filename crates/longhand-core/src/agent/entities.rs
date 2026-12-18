@@ -127,6 +127,7 @@ impl Project {
             }
         };
         let mut meta = EntityMeta::new(id.clone(), input.kind.clone(), name);
+        crate::entity::populate_name_parts(&mut meta, ty);
         meta.provenance = Provenance::Agent;
         let blank = EntityFile::new(meta, "")?;
         let entity = self.merge_entity_input(ty, &blank, input)?;
@@ -214,6 +215,12 @@ impl Project {
                     errors.push(format!("{} has no field \"{key}\"", ty.name));
                 }
                 Err(FieldError::Invalid(message)) => errors.push(message),
+            }
+        }
+        if let Some(changes) = &input.changes {
+            match self.check_entity_changes(ty, &meta, changes) {
+                Ok(validated) => meta.changes = validated,
+                Err(mut change_errors) => errors.append(&mut change_errors),
             }
         }
         if unknown {

@@ -161,11 +161,26 @@ pub fn read_scene(server: &mut Server, args: &Args) -> ToolResult {
 
     let mentions = project.mentions().entities_in(&id);
     if !mentions.is_empty() {
+        let point = longhand_core::entity::StoryPoint::Scene(id.clone());
         let names: Vec<String> = mentions
             .iter()
-            .map(|(e, n)| format!("{} (`{e}`) ×{n}", project.entity(e).map_or("?", |e| e.meta().name.as_str())))
+            .map(|(e, n)| {
+                let shown = project
+                    .resolve_entity_at(e, &point)
+                    .map(|r| r.display_name)
+                    .or_else(|| project.entity(e).map(|ent| ent.meta().name.clone()))
+                    .unwrap_or_else(|| "?".to_owned());
+                format!("{shown} (`{e}`) ×{n}")
+            })
             .collect();
         writeln!(out, "Mentions: {}.", names.join(", ")).ok();
+    }
+    let anachronisms = project.scene_anachronisms(&id);
+    if !anachronisms.is_empty() {
+        writeln!(out, "Timed name warnings:").ok();
+        for a in &anachronisms {
+            writeln!(out, "- `{}`: {}", a.entity, a.reason).ok();
+        }
     }
 
     write!(out, "\n## Metadata\n\n{}\n", toml_block(meta)).ok();

@@ -76,7 +76,8 @@ impl EntitySheet {
                         .line_height(relative(1.25))
                         .font_weight(FontWeight::BOLD)
                         .child(self.meta.name.clone()),
-                );
+                )
+                .children(self.render_preview_controls(cx));
         }
         // Only unreviewed agent entries need a prominent badge on the sheet;
         // human/reviewed provenance and the raw ID live quietly in the inspector.
@@ -126,15 +127,25 @@ impl EntitySheet {
                     .children(agent_badge.map(|b| div().ml_auto().child(b))),
             )
             .child(
-                Input::new(&self.name)
-                    .appearance(false)
-                    .bordered(false)
-                    .p_0()
-                    .font_family(title_font)
-                    .text_size(px(26.))
-                    .line_height(relative(1.25))
-                    .font_weight(FontWeight::BOLD),
+                h_flex()
+                    .items_center()
+                    .gap_1()
+                    .child(
+                        div().flex_1().min_w_0().child(
+                            Input::new(&self.name)
+                                .appearance(false)
+                                .bordered(false)
+                                .p_0()
+                                .font_family(title_font)
+                                .text_size(px(26.))
+                                .line_height(relative(1.25))
+                                .font_weight(FontWeight::BOLD),
+                        ),
+                    )
+                    .child(self.render_time_button(longhand_core::entity::NAME_KEY, cx)),
             )
+            .children(self.render_field_changes(longhand_core::entity::NAME_KEY, cx))
+            .children(self.render_preview_controls(cx))
             .children(stale)
     }
 

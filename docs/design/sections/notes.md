@@ -73,8 +73,10 @@ Maybe Tobin's father? Decide before Part Two.
   refer to it, it isn't in the inspector, and agents' entity tools don't
   list it. The header says "Note · Character fields".
 - Templates are the entity types: there is no second format to define. A
-  blank note can have a template set later, or removed (its fields stay in
-  the file).
+  blank note can have a template set later, or removed (its fields and any
+  time-spanned `changes` stay in the file). Timed changes can be edited on
+  typed notes just as on Codex sheets and travel with the note when moved
+  between Notes and the Codex.
 - Frontmatter without `template` is the writer's own, from another tool
   perhaps. It is shown as text and never rewritten. A `template` that
   names no type shows the fields read-only.

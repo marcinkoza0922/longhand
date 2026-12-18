@@ -28,7 +28,22 @@ pub(super) const CODEX: &[Tool] = &[
                 "type": { "type": "string", "description": "The entity type or subtype id, e.g. `character` or `character-main`." },
                 "id": { "type": "string", "description": "The entity's id, to change an existing one. Omit to create: the id is made from the name." },
                 "name": { "type": "string", "description": "The entity's name. Required when creating." },
-                "fields": { "type": "object", "additionalProperties": true, "description": "Type fields to set, by key, e.g. {\"aliases\": [\"Mara\", \"Miss Voss\"], \"role\": \"protagonist\"}. null removes a field." },
+                "fields": { "type": "object", "additionalProperties": true, "description": "Type fields to set, by key, e.g. {\"first_name\": \"Mara\", \"last_name\": \"Voss\", \"aliases\": [\"Mara\"], \"role\": \"protagonist\"}. null removes a field." },
+                "changes": {
+                    "type": "array",
+                    "description": "Optional complete list of time-spanned field changes on this entity. Omit to keep existing changes; pass [] to clear.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "field": { "type": "string", "description": "Field key (any type field, `aliases`, or `name`)." },
+                            "from": { "type": "object", "description": "When the value starts: {at, calendar?}, {event}, or {scene}." },
+                            "until": { "type": "object", "description": "Optional exclusive end anchor: {at, calendar?}, {event}, or {scene}." },
+                            "value": { "description": "Value during this span (or null to clear)." },
+                            "note": { "type": "string", "description": "Optional explanation (e.g. \"Married Tobin Kader\")." },
+                        },
+                        "required": ["field", "from", "value"],
+                    },
+                },
                 "prose": { "type": "string", "description": "The sheet's free Markdown prose: description, history, notes. Replaces the current prose." },
                 "sources": story::sources_schema(),
                 "note": { "type": "string", "description": "Why you made the change, citing the scene. Shown to the writer with a proposal." },

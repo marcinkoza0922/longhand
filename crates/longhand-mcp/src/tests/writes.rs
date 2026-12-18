@@ -117,3 +117,39 @@ fn annotates_and_resolves() {
     assert!(head_file(&h.root, "annotations/dockside.jsonl").unwrap().contains("Which quay?"));
     assert_eq!(head_file(&h.root, "manuscript/scenes/dockside.html").unwrap().matches("nobody").count(), 1, "prose untouched");
 }
+
+#[test]
+fn upserts_and_resolves_timed_entity_changes() {
+    let mut h = Harness::new();
+    let created = h.ok("upsert_entity", json!({
+        "type": "character",
+        "name": "Elena Vance",
+        "changes": [
+            {
+                "field": "last_name",
+                "from": { "at": "1182-06-15" },
+                "value": "Mercer",
+                "note": "Married mid-story"
+            }
+        ],
+    }));
+    assert!(created.contains("Created character `elena-vance`"), "{created}");
+
+    let before = h.ok("read_entity", json!({ "id": "elena-vance", "at_date": "1182-01-01" }));
+    assert!(before.contains("Display name: Elena Vance"), "{before}");
+
+    let after = h.ok("read_entity", json!({ "id": "elena-vance", "at_date": "1182-09-01" }));
+    assert!(after.contains("Display name: **Elena Mercer** (base: Elena Vance)"), "{after}");
+    assert!(after.contains("Married mid-story"), "{after}");
+
+    let listed = h.ok("list_entities", json!({ "type": "character", "at_date": "1182-09-01" }));
+    assert!(listed.contains("`elena-vance`: Elena Mercer (base: Elena Vance)"), "{listed}");
+
+    // Rejects invalid change field / anchor before writing.
+    let bad = h.err("upsert_entity", json!({
+        "type": "character",
+        "id": "elena-vance",
+        "changes": [{ "field": "last_name", "from": { "event": "no-such-event" }, "value": "X" }],
+    }));
+    assert!(bad.contains("no event no-such-event"), "{bad}");
+}

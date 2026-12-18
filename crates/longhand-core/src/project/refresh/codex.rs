@@ -108,6 +108,7 @@ impl Project {
                     aliases: Vec::new(),
                     provenance: Default::default(),
                     source_hashes: Default::default(),
+                    changes: Vec::new(),
                     extra: Default::default(),
                 }
             };
@@ -143,7 +144,7 @@ impl Project {
                 Some(old) => {
                     let Some(new) = self.entities.get(&id) else { continue };
                     let old_meta = old.meta();
-                    if old_meta.name != new.meta().name || old_meta.aliases != new.meta().aliases {
+                    if entity::link_names(old_meta) != entity::link_names(new.meta()) {
                         names_changed = true;
                     }
                     if old_meta != new.meta() || old.prose() != new.prose() {

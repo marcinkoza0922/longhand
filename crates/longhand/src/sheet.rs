@@ -24,6 +24,7 @@ use crate::create::Create;
 use crate::editor::{SceneEditor, SceneEditorEvent, ProseKind};
 use crate::inspector::StaleScene;
 
+mod changes;
 mod controls;
 mod dates;
 mod edits;
@@ -77,6 +78,8 @@ pub enum EntitySheetEvent {
     ChooseDate(usize),
     /// Change this entry's Codex type (or subtype).
     ChangeType(Slug),
+    /// Resolve and preview this sheet as of a story point (`None` resets to base).
+    PreviewAt(Option<longhand_core::entity::StoryPoint>),
 }
 
 impl EntitySheetEvent {
@@ -91,7 +94,8 @@ impl EntitySheetEvent {
             | Self::AddToDictionary(_)
             | Self::MarkUpToDate(_)
             | Self::ChooseDate(_)
-            | Self::ChangeType(_) => true,
+            | Self::ChangeType(_)
+            | Self::PreviewAt(_) => true,
         }
     }
 }
@@ -182,6 +186,14 @@ pub struct EntitySheet {
     cards: Cards,
     name: Entity<InputState>,
     pub(crate) editing_names: bool,
+    /// Guard to avoid recursive `name_edited` when syncing `first_name` + `last_name` into `name`.
+    syncing_name: bool,
+    /// Project events and scenes for time-spanned change anchor pickers.
+    story: changes::StoryChoices,
+    /// Active inline editor for a time-spanned change, if open.
+    editing_change: Option<changes::ChangeDraft>,
+    /// Active "View as of…" preview state, if any.
+    preview: Option<changes::PreviewState>,
     /// Optional breadcrumb display name for the type (e.g. `"Character › Main"`).
     type_label: Option<String>,
     /// Optional family switcher when the entry's type has a parent or subtypes.
@@ -262,6 +274,10 @@ impl EntitySheet {
             cards,
             name,
             editing_names: false,
+            syncing_name: false,
+            story: changes::StoryChoices::default(),
+            editing_change: None,
+            preview: None,
             type_label: None,
             type_picker: None,
             fields: Vec::new(),

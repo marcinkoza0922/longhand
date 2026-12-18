@@ -55,7 +55,14 @@ impl Workspace {
             Some(BinderRef::Finding(id)) => self.finding_info(&id).map_or(Subject::None, Subject::Finding),
             _ => Subject::None,
         };
-        let cards = self.cards.clone();
+        let cards = match &subject {
+            Subject::Scene(info) => crate::codex::cards_for_scene(&self.project, &info.meta.id),
+            Subject::None
+            | Subject::Section(_)
+            | Subject::Entity(_)
+            | Subject::Record(_)
+            | Subject::Finding(_) => self.cards.clone(),
+        };
         let annotations = self.annotation_list(cx);
         self.inspector.update(cx, |inspector, cx| {
             inspector.fields = fields;

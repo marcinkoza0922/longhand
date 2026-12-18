@@ -160,7 +160,8 @@ fn alias_only_needs_an_explicit_mapping(cx: &mut TestAppContext) {
         let crate::workspace::Doc::Entity(sheet) = &ws.pane.open.as_ref().unwrap().doc else { panic!() };
         sheet.update(cx, |sheet, cx| sheet.focus_fields(window, cx));
     });
-    run(cx, "ctrl-a");
+    // Step past First name and Last name to Aliases.
+    run(cx, "tab tab ctrl-a");
     cx.simulate_input("Kit");
     run(cx, "tab");
     review(cx);

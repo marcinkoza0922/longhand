@@ -77,6 +77,7 @@ impl Workspace {
                     let entity_id = sheet.read(cx).id().clone();
                     this.move_to_type(&entity_id, new_kind.clone(), window, cx);
                 }
+                EntitySheetEvent::PreviewAt(point) => this.preview_sheet_at(sheet, point.clone(), cx),
             }
         });
         self.restore_cursor(&target, &sheet.read(cx).body().clone(), window, cx);
@@ -106,6 +107,37 @@ impl Workspace {
                 sheet.update_targets(&self.project, cx);
             });
         }
+    }
+
+    /// Resolve an open Codex or typed-note sheet at `point` for its "View as of…" banner.
+    pub(super) fn preview_sheet_at(
+        &self,
+        sheet: &Entity<EntitySheet>,
+        point: Option<longhand_core::entity::StoryPoint>,
+        cx: &mut Context<Self>,
+    ) {
+        let preview = point.map(|pt| {
+            let meta = sheet.read(cx).meta(cx);
+            let resolved = longhand_core::entity::resolve_entity_at(&self.project, &meta, &pt);
+            let label = match &pt {
+                longhand_core::entity::StoryPoint::Event(id) => self
+                    .project
+                    .record::<longhand_core::story::Event>(id)
+                    .map_or_else(|| id.to_string(), |e| e.title.clone()),
+                longhand_core::entity::StoryPoint::Scene(id) => self
+                    .project
+                    .scene(id)
+                    .map_or_else(|| id.to_string(), |s| s.meta().title.clone()),
+                longhand_core::entity::StoryPoint::Tick(t) => format!("tick {t}"),
+                longhand_core::entity::StoryPoint::Date { at, calendar } => self
+                    .project
+                    .calendars()
+                    .span(at, calendar.as_ref())
+                    .map_or_else(|_| at.clone(), |span| self.project.calendars().format(&span, calendar.as_ref())),
+            };
+            (label, pt, resolved)
+        });
+        sheet.update(cx, |sheet, cx| sheet.set_preview(preview, cx));
     }
 
     /// How many sheets use a type (directly or through subtypes).

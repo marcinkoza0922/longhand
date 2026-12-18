@@ -76,7 +76,7 @@ impl Project {
     }
 
     /// The placed scenes that exist, in reading order.
-    pub(crate) fn reading_order(&self) -> Vec<Slug> {
+    pub fn reading_order(&self) -> Vec<Slug> {
         self.structure.scenes().filter(|s| self.scenes.contains_key(*s)).cloned().collect()
     }
 }

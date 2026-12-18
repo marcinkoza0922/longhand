@@ -185,10 +185,14 @@ pub fn preview_for_year(
     } else {
         let synced = calendars.synced_with(id);
         if synced.is_empty() {
-            placement.push(format!(
-                "Not synced with {} (day lengths differ: {}h vs {}h).",
-                default_calendar.name, placed.hours_per_day, default_calendar.hours_per_day
-            ));
+            if placed.hours_per_day != default_calendar.hours_per_day {
+                placement.push(format!(
+                    "Not synced with {} (day lengths differ: {}h vs {}h).",
+                    default_calendar.name, placed.hours_per_day, default_calendar.hours_per_day
+                ));
+            } else {
+                placement.push(format!("Not synced with {}.", default_calendar.name));
+            }
         } else {
             let names: Vec<&str> = synced.iter().map(|(_, c)| c.name.as_str()).collect();
             placement.push(format!("Synced with: {}.", names.join(", ")));

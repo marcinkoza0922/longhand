@@ -14,6 +14,13 @@ use crate::binder::BinderRef;
 pub(crate) struct SceneContinuity {
     pub summary: String,
     pub facts: Vec<FactRow>,
+    pub anachronisms: Vec<AnachronismRow>,
+}
+
+pub(crate) struct AnachronismRow {
+    pub entity: Slug,
+    pub matched: String,
+    pub reason: String,
 }
 
 pub(crate) struct FactRow {
@@ -39,16 +46,47 @@ const SHORT_LIST: usize = 3;
 impl Inspector {
     pub(super) fn render_continuity(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         let data = &info.continuity;
-        let count = data.facts.len();
+        let count = data.facts.len() + data.anachronisms.len();
         self.section(Section::Continuity, Some(count.to_string()), c, cx, |this, cx| {
-            let mut body =
-                v_flex().gap_2().text_xs().child(div().px_1().text_color(c.muted).child(data.summary.clone()));
-            let limit = if this.all_facts { count } else { SHORT_LIST };
+            let mut body = v_flex().gap_2().text_xs();
+            if !data.anachronisms.is_empty() {
+                let mut block = v_flex()
+                    .gap_1()
+                    .border_l_2()
+                    .pl_1()
+                    .border_color(c.warning)
+                    .child(div().px_1().font_medium().text_color(c.warning).child("Timed name warnings"));
+                for (ix, item) in data.anachronisms.iter().enumerate() {
+                    let link = this.inline_link_to(
+                        format!("anachronism-{ix}-{}", item.entity),
+                        BinderRef::Entity(item.entity.clone()),
+                        item.matched.clone(),
+                        c,
+                        cx,
+                    );
+                    block = block.child(
+                        v_flex()
+                            .gap_0p5()
+                            .child(link)
+                            .child(div().px_1().text_color(c.muted).child(item.reason.clone())),
+                    );
+                }
+                body = body.child(block);
+            }
+            if !data.summary.is_empty() {
+                body = body.child(div().px_1().text_color(c.muted).child(data.summary.clone()));
+            }
+            let fact_count = data.facts.len();
+            let limit = if this.all_facts { fact_count } else { SHORT_LIST };
             for fact in data.facts.iter().take(limit) {
                 body = body.child(this.fact_row(fact, &info.meta.id, c, cx));
             }
-            if count > SHORT_LIST {
-                let label = if this.all_facts { "Show fewer facts".into() } else { format!("Show all {count} facts") };
+            if fact_count > SHORT_LIST {
+                let label = if this.all_facts {
+                    "Show fewer facts".into()
+                } else {
+                    format!("Show all {fact_count} facts")
+                };
                 body = body.child(Button::new("show-all-facts").small().outline().label(label).on_click(cx.listener(
                     |this, _, _, cx| {
                         this.all_facts = !this.all_facts;

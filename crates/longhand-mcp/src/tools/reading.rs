@@ -81,6 +81,10 @@ pub(super) const TOOLS: &[Tool] = &[
         properties: || {
             json!({
                 "type": { "type": "string", "description": "Only entities of this type id (or its subtypes), e.g. `character` or `character-main`." },
+                "at_scene": { "type": "string", "description": "Optional scene id: show each entity's resolved display name as of this scene." },
+                "at_event": { "type": "string", "description": "Optional event id: show each entity's resolved display name as of this event." },
+                "at_date": { "type": "string", "description": "Optional date (e.g. \"1182-09-01\"): show each entity's resolved display name at this date." },
+                "calendar": { "type": "string", "description": "Optional calendar id for `at_date`." },
             })
         },
         required: &[],
@@ -89,11 +93,20 @@ pub(super) const TOOLS: &[Tool] = &[
     Tool {
         name: "read_entity",
         title: "Read an entity sheet",
-        description: "An entity sheet: its frontmatter fields (TOML), its prose, its provenance and what you may do \
-            with it, whether it is stale (and which scenes changed), open proposals for it, and the field \
-            definitions of its type (the keys and values upsert_entity accepts).",
+        description: "An entity sheet: its frontmatter fields (TOML), time-spanned `changes`, its prose, its provenance \
+            and what you may do with it, whether it is stale (and which scenes changed), open proposals for it, and \
+            the field definitions of its type (the keys and values upsert_entity accepts). Optionally pass `at_scene`, \
+            `at_event`, or `at_date` to see the entity's resolved values at that point in the story.",
         read_only: true,
-        properties: || json!({ "id": { "type": "string", "description": "The entity's id, e.g. `mara-voss`." } }),
+        properties: || {
+            json!({
+                "id": { "type": "string", "description": "The entity's id, e.g. `mara-voss`." },
+                "at_scene": { "type": "string", "description": "Optional scene id to evaluate time-spanned fields at." },
+                "at_event": { "type": "string", "description": "Optional event id to evaluate time-spanned fields at." },
+                "at_date": { "type": "string", "description": "Optional date (e.g. \"1182-09-01\") to evaluate time-spanned fields at." },
+                "calendar": { "type": "string", "description": "Optional calendar id for `at_date`." },
+            })
+        },
         required: &["id"],
         run: read::read_entity,
     },

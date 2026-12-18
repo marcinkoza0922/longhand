@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::document::Document;
-use crate::entity::{EntityMeta, RESERVED_KEYS};
+use crate::entity::{EntityMeta, FieldChange, RESERVED_KEYS};
 use crate::frontmatter;
 use crate::{Error, Result, Slug};
 
@@ -123,6 +123,9 @@ pub struct NoteMeta {
     pub codex_id: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub aliases: Vec<String>,
+    /// Time-spanned values for fields across the story.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub changes: Vec<FieldChange>,
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
 }
@@ -139,6 +142,7 @@ impl NoteMeta {
         let stand_in = || Slug::new("note").expect("a valid id");
         let mut meta = EntityMeta::new(stand_in(), self.kind().unwrap_or_else(stand_in), name);
         meta.aliases = self.aliases.clone();
+        meta.changes = self.changes.clone();
         meta.extra = self.extra.clone();
         meta
     }
@@ -151,6 +155,7 @@ impl NoteMeta {
             template: self.template.clone(),
             codex_id: self.codex_id.clone(),
             aliases: entity.aliases.clone(),
+            changes: entity.changes.clone(),
             extra,
         }
     }
@@ -170,6 +175,7 @@ impl NoteMeta {
     pub(crate) fn into_entity(self, id: Slug, kind: Slug, name: &str) -> EntityMeta {
         let mut meta = EntityMeta::new(id, kind, name);
         meta.aliases = self.aliases;
+        meta.changes = self.changes;
         for (key, value) in self.extra {
             let key = if RESERVED_KEYS.contains(&key.as_str()) { format!("note_{key}") } else { key };
             meta.extra.insert(key, value);

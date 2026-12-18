@@ -10,6 +10,16 @@ plural = "characters"
 icon = "user"            # icon name
 
 [[field]]
+key = "first_name"
+name = "First name"
+kind = "text"
+
+[[field]]
+key = "last_name"
+name = "Last name"
+kind = "text"
+
+[[field]]
 key = "aliases"
 kind = "list"            # text | longtext | number | enum | list | ref | date | bool | scene | section
 help = "Other names the manuscript uses for this character; used for auto-linking."
@@ -43,14 +53,39 @@ parent = "character"
 id: mara-voss
 type: character-main
 name: Mara Voss
+first_name: Mara
+last_name: Voss
 aliases: [Mara, Miss Voss, the Voss girl]
 role: protagonist
 born: { at: "1158-11-02", calendar: calder }
+changes:
+  - field: last_name
+    from: { event: the-wedding }
+    value: Kader
+    note: Married Tobin Kader
 provenance: human
 ---
 
 Free-form notes, history, voice, and so on.
 ```
+
+**Structured character names.** The default `character` type includes `first_name`
+and `last_name` (inherited by subtypes). Creating an entry of a type with those
+fields splits the initial name into `first_name` and `last_name`, and editing
+them keeps the entry's top-level `name` in sync unless the writer customizes
+`name` independently.
+
+**Time-spanned field changes.** Any Codex entry or typed note may record a
+`changes` list in its frontmatter (`changes` is a reserved key). Each item names
+a `field` (any type field, `aliases`, or `name`), a `from` anchor (`{ at,
+calendar? }`, `{ event }`, or `{ scene }`), an optional exclusive `until` anchor
+of the same kinds, a `value` (`null` clears the field for that span), and an
+optional `note`. Top-level fields remain the base values. At any scene, event,
+or date, Longhand resolves every field (using story time when placed, falling
+back to reading order for undated scenes): scene hover cards and the scene
+inspector show resolved names and changes, auto-linking recognizes name variants
+across time, and the scene inspector flags anachronistic timed name mentions.
+ID changes cascade into both `changes` values and anchors.
 
 **Subtypes** inherit their parent's fields by default and can add their own or
 disable inherited ones ([The Codex](../sections/codex.md#subtypes)).

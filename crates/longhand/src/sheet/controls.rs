@@ -167,7 +167,14 @@ impl EntitySheet {
                 .flex_1()
                 .min_w_0()
                 .gap_0p5()
-                .child(control)
+                .child(
+                    h_flex()
+                        .items_start()
+                        .gap_1()
+                        .child(div().flex_1().min_w_0().child(control))
+                        .child(self.render_time_button(&field.def.key, cx)),
+                )
+                .children(self.render_field_preview_badge(&field.def.key, cx))
                 .children(self.date_shown(field, cx).map(|shown| match shown {
                     Ok(date) => div().px_2().text_xs().text_color(muted).child(date),
                     Err(why) => div().px_2().text_xs().text_color(danger).child(why),
@@ -175,7 +182,8 @@ impl EntitySheet {
                 .children(field.error.clone().map(|e| div().px_2().text_xs().text_color(danger).child(e)))
                 .when(show_inline_help, |this| {
                     this.child(div().px_2().text_xs().text_color(muted).child(field.def.help.clone()))
-                }),
+                })
+                .children(self.render_field_changes(&field.def.key, cx)),
         )
     }
 

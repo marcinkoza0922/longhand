@@ -77,31 +77,23 @@ impl Project {
         let kind = match target {
             None => Some(FieldKind::Section),
             Some(StoryTarget::Scene(_)) => Some(FieldKind::Scene),
-            Some(
-                StoryTarget::Entity(_)
-                | StoryTarget::Calendar(_)
-                | StoryTarget::Event(_)
-                | StoryTarget::Fact(_)
-                | StoryTarget::Thread(_),
-            ) => None,
+            Some(StoryTarget::Entity(_) | StoryTarget::Calendar(_) | StoryTarget::Event(_) | StoryTarget::Fact(_) | StoryTarget::Thread(_)) => None,
         };
         if let Some(kind) = kind {
             plan.notes = Some((self.notes_naming(kind, old), kind, old.clone(), new.clone()));
         }
         for (id, entity) in &self.entities {
             let mut meta = entity.meta().clone();
-            let ty = self.entity_type(&meta.kind);
-            let mut fields = target.map(|t| retarget_entity(&mut meta, ty, t, new)).unwrap_or_default();
-            for f in ty.into_iter().flat_map(|t| &t.fields).filter(|f| Some(f.kind) == kind) {
-                let Some(value) = meta.extra.get_mut(&f.key) else {
-                    continue;
-                };
-                let hit = value.as_str() == Some(old.as_str())
-                    || value.as_array().is_some_and(|items| items.iter().any(|v| v.as_str() == Some(old.as_str())));
-                if hit {
+            let ty = self.resolved_entity_type(&meta.kind);
+            let mut fields = target.map(|t| retarget_entity(&mut meta, ty.as_ref(), t, new)).unwrap_or_default();
+            for f in ty.as_ref().into_iter().flat_map(|t| &t.fields).filter(|f| Some(f.kind) == kind) {
+                if let Some(value) = meta.extra.get_mut(&f.key) && crate::entity::changes::value_mentions_id(value, old) {
                     *value = crate::project::entities::retarget_value(value.take(), old, new);
                     fields.push(f.key.clone());
                 }
+            }
+            if let Some(k) = kind {
+                fields.extend(crate::entity::changes::retarget_changes(&mut meta.changes, ty.as_ref(), None, None, None, Some((k, old)), new));
             }
             if !fields.is_empty() {
                 plan.refs.extend(fields.into_iter().map(|field| StoryReference::Entity { entity: id.clone(), field }));
@@ -462,26 +454,29 @@ fn retarget_finding(finding: &mut Finding, target: &StoryTarget, new: &Slug) -> 
     fields.0
 }
 
-/// An entity's `source_hashes` (a scene), or the `calendar` of its `date`
-/// fields (as `{at, calendar}`).
+/// An entity's `source_hashes`, `date` field calendars, and timed `changes`.
 fn retarget_entity(meta: &mut EntityMeta, ty: Option<&EntityType>, target: &StoryTarget, new: &Slug) -> Vec<String> {
     let mut fields = Fields(Vec::new());
-    match target {
-        StoryTarget::Scene(old) => fields.hit("source_hashes", retarget_hashes(&mut meta.source_hashes, old, new)),
+    let (old_cal, old_ev, old_sc) = match target {
+        StoryTarget::Scene(old) => {
+            fields.hit("source_hashes", retarget_hashes(&mut meta.source_hashes, old, new));
+            (None, None, Some(old))
+        }
         StoryTarget::Calendar(old) => {
-            let dates = ty.into_iter().flat_map(|ty| &ty.fields).filter(|f| f.kind == FieldKind::Date);
-            for field in dates {
-                let Some(serde_json::Value::Object(date)) = meta.extra.get_mut(&field.key) else { continue };
-                let Some(calendar) = date.get_mut("calendar") else { continue };
-                let hit = calendar.as_str() == Some(old.as_str());
-                if hit {
-                    *calendar = serde_json::Value::String(new.to_string());
-                }
+            for field in ty.into_iter().flat_map(|t| &t.fields).filter(|f| f.kind == FieldKind::Date) {
+                let hit = meta
+                    .extra
+                    .get_mut(&field.key)
+                    .and_then(|v| v.as_object_mut()?.get_mut("calendar"))
+                    .is_some_and(|c| c.as_str() == Some(old.as_str()) && { *c = serde_json::Value::String(new.to_string()); true });
                 fields.hit(field.key.clone(), hit);
             }
+            (Some(old), None, None)
         }
-        StoryTarget::Entity(_) | StoryTarget::Event(_) | StoryTarget::Fact(_) | StoryTarget::Thread(_) => {}
-    }
+        StoryTarget::Event(old) => (None, Some(old), None),
+        StoryTarget::Entity(_) | StoryTarget::Fact(_) | StoryTarget::Thread(_) => (None, None, None),
+    };
+    fields.0.extend(crate::entity::changes::retarget_changes(&mut meta.changes, ty, old_cal, old_ev, old_sc, None, new));
     fields.0
 }
 
