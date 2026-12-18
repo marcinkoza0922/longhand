@@ -1,0 +1,102 @@
+//! Events emitted by [`super::EntitySheet`] to the workspace.
+
+use longhand_core::Slug;
+
+use crate::create::Create;
+
+pub enum EntitySheetEvent {
+    /// A field or the prose changed; the workspace saves after a pause.
+    Changed,
+    /// The writer finished typing a name or its aliases.
+    NamesFinished,
+    /// The prose editor's selection moved.
+    SelectionChanged,
+    /// The writer asked to open another entity (a reference field, a link),
+    /// here or in the other pane.
+    OpenEntity {
+        id: Slug,
+        to_side: bool,
+    },
+    OpenManuscript(crate::binder::BinderRef),
+    /// The writer typed the name of something new in a field's picker, or
+    /// asked to add a name in the prose to the Codex.
+    Create(Create),
+    /// The writer asked to make a name in the prose another name of an entry.
+    AddAlias(Slug, String),
+    /// The writer asked to accept a word as spelled right in this project.
+    AddToDictionary(String),
+    /// The writer checked the stale entity against its changed scenes.
+    MarkUpToDate(Slug),
+    /// Choose the date in this field in a panel.
+    ChooseDate(usize),
+    /// Change this entry's Codex type (or subtype).
+    ChangeType(Slug),
+    /// Resolve and preview this sheet as of a story point (`None` resets to base).
+    PreviewAt(Option<longhand_core::entity::StoryPoint>),
+    /// Open a Fact sheet from a `Facts` or `Knowledge` field.
+    OpenFact(Slug),
+    /// Pick or create a Fact to link as about this entry (`Fact.subjects`).
+    AddSubjectFact(Slug),
+    /// Unlink a Fact from this entry (`Fact.subjects`).
+    RemoveSubjectFact {
+        entity: Slug,
+        fact: Slug,
+    },
+    /// Add or update what this entry knows about a Fact (or pick/create one).
+    SetKnowledge {
+        entity: Slug,
+        fact: Option<Slug>,
+    },
+    /// Create a Fact Group with atomic facts linked to this entry.
+    CreateFactGroupForEntity {
+        entity: Slug,
+        as_knowledge: bool,
+    },
+    /// Create a structured fact inline from a categorized Codex section.
+    QuickAddStructuredFact {
+        subject: Slug,
+        predicate: Slug,
+        object: longhand_core::story::FactObject,
+        qualifier: Option<String>,
+    },
+    /// Open the detailed visual structured-fact builder dialog.
+    OpenFactBuilder {
+        entity: Option<Slug>,
+        category: Option<String>,
+        as_knowledge: bool,
+    },
+    /// End or transition a time-bounded fact at a story point.
+    EndOrChangeFact {
+        entity: Slug,
+        fact: Slug,
+    },
+    /// Delete a structured fact record.
+    DeleteFact(Slug),
+}
+
+impl EntitySheetEvent {
+    /// The writer asked for something, so they are in this sheet.
+    pub fn is_request(&self) -> bool {
+        match self {
+            Self::Changed | Self::NamesFinished | Self::SelectionChanged => false,
+            Self::OpenEntity { .. }
+            | Self::Create(_)
+            | Self::OpenManuscript(_)
+            | Self::AddAlias(..)
+            | Self::AddToDictionary(_)
+            | Self::MarkUpToDate(_)
+            | Self::ChooseDate(_)
+            | Self::ChangeType(_)
+            | Self::PreviewAt(_)
+            | Self::OpenFact(_)
+            | Self::AddSubjectFact(_)
+            | Self::RemoveSubjectFact { .. }
+            | Self::SetKnowledge { .. }
+            | Self::CreateFactGroupForEntity { .. }
+            | Self::QuickAddStructuredFact { .. }
+            | Self::OpenFactBuilder { .. }
+            | Self::EndOrChangeFact { .. }
+            | Self::DeleteFact(_) => true,
+        }
+    }
+}

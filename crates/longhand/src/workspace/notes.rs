@@ -183,7 +183,11 @@ impl Workspace {
             | EntitySheetEvent::AddSubjectFact(_)
             | EntitySheetEvent::RemoveSubjectFact { .. }
             | EntitySheetEvent::SetKnowledge { .. }
-            | EntitySheetEvent::CreateFactGroupForEntity { .. } => {}
+            | EntitySheetEvent::CreateFactGroupForEntity { .. }
+            | EntitySheetEvent::QuickAddStructuredFact { .. }
+            | EntitySheetEvent::OpenFactBuilder { .. }
+            | EntitySheetEvent::EndOrChangeFact { .. }
+            | EntitySheetEvent::DeleteFact(_) => {}
         }
     }
 

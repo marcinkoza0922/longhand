@@ -5,6 +5,7 @@ use std::cell::Cell;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 use longhand_core::entity::EntityType;
@@ -54,11 +55,12 @@ impl Page {
                 .w(px(560.))
                 .child(
                     div()
-                        .id("type-details-scroll")
                         .debug_selector(|| "type-details-modal".into())
                         .max_h(max_h)
-                        .overflow_y_scroll()
-                        .child(editor.clone()),
+                        .pr_3()
+                        .child(editor.clone())
+                        .overflow_y_scrollbar()
+                        .id("type-details-scroll"),
                 )
                 .footer(
                     DialogFooter::new()

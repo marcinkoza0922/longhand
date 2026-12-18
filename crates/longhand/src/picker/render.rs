@@ -104,7 +104,7 @@ impl Render for Picker {
             && (self.query.is_empty() || self.on_create.is_some())
         {
             let hint = self.query.is_empty().then(|| create.hint());
-            let button = self.on_create.as_ref().map(|_| format!("{}…", create.0));
+            let button = self.on_create.as_ref().map(|_| format!("{}…", create.label));
             let keys = button.as_ref().and_then(|_| crate::keys::keys(&PromptCreate, cx));
             command = command.footer(move |_, _, _| {
                 h_flex()

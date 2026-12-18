@@ -7,6 +7,7 @@ use crate::project::files_with_extension;
 use crate::project::story::{Stored, parse_group, parse_record, same_value};
 use crate::story::calendar::{CALENDARS_DIR, Calendar};
 use crate::story::fact_groups::FACT_GROUPS_DIR;
+use crate::story::predicates::{PredicateCatalog, PredicateFile};
 use crate::{Project, Slug};
 
 impl Project {
@@ -114,5 +115,39 @@ impl Project {
         }
         self.forget_problems_of_missing_files(&dir);
         changed
+    }
+
+    pub(super) fn refresh_predicates(&mut self) -> bool {
+        let path = self.predicates_path();
+        match self.disk.check(&path) {
+            Seen::Same => false,
+            Seen::Missing => {
+                self.replace_problems(&path, []);
+                let builtin = PredicateCatalog::builtin();
+                if self.story.predicates == builtin {
+                    return false;
+                }
+                self.story.predicates = builtin;
+                true
+            }
+            Seen::Changed => {
+                let Some(text) = self.read_or_report(&path) else { return false };
+                match PredicateFile::from_toml(&text) {
+                    Ok(file) => {
+                        self.replace_problems(&path, []);
+                        let catalog = PredicateCatalog::with_custom(file.predicates);
+                        if self.story.predicates == catalog {
+                            return false;
+                        }
+                        self.story.predicates = catalog;
+                        true
+                    }
+                    Err(message) => {
+                        self.report(&path, message);
+                        false
+                    }
+                }
+            }
+        }
     }
 }

@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, StyledExt as _, WindowExt as _, v_flex};
 use gpui_kit::*;
 use longhand_core::Result as CoreResult;
@@ -76,11 +77,12 @@ impl Workspace {
                         .children((!plan.changes.is_empty()).then(|| format!("Moving “{name}” would change what’s known in these scenes.")))
                         .child(
                             v_flex()
-                                .id("continuity-effects")
                                 .gap_3()
                                 .max_h(px(320.))
-                                .overflow_y_scroll()
-                                .children(entries),
+                                .pr_3()
+                                .children(entries)
+                                .overflow_y_scrollbar()
+                                .id("continuity-effects"),
                         )
                         .child(
                             div()

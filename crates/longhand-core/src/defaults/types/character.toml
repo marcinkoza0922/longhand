@@ -32,10 +32,31 @@ kind = "longtext"
 help = "One or two sentences: who they are and what they want."
 
 [[field]]
-key = "facts"
-name = "Facts"
+key = "relationships"
+name = "Relationships"
 kind = "facts"
-help = "Canonical facts about this character."
+category = "relationships"
+help = "Friends, family, rivals, enemies and other connections."
+
+[[field]]
+key = "preferences"
+name = "Likes & dislikes"
+kind = "facts"
+category = "preferences"
+help = "Things this character likes, dislikes, fears, wants or is skilled at."
+
+[[field]]
+key = "affiliations"
+name = "Places & affiliations"
+kind = "facts"
+category = "affiliations"
+help = "Where they live, who they live with, where they work or attend, and what they belong to or own."
+
+[[field]]
+key = "facts"
+name = "Other facts"
+kind = "facts"
+help = "Canonical facts about this character not shown in the sections above."
 
 [[field]]
 key = "knowledge"

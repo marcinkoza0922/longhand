@@ -110,6 +110,16 @@ fn checks_enums_and_lists() {
 #[test]
 fn checks_refs() {
     let (_dir, mut project) = project();
+    let mut faction_ty = project.entity_type(&slug("faction")).unwrap().clone();
+    let mut members_def = FieldDef::new("members", FieldKind::Ref);
+    members_def.to = Some(slug("character"));
+    members_def.multiple = true;
+    faction_ty.fields.push(members_def);
+    project.save_entity_type(&slug("faction"), faction_ty).unwrap();
+    let mut item_ty = project.entity_type(&slug("item")).unwrap().clone();
+    item_ty.fields.push(FieldDef::new("owner", FieldKind::Ref));
+    project.save_entity_type(&slug("item"), item_ty).unwrap();
+
     let mara = human_entity(&mut project, "character", "Mara", json!({}));
     let harbour = project.create_entity(&slug("location"), "Harbour").unwrap();
     let new = |fields| input("faction", None, Some("Guild"), fields);
@@ -311,6 +321,12 @@ fn proposing_again_replaces_and_builds_on_the_earlier_proposal() {
 #[test]
 fn subtypes_inherit_parent_fields_for_agents() {
     let (_dir, mut project) = project();
+    let mut faction_ty = project.entity_type(&slug("faction")).unwrap().clone();
+    let mut members_def = FieldDef::new("members", FieldKind::Ref);
+    members_def.to = Some(slug("character"));
+    members_def.multiple = true;
+    faction_ty.fields.push(members_def);
+    project.save_entity_type(&slug("faction"), faction_ty).unwrap();
     // character-minor inherits role/born/summary/aliases from character.
     project
         .agent_upsert_entity(&claude(), input("character-minor", None, Some("Reyes"), json!({ "role": "ally" })))

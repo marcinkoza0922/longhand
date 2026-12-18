@@ -15,6 +15,7 @@
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+use gpui_kit::component::scroll::ScrollbarMode;
 use gpui_kit::component::{Theme as KitTheme, ThemeConfig as KitThemeConfig};
 use gpui_kit::*;
 use longhand_theme::{
@@ -130,6 +131,9 @@ pub fn init(config_dir: Option<&Path>, cx: &mut App) {
         page: PageColors::new(&light),
     });
     reload(cx);
+    // Always show scrollbars whenever content overflows its viewport so
+    // scrollable areas are obvious without hovering or scrolling first.
+    KitTheme::set_scrollbar_mode(ScrollbarMode::Always, cx);
 }
 
 /// Read the writer's themes again and apply the configured one.

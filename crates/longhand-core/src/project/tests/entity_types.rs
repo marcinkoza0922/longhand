@@ -31,7 +31,7 @@ fn create_entity_type() {
     assert_eq!(keys, vec![("aliases", FieldKind::List), ("summary", FieldKind::Longtext)]);
     assert!(project.root().join("codex/ships").is_dir());
     let names: Vec<_> = project.entity_type_children(None).into_iter().map(|(_, t)| t.name.as_str()).collect();
-    assert_eq!(names, vec!["Character", "Concept", "Faction", "Item", "Location", "Ship"]);
+    assert_eq!(names, vec!["Character", "Concept", "Faction", "Institution", "Item", "Location", "Ship"]);
 
     // Duplicate sibling name at top level is refused.
     assert!(project.create_entity_type("Ship").unwrap_err().to_string().contains("already exists"));
@@ -133,7 +133,7 @@ fn save_entity_type_validates() {
     assert_eq!(people_id, slug("people"));
     assert_eq!(project.entity_type(&people_id).unwrap().name, "People");
     let names: Vec<_> = project.entity_type_children(None).into_iter().map(|(_, t)| t.name.as_str()).collect();
-    assert_eq!(names, vec!["Concept", "Faction", "Item", "Location", "People"]);
+    assert_eq!(names, vec!["Concept", "Faction", "Institution", "Item", "Location", "People"]);
 }
 
 #[test]
@@ -167,6 +167,12 @@ fn changing_plural_moves_the_folder() {
 #[test]
 fn change_entity_type_id_updates_sheets_and_refs() {
     let (_dir, mut project) = temp_project();
+    let mut fty = project.entity_type(&slug("faction")).unwrap().clone();
+    let mut members = FieldDef::new("members", FieldKind::Ref);
+    members.to = Some(slug("character"));
+    members.multiple = true;
+    fty.fields.push(members);
+    project.save_entity_type(&slug("faction"), fty).unwrap();
     let old = slug("character");
     let new = slug("person");
     let mara = project.create_entity(&old, "Mara").unwrap();
@@ -246,10 +252,30 @@ fn subtypes_folders_and_sibling_uniqueness_are_checked() {
 #[test]
 fn subtypes_inherit_disable_add_fields_and_derive_ids_on_rename() {
     let (_dir, mut project) = temp_project();
+    let mut fty = project.entity_type(&slug("faction")).unwrap().clone();
+    let mut members = FieldDef::new("members", FieldKind::Ref);
+    members.to = Some(slug("character"));
+    members.multiple = true;
+    fty.fields.push(members);
+    project.save_entity_type(&slug("faction"), fty).unwrap();
     let main = slug("character-main");
-    // Inherits all 6 Character fields by default.
     let inherited: Vec<String> = project.entity_type_effective_fields(&main).into_iter().map(|f| f.key).collect();
-    assert_eq!(inherited, ["first_name", "last_name", "aliases", "role", "born", "summary", "facts", "knowledge"]);
+    assert_eq!(
+        inherited,
+        [
+            "first_name",
+            "last_name",
+            "aliases",
+            "role",
+            "born",
+            "summary",
+            "relationships",
+            "preferences",
+            "affiliations",
+            "facts",
+            "knowledge"
+        ]
+    );
 
     // Disable an inherited field and add a subtype-only field.
     let mut main_ty = project.entity_type(&main).unwrap().clone();
@@ -257,7 +283,22 @@ fn subtypes_inherit_disable_add_fields_and_derive_ids_on_rename() {
     main_ty.fields.push(FieldDef::new("arc", FieldKind::Longtext));
     project.save_entity_type(&main, main_ty.clone()).unwrap();
     let effective: Vec<String> = project.entity_type_effective_fields(&main).into_iter().map(|f| f.key).collect();
-    assert_eq!(effective, ["first_name", "last_name", "aliases", "role", "summary", "facts", "knowledge", "arc"]);
+    assert_eq!(
+        effective,
+        [
+            "first_name",
+            "last_name",
+            "aliases",
+            "role",
+            "summary",
+            "relationships",
+            "preferences",
+            "affiliations",
+            "facts",
+            "knowledge",
+            "arc"
+        ]
+    );
 
     // Adding an own field with the same key as an inherited field is refused.
     let mut clash = main_ty.clone();
@@ -348,6 +389,12 @@ fn deleting_codex_types_can_reassign_move_to_notes_or_delete_all_defaults() {
     let character = slug("character");
     let location = slug("location");
     let faction = slug("faction");
+    let mut fty = p.entity_type(&faction).unwrap().clone();
+    let mut members = FieldDef::new("members", FieldKind::Ref);
+    members.to = Some(character.clone());
+    members.multiple = true;
+    fty.fields.push(members);
+    p.save_entity_type(&faction, fty).unwrap();
     let mara = p.create_entity(&slug("character-main"), "Mara Voss").unwrap();
     let mut meta = p.entity(&mara).unwrap().meta().clone();
     meta.set_field("role", Some(json!("protagonist")));
@@ -385,6 +432,7 @@ fn deleting_codex_types_can_reassign_move_to_notes_or_delete_all_defaults() {
     let outcome = p.delete_entity_type_with(&slug("item"), DeleteTypeEntries::Delete).unwrap();
     assert_eq!(outcome.deleted, [sword]);
     p.delete_entity_type_with(&faction, DeleteTypeEntries::Forbid).unwrap();
+    p.delete_entity_type_with(&slug("institution"), DeleteTypeEntries::Forbid).unwrap();
     p.delete_entity_type_with(&slug("concept"), DeleteTypeEntries::Forbid).unwrap();
     let reopened = Project::open(p.root()).unwrap();
     assert_eq!(reopened.entity_types().count(), 0);

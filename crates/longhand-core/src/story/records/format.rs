@@ -27,6 +27,24 @@ pub fn to_toml<R: StoryRecord>(record: &R) -> crate::Result<String> {
         time.sort_values_by(|a, _, b, _| place(a.get()).cmp(&place(b.get())));
         time.fmt();
     }
+    if let Some(structure) = table.get_mut("structure").and_then(Item::as_table_mut)
+        && let Some(object) = structure.get_mut("object")
+    {
+        make_inline(object);
+        if let Some(mut key) = structure.key_mut("object") {
+            key.fmt();
+        }
+    }
+    if let Some(valid) = table.get_mut("valid").and_then(Item::as_table_mut) {
+        for key in ["from", "until"] {
+            if let Some(item) = valid.get_mut(key) {
+                make_inline(item);
+            }
+            if let Some(mut key) = valid.key_mut(key) {
+                key.fmt();
+            }
+        }
+    }
     if let Some(states) = table.get_mut("state").and_then(Item::as_array_of_tables_mut) {
         for state in states.iter_mut() {
             let Some(item) = state.get_mut("changes") else { continue };
@@ -79,7 +97,18 @@ pub(super) fn key_order(kind: RecordKind) -> &'static [&'static str] {
             "provenance",
             "source_hashes",
         ],
-        RecordKind::Fact => &["id", "statement", "truth", "group", "subjects", "provenance", "source_hashes", "state"],
+        RecordKind::Fact => &[
+            "id",
+            "statement",
+            "truth",
+            "group",
+            "subjects",
+            "structure",
+            "valid",
+            "provenance",
+            "source_hashes",
+            "state",
+        ],
         RecordKind::Thread => &["id", "title", "kind", "color", "summary", "events", "provenance", "source_hashes"],
     }
 }

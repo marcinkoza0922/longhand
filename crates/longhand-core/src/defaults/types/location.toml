@@ -16,3 +16,16 @@ help = "The larger location this one is part of."
 [[field]]
 key = "summary"
 kind = "longtext"
+
+[[field]]
+key = "affiliations"
+name = "Residents & places"
+kind = "facts"
+category = "affiliations"
+help = "People who live or work here, and places located here."
+
+[[field]]
+key = "facts"
+name = "Other facts"
+kind = "facts"
+help = "Canonical facts about this location."

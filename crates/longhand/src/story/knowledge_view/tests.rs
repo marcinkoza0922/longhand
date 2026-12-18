@@ -144,7 +144,7 @@ impl Setup {
     fn save(&mut self, cx: &mut VisualTestContext) -> Vec<Fact> {
         let saved: Vec<Fact> = (self.events.borrow_mut().drain(..))
             .filter_map(|e| match e {
-                StoryEvent::SaveFact(fact) => Some(fact),
+                StoryEvent::SaveFact(fact) => Some(*fact),
                 _ => None,
             })
             .collect();

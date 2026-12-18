@@ -20,7 +20,6 @@ use longhand_core::entity::{EntityMeta, EntityType, FieldDef, FieldKind, Provena
 use serde_json::{Map, Value};
 
 use crate::codex::Cards;
-use crate::create::Create;
 use crate::editor::{SceneEditor, SceneEditorEvent, ProseKind};
 use crate::inspector::StaleScene;
 
@@ -28,13 +27,16 @@ mod changes;
 mod controls;
 mod dates;
 mod edits;
+mod events;
 mod fields;
 mod knowledge;
 mod render;
 mod schema;
+mod structured;
 #[cfg(test)]
 mod tests;
 
+pub use events::EntitySheetEvent;
 pub use knowledge::SheetKnowledge;
 
 pub const CONTEXT: &str = "EntitySheet";
@@ -53,79 +55,6 @@ actions!(
         FocusProse,
     ]
 );
-
-pub enum EntitySheetEvent {
-    /// A field or the prose changed; the workspace saves after a pause.
-    Changed,
-    /// The writer finished typing a name or its aliases.
-    NamesFinished,
-    /// The prose editor's selection moved.
-    SelectionChanged,
-    /// The writer asked to open another entity (a reference field, a link),
-    /// here or in the other pane.
-    OpenEntity {
-        id: Slug,
-        to_side: bool,
-    },
-    OpenManuscript(crate::binder::BinderRef),
-    /// The writer typed the name of something new in a field's picker, or
-    /// asked to add a name in the prose to the Codex.
-    Create(Create),
-    /// The writer asked to make a name in the prose another name of an entry.
-    AddAlias(Slug, String),
-    /// The writer asked to accept a word as spelled right in this project.
-    AddToDictionary(String),
-    /// The writer checked the stale entity against its changed scenes.
-    MarkUpToDate(Slug),
-    /// Choose the date in this field in a panel.
-    ChooseDate(usize),
-    /// Change this entry's Codex type (or subtype).
-    ChangeType(Slug),
-    /// Resolve and preview this sheet as of a story point (`None` resets to base).
-    PreviewAt(Option<longhand_core::entity::StoryPoint>),
-    /// Open a Fact sheet from a `Facts` or `Knowledge` field.
-    OpenFact(Slug),
-    /// Pick or create a Fact to link as about this entry (`Fact.subjects`).
-    AddSubjectFact(Slug),
-    /// Unlink a Fact from this entry (`Fact.subjects`).
-    RemoveSubjectFact {
-        entity: Slug,
-        fact: Slug,
-    },
-    /// Add or update what this entry knows about a Fact (or pick/create one).
-    SetKnowledge {
-        entity: Slug,
-        fact: Option<Slug>,
-    },
-    /// Create a Fact Group with atomic facts linked to this entry.
-    CreateFactGroupForEntity {
-        entity: Slug,
-        as_knowledge: bool,
-    },
-}
-
-impl EntitySheetEvent {
-    /// The writer asked for something, so they are in this sheet.
-    pub fn is_request(&self) -> bool {
-        match self {
-            Self::Changed | Self::NamesFinished | Self::SelectionChanged => false,
-            Self::OpenEntity { .. }
-            | Self::Create(_)
-            | Self::OpenManuscript(_)
-            | Self::AddAlias(..)
-            | Self::AddToDictionary(_)
-            | Self::MarkUpToDate(_)
-            | Self::ChooseDate(_)
-            | Self::ChangeType(_)
-            | Self::PreviewAt(_)
-            | Self::OpenFact(_)
-            | Self::AddSubjectFact(_)
-            | Self::RemoveSubjectFact { .. }
-            | Self::SetKnowledge { .. }
-            | Self::CreateFactGroupForEntity { .. } => true,
-        }
-    }
-}
 
 /// One choice in a select: a label and the value it stands for (`None` for
 /// the empty choice).
@@ -229,6 +158,8 @@ pub struct EntitySheet {
     next_uid: usize,
     /// Precomputed facts & knowledge snapshot for `Facts`/`Knowledge` fields.
     knowledge: SheetKnowledge,
+    /// Expanded inline quick-add draft for a categorized `Facts` section.
+    quick_fact: Option<structured::InlineFactDraft>,
     /// Fields the type doesn't define, as `(label, text)`.
     others: Vec<(String, String)>,
     body: Entity<SceneEditor>,
@@ -312,6 +243,7 @@ impl EntitySheet {
             fields: Vec::new(),
             next_uid: 0,
             knowledge: SheetKnowledge::default(),
+            quick_fact: None,
             others: Vec::new(),
             form_subscriptions: Vec::new(),
             body,

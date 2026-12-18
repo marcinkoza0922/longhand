@@ -4,6 +4,7 @@ use std::cell::Cell;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter, DialogId};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::select::Select;
 use gpui_kit::component::{Sizable as _, WindowExt as _, v_flex};
 use gpui_kit::*;
@@ -22,14 +23,18 @@ pub(super) enum ChangeOutcome {
 impl Page {
     pub(super) fn edit(&mut self, target: String, original: Option<Field>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(ws) = self.workspace.upgrade() else { return };
-        let (parent_title, types, levels) = {
+        let (parent_title, types, levels, fact_categories) = {
             let p = &ws.read(cx).project;
             let parent_title = self.target_title(&target, p);
             let mut types = vec![Choice::new("Any entry", None)];
             types.extend(p.entity_types().map(|(id, t)| Choice::new(t.name.clone(), Some(id.to_string()))));
             let mut levels = vec![Choice::new("Any section", None)];
             levels.extend(p.levels().iter().map(|l| Choice::new(l.name.clone(), Some(l.id.to_string()))));
-            (parent_title, types, levels)
+            let mut fact_categories = vec![Choice::new("Other / uncategorized facts", None)];
+            fact_categories.extend(
+                p.predicates().categories().into_iter().map(|(k, label)| Choice::new(label, Some(k))),
+            );
+            (parent_title, types, levels, fact_categories)
         };
         let title = if original.is_some() {
             format!("Edit field — {parent_title}")
@@ -37,7 +42,16 @@ impl Page {
             format!("New field — {parent_title}")
         };
         let editor = cx.new(|cx| {
-            FieldEditor::new(self.workspace.clone(), target, original.clone(), types, levels, window, cx)
+            FieldEditor::new(
+                self.workspace.clone(),
+                target,
+                original.clone(),
+                types,
+                levels,
+                fact_categories,
+                window,
+                cx,
+            )
         });
         let editor_for_dialog = editor.clone();
         let page = cx.entity().downgrade();
@@ -96,11 +110,12 @@ impl Page {
                 .w(px(520.))
                 .child(
                     div()
-                        .id("field-editor-scroll")
                         .debug_selector(|| "field-editor-modal".into())
                         .max_h(max_h)
-                        .overflow_y_scroll()
-                        .child(editor.clone()),
+                        .pr_3()
+                        .child(editor.clone())
+                        .overflow_y_scrollbar()
+                        .id("field-editor-scroll"),
                 )
                 .footer(footer)
                 .on_ok(move |_, window, cx| {
@@ -295,7 +310,14 @@ impl Page {
                 .description(
                     v_flex()
                         .gap_2()
-                        .child(div().id("field-impact").max_h(px(230.)).overflow_y_scroll().child(detail.clone()))
+                        .child(
+                            div()
+                                .max_h(px(230.))
+                                .pr_3()
+                                .child(detail.clone())
+                                .overflow_y_scrollbar()
+                                .id("field-impact"),
+                        )
                         .children(destination.as_ref().map(|choice| Select::new(choice).small())),
                 )
                 .on_ok(move |_, window, cx| {

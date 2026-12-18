@@ -86,4 +86,5 @@ mod fact_groups;
 mod ids;
 mod records;
 mod staleness;
+mod structured_facts;
 mod timeline;

@@ -322,7 +322,7 @@ impl Preview {
                 )
             })
             .collect::<Vec<_>>();
-        (links.len() > 1).then(|| h_flex().id("mention-books").gap_2().overflow_x_scroll().children(links))
+        (links.len() > 1).then(|| h_flex().gap_2().children(links).overflow_x_scrollbar().id("mention-books"))
     }
 }
 

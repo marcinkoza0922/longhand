@@ -243,8 +243,10 @@ date is always on a date.
 
 Make them with **New ▾** at the top of a view, with **New event…**, **New
 fact…** and **New thread…** from the command palette, or from the binder's context menu on **Events**, **Facts**
-or **Threads**. Give the title (for a fact, its statement), and it opens
-with its first field ready to type in.
+or **Threads**. **New fact…** opens the visual structured fact builder (or
+switch to **Freeform** for a single custom sentence). You can also add
+structured facts inline directly inside a Codex entry's **Relationships**,
+**Likes & dislikes**, or **Places & affiliations** sections.
 
 Open one from a view (select it and press Enter), from the inspector, from
 Review, or by clicking a reference to it.
@@ -269,18 +271,26 @@ or remove it; **Add event…**. Under **Also in it** are events that name the
 thread in their own **Threads** but aren't in its order yet; **+** puts one
 at the end.
 
-**Fact**: the statement; **Truth** (True or False: a fact can be a lie
-that characters believe); **Group** (optional [Fact Group](#fact-groups));
-**About** (Codex entries this fact describes); and **Who knows**: for each
-character (or **The reader**, for dramatic irony), the changes in what they know:
+**Fact**: the statement (auto-generated from live entry names for structured
+facts, or custom phrasing); optional **Structure** (`Subject → Relation →
+Target` with an optional qualifier such as *father* or *older sister*);
+optional **Active during** span (`From` / `Until` a scene, event or date — when
+a fact changes over time, click the calendar icon on a Codex row to end the old
+fact and optionally start a replacement at the same story point); **Truth**
+(True or False: a fact can be a lie that characters believe); **Group**
+(optional [Fact Group](#fact-groups)); **About** (Codex entries this fact
+describes); and **Who knows**: for each character (or **The reader**, for
+dramatic irony), the changes in what they know:
 
 - the **state**: Unaware, Suspects, Knows, Believes otherwise or Forgot;
 - **when**: from the start, on a calendar date, at a scene, or at an event (click to choose);
 - what they believe or suspect instead, who or what they learned it from
   (typed, or **Entry…** to pick one), and an optional **Note**.
 
-Keep facts short and atomic; if a statement joins multiple claims or sentences,
-Longhand shows a quiet, dismissible nudge to split it into a **Fact Group**.
+Project-specific relations can be added inline via **Custom relation…** in the
+fact builder and are stored in `codex/predicates.toml`. Keep freeform facts
+short and atomic; if a statement joins multiple claims or sentences, Longhand
+shows a quiet, dismissible nudge to split it into a **Fact Group**.
 
 ### Fact Groups
 <!-- keywords: completeness, rollup, red, yellow, orange, green -->

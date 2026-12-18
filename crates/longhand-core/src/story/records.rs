@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
+use super::structured::{FactSpan, FactStructure};
 use super::time::TimeSpec;
 use crate::Slug;
 use crate::entity::Provenance;
@@ -155,6 +156,12 @@ pub struct Fact {
     /// Codex entry ids this fact is about (powers the Codex `Facts` field).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub subjects: Vec<Slug>,
+    /// Optional Subject–Predicate–Object structure for viewpoint-projected facts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub structure: Option<FactStructure>,
+    /// Optional story-time validity span (`from` / `until`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub valid: Option<FactSpan>,
     #[serde(default)]
     pub provenance: Provenance,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -416,6 +423,8 @@ story_record!(Fact, RecordKind::Fact, statement, |id, statement| Fact {
     truth: true,
     group: None,
     subjects: Vec::new(),
+    structure: None,
+    valid: None,
     provenance: Provenance::Human,
     source_hashes: SourceHashes::new(),
     states: Vec::new(),

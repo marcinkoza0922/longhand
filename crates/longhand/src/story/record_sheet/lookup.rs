@@ -7,7 +7,7 @@ use longhand_core::story::records::READER;
 use longhand_core::story::stale::StaleReason;
 use longhand_core::story::time::{Span, TimeRef, TimeSpec};
 use longhand_core::story::timeline::Timeline;
-use longhand_core::story::{Calendars, Event, RecordRef, Thread};
+use longhand_core::story::{Calendars, Event, PredicateCatalog, RecordRef, Thread};
 use longhand_core::{Project, Slug};
 
 use crate::create::Types;
@@ -54,6 +54,7 @@ pub struct Lookup {
     pub threads: Vec<Named>,
     /// Fact groups by name.
     pub fact_groups: Vec<Named>,
+    pub predicates: PredicateCatalog,
     pub types: Types,
     calendars: Calendars,
     timeline: Timeline,
@@ -143,8 +144,9 @@ impl Lookup {
             Some(RecordRef::Entity(_) | RecordRef::Event(_) | RecordRef::Fact(_)) | None => Vec::new(),
         };
 
+        let predicates = project.predicates().clone();
         let types = Types::of(project);
-        Self { entities, scenes, events, threads, fact_groups, types, calendars, timeline, stale, naming }
+        Self { entities, scenes, events, threads, fact_groups, predicates, types, calendars, timeline, stale, naming }
     }
 
     pub fn list(&self, target: Target) -> &[Named] {

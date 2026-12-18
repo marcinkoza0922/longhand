@@ -18,7 +18,10 @@ impl EntitySheet {
             .fields
             .iter()
             .filter(|f| match f.def.kind {
-                longhand_core::entity::FieldKind::Facts => !self.knowledge.subject_facts.is_empty(),
+                longhand_core::entity::FieldKind::Facts => match f.def.category.as_deref() {
+                    Some(cat) => self.knowledge.structured_sections.get(cat).is_some_and(|v| !v.is_empty()),
+                    None => !self.knowledge.subject_facts.is_empty(),
+                },
                 longhand_core::entity::FieldKind::Knowledge => {
                     !self.knowledge.knowledge_groups.is_empty() || !self.knowledge.ungrouped_knowledge.is_empty()
                 }

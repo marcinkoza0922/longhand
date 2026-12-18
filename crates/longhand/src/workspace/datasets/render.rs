@@ -1,6 +1,7 @@
 //! A scrollable table with independent pages for the sources of a calculation.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -125,9 +126,16 @@ impl Browser {
             }
             content = content.child(line);
         }
-        v_flex().id("dataset-rows").debug_selector(|| "dataset-rows".into()).flex_1().min_h_0()
-            .overflow_y_scroll().overflow_x_scroll().child(content)
-            .when(table.total_rows == 0, |v| v.child(div().p_3().child("No matches. Try another scope or clear a filter.")))
+        v_flex()
+            .debug_selector(|| "dataset-rows".into())
+            .flex_1()
+            .min_h_0()
+            .child(content)
+            .when(table.total_rows == 0, |v| {
+                v.child(div().p_3().child("No matches. Try another scope or clear a filter."))
+            })
+            .overflow_scrollbar()
+            .id("dataset-rows")
     }
 
     pub(super) fn inspect(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -159,7 +167,15 @@ impl Browser {
             if self.custom.is_some() {
                 let values = table.columns.iter().filter_map(|c| Some(format!("{} · {}",c.label,display(ix.values.get(&c.key)?))))
                     .collect::<Vec<_>>().join("   ");
-                body = body.child(div().id("view-values").max_h(px(68.)).overflow_y_scroll().text_xs().child(values));
+                body = body.child(
+                    div()
+                        .max_h(px(68.))
+                        .pr_3()
+                        .text_xs()
+                        .child(values)
+                        .overflow_y_scrollbar()
+                        .id("view-values"),
+                );
             }
             body = body.child(h_flex().gap_2().flex_wrap()
                 .child(Button::new("dataset-return").small().ghost().label("Back to results")
@@ -176,7 +192,16 @@ impl Browser {
                 .when_some(self.custom.as_ref().and_then(|d| d.endpoint.clone()),|bar,id| bar.child(
                     Button::new("view-end").small().outline().label(format!("Open end · {id}"))
                         .on_click(cx.listener(|b,_,w,cx| b.open_endpoint(w,cx))))))
-                .child(v_flex().id("dataset-links").flex_1().min_h_0().gap_1().overflow_y_scroll().children(links));
+                .child(
+                    v_flex()
+                        .flex_1()
+                        .min_h_0()
+                        .gap_1()
+                        .pr_3()
+                        .children(links)
+                        .overflow_y_scrollbar()
+                        .id("dataset-links"),
+                );
             (self.page.source_offset, self.page.source_limit, ix.source_count, ix.sources.len())
         } else {
             body = body.child(self.rows(table, cx));
@@ -218,16 +243,33 @@ impl Render for Browser {
                 let label = book.map_or_else(|| scope.to_owned(), |id| format!("Book · {id}"));
                 let mut messages = vec![label];
                 messages.extend(p.warnings.iter().cloned());
-                body = body.child(div().id("view-warnings").max_h(px(58.)).overflow_y_scroll()
-                    .text_xs().child(messages.join("   ·   ")));
+                body = body.child(
+                    div()
+                        .max_h(px(58.))
+                        .pr_3()
+                        .text_xs()
+                        .child(messages.join("   ·   "))
+                        .overflow_y_scrollbar()
+                        .id("view-warnings"),
+                );
             }
             if !d.message.is_empty() && d.raw.is_none() { body = body.child(div().text_xs().child(d.message.clone())); }
         } else { body = body.child(controls); }
         body = body.child(conditions);
         match &self.result {
             None => body = body.child(div().flex_1().child("Updating from the saved draft…")),
-            Some(Err(message)) => body = body.child(div().id("view-error").flex_1().min_h_0().overflow_y_scroll()
-                .text_color(cx.theme().danger).child(message.clone())),
+            Some(Err(message)) => {
+                body = body.child(
+                    div()
+                        .flex_1()
+                        .min_h_0()
+                        .pr_3()
+                        .text_color(cx.theme().danger)
+                        .child(message.clone())
+                        .overflow_y_scrollbar()
+                        .id("view-error"),
+                );
+            }
             Some(Ok(table)) => body = body.child(self.graphic(window,self.table(table,cx),cx)),
         }
         body.child(h_flex().gap_2().justify_end()

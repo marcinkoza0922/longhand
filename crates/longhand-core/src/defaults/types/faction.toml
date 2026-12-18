@@ -8,12 +8,25 @@ kind = "list"
 help = "Other names for this group. Used for automatic links."
 
 [[field]]
-key = "members"
-kind = "ref"
-to = "character"
-multiple = true
-help = "Characters who belong to this faction."
-
-[[field]]
 key = "summary"
 kind = "longtext"
+
+[[field]]
+key = "affiliations"
+name = "Members & leaders"
+kind = "facts"
+category = "affiliations"
+help = "People who belong to, lead or work for this faction."
+
+[[field]]
+key = "relationships"
+name = "Relationships"
+kind = "facts"
+category = "relationships"
+help = "Allies, rivals and enemies of this faction."
+
+[[field]]
+key = "facts"
+name = "Other facts"
+kind = "facts"
+help = "Canonical facts about this faction."

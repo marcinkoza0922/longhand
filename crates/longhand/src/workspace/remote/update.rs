@@ -6,6 +6,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex,
 };
@@ -373,15 +374,24 @@ impl Render for Review {
                 .gap_3()
                 .h(height)
                 .items_start()
-                .child(div().w(relative(0.32)).h_full().id("update-list").overflow_y_scroll().child(self.contents(cx)))
+                .child(
+                    div()
+                        .w(relative(0.32))
+                        .h_full()
+                        .pr_3()
+                        .child(self.contents(cx))
+                        .overflow_y_scrollbar()
+                        .id("update-list"),
+                )
                 .child(
                     detail.child(
                         div()
                             .flex_1()
                             .min_h_0()
-                            .id(("update-detail", self.selected))
-                            .overflow_y_scroll()
-                            .child(self.detail(cx)),
+                            .pr_3()
+                            .child(self.detail(cx))
+                            .overflow_y_scrollbar()
+                            .id(("update-detail", self.selected)),
                     ),
                 ),
         );

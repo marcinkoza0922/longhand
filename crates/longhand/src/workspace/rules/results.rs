@@ -2,6 +2,7 @@
 //! Build only one page of rows, even for a whole novel's phrase counts.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -297,11 +298,10 @@ impl Panel {
                     .on_click(cx.listener(|p, _, _, cx| p.step(true, cx))),
             );
         let mut body = div()
-            .id(("rules-report", self.selected))
             .debug_selector(|| "rules-report".into())
             .flex_1()
             .min_h_0()
-            .overflow_y_scroll();
+            .pr_3();
         if self.tab == Tab::Matches
             && let Some(hit) = report.hits.get(self.selected)
         {
@@ -324,7 +324,12 @@ impl Panel {
                 }
             }
         }
-        v_flex().size_full().text_sm().gap_2().child(heading).child(body)
+        v_flex()
+            .size_full()
+            .text_sm()
+            .gap_2()
+            .child(heading)
+            .child(body.overflow_y_scrollbar().id(("rules-report", self.selected)))
             .child(div().text_xs().text_color(cx.theme().muted_foreground)
                 .child("Unicode word and sentence boundaries in visible prose. Counts ignore case. Phrases have two or three words in a sentence. Repeated neighbours are identical adjacent words."))
             .into_any_element()

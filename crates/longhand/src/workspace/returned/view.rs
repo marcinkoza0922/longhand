@@ -2,6 +2,7 @@
 //! which suggestions or comments to add. The project stays untouched.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex,
 };
@@ -221,9 +222,8 @@ impl Render for Preview {
         let muted = cx.theme().muted_foreground;
         let count = self.comparison.items.len();
         let mut body = v_flex()
-            .id(("return-detail", self.selected))
             .max_h(window.viewport_size().height * 0.52)
-            .overflow_y_scroll()
+            .pr_3()
             .gap_3()
             .child(div().text_color(muted).text_xs().child(description(&self.comparison.draft)))
             .children(self.comparison.warnings.iter().map(|&warning| div().text_xs().child(warning)))
@@ -257,7 +257,7 @@ impl Render for Preview {
             .capture_key_down(cx.listener(Self::key))
             .debug_selector(|| "return-preview".into())
             .child(div().font_medium().child(format!("{}  ·  {}", self.name, self.comparison.draft.name)))
-            .child(body)
+            .child(body.overflow_y_scrollbar().id(("return-detail", self.selected)))
             .child(
                 div()
                     .text_xs()

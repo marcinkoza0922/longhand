@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{InputEvent, TextareaState};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -262,12 +263,13 @@ impl Render for Panel {
             .when(!self.message.is_empty(), |panel| {
                 panel.child(
                     div()
-                        .id("rules-message")
                         .debug_selector(|| "rules-message".into())
                         .max_h(px(72.))
-                        .overflow_y_scroll()
+                        .pr_3()
                         .text_sm()
-                        .child(self.message.clone()),
+                        .child(self.message.clone())
+                        .overflow_y_scrollbar()
+                        .id("rules-message"),
                 )
             })
             .child(

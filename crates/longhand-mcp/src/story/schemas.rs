@@ -98,10 +98,26 @@ pub fn event_properties() -> Value {
 pub fn fact_properties() -> Value {
     json!({
         "id": id_schema("fact", "admiral-is-maras-father"),
-        "statement": { "type": "string", "description": "The fact, as a single atomic sentence, e.g. \"Admiral Hale is Mara's father.\" Required when creating." },
+        "statement": { "type": "string", "description": "The fact, as a single atomic sentence, e.g. \"Admiral Hale is Mara's father.\" Optional when `structure` is provided (generated automatically)." },
         "truth": { "type": ["boolean", "null"], "description": "Whether the statement is true (default true)." },
         "group": nullable_text("Optional fact group id this fact belongs to. null removes it from its group."),
         "subjects": id_list("Codex entity ids this fact is about (shown in their Facts field)."),
+        "structure": {
+            "type": ["object", "null"],
+            "description": "Optional structured Subject–Predicate–Target form so the fact projects by viewpoint onto Codex sections (Relationships, Likes & dislikes, Places & affiliations). null clears structure.",
+            "properties": {
+                "predicate": { "type": "string", "description": "Predicate slug, e.g. \"friends-with\", \"sibling-of\", \"parent-of\", \"enemies-with\", \"likes\", \"dislikes\", \"lives-in\", \"lives-with\", \"works-at\", \"attends\", \"member-of\", \"leads\", \"owns\", \"located-in\"." },
+                "subject": { "type": "string", "description": "Subject Codex entity id." },
+                "object_entity": { "type": "string", "description": "Target Codex entity id (use either object_entity or object_text)." },
+                "object_text": { "type": "string", "description": "Free-text target value (e.g. \"Burgers\")." },
+                "qualifier": { "type": "string", "description": "Optional role or nuance qualifier (e.g. \"father\", \"older sister\", \"secretly\")." },
+                "custom_statement": { "type": "boolean", "description": "Keep explicit statement instead of regenerating when entries are renamed." },
+            },
+        },
+        "valid": {
+            "type": ["object", "null"],
+            "description": "Optional story-time validity span: {\"from\": anchor, \"until\": anchor} where anchor is \"start\", {\"scene\": \"<id>\"}, {\"event\": \"<id>\"}, or {\"date\": \"YYYY-MM-DD\"}. null clears the span.",
+        },
         "states": {
             "type": "object",
             "description": "Character entity id (or \"@reader\") → that character's complete list of changes, in story order. null removes the character.",

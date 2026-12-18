@@ -71,7 +71,8 @@ impl AgentRecord for Event {
 
 impl AgentRecord for Fact {
     const KEYS: &'static str = "statement (text), truth (true or false), group (fact group id), subjects (list of \
-         entity ids), states (each character's id, or \"@reader\", mapped to their complete list of changes)";
+         entity ids), structure ({predicate, subject, object_entity or object_text, optional qualifier}), valid \
+         ({from, until}), states (each character's id, or \"@reader\", mapped to their complete list of changes)";
 
     fn merge(project: &Project, fact: &mut Self, key: &str, value: &Value) -> Result<(), FieldError> {
         match key {
@@ -106,10 +107,25 @@ impl AgentRecord for Fact {
                     }
                 }
             }
+            "structure" => {
+                fact.structure = project.check_structure(value)?;
+            }
+            "valid" => {
+                fact.valid = project.check_fact_span(value)?;
+            }
             "states" => project.merge_states(fact, value)?,
             _ => return Err(FieldError::Unknown),
         }
         Ok(())
+    }
+
+    fn finish(project: &Project, fact: &mut Self, input: &crate::agent::RecordInput) {
+        if let Some(structure) = &mut fact.structure
+            && input.fields.contains_key("statement")
+        {
+            structure.custom_statement = true;
+        }
+        project.sync_structured_fact(fact);
     }
 }
 

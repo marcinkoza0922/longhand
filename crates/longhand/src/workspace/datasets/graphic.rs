@@ -6,6 +6,7 @@ use std::{cell::Cell, rc::Rc};
 use super::{Browser, controls::choose, first_page};
 use crate::binder::BinderRef;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 use longhand_core::views::{Palette, Select};
@@ -181,14 +182,13 @@ impl Browser {
             body = body.child(table);
         } else {
             let chart = div()
-                .id("chart-scroll")
                 .flex_1()
                 .min_w_0()
                 .min_h_0()
                 .h_full()
-                .overflow_x_scroll()
-                .overflow_y_scroll()
-                .child(chart);
+                .child(chart)
+                .overflow_scrollbar()
+                .id("chart-scroll");
             if wide {
                 body = body.child(
                     h_flex()

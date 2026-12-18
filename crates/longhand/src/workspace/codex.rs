@@ -88,6 +88,30 @@ impl Workspace {
                 EntitySheetEvent::CreateFactGroupForEntity { entity, as_knowledge } => {
                     this.open_fact_group_dialog(Some((entity.clone(), *as_knowledge)), None, window, cx);
                 }
+                EntitySheetEvent::QuickAddStructuredFact { subject, predicate, object, qualifier } => {
+                    this.quick_add_structured_fact(
+                        subject.clone(),
+                        predicate.clone(),
+                        object.clone(),
+                        qualifier.clone(),
+                        cx,
+                    );
+                }
+                EntitySheetEvent::OpenFactBuilder { entity, category, as_knowledge } => {
+                    let init = super::fact_groups::FactBuilderInit {
+                        subject: if *as_knowledge { None } else { entity.clone() },
+                        category: category.clone(),
+                        for_knowledge_of: if *as_knowledge { entity.clone() } else { None },
+                        ..super::fact_groups::FactBuilderInit::default()
+                    };
+                    this.open_fact_builder(init, window, cx);
+                }
+                EntitySheetEvent::EndOrChangeFact { entity, fact } => {
+                    this.open_end_or_change_fact_dialog(entity.clone(), fact.clone(), window, cx);
+                }
+                EntitySheetEvent::DeleteFact(fact_id) => {
+                    this.delete_structured_fact(fact_id.clone(), window, cx);
+                }
             }
         });
         self.restore_cursor(&target, &sheet.read(cx).body().clone(), window, cx);

@@ -232,7 +232,7 @@ pub fn codex_preset_types(genre: GenrePreset, world: WorldSetting) -> Vec<(Slug,
             }
         }
         GenrePreset::Nonfiction => {
-            types.retain(|(id, _)| id.as_str() == "place");
+            types.retain(|(id, _)| matches!(id.as_str(), "place" | "location" | "institution"));
             types.insert(
                 0,
                 make_type(
@@ -243,6 +243,9 @@ pub fn codex_preset_types(genre: GenrePreset, world: WorldSetting) -> Vec<(Slug,
                     vec![
                         text_field("role", "Role / Profession"),
                         text_field("era", "Dates / Era"),
+                        fact_section("relationships", "Relationships", "relationships"),
+                        fact_section("preferences", "Likes & dislikes", "preferences"),
+                        fact_section("affiliations", "Places & affiliations", "affiliations"),
                         facts_field(),
                         knowledge_field(),
                     ],
@@ -342,17 +345,22 @@ fn ref_field(key: &str, label: &str, target: &str) -> FieldDef {
     f
 }
 
+fn fact_section(key: &str, label: &str, category: &str) -> FieldDef {
+    let mut f = FieldDef::new(key, FieldKind::Facts);
+    f.name = label.to_owned();
+    f.category = Some(category.to_owned());
+    f
+}
+
 fn facts_field() -> FieldDef {
     let mut f = FieldDef::new("facts", FieldKind::Facts);
-    f.name = "Facts".to_owned();
-    f.multiple = true;
+    f.name = "Other facts".to_owned();
     f
 }
 
 fn knowledge_field() -> FieldDef {
     let mut f = FieldDef::new("knowledge", FieldKind::Knowledge);
     f.name = "Knowledge".to_owned();
-    f.multiple = true;
     f
 }
 

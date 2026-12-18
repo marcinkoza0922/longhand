@@ -2,6 +2,7 @@
 
 use super::Workspace;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 use longhand_core::proposal::{Proposal, Target};
@@ -130,7 +131,7 @@ impl Render for Selection {
                 },
             )));
         }
-        let mut list = v_flex().id("plan-rows").flex_1().min_h_0().gap_2().overflow_y_scroll();
+        let mut list = v_flex().flex_1().min_h_0().gap_2().pr_3();
         let mut count = 0;
         for (i, (p, selected)) in self.rows.iter().enumerate() {
             count += usize::from(*selected);
@@ -172,7 +173,7 @@ impl Render for Selection {
             .gap_2()
             .text_sm()
             .child(header)
-            .child(list)
+            .child(list.overflow_y_scrollbar().id("plan-rows"))
             .child("Include required field definitions. Unselected rows stay pending.")
             .child(
                 h_flex()

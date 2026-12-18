@@ -38,6 +38,7 @@ pub const DEFAULT_TYPES: &[(&str, &str)] = &[
     ("character-supporting", include_str!("defaults/types/character-supporting.toml")),
     ("character-minor", include_str!("defaults/types/character-minor.toml")),
     ("location", include_str!("defaults/types/location.toml")),
+    ("institution", include_str!("defaults/types/institution.toml")),
     ("item", include_str!("defaults/types/item.toml")),
     ("faction", include_str!("defaults/types/faction.toml")),
     ("concept", include_str!("defaults/types/concept.toml")),
@@ -98,6 +99,10 @@ pub struct FieldDef {
     /// For choices and references.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub multiple: bool,
+    /// For `FieldKind::Facts`, optional predicate category (e.g. `"relationships"`,
+    /// `"preferences"`, `"affiliations"`). `None` shows other/uncategorized facts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
     #[serde(flatten)]
     pub extra: toml::Table,
 }
@@ -114,6 +119,7 @@ impl FieldDef {
             help: String::new(),
             to: None,
             multiple: false,
+            category: None,
             extra: toml::Table::new(),
         }
     }
@@ -136,6 +142,7 @@ impl FieldDef {
             help: self.help.clone(),
             to: self.to.clone(),
             multiple: self.multiple,
+            category: self.category.clone(),
             min: self.min,
             max: self.max,
             extra: self.extra.clone(),
@@ -160,6 +167,7 @@ impl From<Field> for FieldDef {
             help: f.help,
             to: f.to,
             multiple: f.multiple,
+            category: f.category,
             min: f.min,
             max: f.max,
             extra: f.extra,
@@ -347,24 +355,30 @@ mod tests {
                 assert!(!ty.fields.is_empty(), "{id} should have fields");
             }
         }
-        let character: EntityType = toml::from_str(DEFAULT_TYPES[0].1).unwrap();
+        let by_id = |id: &str| -> EntityType {
+            let text = DEFAULT_TYPES.iter().find(|(k, _)| *k == id).unwrap().1;
+            toml::from_str(text).unwrap()
+        };
+        let character = by_id("character");
         assert!(character.parent.is_none());
-        let main: EntityType = toml::from_str(DEFAULT_TYPES[1].1).unwrap();
+        let main = by_id("character-main");
         assert_eq!(main.parent.as_ref().map(Slug::as_str), Some("character"));
         assert!(main.fields.is_empty());
         let role = character.fields.iter().find(|f| f.key == "role").unwrap();
         assert!(!role.options.is_empty());
-        let faction: EntityType = toml::from_str(DEFAULT_TYPES[6].1).unwrap();
-        let members = faction.fields.iter().find(|f| f.key == "members").unwrap();
-        assert_eq!(members.kind, FieldKind::Ref);
-        assert_eq!(members.to.as_ref().map(Slug::as_str), Some("character"));
-        assert!(members.multiple);
-        let location: EntityType = toml::from_str(DEFAULT_TYPES[4].1).unwrap();
+        let rels = character.fields.iter().find(|f| f.key == "relationships").unwrap();
+        assert_eq!((rels.kind, rels.category.as_deref()), (FieldKind::Facts, Some("relationships")));
+        let faction = by_id("faction");
+        let aff = faction.fields.iter().find(|f| f.key == "affiliations").unwrap();
+        assert_eq!((aff.kind, aff.category.as_deref()), (FieldKind::Facts, Some("affiliations")));
+        let location = by_id("location");
         let within = location.fields.iter().find(|f| f.key == "within").unwrap();
         assert_eq!(within.to.as_ref().map(Slug::as_str), Some("location"));
-        let item: EntityType = toml::from_str(DEFAULT_TYPES[5].1).unwrap();
-        let owner = item.fields.iter().find(|f| f.key == "owner").unwrap();
-        assert_eq!((owner.kind, owner.to.as_ref()), (FieldKind::Ref, None));
+        let institution = by_id("institution");
+        assert_eq!(institution.plural.as_str(), "institutions");
+        let item = by_id("item");
+        let ownership = item.fields.iter().find(|f| f.key == "affiliations").unwrap();
+        assert_eq!((ownership.kind, ownership.category.as_deref()), (FieldKind::Facts, Some("affiliations")));
     }
 
     fn meta() -> EntityMeta {

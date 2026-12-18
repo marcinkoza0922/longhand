@@ -6,6 +6,7 @@ use std::path::Path;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::{DialogClose, DialogFooter};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, StyledExt as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -105,8 +106,9 @@ impl Workspace {
                     .iter()
                     .zip(data)
                     .map(|(source, comparison)| source.render(comparison, this.clone(), cx));
-                body = body
-                    .child(v_flex().gap_3().id("source-changes").max_h(px(350.)).overflow_y_scroll().children(rows));
+                body = body.child(
+                    v_flex().gap_3().max_h(px(350.)).pr_3().children(rows).overflow_y_scrollbar().id("source-changes"),
+                );
             } else {
                 body = body.child("Looking for the earlier prose in History…");
             }

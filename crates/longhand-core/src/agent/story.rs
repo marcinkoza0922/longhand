@@ -65,8 +65,19 @@ impl Project {
 
     fn agent_create_record<R: AgentRecord>(&mut self, input: &RecordInput) -> Result<WriteOutcome> {
         let (kind, key) = (R::KIND.key(), title_key(R::KIND));
-        let title = input.fields.get(key).and_then(scalar_string).unwrap_or_default();
-        let title = title.trim();
+        let explicit_title = input.fields.get(key).and_then(scalar_string).unwrap_or_default();
+        let derived_title = if explicit_title.trim().is_empty() && R::KIND == RecordKind::Fact {
+            input
+                .fields
+                .get("structure")
+                .and_then(|v| self.check_structure(v).ok().flatten())
+                .map(|s| self.render_structured_statement(&s))
+                .unwrap_or_default()
+        } else {
+            String::new()
+        };
+        let title_owned = if !explicit_title.trim().is_empty() { explicit_title } else { derived_title };
+        let title = title_owned.trim();
         if title.is_empty() {
             return Err(invalid(match &input.id {
                 Some(id) => format!("there's no {kind} {id}; to create {} with that id, give its {key} too", a_kind(R::KIND)),
@@ -186,6 +197,7 @@ impl Project {
         if !errors.is_empty() {
             return Err(invalid(errors.join("\n")));
         }
+        R::finish(self, &mut record, input);
         self.stamp_sources(record.source_hashes_mut(), &input.sources);
         Ok(record)
     }
@@ -216,6 +228,9 @@ trait AgentRecord: Stored {
     /// Merge one key's value into the record; [`FieldError::Unknown`] for
     /// a key the kind doesn't have.
     fn merge(project: &Project, record: &mut Self, key: &str, value: &Value) -> Result<(), FieldError>;
+
+    /// Post-merge hook once all fields are applied.
+    fn finish(_project: &Project, _record: &mut Self, _input: &RecordInput) {}
 }
 
 mod merge;

@@ -4,6 +4,7 @@
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu};
+use gpui_kit::component::scroll::{Scrollable, ScrollableElement as _};
 use gpui_kit::component::{Sizable as _, StyledExt as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -67,10 +68,9 @@ pub const HEADER_H: f32 = 36.;
 
 /// The header row every view starts with: the view dropdown
 /// (`crate::view_switcher::view_title`), then the view's own controls.
-pub fn header(cx: &App) -> Stateful<Div> {
+#[track_caller]
+pub fn header(cx: &App) -> Scrollable<Div> {
     h_flex()
-        .id("story-header")
-        .overflow_x_scroll()
         .flex_none()
         .h(px(HEADER_H))
         .w_full()
@@ -78,6 +78,7 @@ pub fn header(cx: &App) -> Stateful<Div> {
         .gap_2()
         .border_b_1()
         .border_color(cx.theme().border)
+        .overflow_x_scrollbar()
 }
 
 /// What a view's **New ▾** makes: what it shows, the most fitting first.
