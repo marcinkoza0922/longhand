@@ -378,6 +378,7 @@ impl Reshaped {
                         title,
                         synopsis: String::new(),
                         scenes: Vec::new(),
+                        threads: Vec::new(),
                     };
                     ids.sections.push(new.clone());
                     sections.push(new);
@@ -432,6 +433,7 @@ impl Reshaped {
                     title,
                     synopsis: String::new(),
                     scenes,
+                    threads: Vec::new(),
                 };
                 ids.sections.push(new.clone());
                 sections.push(new);

@@ -100,6 +100,11 @@ impl Project {
                 Value::String(self.check_ref(&def, meta, value)?)
             }
             FieldKind::Date => check_date(key, value, meta.extra.get(key))?,
+            FieldKind::Facts | FieldKind::Knowledge => {
+                return Err(FieldError::Invalid(format!(
+                    "{key} is backed by the knowledge base (codex/facts/); use upsert_fact instead"
+                )));
+            }
         };
         if matches!(def.kind, FieldKind::Number | FieldKind::Bool | FieldKind::Scene | FieldKind::Section)
             || (def.kind == FieldKind::Enum && def.multiple)
@@ -319,7 +324,9 @@ pub(super) fn field_list(ty: &EntityType) -> String {
             | FieldKind::List
             | FieldKind::Bool
             | FieldKind::Scene
-            | FieldKind::Section) => {
+            | FieldKind::Section
+            | FieldKind::Facts
+            | FieldKind::Knowledge) => {
                 format!("{} ({})", f.key, kind.key())
             }
         });

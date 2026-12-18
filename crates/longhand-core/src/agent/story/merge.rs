@@ -70,8 +70,8 @@ impl AgentRecord for Event {
 }
 
 impl AgentRecord for Fact {
-    const KEYS: &'static str = "statement (text), truth (true or false), states (each character's id, or \
-         \"@reader\", mapped to their complete list of changes)";
+    const KEYS: &'static str = "statement (text), truth (true or false), group (fact group id), subjects (list of \
+         entity ids), states (each character's id, or \"@reader\", mapped to their complete list of changes)";
 
     fn merge(project: &Project, fact: &mut Self, key: &str, value: &Value) -> Result<(), FieldError> {
         match key {
@@ -87,6 +87,22 @@ impl AgentRecord for Fact {
                             "truth takes true or false, not {} ({other})",
                             value_kind(other)
                         )));
+                    }
+                }
+            }
+            "group" => {
+                fact.group = match value {
+                    Value::Null => None,
+                    Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_) | Value::Object(_) => {
+                        Some(project.ref_one(key, value, Ref::FactGroup, None)?)
+                    }
+                }
+            }
+            "subjects" => {
+                fact.subjects = match value {
+                    Value::Null => Vec::new(),
+                    Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_) | Value::Object(_) => {
+                        project.ref_list(key, value, Ref::Entity, None)?
                     }
                 }
             }

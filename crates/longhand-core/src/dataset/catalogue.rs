@@ -209,7 +209,7 @@ pub fn describe(project: &Project, source: Source, level: Option<&Slug>, entry_t
             K::Number => Number,
             K::Date => Date,
             K::Bool => Boolean,
-            K::Ref | K::Scene | K::Section => Reference,
+            K::Ref | K::Scene | K::Section | K::Facts | K::Knowledge => Reference,
         };
         let mut col = Column::new(&format!("custom.{}", field.key), kind, field.is_list(), true);
         if kind == Date && !col.list {
@@ -227,7 +227,7 @@ pub fn describe(project: &Project, source: Source, level: Option<&Slug>, entry_t
                 K::Number => Number,
                 K::Date => Date,
                 K::Bool => Boolean,
-                K::Ref | K::Scene | K::Section => Reference,
+                K::Ref | K::Scene | K::Section | K::Facts | K::Knowledge => Reference,
             };
             let mut col = Column::new(&format!("custom.{}", field.key), kind, field.multiple || field.kind == K::List, true);
             col.label = field.label();

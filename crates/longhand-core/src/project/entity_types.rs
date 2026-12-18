@@ -202,6 +202,26 @@ impl Project {
             }
             field.field("").check_settings(self, Some(id))?;
         }
+        let own_knowledge = ty.fields.iter().filter(|f| f.kind == FieldKind::Knowledge).count();
+        let inherited_knowledge = inherited
+            .iter()
+            .filter(|(f, _, _)| f.kind == FieldKind::Knowledge && !ty.disabled_fields.contains(&f.key))
+            .count();
+        if own_knowledge + inherited_knowledge > 1 {
+            return invalid("a Codex type can only have one Knowledge field".into());
+        }
+        if own_knowledge > 0 {
+            for desc in self.entity_type_descendants(id) {
+                if let Some(desc_ty) = self.entity_type(&desc)
+                    && desc_ty.fields.iter().any(|f| f.kind == FieldKind::Knowledge)
+                {
+                    return invalid(format!(
+                        "subtype \"{}\" already defines a Knowledge field; a type can only have one",
+                        desc_ty.name
+                    ));
+                }
+            }
+        }
         Ok(())
     }
 

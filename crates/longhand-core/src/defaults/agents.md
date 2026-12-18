@@ -87,8 +87,9 @@ in findings. Never propose fixes during a review.
 | `annotations/<scene>.jsonl` | Comments, suggestions and link overrides, per scene |
 | `proposals/<id>.toml` | Agents' proposed changes to the writer's records |
 | `codex/calendars/<id>.toml` | Calendars (the writer's; the default is in `longhand.toml`) |
-| `timeline/events/<id>.toml` | Events: what happens when, on the page or off it |
-| `knowledge/<id>.toml` | Facts: who knows what, and from when |
+| `codex/events/<id>.toml` | Events: what happens when, on the page or off it |
+| `codex/facts/<id>.toml` | Facts: who knows what, and from when |
+| `codex/facts/groups/<id>.toml` | Fact groups: named collections of atomic facts |
 | `threads/<id>.toml` | Plot threads: main plot, subplots, arcs |
 | `findings/<id>.toml` | Findings: plot holes, loose ends and other problems in the story |
 | `notes/` | The writer's scratch space: ideas, drafts, things undecided. `search` with scope `everything` finds them |
@@ -111,7 +112,7 @@ in findings. Never propose fixes during a review.
   parent's fields, such as `character-main` under `character`), optional
   `disabled_fields` (inherited field keys turned off on a subtype), and
   `[[field]]` entries: `key`, `kind` (`text`, `longtext`, `number`, `enum`,
-  `list`, `ref`, `date`, `bool`, `scene`, `section`), `options` (enum), `to`
+  `list`, `ref`, `date`, `bool`, `scene`, `section`, `facts`, `knowledge`), `options` (enum), `to`
   (ref: the type it points to — subtypes match too), `multiple` (ref: a list
   of ids), `help`.
 - Entity **names and `aliases` are linked automatically** wherever they

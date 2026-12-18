@@ -132,7 +132,7 @@ fn plurals() {
 
 #[test]
 fn presets_use_act_and_volume_and_attach_special_leaves() {
-    assert_eq!(ProjectPreset::ALL.len(), 4);
+    assert_eq!(ProjectPreset::ALL.len(), 6);
     assert_eq!(
         ProjectPreset::ActChapter.levels().iter().map(|l| l.name.as_str()).collect::<Vec<_>>(),
         ["Act", "Chapter", "Scene"]

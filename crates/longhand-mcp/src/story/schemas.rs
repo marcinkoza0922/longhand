@@ -68,6 +68,8 @@ fn change_schema() -> Value {
             "from": { "type": "string", "enum": ["start"], "description": "From the start of the story." },
             "at_scene": { "type": "string", "description": "From this scene on: a scene id." },
             "at_event": { "type": "string", "description": "From this event on: an event id." },
+            "at_date": { "type": "string", "description": "From this calendar date on: e.g. \"1182-03-14\"." },
+            "calendar": { "type": "string", "description": "Calendar id for at_date, if not the default." },
             "belief": { "type": "string", "description": "What they believe instead (believes_false), or what they suspect." },
             "source": { "type": "string", "description": "Who or what they learned it from: an entity id, or words." },
             "note": { "type": "string" },
@@ -96,8 +98,10 @@ pub fn event_properties() -> Value {
 pub fn fact_properties() -> Value {
     json!({
         "id": id_schema("fact", "admiral-is-maras-father"),
-        "statement": { "type": "string", "description": "The fact, as a sentence, e.g. \"Admiral Hale is Mara's father.\" Required when creating." },
+        "statement": { "type": "string", "description": "The fact, as a single atomic sentence, e.g. \"Admiral Hale is Mara's father.\" Required when creating." },
         "truth": { "type": ["boolean", "null"], "description": "Whether the statement is true (default true)." },
+        "group": nullable_text("Optional fact group id this fact belongs to. null removes it from its group."),
+        "subjects": id_list("Codex entity ids this fact is about (shown in their Facts field)."),
         "states": {
             "type": "object",
             "description": "Character entity id (or \"@reader\") → that character's complete list of changes, in story order. null removes the character.",
@@ -105,6 +109,14 @@ pub fn fact_properties() -> Value {
         },
         "sources": sources_schema(),
         "note": note_schema(),
+    })
+}
+
+pub fn fact_group_properties() -> Value {
+    json!({
+        "id": { "type": "string", "description": "Fact group id to update. Omit to create from name." },
+        "name": { "type": "string", "description": "Group name, e.g. \"True nature of the villain\". Required when creating." },
+        "description": nullable_text("Short description of what this group of facts covers."),
     })
 }
 

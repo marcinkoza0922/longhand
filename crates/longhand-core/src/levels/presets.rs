@@ -11,6 +11,8 @@ pub enum ProjectPreset {
     ChapterOnly,
     BookActChapter,
     Series,
+    Anthology,
+    ShortStory,
 }
 
 /// Optional front- and back-matter leaf levels that can be included alongside
@@ -91,11 +93,13 @@ impl SpecialLeaf {
 }
 
 impl ProjectPreset {
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 6] = [
         Self::ActChapter,
         Self::ChapterOnly,
         Self::BookActChapter,
         Self::Series,
+        Self::Anthology,
+        Self::ShortStory,
     ];
 
     pub const fn label(self) -> &'static str {
@@ -104,6 +108,8 @@ impl ProjectPreset {
             Self::ChapterOnly => "Chapter › Scene",
             Self::BookActChapter => "Book › Act › Chapter › Scene",
             Self::Series => "Series (Volume › Act › Chapter › Scene)",
+            Self::Anthology => "Anthology (Story › Scene)",
+            Self::ShortStory => "Short story (Scenes)",
         }
     }
 
@@ -113,6 +119,8 @@ impl ProjectPreset {
             Self::ChapterOnly => "Chapters holding scenes",
             Self::BookActChapter => "One work divided into books, acts, chapters and scenes",
             Self::Series => "Multiple volumes sharing a Codex",
+            Self::Anthology => "Multiple stories sharing a Codex or collection",
+            Self::ShortStory => "A single short story made of scenes",
         }
     }
 
@@ -122,6 +130,8 @@ impl ProjectPreset {
             Self::ChapterOnly => Levels::from_chain_scene(&["Chapter", "Scene"], None),
             Self::BookActChapter => Levels::from_chain_scene(&["Book", "Act", "Chapter", "Scene"], None),
             Self::Series => Levels::from_chain_scene(&["Volume", "Act", "Chapter", "Scene"], Some(0)),
+            Self::Anthology => Levels::from_chain_scene(&["Story", "Scene"], Some(0)),
+            Self::ShortStory => Levels::from_chain_scene(&["Scene"], None),
         }
     }
 

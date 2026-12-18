@@ -71,13 +71,14 @@ impl KnowledgeView {
             StepKind::Start => "START",
             StepKind::Scene => "SCENE",
             StepKind::Event => "EVENT",
+            StepKind::Date => "DATE",
         });
         let title = info.map(|i| match i.kind {
             StepKind::Start => match self.order {
                 Order::Reading => "Before the first scene".to_owned(),
                 Order::Story => "Before the first dated scene or event".to_owned(),
             },
-            StepKind::Scene | StepKind::Event => i.title.clone(),
+            StepKind::Scene | StepKind::Event | StepKind::Date => i.title.clone(),
         });
         let mut details: Vec<String> = Vec::new();
         if let Some(info) = info {
@@ -93,7 +94,7 @@ impl KnowledgeView {
         let line = header(cx)
             .gap_2()
             .border_b_0()
-            .child(view_title(self.switcher.as_ref(), StoryView::Knowledge))
+            .child(view_title(StoryView::Knowledge))
             .child(new_button(StoryView::Knowledge, &self.focus, cx))
             .child(
                 h_flex()
@@ -131,7 +132,7 @@ impl KnowledgeView {
             let current = i == self.step;
             let passed = i <= self.step;
             let height = match s.kind {
-                StepKind::Event => 6.,
+                StepKind::Event | StepKind::Date => 6.,
                 StepKind::Start | StepKind::Scene => 10.,
             };
             div()
@@ -157,6 +158,7 @@ impl KnowledgeView {
                         StepKind::Start => "Start".to_owned(),
                         StepKind::Scene => format!("Scene: {}", s.title),
                         StepKind::Event => format!("Event: {}", s.title),
+                        StepKind::Date => format!("Date: {}", s.title),
                     };
                     move |window, cx| Tooltip::new(text.clone()).build(window, cx)
                 })

@@ -38,9 +38,16 @@ pub(super) fn threads(p: &Project, places: &[Place], input: &mut Input) -> Resul
     }
     let mut previous = BTreeMap::<_, &Place>::new();
     for place in places {
-        let Some(scene) = p.scene(place.scene) else { continue };
+        if p.scene(place.scene).is_none() {
+            continue;
+        }
         let mut ids = membership.remove(place.scene).unwrap_or_default();
-        ids.extend(&scene.meta().threads);
+        let (direct, inherited, _) = p.scene_effective_threads(place.scene);
+        for t in direct.iter().chain(inherited.iter()) {
+            if let Some(key) = threads.get_key_value(t).map(|(k, _)| k) {
+                ids.insert(key);
+            }
+        }
         for id in ids {
             let Some(thread) = threads.get(id) else { continue };
             let last = previous.insert((place.book, id), place);
@@ -63,7 +70,7 @@ pub(super) fn knowledge(p: &Project, selected: &BTreeSet<&Slug>, scope: Scope, i
                 let step = knowledge.change_step(id, &states.who, index);
                 let scene = match step.and_then(|i| knowledge.steps.get(i)) {
                     Some(Step::Scene(scene)) => Some(scene),
-                    Some(Step::Start | Step::Event(_)) | None => change.at_scene.as_ref(),
+                    Some(Step::Start | Step::Event(_) | Step::Date { .. }) | None => change.at_scene.as_ref(),
                 };
                 if scope != Scope::Project && !(scene.is_some_and(|id| selected.contains(id))
                     || (scope == Scope::CurrentBook && step == Some(0))) {

@@ -36,7 +36,53 @@ impl Project {
 
     /// Facts placed on the steps of an order.
     pub fn knowledge(&self, order: Order, timeline: &Timeline) -> Knowledge {
-        Knowledge::build(order, timeline, &self.story.facts, &self.story.events, &self.reading_order())
+        Knowledge::build(
+            order,
+            timeline,
+            &self.story.facts,
+            &self.story.events,
+            &self.reading_order(),
+            &self.story.calendars,
+        )
+    }
+
+    /// Direct, inherited (from enclosing sections), and event-derived threads for `scene_id`.
+    pub fn scene_effective_threads(&self, scene_id: &Slug) -> (Vec<Slug>, Vec<Slug>, Vec<Slug>) {
+        let direct = self.scene(scene_id).map(|s| s.meta().threads.clone()).unwrap_or_default();
+        let mut inherited = Vec::new();
+        if let Some(sec) = self.structure.section_of(scene_id) {
+            let parents = self.structure.parents();
+            let mut cur = self.structure.section_index(&sec.id);
+            while let Some(ix) = cur {
+                if let Some(section) = self.structure.sections.get(ix) {
+                    for t in &section.threads {
+                        if !inherited.contains(t) && !direct.contains(t) {
+                            inherited.push(t.clone());
+                        }
+                    }
+                }
+                cur = parents.get(ix).copied().flatten();
+            }
+        }
+        let mut from_events = Vec::new();
+        for event in self.story.events.values() {
+            if event.depicted_in.contains(scene_id) {
+                for t in &event.threads {
+                    if !from_events.contains(t) && !direct.contains(t) && !inherited.contains(t) {
+                        from_events.push(t.clone());
+                    }
+                }
+            }
+        }
+        for thread in self.story.threads.values() {
+            let has = thread.events.iter().any(|ev| {
+                self.story.events.get(ev).is_some_and(|e| e.depicted_in.contains(scene_id))
+            });
+            if has && !from_events.contains(&thread.id) && !direct.contains(&thread.id) && !inherited.contains(&thread.id) {
+                from_events.push(thread.id.clone());
+            }
+        }
+        (direct, inherited, from_events)
     }
 
     /// Resolve a time as it would be in a record now (a relative time

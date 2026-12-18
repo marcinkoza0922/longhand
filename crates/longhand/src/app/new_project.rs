@@ -1,7 +1,8 @@
-//! New Project dialog: choose the project name, folder location, initial
-//! structure preset (`Act › Chapter › Scene`, `Chapter › Scene`,
-//! `Book › Act › Chapter › Scene`, or `Series`) and optional special leaf
-//! sections (front and back matter).
+//! New Project dialog and Quick Start:
+//! - **Quick start** creates a blank novel immediately in `default_projects_dir()`
+//!   and opens the first scene.
+//! - **New project…** offers a 3-step guided setup (Basics & Structure → Genre &
+//!   World → Codex Schema) with **Create project** available at every step.
 
 use std::cell::Cell;
 use std::path::PathBuf;
@@ -14,11 +15,15 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use longhand_core::Project;
+use longhand_core::entity::{EntityType, GenrePreset, WorldSetting};
 use longhand_core::levels::{ProjectPreset, SpecialLeaf};
+use longhand_core::{Project, Slug};
 
 use super::LonghandApp;
 use crate::workspace::Start;
+
+mod codex_step;
+use codex_step::TypeChoice;
 
 /// Default parent folder for newly created projects (`~/Documents/Longhand Projects`).
 pub(crate) fn default_projects_dir() -> PathBuf {
@@ -27,32 +32,69 @@ pub(crate) fn default_projects_dir() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("Longhand Projects"))
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Step {
+    Structure,
+    GenreWorld,
+    Codex,
+}
+
+impl Step {
+    const ALL: [Self; 3] = [Self::Structure, Self::GenreWorld, Self::Codex];
+
+    const fn label(self) -> &'static str {
+        match self {
+            Self::Structure => "1. Structure",
+            Self::GenreWorld => "2. Genre & World",
+            Self::Codex => "3. Codex",
+        }
+    }
+}
+
 struct NewProjectForm {
+    step: Step,
     name: Entity<InputState>,
     location: PathBuf,
     preset: ProjectPreset,
     specials: Vec<SpecialLeaf>,
+    genre: GenrePreset,
+    world: WorldSetting,
+    codex_types: Vec<TypeChoice>,
+    custom_type_input: Entity<InputState>,
     error: Option<String>,
-    _sub: Subscription,
+    _subs: Vec<Subscription>,
 }
 
 impl NewProjectForm {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let location = default_projects_dir();
         let name = cx.new(|cx| InputState::new(window, cx).default_value("My Novel").placeholder("Project name"));
-        let sub = cx.subscribe(&name, |this, _, event: &InputEvent, cx| {
+        let custom_type_input = cx.new(|cx| InputState::new(window, cx).placeholder("Add custom type (e.g. Spell, Ship)…"));
+        let sub_name = cx.subscribe(&name, |this, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
                 this.error = None;
                 cx.notify();
             }
         });
+        let sub_custom = cx.subscribe_in(&custom_type_input, window, |this, _, event: &InputEvent, window, cx| {
+            if matches!(event, InputEvent::PressEnter { .. }) {
+                this.add_custom_type(window, cx);
+            }
+        });
+        let genre = GenrePreset::default();
+        let world = WorldSetting::default();
         Self {
+            step: Step::Structure,
             name,
             location,
             preset: ProjectPreset::ActChapter,
             specials: Vec::new(),
+            genre,
+            world,
+            codex_types: TypeChoice::from_preset(genre, world),
+            custom_type_input,
             error: None,
-            _sub: sub,
+            _subs: vec![sub_name, sub_custom],
         }
     }
 
@@ -106,13 +148,21 @@ impl NewProjectForm {
         Ok((self.location.join(&title), title))
     }
 
+    fn selected_types(&self) -> Vec<(Slug, EntityType)> {
+        let enabled_ids: std::collections::HashSet<&Slug> =
+            self.codex_types.iter().filter(|t| t.enabled).map(|t| &t.id).collect();
+        self.codex_types
+            .iter()
+            .filter(|t| t.enabled)
+            // Drop subtypes whose parent was unchecked so the schema stays valid.
+            .filter(|t| t.ty.parent.as_ref().is_none_or(|p| enabled_ids.contains(p)))
+            .map(|t| (t.id.clone(), t.ty.clone()))
+            .collect()
+    }
+
     fn render_special_column(&self, heading: &'static str, items: &[SpecialLeaf], cx: &mut Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
-        let mut col = v_flex()
-            .flex_1()
-            .min_w_0()
-            .gap_1()
-            .child(div().text_xs().text_color(muted).child(heading));
+        let mut col = v_flex().flex_1().min_w_0().gap_1().child(div().text_xs().text_color(muted).child(heading));
         for &special in items {
             let checked = self.specials.contains(&special);
             let selector = format!("new-project-special-{}", special.key());
@@ -130,10 +180,8 @@ impl NewProjectForm {
         }
         col
     }
-}
 
-impl Render for NewProjectForm {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_structure_step(&self, cx: &mut Context<Self>) -> Div {
         let front = self.render_special_column("Front matter", &SpecialLeaf::FRONT, cx);
         let back = self.render_special_column("Back matter", &SpecialLeaf::BACK, cx);
         let theme = cx.theme();
@@ -145,18 +193,18 @@ impl Render for NewProjectForm {
             self.location.join(&title).display().to_string()
         };
 
-        let mut presets = v_flex().gap_1p5();
+        let mut presets = v_flex().gap_1();
         for (ix, preset) in ProjectPreset::ALL.into_iter().enumerate() {
             let selected = self.preset == preset;
-            let is_series = preset == ProjectPreset::Series;
+            let is_multi = matches!(preset, ProjectPreset::Series | ProjectPreset::Anthology);
             let selector = format!("new-project-preset-{ix}");
             let border = if selected {
-                if is_series { manuscript_color } else { theme.primary }
+                if is_multi { manuscript_color } else { theme.primary }
             } else {
                 theme.border
             };
             let bg = if selected {
-                if is_series { manuscript_color.opacity(0.1) } else { theme.list_active }
+                if is_multi { manuscript_color.opacity(0.1) } else { theme.list_active }
             } else {
                 transparent_black()
             };
@@ -166,7 +214,7 @@ impl Render for NewProjectForm {
                     .debug_selector(move || selector)
                     .gap_2()
                     .px_2p5()
-                    .py_1p5()
+                    .py_1()
                     .rounded_md()
                     .border_1()
                     .border_color(border)
@@ -180,13 +228,9 @@ impl Render for NewProjectForm {
                     }))
                     .child(
                         Icon::empty()
-                            .path(if is_series {
-                                LucideIcon::BookMarked.path()
-                            } else {
-                                LucideIcon::BookOpen.path()
-                            })
+                            .path(if is_multi { LucideIcon::BookMarked.path() } else { LucideIcon::BookOpen.path() })
                             .small()
-                            .text_color(if is_series { manuscript_color } else { theme.muted_foreground }),
+                            .text_color(if is_multi { manuscript_color } else { theme.muted_foreground }),
                     )
                     .child(
                         v_flex()
@@ -196,7 +240,7 @@ impl Render for NewProjectForm {
                                 div()
                                     .text_sm()
                                     .font_semibold()
-                                    .when(is_series, |d| d.text_color(manuscript_color))
+                                    .when(is_multi, |d| d.text_color(manuscript_color))
                                     .child(preset.label()),
                             )
                             .child(div().text_xs().text_color(theme.muted_foreground).child(preset.description())),
@@ -208,7 +252,7 @@ impl Render for NewProjectForm {
             .gap_4()
             .items_start()
             .px_2p5()
-            .py_2()
+            .py_1p5()
             .rounded_md()
             .border_1()
             .border_color(theme.border)
@@ -216,12 +260,11 @@ impl Render for NewProjectForm {
             .child(back);
 
         v_flex()
-            .debug_selector(|| "new-project-dialog".into())
-            .gap_3()
+            .gap_2p5()
             .child(
                 v_flex()
                     .gap_1()
-                    .child(div().text_xs().font_semibold().text_color(theme.muted_foreground).child("NAME"))
+                    .child(div().text_xs().font_semibold().text_color(theme.muted_foreground).child("NAME *"))
                     .child(Input::new(&self.name).small()),
             )
             .child(
@@ -275,15 +318,99 @@ impl Render for NewProjectForm {
                     .child(div().text_xs().font_semibold().text_color(theme.muted_foreground).child("SPECIAL SECTIONS"))
                     .child(specials),
             )
+    }
+}
+
+impl Render for NewProjectForm {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (primary, muted, danger) = {
+            let theme = cx.theme();
+            (theme.primary, theme.muted_foreground, theme.danger)
+        };
+        let step_bar = h_flex().gap_1().children(Step::ALL.into_iter().enumerate().map(|(ix, s)| {
+            let active = self.step == s;
+            Button::new(("new-project-step", ix))
+                .debug_selector(move || format!("new-project-step-{ix}"))
+                .ghost()
+                .xsmall()
+                .label(s.label())
+                .when(active, |b| b.text_color(primary).font_semibold())
+                .when(!active, |b| b.text_color(muted))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.step = s;
+                    cx.notify();
+                }))
+        }));
+
+        let body = match self.step {
+            Step::Structure => self.render_structure_step(cx),
+            Step::GenreWorld => self.render_genre_world_step(cx),
+            Step::Codex => self.render_codex_step(cx),
+        };
+
+        let nav = h_flex()
+            .justify_between()
+            .pt_1()
+            .child(match self.step {
+                Step::Structure => div().into_any_element(),
+                Step::GenreWorld => Button::new("new-project-back")
+                    .ghost()
+                    .xsmall()
+                    .label("← Structure")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.step = Step::Structure;
+                        cx.notify();
+                    }))
+                    .into_any_element(),
+                Step::Codex => Button::new("new-project-back")
+                    .ghost()
+                    .xsmall()
+                    .label("← Genre & World")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.step = Step::GenreWorld;
+                        cx.notify();
+                    }))
+                    .into_any_element(),
+            })
+            .child(match self.step {
+                Step::Structure => Button::new("new-project-next")
+                    .debug_selector(|| "new-project-next".into())
+                    .ghost()
+                    .xsmall()
+                    .label("Customize genre & Codex →")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.step = Step::GenreWorld;
+                        cx.notify();
+                    }))
+                    .into_any_element(),
+                Step::GenreWorld => Button::new("new-project-next")
+                    .debug_selector(|| "new-project-next".into())
+                    .ghost()
+                    .xsmall()
+                    .label("Review Codex schema →")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.step = Step::Codex;
+                        cx.notify();
+                    }))
+                    .into_any_element(),
+                Step::Codex => div().into_any_element(),
+            });
+
+        v_flex()
+            .debug_selector(|| "new-project-dialog".into())
+            .gap_2p5()
+            .child(step_bar)
+            .child(body)
+            .child(nav)
             .children(self.error.clone().map(|e| {
                 div()
                     .px_2p5()
                     .py_1p5()
                     .rounded_sm()
                     .border_1()
-                    .border_color(theme.danger)
+                    .border_color(danger)
                     .text_xs()
-                    .text_color(theme.danger)
+                    .text_color(danger)
                     .child(e)
             }))
     }
@@ -301,7 +428,7 @@ impl LonghandApp {
             let (form_ok, app_ok) = (form.clone(), app.clone());
             dialog
                 .title("New project")
-                .w(px(500.))
+                .w(px(540.))
                 .child(form.clone())
                 .footer(
                     DialogFooter::new()
@@ -319,8 +446,8 @@ impl LonghandApp {
                         ),
                 )
                 .on_ok(move |_, window, cx| {
-                    let (path, title, preset, specials) = match form_ok.read_with(cx, |f, cx| {
-                        f.target_path(cx).map(|(p, t)| (p, t, f.preset, f.specials.clone()))
+                    let (path, title, preset, specials, types) = match form_ok.read_with(cx, |f, cx| {
+                        f.target_path(cx).map(|(p, t)| (p, t, f.preset, f.specials.clone(), f.selected_types()))
                     }) {
                         Ok(ok) => ok,
                         Err(e) => {
@@ -331,7 +458,7 @@ impl LonghandApp {
                             return false;
                         }
                     };
-                    match Project::create_with_preset(&path, title, preset, &specials) {
+                    match Project::create_with_setup(&path, title, preset, &specials, &types) {
                         Ok(project) => {
                             let app_show = app_ok.clone();
                             window.defer(cx, move |window, cx| {

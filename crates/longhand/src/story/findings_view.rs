@@ -22,7 +22,6 @@ use longhand_core::{Project, Slug};
 
 use self::model::{Filter, Item, Row, StatusFilter};
 use super::StoryEvent;
-use crate::view_switcher::StorySwitcher;
 use crate::binder::BinderRef;
 use crate::picker::{Picker, PickerItem};
 
@@ -61,7 +60,6 @@ enum Selected {
 
 pub struct FindingsView {
     focus: FocusHandle,
-    switcher: Option<Entity<StorySwitcher>>,
     rows: Vec<Row>,
     filter: Filter,
     /// The headings whose findings show.
@@ -79,7 +77,6 @@ impl FindingsView {
     pub fn new(project: &Project, cx: &mut Context<Self>) -> Self {
         let mut this = Self {
             focus: cx.focus_handle(),
-            switcher: None,
             rows: model::rows(project),
             filter: Filter::default(),
             expanded: StatusFilter::default().expanded(),
@@ -91,11 +88,6 @@ impl FindingsView {
         this.items = model::items(&this.rows, &this.filter, &this.expanded);
         this.selected = this.items.first().and_then(|item| this.key_of(item));
         this
-    }
-
-    /// The dropdown between the story views, drawn first in the header.
-    pub fn set_switcher(&mut self, switcher: Entity<StorySwitcher>) {
-        self.switcher = Some(switcher);
     }
 
     /// The project changed: show its findings as they are now, keeping the

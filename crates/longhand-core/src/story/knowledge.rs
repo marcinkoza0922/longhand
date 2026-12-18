@@ -3,10 +3,12 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+use super::calendar::Calendars;
 use super::records::{Anchor, Change, Event, Fact, KnowledgeState};
 use super::time::TimeRef;
 use super::timeline::Timeline;
-use crate::Slug;
+use crate::entity::StoryPoint;
+use crate::{Project, Slug};
 
 /// Which order the story is stepped through.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
@@ -23,6 +25,8 @@ pub enum Step {
     Start,
     Scene(Slug),
     Event(Slug),
+    /// A calendar date referenced by a fact change (`at_date`).
+    Date { at: String, calendar: Option<Slug> },
 }
 
 /// A character's state of a fact at a step.
@@ -54,22 +58,49 @@ impl Knowledge {
     /// Place every fact's changes on the steps of `order`. A change at a
     /// scene happens at that scene; at an event, in reading order, at the
     /// event's first depicting scene, in story order at the event; at a
-    /// scene, in story order, at the scene. `from = "start"` is step 0.
+    /// scene, in story order, at the scene; at a calendar date, in story
+    /// order at that date's tick (unplaced in reading order). `from = "start"` is step 0.
     pub fn build(
         order: Order,
         timeline: &Timeline,
         facts: &BTreeMap<Slug, Fact>,
         events: &BTreeMap<Slug, Event>,
         reading: &[Slug],
+        calendars: &Calendars,
     ) -> Self {
         let mut steps = vec![Step::Start];
         match order {
             Order::Reading => steps.extend(reading.iter().cloned().map(Step::Scene)),
             Order::Story => {
-                steps.extend(timeline.story.iter().filter(|item| item.span.is_some()).map(|item| match &item.item {
-                    TimeRef::Event(id) => Step::Event(id.clone()),
-                    TimeRef::Scene(id) => Step::Scene(id.clone()),
-                }))
+                // Merge dated timeline items and any valid `at_date` anchors from facts
+                // in chronological order (date steps at the same tick come before scenes/events
+                // so a change on that date is already active during a scene on that date).
+                let mut story_steps: Vec<(i64, u8, usize, Step)> = Vec::new();
+                let mut seen_dates: BTreeMap<(String, Option<Slug>), i64> = BTreeMap::new();
+                for fact in facts.values() {
+                    for states in &fact.states {
+                        for change in &states.changes {
+                            if let Some(Anchor::Date { at, calendar }) = change.anchor()
+                                && let Ok(span) = calendars.span(&at, calendar.as_ref())
+                            {
+                                seen_dates.entry((at, calendar)).or_insert(span.start);
+                            }
+                        }
+                    }
+                }
+                for (ix, ((at, calendar), tick)) in seen_dates.into_iter().enumerate() {
+                    story_steps.push((tick, 0, ix, Step::Date { at, calendar }));
+                }
+                for (ix, item) in timeline.story.iter().enumerate() {
+                    let Some(span) = item.span else { continue };
+                    let step = match &item.item {
+                        TimeRef::Event(id) => Step::Event(id.clone()),
+                        TimeRef::Scene(id) => Step::Scene(id.clone()),
+                    };
+                    story_steps.push((span.start, 1, ix, step));
+                }
+                story_steps.sort_by_key(|(tick, kind, ix, _)| (*tick, *kind, *ix));
+                steps.extend(story_steps.into_iter().map(|(_, _, _, step)| step));
             }
         }
         let mut index: HashMap<&Step, usize> = HashMap::new();
@@ -86,6 +117,10 @@ impl Knowledge {
                 Order::Reading => {
                     events.get(&event)?.depicted_in.iter().filter_map(|scene| step_of(Step::Scene(scene.clone()))).min()
                 }
+            },
+            Anchor::Date { at, calendar } => match order {
+                Order::Story => step_of(Step::Date { at, calendar }),
+                Order::Reading => None,
             },
         };
         let mut placed = BTreeMap::new();
@@ -145,6 +180,94 @@ pub fn characters<'a>(facts: impl IntoIterator<Item = &'a Fact>) -> Vec<String> 
     }
     out.sort_by_key(|who| who == super::records::READER);
     out
+}
+
+/// Evaluate `who`'s state of `fact` at a [`StoryPoint`] (for Codex sheet
+/// "View as of…" preview and knowledge queries). Uses story time when the
+/// target point resolves to a tick, falling back to reading order for undated
+/// scenes/events.
+pub fn state_at_point<'a>(
+    project: &Project,
+    timeline: &Timeline,
+    reading: &[Slug],
+    fact: &'a Fact,
+    who: &str,
+    point: Option<&StoryPoint>,
+) -> (KnowledgeState, Option<&'a Change>) {
+    let Some(history) = fact.states.iter().find(|s| s.who == who) else {
+        return (KnowledgeState::Unaware, None);
+    };
+    let Some(point) = point else {
+        // No preview point: return latest change in story order (or last listed).
+        let knowledge = project.knowledge(Order::Story, timeline);
+        let last_step = knowledge.steps.len().saturating_sub(1);
+        let cell = knowledge.cell(fact, who, last_step);
+        if let Some(ix) = cell.change
+            && let Some(change) = history.changes.get(ix)
+        {
+            return (change.state, Some(change));
+        }
+        return history.changes.last().map_or((KnowledgeState::Unaware, None), |c| (c.state, Some(c)));
+    };
+    let target_tick = match point {
+        StoryPoint::Tick(t) => Some(*t),
+        StoryPoint::Date { at, calendar } => project.calendars().span(at, calendar.as_ref()).ok().map(|s| s.start),
+        StoryPoint::Event(ev) => timeline.span(&TimeRef::Event(ev.clone())).map(|s| s.start),
+        StoryPoint::Scene(sc) => timeline.span(&TimeRef::Scene(sc.clone())).map(|s| s.start),
+    };
+    if let Some(target_tick) = target_tick {
+        let mut best: Option<(i64, usize)> = None;
+        for (ix, change) in history.changes.iter().enumerate() {
+            let pos = match change.anchor() {
+                Some(Anchor::Start) => Some(i64::MIN),
+                Some(Anchor::Date { at, calendar }) => {
+                    project.calendars().span(&at, calendar.as_ref()).ok().map(|s| s.start)
+                }
+                Some(Anchor::Event(ev)) => timeline.span(&TimeRef::Event(ev)).map(|s| s.start),
+                Some(Anchor::Scene(sc)) => timeline.span(&TimeRef::Scene(sc)).map(|s| s.start),
+                None => None,
+            };
+            if let Some(pos) = pos
+                && pos <= target_tick
+                && best.is_none_or(|(b, _)| pos >= b)
+            {
+                best = Some((pos, ix));
+            }
+        }
+        return best
+            .and_then(|(_, ix)| history.changes.get(ix))
+            .map_or((KnowledgeState::Unaware, None), |c| (c.state, Some(c)));
+    }
+    // Undated scene/event fallback: evaluate on reading order.
+    let target_reading = match point {
+        StoryPoint::Scene(sc) => reading.iter().position(|s| s == sc),
+        StoryPoint::Event(ev) => project
+            .record::<Event>(ev)
+            .and_then(|e| e.depicted_in.iter().filter_map(|s| reading.iter().position(|r| r == s)).min()),
+        StoryPoint::Tick(_) | StoryPoint::Date { .. } => None,
+    };
+    let Some(target_pos) = target_reading else {
+        return (KnowledgeState::Unaware, None);
+    };
+    let mut best: Option<(usize, usize)> = None;
+    for (ix, change) in history.changes.iter().enumerate() {
+        let pos = match change.anchor() {
+            Some(Anchor::Start) => Some(0),
+            Some(Anchor::Scene(sc)) => reading.iter().position(|s| s == &sc).map(|p| p + 1),
+            Some(Anchor::Event(ev)) => project
+                .record::<Event>(&ev)
+                .and_then(|e| e.depicted_in.iter().filter_map(|s| reading.iter().position(|r| r == s)).min())
+                .map(|p| p + 1),
+            Some(Anchor::Date { .. }) | None => None,
+        };
+        if let Some(pos) = pos
+            && pos <= target_pos + 1
+            && best.is_none_or(|(b, _)| pos >= b)
+        {
+            best = Some((pos, ix));
+        }
+    }
+    best.and_then(|(_, ix)| history.changes.get(ix)).map_or((KnowledgeState::Unaware, None), |c| (c.state, Some(c)))
 }
 
 #[cfg(test)]

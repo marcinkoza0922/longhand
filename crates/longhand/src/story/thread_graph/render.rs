@@ -46,7 +46,9 @@ impl Render for ThreadGraph {
         };
         let area = div().id("thread_graph_area").size_full().relative().overflow_hidden();
         let graph = self.model.graph.clone();
-        if graph.lanes.is_empty() {
+        if graph.lanes.is_empty()
+            || (self.model.mode == super::ThreadMode::Manuscript && graph.lanes.iter().all(|l| l.thread.is_none()))
+        {
             return root(area.child(Empty::Threads.render(Room::View, cx)));
         }
 

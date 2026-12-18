@@ -9,7 +9,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::binder::StoryView;
-use crate::workspace::{NewEvent, NewFact, NewFinding, NewScene, NewThread};
+use crate::workspace::{NewEvent, NewFact, NewFactGroup, NewFinding, NewScene, NewThread};
 
 /// The colors chips are drawn in.
 #[derive(Clone, Copy)]
@@ -84,11 +84,32 @@ pub fn header(cx: &App) -> Stateful<Div> {
 fn makes(view: StoryView) -> Vec<(&'static str, Box<dyn Action>)> {
     match view {
         StoryView::Timeline => vec![("New event…", Box::new(NewEvent)), ("New scene", Box::new(NewScene))],
-        StoryView::Knowledge => vec![("New fact…", Box::new(NewFact)), ("New event…", Box::new(NewEvent))],
-        StoryView::Threads => vec![("New thread…", Box::new(NewThread)), ("New event…", Box::new(NewEvent))],
+        StoryView::Knowledge => vec![
+            ("New fact…", Box::new(NewFact)),
+            ("New fact group…", Box::new(NewFactGroup)),
+            ("New event…", Box::new(NewEvent)),
+        ],
         StoryView::Findings => vec![("New finding…", Box::new(NewFinding))],
         StoryView::Progress => Vec::new(),
     }
+}
+
+/// **New ▾** for the Project Threads view.
+pub fn new_threads_button(focus: &FocusHandle, cx: &App) -> AnyElement {
+    let makes: Vec<(&'static str, Box<dyn Action>)> =
+        vec![("New thread…", Box::new(NewThread)), ("New event…", Box::new(NewEvent))];
+    let focus = focus.clone();
+    let button = Button::new("story-new")
+        .xsmall()
+        .outline()
+        .label("New")
+        .dropdown_caret(true)
+        .dropdown_menu(move |menu: PopupMenu, _, _| {
+            let menu = menu.action_context(focus.clone());
+            makes.iter().fold(menu, |menu, (label, action)| menu.menu(*label, action.boxed_clone()))
+        });
+    let _ = cx;
+    div().debug_selector(|| "story-new".into()).flex_none().child(button).into_any_element()
 }
 
 /// **New ▾** in a view's header, or the one thing the view makes as a plain

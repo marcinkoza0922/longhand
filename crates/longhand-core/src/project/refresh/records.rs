@@ -4,8 +4,9 @@ use std::collections::{BTreeSet, HashSet};
 
 use super::{ExternalChanges, Seen};
 use crate::project::files_with_extension;
-use crate::project::story::{Stored, parse_record, same_value};
+use crate::project::story::{Stored, parse_group, parse_record, same_value};
 use crate::story::calendar::{CALENDARS_DIR, Calendar};
+use crate::story::fact_groups::FACT_GROUPS_DIR;
 use crate::{Project, Slug};
 
 impl Project {
@@ -72,6 +73,40 @@ impl Project {
                         continue;
                     }
                     R::map_mut(&mut self.story).insert(id.clone(), record);
+                    changed.insert(id);
+                }
+                Err(message) => self.report(&path, message),
+            }
+        }
+        self.forget_problems_of_missing_files(&dir);
+        changed
+    }
+
+    pub(super) fn refresh_fact_groups(&mut self) -> BTreeSet<Slug> {
+        let dir = self.root.join(FACT_GROUPS_DIR);
+        let mut listing = Vec::new();
+        let listed = files_with_extension(&dir, "toml", &mut listing);
+        self.report_listing(listing);
+        let mut changed = BTreeSet::new();
+
+        let ids: HashSet<&Slug> = listed.iter().map(|(id, _)| id).collect();
+        let removed: Vec<Slug> = self.story.fact_groups.keys().filter(|id| !ids.contains(id)).cloned().collect();
+        for id in removed {
+            self.story.fact_groups.remove(&id);
+            changed.insert(id);
+        }
+        for (id, path) in listed {
+            if self.disk.check(&path) != Seen::Changed {
+                continue;
+            }
+            let Some(text) = self.read_or_report(&path) else { continue };
+            match parse_group(&text, &id) {
+                Ok(group) => {
+                    self.replace_problems(&path, []);
+                    if self.story.fact_groups.get(&id).is_some_and(|old| same_value(old, &group)) {
+                        continue;
+                    }
+                    self.story.fact_groups.insert(id.clone(), group);
                     changed.insert(id);
                 }
                 Err(message) => self.report(&path, message),

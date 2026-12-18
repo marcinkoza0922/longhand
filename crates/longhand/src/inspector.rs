@@ -37,9 +37,11 @@ pub(crate) use fields::FieldRow;
 mod finding;
 mod form;
 mod render;
+mod section_threads;
 mod story;
 mod subjects;
 mod time;
+pub use section_threads::SectionInfo;
 pub use annotations::{AnnotationList, AnnotationRequest, AnnotationRow};
 pub(crate) use editing::parse_goal;
 pub use finding::{FindingAction, FindingInfo, PassagePlace, PassageRow, ScenePassageRow};
@@ -66,15 +68,6 @@ pub enum Subject {
 }
 
 #[derive(Clone)]
-pub struct SectionInfo {
-    pub id: Slug,
-    pub title: String,
-    pub level: String,
-    pub words: usize,
-    pub synopsis: String,
-}
-
-#[derive(Clone)]
 pub struct SceneInfo {
     pub meta: SceneMeta,
     pub words: usize,
@@ -89,6 +82,8 @@ pub struct SceneInfo {
     pub time: TimeShown,
     /// Every thread in the project, `(id, title)`, for the threads field.
     pub threads: Vec<(Slug, String)>,
+    /// Threads inherited from enclosing sections, besides the scene's own.
+    pub inherited_threads: Vec<Slug>,
     /// Threads it's in through the events it shows, besides its own.
     pub event_threads: Vec<Slug>,
     /// The events it shows (`depicted_in`), in story order: id, title.
@@ -130,6 +125,8 @@ pub enum InspectorEvent {
     SceneMetaChanged(SceneMeta),
     /// The writer edited a section's synopsis in the inspector.
     SectionSynopsisChanged { section: Slug, synopsis: String },
+    /// The writer edited a section's threads in the inspector.
+    SectionThreadsChanged { section: Slug, threads: Vec<Slug> },
     /// The writer opened or closed More in the scene's form.
     MoreToggled,
     /// Choose the scene's time in a panel.

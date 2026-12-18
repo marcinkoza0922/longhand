@@ -399,6 +399,7 @@ mod move_preview;
 mod notes;
 mod novel_settings;
 mod open;
+mod fact_groups;
 mod panels;
 mod palette;
 mod pane;
@@ -448,6 +449,6 @@ pub use snapshots::{SaveSnapshot, ShowSnapshots};
 pub use split_merge::{MergeWithNextScene, SplitScene};
 pub(crate) use startup::Start;
 pub(crate) use status_bar::format_count;
-pub use story_doc::{OpenFindings, OpenStoryView};
+pub use story_doc::OpenFindings;
 #[cfg(test)]
 mod tests;

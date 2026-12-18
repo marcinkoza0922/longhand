@@ -14,8 +14,12 @@ use crate::story::colors::{state_color, state_icon};
 
 impl KnowledgeView {
     pub(super) fn render_history(&self, c: Colors, cx: &mut Context<Self>) -> AnyElement {
-        let Some(fact) = self.selected_fact() else { return div().into_any_element() };
-        let row = self.selection.row;
+        if let Some(group_ix) = self.selected_group_index() {
+            return self.render_group_history(group_ix, c, cx);
+        }
+        let (Some(fact), Some(row)) = (self.selected_fact(), self.selected_fact_index()) else {
+            return div().into_any_element();
+        };
         let steps = &self.matrix.order(self.order).steps;
         let step_name = |at: usize| match steps.get(at) {
             Some(s) if s.kind == StepKind::Start => "Start".to_owned(),
@@ -109,6 +113,85 @@ impl KnowledgeView {
                 div().flex_1().min_h_0().child(
                     div()
                         .id("knowledge-history")
+                        .size_full()
+                        .overflow_y_scroll()
+                        .track_scroll(&self.history_scroll)
+                        .py_0p5()
+                        .children(rows)
+                        .vertical_scrollbar(&self.history_scroll),
+                ),
+            )
+            .into_any_element()
+    }
+
+    fn render_group_history(&self, group_ix: usize, c: Colors, cx: &App) -> AnyElement {
+        let Some(group) = self.matrix.groups.get(group_ix) else { return div().into_any_element() };
+        let rows: Vec<AnyElement> = match self.selection.col {
+            Some(col) => group
+                .fact_indices
+                .iter()
+                .filter_map(|&fi| {
+                    let fact = self.matrix.facts.get(fi)?;
+                    let cell = self.matrix.cell(self.order, fi, col, self.step);
+                    let color = state_color(cell.state, cx);
+                    Some(
+                        h_flex()
+                            .px_3()
+                            .py_0p5()
+                            .gap_2()
+                            .text_sm()
+                            .child(div().w(px(16.)).text_color(color).child(state_icon(cell.state)))
+                            .child(div().w(px(110.)).text_color(color).child(cell.state.label()))
+                            .child(div().flex_1().min_w_0().truncate().child(fact.statement.clone()))
+                            .into_any_element(),
+                    )
+                })
+                .collect(),
+            None => self
+                .matrix
+                .characters
+                .iter()
+                .enumerate()
+                .map(|(col, character)| {
+                    let summary = self.matrix.group_summary(self.order, group_ix, col, self.step);
+                    let color = crate::story::colors::group_status_color(summary.status, cx);
+                    h_flex()
+                        .px_3()
+                        .py_0p5()
+                        .gap_2()
+                        .text_sm()
+                        .child(div().w(px(180.)).truncate().child(character.name.clone()))
+                        .child(div().w(px(16.)).text_color(color).child(summary.status.icon()))
+                        .child(div().w(px(90.)).text_color(color).child(summary.status.label()))
+                        .child(div().text_xs().text_color(c.muted).child(summary.detail()))
+                        .into_any_element()
+                })
+                .collect(),
+        };
+        let title = match self.selected_character() {
+            Some(who) => format!("{} · {} ({} facts)", who.name, group.name, group.fact_indices.len()),
+            None => format!("{} ({} facts)", group.name, group.fact_indices.len()),
+        };
+        v_flex()
+            .flex_none()
+            .h(px(HISTORY_H))
+            .border_t_1()
+            .border_color(c.border)
+            .child(
+                h_flex()
+                    .flex_none()
+                    .px_3()
+                    .py_1()
+                    .gap_2()
+                    .border_b_1()
+                    .border_color(c.grid)
+                    .child(div().flex_1().min_w_0().text_sm().font_semibold().truncate().child(title))
+                    .child(div().flex_none().text_xs().text_color(c.muted).child("Enter expands or collapses")),
+            )
+            .child(
+                div().flex_1().min_h_0().child(
+                    div()
+                        .id("knowledge-group-history")
                         .size_full()
                         .overflow_y_scroll()
                         .track_scroll(&self.history_scroll)

@@ -7,10 +7,12 @@ use std::collections::BTreeMap;
 use super::{MANIFEST_FILE, Problem, files_with_extension, read_if_exists, remove_file_if_exists};
 use crate::fsutil::read_to_string;
 use crate::story::calendar::{CALENDARS_DIR, Calendar, Calendars};
+use crate::story::fact_groups::FactGroup;
 use crate::story::records::{self, Event, Fact, RecordKind, RecordRef, StoryRecord, THREAD_COLORS, Thread};
 use crate::{Error, Project, Slug};
 
 mod calendars;
+mod fact_groups;
 mod ids;
 mod record_files;
 mod staleness;
@@ -26,6 +28,7 @@ pub struct StoryStore {
     pub(crate) calendar_texts: BTreeMap<Slug, String>,
     pub(crate) events: BTreeMap<Slug, Event>,
     pub(crate) facts: BTreeMap<Slug, Fact>,
+    pub(crate) fact_groups: BTreeMap<Slug, FactGroup>,
     pub(crate) threads: BTreeMap<Slug, Thread>,
     /// The problems [`Calendars::new`] found last time (in
     /// [`Project::problems`] too), to replace when the calendars change.
@@ -128,6 +131,7 @@ impl Project {
         }
         self.load_records::<Event>(problems);
         self.load_records::<Fact>(problems);
+        self.load_fact_groups(problems);
         self.load_records::<Thread>(problems);
     }
 
@@ -152,6 +156,7 @@ pub enum StoryTarget {
     Entity(Slug),
     Event(Slug),
     Fact(Slug),
+    FactGroup(Slug),
     Thread(Slug),
     Calendar(Slug),
 }
@@ -159,10 +164,24 @@ pub enum StoryTarget {
 impl StoryTarget {
     pub fn id(&self) -> &Slug {
         match self {
-            Self::Scene(id) | Self::Entity(id) | Self::Event(id) | Self::Fact(id) | Self::Thread(id) => id,
-            Self::Calendar(id) => id,
+            Self::Scene(id)
+            | Self::Entity(id)
+            | Self::Event(id)
+            | Self::Fact(id)
+            | Self::FactGroup(id)
+            | Self::Thread(id)
+            | Self::Calendar(id) => id,
         }
     }
+}
+
+/// A fact group file's text, parsed; its id must match the file name.
+pub(crate) fn parse_group(text: &str, id: &Slug) -> Result<FactGroup, String> {
+    let group = FactGroup::from_toml(text)?;
+    if &group.id != id {
+        return Err(format!("id {} doesn't match the file name; file skipped until they match", group.id));
+    }
+    Ok(group)
 }
 
 /// A record file's text, parsed; its id must match the file name.

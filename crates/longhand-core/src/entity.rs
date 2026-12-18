@@ -11,7 +11,9 @@ use crate::fields::Field;
 pub use crate::fields::FieldKind;
 
 pub mod changes;
+pub mod presets;
 pub mod resolve;
+pub use presets::{GenrePreset, WorldSetting, codex_preset_types, custom_entity_type};
 
 pub use changes::{
     CHANGES_KEY, ChangeAnchor, FIRST_NAME_KEY, FieldChange, LAST_NAME_KEY, NAME_KEY, compose_name,
@@ -26,8 +28,8 @@ pub use resolve::{
 pub const CODEX_DIR: &str = "codex";
 pub const TYPES_DIR: &str = "codex/types";
 /// Folders under `codex/` that aren't a type's: the type definitions and
-/// the calendars. No type may use one for its sheets.
-pub const RESERVED_FOLDERS: &[&str] = &["types", "calendars"];
+/// built-in world records (calendars, events, facts). No type may use one for its sheets.
+pub const RESERVED_FOLDERS: &[&str] = &["types", "calendars", "events", "facts"];
 
 /// The entity types a new project starts with, as `(id, toml)`.
 pub const DEFAULT_TYPES: &[(&str, &str)] = &[

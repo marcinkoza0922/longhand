@@ -6,7 +6,7 @@ use serde_json::Value;
 
 use super::{check_file_unchanged, no_scene};
 use crate::fields::{Field, FieldKind, Values};
-use crate::manifest::{FORMAT_VERSION, MANIFEST_FILE, edit};
+use crate::manifest::{FIELDS_FORMAT, MANIFEST_FILE, edit};
 use crate::structure::{STRUCTURE_FILE, Structure, schema::Reshaped};
 use crate::{Error, Problem, Project, Result, Slug};
 
@@ -129,7 +129,7 @@ impl Project {
         updated.fields = fields;
         let after = table(&updated)?;
         let edited = edit::section(&text, "manuscript", &before, &after).map_err(Error::Invalid)?;
-        let edited = edit::set_key(&edited, "format", Some(&i64::from(FORMAT_VERSION).into())).map_err(Error::Invalid)?;
+        let edited = edit::set_key(&edited, "format", Some(&i64::from(FIELDS_FORMAT).into())).map_err(Error::Invalid)?;
         check_file_unchanged(&path, &text)?;
         self.write_manifest_text(&edited)
     }

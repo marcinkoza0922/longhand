@@ -28,11 +28,13 @@ mod timeline;
 mod writes;
 
 pub use knowledge::get_knowledge;
-pub use schemas::{event_properties, fact_properties, sources_schema, thread_properties};
+pub use schemas::{event_properties, fact_group_properties, fact_properties, sources_schema, thread_properties};
 pub use stale::list_stale;
 pub use threads::get_threads;
 pub use timeline::get_timeline;
-pub use writes::{same_entity_but_hashes, sources_arg, sources_note, upsert_event, upsert_fact, upsert_thread};
+pub use writes::{
+    same_entity_but_hashes, sources_arg, sources_note, upsert_event, upsert_fact, upsert_fact_group, upsert_thread,
+};
 
 // ---- Shared reading -----------------------------------------------------------
 

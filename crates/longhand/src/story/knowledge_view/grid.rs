@@ -11,7 +11,7 @@ use longhand_core::num::{LossyFrom as _, LossyInto as _};
 use longhand_core::story::records::KnowledgeState;
 
 use super::view_state::order_key;
-use super::{COL_W, Colors, FACT_MAX_W, FACT_MIN_W, HEAD_H, KnowledgeView, ROW_H, Selection, model};
+use super::{COL_W, Colors, DisplayRow, FACT_MAX_W, FACT_MIN_W, HEAD_H, KnowledgeView, ROW_H, Selection, model};
 use crate::story::colors::{state_color, state_icon};
 
 impl KnowledgeView {
@@ -32,7 +32,8 @@ impl KnowledgeView {
         c: Colors,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let rows = self.matrix.facts.len();
+        let rows = self.rows.len();
+        let fact_count = self.matrix.facts.len();
         let cols = self.scrolling_columns();
         let reader = self.has_reader().then_some(cols);
         let mut viewport = self.grid_scroll.bounds().size;
@@ -153,7 +154,7 @@ impl KnowledgeView {
             .text_xs()
             .text_color(c.muted)
             .child(div().font_semibold().child("FACT"))
-            .child(div().flex_1().child(rows.to_string()));
+            .child(div().flex_1().child(fact_count.to_string()));
 
         h_flex()
             .size_full()
@@ -194,13 +195,17 @@ impl KnowledgeView {
         c: Colors,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
+        let fact_ix = match self.rows.get(row)? {
+            DisplayRow::Group(gix) => return self.render_group_cell(row, *gix, col, x, y, focused, c, cx),
+            DisplayRow::Fact(fi) => *fi,
+        };
         let (order, step) = (self.order, self.step);
         let knowledge = &self.matrix.order(order).knowledge;
-        let fact = self.matrix.facts.get(row)?;
+        let fact = self.matrix.facts.get(fact_ix)?;
         let character = self.matrix.characters.get(col)?;
-        let cell = self.matrix.cell(order, row, col, step);
+        let cell = self.matrix.cell(order, fact_ix, col, step);
         let tracked = fact.states.iter().any(|s| s.who == character.who);
-        let irony = self.matrix.irony(order, row, col, step);
+        let irony = self.matrix.irony(order, fact_ix, col, step);
         let here = cell.change.is_some_and(|i| knowledge.change_step(&fact.id, &character.who, i) == Some(step));
         let selected = self.selection.row == row && self.selection.col == Some(col);
         let color = state_color(cell.state, cx);
@@ -345,7 +350,12 @@ impl KnowledgeView {
         c: Colors,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let fact = self.matrix.facts.get(row)?;
+        let fact_ix = match self.rows.get(row)? {
+            DisplayRow::Group(gix) => return self.render_group_header(row, *gix, oy, focused, c, cx),
+            DisplayRow::Fact(fi) => *fi,
+        };
+        let fact = self.matrix.facts.get(fact_ix)?;
+        let indented = fact.group.is_some();
         let selected = self.selection.row == row && self.selection.col.is_none();
         let crossed = self.selection.row == row;
         let statement = fact.statement.clone();
@@ -358,7 +368,7 @@ impl KnowledgeView {
             .right_0()
             .top(px(f32::lossy_from(row) * ROW_H - oy))
             .h(px(ROW_H))
-            .pl_3()
+            .pl(if indented { px(24.) } else { px(12.) })
             .pr_2()
             .gap_2()
             .border_b_1()

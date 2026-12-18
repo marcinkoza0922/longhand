@@ -61,7 +61,7 @@ impl TimelineView {
             .segmented("Lanes", Kbd::binding_for_action(&CycleLanes, Some(CONTEXT), window), lane_chips, chips)
             .summary(summary.join(" · "), color, icon);
         header(cx)
-            .child(view_title(self.switcher.as_ref(), StoryView::Timeline))
+            .child(view_title(StoryView::Timeline))
             .child(new_button(StoryView::Timeline, &self.focus, cx))
             .child(controls)
             .into_any_element()

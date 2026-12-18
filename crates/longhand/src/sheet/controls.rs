@@ -148,6 +148,8 @@ impl EntitySheet {
                     .into_any_element()
             }
             Control::List(items) => self.render_list(ix, &field.def, items, window, cx).into_any_element(),
+            Control::Ref if field.def.kind == FieldKind::Facts => self.render_facts_field(cx),
+            Control::Ref if field.def.kind == FieldKind::Knowledge => self.render_knowledge_field(cx),
             Control::Ref => self.render_ref(ix, &field.def, cx).into_any_element(),
         };
         // Show help text inline only while actively editing so idle sheets stay scannable.
@@ -162,6 +164,7 @@ impl EntitySheet {
             .truncate()
             .when(!field.def.help.is_empty(), |d| d.tooltip(crate::keys::tip(field.def.help.clone())))
             .child(field.def.label());
+        let timed = !field.def.kind.is_codex_only();
         h_flex().items_start().gap_2().child(label).child(
             v_flex()
                 .flex_1()
@@ -172,7 +175,7 @@ impl EntitySheet {
                         .items_start()
                         .gap_1()
                         .child(div().flex_1().min_w_0().child(control))
-                        .child(self.render_time_button(&field.def.key, cx)),
+                        .when(timed, |el| el.child(self.render_time_button(&field.def.key, cx))),
                 )
                 .children(self.render_field_preview_badge(&field.def.key, cx))
                 .children(self.date_shown(field, cx).map(|shown| match shown {

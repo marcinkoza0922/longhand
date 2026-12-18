@@ -1,5 +1,5 @@
-//! Events (`timeline/events/<id>.toml`), facts (`knowledge/<id>.toml`) and
-//! threads (`threads/<id>.toml`): the story records besides the Codex
+//! Events (`codex/events/<id>.toml`), facts (`codex/facts/<id>.toml`) and
+//! threads (`threads/<id>.toml`): story records
 //! (`docs/design/file-formats/story-records.md`).
 //!
 //! They share [`StoryRecord`], so the project stores, saves, renames and
@@ -14,8 +14,13 @@ use super::time::TimeSpec;
 use crate::Slug;
 use crate::entity::Provenance;
 
-pub const EVENTS_DIR: &str = "timeline/events";
-pub const FACTS_DIR: &str = "knowledge";
+mod format;
+pub use format::{from_toml, to_toml};
+#[cfg(test)]
+use format::key_order;
+
+pub const EVENTS_DIR: &str = "codex/events";
+pub const FACTS_DIR: &str = "codex/facts";
 pub const THREADS_DIR: &str = "threads";
 
 /// `source_hashes`: scene id → `"b3:"` and 16 hex digits of the BLAKE3 hash
@@ -103,7 +108,7 @@ pub trait StoryRecord: Clone + Serialize + DeserializeOwned + std::fmt::Debug {
     fn source_hashes_mut(&mut self) -> &mut SourceHashes;
 }
 
-/// `timeline/events/<id>.toml`.
+/// `codex/events/<id>.toml`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Event {
     pub id: Slug,
@@ -136,7 +141,7 @@ pub struct Event {
     pub extra: toml::Table,
 }
 
-/// `knowledge/<id>.toml`: one fact and how each character's relation to it
+/// `codex/facts/<id>.toml`: one fact and how each character's relation to it
 /// changes over the story.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Fact {
@@ -144,6 +149,12 @@ pub struct Fact {
     pub statement: String,
     #[serde(default = "yes")]
     pub truth: bool,
+    /// Optional Fact Group id (`codex/facts/groups/<id>.toml`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<Slug>,
+    /// Codex entry ids this fact is about (powers the Codex `Facts` field).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub subjects: Vec<Slug>,
     #[serde(default)]
     pub provenance: Provenance,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -171,7 +182,7 @@ pub struct CharacterStates {
 }
 
 /// A change in a character's relation to a fact. Exactly one anchor
-/// (`from = "start"`, `at_scene` or `at_event`) is set.
+/// (`from = "start"`, `at_scene`, `at_event`, or `at_date`) is set.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Change {
     pub state: KnowledgeState,
@@ -182,6 +193,12 @@ pub struct Change {
     pub at_scene: Option<Slug>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub at_event: Option<Slug>,
+    /// A calendar date (`Y`, `Y-MM`, `Y-MM-DD`, etc.).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at_date: Option<String>,
+    /// Optional calendar id for `at_date`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calendar: Option<Slug>,
     /// What they believe instead, or suspect.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub belief: Option<String>,
@@ -200,6 +217,7 @@ pub enum Anchor {
     Start,
     Scene(Slug),
     Event(Slug),
+    Date { at: String, calendar: Option<Slug> },
 }
 
 impl Change {
@@ -209,6 +227,8 @@ impl Change {
             from: None,
             at_scene: None,
             at_event: None,
+            at_date: None,
+            calendar: None,
             belief: None,
             source: None,
             note: None,
@@ -220,10 +240,13 @@ impl Change {
 
     /// The anchor, if exactly one is set (and `from` is `"start"`).
     pub fn anchor(&self) -> Option<Anchor> {
-        match (self.from.as_deref(), &self.at_scene, &self.at_event) {
-            (Some("start"), None, None) => Some(Anchor::Start),
-            (None, Some(scene), None) => Some(Anchor::Scene(scene.clone())),
-            (None, None, Some(event)) => Some(Anchor::Event(event.clone())),
+        match (self.from.as_deref(), &self.at_scene, &self.at_event, self.at_date.as_deref()) {
+            (Some("start"), None, None, None) => Some(Anchor::Start),
+            (None, Some(scene), None, None) => Some(Anchor::Scene(scene.clone())),
+            (None, None, Some(event), None) => Some(Anchor::Event(event.clone())),
+            (None, None, None, Some(at)) if !at.trim().is_empty() => {
+                Some(Anchor::Date { at: at.to_owned(), calendar: self.calendar.clone() })
+            }
             _ => None,
         }
     }
@@ -232,10 +255,16 @@ impl Change {
         self.from = None;
         self.at_scene = None;
         self.at_event = None;
+        self.at_date = None;
+        self.calendar = None;
         match anchor {
             Anchor::Start => self.from = Some("start".into()),
             Anchor::Scene(scene) => self.at_scene = Some(scene),
             Anchor::Event(event) => self.at_event = Some(event),
+            Anchor::Date { at, calendar } => {
+                self.at_date = Some(at);
+                self.calendar = calendar;
+            }
         }
     }
 }
@@ -385,6 +414,8 @@ story_record!(Fact, RecordKind::Fact, statement, |id, statement| Fact {
     id,
     statement: statement.to_owned(),
     truth: true,
+    group: None,
+    subjects: Vec::new(),
     provenance: Provenance::Human,
     source_hashes: SourceHashes::new(),
     states: Vec::new(),
@@ -402,99 +433,6 @@ story_record!(Thread, RecordKind::Thread, title, |id, title| Thread {
     source_hashes: SourceHashes::new(),
     extra: toml::Table::new(),
 });
-
-/// A record's file text, as Longhand writes it: `time` and `source_hashes`
-/// as inline tables, as in `docs/design/file-formats/story-records.md`.
-pub fn to_toml<R: StoryRecord>(record: &R) -> crate::Result<String> {
-    use toml_edit::{DocumentMut, Item, Value};
-    let what = R::KIND.key();
-    // `toml` writes keys in the struct's order, but tables after the
-    // values; `toml_edit` makes `time`, `source_hashes` and each fact
-    // change inline and puts them back in their place.
-    let text = toml::to_string(record).map_err(|e| crate::Error::serialize(what, e))?;
-    let mut doc: DocumentMut = text.parse().map_err(|e| crate::Error::serialize(what, e))?;
-    let table = doc.as_table_mut();
-    for key in ["time", "source_hashes"] {
-        if let Some(item) = table.get_mut(key) {
-            make_inline(item);
-        }
-        if let Some(mut key) = table.key_mut(key) {
-            key.fmt();
-        }
-    }
-    // A table nested in `time` (`after`) came after its values.
-    if let Some(Value::InlineTable(time)) = table.get_mut("time").and_then(Item::as_value_mut) {
-        let place = |key: &str| TIME_KEYS.iter().position(|k| *k == key).unwrap_or(TIME_KEYS.len());
-        time.sort_values_by(|a, _, b, _| place(a.get()).cmp(&place(b.get())));
-        time.fmt();
-    }
-    if let Some(states) = table.get_mut("state").and_then(Item::as_array_of_tables_mut) {
-        for state in states.iter_mut() {
-            let Some(item) = state.get_mut("changes") else { continue };
-            make_inline(item);
-            if let Some(mut key) = state.key_mut("changes") {
-                key.fmt();
-            }
-            let Some(item) = state.get_mut("changes") else { continue };
-            if let Some(changes) = item.as_array_mut() {
-                let many = changes.len() > 1;
-                for change in changes.iter_mut() {
-                    if let Value::InlineTable(t) = change {
-                        t.fmt();
-                    }
-                    change.decor_mut().set_prefix(if many { "\n  " } else { " " });
-                    change.decor_mut().set_suffix("");
-                }
-                changes.set_trailing_comma(many);
-                changes.set_trailing(if many { "\n" } else { " " });
-            }
-        }
-    }
-    let order = key_order(R::KIND);
-    let place = |key: &str| order.iter().position(|k| *k == key).unwrap_or(order.len());
-    table.sort_values_by(|a, _, b, _| place(a.get()).cmp(&place(b.get())));
-    Ok(doc.to_string())
-}
-
-/// An item as an inline value: a table as an inline table, an array of
-/// tables as an array of inline tables.
-fn make_inline(item: &mut toml_edit::Item) {
-    item.make_value();
-    if let Some(toml_edit::Value::InlineTable(t)) = item.as_value_mut() {
-        t.fmt();
-    }
-}
-
-/// The keys of a time, in [`TimeSpec`]'s order.
-const TIME_KEYS: &[&str] = &["at", "from", "to", "after", "before", "calendar", "label"];
-
-/// The keys of a kind's file in the order its struct has them (unknown
-/// keys follow).
-fn key_order(kind: RecordKind) -> &'static [&'static str] {
-    match kind {
-        RecordKind::Event => &[
-            "id",
-            "title",
-            "time",
-            "summary",
-            "participants",
-            "location",
-            "threads",
-            "depicted_in",
-            "leads_to",
-            "provenance",
-            "source_hashes",
-        ],
-        RecordKind::Fact => &["id", "statement", "truth", "provenance", "source_hashes", "state"],
-        RecordKind::Thread => &["id", "title", "kind", "color", "summary", "events", "provenance", "source_hashes"],
-    }
-}
-
-/// Parse a record file; the error says what's wrong. The id must match
-/// the file name (checked by the caller).
-pub fn from_toml<R: StoryRecord>(text: &str) -> Result<R, String> {
-    toml::from_str(text).map_err(|e| e.to_string())
-}
 
 #[cfg(test)]
 mod tests;

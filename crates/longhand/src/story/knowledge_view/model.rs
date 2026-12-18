@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use longhand_core::story::fact_groups::GroupKnowledgeSummary;
 use longhand_core::story::knowledge::{self, Cell, Knowledge, Order, Step};
 use longhand_core::story::records::{Anchor, Change, CharacterStates, Fact, KnowledgeState, READER};
 use longhand_core::story::time::{TimeRef, TimeSpec};
@@ -31,6 +32,7 @@ pub enum StepKind {
     Start,
     Scene,
     Event,
+    Date,
 }
 
 /// A scrubber position as shown.
@@ -74,10 +76,20 @@ struct EventInfo {
     depicted: bool,
 }
 
+/// One Fact Group in the matrix, pointing at its member indices in `Matrix.facts`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GroupEntry {
+    pub id: Slug,
+    pub name: String,
+    pub fact_indices: Vec<usize>,
+}
+
 /// Everything the matrix shows.
 pub struct Matrix {
     /// By id, as the binder lists them.
     pub facts: Vec<Fact>,
+    /// Fact groups that have at least one fact, sorted by name.
+    pub groups: Vec<GroupEntry>,
     /// By name, the reader last.
     pub characters: Vec<Character>,
     reading: OrderSteps,
@@ -149,6 +161,18 @@ impl Matrix {
                         place: None,
                     }
                 }
+                Step::Date { at, calendar } => {
+                    let formatted = calendars
+                        .span(at, calendar.as_ref())
+                        .map_or_else(|_| at.clone(), |s| calendars.format(&s, calendar.as_ref()));
+                    StepInfo {
+                        step: step.clone(),
+                        kind: StepKind::Date,
+                        title: formatted.clone(),
+                        date: Some(formatted),
+                        place: None,
+                    }
+                }
             }
         };
         let order_steps = |order: Order| {
@@ -158,6 +182,23 @@ impl Matrix {
         };
 
         let facts: Vec<Fact> = project.records::<Fact>().values().cloned().collect();
+        let mut groups: Vec<GroupEntry> = project
+            .fact_groups()
+            .values()
+            .filter_map(|g| {
+                let fact_indices: Vec<usize> = facts
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(ix, f)| (f.group.as_ref() == Some(&g.id)).then_some(ix))
+                    .collect();
+                (!fact_indices.is_empty()).then(|| GroupEntry {
+                    id: g.id.clone(),
+                    name: g.name.clone(),
+                    fact_indices,
+                })
+            })
+            .collect();
+        groups.sort_by_key(|g| g.name.to_lowercase());
         let entity_names: HashMap<String, String> =
             project.entities().map(|(id, e)| (id.to_string(), e.meta().name.clone())).collect();
         let mut characters: Vec<Character> = knowledge::characters(&facts)
@@ -176,6 +217,7 @@ impl Matrix {
 
         Self {
             facts,
+            groups,
             characters,
             reading: order_steps(Order::Reading),
             story: order_steps(Order::Story),
@@ -199,6 +241,15 @@ impl Matrix {
             (Some(fact), Some(character)) => self.order(order).knowledge.cell(fact, &character.who, step),
             _ => Cell { state: KnowledgeState::Unaware, change: None, unplaced: 0 },
         }
+    }
+
+    /// Rollup completeness summary for `groups[group_ix]` and `characters[col]` at `step`.
+    pub fn group_summary(&self, order: Order, group_ix: usize, col: usize, step: usize) -> GroupKnowledgeSummary {
+        let Some(group) = self.groups.get(group_ix) else {
+            return GroupKnowledgeSummary::from_states(std::iter::empty());
+        };
+        let states = group.fact_indices.iter().map(|&fi| self.cell(order, fi, col, step).state);
+        GroupKnowledgeSummary::from_states(states)
     }
 
     /// Whether the reader knows or suspects more than the character does
@@ -241,6 +292,10 @@ impl Matrix {
                 (Some(e), Order::Story) if !e.dated => "the event has no story time".into(),
                 _ => "the event isn't on this order's steps".into(),
             },
+            Some(Anchor::Date { at, .. }) => match order {
+                Order::Reading => "date-anchored changes only appear in story order".into(),
+                Order::Story => format!("the date {at} doesn't resolve"),
+            },
         };
         Placement::Unplaced(reason)
     }
@@ -256,6 +311,10 @@ impl Matrix {
             Some(Anchor::Event(id)) => {
                 format!("at event {}", self.events.get(id).map_or_else(|| id.to_string(), |e| e.title.clone()))
             }
+            Some(Anchor::Date { at, calendar }) => match calendar {
+                Some(cal) => format!("on {at} ({cal})"),
+                None => format!("on {at}"),
+            },
         }
     }
 
@@ -289,6 +348,7 @@ pub fn anchor_of(step: &Step) -> Anchor {
         Step::Start => Anchor::Start,
         Step::Scene(id) => Anchor::Scene(id.clone()),
         Step::Event(id) => Anchor::Event(id.clone()),
+        Step::Date { at, calendar } => Anchor::Date { at: at.clone(), calendar: calendar.clone() },
     }
 }
 
@@ -394,6 +454,7 @@ mod tests {
             &facts,
             &Default::default(),
             &[slug("a"), slug("b"), slug("c")],
+            &Default::default(),
         )
     }
 

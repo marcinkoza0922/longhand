@@ -7,10 +7,9 @@ use longhand_core::levels::Levels;
 
 use super::super::{
     DeleteItem, DismissFinding, EditEntityType, EditSchema, EditStructure, ManageSchemas, MergeWithNextScene,
-    MoveNote, MoveTo, MoveToCodex, MoveToGroup, MoveToNotes, NewCalendar, NewEvent, NewFact, NewFinding, NewThread,
-    OpenCorkboard, OpenFindings, OpenItem, OpenKnowledge, OpenOutline, OpenProgress, OpenReading, OpenStoryView,
-    OpenThreads, OpenTimeline, OpenToSide, RenameItem, ReopenFinding, ResolveFinding, SetNoteTemplate, SetSessionGoal,
-    ToggleEmptyTypes, Workspace,
+    MoveNote, MoveTo, MoveToCodex, MoveToGroup, MoveToNotes, NewCalendar, NewEvent, NewFact, NewFactGroup, NewFinding,
+    OpenCorkboard, OpenFindings, OpenItem, OpenKnowledge, OpenOutline, OpenReading, OpenThreads, OpenTimeline,
+    OpenToSide, RenameItem, ReopenFinding, ResolveFinding, SetNoteTemplate, ToggleEmptyTypes, Workspace,
 };
 use super::adding::{Addition, in_codex, in_entity_type, in_manuscript, in_notes, in_section};
 use crate::binder::{self, BinderRef};
@@ -187,6 +186,15 @@ fn row_menu(
         Some(BinderRef::Event(_) | BinderRef::Fact(_) | BinderRef::Thread(_)) => {
             menu.menu("Rename…", Box::new(RenameItem)).separator().menu("Delete…", Box::new(DeleteItem))
         }
+        Some(BinderRef::FactGroup(_)) => menu
+            .menu("New fact…", Box::new(NewFact))
+            .separator()
+            .menu("Rename…", Box::new(RenameItem))
+            .menu("Delete…", Box::new(DeleteItem)),
+        Some(BinderRef::View(binder::StoryView::Findings)) => menu
+            .menu("Open findings", Box::new(OpenFindings))
+            .separator()
+            .menu("New finding from selection…", Box::new(NewFinding)),
         Some(BinderRef::Calendar(_)) => match (ctx.calendar_renamable, ctx.calendar_deletable) {
             (true, true) => {
                 menu.menu("Rename…", Box::new(RenameItem)).separator().menu("Delete…", Box::new(DeleteItem))
@@ -201,22 +209,15 @@ fn row_menu(
             .menu("Reopen", Box::new(ReopenFinding))
             .separator()
             .menu("Delete…", Box::new(DeleteItem)),
-        Some(BinderRef::Story) => menu
-            .menu("Timeline", Box::new(OpenTimeline))
-            .menu("Knowledge", Box::new(OpenKnowledge))
-            .menu("Threads", Box::new(OpenThreads))
-            .menu("Findings", Box::new(OpenFindings))
-            .menu("Progress", Box::new(OpenProgress))
-            .menu("Choose story view…", Box::new(OpenStoryView))
+        _ if *row == binder::EVENTS.id() => menu
+            .menu("Open timeline", Box::new(OpenTimeline))
             .separator()
-            .menu("Set session goal…", Box::new(SetSessionGoal)),
-        _ if *row == binder::EVENTS.id() => menu.menu("New event…", Box::new(NewEvent)),
-        _ if *row == binder::FACTS.id() => menu.menu("New fact…", Box::new(NewFact)),
-        _ if *row == binder::THREADS.id() => menu.menu("New thread…", Box::new(NewThread)),
-        _ if *row == binder::FINDINGS.id() => menu
-            .menu("Open findings", Box::new(OpenFindings))
+            .menu("New event…", Box::new(NewEvent)),
+        _ if *row == binder::FACTS.id() => menu
+            .menu("Open knowledge", Box::new(OpenKnowledge))
             .separator()
-            .menu("New finding from selection…", Box::new(NewFinding)),
+            .menu("New fact…", Box::new(NewFact))
+            .menu("New fact group…", Box::new(NewFactGroup)),
         _ if *row == binder::CALENDARS.id() => menu.menu("New calendar…", Box::new(NewCalendar)),
         _ if *row == binder::CODEX.id() => {
             let mut menu = add_items(menu, &in_codex()).menu("Manage schemas…", Box::new(ManageSchemas)).separator();
@@ -228,6 +229,7 @@ fn row_menu(
             .separator()
             .menu("Corkboard", Box::new(OpenCorkboard))
             .menu("Outline", Box::new(OpenOutline))
+            .menu("Threads", Box::new(OpenThreads))
             .menu("Read", Box::new(OpenReading)),
         _ => menu,
     }

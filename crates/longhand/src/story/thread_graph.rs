@@ -38,8 +38,16 @@ use longhand_core::{Project, Slug};
 use self::layout::{Pt, Selection, Spacing, Step};
 use self::model::Model;
 use super::StoryEvent;
-use crate::view_switcher::StorySwitcher;
 use crate::binder::BinderRef;
+use crate::manuscript::model::Filters;
+
+/// What the thread graph lays out across its columns: Story Events or Manuscript Scenes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ThreadMode {
+    #[default]
+    Events,
+    Manuscript,
+}
 
 pub const CONTEXT: &str = "ThreadGraph";
 
@@ -105,7 +113,9 @@ struct Drag {
 
 pub struct ThreadGraph {
     focus: FocusHandle,
-    switcher: Option<Entity<StorySwitcher>>,
+    mode: ThreadMode,
+    scope: Option<Slug>,
+    filters: Filters,
     model: Model,
     selected: Option<Selection>,
     /// How far the content is scrolled, right and down.
@@ -125,12 +135,29 @@ impl EventEmitter<StoryEvent> for ThreadGraph {}
 
 impl ThreadGraph {
     pub fn new(project: &Project, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self::new_scoped(project, None, Filters::default(), window, cx)
+    }
+
+    pub fn new_scoped(
+        project: &Project,
+        scope: Option<Slug>,
+        filters: Filters,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let _ = window;
-        let model = Model::build(project, Spacing::Order);
+        let mode = if project.records::<longhand_core::story::Event>().is_empty() && project.scenes().next().is_some() {
+            ThreadMode::Manuscript
+        } else {
+            ThreadMode::Events
+        };
+        let model = Model::build(project, mode, scope.as_ref(), &filters, Spacing::Order);
         let selected = model.graph.first_selection();
         Self {
             focus: cx.focus_handle(),
-            switcher: None,
+            mode,
+            scope,
+            filters,
             model,
             selected,
             scroll: Pt::default(),
@@ -142,18 +169,45 @@ impl ThreadGraph {
         }
     }
 
-    /// The dropdown between the story views, drawn first in the header.
-    pub fn set_switcher(&mut self, switcher: Entity<StorySwitcher>) {
-        self.switcher = Some(switcher);
+    /// Switch between Story Events and Manuscript Scenes mode.
+    pub(super) fn set_mode(&mut self, mode: ThreadMode, cx: &mut Context<Self>) {
+        if self.mode == mode {
+            return;
+        }
+        self.mode = mode;
+        if mode == ThreadMode::Manuscript {
+            self.to_scale = false;
+        }
+        cx.emit(StoryEvent::StateChanged);
+        cx.notify();
+    }
+
+    pub fn mode(&self) -> ThreadMode {
+        self.mode
     }
 
     /// The project changed (a record, a scene, the Codex, an external
     /// change): show it as it is now, keeping the selection if it still
     /// exists.
     pub fn project_changed(&mut self, project: &Project, cx: &mut Context<Self>) {
+        let scope = self.scope.clone();
+        let filters = self.filters.clone();
+        self.project_changed_scoped(project, scope.as_ref(), &filters, cx);
+    }
+
+    /// Refresh with an updated section scope and shared filters from the Manuscript views.
+    pub fn project_changed_scoped(
+        &mut self,
+        project: &Project,
+        scope: Option<&Slug>,
+        filters: &Filters,
+        cx: &mut Context<Self>,
+    ) {
+        self.scope = scope.cloned();
+        self.filters = filters.clone();
         let before = self.selection_key();
-        self.model = Model::build(project, Spacing::Order);
-        if self.to_scale {
+        self.model = Model::build(project, self.mode, self.scope.as_ref(), &self.filters, Spacing::Order);
+        if self.to_scale && self.mode == ThreadMode::Events {
             self.model.relayout(self.spacing());
         }
         let selected = before.as_ref().and_then(|key| self.find(key)).or_else(|| self.model.graph.first_selection());
@@ -180,19 +234,30 @@ impl ThreadGraph {
         self.item(self.selected?)
     }
 
-    /// The event of a node, or the thread of a lane's title.
+    /// The event or scene of a node, or the thread of a lane's title.
     fn item(&self, selection: Selection) -> Option<BinderRef> {
         let graph = &self.model.graph;
         match selection {
-            Selection::Node(n) => graph.nodes.get(n).map(|node| BinderRef::Event(node.event.clone())),
+            Selection::Node(n) => graph.nodes.get(n).map(|node| match self.model.mode {
+                ThreadMode::Events => BinderRef::Event(node.event.clone()),
+                ThreadMode::Manuscript => BinderRef::Scene(node.event.clone()),
+            }),
             Selection::Lane(l) => graph.lanes.get(l)?.thread.clone().map(BinderRef::Thread),
         }
     }
 
     /// Modes to remember between sessions (kept in UI state): the
-    /// selection, the scroll position, the spacing and the zoom.
+    /// selection, the scroll position, the mode, the spacing and the zoom.
     pub fn view_state(&self) -> toml::Table {
         let mut state = toml::Table::new();
+        state.insert(
+            "mode".into(),
+            match self.mode {
+                ThreadMode::Events => "events",
+                ThreadMode::Manuscript => "manuscript",
+            }
+            .into(),
+        );
         if let Some(key) = self.selection_key() {
             if let Some(event) = key.event {
                 state.insert("event".into(), event.to_string().into());
@@ -211,6 +276,12 @@ impl ThreadGraph {
     /// Restore what [`Self::view_state`] saved; unknown or stale values
     /// are ignored.
     pub fn restore_view_state(&mut self, state: &toml::Table, cx: &mut Context<Self>) {
+        if let Some(mode) = state.get("mode").and_then(|v| v.as_str()) {
+            self.mode = match mode {
+                "manuscript" => ThreadMode::Manuscript,
+                _ => ThreadMode::Events,
+            };
+        }
         let number = |key: &str| state.get(key).and_then(|v| v.as_float().or(v.as_integer().map(f64::lossy_from)));
         self.to_scale = state.get("spacing").and_then(|v| v.as_str()) == Some("scale");
         self.scale = number("scale").filter(|s| s.is_finite() && *s > 0.);

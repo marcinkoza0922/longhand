@@ -1,63 +1,62 @@
-# Story Tools
-<!-- keywords: story, the story, story records, views, plot, plotting, chronology, worldbuilding, timeline, progress -->
+# Events, facts, threads and views
+<!-- keywords: story, the story, story records, views, plot, plotting, chronology, worldbuilding, timeline, progress, fact groups, knowledge -->
 
-Beyond the manuscript and the Codex, Longhand keeps three kinds of thing
-about the story, each a small file in the project:
+Beyond scenes and Codex entries, Longhand keeps four kinds of story information,
+each a small TOML file in the project:
 
-- **Events**: things that happen in the story's world, with a time, the
-  people involved, a place, and the scenes that show them.
-- **Facts**: things that are true (or believed), and who knows them when.
-- **Threads**: plotlines and subplots, as an ordered list of events.
+- **Events** (`codex/events/`): things that happen in the story's world, with a
+  time, the people involved, a place, and the scenes that show them.
+- **Facts** (`codex/facts/`) and **Fact Groups** (`codex/facts/groups/`):
+  atomic things that are true (or believed), who knows them when, and optional
+  groups that roll up how completely a character knows a topic.
+- **Threads** (`threads/`): plotlines and subplots across scenes, sections, and
+  events.
+- **Findings** (`findings/`): problems noticed in the story, such as a
+  contradiction or a loose end (see [Findings](#findings)).
 
-It also keeps **findings**: problems someone noticed in the story, such as
-a contradiction or a loose end (see [Findings](#findings)). Dates are
-counted in a [calendar](#calendars), which is part of the Codex.
+Dates are counted in a [calendar](#calendars), which is part of the Codex.
 
-In the binder, after the Codex, the **Story Tools** row holds all of them, in
-groups: **Events** (in story order), **Facts**, **Threads** and **Findings**
-(open ones first). Click its chevron to show them. Those written from scenes
-that have changed since are marked "● stale".
+In the binder, **Events**, **Facts** (nesting any **Fact Groups**), and
+**Calendars** sit under **Codex** below a **World** divider; **Events**
+and **Facts** are always visible even when empty. **Findings** sits under
+**Editorial**, and **Threads** is a Project view alongside **Corkboard**,
+**Outline**, and **Read**. Items written from scenes that have changed since
+are marked "● stale".
 
 ## Switching views
 <!-- keywords: views, switch view, dashboard -->
 
-Click **Story Tools** in the binder to open the timeline the first time.
-Click the view name at the left of its header to switch views. You can
-also pick a view directly from the **Story Tools** menu, including
-[Progress](goals.md#the-progress-view) to see your word counts and goals
-or [track revision](goals.md#revision-progress). Resolving or dismissing
-a finding saves the active pass in its file, even on a day with no edits.
+Open views from the binder, the **Project**, **Codex**, **View** and **Revise**
+menus, or with their keys:
 
-| View | Key |
-|---|---|
-| [Timeline](#the-timeline) | {workspace::OpenTimeline} |
-| [Knowledge](#the-knowledge-matrix) | {workspace::OpenKnowledge} |
-| [Threads](#the-thread-graph) | {workspace::OpenThreads} |
-| [Findings](#findings) | {workspace::OpenFindings} |
-| [Progress](goals.md#the-progress-view) | {workspace::OpenProgress} |
-| **Choose story view…** opens the menu. Type part of a view’s name and press Enter. | {workspace::OpenStoryView} |
+| View | Where | Key |
+|---|---|---|
+| [Timeline](#the-timeline) | **Codex › Events** (or **Codex** menu) | {workspace::OpenTimeline} |
+| [Knowledge](#the-knowledge-matrix) | **Codex › Facts** (or **Codex** menu) | {workspace::OpenKnowledge} |
+| [Threads](#the-thread-graph) | Project header (**Threads**) or **Project** menu | {workspace::OpenThreads} |
+| [Findings](#findings) | **Editorial › Findings** (or **Revise** menu) | {workspace::OpenFindings} |
+| [Progress](goals.md#the-progress-view) | **View › Progress** | {workspace::OpenProgress} |
+| **Choose view…** opens a quick view picker. | | {workspace::OpenStoryView} |
 
 Each view stays as you left it (its order, filters, scroll and selection)
-while you are in another one or in a scene, and the Story Tools row opens the
-view you used last. The inspector shows what is selected in the view.
+while you are in another one or in a scene. The inspector shows what is
+selected in the view.
 
 When the header is short of space, the key hints and then the group labels
 disappear. Hover over the information icon to read a summary that doesn't
 fit. In a very narrow pane you can scroll the header sideways.
 
-The rows under **Story Tools** open the view they belong to:
+In the binder:
 
 | Click | Opens |
 |---|---|
-| **Events**, or an event | The timeline |
-| **Facts**, or a fact | The knowledge matrix |
-| **Threads**, or a thread | The thread graph |
-| **Findings**, or a finding | The findings |
+| **Events** | The timeline |
+| **Facts** | The knowledge matrix |
+| An individual event or fact | Its [form](#event-fact-and-thread-forms) directly |
+| **Findings** (under **Editorial**) | The findings view |
 
-Clicking one selects it in its view, and selecting one in a view selects it
-in the binder. Double-click an event, fact or thread, or press Enter on it,
-to open its [form](#event-fact-and-thread-forms). A group's chevron shows
-what is in it without opening anything.
+A group's chevron shows what is in it without opening anything. Drag a fact
+onto a fact group (or onto **Facts**) in the binder to move or ungroup it.
 
 ## Calendars
 <!-- keywords: dates, fantasy calendar, custom calendar, weekdays, julian, chinese, hebrew, islamic, persian, holidays, festivals -->
@@ -65,7 +64,7 @@ what is in it without opening anything.
 Every date in a project is counted in a calendar. A novel set in our world
 starts with the Gregorian calendar built in. To add another real-world
 calendar or invent one for your world, click **+** on **Codex** and choose
-**Calendar** (or run **New calendar…** from Story Tools, the command palette,
+**Calendar** (or run **New calendar…** from the **Codex** menu, the command palette,
 or the Calendars row).
 
 You can choose from:
@@ -271,13 +270,36 @@ thread in their own **Threads** but aren't in its order yet; **+** puts one
 at the end.
 
 **Fact**: the statement; **Truth** (True or False: a fact can be a lie
-that characters believe); and **Who knows**: for each character (or **The
-reader**, for dramatic irony), the changes in what they know:
+that characters believe); **Group** (optional [Fact Group](#fact-groups));
+**About** (Codex entries this fact describes); and **Who knows**: for each
+character (or **The reader**, for dramatic irony), the changes in what they know:
 
 - the **state**: Unaware, Suspects, Knows, Believes otherwise or Forgot;
-- **when**: from the start, at a scene, or at an event (click to choose);
-- what they believe or suspect instead, and who or what they learned it from
-  (typed, or **Entry…** to pick one).
+- **when**: from the start, on a calendar date, at a scene, or at an event (click to choose);
+- what they believe or suspect instead, who or what they learned it from
+  (typed, or **Entry…** to pick one), and an optional **Note**.
+
+Keep facts short and atomic; if a statement joins multiple claims or sentences,
+Longhand shows a quiet, dismissible nudge to split it into a **Fact Group**.
+
+### Fact Groups
+<!-- keywords: completeness, rollup, red, yellow, orange, green -->
+
+A **Fact Group** gathers related atomic facts (for example, *True nature of the
+villain*). Create one from **Codex › New Fact Group…**, the **+** menu on
+**Facts**, or a Codex entry's **Facts** / **Knowledge** field; you can type
+several atomic facts (one per line) at once. Each fact belongs to at most one
+group, and you can move facts between groups by dragging in the binder or
+picking **Group** on the fact's form.
+
+In the [knowledge matrix](#the-knowledge-matrix) and on Codex **Knowledge**
+fields, each group shows a color-coded completeness summary computed from its
+member facts:
+
+- **Green (Full)**: knows every fact in the group.
+- **Yellow (Incomplete)**: knows or suspects some facts, with no false beliefs.
+- **Orange (Mixed)**: holds a mix of true knowledge and false beliefs.
+- **Red (Wrong)**: holds only false beliefs about the group.
 
 **Change…** adds a change to a character, **Add character…** adds someone
 (unaware from the start), and × removes a change or a character. A
@@ -445,15 +467,16 @@ history says why.
 ## The thread graph
 <!-- keywords: plot lines, storylines, swimlanes -->
 
-Open it with **Open the thread graph** ({workspace::OpenThreads}). It is
-spaced **by order** unless you switch it to scale (see [To
-scale](#to-scale)). Each
+Open it from the Project header (**Threads**) or with **Open the thread graph**
+({workspace::OpenThreads}). Switch **Show** in the header between **Scenes**
+(manuscript order, including threads inherited from enclosing parts or chapters
+and respecting Corkboard/Outline filters) and **Events** (story order, spaced
+**by order** or [to scale](#to-scale), with **Leads to** links). Each
 thread is a lane in its color: main plots first, then subplots, then arcs.
-Its events are nodes, left to right in story order (undated ones after a
-dashed line), joined in the thread's order. An event in two threads has a
-node in each, joined by a thin vertical line. **Leads to** links are
-dashed arrows, across threads too. Events in no thread are in an
-**Unthreaded** lane at the bottom. A stale event has a warning mark.
+Empty threads stay visible so you can edit or delete any thread directly from
+its lane header, and stale threads carry a warning mark.
+You can also tag individual sections (parts, chapters, acts) with threads in
+the inspector; child scenes inherit their section's threads automatically.
 
 The arrow keys (`h` `j` `k` `l` in Helix and Vim) move between nodes: along
 a lane, and to the nearest node in the lane above or below. Left from a
@@ -539,8 +562,8 @@ click one to go to it.
 
 ### What to do about one
 
-In the inspector, on the card in the text, under **Findings** in the
-**Story Tools** menu or in the binder's context menu:
+In the inspector, on the card in the text, under **Revise › Findings Actions**
+or in the Findings view:
 
 - **Dismiss…**: it isn't a problem. You can say why; agents read the
   reason, and don't raise the finding again.
@@ -553,7 +576,7 @@ In the inspector, on the card in the text, under **Findings** in the
 ### Noting your own
 
 Select the text in a scene and choose **New finding from selection…** (in
-the context menu, or **Story Tools › Findings**), pick the kind, and write what is
+the context menu, or **Revise › Findings Actions**), pick the kind, and write what is
 wrong. **Add selection to finding…** adds the selected text to an open
 finding as another passage. **New…** at the top of the Findings view asks
 which scene the finding is about first, and opens it for you to select the
@@ -607,7 +630,7 @@ propose changes to it. See [Provenance](agents.md#provenance).
 ## Exploring manuscript datasets
 <!-- keywords: query, count words by chapter, group rows, moving average, manuscript position -->
 
-Choose **Story Tools › Explore Manuscript Datasets…** or search for “datasets” in the command palette. Longhand saves both panes first. The table uses that saved draft and shows its revision. Changes from another application refresh it. The table leaves your manuscript order and outline filters alone.
+Choose **Project › Explore Manuscript Datasets…** or search for “datasets” in the command palette. Longhand saves both panes first. The table uses that saved draft and shows its revision. Changes from another application refresh it. The table leaves your manuscript order and outline filters alone.
 
 To find out how many words Mara narrates in each chapter of the sample novel, start with **Scenes**.
 
@@ -629,7 +652,7 @@ An agent can use `list_datasets`, `describe_dataset` and `query_dataset` to read
 ## Custom views
 <!-- keywords: charts, bar, scatter, line, tension, plot, distribution, heatmap, matrix, swimlane, network, table, graphics -->
 
-Choose **Story Tools › New View…** ({workspace::NewView}). Start with the same saved data and controls as [Exploring manuscript datasets](#exploring-manuscript-datasets). Choose **Save…** to name the view. Reopen it with **Custom Views…** ({workspace::CustomViews}). Save again to change its name or definition. **Duplicate** makes a separate copy. **Delete** removes just the selected view. Close without saving to discard a preview.
+Choose **Project › New View…** ({workspace::NewView}). Start with the same saved data and controls as [Exploring manuscript datasets](#exploring-manuscript-datasets). Choose **Save…** to name the view. Reopen it with **Custom Views…** ({workspace::CustomViews}). Save again to change its name or definition. **Duplicate** makes a separate copy. **Delete** removes just the selected view. Close without saving to discard a preview.
 
 To see how much space each kind of scene takes, add a scene choice field called Purpose in Project settings and fill in a few scenes. In a new view, group by Purpose, calculate **Sum · Words**, then choose **Chart… › Bar**. Choose Purpose horizontally and the sum vertically. Select a bar or use **Inspect mark…** to reach its scenes. For a total, **Highlight in outline** marks the contributing scenes. **Back** ({workspace::Back}) returns to the view. The table gives you the same source links for crowded or overlapping marks.
 

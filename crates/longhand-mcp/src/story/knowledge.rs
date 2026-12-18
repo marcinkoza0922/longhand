@@ -63,9 +63,28 @@ pub fn get_knowledge(server: &mut Server, args: &Args) -> ToolResult {
     if facts.is_empty() {
         out.push_str(if total == 0 { "\nNo facts yet. Create them with upsert_fact.\n" } else { "\nNone.\n" });
     }
+    if !project.fact_groups().is_empty() && only_fact.is_none() {
+        out.push_str("\n### Fact groups\n\n");
+        for group in project.fact_groups().values() {
+            let count = project.facts_in_group(Some(&group.id)).len();
+            write!(out, "- `{}` ({}, {} fact{})", group.id, group.name, count, plural(count)).ok();
+            if !group.description.is_empty() {
+                write!(out, ": {}", one_line(&group.description)).ok();
+            }
+            out.push('\n');
+        }
+    }
     for fact in facts {
         writeln!(out, "\n## `{}`: {}\n", fact.id, fact.statement.trim()).ok();
         let mut about = vec![if fact.truth { "True".to_owned() } else { "**Not true** (`truth = false`)".to_owned() }];
+        if let Some(gid) = &fact.group {
+            let label = project.fact_group(gid).map_or_else(|| gid.to_string(), |g| format!("{} (`{gid}`)", g.name));
+            about.push(format!("group {label}"));
+        }
+        if !fact.subjects.is_empty() {
+            let subs: Vec<String> = fact.subjects.iter().map(|s| format!("`{s}`")).collect();
+            about.push(format!("about {}", subs.join(", ")));
+        }
         about.push(format!("provenance `{}`", provenance_key(fact.provenance)));
         if let Some(stale) = story.stale_of(&RecordRef::Fact(fact.id.clone())) {
             about.push(format!("**stale**: {stale}"));
@@ -93,6 +112,10 @@ pub fn get_knowledge(server: &mut Server, args: &Args) -> ToolResult {
                                 Some(Anchor::Start) => "from the start".to_owned(),
                                 Some(Anchor::Scene(s)) => format!("since scene `{s}`"),
                                 Some(Anchor::Event(e)) => format!("since event `{e}`"),
+                                Some(Anchor::Date { at, calendar }) => match calendar {
+                                    Some(cal) => format!("since date `{at}` ({cal})"),
+                                    None => format!("since date `{at}`"),
+                                },
                                 None => String::new(),
                             };
                             format!("**{}**, {since}{}", change.state.key(), change_notes(change))
@@ -151,7 +174,11 @@ fn change_text(change: &Change) -> String {
         Some(Anchor::Start) => " from the start".to_owned(),
         Some(Anchor::Scene(scene)) => format!(" at scene `{scene}`"),
         Some(Anchor::Event(event)) => format!(" at event `{event}`"),
-        None => " (needs exactly one of from = \"start\", at_scene and at_event)".to_owned(),
+        Some(Anchor::Date { at, calendar }) => match calendar {
+            Some(cal) => format!(" at date `{at}` ({cal})"),
+            None => format!(" at date `{at}`"),
+        },
+        None => " (needs exactly one of from = \"start\", at_scene, at_event and at_date)".to_owned(),
     };
     format!("{}{anchor}{}", change.state.key(), change_notes(change))
 }

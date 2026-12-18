@@ -13,13 +13,14 @@ A few ideas run through the whole app:
 ## Creating or opening a project
 <!-- keywords: new novel, new book, start a book, start writing, import a manuscript, open folder, recent projects -->
 
-When Longhand starts without a project, the welcome screen offers three ways to start a **New project**.
+When Longhand starts without a project, the welcome screen offers four ways to start a **New project**.
 
-- **Start writing…** (**File › New Project…**, {longhand::NewProject}) creates a project and puts the cursor in the first document in the [Writing layout](appearance.md#writing-and-reviewing-layouts). Start typing, or switch to **Corkboard** or **Outline** from the prominent view buttons at the top of the pane. To add details, click the strip on the right or press {workspace::FocusInspector}. To see comments, links and spelling marks, switch to Reviewing with {workspace::SwitchLayout}.
+- **New project…** (**File › New Project…**, {longhand::NewProject}) walks you through structure (including single book, series, anthology or short story), optional front/back matter, genre and real-world vs. another-world setting, and a customizable starter Codex schema — with **Create project** available on any step.
+- **Quick start** ({longhand::QuickStartProject}) creates a blank novel immediately and puts the cursor in the first scene in the [Writing layout](appearance.md#writing-and-reviewing-layouts).
 - **Import a manuscript…** ({workspace::ImportManuscript}) lets you [preview a draft](export.md#importing-a-manuscript) from Word, OpenDocument, Markdown or plain text and create a project with just those chapters.
 - **Import from Scrivener…** ({longhand::ImportScrivener}) makes a new project from a Scrivener project (see [Importing a Scrivener project](export.md#importing-a-scrivener-project)).
 
-When creating a project, enter a project name, choose its folder location (`~/Documents/Longhand Projects` by default), pick a starting structure preset (**Act › Chapter › Scene** by default, or **Chapter › Scene**, **Book › Act › Chapter › Scene** or **Series (Volume › Act › Chapter › Scene)**), and optionally tick any special front- or back-matter sections (such as **Foreword**, **Preface**, **Introduction**, **Afterword** or **Appendix**). Longhand creates the starter chapter with an empty scene, any ticked special sections, the default Codex types and a first commit.
+Inside the project, start typing, or switch between **Corkboard**, **Outline**, **Threads**, and **Read** from the prominent view buttons at the top of the pane. To add details, click the strip on the right or press {workspace::FocusInspector}. To see comments, links and spelling marks, switch to Reviewing with {workspace::SwitchLayout}. You can edit your Codex types and fields at any time in **Project settings › Schemas**.
 
 Under **Open** you can return to an existing novel or try the sample.
 
@@ -53,7 +54,7 @@ Try commands and edit the sample freely. Longhand keeps your changes between vis
 
 The project window has five parts:
 
-- **The binder**, on the left: the manuscript's chapters and scenes, the Codex grouped by type, [Story Tools](story.md) for the timeline, knowledge, threads, findings and progress, and your [notes](notes.md). Add to it with the **+** on a row, and drag rows to rearrange them. See [the binder](structure.md#the-binder).
+- **The binder**, on the left: the manuscript's chapters and scenes, the Codex grouped by type with **Events**, **Facts** and **Calendars** below them, **Editorial** (including **Findings**), and your [notes](notes.md). Add to it with the **+** on a row, and drag rows to rearrange them. See [the binder](structure.md#the-binder).
 - **The editor area**, in the middle: the open scene, Codex entry, story view, event, fact or thread. What you write is on [a page](appearance.md#the-page), with the desk around it. See [Writing](writing.md).
 - **The inspector**, on the right: details of what is open, such as a scene's title, status and point of view, the characters it mentions and its comments. See [the inspector](structure.md#the-inspector).
 - **The bottom panel**, under the editor, hidden at first: **Review** (agents' proposals and notes), **Spelling and grammar**, **History** and **Search**. See [Review](agents.md#review) and [spelling and grammar](annotations.md#spelling-and-grammar).
@@ -97,7 +98,7 @@ Only places you have been in count: those where you typed, clicked or moved the 
 
 ### The menu bar
 
-Along the top of the window are the menus: **File**, **Edit**, **Format**, **View**, **Go**, **Story Tools**, **Revise** and **Help** (on the welcome screen, only File, View and Help). Every item is a command you can also run from the [command palette](keyboard.md#the-command-palette), and each shows its key in your keymap, so the menus are a way to learn the keys too.
+Along the top of the window are the menus: **File**, **Edit**, **Format**, **View**, **Go**, **Project**, **Codex**, **Revise** and **Help** (on the welcome screen, only File, View and Help). Every item is a command you can also run from the [command palette](keyboard.md#the-command-palette), and each shows its key in your keymap, so the menus are a way to learn the keys too.
 
 An item is greyed out when it can't apply where you were before you opened the menu: **Bold** with no scene open, **Undo** when no text has the keyboard. The item runs there, as its key would.
 

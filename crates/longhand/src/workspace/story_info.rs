@@ -26,6 +26,7 @@ use crate::inspector::{Link, RecordInfo, StaleScene, TimeShown};
 pub(super) struct SceneStory {
     pub time: TimeShown,
     pub threads: Vec<(Slug, String)>,
+    pub inherited_threads: Vec<Slug>,
     pub event_threads: Vec<Slug>,
     pub depicted: Vec<(Slug, String)>,
     pub based_on: Vec<(BinderRef, String, String, bool)>,
@@ -41,7 +42,7 @@ impl Workspace {
     pub(super) fn inspected(&self) -> Option<BinderRef> {
         let open = self.pane.open.as_ref()?;
         match &open.doc {
-            Doc::Timeline(_) | Doc::Knowledge(_) | Doc::Threads(_) | Doc::Findings(_) | Doc::Manuscript(_) => {
+            Doc::Timeline(_) | Doc::Knowledge(_) | Doc::Findings(_) | Doc::Manuscript(_) => {
                 self.pane.story_selection.clone().or_else(|| {
                     matches!(open.target, BinderRef::Section(_)).then(|| open.target.clone())
                 })
@@ -67,13 +68,13 @@ impl Workspace {
             | BinderRef::Section(_)
             | BinderRef::EntityType(_)
             | BinderRef::Entity(_)
-            | BinderRef::Story
             | BinderRef::View(_)
             | BinderRef::Manuscript(_)
             | BinderRef::Finding(_)
             | BinderRef::Calendar(_)
             | BinderRef::Event(_)
             | BinderRef::Fact(_)
+            | BinderRef::FactGroup(_)
             | BinderRef::Thread(_)
             | BinderRef::Editorial(_) | BinderRef::Manual
             | BinderRef::Settings
@@ -115,10 +116,18 @@ impl Workspace {
             },
         };
 
+        let mut inherited_threads: Vec<Slug> = Vec::new();
+        if let Some(sec) = self.project.structure.section_of(id) {
+            for t in self.project.structure.ancestors(&sec.id).into_iter().chain([sec]).flat_map(|s| &s.threads) {
+                if !meta.threads.contains(t) && !inherited_threads.contains(t) {
+                    inherited_threads.push(t.clone());
+                }
+            }
+        }
         let mut event_threads: Vec<Slug> = Vec::new();
-        for thread in depicting.iter().flat_map(|e| &e.threads) {
-            if !meta.threads.contains(thread) && !event_threads.contains(thread) {
-                event_threads.push(thread.clone());
+        for t in depicting.iter().flat_map(|e| &e.threads) {
+            if !meta.threads.contains(t) && !inherited_threads.contains(t) && !event_threads.contains(t) {
+                event_threads.push(t.clone());
             }
         }
         let based_on = (self.project.based_on(id).into_iter())
@@ -131,6 +140,7 @@ impl Workspace {
         SceneStory {
             time,
             threads: self.project.records::<Thread>().values().map(|t| (t.id.clone(), t.title.clone())).collect(),
+            inherited_threads,
             event_threads,
             depicted: depicting.iter().map(|e| (e.id.clone(), e.title.clone())).collect(),
             based_on,
@@ -222,21 +232,11 @@ impl Workspace {
                     details,
                 )
             }
-            BinderRef::Group(_)
-            | BinderRef::Section(_)
-            | BinderRef::Scene(_)
-            | BinderRef::EntityType(_)
-            | BinderRef::Entity(_)
-            | BinderRef::Story
-            | BinderRef::View(_)
-            | BinderRef::Manuscript(_)
-            | BinderRef::Finding(_)
-            | BinderRef::Calendar(_)
-            | BinderRef::Editorial(_) | BinderRef::Manual
-            | BinderRef::Settings
-            | BinderRef::Import
-            | BinderRef::Note(_)
-            | BinderRef::Research(_) | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => return None,
+            BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::Scene(_) | BinderRef::EntityType(_)
+            | BinderRef::Entity(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Finding(_)
+            | BinderRef::Calendar(_) | BinderRef::FactGroup(_) | BinderRef::Editorial(_) | BinderRef::Manual
+            | BinderRef::Settings | BinderRef::Import | BinderRef::Note(_) | BinderRef::Research(_)
+            | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => return None,
         };
         Some(RecordInfo {
             target: target.clone(),
@@ -312,20 +312,22 @@ impl Workspace {
             // Its group in the binder counts it, to show when collapsed.
             let group = match record {
                 RecordRef::Entity(id) => match self.project.entity(id) {
-                    Some(e) => BinderRef::EntityType(e.meta().kind.clone()),
+                    Some(e) => Some(BinderRef::EntityType(e.meta().kind.clone())),
                     None => continue,
                 },
-                RecordRef::Event(_) => crate::binder::EVENTS,
-                RecordRef::Fact(_) => crate::binder::FACTS,
-                RecordRef::Thread(_) => crate::binder::THREADS,
+                RecordRef::Event(_) => Some(crate::binder::EVENTS),
+                RecordRef::Fact(id) => {
+                    if let Some(gid) = self.project.record::<Fact>(id).and_then(|f| f.group.as_ref()) {
+                        *ids.entry(BinderRef::FactGroup(gid.clone()).id()).or_default() += 1;
+                    }
+                    Some(crate::binder::FACTS)
+                }
+                RecordRef::Thread(_) => None,
             };
-            *ids.entry(group.id()).or_default() += 1;
-            // And the row the groups are in.
-            let root = match record {
-                RecordRef::Entity(_) => crate::binder::CODEX,
-                RecordRef::Event(_) | RecordRef::Fact(_) | RecordRef::Thread(_) => BinderRef::Story,
-            };
-            *ids.entry(root.id()).or_default() += 1;
+            if let Some(group) = group {
+                *ids.entry(group.id()).or_default() += 1;
+                *ids.entry(crate::binder::CODEX.id()).or_default() += 1;
+            }
         }
         self.stale_ids = Rc::new(ids);
         self.stale = stale;
@@ -448,20 +450,11 @@ pub(super) fn record_ref(item: &BinderRef) -> Option<RecordRef> {
         BinderRef::Event(id) => RecordRef::Event(id.clone()),
         BinderRef::Fact(id) => RecordRef::Fact(id.clone()),
         BinderRef::Thread(id) => RecordRef::Thread(id.clone()),
-        BinderRef::Group(_)
-        | BinderRef::Section(_)
-        | BinderRef::Scene(_)
-        | BinderRef::EntityType(_)
-        | BinderRef::Story
-        | BinderRef::View(_)
-        | BinderRef::Manuscript(_)
-        | BinderRef::Finding(_)
-        | BinderRef::Calendar(_)
-        | BinderRef::Editorial(_) | BinderRef::Manual
-        | BinderRef::Settings
-        | BinderRef::Import
-        | BinderRef::Note(_)
-        | BinderRef::Research(_) | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => return None,
+        BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::Scene(_) | BinderRef::EntityType(_)
+        | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Finding(_) | BinderRef::Calendar(_)
+        | BinderRef::FactGroup(_) | BinderRef::Editorial(_) | BinderRef::Manual | BinderRef::Settings
+        | BinderRef::Import | BinderRef::Note(_) | BinderRef::Research(_)
+        | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => return None,
     })
 }
 

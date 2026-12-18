@@ -169,7 +169,7 @@ Choose the **Series** preset when creating a new project, or open **Project sett
 
 Manuscript levels and their sections appear in a distinct color with a book icon in both the schema tree and the binder. Use **+** on **Project** (or on a parent organizing level) to add a manuscript. Give it a title with **Rename…**, then add chapters and scenes from its row. Each manuscript has its own Chapter 1. Select a manuscript or a scene in it before creating or importing material. If there’s no clear destination Longhand asks you to choose one. Unplaced scenes stay outside all books.
 
-The Codex, Notes, Story Tools and history are shared. Reader knowledge carries over in binder order. Character knowledge follows story time. Check the preview before moving a chapter or scene between books. **Undo Binder Change** restores the previous order.
+The Codex, Notes, threads, findings and history are shared. Reader knowledge carries over in binder order. Character knowledge follows story time. Check the preview before moving a chapter or scene between books. **Undo Binder Change** restores the previous order.
 
 To return to one manuscript, clear **Manuscript** on that level to keep the titles as ordinary section titles and remove per-manuscript overrides. The combined work uses the project title, byline, cover and goals. You can recover the earlier version from History.
 
@@ -180,20 +180,20 @@ The binder lists, from the top:
 
 - **Project** contains the parts, chapters and scenes, in reading order, each with its word count;
 - **Unplaced scenes**, if there are any;
-- **Codex**: the types (Characters, Locations, …), each with its [subtypes](codex.md#subtypes) and entries, then the calendars. A type that came with the novel is listed once it [has an entry](codex.md#types-with-no-entries); see [The Codex](codex.md);
-- [**Story Tools**](story.md) opens Timeline, Knowledge, Threads, Findings and Progress. Expand it to see events, facts, threads and findings in groups.
+- **Codex**: the types (Characters, Locations, …), each with its [subtypes](codex.md#subtypes) and entries, followed under a **World** divider by **Events**, **Facts** (with optional [Fact Groups](story.md#fact-groups)), and calendars. **Events** and **Facts** are always shown even when empty; see [The Codex](codex.md);
+- **Editorial**: your style sheet, instructions, checks, rules and **Findings**;
 - **Notes**, under a line: your own notes and folders, which the story doesn't depend on; see [Notes](notes.md).
 
 The Project and Codex headings and their icons have a [color each](appearance.md#thread-colors-and-other-signals). Parts, chapters, types and groups use the ordinary text color, with heavier type for higher levels.
 
 What an agent wrote from scenes that have changed since is marked "● stale", and a collapsed group says how many it holds. The **Findings** group says how many are open.
 
-Clicking any item in the binder — a scene, Codex entry, calendar, note, research file or editorial page — opens it in the active pane (the pane you were focused on last). Selecting a scene, a Codex entry or a note with the arrow keys also previews it in the editor while the keyboard stays in the binder, so you can look through scenes quickly. {workspace::OpenItem} opens the selected item and moves the keyboard into it; on a type it opens its schema in Project settings. Clicking the name of a chapter or a part opens it [to read as one page](planning.md#reading-a-chapter-or-the-whole-novel), and **Project** opens [the corkboard, the outline or the whole novel](planning.md#the-project-document), whichever you used last. Click [**Story Tools**](story.md#switching-views) to return to the last view you used. A click on the chevron beside any of them shows what is in it instead, and clicking a group or anything in one opens [the view that shows it](story.md#switching-views). Every other group expands wherever you click it.
+Clicking any item in the binder — a scene, Codex entry, event, fact, calendar, note, research file or editorial page — opens it in the active pane (the pane you were focused on last). Selecting a scene, a Codex entry or a note with the arrow keys also previews it in the editor while the keyboard stays in the binder, so you can look through scenes quickly. {workspace::OpenItem} opens the selected item and moves the keyboard into it; on a type it opens its schema in Project settings. Clicking the name of a chapter or a part opens it [to read as one page](planning.md#reading-a-chapter-or-the-whole-novel), and **Project** opens [the corkboard, the outline, threads or the whole novel](planning.md#the-project-document), whichever you used last. Clicking **Events** opens the timeline, **Facts** opens the knowledge matrix, and **Findings** (under **Editorial**) opens the findings view. A click on the chevron beside any group shows what is in it instead. Every other group expands wherever you click it.
 
 ### Adding from the binder
 <!-- keywords: plus button, new, create, insert -->
 
-Point at a row that can hold something to see its **+**. A selected row that can hold something always shows it. Click **+** to add to that row, even if a different one is selected. A chapter gets a scene, a part gets a chapter and a character group gets a character. On Project, Story Tools, Notes and note folders you can choose what to add from a short menu.
+Point at a row that can hold something to see its **+**. A selected row that can hold something always shows it. Click **+** to add to that row, even if a different one is selected. A chapter gets a scene, a part gets a chapter and a character group gets a character. On Project, Facts, Notes and note folders you can choose what to add from a short menu.
 
 On **Codex**, **+** opens [New entry…](codex.md#entries) directly. Pick a type, make one or choose **Calendar**.
 
@@ -207,6 +207,7 @@ Drag a row to move it. A line shows where it will go, or the row it will go into
 | A scene, also an unplaced one | Between two scenes, or onto a chapter to put it at the end |
 | A chapter or a part | Between others, or onto a part to put a chapter at its end, wherever [the levels](#levels) allow it. Everything in it comes along |
 | A Codex entry | Onto any type or [subtype](codex.md#subtypes) to change its type |
+| A fact | Onto a fact group to move it there, or onto **Facts** to ungroup it |
 | A note or a folder | Onto a folder, or onto **Notes** for the top |
 
 Rest on a collapsed row to open it, or near the top or bottom of the binder to scroll. `Escape` cancels. While the binder is filtered you can only drop things *onto* a row, because the rows between may be hidden.
@@ -215,10 +216,10 @@ Rest on a collapsed row to open it, or near the top or bottom of the binder to s
 
 Right-click a row for its commands. The menu leaves your current page in place. **Open in right pane** or **Open in left pane** opens the item [in the other pane](getting-started.md#two-documents-side-by-side). Each folder offers only the **New** commands for its direct child levels or entry type, along with **Rename…**, **Move to…**, **Edit … schema…** and **Delete…**.
 
-- **Project** offers its top-level **New** items, **Edit structure…**, and links to **Corkboard**, **Outline** and **Read**.
+- **Project** offers its top-level **New** items, **Edit structure…**, and links to **Corkboard**, **Outline**, **Threads** and **Read**.
 - A text file offers **Rename…**, **Move to…**, **Merge with next …**, **Edit … schema…** and **Delete…**.
-- **Codex** offers **New entry…**, **Manage schemas…** and **Show empty types**. A Codex type or subtype offers **New \<type\>…**, **Edit … schema…** and **Delete…**. An entry offers **Rename…**, **Change type…**, **Edit … schema…**, **Move to Notes…** and **Delete…**.
-- **Story Tools** opens each view. Its groups let you create events, facts and threads. Right-click a finding to dismiss, resolve or reopen it.
+- **Codex** offers **New entry…**, **Manage schemas…** and **Show empty types**. A Codex type or subtype offers **New \<type\>…**, **Edit … schema…** and **Delete…**. An entry offers **Rename…**, **Change type…**, **Edit … schema…**, **Move to Notes…** and **Delete…**. **Events**, **Facts** and **Fact Groups** let you create, rename, move and delete events, facts and groups.
+- **Editorial** includes **Findings** (showing the open findings count).
 - The rows of **Notes** have [their own commands](notes.md#making-and-arranging-notes).
 
 ### Moving around the binder
@@ -252,7 +253,7 @@ The inspector shows the details of what is open. With a story view, the corkboar
 
 - **Scene** shows the scene's **Title**, **Status**, **POV** (choose from the Codex, [make a character](keyboard.md#making-what-isnt-listed), or open the one it has) and **Synopsis**, and under **More** its **Goal**, **Time** and **Threads**. Press `Enter`, choose **Save** or leave Goal or Time to apply a valid value. `Escape` cancels the edit. If the value is invalid when you leave, Longhand keeps the previous one.
   - The **Goal** is how many words the scene should have, or empty for none; the words it has are shown against it.
-  - **Time** is written as text, such as `14 March 1182` or `after the-wedding + 2d`, or [chosen in a panel](story.md#choosing-a-date) with the button beside it. The date it means is shown under the field; see [Story Tools](story.md#times).
+  - **Time** is written as text, such as `14 March 1182` or `after the-wedding + 2d`, or [chosen in a panel](story.md#choosing-a-date) with the button beside it. The date it means is shown under the field; see [Times](story.md#times).
   - **Threads** are chips: click one to open the thread, × to take the scene out of it, **Add…** to pick another or make one.
   - A field that some scene of the novel uses is always shown, in every scene, so once you set one goal you never have to look for it. **More** stays open until you choose **Less**.
 - [**Continuity**](story.md#continuity-in-a-scene) compares what the POV character and reader know, with links to where they learned it.

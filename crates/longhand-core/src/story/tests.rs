@@ -56,7 +56,7 @@ fn load() -> Sample {
     // `cargo xtask` writes the sample's longhand.toml with Calder as the default.
     let (calendars, problems) = Calendars::new(Some(&slug("calder")), calendars.collect());
     assert_eq!(problems, []);
-    let events = records("timeline/events");
+    let events = records("codex/events");
     let structure: Structure =
         toml::from_str(&fs::read_to_string(sample("manuscript/structure.toml")).unwrap()).unwrap();
     let reading: Vec<Slug> = structure.scenes().cloned().collect();
@@ -78,7 +78,7 @@ fn load() -> Sample {
         })
         .collect();
     let timeline = Timeline::build(&calendars, &events, &scene_times, &reading);
-    Sample { calendars, events, facts: records("knowledge"), threads: records("threads"), reading, timeline }
+    Sample { calendars, events, facts: records("codex/facts"), threads: records("threads"), reading, timeline }
 }
 
 fn names<'a>(items: impl IntoIterator<Item = &'a super::timeline::Item>) -> Vec<String> {
@@ -175,7 +175,7 @@ fn the_sample_knowledge() {
     let scene = |id: &str| Step::Scene(slug(id));
     let event = |id: &str| Step::Event(slug(id));
 
-    let reading = Knowledge::build(Order::Reading, &s.timeline, &s.facts, &s.events, &s.reading);
+    let reading = Knowledge::build(Order::Reading, &s.timeline, &s.facts, &s.events, &s.reading, &s.calendars);
     assert_eq!(reading.steps.len(), 6);
     use KnowledgeState::*;
     assert_eq!(state(&reading, father, "mara-voss", &scene("the-summer-house")), Unaware);
@@ -190,7 +190,7 @@ fn the_sample_knowledge() {
     assert_eq!(state(&reading, debt, "mara-voss", &scene("untitled-scene")), Unaware);
     assert_eq!(state(&reading, debt, "mara-voss", &scene("the-lantern")), Suspects);
 
-    let story = Knowledge::build(Order::Story, &s.timeline, &s.facts, &s.events, &s.reading);
+    let story = Knowledge::build(Order::Story, &s.timeline, &s.facts, &s.events, &s.reading, &s.calendars);
     assert_eq!(story.steps.len(), 13);
     // The reader learns it in the flashback, the first step in story order.
     assert_eq!(story.step_of(&scene("the-summer-house")), Some(1));

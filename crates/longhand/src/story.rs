@@ -84,6 +84,10 @@ pub enum StoryEvent {
     SetDefaultCalendar(Slug),
     /// Create an editable project copy of a read-only built-in calendar.
     CustomizeBuiltinCalendar(Slug),
+    /// Split a compound fact into a new Fact Group with atomic facts.
+    SplitFactIntoGroup(Slug),
+    /// Create a new Fact Group from inside a Fact sheet and assign that fact to it.
+    NewFactGroupForFact(Slug),
     /// The view changed a mode worth remembering (order, lanes, scrubber
     /// position): persist the UI state.
     StateChanged,

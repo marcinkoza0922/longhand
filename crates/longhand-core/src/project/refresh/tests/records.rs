@@ -16,7 +16,7 @@ fn story_records_follow_external_changes() {
     assert!(project.refresh().is_empty());
 
     fs::write(&path, "id = \"arrival\"\ntitle = \"Arrival at dusk\"\n").unwrap();
-    let fact = project.root().join("knowledge/a-secret.toml");
+    let fact = project.root().join("codex/facts/a-secret.toml");
     fs::write(&fact, "id = \"a-secret\"\nstatement = \"A secret.\"\n").unwrap();
     let changes = project.refresh();
     assert_eq!(

@@ -256,7 +256,7 @@ fn restore_keeps_the_current_entry_and_fact_ids() {
     p.save_record(revised).unwrap();
     p.save_entity(p.entity(&captain).unwrap().meta().clone(), "An addition.").unwrap();
     commit();
-    for path in ["knowledge/flood.toml", "codex/characters/captain.md"] {
+    for path in ["codex/facts/flood.toml", "codex/characters/captain.md"] {
         assert_eq!(history::restore_document(p.root(), &first, path).unwrap(), history::Restoration::Restored);
         commit();
     }

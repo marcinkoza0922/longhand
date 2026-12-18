@@ -319,7 +319,8 @@ fn the_view_follows_decisions_and_the_binder_the_view(cx: &mut TestAppContext) {
         })
     };
     let finding = |id: &Slug| Some(BinderRef::Finding(id.clone()));
-    assert_eq!(shown(&workspace, cx), (finding(&id), finding(&id)));
+    let findings_row = Some(BinderRef::View(StoryView::Findings));
+    assert_eq!(shown(&workspace, cx), (finding(&id), findings_row.clone()));
     act(cx, ResolveFinding);
-    assert_eq!(shown(&workspace, cx), (finding(&second), finding(&second)), "on to the next one, in both");
+    assert_eq!(shown(&workspace, cx), (finding(&second), findings_row), "on to the next finding");
 }

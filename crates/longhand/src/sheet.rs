@@ -29,10 +29,13 @@ mod controls;
 mod dates;
 mod edits;
 mod fields;
+mod knowledge;
 mod render;
 mod schema;
 #[cfg(test)]
 mod tests;
+
+pub use knowledge::SheetKnowledge;
 
 pub const CONTEXT: &str = "EntitySheet";
 /// The form above the prose, for bindings that apply only there.
@@ -80,6 +83,25 @@ pub enum EntitySheetEvent {
     ChangeType(Slug),
     /// Resolve and preview this sheet as of a story point (`None` resets to base).
     PreviewAt(Option<longhand_core::entity::StoryPoint>),
+    /// Open a Fact sheet from a `Facts` or `Knowledge` field.
+    OpenFact(Slug),
+    /// Pick or create a Fact to link as about this entry (`Fact.subjects`).
+    AddSubjectFact(Slug),
+    /// Unlink a Fact from this entry (`Fact.subjects`).
+    RemoveSubjectFact {
+        entity: Slug,
+        fact: Slug,
+    },
+    /// Add or update what this entry knows about a Fact (or pick/create one).
+    SetKnowledge {
+        entity: Slug,
+        fact: Option<Slug>,
+    },
+    /// Create a Fact Group with atomic facts linked to this entry.
+    CreateFactGroupForEntity {
+        entity: Slug,
+        as_knowledge: bool,
+    },
 }
 
 impl EntitySheetEvent {
@@ -95,7 +117,12 @@ impl EntitySheetEvent {
             | Self::MarkUpToDate(_)
             | Self::ChooseDate(_)
             | Self::ChangeType(_)
-            | Self::PreviewAt(_) => true,
+            | Self::PreviewAt(_)
+            | Self::OpenFact(_)
+            | Self::AddSubjectFact(_)
+            | Self::RemoveSubjectFact { .. }
+            | Self::SetKnowledge { .. }
+            | Self::CreateFactGroupForEntity { .. } => true,
         }
     }
 }
@@ -200,6 +227,8 @@ pub struct EntitySheet {
     type_picker: Option<Entity<ChoiceState>>,
     fields: Vec<Field>,
     next_uid: usize,
+    /// Precomputed facts & knowledge snapshot for `Facts`/`Knowledge` fields.
+    knowledge: SheetKnowledge,
     /// Fields the type doesn't define, as `(label, text)`.
     others: Vec<(String, String)>,
     body: Entity<SceneEditor>,
@@ -282,6 +311,7 @@ impl EntitySheet {
             type_picker: None,
             fields: Vec::new(),
             next_uid: 0,
+            knowledge: SheetKnowledge::default(),
             others: Vec::new(),
             form_subscriptions: Vec::new(),
             body,

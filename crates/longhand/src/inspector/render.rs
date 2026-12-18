@@ -180,6 +180,7 @@ impl Render for Inspector {
                     None,
                     c,
                 ))
+                .child(self.render_section_threads_field(info, c, cx))
                 .child(self.render_fields(c, cx))
                 .into_any_element(),
             Subject::None => div().pt_2().child(Empty::Inspector.render(Room::Section, cx)).into_any_element(),

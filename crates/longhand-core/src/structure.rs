@@ -68,6 +68,8 @@ pub struct Section {
     pub template: Option<Slug>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scenes: Vec<Slug>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub threads: Vec<Slug>,
     #[serde(default, skip_serializing_if = "crate::fields::Values::is_empty")]
     pub custom: crate::fields::Values,
 }
@@ -150,6 +152,7 @@ impl Structure {
                         synopsis: String::new(),
                         template: None,
                         scenes: vec![scene_id],
+                        threads: Vec::new(),
                         custom: Default::default(),
                     };
                     ids.sections.push(leaf_sec.clone());

@@ -13,6 +13,7 @@
 
 pub mod calendar;
 pub mod continuity;
+pub mod fact_groups;
 pub mod knowledge;
 pub mod records;
 pub mod stale;
@@ -20,6 +21,7 @@ pub mod time;
 pub mod timeline;
 
 pub use calendar::{Calendar, CalendarSystem, Calendars, Holiday, ResolvedHoliday};
+pub use fact_groups::{FactGroup, GroupKnowledgeStatus, GroupKnowledgeSummary, compound_fact_hint};
 pub use records::{Event, Fact, RecordKind, RecordRef, StoryRecord, Thread};
 pub use time::{Date, Span, TimeSpec};
 

@@ -133,6 +133,13 @@ impl Workspace {
                         }
                     }
                 }
+                Some(Anchor::Date { at, calendar }) => {
+                    let label = match self.project.calendars().span(&at, calendar.as_ref()) {
+                        Ok(span) => self.project.calendars().format(&span, calendar.as_ref()),
+                        Err(_) => at,
+                    };
+                    detail.push(format!("From {label}"));
+                }
                 None => {}
             }
         }

@@ -95,7 +95,7 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
     cx.update(|cx: &mut App| {
         let menus = build(Options { project: true, mnemonics: false }, cx);
         let names: Vec<&str> = menus.iter().map(|m| m.name.as_ref()).collect();
-        assert_eq!(names, ["File", "Edit", "Format", "View", "Go", "Story Tools", "Revise", "Help"]);
+        assert_eq!(names, ["File", "Edit", "Format", "View", "Go", "Project", "Codex", "Revise", "Help"]);
         let file = labels(find(&menus, "File"));
         assert_eq!(
             &file[..6],
@@ -129,6 +129,8 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
                 "-",
                 "Review",
                 "Spelling and Grammar",
+                "Findings",
+                "Findings >",
                 "Editorial >",
                 "Proposals >"
             ]
@@ -141,9 +143,13 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
             labels(submenu(revise, "Proposals")),
             ["Accept Proposal", "Reject Proposal", "Undo Agent Task…"]
         );
-        assert_eq!(labels(submenu(find(&menus, "Story Tools"), "Findings")).len(), 7, "the six commands on findings");
         assert_eq!(
-            labels(submenu(find(&menus, "Story Tools"), "Progress Options")),
+            labels(submenu(revise, "Findings")).len(),
+            7,
+            "the six commands on findings"
+        );
+        assert_eq!(
+            labels(submenu(find(&menus, "View"), "Progress Options")),
             ["Switch Word and Revision Progress", "Set Daily Revision Goal…", "Choose Revision Scope…",
                 "Toggle Writing Streak", "Toggle Projected Finish Date"],
         );

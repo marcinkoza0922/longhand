@@ -5,7 +5,7 @@ A Longhand project is an ordinary folder of text files. Everything that
 matters is in it, in formats you can read and edit with any text editor,
 and Longhand keeps it all under version control so nothing is lost.
 
-This version opens single novels in **format 4** and [series](structure.md#writing-a-series) in **format 5**. Both use HTML scenes. The first time you save [draft formatting](writing.md#draft-formatting) or create a style, Longhand switches the project to **format 6**. This includes formatting brought in by paste or import. Older versions cannot open it. Saving [chapter and scene templates](structure.md#templates) or explicit assignments uses **format 7**. It includes the features of format 6 and stays at 7 when you edit styles or restructure the book. Saving [planning fields](structure.md#planning-fields) uses **format 8**. Opening a project or changing your screen font leaves the format alone. It cannot open or convert earlier project formats. Changing the number in `longhand.toml` won’t convert the files.
+This version opens single novels in **format 4** and [series](structure.md#writing-a-series) in **format 5**. Both use HTML scenes. Format 6 adds [draft formatting](writing.md#draft-formatting), format 7 adds [templates](structure.md#templates), format 8 adds [planning fields](structure.md#planning-fields), and **format 9** stores events and facts under `codex/events/` and `codex/facts/`. Opening a project or changing your screen font leaves the format alone. It cannot open or convert earlier project formats. Changing the number in `longhand.toml` won’t convert the files.
 
 ## The project folder
 <!-- keywords: folder structure, directory layout, where is my novel saved -->
@@ -18,8 +18,9 @@ This version opens single novels in **format 4** and [series](structure.md#writi
 | `codex/types/<type>.toml` | The Codex's types and [subtypes](codex.md#subtypes), and the fields each kind of entry has. |
 | `codex/<plural>/<id>.md` | Codex entries, such as `codex/characters/mara-voss.md`. |
 | `codex/calendars/<id>.toml` | Your calendars. |
-| `timeline/events/<id>.toml` | Events. |
-| `knowledge/<id>.toml` | Facts: who knows what, and from when. |
+| `codex/events/<id>.toml` | Events. |
+| `codex/facts/<id>.toml` | Facts: who knows what, and from when. |
+| `codex/facts/groups/<id>.toml` | Fact groups: topic rollups over atomic facts. |
 | `threads/<id>.toml` | Plot threads. |
 | `findings/<id>.toml` | Problems found in the story: contradictions, plot holes, loose ends (see [Findings](story.md#findings)). |
 | `annotations/<scene>.jsonl` | Comments, suggestions, link overrides, revision marks, reminders, cuts and scene versions, one per line. |

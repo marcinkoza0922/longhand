@@ -39,24 +39,24 @@ fn project(dir: &tempfile::TempDir) -> Project {
         "name = \"Calder\"\nepoch_label = \"AC\"\n[[month]]\nname = \"Thaw\"\ndays = 100\n[[month]]\nname = \"Frost\"\ndays = 265\n",
     );
     write(
-        "timeline/events/the-wedding.toml",
+        "codex/events/the-wedding.toml",
         "id = \"the-wedding\"\ntitle = \"The wedding\"\ntime = { at = \"1181-09-01\", mood = \"grim\" }\n\
          participants = [\"mara-voss\"]\nthreads = [\"the-inheritance\"]\nprovenance = \"agent\"\n\
          source_hashes = { untitled-scene = \"b3:0000000000000000\" }\nweather = \"rain\"\n",
     );
     write(
-        "timeline/events/the-letter.toml",
+        "codex/events/the-letter.toml",
         "id = \"the-letter\"\ntitle = \"The letter\"\ntime = { after = { event = \"the-wedding\", offset = \"2d\" } }\n\
          threads = [\"the-inheritance\"]\n",
     );
-    write("timeline/events/tobin-leaves.toml", "id = \"tobin-leaves\"\ntitle = \"Tobin leaves\"\n");
+    write("codex/events/tobin-leaves.toml", "id = \"tobin-leaves\"\ntitle = \"Tobin leaves\"\n");
     write(
         "threads/the-inheritance.toml",
         "id = \"the-inheritance\"\ntitle = \"The Inheritance\"\nkind = \"main\"\ncolor = \"thread-1\"\n\
          events = [\"tobin-leaves\", \"the-wedding\"]\n",
     );
     write(
-        "knowledge/a-secret.toml",
+        "codex/facts/a-secret.toml",
         "id = \"a-secret\"\nstatement = \"Mara is the heir.\"\n\n[[state]]\nwho = \"mara-voss\"\nchanges = [\n  \
          { state = \"unaware\", from = \"start\" },\n  { state = \"knows\", at_event = \"the-letter\", note = \"kept\" },\n]\n",
     );

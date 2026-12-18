@@ -135,6 +135,9 @@ impl Corkboard {
             .child(div().flex_none().text_xs().text_color(muted).child(section.child_summary.clone()))
             .child(div().flex_none().text_xs().text_color(muted).child("·"))
             .child(div().flex_none().text_xs().text_color(muted).child(words(section.words)))
+            .when(!section.threads.is_empty(), |el| {
+                el.child(super::super::cards::thread_dots(&section.id, &section.threads, cx))
+            })
             .child(
                 h_flex()
                     .flex_none()

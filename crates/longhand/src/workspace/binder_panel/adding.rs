@@ -20,7 +20,7 @@ use longhand_core::levels::Levels;
 use super::super::notes::{NewNote, NewNoteFolder, NewNoteFromTemplate};
 use super::super::sections::NewSectionOf;
 use super::super::{
-    NewCalendar, NewEntity, NewEvent, NewFact, NewScene, NewSection, NewThread, Workspace,
+    NewCalendar, NewEntity, NewEvent, NewFact, NewFactGroup, NewScene, NewSection, Workspace,
 };
 use crate::binder::{self, BinderRef};
 
@@ -76,8 +76,8 @@ pub(super) fn in_entity_type(name: &str) -> Vec<Addition> {
     vec![(format!("New {}…", name.to_lowercase()).into(), Box::new(NewEntity))]
 }
 
-fn in_story() -> Vec<Addition> {
-    vec![addition("New event…", NewEvent), addition("New fact…", NewFact), addition("New thread…", NewThread)]
+fn in_facts() -> Vec<Addition> {
+    vec![addition("New fact…", NewFact), addition("New fact group…", NewFactGroup)]
 }
 
 pub(super) fn in_notes() -> Vec<Addition> {
@@ -104,13 +104,11 @@ fn in_row(
     if *row == binder::RESEARCH.id() || matches!(BinderRef::parse(row), Some(BinderRef::ResearchFolder(_))) {
         return vec![addition("Add research…", super::super::research::AddResearch)];
     }
-    let groups: [GroupAdditions; 7] = [
+    let groups: [GroupAdditions; 5] = [
         (binder::CODEX, in_codex),
-        (binder::CALENDARS, || vec![addition("New calendar…", NewCalendar)]),
-        (BinderRef::Story, in_story),
         (binder::EVENTS, || vec![addition("New event…", NewEvent)]),
-        (binder::FACTS, || vec![addition("New fact…", NewFact)]),
-        (binder::THREADS, || vec![addition("New thread…", NewThread)]),
+        (binder::FACTS, in_facts),
+        (binder::CALENDARS, || vec![addition("New calendar…", NewCalendar)]),
         (binder::NOTES, in_notes),
     ];
     if *row == binder::MANUSCRIPT.id() {
@@ -121,6 +119,7 @@ fn in_row(
     }
     match BinderRef::parse(row) {
         Some(BinderRef::EntityType(_)) => vec![addition("New entry…", NewEntity)],
+        Some(BinderRef::FactGroup(_)) => vec![addition("New fact…", NewFact)],
         Some(BinderRef::NoteFolder(_)) => in_notes(),
         _ => Vec::new(),
     }

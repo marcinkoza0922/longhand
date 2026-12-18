@@ -31,6 +31,8 @@ actions!(
     longhand,
     [
         NewProject,
+        /// Start a blank novel immediately in the default projects folder.
+        QuickStartProject,
         OpenProject,
         /// Unpack a `.longhand` project archive into a folder and open it.
         OpenArchive,
@@ -340,6 +342,10 @@ impl LonghandApp {
         self.open_new_project_dialog(window, cx);
     }
 
+    fn on_quick_start(&mut self, _: &QuickStartProject, window: &mut Window, cx: &mut Context<Self>) {
+        self.quick_start_project(window, cx);
+    }
+
     // ---- The welcome screen's palette ---------------------------------------
 
     /// The command palette on the welcome screen: the commands that work
@@ -425,6 +431,7 @@ impl Render for LonghandApp {
             .on_action(cx.listener(Self::on_import_scrivener))
             .on_action(cx.listener(Self::on_commands))
             .on_action(cx.listener(Self::on_new_project))
+            .on_action(cx.listener(Self::on_quick_start))
             .on_action(cx.listener(Self::on_open_settings))
             .on_action(|_: &crate::theme::Themes, window, cx| crate::theme::open_picker(window, cx))
             .size_full()

@@ -34,7 +34,6 @@ use longhand_core::stats::{self, Session};
 use longhand_core::{Project, Slug};
 
 use crate::story::StoryEvent;
-use crate::view_switcher::StorySwitcher;
 
 pub const CONTEXT: &str = "Progress";
 
@@ -225,7 +224,6 @@ pub fn parse_words(text: &str) -> Result<Option<u64>, String> {
 
 pub struct ProgressView {
     focus: FocusHandle,
-    switcher: Option<Entity<StorySwitcher>>,
     scroll: ScrollHandle,
     data: Data,
     /// The goals as saved; keys Longhand doesn't know stay in `extra`.
@@ -256,7 +254,6 @@ impl ProgressView {
         }
         Self {
             focus: cx.focus_handle(),
-            switcher: None,
             scroll: ScrollHandle::new(),
             data,
             goals,
@@ -324,11 +321,6 @@ impl ProgressView {
 
     pub(crate) fn field(&self, field: GoalField) -> &Entity<InputState> {
         &self.fields.iter().find(|(f, _)| *f == field).expect("every field").1
-    }
-
-    /// The dropdown between the story views, drawn first in the header.
-    pub fn set_switcher(&mut self, switcher: Entity<StorySwitcher>) {
-        self.switcher = Some(switcher);
     }
 
     pub fn focus(&self, window: &mut Window, cx: &mut App) {

@@ -1,9 +1,9 @@
-//! The rows under the binder's Story row: a click on one opens the view
-//! that shows it.
+//! The Events, Facts and Findings rows in the binder: clicking a group opens
+//! its overview; clicking an individual Event or Fact opens its sheet directly.
 
 use gpui::{Entity, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, TestAppContext, VisualTestContext};
 use longhand_core::finding::FindingKind;
-use longhand_core::story::{Event, Fact, Thread};
+use longhand_core::story::{Event, Fact};
 use longhand_core::{Project, Slug};
 
 use super::{init, open};
@@ -15,7 +15,7 @@ fn slug(s: &str) -> Slug {
     Slug::new(s).unwrap()
 }
 
-/// A novel with two of each story record, its Story row expanded.
+/// A novel with two events, two facts and a finding, with Codex and Editorial expanded.
 fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, Entity<Workspace>, &mut VisualTestContext) {
     init(cx);
     let dir = tempfile::tempdir().unwrap();
@@ -23,7 +23,6 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, Entity<Workspace>, &mut
     for n in ["one", "two"] {
         project.create_record::<Event>(&format!("Event {n}")).unwrap();
         project.create_record::<Fact>(&format!("Fact {n}")).unwrap();
-        project.create_record::<Thread>(&format!("Thread {n}")).unwrap();
     }
     let scene = slug("untitled-scene");
     project.save_scene_prose(&scene, "The tide was out.").unwrap();
@@ -32,7 +31,7 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, Entity<Workspace>, &mut
     drop(project);
     let (workspace, cx) = open(cx, &root, UiStateStore::none());
     workspace.update(cx, |ws, cx| {
-        for row in [event("one"), BinderRef::Fact(slug("fact-one")), thread("one"), finding()] {
+        for row in [event("one"), BinderRef::Fact(slug("fact-one")), BinderRef::View(StoryView::Findings)] {
             ws.select_in_binder(&row, cx);
         }
         ws.select_in_binder(&binder::MANUSCRIPT, cx);
@@ -44,14 +43,6 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, Entity<Workspace>, &mut
 
 fn event(n: &str) -> BinderRef {
     BinderRef::Event(slug(&format!("event-{n}")))
-}
-
-fn thread(n: &str) -> BinderRef {
-    BinderRef::Thread(slug(&format!("thread-{n}")))
-}
-
-fn finding() -> BinderRef {
-    BinderRef::Finding(slug("the-tide"))
 }
 
 /// Click a row's name, `count` times in a row.
@@ -84,8 +75,7 @@ fn a_group_opens_its_view(cx: &mut TestAppContext) {
     for (group, view) in [
         (binder::EVENTS, StoryView::Timeline),
         (binder::FACTS, StoryView::Knowledge),
-        (binder::THREADS, StoryView::Threads),
-        (binder::FINDINGS, StoryView::Findings),
+        (BinderRef::View(StoryView::Findings), StoryView::Findings),
     ] {
         click(&group, 1, cx);
         assert_eq!(open_target(&workspace, cx), Some(BinderRef::View(view)), "{group:?}");
@@ -99,40 +89,10 @@ fn a_group_opens_its_view(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_record_opens_its_view_with_it_selected(cx: &mut TestAppContext) {
+fn clicking_a_record_opens_its_sheet(cx: &mut TestAppContext) {
     let (_dir, workspace, cx) = setup(cx);
-    for (row, view) in [
-        (event("two"), StoryView::Timeline),
-        (BinderRef::Fact(slug("fact-two")), StoryView::Knowledge),
-        (thread("two"), StoryView::Threads),
-        (finding(), StoryView::Findings),
-        // And back, to a view that was kept.
-        (event("one"), StoryView::Timeline),
-    ] {
+    for row in [event("two"), BinderRef::Fact(slug("fact-two"))] {
         click(&row, 1, cx);
-        assert_eq!(open_target(&workspace, cx), Some(BinderRef::View(view)), "{row:?}");
-        assert_eq!(selected(&workspace, cx), (Some(row.id().to_string()), Some(row.clone())));
-    }
-}
-
-#[gpui::test]
-fn an_event_shows_whatever_the_timelines_order(cx: &mut TestAppContext) {
-    let (_dir, workspace, cx) = setup(cx);
-    click(&event("one"), 1, cx);
-    // Through the orders: not all of them list events.
-    for _ in 0..3 {
-        cx.simulate_keystrokes("o");
-        cx.run_until_parked();
-        click(&event("two"), 1, cx);
-        assert_eq!(selected(&workspace, cx).1, Some(event("two")));
-    }
-}
-
-#[gpui::test]
-fn a_double_click_opens_the_records_sheet(cx: &mut TestAppContext) {
-    let (_dir, workspace, cx) = setup(cx);
-    for row in [event("two"), BinderRef::Fact(slug("fact-two")), thread("two")] {
-        click(&row, 2, cx);
         assert_eq!(open_target(&workspace, cx), Some(row));
     }
 }
@@ -140,14 +100,14 @@ fn a_double_click_opens_the_records_sheet(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_binder_follows_the_selection_in_the_view(cx: &mut TestAppContext) {
     let (_dir, workspace, cx) = setup(cx);
-    click(&BinderRef::Fact(slug("fact-one")), 1, cx);
+    click(&binder::FACTS, 1, cx);
     cx.simulate_keystrokes("down");
     cx.run_until_parked();
     let two = BinderRef::Fact(slug("fact-two"));
     assert_eq!(selected(&workspace, cx), (Some(two.id().to_string()), Some(two)));
 
     // A scene in the timeline isn't opened by it.
-    click(&event("one"), 1, cx);
+    click(&binder::EVENTS, 1, cx);
     cx.simulate_keystrokes("home");
     cx.run_until_parked();
     cx.simulate_keystrokes("end");

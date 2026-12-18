@@ -2,15 +2,18 @@
 //! along the top, with the years and where the undated events start, and
 //! the lane titles on the left.
 
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::{Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::num::LossyFrom as _;
+use longhand_core::story::RecordRef;
 
 use super::layout::axis::BREAK_W;
 use super::layout::{Graph, Pt, Rect, Selection};
 use super::ticks::Tick;
-use super::{Colors, GUTTER_W, HEADER_H, PINNED_YEAR_W, ThreadGraph};
+use super::{Colors, GUTTER_W, HEADER_H, PINNED_YEAR_W, StoryEvent, ThreadGraph, ThreadMode};
+use crate::binder::BinderRef;
 
 impl ThreadGraph {
     /// The axis along the top: by order, the year where it changes; to
@@ -107,8 +110,55 @@ impl ThreadGraph {
             let color = lane_colors.get(l).copied().unwrap_or(c.muted);
             let selected = self.selected == Some(Selection::Lane(l));
             let unthreaded = lane.thread.is_none();
+            let thread_id = lane.thread.clone();
+            let group_name = SharedString::from(format!("thread-lane-{l}"));
+            let actions = thread_id.clone().map(|tid| {
+                let open_id = tid.clone();
+                let delete_id = tid.clone();
+                let stale_id = info.stale.then_some(tid);
+                h_flex()
+                    .flex_none()
+                    .items_center()
+                    .gap_0p5()
+                    .when(!selected, |row| row.invisible().group_hover(group_name.clone(), |s| s.visible()))
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .children(stale_id.map(|sid| {
+                        Button::new(("lane-fresh", l))
+                            .ghost()
+                            .xsmall()
+                            .icon(IconName::Check)
+                            .tooltip("Mark thread up to date")
+                            .on_click(cx.listener(move |_, _, _, cx| {
+                                cx.stop_propagation();
+                                cx.emit(StoryEvent::MarkUpToDate(RecordRef::Thread(sid.clone())));
+                            }))
+                    }))
+                    .child(
+                        Button::new(("lane-open", l))
+                            .ghost()
+                            .xsmall()
+                            .icon(IconName::ExternalLink)
+                            .tooltip("Edit thread")
+                            .on_click(cx.listener(move |_, _, _, cx| {
+                                cx.stop_propagation();
+                                cx.emit(StoryEvent::Open(BinderRef::Thread(open_id.clone())));
+                            })),
+                    )
+                    .child(
+                        Button::new(("lane-delete", l))
+                            .ghost()
+                            .xsmall()
+                            .icon(IconName::Delete)
+                            .tooltip("Delete thread…")
+                            .on_click(cx.listener(move |_, _, _, cx| {
+                                cx.stop_propagation();
+                                cx.emit(StoryEvent::DeleteItem(BinderRef::Thread(delete_id.clone())));
+                            })),
+                    )
+            });
             div()
                 .id(("lane", l))
+                .group(group_name)
                 .absolute()
                 .left_0()
                 .top(px(HEADER_H + lane.top - scroll.y))
@@ -120,7 +170,7 @@ impl ThreadGraph {
                 .child(
                     h_flex()
                         .size_full()
-                        .gap_2()
+                        .gap_1p5()
                         .px_2()
                         .rounded(px(4.))
                         .border_1()
@@ -133,15 +183,29 @@ impl ThreadGraph {
                                 .min_w_0()
                                 .gap_0p5()
                                 .child(
-                                    div()
-                                        .text_sm()
-                                        .font_weight(FontWeight::SEMIBOLD)
-                                        .text_color(if unthreaded { c.muted } else { c.foreground })
-                                        .when(unthreaded, |d| d.italic())
-                                        .whitespace_nowrap()
-                                        .overflow_hidden()
-                                        .text_ellipsis()
-                                        .child(info.title.clone()),
+                                    h_flex()
+                                        .items_center()
+                                        .gap_1()
+                                        .child(
+                                            div()
+                                                .flex_1()
+                                                .min_w_0()
+                                                .text_sm()
+                                                .font_weight(FontWeight::SEMIBOLD)
+                                                .text_color(if unthreaded { c.muted } else { c.foreground })
+                                                .when(unthreaded, |d| d.italic())
+                                                .whitespace_nowrap()
+                                                .overflow_hidden()
+                                                .text_ellipsis()
+                                                .child(info.title.clone()),
+                                        )
+                                        .when(info.stale, |el| {
+                                            el.child(
+                                                Icon::new(IconName::CircleAlert)
+                                                    .xsmall()
+                                                    .text_color(c.warning),
+                                            )
+                                        }),
                                 )
                                 .child(
                                     div()
@@ -152,12 +216,18 @@ impl ThreadGraph {
                                         .text_ellipsis()
                                         .child(info.detail.clone()),
                                 ),
-                        ),
+                        )
+                        .children(actions),
                 )
                 .tooltip(crate::keys::tip(if unthreaded {
-                    "Unthreaded: events in no thread".to_owned()
+                    match self.model.mode {
+                        ThreadMode::Events => "Unthreaded: events in no thread".to_owned(),
+                        ThreadMode::Manuscript => "Unthreaded: scenes in no thread".to_owned(),
+                    }
+                } else if info.stale {
+                    format!("{} (stale): double-click to edit the thread", info.title)
                 } else {
-                    format!("{}: double-click to open the thread", info.title)
+                    format!("{}: double-click to edit the thread", info.title)
                 }))
                 .on_click(
                     cx.listener(move |this, event: &ClickEvent, _, cx| this.on_click(Selection::Lane(l), event, cx)),
@@ -189,7 +259,11 @@ impl ThreadGraph {
                     .border_color(c.border)
                     .text_xs()
                     .text_color(c.muted)
-                    .child(if graph.axis.is_some() { "Threads · story time →" } else { "Threads · story order →" }),
+                    .child(match (self.model.mode, graph.axis.is_some()) {
+                        (ThreadMode::Manuscript, _) => "Threads · manuscript →",
+                        (ThreadMode::Events, true) => "Threads · story time →",
+                        (ThreadMode::Events, false) => "Threads · story order →",
+                    }),
             )
             .into_any_element()
     }

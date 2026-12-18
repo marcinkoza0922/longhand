@@ -68,7 +68,7 @@ impl Position<'_> {
         };
         let scene = match placed.and_then(|p| self.knowledge.steps.get(p)) {
             Some(Step::Scene(id)) => Some(id),
-            Some(Step::Start | Step::Event(_)) | None => None,
+            Some(Step::Start | Step::Event(_) | Step::Date { .. }) | None => None,
         };
         Evidence {
             answer,
@@ -93,8 +93,16 @@ impl Continuity {
     }
 
     fn in_order(project: &Project, timeline: &Timeline, scenes: &[Slug]) -> Self {
-        let build =
-            |order| Knowledge::build(order, timeline, project.records::<Fact>(), project.records::<Event>(), scenes);
+        let build = |order| {
+            Knowledge::build(
+                order,
+                timeline,
+                project.records::<Fact>(),
+                project.records::<Event>(),
+                scenes,
+                project.calendars(),
+            )
+        };
         let reading = build(Order::Reading);
         let story = build(Order::Story);
         let mut places = HashMap::new();

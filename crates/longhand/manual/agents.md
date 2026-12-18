@@ -118,7 +118,7 @@ Use `scene:` or `section:` to disambiguate a shared ID. Only `all`
 explicitly asks for the whole project. The agent can read the full
 questions with `read_editorial_check`. Listing checks starts no review.
 
-In **Story Tools › Findings**, filter by check. The inspector shows the
+In **Editorial › Findings** (or **Revise › Findings**), filter by check. The inspector shows the
 question, evidence references and any uncertainty. A change to the
 check is marked separately from a change in its supporting passages.
 Two checks can flag the same line independently. Dismissing one saves

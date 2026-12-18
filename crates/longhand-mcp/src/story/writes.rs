@@ -30,6 +30,42 @@ pub fn upsert_thread(server: &mut Server, args: &Args) -> ToolResult {
     upsert::<Thread>(server, args)
 }
 
+pub fn upsert_fact_group(server: &mut Server, args: &Args) -> ToolResult {
+    let id = args.slug("id")?;
+    let name = args.str("name")?.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty());
+    let description = args.str("description")?.map(|s| s.trim().to_owned());
+    match id {
+        None => {
+            let name = name.ok_or_else(|| "to create a fact group, give its `name`".to_owned())?;
+            let id = server
+                .project
+                .create_fact_group(&name, description.as_deref().unwrap_or_default())
+                .map_err(refused)?;
+            Ok(format!("Created fact group `{id}` (codex/facts/groups/{id}.toml)."))
+        }
+        Some(id) => {
+            if let Some(mut group) = server.project.fact_group(&id).cloned() {
+                if let Some(name) = name {
+                    group.name = name;
+                }
+                if let Some(desc) = description {
+                    group.description = desc;
+                } else if args.raw().get("description").is_some_and(Value::is_null) {
+                    group.description.clear();
+                }
+                server.project.save_fact_group(group).map_err(refused)?;
+                Ok(format!("Updated fact group `{id}` (codex/facts/groups/{id}.toml)."))
+            } else {
+                let name = name.ok_or_else(|| format!("there's no fact group `{id}`; give `name` to create it"))?;
+                let mut group = longhand_core::story::FactGroup::new(id.clone(), name);
+                group.description = description.unwrap_or_default();
+                server.project.overwrite_fact_group(group).map_err(refused)?;
+                Ok(format!("Created fact group `{id}` (codex/facts/groups/{id}.toml)."))
+            }
+        }
+    }
+}
+
 fn upsert<R: Stored>(server: &mut Server, args: &Args) -> ToolResult {
     let kind = R::KIND.key();
     let title_key = if R::KIND == RecordKind::Fact { "statement" } else { "title" };

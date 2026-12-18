@@ -21,11 +21,13 @@ use super::{Form, RecordSheet, Target};
 use crate::sheet::{Choice, ChoiceState, choice_state, form_row};
 use crate::story::colors::{state_color, state_icon};
 
+mod meta;
 mod picks;
 
 pub struct FactForm {
     pub record: Fact,
     pub truth_focus: FocusHandle,
+    pub(super) dismissed_split_hint: bool,
     /// The controls of each character's changes, as `record.states`.
     pub(super) rows: Vec<Vec<ChangeRow>>,
     _rows: Vec<Subscription>,
@@ -35,6 +37,7 @@ pub(super) struct ChangeRow {
     pub(super) state: Entity<ChoiceState>,
     pub(super) belief: Entity<InputState>,
     pub(super) source: Entity<InputState>,
+    pub(super) note: Entity<InputState>,
 }
 
 /// Which text of a change a field edits.
@@ -42,6 +45,7 @@ pub(super) struct ChangeRow {
 enum Text {
     Belief,
     Source,
+    Note,
 }
 
 impl FactForm {
@@ -52,7 +56,7 @@ impl FactForm {
         cx: &mut Context<RecordSheet>,
     ) -> Self {
         let (rows, row_subscriptions) = build_rows(&record, window, cx);
-        Self { record, truth_focus: cx.focus_handle(), rows, _rows: row_subscriptions }
+        Self { record, truth_focus: cx.focus_handle(), dismissed_split_hint: false, rows, _rows: row_subscriptions }
     }
 }
 
@@ -102,14 +106,15 @@ fn build_rows(
                     };
                     let belief = input(change.belief.as_ref(), "Belief: what they believe instead", window, cx);
                     let source = input(change.source.as_ref(), "Source: an entry's ID, or words", window, cx);
-                    for (input, which) in [(&belief, Text::Belief), (&source, Text::Source)] {
+                    let note = input(change.note.as_ref(), "Note (optional)", window, cx);
+                    for (input, which) in [(&belief, Text::Belief), (&source, Text::Source), (&note, Text::Note)] {
                         subscriptions.push(cx.subscribe(input, move |this, _, event: &InputEvent, cx| {
                             if matches!(event, InputEvent::Change) {
                                 this.change_text_edited(p, c, which, cx);
                             }
                         }));
                     }
-                    ChangeRow { state, belief, source }
+                    ChangeRow { state, belief, source, note }
                 })
                 .collect()
         })
@@ -146,12 +151,14 @@ impl RecordSheet {
         let input = match which {
             Text::Belief => &row.belief,
             Text::Source => &row.source,
+            Text::Note => &row.note,
         };
         let text = input.read(cx).value().trim().to_owned();
         let value = (!text.is_empty()).then_some(text);
         self.edit_change(p, c, cx, |change| match which {
             Text::Belief => change.belief = value,
             Text::Source => change.source = value,
+            Text::Note => change.note = value,
         });
     }
 
@@ -217,6 +224,13 @@ impl RecordSheet {
             Some(Anchor::Event(id)) => {
                 let (name, found) = self.lookup.label(Target::Event, id.as_str());
                 (format!("At event: {name}"), found)
+            }
+            Some(Anchor::Date { at, calendar }) => {
+                let label = match calendar {
+                    Some(cal) => format!("On {at} ({cal})"),
+                    None => format!("On {at}"),
+                };
+                (label, true)
             }
             None => ("No single anchor: choose one".into(), false),
         }
@@ -298,21 +312,26 @@ pub(super) fn render(sheet: &mut RecordSheet, _window: &mut Window, cx: &mut Con
                         ),
                 )
                 .children(row.map(|row| {
-                    h_flex()
-                        .gap_2()
-                        .child(div().flex_1().min_w_0().child(Input::new(&row.belief).small()))
-                        .child(div().flex_1().min_w_0().child(Input::new(&row.source).small()))
+                    v_flex()
+                        .gap_1()
                         .child(
-                            Button::new(SharedString::from(format!("source-{p}-{c}")))
-                                .ghost()
-                                .xsmall()
-                                .label("Entry…")
-                                .tab_stop(false)
-                                .tooltip("Choose who they learned it from")
-                                .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                                    this.pick_source(p, c, window, cx)
-                                })),
+                            h_flex()
+                                .gap_2()
+                                .child(div().flex_1().min_w_0().child(Input::new(&row.belief).small()))
+                                .child(div().flex_1().min_w_0().child(Input::new(&row.source).small()))
+                                .child(
+                                    Button::new(SharedString::from(format!("source-{p}-{c}")))
+                                        .ghost()
+                                        .xsmall()
+                                        .label("Entry…")
+                                        .tab_stop(false)
+                                        .tooltip("Choose who they learned it from")
+                                        .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                                            this.pick_source(p, c, window, cx)
+                                        })),
+                                ),
                         )
+                        .child(Input::new(&row.note).small())
                 }))
                 .children(source_name.map(|name| div().text_xs().text_color(muted).child(name)))
         });
@@ -372,15 +391,21 @@ pub(super) fn render(sheet: &mut RecordSheet, _window: &mut Window, cx: &mut Con
     });
     let people: Vec<AnyElement> = people.map(IntoElement::into_any_element).collect();
     let empty = people.is_empty();
+    let split_hint = sheet.render_split_hint(cx);
+    let group_row = sheet.render_group_row(cx);
+    let subjects_row = sheet.render_subjects_row(cx);
     v_flex()
         .gap_2()
+        .children(split_hint)
         .child(truth)
+        .child(group_row)
+        .child(subjects_row)
         .child(
             v_flex()
                 .gap_2()
                 .child(v_flex().pt_2().child(div().font_semibold().text_sm().child("Who knows")).child(
                     div().text_xs().text_color(muted).child(
-                        "Each character's state changes from the start, at a scene or at an event; before \
+                        "Each character's state changes from the start, on a date, at a scene or at an event; before \
                              the first change they're unaware.",
                     ),
                 ))

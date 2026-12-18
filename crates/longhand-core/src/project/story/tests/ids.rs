@@ -64,7 +64,7 @@ fn changing_a_thread_or_fact_id() {
     let fact = project.create_record::<Fact>("A secret.").unwrap();
     assert_eq!(project.change_record_id::<Fact>(&fact, &slug("the-secret")).unwrap(), 0);
     assert_eq!(project.record::<Fact>(&slug("the-secret")).unwrap().id, slug("the-secret"));
-    assert!(file(&project, "knowledge/the-secret.toml").starts_with("id = \"the-secret\"\n"));
+    assert!(file(&project, "codex/facts/the-secret.toml").starts_with("id = \"the-secret\"\n"));
 }
 
 #[test]
@@ -224,7 +224,7 @@ fn an_id_change_checks_every_file_first() {
     assert!(matches!(error, Error::ChangedOnDisk(ref p) if p == &path), "{error}");
     assert!(project.record::<Thread>(&thread).is_some(), "nothing changed");
     assert!(project.record_path::<Thread>(&thread).exists());
-    assert!(file(&project, "timeline/events/arrival.toml").contains("threads = [\"main\"]"));
+    assert!(file(&project, "codex/events/arrival.toml").contains("threads = [\"main\"]"));
 
     // Scenes and sheets too.
     let dockside = slug("dockside");

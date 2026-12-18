@@ -14,7 +14,6 @@ use crate::story::calendar_editor::CalendarEditor;
 use crate::story::findings_view::FindingsView;
 use crate::story::knowledge_view::KnowledgeView;
 use crate::story::record_sheet::RecordSheet;
-use crate::story::thread_graph::ThreadGraph;
 use crate::story::timeline_view::TimelineView;
 
 /// What the editor area shows.
@@ -26,7 +25,6 @@ pub(super) enum Doc {
     Editorial(super::editorial::EditorialDoc),
     Timeline(Entity<TimelineView>),
     Knowledge(Entity<KnowledgeView>),
-    Threads(Entity<ThreadGraph>),
     Findings(Entity<FindingsView>),
     /// An event, fact or thread.
     Record(Entity<RecordSheet>),
@@ -53,7 +51,6 @@ impl Doc {
             Self::Editorial(doc) => doc.entity_id(),
             Self::Timeline(v) => v.entity_id(),
             Self::Knowledge(v) => v.entity_id(),
-            Self::Threads(v) => v.entity_id(),
             Self::Findings(v) => v.entity_id(),
             Self::Record(v) => v.entity_id(),
             Self::Calendar(v) => v.entity_id(),
@@ -93,7 +90,6 @@ impl OpenDoc {
             Doc::Manuscript(ManuscriptDoc::Reading(view)) => view.read(cx).active_editor(),
             Doc::Timeline(_)
             | Doc::Knowledge(_)
-            | Doc::Threads(_)
             | Doc::Findings(_)
             | Doc::Record(_)
             | Doc::Calendar(_)

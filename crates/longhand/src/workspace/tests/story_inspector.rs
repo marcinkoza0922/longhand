@@ -21,7 +21,7 @@ use crate::workspace::{AUTOSAVE_DELAY, Doc, MarkUpToDate, ToggleEmptyTypes, Work
 
 const MARA: &str = "codex/characters/mara-voss.md";
 const HARBOUR: &str = "manuscript/scenes/harbour.html";
-const ARRIVES: &str = "timeline/events/arrives.toml";
+const ARRIVES: &str = "codex/events/arrives.toml";
 
 fn slug(s: &str) -> Slug {
     Slug::new(s).unwrap()
@@ -65,14 +65,14 @@ fn project(dir: &tempfile::TempDir) -> PathBuf {
              leads_to = [\"leaves\"]\nprovenance = \"agent\"\nsource_hashes = {{ untitled-scene = \"{arrival}\" }}\n"
         ),
     );
-    write("timeline/events/born.toml", "id = \"born\"\ntitle = \"Mara is born\"\ntime = { at = \"1158\" }\n".into());
+    write("codex/events/born.toml", "id = \"born\"\ntitle = \"Mara is born\"\ntime = { at = \"1158\" }\n".into());
     write(
-        "timeline/events/leaves.toml",
+        "codex/events/leaves.toml",
         "id = \"leaves\"\ntitle = \"Leaves\"\ntime = { after = { event = \"arrives\", offset = \"2d\" } }\n".into(),
     );
-    write("timeline/events/aftermath.toml", "id = \"aftermath\"\ntitle = \"Aftermath\"\n".into());
+    write("codex/events/aftermath.toml", "id = \"aftermath\"\ntitle = \"Aftermath\"\n".into());
     write(
-        "knowledge/owes.toml",
+        "codex/facts/owes.toml",
         format!(
             "id = \"owes\"\nstatement = \"Tobin owes the Guild.\"\nsource_hashes = {{ harbour = \"{harbour}\" }}\n\n\
              [[state]]\nwho = \"mara-voss\"\nchanges = [ {{ state = \"suspects\", at_scene = \"harbour\" }} ]\n"
@@ -303,7 +303,7 @@ fn stale_marks_follow_scene_edits_and_mark_up_to_date(cx: &mut TestAppContext) {
     assert_eq!(stale_marks(&workspace, cx), ["entity:mara-voss", "fact:owes"]);
     workspace.read_with(cx, |ws, _| {
         assert_eq!(ws.stale_ids.get(&binder::FACTS.id()), Some(&1), "its group counts it");
-        assert_eq!(ws.stale_ids.get(&BinderRef::Story.id()), Some(&1), "and the Story row, for when it's collapsed");
+        assert_eq!(ws.stale_ids.get(&binder::CODEX.id()), Some(&2), "and the Codex row counts both the entity and fact");
     });
     let Subject::Scene(info) = subject(&workspace, cx) else { panic!("a scene is open") };
     assert!(info.based_on.iter().all(|(.., stale)| *stale), "marked in the scene's inspector");
@@ -336,7 +336,7 @@ fn stale_marks_follow_scene_edits_and_mark_up_to_date(cx: &mut TestAppContext) {
     cx.dispatch_action(MarkUpToDate);
     cx.run_until_parked();
     assert!(stale_marks(&workspace, cx).is_empty());
-    assert!(fs::read_to_string(root.join("knowledge/owes.toml")).unwrap().contains(&hash));
+    assert!(fs::read_to_string(root.join("codex/facts/owes.toml")).unwrap().contains(&hash));
     workspace.read_with(cx, |ws, _| assert!(ws.notice.is_none(), "{:?}", ws.notice));
 
     // Nothing stale to mark: said so.
@@ -403,12 +403,11 @@ fn the_binder_lists_events_in_story_order(cx: &mut TestAppContext) {
     let project = Project::open(&root).unwrap();
     assert!(project.problems.is_empty(), "{:?}", project.problems);
     let items = binder::items(&project, "", &Default::default(), false);
-    let story = items.iter().find(|i| i.id == BinderRef::Story.id()).unwrap();
-    let groups: Vec<_> = story.children.iter().map(|i| i.label.to_string()).collect();
-    assert_eq!(groups, ["Events", "Facts", "Threads", "Findings"]);
     let codex = items.iter().find(|i| i.id == binder::CODEX.id()).unwrap();
     assert!(codex.children.iter().all(|i| i.id != binder::CALENDARS.id()), "the novel has no calendar of its own");
-    let events: Vec<_> = (story.children[0].children.iter())
+    let events_group = codex.children.iter().find(|i| i.id == binder::EVENTS.id()).expect("Events under Codex");
+    assert!(codex.children.iter().any(|i| i.id == binder::FACTS.id()), "Facts under Codex");
+    let events: Vec<_> = (events_group.children.iter())
         .filter_map(|i| match BinderRef::parse(&i.id) {
             Some(BinderRef::Event(id)) => Some(id.to_string()),
             _ => None,

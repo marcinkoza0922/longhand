@@ -144,7 +144,9 @@ impl EntitySheet {
             | FieldKind::Enum
             | FieldKind::Ref
             | FieldKind::Scene
-            | FieldKind::Section => Ok(Value::String(trimmed.to_owned())),
+            | FieldKind::Section
+            | FieldKind::Facts
+            | FieldKind::Knowledge => Ok(Value::String(trimmed.to_owned())),
         }
     }
 
@@ -223,7 +225,12 @@ impl EntitySheet {
                 })
             }
             FieldKind::List => fields::list_text(value),
-            FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::Enum => {
+            FieldKind::Text
+            | FieldKind::Longtext
+            | FieldKind::Number
+            | FieldKind::Enum
+            | FieldKind::Facts
+            | FieldKind::Knowledge => {
                 if value.is_array() {
                     fields::list_text(value)
                 } else {

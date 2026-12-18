@@ -52,6 +52,8 @@ pub struct Lookup {
     pub events: Vec<Named>,
     /// By title.
     pub threads: Vec<Named>,
+    /// Fact groups by name.
+    pub fact_groups: Vec<Named>,
     pub types: Types,
     calendars: Calendars,
     timeline: Timeline,
@@ -114,6 +116,13 @@ impl Lookup {
             .collect();
         threads.sort_by_key(|t| t.name.to_lowercase());
 
+        let mut fact_groups: Vec<Named> = project
+            .fact_groups()
+            .values()
+            .map(|g| Named { id: g.id.clone(), name: g.name.clone(), detail: g.description.clone() })
+            .collect();
+        fact_groups.sort_by_key(|g| g.name.to_lowercase());
+
         let stale = record
             .and_then(|record| project.staleness(record))
             .map(|stale| stale.scenes)
@@ -135,7 +144,7 @@ impl Lookup {
         };
 
         let types = Types::of(project);
-        Self { entities, scenes, events, threads, types, calendars, timeline, stale, naming }
+        Self { entities, scenes, events, threads, fact_groups, types, calendars, timeline, stale, naming }
     }
 
     pub fn list(&self, target: Target) -> &[Named] {

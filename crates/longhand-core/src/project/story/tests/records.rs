@@ -6,8 +6,8 @@ use super::*;
 #[test]
 fn records_load_with_the_project() {
     let (_dir, project) = project();
-    write(&project, "timeline/events/the-wedding.toml", "id = \"the-wedding\"\ntitle = \"The wedding\"\nparticipants = [\"tobin\"]\n");
-    write(&project, "knowledge/a-secret.toml", "id = \"a-secret\"\nstatement = \"A secret.\"\n\n[[state]]\nwho = \"mara-voss\"\nchanges = [ { state = \"knows\", from = \"start\" } ]\n");
+    write(&project, "codex/events/the-wedding.toml", "id = \"the-wedding\"\ntitle = \"The wedding\"\nparticipants = [\"tobin\"]\n");
+    write(&project, "codex/facts/a-secret.toml", "id = \"a-secret\"\nstatement = \"A secret.\"\n\n[[state]]\nwho = \"mara-voss\"\nchanges = [ { state = \"knows\", from = \"start\" } ]\n");
     write(&project, "threads/the-inheritance.toml", "id = \"the-inheritance\"\ntitle = \"The Inheritance\"\nkind = \"main\"\n");
     write(&project, "codex/calendars/calder.toml", CALDER);
 
@@ -29,26 +29,26 @@ fn records_load_with_the_project() {
 fn broken_record_files_are_problems_and_left_alone() {
     let (_dir, project) = project();
     let broken = "id = \"broken\"\ntitle = [unclosed\n";
-    write(&project, "timeline/events/broken.toml", broken);
-    write(&project, "timeline/events/renamed.toml", "id = \"other\"\ntitle = \"Other\"\n");
+    write(&project, "codex/events/broken.toml", broken);
+    write(&project, "codex/events/renamed.toml", "id = \"other\"\ntitle = \"Other\"\n");
     write(&project, "threads/epic.toml", "id = \"epic\"\ntitle = \"Epic\"\nkind = \"epic\"\n");
-    write(&project, "knowledge/no-statement.toml", "id = \"no-statement\"\n");
+    write(&project, "codex/facts/no-statement.toml", "id = \"no-statement\"\n");
     write(&project, "codex/calendars/bad.toml", "name = \"No months\"\n");
-    write(&project, "timeline/events/Not An Id.toml", "id = \"x\"\ntitle = \"X\"\n");
+    write(&project, "codex/events/Not An Id.toml", "id = \"x\"\ntitle = \"X\"\n");
 
     let project = Project::open(project.root()).unwrap();
     assert!(project.records::<Event>().is_empty());
     assert!(project.records::<Thread>().is_empty());
     assert!(project.records::<Fact>().is_empty());
     assert!(project.calendars().get(&slug("bad")).is_none());
-    assert_eq!(problems_for(&project, "timeline/events/broken.toml").len(), 1);
-    let renamed = problems_for(&project, "timeline/events/renamed.toml");
+    assert_eq!(problems_for(&project, "codex/events/broken.toml").len(), 1);
+    let renamed = problems_for(&project, "codex/events/renamed.toml");
     assert!(renamed[0].contains("doesn't match the file name"), "{renamed:?}");
     assert!(problems_for(&project, "threads/epic.toml")[0].contains("epic"));
-    assert_eq!(problems_for(&project, "knowledge/no-statement.toml").len(), 1);
+    assert_eq!(problems_for(&project, "codex/facts/no-statement.toml").len(), 1);
     assert!(problems_for(&project, "codex/calendars/bad.toml")[0].contains("month"));
-    assert_eq!(problems_for(&project, "timeline/events/Not An Id.toml").len(), 1);
-    assert_eq!(file(&project, "timeline/events/broken.toml"), broken, "never rewritten");
+    assert_eq!(problems_for(&project, "codex/events/Not An Id.toml").len(), 1);
+    assert_eq!(file(&project, "codex/events/broken.toml"), broken, "never rewritten");
 }
 
 #[test]
@@ -58,7 +58,7 @@ fn creating_records() {
     assert_eq!(id, slug("the-wedding"));
     let event = project.record::<Event>(&id).unwrap();
     assert_eq!((event.title.as_str(), event.provenance), ("The Wedding", Provenance::Human));
-    assert_eq!(file(&project, "timeline/events/the-wedding.toml"), "id = \"the-wedding\"\ntitle = \"The Wedding\"\nprovenance = \"human\"\n");
+    assert_eq!(file(&project, "codex/events/the-wedding.toml"), "id = \"the-wedding\"\ntitle = \"The Wedding\"\nprovenance = \"human\"\n");
     assert_eq!(project.create_record::<Event>("The wedding").unwrap(), slug("the-wedding-2"));
     assert_eq!(project.create_record::<Thread>("The wedding").unwrap(), slug("the-wedding"), "kinds have their own ids");
     assert_eq!(project.create_record::<Fact>("Mara's father is Hale.").unwrap(), slug("maras-father-is-hale"));
@@ -66,7 +66,7 @@ fn creating_records() {
     let error = project.create_record::<Fact>(" ").unwrap_err();
     assert!(error.to_string().contains("a fact needs statement"), "{error}");
     // A file that didn't load still holds its id.
-    write(&project, "timeline/events/the-run.toml", "broken = [");
+    write(&project, "codex/events/the-run.toml", "broken = [");
     assert_eq!(project.create_record::<Event>("The run").unwrap(), slug("the-run-2"));
 }
 
@@ -127,12 +127,12 @@ fn the_writers_save_makes_agent_records_human_and_keeps_hashes() {
 #[test]
 fn unknown_keys_survive_a_save() {
     let (_dir, project) = project();
-    write(&project, "timeline/events/storm.toml", "id = \"storm\"\ntitle = \"Storm\"\nweather = \"grim\"\ntime = { at = \"1182\", certainty = \"low\" }\n");
+    write(&project, "codex/events/storm.toml", "id = \"storm\"\ntitle = \"Storm\"\nweather = \"grim\"\ntime = { at = \"1182\", certainty = \"low\" }\n");
     let mut project = Project::open(project.root()).unwrap();
     let mut event = project.record::<Event>(&slug("storm")).unwrap().clone();
     event.title = "The storm".into();
     project.save_record(event).unwrap();
-    let text = file(&project, "timeline/events/storm.toml");
+    let text = file(&project, "codex/events/storm.toml");
     assert_eq!(
         text,
         "id = \"storm\"\ntitle = \"The storm\"\ntime = { at = \"1182\", certainty = \"low\" }\nprovenance = \"human\"\nweather = \"grim\"\n"
@@ -154,7 +154,7 @@ fn saving_over_a_change_on_disk_fails() {
     fact.statement = "Mine.".into();
     let error = project.save_record(fact.clone()).unwrap_err();
     assert!(matches!(error, Error::ChangedOnDisk(_)), "{error}");
-    assert!(file(&project, "knowledge/a-secret.toml").contains("someone else"), "nothing written");
+    assert!(file(&project, "codex/facts/a-secret.toml").contains("someone else"), "nothing written");
     assert!(matches!(project.set_record_provenance::<Fact>(&id, Provenance::Confirmed), Err(Error::ChangedOnDisk(_))));
 
     // "Keep mine" writes anyway, provenance as given.
@@ -162,7 +162,7 @@ fn saving_over_a_change_on_disk_fails() {
     project.overwrite_record(fact).unwrap();
     let kept = project.record::<Fact>(&id).unwrap();
     assert_eq!((kept.statement.as_str(), kept.provenance), ("Mine.", Provenance::Confirmed));
-    assert!(file(&project, "knowledge/a-secret.toml").contains("Mine."));
+    assert!(file(&project, "codex/facts/a-secret.toml").contains("Mine."));
 
     // "Reload" takes the disk version.
     fs::write(&path, "id = \"a-secret\"\nstatement = \"Theirs.\"\n").unwrap();
@@ -179,7 +179,7 @@ fn provenance_alone() {
     let id = record::<Event>(&mut project, "Arrival", |e| e.provenance = Provenance::Agent);
     project.set_record_provenance::<Event>(&id, Provenance::Confirmed).unwrap();
     assert_eq!(project.record::<Event>(&id).unwrap().provenance, Provenance::Confirmed);
-    assert!(file(&project, "timeline/events/arrival.toml").contains("provenance = \"confirmed\""));
+    assert!(file(&project, "codex/events/arrival.toml").contains("provenance = \"confirmed\""));
     assert!(project.set_record_provenance::<Event>(&slug("nobody"), Provenance::Human).is_err());
 }
 

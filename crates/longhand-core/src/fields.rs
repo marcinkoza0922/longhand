@@ -23,13 +23,27 @@ pub enum FieldKind {
     Ref,
     Scene,
     Section,
+    Facts,
+    Knowledge,
 }
 
 impl FieldKind {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 12] = [
+        Self::Text, Self::Longtext, Self::Number, Self::Enum, Self::List,
+        Self::Bool, Self::Date, Self::Ref, Self::Scene, Self::Section,
+        Self::Facts, Self::Knowledge,
+    ];
+
+    /// Field kinds valid on manuscript levels and scenes (excludes Codex-only
+    /// knowledge-base projections).
+    pub const MANUSCRIPT: [Self; 10] = [
         Self::Text, Self::Longtext, Self::Number, Self::Enum, Self::List,
         Self::Bool, Self::Date, Self::Ref, Self::Scene, Self::Section,
     ];
+
+    pub fn is_codex_only(self) -> bool {
+        matches!(self, Self::Facts | Self::Knowledge)
+    }
 
     pub fn key(self) -> &'static str {
         match self {
@@ -43,6 +57,8 @@ impl FieldKind {
             Self::Ref => "ref",
             Self::Scene => "scene",
             Self::Section => "section",
+            Self::Facts => "facts",
+            Self::Knowledge => "knowledge",
         }
     }
 
@@ -58,6 +74,8 @@ impl FieldKind {
             Self::Ref => "Codex reference",
             Self::Scene => "Scene reference",
             Self::Section => "Section reference",
+            Self::Facts => "Facts",
+            Self::Knowledge => "Knowledge",
         }
     }
 
@@ -129,6 +147,9 @@ impl Field {
     }
 
     pub fn check_definition(&self, project: &Project) -> Result<()> {
+        if self.kind.is_codex_only() {
+            return Err(Error::Invalid(format!("{} fields can only be added to Codex types", self.kind.label())));
+        }
         if self.target != "scene" && !project.levels().iter().any(|l| self.on_level(&l.id)) {
             return Err(Error::Invalid(format!("Unknown field target “{}”", self.target)));
         }
@@ -164,7 +185,7 @@ impl Field {
                 FieldKind::Ref => owner == Some(to) || project.entity_type(to).is_some(),
                 FieldKind::Section => project.levels().get(to).is_some(),
                 FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::List | FieldKind::Bool
-                | FieldKind::Date | FieldKind::Enum | FieldKind::Scene => false,
+                | FieldKind::Date | FieldKind::Enum | FieldKind::Scene | FieldKind::Facts | FieldKind::Knowledge => false,
             };
             if !valid {
                 return Err(Error::Invalid(format!("Unknown reference type “{to}”")));
@@ -221,6 +242,7 @@ impl Field {
                     return Err(Error::Invalid(format!("Unknown {} “{id}”", self.kind.label())));
                 }
             }
+            FieldKind::Facts | FieldKind::Knowledge => {}
         }
         Ok(())
     }
@@ -249,7 +271,7 @@ impl Field {
                 self.to.as_ref().is_none_or(|to| to == &section.level).then_some(&section.title)
             }
             FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::List | FieldKind::Bool
-            | FieldKind::Date | FieldKind::Enum => None,
+            | FieldKind::Date | FieldKind::Enum | FieldKind::Facts | FieldKind::Knowledge => None,
         }
     }
 
@@ -264,7 +286,8 @@ impl Field {
             FieldKind::Scene => project.scenes().filter_map(|(id, _)| refs(id)).collect(),
             FieldKind::Enum => self.options.iter().map(|s| (s.clone(), s.clone())).collect(),
             FieldKind::Bool => vec![("true".into(), "Yes".into()), ("false".into(), "No".into())],
-            FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::List | FieldKind::Date => Vec::new(),
+            FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::List | FieldKind::Date
+            | FieldKind::Facts | FieldKind::Knowledge => Vec::new(),
         }
     }
 
@@ -287,7 +310,8 @@ impl Field {
                     None => json!({"at":text}),
                 },
                 FieldKind::Text | FieldKind::Longtext => input.into(),
-                FieldKind::Enum | FieldKind::Ref | FieldKind::Scene | FieldKind::Section | FieldKind::List => text.into(),
+                FieldKind::Enum | FieldKind::Ref | FieldKind::Scene | FieldKind::Section | FieldKind::List
+                | FieldKind::Facts | FieldKind::Knowledge => text.into(),
             }
         };
         self.validate(project, &value)?;
@@ -371,7 +395,7 @@ impl Field {
                 Some(Order::Choices(ranks))
             }
             FieldKind::Bool | FieldKind::Text | FieldKind::Longtext | FieldKind::List
-            | FieldKind::Ref | FieldKind::Scene | FieldKind::Section => {
+            | FieldKind::Ref | FieldKind::Scene | FieldKind::Section | FieldKind::Facts | FieldKind::Knowledge => {
                 Some(Order::Text(self.display(project, value).to_lowercase()))
             }
         }

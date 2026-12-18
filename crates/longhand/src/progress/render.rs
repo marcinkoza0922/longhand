@@ -310,7 +310,7 @@ impl Render for ProgressView {
         // The keys are the page's, not the header's: its dropdown is typed in.
         v_flex()
             .size_full()
-            .child(header(cx).child(view_title(self.switcher.as_ref(), StoryView::Progress))
+            .child(header(cx).child(view_title(StoryView::Progress))
                 .child(self.progress_controls(cx)))
             .child(keys)
     }

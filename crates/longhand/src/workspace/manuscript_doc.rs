@@ -15,6 +15,7 @@ use crate::manuscript::corkboard::Corkboard;
 use crate::manuscript::model::Filters;
 use crate::manuscript::outline::OutlineView;
 use crate::manuscript::reading::ReadingView;
+use crate::story::thread_graph::ThreadGraph;
 use crate::story::{ScenePicker, StoryEvent};
 
 actions!(
@@ -189,6 +190,17 @@ impl Workspace {
                 let s = events(&v, window, cx);
                 (ManuscriptDoc::Outline(v), s)
             }
+            ManuscriptView::Threads => {
+                let filters = self.planning.filters.clone();
+                let v = cx.new(|cx| {
+                    let mut v = ThreadGraph::new_scoped(&self.project, scope.cloned(), filters, window, cx);
+                    v.restore_view_state(&state, cx);
+                    v.project_changed(&self.project, cx);
+                    v
+                });
+                let s = events(&v, window, cx);
+                (ManuscriptDoc::Threads(v), s)
+            }
             ManuscriptView::Reading => {
                 let section = scope.cloned();
                 let v = cx.new(|cx| ReadingView::new(&self.project, section, cx));
@@ -226,7 +238,9 @@ impl Workspace {
 
     pub(super) fn refresh_planning(&self, cx: &mut Context<Self>) {
         for open in self.panes().filter_map(|pane| pane.open.as_ref()) {
-            if let Doc::Manuscript(doc) = &open.doc && doc.has_scenes() {
+            if let Doc::Manuscript(doc) = &open.doc
+                && (doc.has_scenes() || matches!(doc, ManuscriptDoc::Threads(_)))
+            {
                 doc.project_changed(&self.project, &self.pending_meta, &self.planning, &open.target, cx);
             }
         }
@@ -321,6 +335,9 @@ impl Workspace {
         }))
         .on_action(cx.listener(|this, _: &OpenOutline, window, cx| {
             this.switch_manuscript(ManuscriptView::Outline, window, cx);
+        }))
+        .on_action(cx.listener(|this, _: &super::OpenThreads, window, cx| {
+            this.switch_manuscript(ManuscriptView::Threads, window, cx);
         }))
         .on_action(cx.listener(|this, _: &OpenReading, window, cx| {
             this.switch_manuscript(ManuscriptView::Reading, window, cx);

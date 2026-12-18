@@ -181,7 +181,6 @@ impl Workspace {
             | Doc::Note(_)
             | Doc::Timeline(_)
             | Doc::Knowledge(_)
-            | Doc::Threads(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
             | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)

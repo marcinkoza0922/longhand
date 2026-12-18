@@ -43,7 +43,7 @@ fn project(dir: &Path, extra: usize) -> Project {
     );
     write("threads/smuggling.toml", "id = \"smuggling\"\ntitle = \"The Smuggling Ring\"\nevents = [\"borrows\"]\n");
     let event = |id: &str, body: &str| {
-        write(&format!("timeline/events/{id}.toml"), &format!("id = \"{id}\"\ntitle = \"{id}\"\n{body}\n"));
+        write(&format!("codex/events/{id}.toml"), &format!("id = \"{id}\"\ntitle = \"{id}\"\n{body}\n"));
     };
     event("affair", "time = { at = \"1157-06\" }\nleads_to = [\"born\"]");
     event("born", "time = { at = \"1158-11-02\" }");

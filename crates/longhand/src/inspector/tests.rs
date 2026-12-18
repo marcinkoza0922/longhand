@@ -57,6 +57,7 @@ fn scene(id: &str, title: &str) -> SceneInfo {
         ambiguous: vec![("Hale".into(), vec![slug("tom-hale"), slug("hale-and-sons")], 2)],
         time: TimeShown::Undated,
         threads: vec![(slug("the-inheritance"), "The Inheritance".into()), (slug("smuggling"), "Smuggling".into())],
+        inherited_threads: Vec::new(),
         event_threads: Vec::new(),
         depicted: Vec::new(),
         based_on: Vec::new(),

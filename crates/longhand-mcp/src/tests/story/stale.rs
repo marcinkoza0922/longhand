@@ -28,7 +28,7 @@ fn the_staleness_loop() {
     let marked = h.ok("upsert_event", json!({ "id": "mara-arrives", "sources": ["untitled-scene"] }));
     assert!(
         marked.starts_with(
-            "Updated the sources of event `mara-arrives` (timeline/events/mara-arrives.toml); nothing else changed."
+            "Updated the sources of event `mara-arrives` (codex/events/mara-arrives.toml); nothing else changed."
         ),
         "{marked}"
     );
@@ -46,7 +46,7 @@ fn the_staleness_loop() {
     // The writer's record takes new sources directly, keeping its provenance.
     let human = h.ok("upsert_event", json!({ "id": "the-audience-held", "sources": ["the-audience"] }));
     assert!(human.starts_with("Updated the sources of event `the-audience-held`"), "{human}");
-    let text = file(&h, "timeline/events/the-audience-held.toml");
+    let text = file(&h, "codex/events/the-audience-held.toml");
     assert!(
         text.contains("provenance = \"confirmed\"") && text.contains("source_hashes = { the-audience = \"b3:"),
         "{text}"
@@ -83,7 +83,7 @@ fn the_staleness_loop() {
     assert!(stale.contains("event `mara-arrives`") && stale.contains("fact `tobin-owes-the-guild`"), "{stale}");
     let dropped = h.ok("upsert_fact", json!({ "id": "tobin-owes-the-guild", "sources": ["untitled-scene"] }));
     assert!(dropped.contains("Dropped `untitled-scene` from its sources (deleted scenes)."), "{dropped}");
-    assert!(!file(&h, "knowledge/tobin-owes-the-guild.toml").contains("untitled-scene"));
+    assert!(!file(&h, "codex/facts/tobin-owes-the-guild.toml").contains("untitled-scene"));
     // A scene that's neither a scene nor a source is a mistake.
     assert!(
         h.err("upsert_fact", json!({ "id": "tobin-owes-the-guild", "sources": ["untitled-scene"] }))
@@ -149,11 +149,11 @@ fn story_writes_are_committed() {
         )),
         "{message}"
     );
-    assert!(head_file(&h.root, "timeline/events/the-kestrel-sails.toml").is_some());
+    assert!(head_file(&h.root, "codex/events/the-kestrel-sails.toml").is_some());
     assert!(head_file(&h.root, &format!("proposals/{id}.toml")).is_some());
     assert!(head_file(&h.root, "threads/smuggling-ring.toml").unwrap().contains("kind = \"main\""));
     assert!(
-        head_file(&h.root, "timeline/events/mara-arrives.toml")
+        head_file(&h.root, "codex/events/mara-arrives.toml")
             .unwrap()
             .contains("source_hashes = { untitled-scene = \"b3:")
     );
