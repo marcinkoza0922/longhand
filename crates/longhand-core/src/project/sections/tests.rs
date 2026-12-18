@@ -22,13 +22,19 @@ fn project() -> (tempfile::TempDir, Project) {
     (dir, project)
 }
 
-/// Titles, each with the titles it is inside.
+/// Titles of container sections (parts and chapters), each with the titles it is inside.
 fn layout(project: &Project) -> Vec<String> {
     let path = |s: &Section| match project.section_path(&s.id) {
         path if path.is_empty() => s.title.clone(),
         path => format!("{path} › {}", s.title),
     };
-    project.structure.sections.iter().map(path).collect()
+    project
+        .structure
+        .sections
+        .iter()
+        .filter(|s| !project.levels().is_leaf(&s.level))
+        .map(path)
+        .collect()
 }
 
 fn manifest(project: &Project) -> String {
@@ -85,7 +91,7 @@ fn changing_the_levels_writes_both_files() {
         .unwrap();
     project.change_levels(&LevelChange::Rename { level: slug("part"), name: "Book".into() }).unwrap();
     let names = |p: &Project| p.levels().tree_order().into_iter().map(|l| l.name.clone()).collect::<Vec<_>>();
-    assert_eq!(names(&project), ["Series", "Book", "Chapter"]);
+    assert_eq!(names(&project), ["Series", "Book", "Chapter", "Scene"]);
 
     let reopened = Project::open(project.root()).unwrap();
     assert_eq!((reopened.problems.len(), names(&reopened)), (0, names(&project)));
@@ -94,11 +100,12 @@ fn changing_the_levels_writes_both_files() {
     // Deleting a level with child sublevels or sections is refused.
     assert!(project.change_levels(&LevelChange::Delete(slug("series"))).is_err());
     assert!(project.change_levels(&LevelChange::Delete(slug("chapter"))).is_err());
+    assert!(project.change_levels(&LevelChange::Delete(slug("scene"))).is_err());
 
     // An empty leaf level can be deleted.
     project.change_levels(&LevelChange::Add { parent: None, name: "Appendix".into() }).unwrap();
     project.change_levels(&LevelChange::Delete(slug("appendix"))).unwrap();
-    assert_eq!(names(&project), ["Series", "Book", "Chapter"]);
+    assert_eq!(names(&project), ["Series", "Book", "Chapter", "Scene"]);
 }
 
 /// The structure is written before the manifest: what the app would find if
@@ -108,7 +115,7 @@ fn stopping_halfway_marks_the_sections_and_loses_none() {
     let (_dir, mut project) = project();
     let before = manifest(&project);
     let scenes: Vec<Slug> = project.structure.scenes().cloned().collect();
-    project.change_levels(&LevelChange::Add { parent: Some(slug("chapter")), name: "Beat".into() }).unwrap();
+    project.change_levels(&LevelChange::Add { parent: Some(slug("scene")), name: "Beat".into() }).unwrap();
     fs::write(project.root().join(MANIFEST_FILE), before).unwrap();
 
     let reopened = Project::open(project.root()).unwrap();
@@ -174,11 +181,58 @@ fn renaming_a_level_migrates_sections_fields_and_codex_references() {
     project.change_levels(&rename).unwrap();
     let reopened = Project::open(project.root()).unwrap();
     assert_eq!(reopened.problems, []);
-    assert_eq!(reopened.levels().lowest().id, slug("episode"));
-    assert_eq!(reopened.levels().lowest().name, "Episode");
-    assert!(reopened.structure.sections.iter().filter(|s| s.id != slug("part-one")).all(|s| s.level == slug("episode")));
+    assert_eq!(reopened.levels().chapter_level().id, slug("episode"));
+    assert_eq!(reopened.levels().chapter_level().name, "Episode");
+    assert!(
+        reopened
+            .structure
+            .sections
+            .iter()
+            .filter(|s| s.id != slug("part-one") && !reopened.levels().is_leaf(&s.level))
+            .all(|s| s.level == slug("episode"))
+    );
     assert_eq!(reopened.manifest.manuscript.fields[0].target, "level:episode");
     assert_eq!(reopened.manifest.manuscript.fields[1].to, Some(slug("episode")));
     let intro = reopened.entity_type(&char_id).unwrap().fields.iter().find(|f| f.key == "intro").unwrap();
     assert_eq!(intro.to, Some(slug("episode")));
+}
+
+#[test]
+fn leaf_level_is_a_text_file_and_converts_when_given_a_child() {
+    use crate::fields::{Field, FieldKind};
+    let dir = tempfile::tempdir().unwrap();
+    let levels = Levels::from_chain(&["Anthology", "Story"], None);
+    let mut project = Project::create_with_levels(dir.path().join("Book"), "Book", levels).unwrap();
+    assert!(project.levels().is_leaf(&slug("story")));
+    let story_scene = project.structure.scenes().next().unwrap().clone();
+    project.save_scene_prose(&story_scene, "Once upon a harbour.").unwrap();
+    project.rename_scene(&story_scene, "The Lantern").unwrap();
+
+    // Custom field on the leaf level `Story` lives on the text file.
+    let field = Field::new("level:story", "tone", "Tone", FieldKind::Text);
+    project.set_fields(vec![field]).unwrap();
+    let mut meta = project.scene(&story_scene).unwrap().meta().clone();
+    meta.custom.insert("tone".into(), serde_json::json!("eerie"));
+    project.set_scene_meta(meta).unwrap();
+
+    // Give `Story` a child level `Chapter`: `Story` automatically becomes a folder
+    // holding a child `Chapter` text file with the prose intact, and its `level:story`
+    // custom field moves onto the `Story` folder section.
+    let add = LevelChange::Add { parent: Some(slug("story")), name: "Chapter".into() };
+    project.change_levels(&add).unwrap();
+    let reopened = Project::open(project.root()).unwrap();
+    assert!(reopened.problems.is_empty(), "{:?}", reopened.problems);
+    assert!(reopened.levels().is_container(&slug("story")));
+    assert!(reopened.levels().is_leaf(&slug("chapter")));
+
+    let story_sec = reopened.structure.sections.iter().find(|s| s.level == slug("story")).unwrap();
+    assert_eq!(story_sec.title, "The Lantern");
+    assert!(story_sec.scenes.is_empty(), "parent folder no longer directly holds scenes");
+    assert_eq!(story_sec.custom.get("tone"), Some(&serde_json::json!("eerie")));
+
+    let child_sec = reopened.structure.sections.iter().find(|s| s.level == slug("chapter")).unwrap();
+    assert_eq!(child_sec.parent.as_ref(), Some(&story_sec.id));
+    assert_eq!(child_sec.scenes, vec![story_scene.clone()]);
+    assert_eq!(reopened.scene(&story_scene).unwrap().prose(), "Once upon a harbour.");
+    assert!(!reopened.scene(&story_scene).unwrap().meta().custom.contains_key("tone"));
 }

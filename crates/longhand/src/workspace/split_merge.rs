@@ -37,8 +37,21 @@ impl Workspace {
     /// The scene to merge and the next one in its chapter.
     pub(super) fn merge_pair(&self, cx: &App) -> Option<(Slug, Slug)> {
         let Some(BinderRef::Scene(first)) = self.target(cx) else { return None };
-        let scenes = &self.project.structure.section_of(&first)?.scenes;
-        let second = scenes.iter().skip_while(|id| *id != &first).nth(1)?.clone();
+        let section = self.project.structure.section_of(&first)?;
+        let second = if self.project.levels().is_leaf(&section.level) && section.scenes.len() == 1 {
+            let siblings = self.project.structure.direct_children(section.parent.as_ref());
+            let ix = self.project.structure.section_index(&section.id)?;
+            let pos = siblings.iter().position(|c| *c == ix)?;
+            let next_ix = *siblings.get(pos + 1)?;
+            let next = self.project.structure.sections.get(next_ix)?;
+            self.project
+                .levels()
+                .is_leaf(&next.level)
+                .then(|| next.scenes.first().cloned())
+                .flatten()?
+        } else {
+            section.scenes.iter().skip_while(|id| *id != &first).nth(1)?.clone()
+        };
         // One whose file is gone has nothing to merge.
         (self.project.scene(&first).is_some() && self.project.scene(&second).is_some()).then_some((first, second))
     }
@@ -116,7 +129,8 @@ impl Workspace {
             Err(e) => return self.report_error(e, cx),
         };
         if let Some(key) = conflicts.into_iter().find(|k| !keep.contains_key(k)) {
-            let field = self.project.manifest.manuscript.fields.iter().find(|f| f.target == "scene" && f.key == key);
+            let leaf = self.project.scene_level(first).map(|l| &l.id);
+        let field = self.project.manifest.manuscript.fields.iter().find(|f| f.matches_leaf(leaf) && f.key == key);
             let title = format!("Which “{}” should the merged scene keep?", field.map_or(&key, |f| &f.name));
             let mut choices = Vec::new();
             let mut items = Vec::new();

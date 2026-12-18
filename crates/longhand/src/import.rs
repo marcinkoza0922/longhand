@@ -109,7 +109,7 @@ pub fn totals(plan: &ImportPlan, levels: &Levels) -> String {
     format!(
         "{}{}, {}, {}",
         parts.collect::<String>(),
-        levels.lowest().count(plan.chapters.len()),
+        levels.chapter_level().count(plan.chapters.len()),
         plural(plan.scene_count(), "scene", "scenes"),
         plural(plan.word_count(), "word", "words")
     )

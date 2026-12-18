@@ -6,9 +6,11 @@ use super::*;
 fn create_then_open() {
     let (_dir, project) = temp_project();
     assert!(project.problems.is_empty(), "{:?}", project.problems);
-    assert_eq!(project.structure.sections.len(), 1);
-    let scene = &project.structure.sections[0].scenes[0];
+    let chapter = project.chapters().next().unwrap().id.clone();
+    let scene = project.structure.scenes().next().unwrap().clone();
+    assert_eq!(project.chapters().count(), 1);
     assert_eq!(scene.as_str(), "untitled-scene");
+    assert_eq!(project.scene_parent(&scene).unwrap().id, chapter);
 
     let reopened = Project::open(project.root().join(MANIFEST_FILE)).unwrap();
     assert_eq!(reopened.manifest.id, project.manifest.id);
@@ -27,7 +29,7 @@ fn refuses_non_empty_dir() {
 #[test]
 fn save_prose_round_trips() {
     let (_dir, mut project) = temp_project();
-    let id = project.structure.sections[0].scenes[0].clone();
+    let id = project.structure.scenes().next().unwrap().clone();
     project.save_scene_prose(&id, "The ship came in on the *evening* tide.\n").unwrap();
     let reopened = Project::open(project.root()).unwrap();
     assert_eq!(reopened.scene(&id).unwrap().prose(), "The ship came in on the *evening* tide.\n");
@@ -69,7 +71,7 @@ fn create_commits_the_new_project() {
 #[test]
 fn refuses_to_overwrite_changes_made_on_disk() {
     let (_dir, mut project) = temp_project();
-    let id = project.structure.sections[0].scenes[0].clone();
+    let id = project.structure.scenes().next().unwrap().clone();
     let path = project.scene_path(&id);
     fs::write(&path, "<html><head><template id='longhand'>id: untitled-scene\ntitle: Untitled scene\n</template></head><body><p>Written elsewhere.\n</p></body></html>").unwrap();
 
@@ -87,12 +89,13 @@ fn refuses_to_overwrite_changes_made_on_disk() {
 #[test]
 fn structure_editing() {
     let (_dir, mut project) = temp_project();
-    let one = project.structure.sections[0].id.clone();
-    let a = project.structure.sections[0].scenes[0].clone();
+    let one = project.chapters().next().unwrap().id.clone();
+    let a = project.structure.scenes().next().unwrap().clone();
     let two = project.create_chapter("Chapter 2").unwrap();
     let b = project.create_scene(&two, "Second").unwrap();
     let c = project.create_scene_at(&two, 0, "First of two").unwrap();
-    assert_eq!(project.structure.section(&two).unwrap().scenes, vec![c.clone(), b.clone()]);
+    let scenes_of = |p: &Project, ch: &Slug| p.structure.scenes_in(ch).cloned().collect::<Vec<_>>();
+    assert_eq!(scenes_of(&project, &two), vec![c.clone(), b.clone()]);
 
     project.rename_section(&one, "  The Arrival ").unwrap();
     project.rename_scene(&a, "Dockside").unwrap();
@@ -101,17 +104,18 @@ fn structure_editing() {
 
     let reopened = Project::open(project.root()).unwrap();
     assert!(reopened.problems.is_empty(), "{:?}", reopened.problems);
-    assert_eq!(reopened.structure.sections[0].id, two);
-    assert_eq!(reopened.structure.sections[1].title, "The Arrival");
-    assert_eq!(reopened.structure.sections[1].scenes, vec![a.clone(), c.clone()]);
+    let chs: Vec<_> = reopened.chapters().collect();
+    assert_eq!(chs[0].id, two);
+    assert_eq!(chs[1].title, "The Arrival");
+    assert_eq!(scenes_of(&reopened, &one), vec![a.clone(), c.clone()]);
     assert_eq!(reopened.scene(&a).unwrap().meta().title, "Dockside");
     assert_eq!(reopened.scene(&a).unwrap().meta().id, a, "renaming keeps the id");
 
-    let unplaced = project.delete_section(&two).unwrap();
-    assert_eq!(unplaced, vec![b.clone()]);
-    assert_eq!(project.unplaced_scenes(), vec![&b]);
+    // Deleting a container chapter keeps its child scenes in reading order.
+    project.delete_section(&two).unwrap();
+    assert!(project.structure.section(&two).is_none());
     project.place_scene(&b, Some((&one, 0))).unwrap();
-    assert_eq!(project.structure.sections[0].scenes, vec![b.clone(), a.clone(), c.clone()]);
+    assert_eq!(scenes_of(&project, &one), vec![b.clone(), a.clone(), c.clone()]);
 
     project.delete_scene(&c).unwrap();
     assert!(!project.scene_path(&c).exists());
@@ -121,8 +125,8 @@ fn structure_editing() {
 #[test]
 fn changing_ids_updates_references() {
     let (_dir, mut project) = temp_project();
-    let chapter = project.structure.sections[0].id.clone();
-    let old = project.structure.sections[0].scenes[0].clone();
+    let chapter = project.chapters().next().unwrap().id.clone();
+    let old = project.structure.scenes().next().unwrap().clone();
     let new = Slug::new("dockside").unwrap();
     let notes = project.root().join(ANNOTATIONS_DIR);
     fs::write(notes.join(format!("{old}.jsonl")), "{\"id\":\"a1\",\"kind\":\"comment\",\"body\":\"Note\"}\n").unwrap();
@@ -133,7 +137,7 @@ fn changing_ids_updates_references() {
     assert!(notes.join("dockside.jsonl").is_file());
     let reopened = Project::open(project.root()).unwrap();
     assert!(reopened.problems.is_empty(), "{:?}", reopened.problems);
-    assert_eq!(reopened.structure.sections[0].scenes, vec![new.clone()]);
+    assert_eq!(reopened.structure.scenes_in(&chapter).cloned().collect::<Vec<_>>(), vec![new.clone()]);
     assert_eq!(reopened.scene(&new).unwrap().meta().id, new);
     assert_eq!(reopened.scene(&new).unwrap().prose(), "Some prose here.");
     assert_eq!(reopened.section_word_count(&chapter), 3);

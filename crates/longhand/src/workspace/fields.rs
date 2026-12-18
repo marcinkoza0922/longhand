@@ -57,27 +57,31 @@ impl Workspace {
             self.project.manifest.manuscript.fields.iter().any(|f| f.on_level(&s.level)))
     }
 
-    fn answers(&self, target: &BinderRef) -> Option<(String, &Values)> {
+    fn answers(&self, target: &BinderRef) -> Option<(String, Option<longhand_core::Slug>, &Values)> {
         if let BinderRef::Section(id) = target {
             let s = self.project.structure.section(id)?;
-            return Some((format!("level:{}", s.level), &s.custom));
+            return Some((format!("level:{}", s.level), None, &s.custom));
         }
         let BinderRef::Scene(id) = target else { return None };
+        let leaf = self.project.scene_level(id).map(|l| l.id.clone());
+        let kind = leaf.as_ref().map_or_else(|| "scene".into(), |l| format!("level:{l}"));
         let meta = self.pending_meta.get(id).unwrap_or(self.project.scene(id)?.meta());
-        Some(("scene".into(), &meta.custom))
+        Some((kind, leaf, &meta.custom))
     }
 
     pub(super) fn field_rows(&self) -> Vec<FieldRow> {
         let Some(target) = self.inspected() else { return vec![] };
-        let Some((kind, values)) = self.answers(&target) else { return vec![] };
-        self.project.manifest.manuscript.fields.iter().filter(|f| f.target == kind).map(|f| {
+        let Some((kind, leaf, values)) = self.answers(&target) else { return vec![] };
+        let is_scene = matches!(target, BinderRef::Scene(_));
+        let matches = |f: &&Field| if is_scene { f.matches_leaf(leaf.as_ref()) } else { f.target == kind };
+        self.project.manifest.manuscript.fields.iter().filter(matches).map(|f| {
             let value = values.get(&f.key);
             let error = value.and_then(|v| f.validate(&self.project, v).err()).map(|e| e.to_string());
             FieldRow {
                 key: f.key.clone(), name: f.name.clone(), help: {
                     let mut help = f.help.clone();
                     if let BinderRef::Scene(id) | BinderRef::Section(id) = &target
-                        && let Some(p) = self.project.assessment(&kind,id,&f.key) {
+                        && let Some(p) = self.project.assessment(&f.target,id,&f.key) {
                         let label = if value.map(Value::to_string).as_deref() == Some(&p.proposed) {
                             "Accepted assessment"
                         } else { "Earlier assessment · edited since" };
@@ -93,8 +97,16 @@ impl Workspace {
     }
 
     fn field_edit(&self, target: BinderRef, key: &str) -> Option<Edit> {
-        let (kind, values) = self.answers(&target)?;
-        let field = self.project.manifest.manuscript.fields.iter().find(|f| f.target == kind && f.key == key)?.clone();
+        let (kind, leaf, values) = self.answers(&target)?;
+        let is_scene = matches!(target, BinderRef::Scene(_));
+        let field = self
+            .project
+            .manifest
+            .manuscript
+            .fields
+            .iter()
+            .find(|f| f.key == key && if is_scene { f.matches_leaf(leaf.as_ref()) } else { f.target == kind })?
+            .clone();
         Some(Edit { target, field, before: values.get(key).cloned() })
     }
 

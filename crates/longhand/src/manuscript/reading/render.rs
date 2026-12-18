@@ -18,6 +18,7 @@ const PADDING: f32 = crate::editor::TEXT_PADDING;
 
 impl ReadingView {
     fn render_row(&mut self, ix: usize, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let is_editor = matches!(self.rows.get(ix), Some(Row::Editor { .. }));
         let row = match self.rows.get(ix).cloned() {
             Some(Row::Section { title, depth, style }) => {
                 let label = div().debug_selector(|| format!("reading-section-{title}"));
@@ -54,15 +55,26 @@ impl ReadingView {
                     None => div().into_any_element(),
                 }
             }
+            Some(Row::Editor { scene }) => match self.scenes.get(scene) {
+                Some(entry) => {
+                    let id = entry.id.clone();
+                    match &entry.editor {
+                        Some(editor) => div()
+                            .debug_selector(move || format!("reading-editor-{id}"))
+                            .w_full()
+                            .child(editor.clone())
+                            .into_any_element(),
+                        None => div().into_any_element(),
+                    }
+                }
+                None => div().into_any_element(),
+            },
             None => div().into_any_element(),
         };
-        // The column, centred on the sheet.
-        div()
-            .w_full()
-            .flex()
-            .justify_center()
-            .child(div().w_full().max_w(self.column).px(px(PADDING)).child(row))
-            .into_any_element()
+        // The column, centred on the sheet. Inline editors supply their own
+        // TEXT_PADDING so their text aligns with rendered paragraphs.
+        let col = div().w_full().max_w(self.column).when(!is_editor, |d| d.px(px(PADDING))).child(row);
+        div().w_full().flex().justify_center().child(col).into_any_element()
     }
 
     /// A scene's title, small and quiet: it isn't in the book.
@@ -83,9 +95,15 @@ impl ReadingView {
                     .debug_selector(move || format!("reading-scene-{id}"))
                     .cursor_pointer()
                     .hover(|s| s.underline())
-                    .tooltip(crate::keys::tip("Edit this scene in Read"))
+                    .tooltip(crate::keys::tip("Click to edit here; double-click to open on its own"))
                     .child(scene.title.clone())
-                    .on_click(cx.listener(move |this, _, _, cx| this.open(ix, 0, cx))),
+                    .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                        if event.click_count() >= 2 {
+                            this.open(ix, 0, cx);
+                        } else {
+                            this.edit_inline(ix, 0, window, cx);
+                        }
+                    })),
             )
             .into_any_element()
     }
@@ -112,10 +130,11 @@ impl ReadingView {
             .when(block.kind == BlockKind::Quote, |this| this.pl_4().border_l_3().border_color(theme.border))
             .child(text)
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-                this.focus.focus(window, cx);
-                if event.click_count() == 2 {
-                    let at = layout.index_for_position(event.position()).unwrap_or_else(|nearest| nearest);
+                let at = layout.index_for_position(event.position()).unwrap_or_else(|nearest| nearest);
+                if event.click_count() >= 2 {
                     this.open(scene, shown.source(at), cx);
+                } else {
+                    this.edit_inline(scene, shown.source(at), window, cx);
                 }
             }))
             .into_any_element()
@@ -175,11 +194,39 @@ impl Render for ReadingView {
             .line_height(relative(line_height))
             .child(list(self.list.clone(), cx.processor(Self::render_row)).relative().size_full())
             .when(empty, |this| {
-                this.child(div().absolute().inset_0().pt_20().text_center().text_color(muted).child("No scenes yet"))
+                let action = self.empty_child.clone().map(|(level, name)| {
+                    Button::new("reading-empty-new")
+                        .debug_selector(|| "reading-empty-new".into())
+                        .small()
+                        .label(format!("New {name}"))
+                        .on_click(cx.listener(move |_, _, _, cx| {
+                            cx.emit(crate::story::StoryEvent::NewChildSection { level: level.clone() });
+                        }))
+                });
+                this.child(
+                    v_flex()
+                        .absolute()
+                        .inset_0()
+                        .pt_20()
+                        .items_center()
+                        .gap_3()
+                        .child(div().text_color(muted).child("Nothing written here yet."))
+                        .children(action),
+                )
             })
             .vertical_scrollbar(&self.list);
         let theme = cx.theme();
         let read = self.progress().map(|read| format!("{:.0} %", read * 100.));
+        let add_leaf = (!empty).then(|| self.leaf_child.clone()).flatten().map(|(level, name)| {
+            Button::new("reading-header-new")
+                .debug_selector(|| "reading-header-new".into())
+                .xsmall()
+                .outline()
+                .label(format!("New {name}"))
+                .on_click(cx.listener(move |_, _, _, cx| {
+                    cx.emit(crate::story::StoryEvent::NewChildSection { level: level.clone() });
+                }))
+        });
         v_flex()
             .size_full()
             .bg(theme.background)
@@ -191,6 +238,7 @@ impl Render for ReadingView {
                         .on_click(|_, window, cx| window.dispatch_action(crate::workspace::reader::ReaderMode.boxed_clone(), cx)))
                     .child(div().min_w_0().truncate().text_sm().child(self.title.clone()))
                     .child(div().flex_none().text_xs().text_color(muted).child(words(self.words)))
+                    .children(add_leaf)
                     .child(div().flex_1())
                     .children(read.map(|read| div().flex_none().text_xs().text_color(muted).child(read))),
             )

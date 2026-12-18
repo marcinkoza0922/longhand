@@ -19,10 +19,15 @@ impl Workspace {
         self.open_go_to("Go to scene…", scenes.into_iter().map(BinderRef::Scene).collect(), items, window, cx);
     }
 
-    /// Every scene with its chapter, in reading order, then the unplaced.
+    /// Every scene with its enclosing section, in reading order, then the unplaced.
     pub(super) fn scene_items(&self) -> (Vec<Slug>, Vec<PickerItem>) {
         let structure = &self.project.structure;
-        let placed = structure.sections.iter().flat_map(|c| c.scenes.iter().map(move |s| (s, Some(c.title.as_str()))));
+        let placed = structure.sections.iter().flat_map(|c| {
+            c.scenes.iter().map(move |s| {
+                let parent = self.project.scene_parent(s).map(|p| p.title.as_str());
+                (s, parent)
+            })
+        });
         let unplaced = self.project.unplaced_scenes().into_iter().map(|s| (s, None));
         (placed.chain(unplaced))
             .map(|(id, chapter)| {
@@ -39,11 +44,19 @@ impl Workspace {
 
     fn destinations(&self) -> Vec<(BinderRef, PickerItem)> {
         let mut entries = Vec::new();
-        for chapter in &self.project.structure.sections {
-            let item = PickerItem::new(chapter.title.clone()).detail(self.project.level_name(chapter));
-            entries.push((BinderRef::Section(chapter.id.clone()), item));
-            for id in &chapter.scenes {
-                let detail = format!("Scene in {}", chapter.title);
+        let levels = self.project.levels();
+        for section in &self.project.structure.sections {
+            let is_single_leaf = levels.is_leaf(&section.level) && section.scenes.len() == 1;
+            if !is_single_leaf {
+                let item = PickerItem::new(section.title.clone()).detail(self.project.level_name(section));
+                entries.push((BinderRef::Section(section.id.clone()), item));
+            }
+            for id in &section.scenes {
+                let level_name = self.project.scene_level(id).map_or_else(|| "Scene".to_owned(), |l| l.name.clone());
+                let detail = match self.project.scene_parent(id) {
+                    Some(parent) => format!("{level_name} in {}", parent.title),
+                    None => level_name,
+                };
                 entries.push((BinderRef::Scene(id.clone()), PickerItem::new(self.scene_label(id)).detail(detail)));
             }
         }
@@ -120,7 +133,8 @@ impl Workspace {
             .filter_map(|target| {
                 let item = match &target {
                     BinderRef::Scene(id) => {
-                        PickerItem::new(crate::scene_title::label(self.project.scene(id)?)).detail("Scene")
+                        let detail = self.project.scene_level(id).map_or_else(|| "Scene".to_owned(), |l| l.name.clone());
+                        PickerItem::new(crate::scene_title::label(self.project.scene(id)?)).detail(detail)
                     }
                     BinderRef::Section(id) => {
                         let section = self.project.structure.section(id)?;

@@ -31,8 +31,6 @@ actions!(
     longhand,
     [
         NewProject,
-        /// Start a new novel on the corkboard, editing the first synopsis.
-        NewProjectOnCards,
         OpenProject,
         /// Unpack a `.longhand` project archive into a folder and open it.
         OpenArchive,
@@ -339,11 +337,7 @@ impl LonghandApp {
     }
 
     fn on_new_project(&mut self, _: &NewProject, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_new_project_dialog(Start::Writing, window, cx);
-    }
-
-    fn on_plan(&mut self, _: &NewProjectOnCards, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_new_project_dialog(Start::Cards, window, cx);
+        self.open_new_project_dialog(window, cx);
     }
 
     // ---- The welcome screen's palette ---------------------------------------
@@ -431,7 +425,6 @@ impl Render for LonghandApp {
             .on_action(cx.listener(Self::on_import_scrivener))
             .on_action(cx.listener(Self::on_commands))
             .on_action(cx.listener(Self::on_new_project))
-            .on_action(cx.listener(Self::on_plan))
             .on_action(cx.listener(Self::on_open_settings))
             .on_action(|_: &crate::theme::Themes, window, cx| crate::theme::open_picker(window, cx))
             .size_full()

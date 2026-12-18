@@ -65,7 +65,7 @@ fn an_open_inbox_keeps_edits_and_gets_the_new_entry(cx: &mut TestAppContext) {
 #[gpui::test]
 fn binder_undo_walks_moves_and_deletion_in_order(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup_with_root(cx);
-    keys(cx, "ctrl-n");
+    keys(cx, "ctrl-n enter");
     cx.simulate_input("The lighthouse.");
     keys(cx, "ctrl-1");
     let scene = root.join("manuscript/scenes/untitled-scene-2.html");

@@ -16,7 +16,7 @@ impl Workspace {
             return Some((Kind::Scene, id));
         }
         let BinderRef::Section(id) = target else { return None };
-        self.project.levels().is_lowest(&self.project.structure.section(&id)?.level).then_some((Kind::Chapter, id))
+        self.project.levels().is_chapter_level(&self.project.structure.section(&id)?.level).then_some((Kind::Chapter, id))
     }
 
     pub(super) fn pick_new_template(
@@ -41,8 +41,8 @@ impl Workspace {
         if kind == Kind::Chapter {
             range.start = book.and_then(|id| p.structure.section_index(id)).unwrap_or_default();
         }
-        let chapter = sections.get(range).and_then(|ss| ss.iter().rfind(|s| p.levels().is_lowest(&s.level)));
-        let number = self.new_section_number(&p.levels().lowest().id, manuscript);
+        let chapter = sections.get(range).and_then(|ss| ss.iter().rfind(|s| p.levels().is_chapter_level(&s.level)));
+        let number = self.new_section_number(&p.levels().chapter_level().id, manuscript);
         let example = Example { project: p, book, chapter, new_number: Some(number) };
         let (ids, items): (Vec<_>, Vec<_>) = choices
             .into_iter()
@@ -162,7 +162,7 @@ impl Example<'_> {
             return if self.new_number.is_some() && !name.is_empty() { format!("{name} · {marker}") } else { marker };
         }
         let number = self.chapter.map_or(1, |s| p.chapter_number(s) + usize::from(self.new_number.is_some()));
-        let new_title = self.new_number.map(|n| chapter.chapter_title(&p.levels().lowest().name, n));
+        let new_title = self.new_number.map(|n| chapter.chapter_title(&p.levels().chapter_level().name, n));
         let (title, pov) = if new_title.is_none()
             && let Some(s) = self.chapter
         {

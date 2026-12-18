@@ -65,13 +65,13 @@ fn applies_chapters_scenes_and_metadata() {
 
     let project = Project::open(project.root()).unwrap();
     assert!(project.problems.is_empty(), "{:?}", project.problems);
-    let chapters = &project.structure.sections;
+    let chapters: Vec<_> = project.chapters().collect();
     // After the starting chapter.
     let titles: Vec<&str> = chapters.iter().map(|c| c.title.as_str()).collect();
     assert_eq!(titles, vec!["Chapter 1", "Arrival", "Departure"]);
     assert_eq!(chapters[1].id, slug("arrival"));
-    assert_eq!(chapters[1].scenes, vec![slug("dockside"), slug("the-inn")]);
-    assert_eq!(chapters[2].scenes, vec![slug("dawn")]);
+    assert_eq!(project.structure.scenes_in(&chapters[1].id).cloned().collect::<Vec<_>>(), vec![slug("dockside"), slug("the-inn")]);
+    assert_eq!(project.structure.scenes_in(&chapters[2].id).cloned().collect::<Vec<_>>(), vec![slug("dawn")]);
 
     let dockside = project.scene(&slug("dockside")).unwrap();
     assert_eq!(dockside.prose(), "The ship came in on the *evening* tide.\n");
@@ -109,13 +109,19 @@ fn duplicate_titles_get_unique_ids() {
     };
     apply(&mut project, &plan, "x.md").unwrap();
     let project = Project::open(project.root()).unwrap();
-    let chapters = &project.structure.sections;
+    let chapters: Vec<_> = project.chapters().collect();
     assert_eq!(
         chapters.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(),
         vec!["chapter-1", "chapter-1-2", "chapter-1-3"]
     );
-    assert_eq!(chapters[1].scenes, vec![slug("untitled-scene-2"), slug("dockside"), slug("dockside-2")]);
-    assert_eq!(chapters[2].scenes, vec![slug("untitled-scene-3"), slug("scene")]);
+    assert_eq!(
+        project.structure.scenes_in(&chapters[1].id).cloned().collect::<Vec<_>>(),
+        vec![slug("untitled-scene-2"), slug("dockside"), slug("dockside-2")]
+    );
+    assert_eq!(
+        project.structure.scenes_in(&chapters[2].id).cloned().collect::<Vec<_>>(),
+        vec![slug("untitled-scene-3"), slug("scene")]
+    );
     assert_eq!(project.scene(&slug("dockside-2")).unwrap().prose(), "C.\n");
     assert_eq!(project.scene(&slug("untitled-scene-3")).unwrap().meta().title, "Untitled scene");
     assert_eq!(project.scene(&slug("scene")).unwrap().meta().title, "!!!");
@@ -217,10 +223,10 @@ fn new_project_has_only_the_plan() {
     let project = Project::open(&path).unwrap();
     assert!(project.problems.is_empty(), "{:?}", project.problems);
     assert_eq!(project.title(), "Harbour");
-    let chapters = &project.structure.sections;
+    let chapters: Vec<_> = project.chapters().collect();
     assert_eq!(chapters.iter().map(|c| c.title.as_str()).collect::<Vec<_>>(), vec!["Arrival", "Chapter 1"]);
     // The starting chapter and scene are gone, so their ids are free again.
-    assert_eq!(chapters[0].scenes, vec![slug("untitled-scene")]);
+    assert_eq!(project.structure.scenes_in(&chapters[0].id).cloned().collect::<Vec<_>>(), vec![slug("untitled-scene")]);
     assert_eq!(chapters[1].id, slug("chapter-1"));
     assert_eq!(project.scenes().count(), 2);
     assert!(project.unplaced_scenes().is_empty());
@@ -242,7 +248,8 @@ fn an_import_of_a_split_markdown_manuscript() {
     let summary = apply(&mut project, &plan, "harbour.md").unwrap();
     assert_eq!(summary.message, "Imported 3 scenes from harbour.md");
     let project = Project::open(project.root()).unwrap();
-    assert_eq!(project.structure.sections[1].scenes, vec![slug("one-1"), slug("one-2")]);
+    let chapters: Vec<_> = project.chapters().collect();
+    assert_eq!(project.structure.scenes_in(&chapters[1].id).cloned().collect::<Vec<_>>(), vec![slug("one-1"), slug("one-2")]);
     assert_eq!(project.scene(&slug("one-1")).unwrap().meta().title, "One – 1");
     assert_eq!(project.scene(&slug("one-1")).unwrap().prose(), "It rained.[^1]\n\n[^1]: Always.\n");
     assert_eq!(project.scene(&slug("two")).unwrap().prose(), "Sun.\n");

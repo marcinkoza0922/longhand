@@ -34,11 +34,26 @@ impl Workspace {
             .iter()
             .filter(|(_, entry)| matches!(entry, longhand_core::research::Entry::Folder))
             .map(|(path, _)| (BinderRef::ResearchFolder(path.clone()).id(), LucideIcon::Folder.path()));
-        let manuscripts = self
+        let levels = self.project.levels();
+        let container_sections = self
             .project
-            .manuscripts()
-            .map(|section| (BinderRef::Section(section.id.clone()).id(), LucideIcon::BookMarked.path()));
+            .structure
+            .sections
+            .iter()
+            .filter(|s| !levels.is_leaf(&s.level) && !levels.is_manuscript(&s.level))
+            .map(|s| (BinderRef::Section(s.id.clone()).id(), LucideIcon::Folder.path()));
+        let manuscripts = self.project.manuscripts().map(|section| {
+            let row = if levels.is_leaf(&section.level)
+                && let [scene_id] = section.scenes.as_slice()
+            {
+                BinderRef::Scene(scene_id.clone())
+            } else {
+                BinderRef::Section(section.id.clone())
+            };
+            (row.id(), LucideIcon::BookMarked.path())
+        });
         types
+            .chain(container_sections)
             .chain(manuscripts)
             .chain(research)
             .chain(folders)

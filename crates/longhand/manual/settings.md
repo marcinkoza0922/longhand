@@ -75,9 +75,9 @@ Startup view**. Choose **My default** to follow your setting again.
 If a project has its own view, click the message in Settings, such as
 “This novel uses Progress”, to change it.
 
-When you create a novel with **Start writing…** or **Plan on cards…**, your
-choice sets the first page for that visit. Your Startup setting applies
-when you open the novel again.
+When you create a novel with **Start writing…**, Longhand opens the first
+document for that visit. Your Startup setting applies when you open the novel
+again.
 
 Under **Startup › When Longhand starts**, choose **Welcome screen** (the
 default) or **Last project**. This applies when you start Longhand

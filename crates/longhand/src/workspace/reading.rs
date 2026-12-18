@@ -27,6 +27,128 @@ impl Workspace {
             .on_action(cx.listener(|this, _: &EditNextScene, window, cx| this.edit_adjacent(true, window, cx)))
     }
 
+    /// Mount inline `SceneEditor`s for every child in `view` when it's small
+    /// enough to keep all children immediately editable on open.
+    pub(super) fn mount_reading_editors(
+        &mut self,
+        view: &Entity<crate::manuscript::reading::ReadingView>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !view.read(cx).should_mount_all() {
+            return;
+        }
+        let ids = view.read(cx).unmounted_scene_ids();
+        for id in ids {
+            self.mount_inline_editor(view, &id, None, window, cx);
+        }
+    }
+
+    /// Build a fully-wired inline `SceneEditor` for `scene_id` and mount it
+    /// inside `view`, optionally focusing it at `focus_at`.
+    pub(super) fn mount_inline_editor(
+        &mut self,
+        view: &Entity<crate::manuscript::reading::ReadingView>,
+        scene_id: &Slug,
+        focus_at: Option<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        use std::rc::Rc;
+        use crate::editor::{ProseKind, SceneEditor, SceneEditorEvent};
+
+        let Some(scene) = self.project.scene(scene_id) else { return };
+        let links = self.links(None);
+        let annotations = self.project.annotations(scene_id);
+        let checker = self.checker.clone();
+        let passes = self.pass_infos();
+        let active_pass = self.active_pass().map(|p| p.id.to_string());
+        let passages = self.project.scene_passages(scene_id);
+        let finding_cards = Rc::new(self.finding_cards(&passages));
+        let editor = cx.new(|cx| {
+            SceneEditor::new_with(scene.prose(), ProseKind::Formatted, window, cx, |editor, window, cx| {
+                editor.set_inline(true);
+                editor.set_placeholder("Write…", window, cx);
+                editor.set_styles(&self.project.manifest.styles, cx);
+                editor.set_links(Some(links), cx);
+                editor.set_annotations(annotations, cx);
+                editor.set_revision_passes(passes, cx);
+                editor.set_revision_pass(active_pass, cx);
+                editor.set_findings(passages, finding_cards, cx);
+                editor.set_checker(checker, cx);
+            })
+        });
+        let ws_sub = cx.subscribe_in(&editor, window, |this, editor, event: &SceneEditorEvent, window, cx| {
+            if event.is_request() {
+                this.lead_from(editor.entity_id(), window, cx);
+            }
+            match event {
+                SceneEditorEvent::OpenEntity { id, to_side } => this.open_linked(id, *to_side, window, cx),
+                SceneEditorEvent::Finding(request) => this.on_finding_request(request, window, cx),
+                SceneEditorEvent::Create(create) => this.create_for(create, window, cx),
+                SceneEditorEvent::AddAlias(id, name) => this.add_alias(id, name, window, cx),
+                SceneEditorEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
+                SceneEditorEvent::TitleChanged(_)
+                | SceneEditorEvent::Changed
+                | SceneEditorEvent::AnnotationsChanged
+                | SceneEditorEvent::SelectionChanged
+                | SceneEditorEvent::Focused
+                | SceneEditorEvent::HeightChanged
+                | SceneEditorEvent::BoundaryUp
+                | SceneEditorEvent::BoundaryDown => {}
+            }
+        });
+        view.update(cx, |v, cx| v.mount_editor(scene_id, editor, ws_sub, focus_at, window, cx));
+    }
+
+    /// Save every modified inline child editor inside `view` back to its file.
+    pub(super) fn save_reading_editors(
+        &mut self,
+        view: &Entity<crate::manuscript::reading::ReadingView>,
+        cx: &mut Context<Self>,
+    ) -> Result<(), super::save::SaveError> {
+        let dirty = view.read(cx).dirty_editors();
+        if dirty.is_empty() {
+            return Ok(());
+        }
+        let mut any_saved = false;
+        let mut binder_dirty = false;
+        for (id, editor) in dirty {
+            let text = editor.read(cx).text_str().to_owned();
+            let annotations = editor.read(cx).annotations().clone();
+            let passages = editor.read(cx).finding_passages();
+            let words_before = self.project.scene_word_count(&id);
+            let label = self.project.scene(&id).map(crate::scene_title::label);
+            self.project
+                .save_scene_prose(&id, &text)
+                .and_then(|()| self.project.set_annotations(&id, annotations.clone()))
+                .and_then(|()| self.project.save_passages(&id, passages))
+                .map_err(super::save::SaveError::from)?;
+            let words_after = self.project.scene_word_count(&id);
+            let saved = self.project.annotations(&id);
+            if saved.to_jsonl(&text) != annotations.to_jsonl(&text) {
+                editor.update(cx, |ed, cx| ed.merge_annotations(&annotations, &saved, &text, cx));
+                self.review_changed(cx);
+            }
+            self.count_session_words(id.as_str(), words_before, words_after, cx);
+            if self.project.scene(&id).map(crate::scene_title::label) != label {
+                binder_dirty = true;
+            }
+            view.update(cx, |v, _| v.mark_saved(&id, &text));
+            any_saved = true;
+        }
+        if any_saved {
+            self.inspector_dirty = true;
+            self.review_dirty = true;
+            self.update_stale(cx);
+            self.sync_findings(cx);
+            if binder_dirty {
+                self.refresh_binder(cx);
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn edit_while_reading(&mut self, scene: &Slug, at: usize, window: &mut Window, cx: &mut Context<Self>) {
         let page = self.pane.reading.clone().or_else(|| self.pane.target().cloned());
         let beside = self.is_beside(&BinderRef::Scene(scene.clone()));

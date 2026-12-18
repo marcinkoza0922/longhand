@@ -109,7 +109,7 @@ impl Structure {
         };
         let id = self.new_id(title, level);
         let section =
-            Section { template: None, custom: Default::default(), level: level.clone(), id: id.clone(), parent: None, title: title.to_owned(), scenes: Vec::new() };
+            Section { template: None, custom: Default::default(), level: level.clone(), id: id.clone(), parent: None, title: title.to_owned(), synopsis: String::new(), scenes: Vec::new() };
         self.insert(place, vec![section]);
         Ok(id)
     }
@@ -119,9 +119,76 @@ impl Structure {
     pub(crate) fn append_section(&mut self, level: &Slug, title: &str, into: Option<&Slug>) -> Slug {
         let id = self.new_id(title, level);
         let (level, parent) = (level.clone(), into.cloned());
-        self.sections.push(Section { template: None, custom: Default::default(), level, id: id.clone(), parent, title: title.to_owned(), scenes: Vec::new() });
+        self.sections.push(Section { template: None, custom: Default::default(), level, id: id.clone(), parent, title: title.to_owned(), synopsis: String::new(), scenes: Vec::new() });
         self.arrange();
         id
+    }
+
+    /// Insert a new leaf-level section holding `scene_id` inside `parent`
+    /// (`None` = top-level) at child position `at` (clamped to end).
+    pub(crate) fn insert_leaf_section(
+        &mut self,
+        level: &Slug,
+        title: &str,
+        parent: Option<&Slug>,
+        at: Option<usize>,
+        scene_id: Slug,
+    ) -> Slug {
+        let id = if self.section(&scene_id).is_none() {
+            scene_id.clone()
+        } else {
+            self.new_id(title, level)
+        };
+        let children = self.direct_children(parent);
+        let insert_at = match at {
+            Some(pos) if pos < children.len() => children.get(pos).copied().unwrap_or(self.sections.len()),
+            _ => match parent {
+                Some(pid) => self.subtree(pid).map_or(self.sections.len(), |r| r.end),
+                None => self.sections.len(),
+            },
+        };
+        let section = Section {
+            template: None,
+            custom: Default::default(),
+            level: level.clone(),
+            id: id.clone(),
+            parent: parent.cloned(),
+            title: title.to_owned(),
+            synopsis: String::new(),
+            scenes: vec![scene_id],
+        };
+        self.sections.insert(insert_at.min(self.sections.len()), section);
+        self.arrange();
+        id
+    }
+
+    /// Move a leaf section holding `scene` into `parent` at child index `at`,
+    /// updating its level if moving into a branch with a different leaf level.
+    pub(crate) fn move_leaf_section(
+        &mut self,
+        section_id: &Slug,
+        parent: Option<&Slug>,
+        at: usize,
+        new_level: Option<&Slug>,
+    ) -> Result<()> {
+        let mut rest = self.clone();
+        let (_, mut taken) = rest.take(section_id).ok_or_else(|| no_section(section_id))?;
+        if let (Some(first), Some(level)) = (taken.first_mut(), new_level) {
+            first.level = level.clone();
+        }
+        let children = rest.direct_children(parent);
+        let insert_at = if at < children.len() {
+            children.get(at).copied().unwrap_or(rest.sections.len())
+        } else {
+            match parent {
+                Some(pid) => rest.subtree(pid).map_or(rest.sections.len(), |r| r.end),
+                None => rest.sections.len(),
+            }
+        };
+        let parent_ix = parent.and_then(|pid| rest.section_index(pid));
+        rest.insert(Place { parent: parent_ix, at: insert_at }, taken);
+        *self = rest;
+        Ok(())
     }
 
     /// An unused id for a section titled `title`.
@@ -244,6 +311,10 @@ impl Structure {
                 continue;
             }
             if parent == Some(index) {
+                if levels.is_leaf(&section.level) && levels.get(&section.level).is_some_and(|l| !l.in_book) {
+                    scenes.extend(section.scenes);
+                    continue;
+                }
                 section.parent = into.clone();
             }
             if inside.contains(&ix) { held.push(section) } else { rest.push(section) }
@@ -260,19 +331,76 @@ impl Structure {
         Ok(scenes)
     }
 
-    /// Move `scene` one step earlier or later in reading order. At the edge
-    /// of its section it moves into the neighbouring one of the lowest level
-    /// (to its end going up, to its start going down). An unplaced scene goes
-    /// to the end of the last one going up. Returns whether anything moved.
+    /// Move `scene` one step earlier or later in reading order. For a leaf
+    /// text-file section (the standard case), steps that leaf section among
+    /// valid placements. For legacy multi-scene sections, swaps within or
+    /// across sections. An unplaced scene goes to the end of the last leaf
+    /// parent (or top-level leaf) going up. Returns whether anything moved.
     pub fn step_scene(&mut self, scene: &Slug, up: bool, levels: &Levels) -> bool {
-        let lowest = |s: &Section| levels.is_lowest(&s.level);
         let Some((ix, at)) = self.position(scene) else {
-            if up && let Some(last) = self.sections.iter_mut().rfind(|s| lowest(s)) {
+            if !up {
+                return false;
+            }
+            if let Some(parent_id) = self
+                .sections
+                .iter()
+                .rev()
+                .find(|s| levels.children(Some(&s.level)).into_iter().any(|c| levels.is_leaf(&c.id) && !c.in_book))
+                .map(|s| s.id.clone())
+                && let Some(parent_level) = self.section(&parent_id).map(|s| s.level.clone())
+                && let Some(leaf) =
+                    levels.children(Some(&parent_level)).into_iter().find(|c| levels.is_leaf(&c.id) && !c.in_book)
+            {
+                self.insert_leaf_section(&leaf.id, scene.as_str(), Some(&parent_id), None, scene.clone());
+                return true;
+            }
+            if let Some(last) = self.sections.iter_mut().rfind(|s| levels.is_leaf(&s.level)) {
                 last.scenes.push(scene.clone());
+                return true;
+            }
+            if let Some(leaf) = levels.leaf_child(None) {
+                self.insert_leaf_section(&leaf.id, scene.as_str(), None, None, scene.clone());
                 return true;
             }
             return false;
         };
+        if let Some(section) = self.sections.get(ix)
+            && levels.is_leaf(&section.level)
+            && section.scenes.len() == 1
+            && levels.get(&section.level).is_some_and(|l| !l.in_book)
+        {
+            let sec_id = section.id.clone();
+            let sec_level = section.level.clone();
+            let parent_id = section.parent.clone();
+            let siblings = self.direct_children(parent_id.as_ref());
+            if let Some(pos) = siblings.iter().position(|c| *c == ix) {
+                let target_pos = if up { pos.checked_sub(1) } else { Some(pos + 1) };
+                if let Some(other_ix) = target_pos.and_then(|p| siblings.get(p).copied())
+                    && let Some(other_id) = self.sections.get(other_ix).map(|s| s.id.clone())
+                {
+                    return self.move_section_beside(&sec_id, &other_id, !up, levels).is_ok();
+                }
+            }
+            // At the edge of its parent: move into the neighbouring container that holds this leaf level.
+            let container_matches = |s: &Section| {
+                levels.children(Some(&s.level)).into_iter().any(|c| c.id == sec_level)
+            };
+            let parent_ix = parent_id.as_ref().and_then(|pid| self.section_index(pid)).unwrap_or(ix);
+            let next_container = if up {
+                self.sections.iter().take(parent_ix).rposition(container_matches)
+            } else {
+                let after = parent_id
+                    .as_ref()
+                    .and_then(|pid| self.subtree(pid))
+                    .map_or(ix + 1, |r| r.end);
+                self.sections.iter().skip(after).position(container_matches).map(|n| after + n)
+            };
+            let Some(next_ix) = next_container else { return false };
+            let Some(next_id) = self.sections.get(next_ix).map(|s| s.id.clone()) else { return false };
+            let at = if up { self.direct_children(Some(&next_id)).len() } else { 0 };
+            return self.move_leaf_section(&sec_id, Some(&next_id), at, None).is_ok();
+        }
+        let lowest = |s: &Section| levels.is_lowest(&s.level);
         let other = if up { at.checked_sub(1) } else { Some(at + 1) };
         if let Some(section) = self.sections.get_mut(ix)
             && let Some(other) = other.filter(|o| *o < section.scenes.len())

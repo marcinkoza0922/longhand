@@ -83,7 +83,7 @@ impl Corkboard {
             }
         });
         self.dragging = Dragging { _escape: Some(escape), ..Default::default() };
-        self.select(Some(scene.clone()), cx);
+        self.select(Some(crate::manuscript::ItemRef::Scene(scene.clone())), cx);
         cx.notify();
     }
 

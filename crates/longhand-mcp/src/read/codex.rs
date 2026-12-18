@@ -234,8 +234,8 @@ pub fn list_mentions(server: &mut Server, args: &Args) -> ToolResult {
             for scene in reading_order(project) {
                 let Some((_, n)) = counts.iter().find(|(s, _)| s == &scene) else { continue };
                 let title = project.scene(&scene).map_or("?", |s| s.meta().title.as_str());
-                let chapter = project.structure.section_of(&scene).map_or_else(
-                    || format!("no {}", project.levels().lowest().lower()),
+                let chapter = project.chapter_place(&scene).map(|p| p.section).map_or_else(
+                    || format!("no {}", project.levels().chapter_level().lower()),
                     |section| format!("{} `{}`", project.level_name(section).to_lowercase(), section.id),
                 );
                 writeln!(out, "- `{scene}`: {title} ({chapter}), {n} time{}", plural(*n)).ok();

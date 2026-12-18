@@ -55,7 +55,7 @@ impl Structure {
             LevelChange::Add { parent, name } => result.add(parent.as_ref(), name)?,
             LevelChange::Delete(level) => result.delete(level)?,
             LevelChange::Move { level, parent, at } => result.move_level(level, parent.as_ref(), *at)?,
-            LevelChange::InBook { level, in_book } => result.edit(level, |l| l.in_book = *in_book)?,
+            LevelChange::InBook { level, in_book } => result.set_in_book(level, *in_book)?,
         }
         result.structure.arrange();
         Ok(result)
@@ -130,6 +130,22 @@ impl Reshaped {
         Ok(())
     }
 
+    fn set_in_book(&mut self, level: &Slug, in_book: bool) -> Result<()> {
+        if self.levels.get(level).is_none() {
+            return Err(no_level(level));
+        }
+        if self.levels.is_manuscript(level) {
+            return Err(Error::Invalid("a manuscript level cannot set Include in manuscript".into()));
+        }
+        if self.levels.has_manuscript_descendant(level) {
+            return Err(Error::Invalid("a level above a manuscript cannot set Include in manuscript".into()));
+        }
+        if self.levels.has_manuscripts() && !self.levels.has_manuscript_ancestor(level) {
+            return Err(Error::Invalid("only levels inside a manuscript can set Include in manuscript".into()));
+        }
+        self.edit(level, |l| l.in_book = in_book)
+    }
+
     fn set_manuscript(&mut self, level: &Slug, on: bool) -> Result<()> {
         let target = self.levels.get(level).ok_or_else(|| no_level(level))?.clone();
         if on && self.levels.has_manuscript_ancestor(level) {
@@ -138,8 +154,25 @@ impl Reshaped {
         if on && self.levels.has_manuscript_descendant(level) {
             return Err(Error::Invalid("a sublevel is already a manuscript".into()));
         }
-        self.edit(level, |l| {
-            l.role = on.then_some(Role::Manuscript);
+        let descendants: HashSet<Slug> = if on {
+            HashSet::new()
+        } else {
+            self.levels
+                .descendants(level)
+                .into_iter()
+                .filter(|l| !self.levels.is_leaf(&l.id))
+                .map(|l| l.id.clone())
+                .collect()
+        };
+        self.levels = self.levels.edit(|levels| {
+            for item in levels.iter_mut() {
+                if &item.id == level {
+                    item.role = on.then_some(Role::Manuscript);
+                    item.in_book = true;
+                } else if !on && descendants.contains(&item.id) {
+                    item.in_book = true;
+                }
+            }
         })?;
         if on {
             self.wrap(level);
@@ -212,6 +245,16 @@ impl Reshaped {
         }
         let parent_changed = current.parent.as_ref() != new_parent;
         let parent_was_leaf = new_parent.is_some_and(|p| self.levels.is_leaf(p));
+        let mut was_under_ms: HashSet<Slug> = self
+            .levels
+            .descendants(level)
+            .into_iter()
+            .filter(|d| self.levels.has_manuscript_ancestor(&d.id))
+            .map(|d| d.id.clone())
+            .collect();
+        if self.levels.has_manuscript_ancestor(level) {
+            was_under_ms.insert(level.clone());
+        }
         let sibling_count_before = self.levels.children(new_parent).into_iter().filter(|l| &l.id != level).count();
         let target_slot = at.unwrap_or(sibling_count_before).min(sibling_count_before);
 
@@ -235,6 +278,18 @@ impl Reshaped {
 
         if !parent_changed {
             return Ok(());
+        }
+
+        let left_ms: HashSet<Slug> =
+            was_under_ms.into_iter().filter(|id| !self.levels.has_manuscript_ancestor(id)).collect();
+        if !left_ms.is_empty() {
+            self.levels = self.levels.edit(|levels| {
+                for item in levels.iter_mut() {
+                    if left_ms.contains(&item.id) {
+                        item.in_book = true;
+                    }
+                }
+            })?;
         }
 
         if let Some(pid) = new_parent.filter(|_| parent_was_leaf) {
@@ -321,6 +376,7 @@ impl Reshaped {
                         id: id.clone(),
                         parent: valid_parent,
                         title,
+                        synopsis: String::new(),
                         scenes: Vec::new(),
                     };
                     ids.sections.push(new.clone());
@@ -374,6 +430,7 @@ impl Reshaped {
                     id,
                     parent,
                     title,
+                    synopsis: String::new(),
                     scenes,
                 };
                 ids.sections.push(new.clone());

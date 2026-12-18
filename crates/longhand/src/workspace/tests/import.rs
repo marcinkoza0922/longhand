@@ -129,9 +129,10 @@ fn rules_change_the_result_and_import_is_one_commit(cx: &mut TestAppContext) {
     assert_eq!(head_summary(&root), "Imported 3 scenes from Draft.md");
     assert_eq!(commit_count(&root), commits + 1, "one commit");
     let project = Project::open(&root).unwrap();
-    let titles: Vec<_> = project.structure.sections.iter().map(|c| c.title.as_str()).collect();
+    let chapters: Vec<_> = project.chapters().collect();
+    let titles: Vec<_> = chapters.iter().map(|c| c.title.as_str()).collect();
     assert_eq!(titles, ["Chapter 1", "Chapter One: Arrival", "Chapter Two"]);
-    let first = project.structure.sections[1].scenes[0].clone();
+    let first = project.structure.scenes_in(&chapters[1].id).next().unwrap().clone();
     let scene = fs::read_to_string(root.join(format!("manuscript/scenes/{first}.html"))).unwrap();
     assert!(scene.contains("The ship came in") && scene.contains("Mara walked the quay"), "{scene}");
     workspace.read_with(cx, |ws, cx| {
@@ -139,7 +140,7 @@ fn rules_change_the_result_and_import_is_one_commit(cx: &mut TestAppContext) {
         assert_eq!(ws.open_scene_id(), Some(&first), "the first new scene is open");
         let selected = ws.binder.read(cx).selected_item().map(|i| i.id.to_string());
         assert_eq!(selected, Some(format!("scene:{first}")), "and shown in the binder");
-        assert_eq!(ws.project.structure.sections.len(), 3);
+        assert_eq!(ws.project.chapters().count(), 3);
     });
     assert_eq!(info(&workspace, cx).as_deref(), Some("Imported 3 scenes from Draft.md"));
     assert_eq!(notice(&workspace, cx), None);
@@ -201,7 +202,7 @@ fn cancel_goes_back_and_writes_nothing(cx: &mut TestAppContext) {
     workspace.read_with(cx, |ws, _| {
         assert!(ws.import_view().is_none() && ws.import.is_none());
         assert_eq!(ws.open_scene_id().map(|s| s.as_str()), Some("untitled-scene"), "the scene open before");
-        assert_eq!(ws.project.structure.sections.len(), 1);
+        assert_eq!(ws.project.chapters().count(), 1);
     });
     assert_eq!(fs::read_to_string(root.join("manuscript/structure.toml")).ok(), before);
     assert_eq!(commit_count(&root), commits);
@@ -244,8 +245,8 @@ fn round_trip(
     // A manuscript of two chapters, exported as Standard Manuscript Format.
     let source = Project::create(dir.path().join("source"), "Harbour").unwrap();
     let mut source = source;
-    let chapter = source.structure.sections[0].id.clone();
-    let scene = source.structure.sections[0].scenes[0].clone();
+    let chapter = source.chapters().next().unwrap().id.clone();
+    let scene = source.structure.scenes().next().unwrap().clone();
     source.save_scene_prose(&scene, "The ship came in on the *evening* tide.").unwrap();
     source.create_scene_with(&chapter, 1, "Second", "Mara walked the quay.", |_| {}).unwrap();
     let second = source.create_chapter("The Admiralty").unwrap();

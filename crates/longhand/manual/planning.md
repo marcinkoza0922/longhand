@@ -3,9 +3,9 @@
 The binder shows your novel as a list of titles. The **Project** document shows it whole, in three ways: as cards to plan with, as a table to fill in, and as a page to read. All three are the same scenes, in the same order as the binder, so whatever you change in one is changed everywhere.
 
 ## The Project document
-<!-- keywords: manuscript, overview, views, whole novel, plan, bird's-eye view -->
+<!-- keywords: manuscript, overview, views, whole novel, plan, bird's-eye view, levels, drill down, breadcrumbs -->
 
-In a [series](structure.md#writing-a-series), open a manuscript in the binder to read it. Switch to the corkboard or outline to plan just that book. Each pane names its scope. **Project** brings back every book, including any unplaced scenes in the planning views. Find in Project searches across the series.
+Open any container section (a book, an act, a part or a chapter) in the binder to read it, then switch to **Corkboard** or **Outline** to plan at that level. Inside either planning view, click a section's arrow (**→**) or double-click it to drill down into that level, and use the parent link (**↑**) or breadcrumbs at the top to move back up. **Project** brings back the whole novel, including any unplaced scenes. Find in Project searches across the series.
 
 Choose **Corkboard**, **Outline** or **Read** above the page. In a narrow pane use **Views** or the name of the current view. Use the back arrow to return to your sentence. To keep the page in sight, choose [Split pane](getting-started.md#two-documents-side-by-side).
 
@@ -42,7 +42,7 @@ Choose an active filter to remove it, even if the field has gone away.
 ## The corkboard
 <!-- keywords: index cards, storyboard, plan, synopsis, rearrange scenes, scrivener, plotter, beat sheet -->
 
-A card for each scene, under its chapter's title. A card has the scene's title, its synopsis, its status and point of view, a dot for each of its [threads](story.md#events-facts-and-threads), and its words, against the [goal](goals.md#scene-goals) if it has one. Point at the dots for the threads' names. Scenes in no chapter are at the end, under **Unplaced**.
+A multi-level card board. Expanded sections (acts, parts, chapters) appear as headings over their children with their synopsis, counts, collapse chevron, drill-down arrow, Read button, **+** add button and delete button. Click a section's chevron (**▾**) or choose **Collapse** at the top to roll lower levels up into section cards; click **▸** or **Expand all** to show lower levels again. Each scene card shows its title, synopsis, status and point of view, a dot for each of its [threads](story.md#events-facts-and-threads), and its words against its [goal](goals.md#scene-goals). Scenes in no chapter sit at the end, under **Unplaced**.
 
 Choose **Compact** ({manuscript_view::ToggleCompactCards}) to fit more cards on screen. The synopsis takes one line and expands while you edit it. Longhand remembers this choice for the project. When you move a filtered card, it lands directly before or after the card you drop it beside. Keyboard moves still step through the full manuscript.
 
@@ -54,14 +54,14 @@ Click the line to edit it. Compact and regular cards each remember their
 own choices on this device. Section fields appear below their headings on
 the corkboard and in the outline. Click one to edit it.
 
-- **Select** a card with a click or the arrow keys. The [inspector](structure.md#the-inspector) shows its details, and the binder selects it too.
-- **Write its synopsis** on the card: click the synopsis of the selected card, or press {manuscript_view::EditSelected}. `Escape` goes back to the cards.
-- **Open the scene** with a double-click or `Enter`, or beside the corkboard with {workspace::OpenToSide}.
-- **Move it** by dragging it: a line shows where it will go, and a chapter's title lights up when it would go to that chapter's end. Or use {workspace::MoveItemUp} and {workspace::MoveItemDown}, which move it earlier and later, as in [the binder](structure.md#chapters-and-scenes).
-- **Add one** with **New scene** at the top: it goes after the selected card, and you stay on the board, ready to type its synopsis.
-- **Click a chapter's title** to [read the chapter](#reading-a-chapter-or-the-whole-novel).
+- **Select** a scene or section card with a click or the arrow keys. The [inspector](structure.md#the-inspector) shows its details and synopsis, and the binder selects it too.
+- **Write its synopsis** on the card (for both scenes and sections): click the synopsis of the selected card, or press {manuscript_view::EditSelected}. `Escape` goes back to the cards.
+- **Open or drill down** with a double-click or `Enter` (opens a scene, or zooms into a section), or open beside the corkboard with {workspace::OpenToSide}.
+- **Move it** by dragging it: a line shows where it will go, and a chapter's heading or collapsed card lights up when it would go to that chapter's end. Or use {workspace::MoveItemUp} and {workspace::MoveItemDown}, which move it earlier and later, as in [the binder](structure.md#chapters-and-scenes).
+- **Add items** with the **+** button at the top (matching the current level) or on any section heading or card. Longhand prompts for a title and suggests the next name when existing titles follow a pattern (such as *Act 1*, *Act 2* → *Act 3* or *Act I*, *Act II* → *Act III*).
+- **Delete items** with the trash button on a card or heading, or with {workspace::DeleteItem}. Completely blank entries delete straight away (with **Undo** in the status bar); anything with content or children asks first.
 
-Everything else you can do to a scene works on the selected card: rename it, delete it, [merge it with the next](#splitting-and-merging-scenes).
+Everything else you can do to a scene or section works on the selected item: rename it, delete it, or [merge a scene with the next](#splitting-and-merging-scenes).
 
 ## Checking a move
 <!-- keywords: continuity, preview move, spoilers, reveal, reorder, move anyway -->
@@ -80,9 +80,13 @@ Press `Escape` to keep the old order or choose **Move anyway** to go
 ahead. You can undo the move in one step. The prose and facts stay intact.
 
 ## The outline
-<!-- keywords: table, outliner, spreadsheet, columns, sort scenes, scene list, metadata -->
+<!-- keywords: table, outliner, spreadsheet, columns, sort scenes, scene list, metadata, tree -->
 
-A table with a row for each scene: its title, status, point of view, synopsis, goal, words, time and threads.
+A multi-level tree table with selectable rows for both sections (acts, parts, chapters) and indented scenes underneath, showing Title, Status, POV, Synopsis, Goal, Words, Time and Threads.
+
+- **Expand and collapse** individual sections with their chevron (**▸** / **▾**), or use **Expand all** and **Collapse** in the header to reveal all scenes across an act or roll back up to higher levels.
+- **Drill down and step up** with a section's **→** button (or double-click / `Enter`) to make that section the highest level shown, and click the parent link (**↑**) or any breadcrumb above the table to return upward.
+- **Add and delete** directly on the board: use the **+** button in the header or on any section row to add a child item, and the trash icon on any row (or {workspace::DeleteItem}) to delete it. Blank entries remove immediately with **Undo** available in the status bar; non-blank entries ask first.
 
 Open **Columns** ({manuscript_view::ChooseColumns}) and check the columns to show, including any scene fields. Each change updates the outline immediately. Use the arrows and `Space` or type a name and press `Enter`. Press `Escape` or click outside when you’re done. **Scene** stays in view as you scroll across. Longhand remembers the order, width and wrapping of hidden columns for this project.
 
@@ -97,28 +101,28 @@ When sorted, click the chapter name below a scene to open its chapter.
 Choose **Restore manuscript order** above the table to stop sorting.
 
 - **Move** from cell to cell with the arrow keys, or click one.
-- **Change a cell** with {manuscript_view::EditSelected}. Type a title, synopsis, goal or [time](story.md#times). `Enter` or **Save** accepts it, `Tab` accepts and moves one column, and `Escape` cancels. Leaving a cell applies a valid value. If there’s an error, `Enter` keeps the cell open to fix it and clicking away keeps the old value. Pick a status, point of view or thread from a list. The status list starts on the current status. The word count updates from the prose.
-- **Open the scene** with `Enter`, or a double-click on its title.
-- **Add a scene** with **New scene** at the top: it goes after the selected one, ready for its title.
+- **Change a cell** with {manuscript_view::EditSelected}. On scenes you can edit title, synopsis, goal, [time](story.md#times), status, POV and threads; on sections you can edit title and synopsis inline. `Enter` or **Save** accepts it, `Tab` accepts and moves one column, and `Escape` cancels. Leaving a cell applies a valid value. If there’s an error, `Enter` keeps the cell open to fix it and clicking away keeps the old value. The word count updates from the prose.
+- **Open or drill down** with `Enter`, or a double-click on a title (opens a scene, or zooms into a section).
+- **Add an item** with the **+** button at the top or on any section row: Longhand prompts for its title with a pattern-detected suggestion when siblings follow a numbering scheme.
 - **Sort** by clicking a column heading or pressing {manuscript_view::SortByColumn} in that column. Click once for ascending, again for descending, and a third time for the order of the novel. Sorting leaves the order in your manuscript intact.
 
 Sort by **Status** to see what is still an idea, by **Words** for the longest scenes, or by **Time** for the order things happen in.
 
 ## Reading a chapter or the whole novel
-<!-- keywords: read through, proofread, continuous, scrivenings, reading mode, preview, full manuscript -->
+<!-- keywords: read through, proofread, continuous, reading mode, preview, full manuscript, combined view -->
 
-Click the name of a chapter or a part in the binder to read it as one page: its scenes one after another, without any marks, each under its title in small letters. **Read the manuscript** ({workspace::OpenReading}) does the same for the whole novel. To only show or hide a chapter's scenes in the binder, click the arrow beside its name.
+Click the name of a chapter, a part or any parent folder in the binder to view and edit all of its child text files together on one continuous page. **Read the manuscript** ({workspace::OpenReading}) does the same for the whole novel. To only show or hide a folder's children in the binder, click the arrow beside its name.
+
+Click into any child's text to write and edit it directly in place—each child keeps its own undo history, comments and file on disk, and saves automatically. Moving the cursor up from the first line or down from the last line steps into the neighbouring child. Double-click a child's title to open that file on its own. For very long views, click any paragraph to edit it in place without leaving the page. Use **New scene** in the chapter page header (or {workspace::NewScene}) to add a scene that inherits the chapter's title right away.
 
 | To | Press |
 |---|---|
 | Scroll | `Up` and `Down` (`j` and `k` in Helix and Vim) |
 | Go on by a page, or back | `Page Down` and `Page Up`, or `Space` and `Shift+Space` in the Standard keymap |
 | Go to the next or the previous scene | {manuscript_view::NextScene} and {manuscript_view::PreviousScene} |
-| Change something | `Enter`, which opens the scene at the top of the page |
+| Open the top scene on its own | `Enter` |
 
-Double-click a word to edit its scene in Read. You can also click a scene title. The end of the previous scene and the start of the next stay visible where available. Click either excerpt to edit that scene, or use **Edit previous scene in Read** ({workspace::EditPreviousScene}) and **Edit next scene in Read** ({workspace::EditNextScene}). Reading a chapter keeps you inside that chapter.
-
-Each scene keeps its own undo history and comments. Choose **Continue reading** ({workspace::ContinueReading}) to return to the page at the paragraph you edited. If the scene is already open in another pane, Longhand takes you there and leaves Read open alongside it.
+When you open a single scene from Read, the end of the previous scene and the start of the next stay visible where available. Click either excerpt to edit that scene, or use **Edit previous scene in Read** ({workspace::EditPreviousScene}) and **Edit next scene in Read** ({workspace::EditNextScene}). Choose **Continue reading** ({workspace::ContinueReading}) to return to the combined page at the paragraph you edited. If the scene is already open in another pane, Longhand takes you there and leaves Read open alongside it.
 
 ## Reader mode
 <!-- keywords: compiled book, read through, ebook, epub, bookmark, highlight, footnote -->

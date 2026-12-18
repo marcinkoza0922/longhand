@@ -140,7 +140,16 @@ fn section_items(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool)
             *shown = above || hit(&section.title);
         }
     }
+    let levels = project.levels();
     for (ix, (section, (parent, all))) in sections.iter().zip(parents.into_iter().zip(shown)).enumerate().rev() {
+        if levels.is_leaf(&section.level)
+            && let [scene_id] = section.scenes.as_slice()
+        {
+            if all || hit(&scene_title(project, scene_id)) {
+                made.entry(parent).or_default().push(scene_item(project, scene_id));
+            }
+            continue;
+        }
         let scenes = section.scenes.iter().filter(|id| all || hit(&scene_title(project, id)));
         let mut children: Vec<TreeItem> = scenes.map(|id| scene_item(project, id)).collect();
         children.extend(made.remove(&Some(ix)).unwrap_or_default().into_iter().rev());

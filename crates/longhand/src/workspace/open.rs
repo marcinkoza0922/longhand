@@ -128,7 +128,7 @@ impl Workspace {
         let finding_cards = Rc::new(self.finding_cards(&passages));
         let meta = self.pending_meta.get(&id).unwrap_or(scene.meta());
         let title = meta.title.clone();
-        let chapter = self.project.structure.section_of(&id).map(|s| s.title.clone());
+        let chapter = self.project.scene_parent(&id).map(|s| s.title.clone());
         let editor = cx.new(|cx| {
             SceneEditor::new_with(scene.prose(), crate::editor::ProseKind::Formatted, window, cx, |editor, window, cx| {
                 editor.set_styles(&self.project.manifest.styles, cx);
@@ -174,6 +174,10 @@ impl Workspace {
                 SceneEditorEvent::Create(create) => this.create_for(create, window, cx),
                 SceneEditorEvent::AddAlias(id, name) => this.add_alias(id, name, window, cx),
                 SceneEditorEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
+                SceneEditorEvent::Focused
+                | SceneEditorEvent::HeightChanged
+                | SceneEditorEvent::BoundaryUp
+                | SceneEditorEvent::BoundaryDown => {}
             }
         });
         cx.subscribe_in(&editor, window, |this, _, event: &crate::editor::draft::StyleEdit, window, cx| {

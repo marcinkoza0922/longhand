@@ -19,6 +19,7 @@ use crate::levels::Levels;
 use crate::{Error, Result, Slug};
 
 pub mod moves;
+pub mod naming;
 pub mod schema;
 
 #[cfg(test)]
@@ -61,6 +62,8 @@ pub struct Section {
     #[serde(default, rename = "in", skip_serializing_if = "Option::is_none")]
     pub parent: Option<Slug>,
     pub title: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub synopsis: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub template: Option<Slug>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -109,11 +112,68 @@ impl Structure {
             .find_map(|(ix, section)| section.scenes.iter().position(|s| s == scene).map(|s| (ix, s)))
     }
 
-    /// The sections that hold scenes, in reading order: the lowest level's,
-    /// whatever it is called, and any other that has scenes by mistake.
-    /// These are what is numbered and listed as the novel's chapters.
+    /// The sections that act as chapters, in reading order: sections of any
+    /// chapter level (a leaf with `in_book`, or a container holding an
+    /// `in_book = false` leaf like `Scene`), plus any misplaced non-leaf
+    /// section holding scenes directly.
     pub fn chapters<'a>(&'a self, levels: &'a Levels) -> impl Iterator<Item = &'a Section> {
-        self.sections.iter().filter(|s| levels.is_lowest(&s.level) || !s.scenes.is_empty())
+        self.sections.iter().filter(|s| levels.is_chapter_level(&s.level) || (!levels.is_leaf(&s.level) && !s.scenes.is_empty()))
+    }
+
+    /// Upgrade a legacy `structure.toml` where a container section (e.g.
+    /// `Chapter` under `Part › Chapter › Scene`) holds `scenes` directly into
+    /// child leaf sections of its `in_book = false` leaf level.
+    pub fn normalize_legacy(&mut self, levels: &Levels) -> bool {
+        let mut changed = false;
+        let mut ids = self.clone();
+        let mut out = Vec::with_capacity(self.sections.len());
+        for mut section in std::mem::take(&mut self.sections) {
+            let direct_leaf = (!levels.is_leaf(&section.level) && !section.scenes.is_empty())
+                .then(|| levels.children(Some(&section.level)).into_iter().find(|c| levels.is_leaf(&c.id) && !c.in_book))
+                .flatten();
+            if let Some(leaf) = direct_leaf {
+                changed = true;
+                let moved = std::mem::take(&mut section.scenes);
+                let parent_id = section.id.clone();
+                out.push(section);
+                for scene_id in moved {
+                    let id = if ids.section(&scene_id).is_none() {
+                        scene_id.clone()
+                    } else {
+                        ids.new_id(scene_id.as_str(), &leaf.id)
+                    };
+                    let leaf_sec = Section {
+                        level: leaf.id.clone(),
+                        id,
+                        parent: Some(parent_id.clone()),
+                        title: scene_id.to_string(),
+                        synopsis: String::new(),
+                        template: None,
+                        scenes: vec![scene_id],
+                        custom: Default::default(),
+                    };
+                    ids.sections.push(leaf_sec.clone());
+                    out.push(leaf_sec);
+                }
+            } else {
+                out.push(section);
+            }
+        }
+        self.sections = out;
+        if changed {
+            self.arrange();
+        }
+        changed
+    }
+
+    /// Indices of sections whose direct parent is `parent` (`None` = top-level).
+    pub fn direct_children(&self, parent: Option<&Slug>) -> Vec<usize> {
+        let parents = self.parents();
+        let target = parent.and_then(|id| self.section_index(id));
+        if parent.is_some() && target.is_none() {
+            return Vec::new();
+        }
+        parents.into_iter().enumerate().filter_map(|(ix, p)| (p == target).then_some(ix)).collect()
     }
 
     /// For each section, the index of the one it is in. A section in one
@@ -178,6 +238,22 @@ impl Structure {
             }
             None => false,
         }
+    }
+
+    /// Take `scene` out of its section, also removing that section if it is a
+    /// leaf-level text-file section left with no scenes.
+    pub fn unplace_with_levels(&mut self, scene: &Slug, levels: &Levels) -> bool {
+        let Some((ix, s)) = self.position(scene) else { return false };
+        let drop_section = if let Some(section) = self.sections.get_mut(ix) {
+            section.scenes.remove(s);
+            section.scenes.is_empty() && levels.is_leaf(&section.level)
+        } else {
+            false
+        };
+        if drop_section {
+            self.sections.remove(ix);
+        }
+        true
     }
 
     /// Check that section ids are unique and that no scene is placed twice.

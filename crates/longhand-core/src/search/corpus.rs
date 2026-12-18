@@ -284,28 +284,47 @@ fn manuscript(project: &Project, docs: &mut Vec<Doc>, planning: bool) {
             (Field::Value(f.key.clone()), text)
         }).collect()
     };
+    let leaf_fields = |leaf: Option<&Slug>, values: &crate::fields::Values| {
+        project
+            .manifest
+            .manuscript
+            .fields
+            .iter()
+            .filter(|f| f.matches_leaf(leaf))
+            .map(|f| {
+                let text = values.get(&f.key).map_or_else(|| f.name.clone(), |v| {
+                    format!("{} — {}", f.name, f.display(project, v))
+                });
+                (Field::Value(f.key.clone()), text)
+            })
+            .collect()
+    };
     let scene_doc = |id: &Slug, group: &str| {
         let scene = project.scene(id)?;
         let title = scene.meta().title.clone();
+        let leaf = project.scene_level(id).map(|l| &l.id);
         Some(if planning {
             Doc {
                 target: DocRef::Scene(id.clone()), title, group: group.to_owned(),
-                fields: fields("scene", &scene.meta().custom),
+                fields: leaf_fields(leaf, &scene.meta().custom),
             }
         } else {
             Doc::scene(id.clone(), title, group, scene.prose())
         })
     };
-    for chapter in &project.structure.sections {
-        if planning {
+    for section in &project.structure.sections {
+        if planning && !project.levels().is_leaf(&section.level) {
             docs.push(Doc {
-                target: DocRef::Section(chapter.id.clone()),
-                title: chapter.title.clone(),
+                target: DocRef::Section(section.id.clone()),
+                title: section.title.clone(),
                 group: "Sections".into(),
-                fields: fields(&format!("level:{}", chapter.level), &chapter.custom),
+                fields: fields(&format!("level:{}", section.level), &section.custom),
             });
         }
-        docs.extend(chapter.scenes.iter().filter_map(|id| scene_doc(id, &chapter.title)));
+        docs.extend(section.scenes.iter().filter_map(|id| {
+            let group = project.chapter_place(id).map_or(section.title.as_str(), |c| c.section.title.as_str());
+            scene_doc(id, group)
+        }));
     }
     let mut unplaced: Vec<&Slug> = project.unplaced_scenes();
     unplaced.sort();

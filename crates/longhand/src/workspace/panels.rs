@@ -10,6 +10,7 @@ use gpui_kit::*;
 
 use super::status_bar::WordCounts;
 use super::{Doc, FocusEditor, ToggleBinder, ToggleInspector, Workspace};
+use crate::binder::BinderRef;
 use crate::ui_state::{LayoutState, UiState};
 
 /// The width of the strip left where a panel is hidden.
@@ -162,7 +163,9 @@ impl Workspace {
     /// document. The story views' selection comes and goes, so theirs stays.
     fn has_details(&self) -> bool {
         match self.pane.open.as_ref().map(|open| &open.doc) {
-            Some(Doc::Manuscript(doc)) => doc.has_scenes() || self.has_section_fields(),
+            Some(Doc::Manuscript(doc)) => {
+                doc.has_scenes() || matches!(self.pane.target(), Some(BinderRef::Section(_))) || self.has_section_fields()
+            }
             Some(
                 Doc::Scene(_)
                 | Doc::Entity(_)

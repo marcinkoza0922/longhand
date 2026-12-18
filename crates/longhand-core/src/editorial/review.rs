@@ -119,7 +119,11 @@ impl Project {
                 let (kind, name) = part.split_once(':').unwrap_or(("", part));
                 let id = Slug::new(name)?;
                 let scene = matches!(kind, "" | "scene") && self.scene(&id).is_some();
-                let section = matches!(kind, "" | "section") && self.structure.section(&id).is_some();
+                let own_leaf = self
+                    .structure
+                    .section(&id)
+                    .is_some_and(|s| self.levels().is_leaf(&s.level) && s.scenes.as_slice() == [id.clone()]);
+                let section = matches!(kind, "" | "section") && self.structure.section(&id).is_some() && !(scene && own_leaf);
                 match (scene, section) {
                     (true, true) => return Err(Error::Invalid(format!("Ambiguous scope {id}. Use scene:{id} or section:{id}."))),
                     (false, false) => return Err(Error::Invalid(format!("Unknown scope {part}. See list_structure."))),

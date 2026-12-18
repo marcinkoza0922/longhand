@@ -1,21 +1,28 @@
-//! Drawing the corkboard: the header, the chapters' headings and the cards.
+//! Drawing the corkboard: the header, section headings/cards and scene cards.
 
+use gpui_kit::component::button::Button;
 use gpui_kit::component::input::Textarea;
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::{ActiveTheme as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::num::LossyFrom;
 
 use super::dragging::{DraggedCard, Mark};
-use super::{CONTEXT, Corkboard, GAP, PADDING, Row};
+use super::section_card::render_unplaced;
+use super::{CONTEXT, CardItem, Corkboard, GAP, PADDING, PAGE, Row};
 use crate::binder::BinderRef;
 use crate::manuscript::FIELD_CONTEXT;
 use crate::manuscript::cards::{thousands_of, thread_dots, words};
 use crate::manuscript::controls;
-use crate::manuscript::dropdown::Kind;
-use crate::manuscript::model::{Heading, SceneRow};
+use crate::manuscript::dropdown::{Host, Kind};
+use crate::manuscript::model::{Filters, SceneRow};
+use crate::manuscript::{
+    ChooseCardDetails, ClearFilters, CollapseAll, EditSelected, ExpandAll, FilterScenes, GoToParent, ItemRef,
+    MoveDown, MoveFirst, MoveLast, MoveLeft, MovePageDown, MovePageUp, MoveRight, MoveUp, OpenSelected, StopEditing,
+    ToggleCompactCards, ToggleThreadLegend,
+};
 use crate::story::StoryEvent;
 
 const CARD_H: f32 = 164.;
@@ -24,11 +31,11 @@ const COMPACT_H: f32 = 118.;
 impl Corkboard {
     fn render_row(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         match self.rows.get(ix).cloned() {
-            Some(Row::Heading(heading)) => v_flex()
-                .w_full()
-                .child(self.render_heading(ix, &heading, cx))
-                .children(controls::details(&heading, cx))
-                .into_any_element(),
+            Some(Row::SectionHeading(sec_ix)) => match self.manuscript.sections.get(sec_ix).cloned() {
+                Some(section) => self.render_section_heading(ix, &section, cx),
+                None => div().into_any_element(),
+            },
+            Some(Row::Unplaced(heading)) => render_unplaced(&heading, cx),
             // A gap may span chapters. Never land on the last card crossed
             // when the pointer is over the gap itself.
             Some(Row::Gap(gap)) => controls::gap(gap, cx)
@@ -42,9 +49,15 @@ impl Corkboard {
                 let focused = self.focus.is_focused(window);
                 let row = h_flex().w_full().px(px(PADDING)).pb(px(GAP)).gap(px(GAP)).items_start();
                 let blank = self.columns.saturating_sub(cards.len());
-                row.children(cards.into_iter().filter_map(|card| {
-                    let scene = self.manuscript.scenes.get(card)?.clone();
-                    Some(self.render_card(&scene, focused, cx))
+                row.children(cards.into_iter().filter_map(|card| match card {
+                    CardItem::Scene(ix) => {
+                        let scene = self.manuscript.scenes.get(ix)?.clone();
+                        Some(self.render_card(&scene, focused, cx))
+                    }
+                    CardItem::Section(ix) => {
+                        let section = self.manuscript.sections.get(ix)?.clone();
+                        Some(self.render_section_card(&section, focused, cx))
+                    }
                 }))
                 // So that the cards of a short row are as wide as the others.
                 .children((0..blank).map(|_| div().flex_1()))
@@ -55,75 +68,47 @@ impl Corkboard {
         }
     }
 
-    /// A part's or a chapter's title, which opens it to read.
-    fn render_heading(&self, ix: usize, heading: &Heading, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme();
-        let (muted, lit) = (theme.muted_foreground, theme.drop_target);
-        let into = heading.section.clone().filter(|_| heading.holds_scenes);
-        let marked =
-            into.is_some() && self.dragging.drop.as_ref().map(|d| &d.mark) == into.clone().map(Mark::Into).as_ref();
-        let top = heading.depth == 0 && !heading.holds_scenes;
-        h_flex()
-            .w_full()
-            .px(px(PADDING))
-            .pt_3()
-            .pb_2()
-            .gap_3()
-            .items_baseline()
-            .when(marked && heading.scenes > 0, |this| this.bg(lit))
-            .child(
-                div()
-                    .id(("board-heading", ix))
-                    .debug_selector(|| format!("board-heading-{}", heading.title))
-                    .min_w_0()
-                    .truncate()
-                    .font_semibold()
-                    .map(|this| if top { this.text_lg() } else { this.text_base() })
-                    .child(heading.title.clone())
-                    .when_some(heading.section.clone(), |this, section| {
-                        this.cursor_pointer()
-                            .hover(|s| s.underline())
-                            .tooltip(crate::keys::tip("Read it as one page"))
-                            .on_click(cx.listener(move |_, _, _, cx| {
-                                cx.emit(StoryEvent::Open(BinderRef::Section(section.clone())));
-                            }))
-                    }),
-            )
-            .child(div().flex_none().text_xs().text_color(muted).child(words(heading.words)))
-            .when_some(into, |this, section| {
-                this.on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedCard>, _, cx| {
-                    if event.bounds.contains(&event.event.position) {
-                        let moving = event.drag(cx).scene.clone();
-                        this.drag_over_chapter(&moving, &section, cx);
-                    }
-                }))
-            })
-            .into_any_element()
-    }
-
-    /// Where the scenes of a chapter without any would be.
+    /// Where the scenes of an expanded chapter without any would be.
     fn render_empty(&self, section: &Slug, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let marked = self.dragging.drop.as_ref().is_some_and(|d| d.mark == Mark::Into(section.clone()));
         let into = section.clone();
+        let leaf = self
+            .manuscript
+            .section(section)
+            .and_then(|s| s.child_levels.iter().find(|c| c.is_leaf).cloned());
         div()
             .w_full()
             .px(px(PADDING))
             .pb(px(GAP))
             .child(
-                div()
+                h_flex()
                     .debug_selector(|| format!("board-empty-{section}"))
                     .w_full()
                     .py_3()
+                    .gap_2()
+                    .justify_center()
+                    .items_center()
                     .rounded(theme.radius)
                     .border_1()
                     .border_dashed()
                     .border_color(theme.border)
                     .text_sm()
-                    .text_center()
                     .text_color(theme.muted_foreground)
                     .when(marked, |this| this.bg(theme.drop_target))
                     .child("No scenes yet")
+                    .children(leaf.map(|child| {
+                        let parent = Some(section.clone());
+                        let level = child.id.clone();
+                        Button::new(SharedString::from(format!("empty-add-{section}")))
+                            .xsmall()
+                            .outline()
+                            .icon(IconName::Plus)
+                            .label(format!("New {}", child.name.to_lowercase()))
+                            .on_click(cx.listener(move |_, _, _, cx| {
+                                cx.emit(StoryEvent::AddItem { parent: parent.clone(), level: level.clone() });
+                            }))
+                    }))
                     .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedCard>, _, cx| {
                         if event.bounds.contains(&event.event.position) {
                             let moving = event.drag(cx).scene.clone();
@@ -140,8 +125,9 @@ impl Corkboard {
         let theme = cx.theme();
         let (muted, radius) = (theme.muted_foreground, theme.radius);
         let id = scene.id().clone();
-        let selected = self.selected.as_ref() == Some(&id);
-        let editing = self.editing.as_ref().filter(|editing| editing.scene == id);
+        let target = ItemRef::Scene(id.clone());
+        let selected = self.selected.as_ref() == Some(&target);
+        let editing = self.editing.as_ref().filter(|editing| editing.target == target);
         let mark = self.dragging.drop.as_ref().map(|drop| &drop.mark);
         let line = || {
             div()
@@ -159,7 +145,8 @@ impl Corkboard {
         };
         let dragged = DraggedCard { scene: id.clone(), title: scene.label.clone().into() };
         let this = cx.entity().downgrade();
-        let (clicked, over) = (id.clone(), id.clone());
+        let (clicked, over) = (target.clone(), id.clone());
+        let group_name = SharedString::from(format!("scene-card-grp-{id}"));
         div()
             .relative()
             .flex_1()
@@ -170,6 +157,7 @@ impl Corkboard {
                 v_flex()
                     .id(SharedString::from(format!("card-{id}")))
                     .debug_selector(|| format!("card-{id}"))
+                    .group(group_name.clone())
                     .map(|card| {
                         if self.compact && editing.is_none() {
                             card.h(px(COMPACT_H + extra)).p_2().gap_1()
@@ -187,7 +175,25 @@ impl Corkboard {
                     })
                     .shadow_sm()
                     .cursor_pointer()
-                    .child(div().flex_none().w_full().truncate().text_sm().font_semibold().child(scene.label.clone()))
+                    .child(
+                        h_flex()
+                            .flex_none()
+                            .w_full()
+                            .items_center()
+                            .gap_1()
+                            .child(div().flex_1().min_w_0().truncate().text_sm().font_semibold().child(scene.label.clone()))
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .when(!selected, |d| d.invisible().group_hover(group_name, |s| s.visible()))
+                                    .child(controls::delete_button(
+                                        &format!("scene-{id}"),
+                                        format!("Delete {}", scene.label),
+                                        BinderRef::Scene(id.clone()),
+                                        cx,
+                                    )),
+                            ),
+                    )
                     .child(match editing {
                         Some(editing) => div()
                             .flex_1()
@@ -227,6 +233,7 @@ impl Corkboard {
     /// a double-click opens the scene, as anywhere on the card.
     fn render_synopsis(&self, scene: &SceneRow, muted: Hsla, cx: &mut Context<Self>) -> AnyElement {
         let id = scene.id().clone();
+        let target = ItemRef::Scene(id.clone());
         let empty = scene.meta.synopsis.is_empty();
         let text = if empty { "Add a synopsis…".to_owned() } else { scene.meta.synopsis.clone() };
         div()
@@ -246,14 +253,50 @@ impl Corkboard {
                 div().line_clamp(if scene.pov.is_some() { 3 } else { 4 }).text_ellipsis().child(text)
             })
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-                let selected = this.selected.as_ref() == Some(&id);
+                let selected = this.selected.as_ref() == Some(&target);
                 if event.click_count() == 1 && (selected || empty) {
                     cx.stop_propagation();
-                    this.select(Some(id.clone()), cx);
+                    this.select(Some(target.clone()), cx);
                     this.edit_synopsis(window, cx);
                 }
             }))
             .into_any_element()
+    }
+
+    fn actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        root.on_action(cx.listener(|this, _: &MoveLeft, _, cx| this.step(-1, cx)))
+            .on_action(cx.listener(|this, _: &MoveRight, _, cx| this.step(1, cx)))
+            .on_action(cx.listener(|this, _: &MoveUp, _, cx| this.step_row(-1, cx)))
+            .on_action(cx.listener(|this, _: &MoveDown, _, cx| this.step_row(1, cx)))
+            .on_action(cx.listener(|this, _: &MovePageUp, _, cx| this.step_row(-PAGE, cx)))
+            .on_action(cx.listener(|this, _: &MovePageDown, _, cx| this.step_row(PAGE, cx)))
+            .on_action(cx.listener(|this, _: &MoveFirst, _, cx| this.step(isize::MIN, cx)))
+            .on_action(cx.listener(|this, _: &MoveLast, _, cx| this.step(isize::MAX, cx)))
+            .on_action(cx.listener(|this, _: &OpenSelected, _, cx| this.open(cx)))
+            .on_action(cx.listener(|this, _: &EditSelected, window, cx| this.edit_synopsis(window, cx)))
+            .on_action(cx.listener(|this, _: &StopEditing, window, cx| {
+                this.finish(cx);
+                this.focus.focus(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &GoToParent, _, cx| this.go_to_parent(cx)))
+            .on_action(cx.listener(|this, _: &ExpandAll, _, cx| this.expand_all(cx)))
+            .on_action(cx.listener(|this, _: &CollapseAll, _, cx| this.collapse_all(cx)))
+            .on_action(cx.listener(|this, _: &FilterScenes, window, cx| this.show(Kind::Filters, window, cx)))
+            .on_action(cx.listener(|this, _: &ChooseCardDetails, window, cx| this.show(Kind::Details, window, cx)))
+            .on_action(cx.listener(|_, _: &ClearFilters, _, cx| cx.emit(StoryEvent::FilterScenes(Filters::default()))))
+            .on_action(cx.listener(|this, _: &ToggleThreadLegend, _, cx| {
+                this.legend = !this.legend;
+                cx.emit(StoryEvent::StateChanged);
+                cx.notify();
+            }))
+            .on_action(cx.listener(|this, _: &ToggleCompactCards, _, cx| {
+                this.compact = !this.compact;
+                this.set_width(this.width.get(), cx);
+                this.list.remeasure();
+                this.scroll_to_selection();
+                cx.emit(StoryEvent::StateChanged);
+                cx.notify();
+            }))
     }
 }
 
@@ -336,8 +379,18 @@ impl Render for Corkboard {
             Kind::Details => Some((menu.kind, self.details_menu(menu, cx))),
             Kind::Heading(_) | Kind::Columns => None,
         });
-        let header =
-            controls::Header { width: self.width.get(), compact: Some(self.compact), legend: self.legend, popup };
+        let has_sections = !self.manuscript.sections.is_empty();
+        let any_collapsed = has_sections && self.manuscript.sections.iter().any(|s| self.collapsed.contains(&s.id));
+        let any_expanded = has_sections && self.manuscript.sections.iter().any(|s| !self.collapsed.contains(&s.id));
+        let header = controls::Header {
+            width: self.width.get(),
+            compact: Some(self.compact),
+            legend: self.legend,
+            has_sections,
+            any_collapsed,
+            any_expanded,
+            popup,
+        };
         let theme = cx.theme();
         v_flex()
             .size_full()

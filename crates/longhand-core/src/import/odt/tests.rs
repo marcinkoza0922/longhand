@@ -55,7 +55,7 @@ fn html_to_office_and_back_to_html() {
     let dir = tempfile::tempdir().unwrap();
     let mut project = Project::create(dir.path().join("book"), "Book").unwrap();
     let chapter = project.structure.sections[0].id.clone();
-    let scene = project.structure.sections[0].scenes[0].clone();
+    let scene = project.structure.scenes().next().unwrap().clone();
     project
         .save_scene_prose(&scene, "An *evening* & a **day**.[^a]\n\n[^a]: A note.")
         .unwrap();
@@ -74,11 +74,13 @@ fn html_to_office_and_back_to_html() {
         let (imported, _) = import::new_project(&dir.path().join(name), "Copy", &plan, name).unwrap();
         let reopened = Project::open(imported.root()).unwrap();
         assert!(reopened.problems.is_empty(), "{:?}", reopened.problems);
-        assert_eq!(reopened.structure.sections.len(), 1, "{name} {plan:?}");
-        let last = reopened.structure.sections.last().unwrap();
+        let chapters: Vec<_> = reopened.chapters().collect();
+        assert_eq!(chapters.len(), 1, "{name} {plan:?}");
+        let last = chapters.last().unwrap();
         assert_eq!(last.title, "Chapter 1", "{name} {plan:?}");
-        assert_eq!(last.scenes.len(), 2, "{name} {plan:?}");
-        let first = &last.scenes[0];
+        let scenes: Vec<_> = reopened.structure.scenes_in(&last.id).cloned().collect();
+        assert_eq!(scenes.len(), 2, "{name} {plan:?}");
+        let first = &scenes[0];
         let html = std::fs::read_to_string(reopened.scene_path(first)).unwrap();
         assert!(
             html.contains("<em>evening</em> &amp; a <strong>day</strong>"),
@@ -86,7 +88,7 @@ fn html_to_office_and_back_to_html() {
         );
         assert!(html.contains("<aside data-note=\"1\">A note."), "{name} {html}");
         assert_eq!(
-            reopened.scene(&last.scenes[1]).unwrap().prose().trim(),
+            reopened.scene(&scenes[1]).unwrap().prose().trim(),
             "The next scene.\n\nEND",
             "{name}"
         );

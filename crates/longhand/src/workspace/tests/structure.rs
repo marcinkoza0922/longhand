@@ -11,13 +11,15 @@ use super::{SCENE, editor_text, setup, setup_with_root};
 
 #[gpui::test]
 fn new_scene_shortcut_creates_and_opens_a_scene(cx: &mut TestAppContext) {
-    let (_dir, root, workspace, cx) = setup(cx);
+    let (_dir, root, workspace, cx) = setup_with_root(cx);
     cx.simulate_keystrokes("ctrl-n");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert!(root.join("manuscript/scenes/untitled-scene-2.html").is_file());
     workspace.read_with(cx, |ws, cx| {
         assert_eq!(ws.open_scene_id().unwrap().as_str(), "untitled-scene-2");
-        assert_eq!(ws.project.structure.sections[0].scenes.len(), 2);
+        assert_eq!(ws.project.structure.scenes().count(), 2);
         let selected = ws.binder.read(cx).selected_item().map(|i| i.id.clone());
         assert_eq!(selected.as_deref(), Some("scene:untitled-scene-2"));
     });
@@ -32,21 +34,24 @@ fn new_scene_shortcut_creates_and_opens_a_scene(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn binder_keys_reorder_scenes(cx: &mut TestAppContext) {
-    let (_dir, root, workspace, cx) = setup(cx);
+    let (_dir, root, workspace, cx) = setup_with_root(cx);
     cx.simulate_keystrokes("ctrl-n");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
     cx.simulate_keystrokes("ctrl-1");
     cx.run_until_parked();
     cx.simulate_keystrokes("alt-up");
     cx.run_until_parked();
     let first = Slug::new("untitled-scene-2").unwrap();
-    workspace.read_with(cx, |ws, _| assert_eq!(ws.project.structure.sections[0].scenes[0], first));
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.project.structure.scenes().next(), Some(&first)));
     let reopened = Project::open(&root).unwrap();
-    assert_eq!(reopened.structure.sections[0].scenes[0], first);
+    assert_eq!(reopened.structure.scenes().next(), Some(&first));
 
     // Structure keys don't fire while writing.
     cx.simulate_keystrokes("ctrl-2 alt-down");
     cx.run_until_parked();
-    workspace.read_with(cx, |ws, _| assert_eq!(ws.project.structure.sections[0].scenes[0], first));
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.project.structure.scenes().next(), Some(&first)));
 }
 
 #[gpui::test]
@@ -122,6 +127,9 @@ fn deleting_a_scene_waits_for_confirmation_then_commits_before_removal(cx: &mut 
     let (_dir, root, workspace, cx) = setup_with_root(cx);
     let path = "manuscript/scenes/untitled-scene-2.html";
     cx.simulate_keystrokes("ctrl-n");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
     cx.simulate_input("Doomed prose.");
     cx.simulate_keystrokes("ctrl-1");
     cx.run_until_parked();
@@ -145,7 +153,7 @@ fn deleting_a_scene_waits_for_confirmation_then_commits_before_removal(cx: &mut 
     assert!(!root.join(path).exists());
     workspace.read_with(cx, |ws, _| {
         assert!(ws.pane.open.is_none());
-        assert_eq!(ws.project.structure.sections[0].scenes.len(), 1);
+        assert_eq!(ws.project.structure.scenes().count(), 1);
     });
     // The snapshot taken before deleting has the prose.
     let repo = gix::open(&root).unwrap();
@@ -161,6 +169,8 @@ fn move_to_chapter_asks_which_chapter(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup_with_root(cx);
     cx.simulate_keystrokes("ctrl-alt-n");
     cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
     workspace.update_in(cx, |ws, window, cx| ws.open_scene(Slug::new("untitled-scene").unwrap(), true, window, cx));
     cx.run_until_parked();
 
@@ -173,8 +183,11 @@ fn move_to_chapter_asks_which_chapter(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     workspace.read_with(cx, |ws, _| {
-        let chapters = &ws.project.structure.sections;
-        assert!(chapters[0].scenes.is_empty());
-        assert_eq!(chapters[1].scenes.iter().map(|s| s.as_str()).collect::<Vec<_>>(), ["untitled-scene-2", "untitled-scene"]);
+        let chapters: Vec<_> = ws.project.chapters().collect();
+        assert_eq!(ws.project.structure.scenes_in(&chapters[0].id).count(), 0);
+        assert_eq!(
+            ws.project.structure.scenes_in(&chapters[1].id).map(|s| s.as_str()).collect::<Vec<_>>(),
+            ["untitled-scene-2", "untitled-scene"]
+        );
     });
 }

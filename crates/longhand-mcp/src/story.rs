@@ -180,7 +180,7 @@ impl<'a> Story<'a> {
                 let level = self.project.level_name(place.section).to_lowercase();
                 format!("{level} {}, scene {}", place.number, place.scene)
             }
-            None => format!("not placed in any {}", self.project.levels().lowest().lower()),
+            None => format!("not placed in any {}", self.project.levels().chapter_level().lower()),
         }
     }
 

@@ -73,39 +73,12 @@ impl Page {
             for level in levels.children(None) {
                 self.push_project_level(&mut rows, level, 1, p, project_color, manuscript_color, cx);
             }
-            // Scene leaf at the bottom of Project (applies to every scene in the project).
-            let scene_selected = self.node == SchemaNode::Scene;
-            rows.push(
-                self.branch_row(
-                    "scene",
-                    "schema-scene".into(),
-                    1,
-                    "Scene",
-                    BranchStyle {
-                        icon_path: LucideIcon::FileText.path(),
-                        icon_color: project_color,
-                        label_color: None,
-                        manuscript_pill: None,
-                        count_badge: None,
-                        drop_mark: DropMark::None,
-                    },
-                    false,
-                    false,
-                    scene_selected,
-                    None,
-                    |_, _, _| {},
-                    cx.listener(|this, _, _, cx| this.select_node(SchemaNode::Scene, cx)),
-                    cx,
-                )
-                .into_any_element(),
-            );
-            // Orphaned fields for removed levels.
+            // Orphaned fields for removed levels (or legacy "scene" fields when no `scene` level exists).
             let mut missing = BTreeSet::new();
             for f in &p.manifest.manuscript.fields {
-                if f.target != "scene"
-                    && !levels.iter().any(|l| f.on_level(&l.id))
-                    && missing.insert(f.target.clone())
-                {
+                let known = levels.iter().any(|l| f.on_level(&l.id))
+                    || (f.target == "scene" && levels.iter().any(|l| l.id.as_str() == "scene"));
+                if !known && missing.insert(f.target.clone()) {
                     let target = f.target.clone();
                     let selected = self.node == SchemaNode::MissingLevel(target.clone());
                     let label = format!("Missing {target}");
@@ -264,8 +237,15 @@ impl Page {
             Some(TreeDrop::LevelAfter(t)) if t == &level.id => DropMark::After,
             _ => DropMark::None,
         };
+        let is_leaf = !has_children;
         let style = BranchStyle {
-            icon_path: if is_ms { LucideIcon::BookMarked.path() } else { LucideIcon::Folder.path() },
+            icon_path: if is_ms {
+                LucideIcon::BookMarked.path()
+            } else if is_leaf {
+                LucideIcon::FileText.path()
+            } else {
+                LucideIcon::Folder.path()
+            },
             icon_color: if is_ms { manuscript_color } else { project_color },
             label_color: is_ms.then_some(manuscript_color),
             manuscript_pill: is_ms.then_some(manuscript_color),
@@ -296,10 +276,12 @@ impl Page {
                         .xsmall()
                         .icon(IconName::Plus)
                         .disabled(!can_add)
-                        .tooltip(if can_add {
+                        .tooltip(if can_add && is_leaf {
+                            format!("Add sublevel to {name} (converts to folder)")
+                        } else if can_add {
                             format!("Add sublevel to {name}")
                         } else {
-                            "A manuscript has four levels at most".to_owned()
+                            "A manuscript has five levels at most".to_owned()
                         })
                         .on_click(cx.listener(move |this, _, w, cx| {
                             cx.stop_propagation();

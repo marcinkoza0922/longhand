@@ -5,9 +5,10 @@
 
 pub mod blocks;
 mod draft;
+mod edit;
 mod render;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 
 use gpui_kit::*;
@@ -15,6 +16,7 @@ use longhand_core::{Project, Slug};
 
 use self::blocks::Block;
 use super::{MoveDown, MoveFirst, MoveLast, MovePageDown, MovePageUp, MoveUp, NextScene, OpenSelected, PreviousScene};
+use crate::editor::SceneEditor;
 use crate::story::StoryEvent;
 
 pub const CONTEXT: &str = "ReadingPage";
@@ -28,8 +30,10 @@ enum Row {
     Section { title: SharedString, depth: usize, style: Option<longhand_core::draft::Properties> },
     /// A scene's title.
     Scene { scene: usize, marker: Option<SharedString> },
-    /// A paragraph of a scene.
+    /// A paragraph of a scene (used when not mounted as an inline editor).
     Text { scene: usize, block: usize },
+    /// A live inline `SceneEditor` for editing the child directly on the page.
+    Editor { scene: usize },
 }
 
 impl Row {
@@ -37,7 +41,7 @@ impl Row {
     fn scene(&self) -> Option<usize> {
         match self {
             Self::Section { .. } => None,
-            Self::Scene { scene, .. } | Self::Text { scene, .. } => Some(*scene),
+            Self::Scene { scene, .. } | Self::Text { scene, .. } | Self::Editor { scene } => Some(*scene),
         }
     }
 }
@@ -46,7 +50,17 @@ struct Scene {
     id: Slug,
     title: SharedString,
     prose: String,
+    words: usize,
     blocks: Rc<Vec<Block>>,
+    /// Subtle title/break shown above this child (omitted when its own section
+    /// heading already printed its title, e.g. `Story` in `Anthology › Story`).
+    show_title: bool,
+    marker: Option<SharedString>,
+    /// Optional section heading rows that immediately precede this child.
+    headings: Vec<(SharedString, usize, Option<longhand_core::draft::Properties>)>,
+    editor: Option<Entity<SceneEditor>>,
+    dirty: bool,
+    _subs: Vec<Subscription>,
 }
 
 pub struct ReadingView {
@@ -56,6 +70,14 @@ pub struct ReadingView {
     title: SharedString,
     words: usize,
     scenes: Vec<Scene>,
+    /// Heading rows that precede no scene (e.g. an empty parent section).
+    trailing_headings: Vec<(SharedString, usize, Option<longhand_core::draft::Properties>)>,
+    /// Direct child level to offer creating when this parent section is empty.
+    empty_child: Option<(Slug, String)>,
+    /// Direct leaf child level when viewing a chapter/container that holds scenes.
+    leaf_child: Option<(Slug, String)>,
+    /// Currently focused / active child scene ID.
+    active: Option<Slug>,
     styles: longhand_core::draft::Styles,
     rows: Vec<Row>,
     list: ListState,
@@ -75,6 +97,10 @@ impl ReadingView {
             title: SharedString::default(),
             words: 0,
             scenes: Vec::new(),
+            trailing_headings: Vec::new(),
+            empty_child: None,
+            leaf_child: None,
+            active: None,
             styles: Default::default(),
             rows: Vec::new(),
             list: ListState::new(0, ListAlignment::Top, px(800.)),
@@ -90,6 +116,11 @@ impl ReadingView {
     pub fn set_focus_mode(&mut self, on: bool, cx: &mut Context<Self>) {
         if self.focus_mode != on {
             self.focus_mode = on;
+            for scene in &self.scenes {
+                if let Some(editor) = &scene.editor {
+                    editor.update(cx, |ed, cx| ed.set_focus_mode(on, cx));
+                }
+            }
             cx.notify();
         }
     }
@@ -99,8 +130,13 @@ impl ReadingView {
         self.section = Some(section);
     }
 
-    /// The scene at the top of the page, if it has come to one.
+    /// The scene at the top of the page, or the currently active inline editor.
     pub fn top_scene(&self) -> Option<&Slug> {
+        if let Some(active) = &self.active
+            && self.scenes.iter().any(|s| &s.id == active)
+        {
+            return Some(active);
+        }
         let top = self.list.logical_scroll_top().item_ix;
         let ix = self.rows.iter().skip(top).find_map(Row::scene)?;
         self.scenes.get(ix).map(|scene| &scene.id)
@@ -112,13 +148,14 @@ impl ReadingView {
         let scene = was.as_ref().and_then(Row::scene).and_then(|ix| self.scenes.get(ix)).map(|scene| scene.id.clone());
         let before = std::mem::take(&mut self.rows);
         self.load(project);
-        // The same paragraph at the top, if it is still there.
+        // The same paragraph or editor at the top, if it is still there.
         if before != self.rows {
             let now = scene.and_then(|id| self.scenes.iter().position(|scene| scene.id == id));
             let row = match (was, now) {
+                (Some(Row::Editor { .. }), Some(scene)) => self.row_of_editor(scene),
                 (Some(Row::Text { block, .. }), Some(scene)) => self.row_of(scene, Some(block)),
                 (Some(Row::Scene { .. }), Some(scene)) => self.row_of(scene, None),
-                (Some(Row::Section { .. } | Row::Text { .. } | Row::Scene { .. }) | None, _) => None,
+                (Some(Row::Section { .. } | Row::Text { .. } | Row::Scene { .. } | Row::Editor { .. }) | None, _) => None,
             };
             let item_ix = row.unwrap_or_else(|| top.item_ix.min(self.rows.len().saturating_sub(1)));
             self.list.reset(self.rows.len());
@@ -129,11 +166,12 @@ impl ReadingView {
         cx.notify();
     }
 
-    /// The row of a scene's paragraph, or of its title.
+    /// The row of a scene's paragraph, editor, or title.
     fn row_of(&self, scene: usize, block: Option<usize>) -> Option<usize> {
         let title = self.rows.iter().position(|row| matches!(row, Row::Scene { scene: ix, .. } if *ix == scene));
+        let editor = self.row_of_editor(scene);
         let wanted = block.map(|block| Row::Text { scene, block });
-        wanted.and_then(|wanted| self.rows.iter().position(|row| *row == wanted)).or(title)
+        wanted.and_then(|wanted| self.rows.iter().position(|row| *row == wanted)).or(title).or(editor)
     }
 
     /// Scroll to a scene, unless some of it is on the page.
@@ -168,12 +206,15 @@ impl ReadingView {
     }
 
     fn load(&mut self, project: &Project) {
-        let mut kept: HashMap<Slug, Scene> = self.scenes.drain(..).map(|scene| (scene.id.clone(), scene)).collect();
+        let mut kept: BTreeMap<Slug, Scene> = self.scenes.drain(..).map(|scene| (scene.id.clone(), scene)).collect();
         if self.styles != project.manifest.styles {
             self.styles.clone_from(&project.manifest.styles);
-            kept.clear();
+            for scene in kept.values_mut() {
+                scene.blocks = Rc::new(blocks::formatted(&scene.prose, &self.styles));
+            }
         }
         let structure = &project.structure;
+        let levels = project.levels();
         let range = match &self.section {
             Some(id) => structure.subtree(id).unwrap_or_default(),
             None => 0..structure.sections.len(),
@@ -183,41 +224,117 @@ impl ReadingView {
         let outermost = read.first().map_or(0, |(_, depth)| *depth);
         self.title = match (&self.section, read.first()) {
             (Some(_), Some((section, _))) => section.title.clone().into(),
-            (None, _) if project.levels().manuscript().is_some() => format!("Project · {}", project.title()).into(),
+            (None, _) if levels.manuscript().is_some() => format!("Project · {}", project.title()).into(),
             (Some(_), None) | (None, _) => project.title().to_owned().into(),
         };
-        self.words = 0;
-        self.rows.clear();
+        self.empty_child = match self.section.as_ref().and_then(|id| structure.section(id)) {
+            Some(sec) => levels.children(Some(&sec.level)).into_iter().next().map(|l| (l.id.clone(), l.lower())),
+            None => levels.children(None).into_iter().next().map(|l| (l.id.clone(), l.lower())),
+        };
+        self.leaf_child = self
+            .section
+            .as_ref()
+            .and_then(|id| structure.section(id))
+            .and_then(|sec| levels.leaf_child(Some(&sec.level)))
+            .map(|l| (l.id.clone(), l.lower()));
+        let mut pending_headings = Vec::new();
+        let mut written_in_chapter: HashMap<Option<Slug>, bool> = HashMap::new();
         for (section, depth) in read {
-            let chapter = project.levels().is_lowest(&section.level);
-            let first = section.scenes.iter().find(|id| project.scene(id).is_some_and(|s| !s.prose().trim().is_empty()));
-            let opening = chapter.then(|| project.chapter_opening(section, first, true)).flatten();
-            let title = opening.as_ref().map_or(&section.title, |o| &o.text);
-            let style = opening.as_ref().and_then(|o| o.style()).cloned();
-            self.rows.push(Row::Section { title: title.clone().into(), depth: depth - outermost, style });
-            let book = project.manuscript_of(&section.id).map(|s| &s.id);
-            let template = project.chapter_template(section);
-            let mut written = false;
+            let is_leaf = levels.is_leaf(&section.level);
+            let leaf_prints_heading =
+                is_leaf && levels.get(&section.level).is_some_and(|l| l.in_book || l.role.is_some());
+            if !is_leaf || leaf_prints_heading {
+                let chapter = levels.is_chapter_level(&section.level);
+                let first = structure
+                    .scenes_in(&section.id)
+                    .find(|id| project.scene(id).is_some_and(|s| !s.prose().trim().is_empty()));
+                let opening = chapter.then(|| project.chapter_opening(section, first, true)).flatten();
+                let title = opening.as_ref().map_or(&section.title, |o| &o.text);
+                let style = opening.as_ref().and_then(|o| o.style()).cloned();
+                pending_headings.push((title.clone().into(), depth - outermost, style));
+            }
+            let chapter_sec = if is_leaf {
+                section.parent.as_ref().and_then(|pid| structure.section(pid)).unwrap_or(section)
+            } else {
+                section
+            };
+            let book = project.manuscript_of(&chapter_sec.id).map(|s| &s.id);
+            let template = project.chapter_template(chapter_sec);
+            let written = written_in_chapter.entry(Some(chapter_sec.id.clone())).or_default();
             for id in &section.scenes {
                 let Some(scene) = project.scene(id) else { continue };
-                self.words += project.scene_word_count(id);
-                let blocks = match kept.remove(id) {
-                    Some(old) if old.prose == scene.prose() => old.blocks,
-                    Some(_) | None => Rc::new(blocks::formatted(scene.prose(),&self.styles)),
+                let old = kept.remove(id);
+                let (prose, words, blocks, editor, dirty, subs) = match old {
+                    Some(old) if old.dirty => (old.prose, old.words, old.blocks, old.editor, true, old._subs),
+                    Some(old) if old.prose == scene.prose() => {
+                        let w = if old.editor.is_some() { old.words } else { project.scene_word_count(id) };
+                        (old.prose, w, old.blocks, old.editor, false, old._subs)
+                    }
+                    Some(old) => {
+                        let blocks = Rc::new(blocks::formatted(scene.prose(), &self.styles));
+                        (
+                            scene.prose().to_owned(),
+                            project.scene_word_count(id),
+                            blocks,
+                            old.editor,
+                            false,
+                            old._subs,
+                        )
+                    }
+                    None => {
+                        let blocks = Rc::new(blocks::formatted(scene.prose(), &self.styles));
+                        (scene.prose().to_owned(), project.scene_word_count(id), blocks, None, false, Vec::new())
+                    }
                 };
-                let ix = self.scenes.len();
-                let marker = (written && !blocks.is_empty()).then(|| {
-                    project.scene_marker(template, book, scene.meta()).unwrap_or_else(|| project.project_marker()).to_owned().into()
+                let marker = (*written && !blocks.is_empty() && !leaf_prints_heading).then(|| {
+                    project
+                        .scene_marker(template, book, scene.meta())
+                        .unwrap_or_else(|| project.project_marker())
+                        .to_owned()
+                        .into()
                 });
-                written |= !blocks.is_empty();
-                self.rows.push(Row::Scene { scene: ix, marker });
-                self.rows.extend((0..blocks.len()).map(|block| Row::Text { scene: ix, block }));
+                *written |= !blocks.is_empty();
                 let title = scene.meta().title.clone().into();
-                self.scenes.push(Scene { id: id.clone(), title, prose: scene.prose().to_owned(), blocks });
+                self.scenes.push(Scene {
+                    id: id.clone(),
+                    title,
+                    prose,
+                    words,
+                    blocks,
+                    show_title: !leaf_prints_heading,
+                    marker,
+                    headings: std::mem::take(&mut pending_headings),
+                    editor,
+                    dirty,
+                    _subs: subs,
+                });
             }
         }
+        self.trailing_headings = pending_headings;
+        self.recompute_words();
+        self.rebuild_rows();
         if self.list.item_count() != self.rows.len() {
             self.list.reset(self.rows.len());
+        }
+    }
+
+    pub(super) fn rebuild_rows(&mut self) {
+        self.rows.clear();
+        for (ix, scene) in self.scenes.iter().enumerate() {
+            for (title, depth, style) in &scene.headings {
+                self.rows.push(Row::Section { title: title.clone(), depth: *depth, style: style.clone() });
+            }
+            if scene.show_title {
+                self.rows.push(Row::Scene { scene: ix, marker: scene.marker.clone() });
+            }
+            if scene.editor.is_some() {
+                self.rows.push(Row::Editor { scene: ix });
+            } else {
+                self.rows.extend((0..scene.blocks.len()).map(|block| Row::Text { scene: ix, block }));
+            }
+        }
+        for (title, depth, style) in &self.trailing_headings {
+            self.rows.push(Row::Section { title: title.clone(), depth: *depth, style: style.clone() });
         }
     }
 
@@ -233,12 +350,20 @@ impl ReadingView {
         (self.list.viewport_bounds().size.height.as_f32() * 0.9).max(LINE)
     }
 
-    /// To the title of the scene after this one, or of this one and then the
+    /// To the start of the scene after this one, or of this one and then the
     /// one before.
     fn step_scene(&mut self, forward: bool, cx: &mut Context<Self>) {
         let top = self.list.logical_scroll_top();
-        let title = |(ix, row): (usize, &Row)| matches!(row, Row::Scene { .. }).then_some(ix);
-        let mut titles = self.rows.iter().enumerate().filter_map(title);
+        let start = |(ix, row): (usize, &Row)| match row {
+            Row::Scene { .. } => Some(ix),
+            Row::Editor { scene } | Row::Text { scene, block: 0 }
+                if self.scenes.get(*scene).is_some_and(|s| !s.show_title) =>
+            {
+                Some(ix)
+            }
+            Row::Section { .. } | Row::Text { .. } | Row::Editor { .. } => None,
+        };
+        let mut titles = self.rows.iter().enumerate().filter_map(start);
         let at = if forward {
             titles.find(|ix| *ix > top.item_ix)
         } else {
@@ -259,13 +384,34 @@ impl ReadingView {
 
     /// Open the scene at the top of the page, at the paragraph there.
     fn open_top(&self, cx: &mut Context<Self>) {
-        let top = self.list.logical_scroll_top().item_ix;
-        let Some(row) = self.rows.iter().skip(top).find(|row| row.scene().is_some()) else { return };
+        use longhand_core::num::LossyFrom as _;
+        let top = self.list.logical_scroll_top();
+        let Some(row) = self.rows.iter().skip(top.item_ix).find(|row| row.scene().is_some()) else { return };
         match row {
             Row::Text { scene, block } => {
                 let blocks = self.scenes.get(*scene).map(|scene| scene.blocks.clone());
                 let at = blocks.and_then(|blocks| blocks.get(*block).map(|block| block.source(0)));
                 self.open(*scene, at.unwrap_or(0), cx);
+            }
+            Row::Editor { scene } => {
+                let at = self.scenes.get(*scene).map_or(0, |s| {
+                    if let Some(editor) = &s.editor
+                        && self.active.as_ref() == Some(&s.id)
+                    {
+                        return editor.read(cx).cursor(cx);
+                    }
+                    let scrolled = f32::from(top.offset_in_item);
+                    let total = self.list.bounds_for_item(top.item_ix).map_or(0., |b| f32::from(b.size.height));
+                    if scrolled > 0. && total > 0. && !s.blocks.is_empty() {
+                        let frac = (scrolled / total).clamp(0., 1.);
+                        let idx = usize::lossy_from(frac * f32::lossy_from(s.blocks.len()))
+                            .min(s.blocks.len().saturating_sub(1));
+                        s.blocks.get(idx).map_or(0, |b| b.source(0))
+                    } else {
+                        0
+                    }
+                });
+                self.open(*scene, at, cx);
             }
             Row::Scene { scene, .. } => self.open(*scene, 0, cx),
             Row::Section { .. } => {}
@@ -310,8 +456,8 @@ mod tests {
     fn read_uses_the_opening_and_the_incoming_scene_even_after_a_gap(cx: &mut TestAppContext) {
         let dir = tempfile::tempdir().unwrap();
         let mut p = Project::create(dir.path(), "Letters").unwrap();
-        let chapter = p.structure.sections[0].id.clone();
-        let start = p.structure.sections[0].scenes[0].clone();
+        let chapter = p.chapters().next().unwrap().id.clone();
+        let start = p.structure.scenes().next().unwrap().clone();
         p.save_scene_prose(&start, "First.").unwrap();
         let template = Template { heading: Heading::Number, marker: Some("Wrong".into()), ..Default::default() };
         p.save_template(Kind::Chapter, Some(template), None, vec![]).unwrap();
@@ -326,7 +472,7 @@ mod tests {
             assert!(matches!(&view.rows[0], Row::Section { title, .. } if title == "1"));
             let marks: Vec<_> = view.rows.iter().filter_map(|r| match r {
                 Row::Scene { marker: Some(m), .. } => Some(m.as_ref()),
-                _ => None,
+                Row::Scene { marker: None, .. } | Row::Section { .. } | Row::Text { .. } | Row::Editor { .. } => None,
             }).collect();
             assert_eq!(marks, ["◆"]);
         });

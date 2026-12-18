@@ -47,7 +47,7 @@ impl Page {
         let title = if let Some(orig) = &original {
             format!("Edit template — {}", orig.name)
         } else if kind == Kind::Chapter {
-            format!("New {} template", ws.read(cx).project.levels().lowest().lower())
+            format!("New {} template", ws.read(cx).project.levels().chapter_level().lower())
         } else {
             "New scene template".to_owned()
         };
@@ -265,7 +265,7 @@ impl Page {
             Button::new(SharedString::from(format!("{word}-{action}"))).xsmall().outline().label(title.to_owned())
         };
         let heading = match kind {
-            Kind::Chapter => project.levels().lowest().name.clone(),
+            Kind::Chapter => project.levels().chapter_level().name.clone(),
             Kind::Scene => "Scene".to_owned(),
         };
         let mut list = v_flex().gap_2().pt_3().child(

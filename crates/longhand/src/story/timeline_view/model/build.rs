@@ -150,7 +150,7 @@ impl Data {
         let story = story_layout(&entries, calendars);
         let reading = reading_layout(&entries, &reading_order, calendars);
         let both = both_layout(&entries, &reading_order, calendars);
-        let level = project.levels().lowest().name.clone();
+        let level = project.levels().chapter_level().name.clone();
         Self { entries, povs, threads: thread_lanes, story, reading, both, level }
     }
 }

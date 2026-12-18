@@ -5,7 +5,6 @@
 /// when the command asks for something before it acts.
 pub(super) const TITLES: &[(&str, &str)] = &[
     ("longhand::NewProject", "New project…"),
-    ("longhand::NewProjectOnCards", "New project on cards…"),
     ("longhand::OpenProject", "Open project…"),
     ("longhand::OpenArchive", "Open project archive…"),
     ("longhand::ImportScrivener", "Import Scrivener project…"),
@@ -434,7 +433,7 @@ pub(super) const KEYWORDS: &[(&str, &[&str])] = &[
     ("manuscript_view::ColumnOptions", &["outline", "adjust selected column", "column width", "wrap"]),
     ("manuscript_view::ToggleThreadLegend", &["thread colors", "thread dots"]),
     ("workspace::OpenOutline", &["table", "outliner", "spreadsheet", "synopsis", "scene list"]),
-    ("workspace::OpenReading", &["whole novel", "continuous", "scrivenings", "read through", "one page"]),
+    ("workspace::OpenReading", &["whole novel", "continuous", "combined", "read through", "one page"]),
     ("workspace::ReaderMode", &["read", "book", "epub", "bookmark", "highlight"]),
     ("workspace::NewFinding", &["plot hole", "contradiction", "inconsistency", "problem", "issue"]),
     ("workspace::ResolveFinding", &["fixed", "done"]),
@@ -481,5 +480,4 @@ pub(super) const KEYWORDS: &[(&str, &[&str])] = &[
     ("workspace::ReplaceInProject", &["rename", "find and replace", "search and replace", "substitute"]),
     ("longhand::ImportScrivener", &["scrivx", "migrate"]),
     ("longhand::NewProject", &["start writing", "blank novel"]),
-    ("longhand::NewProjectOnCards", &["plan on cards", "corkboard"]),
 ];

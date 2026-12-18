@@ -196,7 +196,7 @@ pub fn describe(project: &Project, source: Source, level: Option<&Slug>, entry_t
     for field in &project.manifest.manuscript.fields {
         use crate::fields::FieldKind as K;
         let applies = match source {
-            Source::Scenes => field.target == "scene",
+            Source::Scenes => field.on_text_files(project.levels()),
             Source::Sections => level.is_some_and(|l| field.on_level(l)),
             Source::Codex | Source::Events | Source::Threads | Source::Mentions | Source::Knowledge
             | Source::Reviews | Source::Sessions | Source::Findings | Source::LocalChecks => false,

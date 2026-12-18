@@ -16,9 +16,8 @@ use crate::tools::{Args, ToolResult};
 pub fn list_structure(server: &mut Server) -> ToolResult {
     let project = &server.project;
     let levels = project.levels();
-    let lowest = levels.lowest().lower();
-    let mut kinds: Vec<String> = levels.iter().map(|level| plural_name(&level.lower())).collect();
-    kinds.push("scenes".into());
+    let lowest = levels.chapter_level().lower();
+    let kinds: Vec<String> = levels.iter().map(|level| plural_name(&level.lower())).collect();
     let mut out = format!("# {}: {} in reading order\n", project.title(), list(&kinds));
     if !project.manifest.manuscript.fields.is_empty() {
         writeln!(out, "\nPlanning fields (read-only, in display order)\n\n{}",
@@ -32,7 +31,20 @@ pub fn list_structure(server: &mut Server) -> ToolResult {
         writeln!(out, "\n{} (`{}`) has role `manuscript`. Use a section id to scope findings to a book.", level.name, level.id).ok();
     }
     let mut numbers: HashMap<&Slug, usize> = HashMap::new();
+    let mut leaf_in_parent: HashMap<Option<Slug>, usize> = HashMap::new();
     for (section, depth) in project.structure.sections.iter().zip(project.structure.depths()) {
+        if levels.is_leaf(&section.level)
+            && !levels.is_chapter_level(&section.level)
+            && let [scene_id] = section.scenes.as_slice()
+        {
+            let count = leaf_in_parent.entry(section.parent.clone()).or_default();
+            *count += 1;
+            if *count == 1 {
+                out.push('\n');
+            }
+            scene_line(&mut out, project, &format!("{count}."), scene_id);
+            continue;
+        }
         if levels.is_manuscript(&section.level) {
             numbers.retain(|level, _| **level == section.level);
         }
@@ -51,7 +63,7 @@ pub fn list_structure(server: &mut Server) -> ToolResult {
             writeln!(out, "custom = {}", serde_json::json!(section.custom)).ok();
         }
         let holds_sections = project.structure.subtree(&section.id).is_some_and(|inside| inside.len() > 1);
-        if levels.is_lowest(&section.level) && section.scenes.is_empty() {
+        if levels.is_chapter_level(&section.level) && !holds_sections && section.scenes.is_empty() {
             out.push_str("\nNo scenes.\n");
         } else if section.scenes.is_empty() && !holds_sections {
             out.push_str("\nEmpty.\n");
@@ -121,7 +133,7 @@ pub fn read_scene(server: &mut Server, args: &Args) -> ToolResult {
                 out,
                 "Scene {} of {} in {} {}, {} (`{}`)",
                 place.scene,
-                section.scenes.len(),
+                project.structure.scenes_in(&section.id).count(),
                 project.level_name(section).to_lowercase(),
                 place.number,
                 section.title,
@@ -133,7 +145,7 @@ pub fn read_scene(server: &mut Server, args: &Args) -> ToolResult {
             }
         }
         None => {
-            write!(out, "Not placed in any {}", project.levels().lowest().lower()).ok();
+            write!(out, "Not placed in any {}", project.levels().chapter_level().lower()).ok();
         }
     }
     write!(out, "; {} words", project.scene_word_count(&id)).ok();

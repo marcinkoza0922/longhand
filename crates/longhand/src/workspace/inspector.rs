@@ -10,7 +10,7 @@ use longhand_core::entity::Reference;
 
 use super::{Doc, SaveState, Workspace};
 use crate::binder::BinderRef;
-use crate::inspector::{EntityInfo, InspectorEvent, MoreFields, SceneInfo, Subject};
+use crate::inspector::{EntityInfo, InspectorEvent, MoreFields, SceneInfo, SectionInfo, Subject};
 
 impl Workspace {
     /// Accept a valid goal or time before replacing the inspector, or on an
@@ -38,9 +38,15 @@ impl Workspace {
         self.inspector_dirty = false;
         let fields = self.field_rows();
         let subject = match self.inspected() {
-            Some(BinderRef::Section(id)) if !fields.is_empty() => {
-                Subject::Section(self.project.structure.section(&id).map(|s| s.title.clone()).unwrap_or_default())
-            }
+            Some(BinderRef::Section(id)) => self.project.structure.section(&id).map_or(Subject::None, |sec| {
+                Subject::Section(SectionInfo {
+                    id: sec.id.clone(),
+                    title: sec.title.clone(),
+                    level: self.project.level_name(sec),
+                    words: self.project.section_word_count(&sec.id),
+                    synopsis: sec.synopsis.clone(),
+                })
+            }),
             Some(BinderRef::Scene(id)) => self.scene_info(&id, cx).map_or(Subject::None, Subject::Scene),
             Some(BinderRef::Entity(id)) if self.project.entity(&id).is_some() => Subject::Entity(self.entity_info(&id)),
             Some(target @ (BinderRef::Event(_) | BinderRef::Fact(_) | BinderRef::Thread(_))) => {
@@ -204,6 +210,9 @@ impl Workspace {
                     }
                     self.scene_meta_edited(meta, window, cx);
                 }
+            }
+            InspectorEvent::SectionSynopsisChanged { section, synopsis } => {
+                self.section_synopsis_edited(section, synopsis, cx);
             }
             InspectorEvent::MoreToggled => self.persist_ui_state(cx),
             InspectorEvent::ChooseTime => self.choose_scene_time(window, cx),

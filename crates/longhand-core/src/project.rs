@@ -75,19 +75,43 @@ pub struct Project {
 
 impl Project {
     /// Create a new project in `dir`, which must not exist or must be empty.
-    /// The project starts with the default levels (`Part › Chapter`) and one
-    /// chapter containing one empty scene.
+    /// The project starts with the default levels (`Part › Chapter › Scene`)
+    /// and one chapter containing one empty scene.
     pub fn create(dir: impl AsRef<Path>, title: impl Into<String>) -> Result<Self> {
         Self::create_with_levels(dir, title, crate::levels::Levels::default())
     }
 
     /// Create a new project in `dir` with the chosen structural [`crate::levels::Levels`].
-    /// Starts with one empty scene in the primary leaf level (and a first
-    /// manuscript named after `title` if the schema has a manuscript level).
+    /// Starts with one empty text file in the primary leaf level (inside a
+    /// chapter container when the leaf is a non-heading level like `Scene`,
+    /// and inside a first manuscript named after `title` if the schema has a
+    /// manuscript level).
     pub fn create_with_levels(
         dir: impl AsRef<Path>,
         title: impl Into<String>,
         levels: crate::levels::Levels,
+    ) -> Result<Self> {
+        Self::create_with_levels_and_specials(dir, title, levels, &[])
+    }
+
+    /// Create a new project in `dir` from a [`crate::levels::ProjectPreset`]
+    /// and optional front/back-matter [`crate::levels::SpecialLeaf`] nodes.
+    /// Front-matter leaf files are placed before the starter chapter, and
+    /// back-matter leaf files after it.
+    pub fn create_with_preset(
+        dir: impl AsRef<Path>,
+        title: impl Into<String>,
+        preset: crate::levels::ProjectPreset,
+        specials: &[crate::levels::SpecialLeaf],
+    ) -> Result<Self> {
+        Self::create_with_levels_and_specials(dir, title, preset.levels_with(specials), specials)
+    }
+
+    fn create_with_levels_and_specials(
+        dir: impl AsRef<Path>,
+        title: impl Into<String>,
+        levels: crate::levels::Levels,
+        specials: &[crate::levels::SpecialLeaf],
     ) -> Result<Self> {
         let title = title.into();
         let root = dir.as_ref().to_path_buf();
@@ -115,19 +139,52 @@ impl Project {
         write_toml(&root.join(STRUCTURE_FILE), &Structure::default(), "structure")?;
 
         let mut project = Self::open(&root)?;
-        let lowest = project.levels().lowest().clone();
-        let near = if let Some(ms) = project.levels().manuscript_ancestor(&lowest.id).map(|m| m.id.clone()) {
+        let leaf = project.levels().lowest().clone();
+        let ms_id = if let Some(ms) = project.levels().manuscript_ancestor(&leaf.id).map(|m| m.id.clone()) {
             Some(project.create_section(&ms, &title, None)?)
         } else {
             None
         };
-        let first_title = if project.levels().is_manuscript(&lowest.id) {
-            title
+        for special in crate::levels::SpecialLeaf::FRONT {
+            if specials.contains(&special) {
+                project.create_leaf_item(&special.slug(), special.name(), ms_id.as_ref(), None, "", |_| {})?;
+            }
+        }
+        let parent_chapter = if !leaf.in_book
+            && let Some(parent_id) = leaf.parent.clone()
+            && !project.levels().is_manuscript(&parent_id)
+            && let Some(parent_level) = project.levels().get(&parent_id).cloned()
+        {
+            Some(project.create_section(&parent_level.id, &format!("{} 1", parent_level.name), ms_id.as_ref())?)
         } else {
-            format!("{} 1", lowest.name)
+            ms_id.clone()
         };
-        let chapter = project.create_section(&lowest.id, &first_title, near.as_ref())?;
-        project.create_scene(&chapter, crate::scene::UNTITLED)?;
+        if let Some(parent) = parent_chapter {
+            if !leaf.in_book {
+                project.create_leaf_item(&leaf.id, crate::scene::UNTITLED, Some(&parent), None, "", |_| {})?;
+            } else {
+                let first_title = if project.levels().is_manuscript(&leaf.id) {
+                    title
+                } else {
+                    format!("{} 1", leaf.name)
+                };
+                project.create_leaf_item(&leaf.id, &first_title, Some(&parent), None, "", |_| {})?;
+            }
+        } else {
+            let first_title = if project.levels().is_manuscript(&leaf.id) {
+                title
+            } else if !leaf.in_book {
+                crate::scene::UNTITLED.to_owned()
+            } else {
+                format!("{} 1", leaf.name)
+            };
+            project.create_leaf_item(&leaf.id, &first_title, None, None, "", |_| {})?;
+        }
+        for special in crate::levels::SpecialLeaf::BACK {
+            if specials.contains(&special) {
+                project.create_leaf_item(&special.slug(), special.name(), ms_id.as_ref(), None, "", |_| {})?;
+            }
+        }
 
         let mut vcs = Vcs::open_or_init(&root)?;
         let author = vcs.author(&project.manifest.author);
@@ -193,6 +250,16 @@ impl Project {
             checks: BTreeMap::new(),
         };
         project.load_scenes(&mut problems);
+        if project.structure.normalize_legacy(&project.manifest.manuscript.levels) {
+            for section in &mut project.structure.sections {
+                if project.manifest.manuscript.levels.is_leaf(&section.level)
+                    && let [scene_id] = section.scenes.as_slice()
+                    && let Some(scene) = project.scenes.get(scene_id)
+                {
+                    section.title = scene.meta().title.clone();
+                }
+            }
+        }
         project.load_codex(&mut problems);
         project.load_annotations(&mut problems);
         project.load_story(&mut problems);

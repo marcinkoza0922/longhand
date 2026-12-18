@@ -64,6 +64,22 @@ pub enum StoryEvent {
     FilterScenes(crate::manuscript::model::Filters),
     FilterField(String),
     EditField { target: BinderRef, key: String },
+    /// Mount an inline prose editor for `scene` inside the active ReadingView,
+    /// optionally focusing at byte offset `at`.
+    MountEditor { scene: Slug, at: Option<usize> },
+    /// Create a new direct child item inside an empty parent section in Read.
+    NewChildSection { level: Slug },
+    /// Navigate Outline or Corkboard up to a parent container (`None` = Project)
+    /// or drill down into a specific container section (`Some(id)`).
+    ScopeSection(Option<Slug>),
+    /// A section's synopsis was edited in Outline or Corkboard.
+    SectionSynopsis { section: Slug, synopsis: String },
+    /// A section's title was edited inline in Outline.
+    RenameSection { section: Slug, title: String },
+    /// Add a new child section or scene inside `parent` from Outline or Corkboard.
+    AddItem { parent: Option<Slug>, level: Slug },
+    /// Delete a scene or section directly from Outline or Corkboard.
+    DeleteItem(BinderRef),
     /// The view changed a mode worth remembering (order, lanes, scrubber
     /// position): persist the UI state.
     StateChanged,

@@ -54,7 +54,7 @@ impl Workspace {
     }
 
     pub(super) fn refresh_binder(&mut self, cx: &mut Context<Self>) {
-        crate::commands::LowestLevel::set(&self.project.levels().lowest().name, cx);
+        crate::commands::LowestLevel::set(&self.project.levels().chapter_level().name, cx);
         self.prune_kept();
         self.beside_dirty = true;
         let selected = self.binder.read(cx).selected_item().map(|item| item.id.clone());
@@ -269,8 +269,19 @@ impl Workspace {
         let drag = self.drag_marks(cx);
         let theme = cx.theme();
         let counts = counts.by_item.clone();
-        let manuscript_rows: std::collections::HashSet<_> =
-            self.project.manuscripts().map(|s| BinderRef::Section(s.id.clone()).id()).collect();
+        let manuscript_rows: std::collections::HashSet<_> = self
+            .project
+            .manuscripts()
+            .map(|s| {
+                if self.project.levels().is_leaf(&s.level)
+                    && let [scene_id] = s.scenes.as_slice()
+                {
+                    BinderRef::Scene(scene_id.clone()).id()
+                } else {
+                    BinderRef::Section(s.id.clone()).id()
+                }
+            })
+            .collect();
         let books: std::collections::HashSet<_> =
             manuscript_rows.iter().cloned().chain([binder::MANUSCRIPT.id()]).collect();
         let stale = self.stale_ids.clone();
@@ -286,7 +297,6 @@ impl Workspace {
         let book_color = crate::theme::manuscript_color(cx);
         let adding = self.adding();
         let empty_types = self.show_empty_types;
-        let chapters: std::collections::HashSet<_> = self.project.chapters().map(|s| s.id.clone()).collect();
         let selected_in_view = self.manuscript().and_then(|_| self.pane.story_selection.clone());
         let this = cx.entity().downgrade();
         v_flex()
@@ -415,7 +425,7 @@ impl Workspace {
                 })
                 .context_menu(move |_, entry, menu, _, cx| {
                     let row = RowMenu::new(menu, menu_target.clone(), &entry.item().id);
-                    row.build(&levels, empty_types, &chapters, split, cx)
+                    row.build(&levels, empty_types, split, cx)
                 }),
                 cx,
             ))

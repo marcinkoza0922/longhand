@@ -61,7 +61,10 @@ impl Workspace {
         let codex =
             |id: &longhand_core::Slug| Some((format!("codex:{id}"), self.project.entity_type(id)?.name.clone()));
         match item {
-            BinderRef::Scene(_) => Some(("scene".into(), "Scene".into())),
+            BinderRef::Scene(id) => {
+                let level = self.project.scene_level(id).unwrap_or_else(|| self.project.levels().lowest());
+                Some((format!("level:{}", level.id), level.name.clone()))
+            }
             BinderRef::Section(id) => {
                 let level = &self.project.structure.section(id)?.level;
                 Some((format!("level:{level}"), self.project.levels().get(level)?.name.clone()))

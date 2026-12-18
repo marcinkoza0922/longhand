@@ -126,7 +126,7 @@ impl Workspace {
             include: self.project.manifest.export.include,
             previews,
             active: self.active_book(cx),
-            level: self.project.levels().lowest().clone(),
+            level: self.project.levels().chapter_level().clone(),
         })
     }
 

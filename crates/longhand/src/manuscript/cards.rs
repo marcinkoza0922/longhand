@@ -31,7 +31,7 @@ pub(super) fn thread_dots(scene: &Slug, threads: &[ThreadMark], cx: &App) -> Any
 }
 
 /// "1,200 words".
-pub(super) fn words(n: usize) -> String {
+pub(crate) fn words(n: usize) -> String {
     if n == 1 { "1 word".to_owned() } else { format!("{} words", thousands(n)) }
 }
 

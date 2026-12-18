@@ -11,16 +11,15 @@ A few ideas run through the whole app:
 - **The keyboard comes first.** Everything you do often has a key, and you can choose Standard, Helix or Vim keys. See [Keyboard](keyboard.md).
 
 ## Creating or opening a project
-<!-- keywords: new novel, new book, start a book, start writing, plan on cards, import a manuscript, open folder, recent projects -->
+<!-- keywords: new novel, new book, start a book, start writing, import a manuscript, open folder, recent projects -->
 
-When Longhand starts without a project, the welcome screen offers four ways to start a **New project**.
+When Longhand starts without a project, the welcome screen offers three ways to start a **New project**.
 
-- **Start writing…** (**File › New Project…**, {longhand::NewProject}) puts the cursor in the first scene in the [Writing layout](appearance.md#writing-and-reviewing-layouts). Start typing. To add details, click the strip on the right or press {workspace::FocusInspector}. To see comments, links and spelling marks, switch to Reviewing with {workspace::SwitchLayout}.
-- **Plan on cards…** (**File › New Project on Cards…**, {longhand::NewProjectOnCards}) puts the cursor in the first card’s synopsis. Describe what happens, press `Escape`, then add another card with {workspace::NewScene}. See [The corkboard](planning.md#the-corkboard).
+- **Start writing…** (**File › New Project…**, {longhand::NewProject}) creates a project and puts the cursor in the first document in the [Writing layout](appearance.md#writing-and-reviewing-layouts). Start typing, or switch to **Corkboard** or **Outline** from the prominent view buttons at the top of the pane. To add details, click the strip on the right or press {workspace::FocusInspector}. To see comments, links and spelling marks, switch to Reviewing with {workspace::SwitchLayout}.
 - **Import a manuscript…** ({workspace::ImportManuscript}) lets you [preview a draft](export.md#importing-a-manuscript) from Word, OpenDocument, Markdown or plain text and create a project with just those chapters.
 - **Import from Scrivener…** ({longhand::ImportScrivener}) makes a new project from a Scrivener project (see [Importing a Scrivener project](export.md#importing-a-scrivener-project)).
 
-For writing or planning, enter a project name, choose its folder location and pick a starting structure preset (**Part › Chapter** by default, or **Chapter**, **Act › Chapter**, **Book › Part › Chapter** or **Series**). Both choices give you an initial chapter with an empty scene, the default Codex types and a first commit.
+When creating a project, enter a project name, choose its folder location (`~/Documents/Longhand Projects` by default), pick a starting structure preset (**Act › Chapter › Scene** by default, or **Chapter › Scene**, **Book › Act › Chapter › Scene** or **Series (Volume › Act › Chapter › Scene)**), and optionally tick any special front- or back-matter sections (such as **Foreword**, **Preface**, **Introduction**, **Afterword** or **Appendix**). Longhand creates the starter chapter with an empty scene, any ticked special sections, the default Codex types and a first commit.
 
 Under **Open** you can return to an existing novel or try the sample.
 

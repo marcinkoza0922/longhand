@@ -63,28 +63,31 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         input.select_all(cx);
-        // Enter can fire both the input event and the dialog's OK. Only
-        // the first may submit and close, or we'd close the picker below.
+        // Enter can fire both the input event and the dialog's OK. Run and
+        // close exactly once, closing the dialog BEFORE running `submit` so
+        // any new focus (a new scene editor, a card synopsis, or a follow-up
+        // dialog) isn't overwritten by dialog close focus restoration.
         let done = Rc::new(Cell::new(false));
+        let previous_focus = window.focused(cx);
         let run = {
             let input = input.clone();
-            move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+            let previous_focus = previous_focus.clone();
+            Rc::new(move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
                 if done.replace(true) {
-                    return false;
+                    return;
                 }
-                match submit(this, input.value(cx), window, cx) {
+                let value = input.value(cx);
+                window.close_dialog(cx);
+                if let Some(focus) = &previous_focus {
+                    focus.focus(window, cx);
+                }
+                match submit(this, value, window, cx) {
                     Ok(()) => this.notice = None,
                     Err(message) => this.report(message.into(), cx),
                 }
-                true
-            }
+            })
         };
-        let run = Rc::new(run);
-        // Restore focus immediately on Enter even when the dialog's OK
-        // already started closing it. Otherwise the next key is lost
-        // while the dialog plays its exit animation.
         // Several lines: Enter is a new line, and only Ctrl+Enter submits.
-        let previous_focus = window.focused(cx);
         let multi_line = matches!(input, prompt::PromptBox::Text(_));
         let on_event = {
             let run = run.clone();
@@ -92,12 +95,7 @@ impl Workspace {
                 if let InputEvent::PressEnter { secondary, .. } = event
                     && (*secondary || !multi_line)
                 {
-                    if run(this, window, cx) {
-                        window.close_dialog(cx);
-                    }
-                    if let Some(focus) = &previous_focus {
-                        focus.focus(window, cx);
-                    }
+                    run(this, window, cx);
                 }
             }
         };
@@ -147,7 +145,8 @@ impl Workspace {
                         .child(DialogAction::new().child(Button::new("prompt-ok").primary().label(ok))),
                 )
                 .on_ok(move |_, window, cx| {
-                    this.update(cx, |this, cx| run(this, window, cx)).unwrap_or(true)
+                    this.update(cx, |this, cx| run(this, window, cx)).ok();
+                    false
                 })
         });
     }

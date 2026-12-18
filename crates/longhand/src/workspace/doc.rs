@@ -90,6 +90,7 @@ impl OpenDoc {
             Doc::Scene(editor) => Some(editor.clone()),
             Doc::Entity(sheet) => Some(sheet.read(cx).body().clone()),
             Doc::Note(note) => Some(note.body(cx)),
+            Doc::Manuscript(ManuscriptDoc::Reading(view)) => view.read(cx).active_editor(),
             Doc::Timeline(_)
             | Doc::Knowledge(_)
             | Doc::Threads(_)

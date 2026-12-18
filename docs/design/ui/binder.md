@@ -6,9 +6,15 @@ a **+** on what can hold something, and dragging. What the binder lists is
 in [its sections](../sections/README.md).
 
 The tree always needs a visible row that supports the command. A group
-or empty result cannot pass a move, rename, ID change or deletion to an
+or empty result cannot pass a move, rename or deletion to an
 open document. A right-click menu resolves its own row by ID again when
 the writer chooses a command. Opening the menu leaves navigation alone.
+Right-click menus stay lean: each Project folder or Codex type offers only
+the **New** commands for its direct children (e.g. **New part** on Project,
+**New chapter** on a part, **New scene** on a chapter, **New character…** on
+Characters), along with **Rename…**, **Move to…**, **Edit … schema…**,
+item-specific actions and **Delete…** (omitting **Change ID…**, **Move up/down**
+and **New type…** from rows).
 
 **Edit structure…** on Project opens the hierarchy. **Manage schemas…**
 on Codex opens [Schemas](novel-settings.md#the-pages). Scenes, sections,

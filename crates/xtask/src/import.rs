@@ -71,9 +71,9 @@ fn sample(out: &Path, format: Sample) -> Result<PathBuf> {
         fs::remove_dir_all(&dir)?;
     }
     let mut project = Project::create(dir.join("project"), "Harbour")?;
-    let first_chapter = project.structure.sections.first().ok_or("a new project has a chapter")?;
+    let first_chapter = project.chapters().next().ok_or("a new project has a chapter")?;
     let first = first_chapter.id.clone();
-    let untitled = first_chapter.scenes.first().ok_or("a new project has a scene")?.clone();
+    let untitled = project.structure.scenes().next().ok_or("a new project has a scene")?.clone();
     let mut n = 0;
     for (ix, (title, scenes)) in CHAPTERS.iter().enumerate() {
         let chapter = if ix == 0 {

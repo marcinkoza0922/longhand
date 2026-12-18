@@ -6,9 +6,10 @@ as the binder. The three views share a control in each pane header.
 
 ## Ways in
 
-- **From the page.** Choose Corkboard, Outline or Read in the header. The
-  selected view stays marked. In a narrow pane the same choices are in
-  Views or the current view's dropdown. [Split pane](../side-by-side.md)
+- **From the page.** Prominent icon buttons for **Corkboard** and **Outline**
+  sit beside **Read** in the pane header. The selected view stays marked with
+  primary styling. In a narrow pane the same choices appear with their icons in
+  **Views** or the current view's dropdown. [Split pane](../side-by-side.md)
   opens a companion while keeping the original document in place.
 
 - **The binder.** A click on the name of the Project row opens the view
@@ -21,15 +22,19 @@ as the binder. The three views share a control in each pane header.
 - **Startup**: `corkboard` and `outline` are among [what opens with a
   project](../README.md#startup).
 - Each opens at the scene the writer comes from.
-- In a [series](../../improvements/multiple-manuscripts.md), a manuscript
-  section opens Read and keeps its scope when switching to the corkboard
-  or outline. The header names the scope in each pane.
+- **Any container section** (book, act, part, chapter) keeps its scope when
+  switching between Read, Corkboard and Outline. Inside the corkboard or
+  outline, breadcrumbs and a **parent nav link** (`↑`) step up a level, while
+  **drill-down links** (`→`, or double-clicking a section) zoom into that
+  container so its children become the top level shown.
 
 ## What the three have in common
 
-- **The selected scene is selected everywhere**: in the binder, in the
-  inspector, and for every command about a scene (rename, delete, move,
-  merge). The binder doesn't open it: a click on its name there does.
+- **The selected scene or section is selected everywhere**: in the binder, in
+  the inspector, and for every command about it (rename, delete, move, merge).
+  Sections carry their own editable **synopsis** alongside custom fields.
+  Deleting a completely blank entry removes it immediately (with Undo in the
+  status bar); anything with content or children asks for confirmation first.
 - **Completed edits** go to the workspace (`StoryEvent::SceneMeta`) and
   are written after the same pause as inspector edits. A card synopsis
   updates as the writer types. Outline cells keep a local draft.
@@ -74,37 +79,51 @@ The layout choices below and each view’s legend are kept in UI state
 
 ## The corkboard
 
-A card per scene under its section's heading: title, synopsis, status, POV,
-a dot per thread (also those it is in through its events), and words against
-the goal.
+A multi-level card board: expanded container sections (acts, parts, chapters)
+render as selectable headings with their synopsis, child count, word count,
+drill-down (`→`), Read, **+** add-child and delete controls; collapsed sections
+render as index cards in the grid alongside scenes. Each scene card shows its
+title, synopsis, status, POV, thread dots, words against goal, and a delete
+control.
 
+- **Expand and collapse**: click a section's chevron (`▸` / `▾`) to expand or
+  collapse its lower levels in place, or use **Expand all** and **Collapse** in
+  the header to view all lower levels or roll up to the current scope's top
+  items.
 - **Compact** (`C`) fits more cards across and shows one line of synopsis.
   An edited card expands. The POV has a line of its own in both sizes.
-- **The synopsis is edited on the card**: a click on it once the card is
-  selected, or `Space` (`i` in Helix and Vim). `Escape` goes back to the
-  cards. A double-click anywhere on the card, or `Enter`, opens the scene.
+- **The synopsis is edited on the card** (for both scenes and sections): a
+  click on it once the card is selected, or `Space` (`i` in Helix and Vim).
+  `Escape` goes back to the cards. A double-click or `Enter` opens a scene or
+  drills down into a section.
 - **Cards are dragged**, with the binder's own code for where they land: a
-  line beside a card, or a chapter's heading lit for its end. Near the top
-  or the bottom the board scrolls.
+  line beside a card, or a chapter's heading or collapsed card lit for its end.
+  Near the top or the bottom the board scrolls.
 - **`Alt+Up` and `Alt+Down`** move a card earlier and later, the binder's
   Move up and Move down. The plan was `Alt` with all four arrows, but
   `Alt+Left` and `Alt+Right` are [Back and Forward](../back-and-forward.md).
-- **New scene** goes after the selected card and stays on the board, with
-  the keyboard in its synopsis: someone planning wants the next card, not
-  the page.
-- A click on a section's heading opens it to read.
+- **Adding items**: the header **+** button matches the current scope's direct
+  child level (and every section offers its own **+** button), prompting with a
+  pattern-detected title when existing siblings follow a numbering scheme.
 
 **Card details** (`D`) shows checked fields, their order and move controls
 for the current card size. **More** holds controls that would overflow a
 narrow pane. Point for the full value and
-click to edit. Both the corkboard and outline show section fields such
-as a chapter synopsis under their heading. A click edits the field.
+click to edit. Both the corkboard and outline show section fields below their
+row or heading. A click edits the field.
 
 ## The outline
 
-A row per scene under its section's heading, with the columns Scene, Status,
+A multi-level tree table with selectable, editable container rows (acts, parts,
+chapters) and indented scene rows underneath, with the columns Scene, Status,
 POV, Synopsis, Goal, Words, Time and Threads.
 
+- **Multi-level navigation and expansion**: click a section's chevron (`▸` /
+  `▾`) to expand or collapse its children, or use **Expand all** / **Collapse**
+  in the header. Use a section's drill-down link (`→`, or double-click /
+  `Enter`) to zoom into it, and the parent nav link or breadcrumbs in the
+  header to step back up. Each section also offers Read, **+** add-child and
+  delete buttons; scene rows offer a delete button on hover or selection.
 - **Columns** (`C`) opens a checkbox dropdown at its button. Each choice
   updates the table and leaves the list open. Type to search or use arrows
   and Space. Escape or a click outside dismisses it. **Compact
@@ -117,8 +136,9 @@ POV, Synopsis, Goal, Words, Time and Threads.
   including the position and width of hidden fields, keyed by the stable
   field key.
 - **Cells are edited in place**: a click on the selected one, a double-click,
-  or `Space` (`i`). Title, synopsis, goal and [time](README.md#times-as-text)
-  are typed; status, POV and threads come from lists, the inspector's own.
+  or `Space` (`i`). Title and synopsis are editable on both sections and
+  scenes; goal and [time](README.md#times-as-text) are typed on scenes;
+  status, POV and threads come from lists, the inspector's own.
   Status opens on the current value in the cell. Enter, Tab and Save apply a
   complete value. Escape cancels. An invalid Enter leaves the draft for
   correction. Leaving an invalid cell restores the previous value with
@@ -135,20 +155,27 @@ POV, Synopsis, Goal, Words, Time and Threads.
 
 ## Reading
 
-The scenes of a chapter, a part or the whole novel on one page, as in
-the scene editor, each under its title in small, quiet letters (parts and chapters
-have proper ones).
+The text files of a chapter, a part, any parent folder, or the whole novel on
+one continuous editable page, each under its quiet title (or proper heading for
+levels printed in the book).
 [Chapter and scene templates](../../improvements/chapter-and-scene-templates.md)
 control the heading and the marker before each subsequent written scene.
-Read keeps empty scene labels available for editing.
+Read keeps empty child text files available for editing.
 
-- A double-click edits a scene at that word, `Enter` at the paragraph at the
-  top of the page. Clicking a scene title edits from its beginning.
-- Arrows and `Space` scroll; `[` and `]` go from scene to scene. The header
-  has the words of what is on the page.
-- A chapter's page is a document of its own, so two can be [side by
+- Clicking into any child text file edits it directly in place (views up to 20
+  children mount inline editors for every child on open; larger views mount
+  them on click without leaving the page). Each child saves back to its own
+  file with its own undo history, annotations and inspector details. Pressing
+  `Up` on the first line or `Down` on the last line steps into the neighbouring
+  child.
+- Double-clicking a scene title opens it standalone; `Enter` opens the top
+  scene. Arrows and `Space` scroll; `[` and `]` go from scene to scene. The
+  header has the live word count of what is on the page.
+- A parent folder's page is a document of its own, so two can be [side by
   side](../side-by-side.md), and it is in Go to recent….
-- Comments, findings, spelling and revision marks appear only while editing.
+- An empty parent folder offers a button to create its first direct child item,
+  and a chapter's Read header offers **New scene**. Adding a scene from the
+  chapter text editor inherits the chapter's title without prompting.
 
 **Editing a transition** ([milestone 26](../../improvements/coming-back-tomorrow.md)).
 The scene takes the middle of the page. Up to two lines each of the

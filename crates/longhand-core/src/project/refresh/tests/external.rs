@@ -145,7 +145,7 @@ fn types_structure_and_manifest() {
     assert_eq!(project.structure.sections[0].title, "Arrivals", "kept");
     fs::remove_file(&structure).unwrap();
     assert!(!project.refresh().structure, "a missing structure.toml is left alone");
-    assert_eq!(project.structure.sections.len(), 1);
+    assert_eq!(project.chapters().count(), 1);
 
     let manifest = root.join(MANIFEST_FILE);
     let text = fs::read_to_string(&manifest).unwrap();

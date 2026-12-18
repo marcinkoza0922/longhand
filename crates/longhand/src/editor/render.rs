@@ -6,12 +6,49 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{
-    GUTTER_RIGHT, SceneEditor, TEXT_PADDING, ProseKind, marks,
+    GUTTER_RIGHT, ProseKind, SceneEditor, SceneEditorEvent, TEXT_PADDING, marks,
     paragraph_spacing, prose_column_width, prose_font, prose_size,
 };
 
 
 impl SceneEditor {
+    /// Auto-size vertically to full wrapped content inside a parent combined
+    /// view. Implies `embedded = true`.
+    pub fn set_inline(&mut self, inline: bool) {
+        self.inline = inline;
+        if inline {
+            self.embedded = true;
+        }
+    }
+
+    /// Measured or estimated pixel height for inline stacking.
+    pub fn inline_height(&self, cx: &App) -> f32 {
+        use longhand_core::num::LossyFrom as _;
+        let (size, line_height) = prose_size(cx);
+        let row_px = f32::from(size) * line_height;
+        let min_h = row_px * 1.5 + 16.;
+        let measured = self.state.read(cx).content_height_f64();
+        if measured > 0. {
+            (f32::lossy_from(measured) + 16.).max(min_h)
+        } else {
+            let lines = self.text.lines().count().max(1);
+            (f32::lossy_from(lines) * row_px + 24.).max(min_h)
+        }
+    }
+
+    /// Set the cursor to the very end of the text and focus the editor.
+    pub fn focus_at_end(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let len = self.text.len();
+        self.focus(window, cx);
+        self.set_cursor(len, window, cx);
+    }
+
+    /// Set the cursor to `offset` and focus the editor.
+    pub fn focus_at(&self, offset: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.focus(window, cx);
+        self.set_cursor(offset, window, cx);
+    }
+
     /// The desk beside the sheet: a click there puts the keyboard in the
     /// text without moving the cursor, and the wheel scrolls the sheet.
     fn desk_side(&self, id: &'static str, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -25,6 +62,26 @@ impl SceneEditor {
             this.state.update(cx, |state, cx| state.scroll_by_y_f64(f64::from(delta), cx));
         }))
     }
+    fn on_inline_key_down(&mut self, event: &KeyDownEvent, _window: &mut Window, cx: &mut Context<Self>) {
+        if !self.inline || self.modal.mode != super::modal::Mode::Insert {
+            return;
+        }
+        if event.keystroke.modifiers.modified() {
+            return;
+        }
+        let cursor = self.cursor(cx);
+        match event.keystroke.key.as_str() {
+            "up" if self.text.get(..cursor).is_none_or(|before| !before.contains('\n')) => {
+                cx.stop_propagation();
+                cx.emit(SceneEditorEvent::BoundaryUp);
+            }
+            "down" if self.text.get(cursor..).is_none_or(|after| !after.contains('\n')) => {
+                cx.stop_propagation();
+                cx.emit(SceneEditorEvent::BoundaryDown);
+            }
+            _ => {}
+        }
+    }
 }
 
 impl Render for SceneEditor {
@@ -37,13 +94,16 @@ impl Render for SceneEditor {
         {
             self.sync_spacing(cx);
         }
-        self.sync_typewriter(window, cx);
+        if !self.inline {
+            self.sync_typewriter(window, cx);
+        }
         let key_context = self.key_context(cx);
 
         let root = v_flex()
             .size_full()
             .key_context(key_context)
-            .capture_key_down(cx.listener(Self::on_modal_key_down));
+            .capture_key_down(cx.listener(Self::on_modal_key_down))
+            .when(self.inline, |this| this.capture_key_down(cx.listener(Self::on_inline_key_down)));
         let root = Self::diagnostic_actions(root, cx);
         let root = Self::prose_key_actions(root, cx);
         let root = Self::clipboard_actions(root, cx);
@@ -62,6 +122,52 @@ impl Render for SceneEditor {
             .on_action(cx.listener(Self::on_go_to_entity))
             .on_action(cx.listener(Self::on_go_to_entity_to_side))
             .capture_action(cx.listener(Self::on_backspace));
+        if self.inline {
+            let height = self.inline_height(cx);
+            if (height - self.inline_height).abs() > 0.5 {
+                self.inline_height = height;
+                cx.emit(SceneEditorEvent::HeightChanged);
+            }
+            return v_flex()
+                .w_full()
+                .h(px(height))
+                .relative()
+                .child(
+                    div()
+                        .id("inline-scene-text")
+                        .relative()
+                        .size_full()
+                        .on_mouse_move(cx.listener(Self::on_pointer_move))
+                        .on_hover(cx.listener(Self::on_text_hover))
+                        .child(
+                            prose.child(
+                                Editor::new(&self.state)
+                                    .appearance(false)
+                                    .bordered(false)
+                                    .h_full()
+                                    .px(px(TEXT_PADDING))
+                                    .py_2()
+                                    .font_family(prose_font(cx))
+                                    .text_size(prose_size(cx).0)
+                                    .line_height(relative(prose_size(cx).1))
+                                    .context_menu(move |menu, _, cx| {
+                                        this.upgrade().map_or(menu, |editor| editor.read(cx).context_menu(cx))
+                                    }),
+                            ),
+                        )
+                        .child(
+                            div()
+                                .absolute()
+                                .top_0()
+                                .bottom_0()
+                                .left(px(GUTTER_RIGHT - marks::GUTTER_WIDTH))
+                                .w(px(marks::GUTTER_WIDTH))
+                                .child(self.render_gutter(cx)),
+                        )
+                        .child(div().absolute().top_0().bottom_0().left_0().right_0().child(self.render_caret_marks(cx))),
+                )
+                .children(self.render_card(window, cx));
+        }
         v_flex().size_full()
             .when(!self.embedded && !self.focus_mode && self.kind == ProseKind::Formatted, |this| {
                 this.child(self.toolbar(cx))

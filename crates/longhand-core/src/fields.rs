@@ -107,6 +107,27 @@ impl Field {
         self.target.strip_prefix("level:") == Some(level.as_str())
     }
 
+    /// Whether this field targets text-file (leaf) items rather than parent
+    /// container sections. Legacy format-8 fields used `target = "scene"`;
+    /// current fields use `target = "level:<leaf_id>"`.
+    pub fn on_text_files(&self, levels: &crate::levels::Levels) -> bool {
+        if self.target == "scene" {
+            return true;
+        }
+        self.target
+            .strip_prefix("level:")
+            .and_then(|s| Slug::new(s).ok())
+            .is_some_and(|id| levels.is_leaf(&id))
+    }
+
+    /// Whether this field applies to a text file belonging to `leaf_level`.
+    pub fn matches_leaf(&self, leaf_level: Option<&Slug>) -> bool {
+        if self.target == "scene" {
+            return true;
+        }
+        leaf_level.is_some_and(|level| self.on_level(level))
+    }
+
     pub fn check_definition(&self, project: &Project) -> Result<()> {
         if self.target != "scene" && !project.levels().iter().any(|l| self.on_level(&l.id)) {
             return Err(Error::Invalid(format!("Unknown field target “{}”", self.target)));

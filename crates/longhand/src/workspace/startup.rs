@@ -13,7 +13,6 @@ use crate::ui_state::UiState;
 pub(crate) enum Start {
     Open,
     Writing,
-    Cards,
 }
 
 impl Workspace {
@@ -23,12 +22,6 @@ impl Workspace {
                 let first = self.project.structure.scenes().next().cloned();
                 if let Some(id) = first {
                     self.open_scene(id, true, window, cx);
-                }
-            }
-            Start::Cards => {
-                self.open_manuscript(binder::ManuscriptView::Corkboard, true, window, cx);
-                if let Some(doc) = self.manuscript() {
-                    doc.edit_new(window, cx);
                 }
             }
             Start::Open => self.restore_documents(restored, window, cx),

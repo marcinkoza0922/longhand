@@ -98,6 +98,13 @@ impl Workspace {
             StoryEvent::Open(_)
             | StoryEvent::OpenPassage(_)
             | StoryEvent::OpenScene { .. }
+            | StoryEvent::MountEditor { .. }
+            | StoryEvent::NewChildSection { .. }
+            | StoryEvent::ScopeSection(_)
+            | StoryEvent::SectionSynopsis { .. }
+            | StoryEvent::RenameSection { .. }
+            | StoryEvent::AddItem { .. }
+            | StoryEvent::DeleteItem(_)
             | StoryEvent::SaveFact(_)
             | StoryEvent::MarkUpToDate(_)
             | StoryEvent::ReviewFact(_)
@@ -114,6 +121,35 @@ impl Workspace {
             StoryEvent::Open(item) => self.open_item(item.clone(), true, window, cx),
             StoryEvent::OpenPassage(id) => self.open_passage(id, None, window, cx),
             StoryEvent::OpenScene { scene, at } => self.edit_while_reading(scene, *at, window, cx),
+            StoryEvent::MountEditor { scene, at } => {
+                if let Some(crate::manuscript::ManuscriptDoc::Reading(view)) = self.manuscript().cloned() {
+                    self.mount_inline_editor(&view, scene, *at, window, cx);
+                }
+            }
+            StoryEvent::NewChildSection { level } => {
+                self.new_child_from_reader(level, window, cx);
+            }
+            StoryEvent::ScopeSection(section) => {
+                self.scope_manuscript(section.clone(), window, cx);
+            }
+            StoryEvent::SectionSynopsis { section, synopsis } => {
+                self.section_synopsis_edited(section, synopsis, cx);
+            }
+            StoryEvent::RenameSection { section, title } => {
+                if let Err(e) = self.project.rename_section(section, title) {
+                    self.report_error(e, cx);
+                } else {
+                    self.structure_changed(cx);
+                }
+            }
+            StoryEvent::AddItem { parent, level } => {
+                self.add_item_in(parent.clone(), level, window, cx);
+            }
+            StoryEvent::DeleteItem(item) => {
+                if self.can_delete(item) {
+                    self.ask_to_delete(item.clone(), window, cx);
+                }
+            }
             StoryEvent::Selected(selection) => {
                 if self.pane.story_selection != *selection {
                     // Edits to the scene shown before are written first.

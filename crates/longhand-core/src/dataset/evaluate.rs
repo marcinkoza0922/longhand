@@ -49,7 +49,7 @@ fn date_bound(project: &Project, q: &Query, filter: &Condition) -> Result<Option
 fn planning_field<'p>(project: &'p Project, q: &Query, key: &str) -> Option<&'p Field> {
     let key = key.strip_prefix("custom.")?;
     project.manifest.manuscript.fields.iter().find(|field| {
-        field.key == key && ((q.source == Source::Scenes && field.target == "scene")
+        field.key == key && ((q.source == Source::Scenes && field.on_text_files(project.levels()))
             || q.level.as_ref().is_some_and(|id| field.on_level(id)))
     })
 }

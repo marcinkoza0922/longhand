@@ -98,6 +98,7 @@ fn saved_edits_are_in_the_history(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_conflict_found_at_the_last_moment_stops_it(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
+    cx.simulate_input("Mine.");
     ask_to_delete(&workspace, &BinderRef::Scene(slug("untitled-scene")), cx);
     workspace.update(cx, |ws, _| ws.pane.save_state = SaveState::Conflict);
     press("enter", cx);

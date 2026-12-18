@@ -16,7 +16,7 @@ const OPS: usize = 24;
 /// Input: a preset, what to do (24 bytes), and `structure.toml`.
 pub fn run(data: &[u8]) {
     let mut input = Input::new(data);
-    let preset = input.pick(&ProjectPreset::ALL).unwrap_or(ProjectPreset::PartChapter);
+    let preset = input.pick(&ProjectPreset::ALL).unwrap_or(ProjectPreset::ActChapter);
     let mut ops = input.header(OPS);
     let Some(text) = input.text() else { return };
     let Ok(mut structure) = toml::from_str::<Structure>(text) else { return };

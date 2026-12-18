@@ -196,6 +196,7 @@ fn hand_made_lists_keep_everything() {
                 id: slug(&format!("x{ix}")),
                 parent: (random.below(3) > 0).then(|| slug(&format!("x{}", random.below(count + 1)))),
                 title: "X".into(),
+                synopsis: String::new(),
                 scenes: if random.below(2) == 0 { vec![slug(&format!("s{ix}"))] } else { vec![] },
             });
         }

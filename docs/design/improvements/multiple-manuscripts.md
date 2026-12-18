@@ -38,16 +38,18 @@ name = "Manuscript"
 role = "manuscript"
 ```
 
-- Any level that is not a sublevel (or ancestor) of another manuscript level
-  can take this role. You can organize multiple manuscript levels under
-  different non-manuscript organizing levels (for example, `Trilogy › Book`
-  alongside `Anthology › Story`). The **Manuscript** toggle does not appear on
-  sublevels of a manuscript level.
+- Any level that is not a sublevel or ancestor of another manuscript level can
+  take this role. You can organize multiple manuscript levels under different
+  non-manuscript organizing levels (for example, `Trilogy › Book` alongside
+  `Anthology › Story`). **Manuscript** and **Include in manuscript** never
+  appear on the same level: sublevels of a manuscript level show only
+  **Include in manuscript** (no nested manuscripts), while levels outside a
+  manuscript show only **Manuscript** (disabled when any sublevel is already a
+  manuscript).
 - Manuscript levels and their sections use a distinct semantic color (`book`)
   and book icon in the schema tree and binder.
-- The role supplies the book title and takes the place of **Include in
-  manuscript** for that level; ancestors above a manuscript are never printed
-  as divisions inside its exports.
+- The role supplies the book title; ancestors above a manuscript are never
+  printed as divisions inside its exports.
 - Without the role, the project is one manuscript as today. The
   **Book › Part › Chapter** preset still makes divisions of a single work.
   Never infer a role from the spelling of a name or ID.

@@ -37,31 +37,43 @@ fn addition(label: &'static str, action: impl Action) -> Addition {
     (label.into(), Box::new(action))
 }
 
-/// A section of a level.
+/// A section or leaf text file of `level`.
 fn new_section(levels: &Levels, level: &Slug, name: &str) -> Addition {
-    // The lowest has a command of its own, whose key the menu shows.
-    let action: Box<dyn Action> =
-        if levels.is_lowest(level) { Box::new(NewSection) } else { Box::new(NewSectionOf { level: level.clone() }) };
+    let action: Box<dyn Action> = if levels.chapter_level().id == *level && !levels.is_leaf(level) {
+        Box::new(NewSection)
+    } else if levels.is_leaf(level) && levels.lowest().id == *level && levels.get(level).is_some_and(|l| !l.in_book) {
+        Box::new(NewScene)
+    } else {
+        Box::new(NewSectionOf { level: level.clone() })
+    };
     (format!("New {name}").into(), action)
 }
 
-/// A section of each level, in tree order, and a scene.
+/// Only the direct top-level items under Project.
 pub(super) fn in_manuscript(levels: &Levels) -> Vec<Addition> {
-    let sections = levels.tree_order().into_iter().map(|level| new_section(levels, &level.id, &level.lower()));
-    sections.chain([addition("New scene", NewScene)]).collect()
+    levels
+        .children(None)
+        .into_iter()
+        .map(|level| new_section(levels, &level.id, &level.lower()))
+        .collect()
 }
 
-/// What goes straight into a section of `level`.
-fn in_section(levels: &Levels, level: &Slug) -> Vec<Addition> {
-    if levels.is_lowest(level) {
-        return vec![addition("New scene", NewScene)];
-    }
-    let inside = levels.tree_order().into_iter().filter(|inner| levels.allows(Some(level), &inner.id));
-    inside.map(|inner| new_section(levels, &inner.id, &inner.lower())).collect()
+/// Only the direct child levels of `level`.
+pub(super) fn in_section(levels: &Levels, level: &Slug) -> Vec<Addition> {
+    levels
+        .children(Some(level))
+        .into_iter()
+        .map(|inner| new_section(levels, &inner.id, &inner.lower()))
+        .collect()
 }
 
 pub(super) fn in_codex() -> Vec<Addition> {
     vec![addition("New entry…", NewEntity)]
+}
+
+/// Creating an entry of a specific Codex type or subtype.
+pub(super) fn in_entity_type(name: &str) -> Vec<Addition> {
+    vec![(format!("New {}…", name.to_lowercase()).into(), Box::new(NewEntity))]
 }
 
 fn in_story() -> Vec<Addition> {
@@ -77,9 +89,17 @@ pub(super) fn in_notes() -> Vec<Addition> {
 }
 
 /// What a row's **+** offers: nothing for a row that holds nothing.
-fn in_row(row: &SharedString, levels: &Levels, sections: &HashMap<SharedString, Slug>) -> Vec<Addition> {
+fn in_row(
+    row: &SharedString,
+    levels: &Levels,
+    sections: &HashMap<SharedString, Slug>,
+    entity_types: &HashMap<SharedString, String>,
+) -> Vec<Addition> {
     if let Some(level) = sections.get(row) {
         return in_section(levels, level);
+    }
+    if let Some(name) = entity_types.get(row) {
+        return in_entity_type(name);
     }
     if *row == binder::RESEARCH.id() || matches!(BinderRef::parse(row), Some(BinderRef::ResearchFolder(_))) {
         return vec![addition("Add research…", super::super::research::AddResearch)];
@@ -119,13 +139,15 @@ pub(super) struct Adding {
     levels: Levels,
     /// Each section's level, by its row's id.
     sections: HashMap<SharedString, Slug>,
+    /// Each Codex type/subtype's singular name, by its row's id.
+    entity_types: HashMap<SharedString, String>,
 }
 
 impl Adding {
     /// The **+** of row `ix`, if it can hold something. It shows with the
     /// pointer on the row, and on the selected row.
     pub(super) fn button(&self, ix: usize, row: &SharedString, selected: bool) -> Option<AnyElement> {
-        let additions = in_row(row, &self.levels, &self.sections);
+        let additions = in_row(row, &self.levels, &self.sections, &self.entity_types);
         let (label, action) = additions.first()?;
         let only = (additions.len() == 1).then(|| (label.clone(), action.boxed_clone()));
         let name = format!("binder-add-{row}");
@@ -169,11 +191,15 @@ impl Adding {
 impl Workspace {
     pub(super) fn adding(&self) -> Adding {
         let sections = self.project.structure.sections.iter();
+        let entity_types = self.project.entity_types().map(|(id, ty)| {
+            (BinderRef::EntityType(id.clone()).id(), ty.name.clone())
+        });
         Adding {
             binder: self.binder.clone(),
             focus: self.focus.clone(),
             levels: self.project.levels().clone(),
             sections: sections.map(|s| (BinderRef::Section(s.id.clone()).id(), s.level.clone())).collect(),
+            entity_types: entity_types.collect(),
         }
     }
 }

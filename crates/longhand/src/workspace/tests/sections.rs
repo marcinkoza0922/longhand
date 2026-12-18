@@ -21,10 +21,11 @@ fn slug(id: &str) -> Slug {
     Slug::new(id).unwrap()
 }
 
-/// The manuscript's sections as `id` or `id in parent`, in order.
+/// The manuscript's container sections as `id` or `id in parent`, in order.
 fn sections(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Vec<String> {
     workspace.read_with(cx, |ws, _| {
-        let sections = ws.project.structure.sections.iter();
+        let levels = ws.project.levels();
+        let sections = ws.project.structure.sections.iter().filter(|s| !levels.is_leaf(&s.level));
         sections.map(|s| s.parent.as_ref().map_or_else(|| s.id.to_string(), |p| format!("{} in {p}", s.id))).collect()
     })
 }
@@ -38,11 +39,13 @@ fn select(workspace: &Entity<Workspace>, id: &str, cx: &mut VisualTestContext) {
     cx.run_until_parked();
 }
 
-/// Pick `level` in New section….
+/// Pick `level` in New section… and accept the suggested title.
 fn new_section(level: &str, cx: &mut VisualTestContext) {
     cx.dispatch_action(crate::workspace::NewSectionOfLevel);
     cx.run_until_parked();
     cx.simulate_input(level);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
 }
@@ -80,6 +83,8 @@ fn a_part_is_made_and_chapters_move_into_it(cx: &mut TestAppContext) {
 
     // A new scene in an empty part needs a chapter there, and gets one.
     cx.simulate_keystrokes("ctrl-n");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert_eq!(sections(&workspace, cx), ["chapter-1", "part-1", "chapter-2 in part-1"]);
 
@@ -125,7 +130,7 @@ fn deleting_a_part_keeps_its_chapters(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert_eq!(sections(&workspace, cx), ["chapter-1"]);
-    workspace.read_with(cx, |ws, _| assert_eq!(ws.project.structure.sections[0].scenes.len(), 1));
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.project.structure.scenes_in(&slug("chapter-1")).count(), 1));
 }
 
 #[gpui::test]
@@ -136,11 +141,11 @@ fn renaming_and_options_change_the_levels(cx: &mut TestAppContext) {
 
     // Renaming Part to Act applies at once and derives the new ID.
     change(&view, LevelChange::Rename { level: slug("part"), name: "Act".into() }, cx);
-    assert_eq!(level_names(&workspace, cx), ["Act", "Chapter"]);
+    assert_eq!(level_names(&workspace, cx), ["Act", "Chapter", "Scene"]);
     let saved = fs::read_to_string(root.join("longhand.toml")).unwrap();
     assert!(saved.contains("name = \"Act\""), "{saved}");
 
-    // The menus name the lowest level.
+    // The menus name the primary chapter level.
     change(&view, LevelChange::Rename { level: slug("chapter"), name: "Sequence".into() }, cx);
     cx.update(|_, cx| assert_eq!(crate::commands::new_section(cx).as_ref(), "New sequence"));
 
@@ -150,7 +155,7 @@ fn renaming_and_options_change_the_levels(cx: &mut TestAppContext) {
         let error = view.error(LEVEL).expect("refused").to_string();
         assert!(error.contains("already a level"), "{error}");
     });
-    assert_eq!(level_names(&workspace, cx), ["Act", "Sequence"]);
+    assert_eq!(level_names(&workspace, cx), ["Act", "Sequence", "Scene"]);
 }
 
 #[gpui::test]
@@ -170,7 +175,7 @@ fn a_change_to_the_sections_asks_and_is_one_commit(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(workspace.read_with(cx, |ws, _| ws.project.levels().has_manuscripts()));
     assert_eq!(sections(&workspace, cx), ["part-1", "chapter-1 in part-1"]);
-    assert_eq!(head_summary(&root), "Changed the manuscript's levels to Part › Chapter");
+    assert_eq!(head_summary(&root), "Changed the manuscript's levels to Part › Chapter › Scene");
     // The commit before it does not have part-1 yet.
     let repo = gix::open(&root).unwrap();
     let head = repo.head_commit().unwrap();
@@ -193,7 +198,7 @@ fn the_name_field_renames_its_level(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("level-add-below").is_none());
     assert!(cx.debug_bounds("level-replace").is_none());
     change(&view, LevelChange::Rename { level: slug("part"), name: "Book".into() }, cx);
-    assert_eq!(level_names(&workspace, cx), ["Book", "Chapter"]);
+    assert_eq!(level_names(&workspace, cx), ["Book", "Chapter", "Scene"]);
 }
 
 #[gpui::test]
@@ -233,12 +238,12 @@ fn the_page_works_from_the_keyboard(cx: &mut TestAppContext) {
     cx.simulate_input("Appendix");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert_eq!(level_names(&workspace, cx), ["Part", "Chapter", "Appendix"]);
+    assert_eq!(level_names(&workspace, cx), ["Part", "Chapter", "Scene", "Appendix"]);
 
     let delete = cx.debug_bounds("level-delete").unwrap().center();
     cx.simulate_mouse_down(delete, gpui::MouseButton::Left, gpui::Modifiers::none());
     cx.simulate_mouse_up(delete, gpui::MouseButton::Left, gpui::Modifiers::none());
     cx.run_until_parked();
-    assert_eq!(level_names(&workspace, cx), ["Part", "Chapter"]);
+    assert_eq!(level_names(&workspace, cx), ["Part", "Chapter", "Scene"]);
     assert!(workspace.read_with(cx, |ws, _| ws.novel_settings_view()).is_some(), "the settings stay open");
 }

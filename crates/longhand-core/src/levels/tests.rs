@@ -12,11 +12,13 @@ fn read(text: &str) -> std::result::Result<Levels, toml::de::Error> {
 }
 
 #[test]
-fn no_table_means_part_and_chapter() {
+fn no_table_means_part_chapter_and_scene() {
     let levels = read("").unwrap();
     assert_eq!(levels, Levels::default());
-    assert_eq!(levels.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["Part", "Chapter"]);
+    assert_eq!(levels.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["Part", "Chapter", "Scene"]);
     assert_eq!(levels.get(&slug("chapter")).unwrap().parent, Some(slug("part")));
+    assert_eq!(levels.get(&slug("scene")).unwrap().parent, Some(slug("chapter")));
+    assert!(!levels.get(&slug("scene")).unwrap().in_book);
     assert_eq!(read("level = []").unwrap(), Levels::default());
     assert_eq!(toml::to_string(&ManuscriptSettings::default()).unwrap(), "");
 }
@@ -98,8 +100,8 @@ fn bad_schemas_are_refused() {
     let twice = level("part", "Part") + &level("part", "Chapter");
     assert!(read(&twice).unwrap_err().to_string().contains("two levels have the id part"));
     assert!(read(&level("part", " ")).unwrap_err().to_string().contains("needs a name"));
-    let five: String = ["a", "b", "c", "d", "e"].iter().map(|id| level(id, id)).collect();
-    assert!(read(&five).unwrap_err().to_string().contains("at most 4 levels"));
+    let six: String = ["a", "b", "c", "d", "e", "f"].iter().map(|id| level(id, id)).collect();
+    assert!(read(&six).unwrap_err().to_string().contains("at most 5 levels"));
 
     let nested_ms = r#"
 [[level]]
@@ -122,6 +124,39 @@ fn plurals() {
         assert_eq!(plural(one), many);
     }
     let levels = Levels::default();
-    assert_eq!(levels.lowest().count(1), "1 chapter");
-    assert_eq!(levels.lowest().count(0), "0 chapters");
+    assert_eq!(levels.lowest().count(1), "1 scene");
+    assert_eq!(levels.lowest().count(0), "0 scenes");
+    assert_eq!(levels.chapter_level().count(1), "1 chapter");
+    assert_eq!(levels.chapter_level().count(0), "0 chapters");
+}
+
+#[test]
+fn presets_use_act_and_volume_and_attach_special_leaves() {
+    assert_eq!(ProjectPreset::ALL.len(), 4);
+    assert_eq!(
+        ProjectPreset::ActChapter.levels().iter().map(|l| l.name.as_str()).collect::<Vec<_>>(),
+        ["Act", "Chapter", "Scene"]
+    );
+    assert_eq!(
+        ProjectPreset::BookActChapter.levels().iter().map(|l| l.name.as_str()).collect::<Vec<_>>(),
+        ["Book", "Act", "Chapter", "Scene"]
+    );
+    let series = ProjectPreset::Series.levels();
+    assert_eq!(series.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["Volume", "Act", "Chapter", "Scene"]);
+    assert_eq!(series.manuscript().map(|l| l.id.as_str()), Some("volume"));
+
+    // Special leaves attach at root for single-novel presets and inside Volume for Series.
+    let single = ProjectPreset::ActChapter.levels_with(&[SpecialLeaf::Appendix, SpecialLeaf::Preface]);
+    assert_eq!(single.chapter_level().id.as_str(), "chapter");
+    assert_eq!(single.lowest().id.as_str(), "scene");
+    assert!(single.is_leaf(&slug("preface")));
+    assert!(single.is_leaf(&slug("appendix")));
+    assert_eq!(single.get(&slug("preface")).unwrap().parent, None);
+    assert!(single.get(&slug("preface")).unwrap().in_book);
+
+    let series_special = ProjectPreset::Series.levels_with(&[SpecialLeaf::Foreword, SpecialLeaf::Afterword]);
+    assert_eq!(series_special.get(&slug("foreword")).unwrap().parent, Some(slug("volume")));
+    assert_eq!(series_special.get(&slug("afterword")).unwrap().parent, Some(slug("volume")));
+    assert_eq!(series_special.chapter_level().id.as_str(), "chapter");
+    assert_eq!(series_special.lowest().id.as_str(), "scene");
 }
