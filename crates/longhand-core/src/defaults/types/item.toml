@@ -8,8 +8,28 @@ kind = "list"
 help = "Other names for this item. Used for automatic links."
 
 [[field]]
+key = "weight"
+name = "Weight"
+kind = "quantity"
+dimension = "mass"
+
+[[field]]
+key = "value"
+name = "Value"
+kind = "quantity"
+dimension = "currency"
+help = "Worth in a currency defined in Units."
+
+[[field]]
 key = "summary"
 kind = "longtext"
+
+[[field]]
+key = "possessions"
+name = "Location & carrier"
+kind = "facts"
+category = "possessions"
+help = "Who carries this item or where it is stored."
 
 [[field]]
 key = "affiliations"

@@ -10,8 +10,15 @@ help = "Other names for this concept. Used for automatic links."
 [[field]]
 key = "kind"
 kind = "enum"
+allow_custom = true
 options = ["theme", "motif", "magic", "technology", "custom", "other"]
 
 [[field]]
 key = "summary"
 kind = "longtext"
+
+[[field]]
+key = "facts"
+name = "Facts"
+kind = "facts"
+help = "Canonical free-form facts about this concept or magic system."

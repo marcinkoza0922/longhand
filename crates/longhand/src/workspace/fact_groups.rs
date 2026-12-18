@@ -28,7 +28,11 @@ impl Workspace {
                 (s.id().clone(), s.preview_point().cloned())
             };
             let knowledge = SheetKnowledge::build(&self.project, &id, point.as_ref());
-            sheet.update(cx, |s, cx| s.set_knowledge(knowledge, cx));
+            let travel = crate::sheet::SheetTravel::build(&self.project, &id, point.as_ref());
+            sheet.update(cx, |s, cx| {
+                s.set_knowledge(knowledge, cx);
+                s.set_travel(travel, cx);
+            });
         }
     }
 
@@ -112,7 +116,7 @@ impl Workspace {
         qualifier: Option<String>,
         cx: &mut Context<Self>,
     ) {
-        let structure = FactStructure { predicate, subject, object, qualifier, custom_statement: false };
+        let structure = FactStructure { predicate, subject, object, qualifier, quantity: None, custom_statement: false };
         match self.project.create_structured_fact(structure, None, None, true, None, &[]) {
             Ok(_) => {
                 self.story_changed(cx);

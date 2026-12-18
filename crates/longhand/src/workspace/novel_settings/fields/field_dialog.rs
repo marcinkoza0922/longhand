@@ -33,9 +33,11 @@ pub(super) struct FieldEditor {
     next_uid: usize,
     min: Entity<InputState>,
     max: Entity<InputState>,
+    dimension: Entity<InputState>,
     codex: Entity<ChoiceState>,
     level: Entity<ChoiceState>,
     fact_category: Entity<ChoiceState>,
+    allow_custom: bool,
     multiple: bool,
     sample: Entity<InputState>,
     error: Option<String>,
@@ -110,6 +112,7 @@ impl FieldEditor {
             codex,
             level,
             fact_category,
+            allow_custom: f.allow_custom,
             multiple: f.multiple,
             name,
             key: input(f.key, "Leave empty to use the name"),
@@ -118,6 +121,7 @@ impl FieldEditor {
             next_uid: 0,
             min: input(f.min.map(|v| v.to_string()).unwrap_or_default(), "Minimum"),
             max: input(f.max.map(|v| v.to_string()).unwrap_or_default(), "Maximum"),
+            dimension: input(f.dimension.unwrap_or_default(), "length, mass, speed, currency, …"),
             sample: input(String::new(), "Try an answer here"),
             error: None,
             _subscriptions: subscriptions,
@@ -213,6 +217,11 @@ impl FieldEditor {
                 .map(|row| row.input.read(cx).value().trim().to_owned())
                 .filter(|s| !s.is_empty())
                 .collect();
+            field.allow_custom = self.allow_custom;
+        }
+        if kind == FieldKind::Quantity {
+            let dim = text(&self.dimension);
+            field.dimension = (!dim.is_empty()).then_some(dim);
         }
         if kind == FieldKind::Number {
             let bound = |s: String| {
@@ -251,6 +260,7 @@ impl Render for FieldEditor {
             .child(row("Help", &self.help));
         match kind {
             FieldKind::Number => form = form.child(row("Minimum", &self.min)).child(row("Maximum", &self.max)),
+            FieldKind::Quantity => form = form.child(row("Dimension", &self.dimension)),
             FieldKind::Enum => {
                 let rows = self.options.iter().map(|row| {
                     let uid = row.uid;
@@ -291,7 +301,21 @@ impl Render for FieldEditor {
                                 })),
                         ),
                     );
-                form = form.child(form_row("Choices", cx).child(choices));
+                form = form.child(form_row("Choices", cx).child(choices)).child(
+                    form_row("Flexibility", cx).child(
+                        div().pt(px(4.)).child(
+                            Checkbox::new("allow-custom")
+                                .debug_selector(|| "allow-custom".into())
+                                .checked(self.allow_custom)
+                                .label("Allow custom values outside this list")
+                                .on_click(cx.listener(|this, on: &bool, _, cx| {
+                                    this.allow_custom = *on;
+                                    this.error = None;
+                                    cx.notify();
+                                })),
+                        ),
+                    ),
+                );
             }
             FieldKind::Ref => {
                 form = form.child(form_row("Type", cx).child(div().flex_1().min_w_0().child(Select::new(&self.codex).small())));

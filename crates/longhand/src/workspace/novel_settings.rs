@@ -10,6 +10,7 @@ mod levels;
 pub(super) mod fields;
 mod source;
 mod templates;
+mod world;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -155,7 +156,8 @@ impl Workspace {
         let workspace = cx.entity().downgrade();
         let templates = cx.new(|cx| templates::Page::new(workspace.clone(), books.clone(), cx));
         let fields = cx.new(|_| fields::Page::new(workspace.clone()));
-        let source = Rc::new(NovelSource::new(workspace, remote, books.clone(), templates, fields.clone()));
+        let world = cx.new(|cx| world::Page::new(workspace.clone(), window, cx));
+        let source = Rc::new(NovelSource::new(workspace, remote, books.clone(), templates, fields.clone(), world));
         let title = dialog_title(self.project.title());
         let view = cx.new(|cx| {
             cx.observe(&books, |_, _, cx| cx.notify()).detach();

@@ -379,6 +379,48 @@ When the automatic links get it wrong, you can link a passage to an entry by
 hand, or stop a name from linking in one place: see [Link
 overrides](annotations.md#link-overrides).
 
+## Units and travel
+<!-- keywords: location, polity, climate, sovereignty, border, distance, route, road, raw distance, travel, units, league, lightyear, currency, vehicle, species, inventory, coordinates, brachistochrone -->
+
+Longhand includes structured Codex types for **Locations**, **Polities**,
+**Vehicles**, **Species**, **Institutions**, **Items**, **Factions**, and
+**Concepts** (unused default types stay hidden in the binder until you add an
+entry). Magic systems stay deliberately free-form on **Concepts** (with a
+**Facts** section for any rules you want to track).
+
+- **Locations and Polities.** A **Location** stores its **Type**, **Climate**,
+  **Sovereignty**, optional **Coordinates**, and time-spanned **Geography &
+  borders** (`located-in`, `borders`) and **Polity & rule** (`part-of-polity`,
+  `ruled-by`, `capital-of`) facts. **Polities** (kingdoms, republics, empires,
+  city-states, federations) are separate Codex entries that Characters,
+  Institutions, Factions and Locations can link to. Everything supports
+  time-spanned `changes` and `[valid]` spans, and the entry header shows a live
+  geographic and political breadcrumb for the active **View as of…** story
+  point.
+- **Flexible choices and quantities.** Choice fields with **Allow custom
+  values** let you pick from presets or type your own value (choose
+  **Custom…**). **Quantity** fields store unit-bearing values verbatim (such as
+  `24 leagues`, `14 kn`, `4.2 ly`, or `50 gp`).
+- **Raw distances vs. routes.** On a **Location** entry, **Distances** holds
+  both **Raw (straight-line)** separation and named **Routes** (roads, trails,
+  railways, rivers, sea lanes, air corridors, hyperlanes, portals), each stored
+  in its own `codex/travel/routes/<id>.toml` file with optional `[valid]` spans
+  (such as winter-closed passes, collapsed bridges, or orbiting planets). Air
+  and space modes use raw distance; land and sea modes follow active routes
+  (falling back to raw distance as an unbeatable geometric floor) and inherit
+  distances from parent `located-in` locations when needed.
+- **Units, coordinate frames and travel modes.** Open **Project settings ›
+  Units & Travel** to define custom units and currencies (`codex/units.toml`),
+  2D/globe/3D coordinate frames (`codex/travel/frames.toml`), and custom travel
+  modes (`codex/travel/modes.toml`, with an **Advanced** fold for
+  constant-acceleration brachistochrone flight and non-Euclidean jumps). Named
+  **Vehicle** Codex entries also act as travel modes automatically.
+- **Travel continuity checks.** Longhand warns when a non-portal route is
+  shorter than raw distance or when raw distances violate the triangle
+  inequality. Agents can call `estimate_travel` and `audit_travel` during
+  continuity passes to flag characters traveling between dated events or scenes
+  faster than the travel-time floor allows.
+
 ## Reviewing what agents wrote
 <!-- keywords: ai, unreviewed, mark confirmed -->
 

@@ -45,6 +45,7 @@ impl Workspace {
             sheet.update_targets(&self.project, cx);
             sheet.set_type_family(&self.project, window, cx);
             sheet.set_knowledge(crate::sheet::SheetKnowledge::build(&self.project, &id, None), cx);
+            sheet.set_travel(crate::sheet::SheetTravel::build(&self.project, &id, None), cx);
             sheet.body().update(cx, |body, cx| {
                 body.set_links(Some(links), cx);
                 body.set_checker(checker, cx);
@@ -112,6 +113,33 @@ impl Workspace {
                 EntitySheetEvent::DeleteFact(fact_id) => {
                     this.delete_structured_fact(fact_id.clone(), window, cx);
                 }
+                EntitySheetEvent::QuickAddRoute { from, to, kind, name, length } => {
+                    let mut route = longhand_core::world::Route::new(
+                        Slug::new("route").expect("route slug"),
+                        from.clone(),
+                        to.clone(),
+                        *kind,
+                        Some(length.clone()),
+                    );
+                    route.name.clone_from(name);
+                    match this.project.create_route(route) {
+                        Ok(_) => {
+                            this.commit(None, cx);
+                            this.refresh_sheet_knowledge(cx);
+                        }
+                        Err(e) => this.report(e.to_string().into(), cx),
+                    }
+                }
+                EntitySheetEvent::DeleteRoute(route_id) => match this.project.delete_route(route_id) {
+                    Ok(()) => {
+                        this.commit(None, cx);
+                        this.refresh_sheet_knowledge(cx);
+                    }
+                    Err(e) => this.report(e.to_string().into(), cx),
+                },
+                EntitySheetEvent::OpenWorldSettings => {
+                    this.open_novel_settings(Some("Units & Travel"), None, window, cx);
+                }
             }
         });
         self.restore_cursor(&target, &sheet.read(cx).body().clone(), window, cx);
@@ -176,6 +204,8 @@ impl Workspace {
             sheet.set_preview(preview, cx);
             let knowledge = crate::sheet::SheetKnowledge::build(&self.project, sheet.id(), point_ref.as_ref());
             sheet.set_knowledge(knowledge, cx);
+            let travel = crate::sheet::SheetTravel::build(&self.project, sheet.id(), point_ref.as_ref());
+            sheet.set_travel(travel, cx);
         });
     }
 

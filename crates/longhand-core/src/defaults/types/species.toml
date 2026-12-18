@@ -1,0 +1,59 @@
+name = "Species"
+plural = "species"
+icon = "paw-print"
+
+[[field]]
+key = "aliases"
+kind = "list"
+help = "Other names for this species or people. Used for automatic links."
+
+[[field]]
+key = "lifespan"
+name = "Lifespan"
+kind = "text"
+help = "Typical lifespan (for example, 80 years or 3 centuries)."
+
+[[field]]
+key = "typical_height"
+name = "Typical height"
+kind = "quantity"
+dimension = "length"
+
+[[field]]
+key = "typical_mass"
+name = "Typical mass"
+kind = "quantity"
+dimension = "mass"
+
+[[field]]
+key = "preferred_climate"
+name = "Preferred climate"
+kind = "enum"
+allow_custom = true
+options = ["tropical", "arid", "mediterranean", "temperate", "continental", "oceanic", "alpine", "polar", "subterranean", "vacuum", "toxic", "artificial", "other"]
+
+[[field]]
+key = "diet"
+name = "Diet"
+kind = "text"
+
+[[field]]
+key = "senses"
+name = "Senses & traits"
+kind = "list"
+
+[[field]]
+key = "default_travel_mode"
+name = "Default travel mode"
+kind = "text"
+help = "Travel mode ID used by default (for example, walking)."
+
+[[field]]
+key = "summary"
+kind = "longtext"
+
+[[field]]
+key = "facts"
+name = "Facts & biology"
+kind = "facts"
+help = "Canonical facts about this species."

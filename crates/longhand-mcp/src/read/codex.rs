@@ -167,6 +167,55 @@ pub fn read_entity(server: &mut Server, args: &Args) -> ToolResult {
             writeln!(out, "- `{}` → {val} (from {from}{until}){note}", c.field).ok();
         }
     }
+    if let Some(loc_slug) = longhand_core::Slug::new("location").ok()
+        && project.entity_type_is_or_subtype_of(&meta.kind, &loc_slug)
+        && let Some(ctx) = longhand_core::world::location_context_at(project, &id, point.as_ref())
+    {
+        writeln!(out, "\n## Geography, politics & distances\n").ok();
+        if let Some(bc) = ctx.breadcrumb() {
+            writeln!(out, "- Context: {bc}").ok();
+        }
+        if !ctx.borders.is_empty() {
+            let b: Vec<String> = ctx.borders.iter().map(|(bid, n, q)| match q {
+                Some(q) => format!("{n} (`{bid}`, {q})"),
+                None => format!("{n} (`{bid}`)"),
+            }).collect();
+            writeln!(out, "- Borders: {}", b.join(", ")).ok();
+        }
+        if !ctx.ruled_by.is_empty() {
+            let r: Vec<String> = ctx.ruled_by.iter().map(|(rid, n, _)| format!("{n} (`{rid}`)")).collect();
+            writeln!(out, "- Ruled by: {}", r.join(", ")).ok();
+        }
+        let routes = project.routes_for(&id);
+        if !routes.is_empty() {
+            for r in routes {
+                let other = r.other_end(&id).map_or("?", longhand_core::Slug::as_str);
+                let len = r.length.as_ref().map(|q| project.units().format(q)).unwrap_or_else(|| "—".into());
+                writeln!(out, "- Route `{}` ({}, {}): to `{other}` = {len}", r.id, r.display_name(), r.kind.key()).ok();
+            }
+        }
+    } else if let Some(pol_slug) = longhand_core::Slug::new("polity").ok()
+        && project.entity_type_is_or_subtype_of(&meta.kind, &pol_slug)
+        && let Some(ctx) = longhand_core::world::polity_context_at(project, &id, point.as_ref())
+    {
+        writeln!(out, "\n## Polity context\n").ok();
+        if !ctx.capitals.is_empty() {
+            let c: Vec<String> = ctx.capitals.iter().map(|(cid, n)| format!("{n} (`{cid}`)")).collect();
+            writeln!(out, "- Capital: {}", c.join(", ")).ok();
+        }
+        if !ctx.parent_polities.is_empty() {
+            let p: Vec<String> = ctx.parent_polities.iter().map(|(pid, n)| format!("{n} (`{pid}`)")).collect();
+            writeln!(out, "- Part of: {}", p.join(" › ")).ok();
+        }
+        if !ctx.territories.is_empty() {
+            let t: Vec<String> = ctx.territories.iter().map(|(tid, n)| format!("{n} (`{tid}`)")).collect();
+            writeln!(out, "- Governs: {}", t.join(", ")).ok();
+        }
+        if !ctx.borders.is_empty() {
+            let b: Vec<String> = ctx.borders.iter().map(|(bid, n, _)| format!("{n} (`{bid}`)")).collect();
+            writeln!(out, "- Borders: {}", b.join(", ")).ok();
+        }
+    }
     let prose = entity.prose().trim();
     writeln!(out, "\n## Prose\n\n{}", if prose.is_empty() { "(empty)" } else { prose }).ok();
 
@@ -202,8 +251,13 @@ pub fn describe_field(field: &FieldDef) -> String {
     match field.kind {
         FieldKind::Enum => {
             let count = if field.multiple { "a list from" } else { "one of" };
-            write!(out, ": {count} {}", field.options.join(", ")).ok();
+            let custom = if field.allow_custom { "; or custom value" } else { "" };
+            write!(out, ": {count} {}{custom}", field.options.join(", ")).ok();
         }
+        FieldKind::Quantity => match &field.dimension {
+            Some(dim) => _ = write!(out, ": a {dim} quantity such as \"12 km\" or {{\"value\": 12, \"unit\": \"km\"}}"),
+            None => out.push_str(": a quantity such as \"12 km\" or {\"value\": 12, \"unit\": \"km\"}"),
+        },
         FieldKind::Ref => {
             match &field.to {
                 Some(to) => _ = write!(out, " to a `{to}`"),
@@ -294,7 +348,7 @@ pub fn list_mentions(server: &mut Server, args: &Args) -> ToolResult {
     }
 }
 
-fn story_point_arg(project: &longhand_core::Project, args: &Args) -> Result<Option<StoryPoint>, String> {
+pub(crate) fn story_point_arg(project: &longhand_core::Project, args: &Args) -> Result<Option<StoryPoint>, String> {
     let scene = args.slug("at_scene")?;
     let event = args.slug("at_event")?;
     let date = args.str("at_date")?.map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned);

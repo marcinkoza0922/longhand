@@ -263,6 +263,7 @@ impl Workspace {
                                 subject: subj_ok.clone(),
                                 object,
                                 qualifier: qual,
+                                quantity: None,
                                 custom_statement: false,
                             };
                             let span = FactSpan { from: Some(anchor), until: None };

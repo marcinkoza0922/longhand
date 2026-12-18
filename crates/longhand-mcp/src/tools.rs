@@ -15,6 +15,7 @@ mod datasets;
 mod findings;
 mod reading;
 mod story;
+mod world;
 mod writing;
 mod views;
 
@@ -34,7 +35,7 @@ struct Tool {
 }
 
 /// Every tool, in the order `tools/list` gives them.
-const GROUPS: &[&[Tool]] = &[reading::TOOLS, story::READ, writing::CODEX, story::WRITE, findings::TOOLS, writing::REVIEW, datasets::TOOLS, views::TOOLS];
+const GROUPS: &[&[Tool]] = &[reading::TOOLS, story::READ, world::TOOLS, writing::CODEX, story::WRITE, findings::TOOLS, writing::REVIEW, datasets::TOOLS, views::TOOLS];
 
 fn all() -> impl Iterator<Item = &'static Tool> {
     GROUPS.iter().flat_map(|group| group.iter())
@@ -120,8 +121,26 @@ impl Args<'_> {
         self.0
     }
 
-    fn get(&self, key: &str) -> Option<&Value> {
+    pub fn get(&self, key: &str) -> Option<&Value> {
         self.0.get(key).filter(|v| !v.is_null())
+    }
+
+    pub fn opt_bool(&self, key: &str) -> Result<Option<bool>, String> {
+        match self.get(key) {
+            None => Ok(None),
+            Some(Value::Bool(b)) => Ok(Some(*b)),
+            Some(other) => Err(format!("`{key}` must be true or false, not {other}")),
+        }
+    }
+
+    pub fn slug_list(&self, key: &str) -> Result<Option<Vec<Slug>>, String> {
+        let Some(items) = self.array(key)? else { return Ok(None) };
+        let mut out = Vec::with_capacity(items.len());
+        for item in items {
+            let s = item.as_str().ok_or_else(|| format!("`{key}` items must be strings, not {item}"))?;
+            out.push(Slug::new(s.trim()).map_err(|e| format!("`{key}`: {e}"))?);
+        }
+        Ok(Some(out))
     }
 
     pub fn str(&self, key: &str) -> Result<Option<&str>, String> {

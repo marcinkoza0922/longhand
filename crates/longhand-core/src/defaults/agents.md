@@ -90,6 +90,10 @@ in findings. Never propose fixes during a review.
 | `codex/events/<id>.toml` | Events: what happens when, on the page or off it |
 | `codex/facts/<id>.toml` | Facts: who knows what, and from when |
 | `codex/facts/groups/<id>.toml` | Fact groups: named collections of atomic facts |
+| `codex/units.toml` | Custom measurement units, currencies and dimensions |
+| `codex/travel/frames.toml` | Optional 2D, globe or 3D coordinate frames |
+| `codex/travel/modes.toml` | Custom travel modes (and overrides of built-in modes) |
+| `codex/travel/routes/<id>.toml` | Pairwise raw distances and travel routes, one file per link |
 | `threads/<id>.toml` | Plot threads: main plot, subplots, arcs |
 | `findings/<id>.toml` | Findings: plot holes, loose ends and other problems in the story |
 | `notes/` | The writer's scratch space: ideas, drafts, things undecided. `search` with scope `everything` finds them |
@@ -111,8 +115,9 @@ in findings. Never propose fixes during a review.
   optional `icon`, optional `parent` (for a subtype that inherits its
   parent's fields, such as `character-main` under `character`), optional
   `disabled_fields` (inherited field keys turned off on a subtype), and
-  `[[field]]` entries: `key`, `kind` (`text`, `longtext`, `number`, `enum`,
-  `list`, `ref`, `date`, `bool`, `scene`, `section`, `facts`, `knowledge`), `options` (enum), `to`
+  `[[field]]` entries: `key`, `kind` (`text`, `longtext`, `number`, `quantity`, `enum`,
+  `list`, `ref`, `date`, `bool`, `scene`, `section`, `facts`, `knowledge`), `options` and optional
+  `allow_custom` (enum), `dimension` (quantity), `to`
   (ref: the type it points to — subtypes match too), `multiple` (ref: a list
   of ids), `help`.
 - Entity **names and `aliases` are linked automatically** wherever they
@@ -192,10 +197,16 @@ A **finding** is a problem in the story, with every passage involved:
   `add_annotation` with an exact `quote` (and `paragraph` when the quote
   occurs more than once). Check `list_annotations` first to avoid repeats;
   `resolve_annotation` withdraws your own.
+- **Travel and geography.** Use `get_world_travel` to inspect units, coordinate
+  frames, travel modes and pairwise `raw` / `route` distances; `estimate_travel`
+  computes minimum travel-time floors (using straight-line `raw` distances for
+  air/space and active shortest-path routes for land/sea, inheriting from parent
+  `located-in` locations when needed); `audit_travel` flags impossible or tight
+  character movements across dated events and scenes.
 - **Find problems in the story.** The `longhand` server's `find_problems`
   prompt has the full instructions. `list_findings` with `status: "all"`
   first; read the scenes in reading order with `get_timeline`,
-  `get_knowledge` and `get_threads` beside them; `add_finding` each
+  `get_knowledge`, `get_threads` and `audit_travel` beside them; `add_finding` each
   problem with a quote from every passage involved; extend your own with
   `update_finding`. Work in one task, and end with a short report by kind.
 - **New kinds of entity.** `list_entity_types` first; `upsert_entity_type`

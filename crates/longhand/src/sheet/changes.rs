@@ -254,7 +254,7 @@ impl EntitySheet {
         let multiple = def.is_some_and(|d| d.multiple);
 
         match kind {
-            FieldKind::Enum if !multiple => {
+            FieldKind::Enum if !multiple && !def.is_some_and(|d| d.allow_custom) => {
                 let mut choices = vec![Choice::new("Clear (none)", None)];
                 if let Some(def) = def {
                     choices.extend(def.options.iter().map(|o| Choice::new(o.clone(), Some(o.clone()))));
@@ -306,6 +306,7 @@ impl EntitySheet {
             FieldKind::Text
             | FieldKind::Longtext
             | FieldKind::Number
+            | FieldKind::Quantity
             | FieldKind::List
             | FieldKind::Enum
             | FieldKind::Ref
@@ -315,6 +316,7 @@ impl EntitySheet {
             | FieldKind::Knowledge => {
                 let text = match existing {
                     None | Some(Value::Null) => String::new(),
+                    Some(v) if kind == FieldKind::Quantity => fields::quantity_text(v),
                     Some(v @ Value::Array(_)) => fields::list_text(v),
                     Some(v) => fields::scalar_text(v),
                 };

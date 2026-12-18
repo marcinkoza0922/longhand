@@ -67,6 +67,8 @@ pub struct Project {
     disk: refresh::DiskCache,
     /// Calendars, events, facts and threads.
     story: StoryStore,
+    /// Units, coordinate frames, travel modes, and pairwise routes.
+    world: WorldStore,
     findings: findings::FindingStore,
     reviews: BTreeMap<Slug, reviews::SceneReviews>,
     notes: notes::NoteStore,
@@ -266,6 +268,7 @@ impl Project {
             problems: Vec::new(),
             disk: Default::default(),
             story: Default::default(),
+            world: Default::default(),
             findings: Default::default(),
             reviews: Default::default(),
             notes: Default::default(),
@@ -286,6 +289,7 @@ impl Project {
         project.load_codex(&mut problems);
         project.load_annotations(&mut problems);
         project.load_story(&mut problems);
+        project.load_world(&mut problems);
         project.load_findings(&mut problems);
         project.load_reviews(&mut problems);
         project.load_notes(&mut problems);
@@ -432,6 +436,8 @@ mod settings;
 mod split_merge;
 pub(crate) mod story;
 pub use story::{Stored, StoryReference, StoryStore, StoryTarget};
+pub(crate) mod world;
+pub use world::WorldStore;
 
 #[cfg(test)]
 mod annotation_tests;

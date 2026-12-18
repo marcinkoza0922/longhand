@@ -113,6 +113,7 @@ impl EntitySheet {
                 Some(def) => Ok(fields::number(def, trimmed)?.unwrap_or(Value::Null)),
                 None => Ok(fields::parse_number(trimmed)?.unwrap_or(Value::Null)),
             },
+            FieldKind::Quantity => Ok(fields::parse_quantity(trimmed)?.unwrap_or(Value::Null)),
             FieldKind::List => {
                 let items: Vec<&str> = trimmed.split(',').collect();
                 Ok(fields::list_value(items).unwrap_or(Value::Null))
@@ -224,6 +225,7 @@ impl EntitySheet {
                     self.cards.calendars.format(&span, cal.as_ref())
                 })
             }
+            FieldKind::Quantity => fields::quantity_text(value),
             FieldKind::List => fields::list_text(value),
             FieldKind::Text
             | FieldKind::Longtext

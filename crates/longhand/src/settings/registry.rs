@@ -106,6 +106,7 @@ impl Setting {
             | Control::Cover
             | Control::Fields
             | Control::Levels
+            | Control::World
             | Control::Choice(_)
             | Control::Number(_)
             | Control::Text { .. }
@@ -167,6 +168,7 @@ pub enum Control {
     Levels,
     Templates,
     Fields,
+    World,
     /// The EPUB image chooser shared with Export.
     Cover,
 }

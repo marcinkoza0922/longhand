@@ -51,8 +51,10 @@ impl EntitySheet {
         let (kind, key) = (field.def.kind, field.def.key.clone());
         let value = match kind {
             FieldKind::Number => fields::number(&field.def, &text),
+            FieldKind::Quantity => fields::parse_quantity(&text),
             FieldKind::Date => Ok(self.read_date(ix, &text, window, cx)),
             FieldKind::Text | FieldKind::Longtext => Ok(fields::text_value(&text)),
+            FieldKind::Enum if field.def.allow_custom => Ok(fields::text_value(&text)),
             FieldKind::List
             | FieldKind::Enum
             | FieldKind::Ref
@@ -295,6 +297,7 @@ impl EntitySheet {
             | FieldKind::Text
             | FieldKind::Longtext
             | FieldKind::Number
+            | FieldKind::Quantity
             | FieldKind::Date
             | FieldKind::Bool
             | FieldKind::Facts

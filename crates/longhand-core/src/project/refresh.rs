@@ -56,6 +56,10 @@ pub struct ExternalChanges {
     pub note_folders: bool,
     pub research: bool,
     pub editorial_checks: bool,
+    /// `codex/units.toml`, `codex/travel/frames.toml`, or `codex/travel/modes.toml`.
+    pub world: bool,
+    /// Route files under `codex/travel/routes/`.
+    pub routes: BTreeSet<Slug>,
 }
 
 impl ExternalChanges {
@@ -220,6 +224,7 @@ impl Project {
         changes.facts.extend(self.refresh_records::<Fact>());
         changes.fact_groups = self.refresh_fact_groups();
         changes.threads = self.refresh_records::<Thread>();
+        self.refresh_world(&mut changes);
         self.refresh_findings(&mut changes);
         self.refresh_reviews(&mut changes);
         self.refresh_notes(&mut changes);
@@ -233,7 +238,7 @@ impl Project {
     }
 
     /// Replace what [`Self::problems`] says about `path`.
-    fn replace_problems(&mut self, path: &Path, problems: impl IntoIterator<Item = Problem>) {
+    pub(super) fn replace_problems(&mut self, path: &Path, problems: impl IntoIterator<Item = Problem>) {
         self.problems.retain(|p| p.path != path);
         self.problems.extend(problems);
     }

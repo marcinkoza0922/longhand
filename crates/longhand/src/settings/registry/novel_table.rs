@@ -123,6 +123,18 @@ pub(super) const SETTINGS: &[Setting] = &[
         default: Lit::Absent,
         manual: "structure.md#templates",
     },
+    Setting {
+        scope: Scope::Novel,
+        key: "world.travel",
+        page: "Units & Travel",
+        group: "World",
+        name: "Units, coordinates and travel",
+        description: "Define custom measurement units and currencies, coordinate frames, and travel modes (including brachistochrone and non-Euclidean models).",
+        keywords: &["unit", "units", "currency", "currencies", "league", "lightyear", "distance", "route", "travel", "speed", "coordinates", "brachistochrone", "hyperspace"],
+        control: Control::World,
+        default: Lit::Absent,
+        manual: "codex.md#units-and-travel",
+    },
     // ---- Language -----------------------------------------------------------
     Setting {
         scope: Scope::Novel,

@@ -29,6 +29,7 @@ impl EntitySheet {
                 | longhand_core::entity::FieldKind::Longtext
                 | longhand_core::entity::FieldKind::List
                 | longhand_core::entity::FieldKind::Number
+                | longhand_core::entity::FieldKind::Quantity
                 | longhand_core::entity::FieldKind::Enum
                 | longhand_core::entity::FieldKind::Ref
                 | longhand_core::entity::FieldKind::Date
@@ -167,6 +168,7 @@ impl EntitySheet {
                     .child(self.render_time_button(longhand_core::entity::NAME_KEY, cx)),
             )
             .children(self.render_field_changes(longhand_core::entity::NAME_KEY, cx))
+            .children(self.render_world_breadcrumb(cx))
             .children(self.render_preview_controls(cx))
             .children(stale)
     }
@@ -257,6 +259,7 @@ impl Render for EntitySheet {
                 .px_6()
                 .gap_1()
                 .children(rows)
+                .children(self.render_distances_section(cx))
                 .when(!self.others.is_empty(), |this| this.child(self.render_others(cx)));
             // As tall as the fields, at most 45% of the sheet, so the prose
             // always has room; the fields scroll inside it.

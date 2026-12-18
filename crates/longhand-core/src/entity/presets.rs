@@ -111,11 +111,7 @@ pub fn codex_preset_types(genre: GenrePreset, world: WorldSetting) -> Vec<(Slug,
                 "Magic",
                 "magic",
                 "sparkles",
-                vec![
-                    text_field("cost", "Cost / limit"),
-                    longtext_field("rules", "How it works"),
-                    facts_field(),
-                ],
+                vec![longtext_field("summary", "Description"), facts_field()],
             ));
             types.push(make_type(
                 "creature",
@@ -154,30 +150,6 @@ pub fn codex_preset_types(genre: GenrePreset, world: WorldSetting) -> Vec<(Slug,
                     facts_field(),
                 ],
             ));
-            types.push(make_type(
-                "vessel",
-                "Vessel",
-                "vessels",
-                "rocket",
-                vec![
-                    text_field("class", "Class"),
-                    ref_field("captain", "Captain / Owner", "character"),
-                    facts_field(),
-                ],
-            ));
-            if world == WorldSetting::SecondaryWorld {
-                types.push(make_type(
-                    "species",
-                    "Species",
-                    "species",
-                    "globe",
-                    vec![
-                        text_field("homeworld", "Homeworld"),
-                        longtext_field("traits", "Traits & culture"),
-                        facts_field(),
-                    ],
-                ));
-            }
         }
         GenrePreset::Mystery => {
             types.push(make_type(

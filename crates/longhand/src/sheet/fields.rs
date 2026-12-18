@@ -20,6 +20,24 @@ pub fn number(def: &longhand_core::entity::FieldDef, text: &str) -> Result<Optio
     Ok(value)
 }
 
+/// Format a stored `Quantity` (`{ value, unit }` or text) as `"24 leagues"`.
+pub fn quantity_text(value: &Value) -> String {
+    longhand_core::world::Quantity::from_json(value)
+        .map_or_else(|_| scalar_text(value), |q| q.format_plain())
+}
+
+/// Parse a `Quantity` field's text (`"24 leagues"`, `"14 kn"`, `"50 gp"`).
+/// Blank removes the field.
+pub fn parse_quantity(text: &str) -> Result<Option<Value>, String> {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    longhand_core::world::Quantity::parse_text(trimmed)
+        .map(|q| Some(q.to_json()))
+        .map_err(|e| e.to_string())
+}
+
 /// The value of a field, `None` if absent.
 pub fn get(meta: &EntityMeta, key: &str) -> Option<Value> {
     if key == ALIASES {

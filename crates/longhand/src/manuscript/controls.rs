@@ -77,7 +77,7 @@ impl Manuscript {
             choices.add(&field.name, "Missing", &field.id, change((!missing).then_some(Condition::Missing)), missing);
             let prompt = match field.kind {
                 FieldKind::Number | FieldKind::Date => Some("Range…"),
-                FieldKind::Text | FieldKind::Longtext | FieldKind::List => Some("Contains…"),
+                FieldKind::Text | FieldKind::Longtext | FieldKind::List | FieldKind::Quantity => Some("Contains…"),
                 FieldKind::Enum
                 | FieldKind::Bool
                 | FieldKind::Ref

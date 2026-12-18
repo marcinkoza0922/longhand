@@ -64,7 +64,7 @@ fn a_chapter_answer_belongs_to_the_section(cx: &mut TestAppContext) {
 fn shared_schema_editor_changes_an_open_sheet_and_preserves_its_body(cx: &mut TestAppContext) {
     use crate::workspace::Doc;
     let (_dir, root, ws, cx) = setup_with_root(cx);
-    cx.simulate_resize(size(px(1500.), px(1150.)));
+    cx.simulate_resize(size(px(1500.), px(1350.)));
     let kind = Slug::new("character").unwrap();
     let body = ws.update_in(cx, |ws, window, cx| {
         let id = ws.project.create_entity(&kind, "Wren").unwrap();
@@ -99,7 +99,7 @@ fn shared_schema_editor_changes_an_open_sheet_and_preserves_its_body(cx: &mut Te
     click(cx, "codex:character-home_town-Delete…");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert_eq!(Project::open(&root).unwrap().entity_type(&kind).unwrap().fields.len(), 11);
+    assert_eq!(Project::open(&root).unwrap().entity_type(&kind).unwrap().fields.len(), 14);
     click(cx, "schema-level:chapter");
     click(cx, "add-field-level:chapter");
     cx.simulate_input("Goal");
@@ -112,7 +112,7 @@ fn shared_schema_editor_changes_an_open_sheet_and_preserves_its_body(cx: &mut Te
 fn a_template_refresh_keeps_the_notes_own_keys_and_undo_history(cx: &mut TestAppContext) {
     use crate::workspace::{Doc, doc::NoteDoc};
     let (_dir, root, ws, cx) = setup_with_root(cx);
-    cx.simulate_resize(size(px(1500.), px(1150.)));
+    cx.simulate_resize(size(px(1500.), px(1350.)));
     let kind = Slug::new("character").unwrap();
     let sheet = ws.update_in(cx, |ws, window, cx| {
         let path = ws.project.create_note(None, "Draft", Some(&kind)).unwrap();
@@ -167,7 +167,7 @@ fn a_previous_type_document_reopens_in_settings_over_the_other_pane(cx: &mut Tes
 #[gpui::test]
 fn new_type_and_details_from_the_schema_page(cx: &mut TestAppContext) {
     let (_dir, root, _ws, cx) = setup_with_root(cx);
-    cx.simulate_resize(size(px(1500.), px(1150.)));
+    cx.simulate_resize(size(px(1500.), px(1350.)));
     cx.dispatch_action(crate::workspace::ManageSchemas);
     cx.run_until_parked();
     click(cx, "schema-new");
@@ -484,12 +484,12 @@ fn subtypes_tree_inheritance_and_sibling_uniqueness(cx: &mut TestAppContext) {
     let p = Project::open(&root).unwrap();
     let city = Slug::new("location-city").unwrap();
     let keys: Vec<String> = p.entity_type_effective_fields(&city).into_iter().map(|f| f.key).collect();
-    assert_eq!(keys, ["aliases", "summary", "affiliations", "facts", "population"]);
+    assert_eq!(keys, ["aliases", "kind", "climate", "sovereignty", "coordinates", "summary", "geography", "politics", "affiliations", "possessions", "facts", "population"]);
     assert_eq!(p.entity_type_children(Some(&Slug::new("location").unwrap())).len(), 1);
 
     // Re-enabling brings the inherited field back.
     click(cx, "codex:location-city-within-Enable");
     let p = Project::open(&root).unwrap();
     let keys: Vec<String> = p.entity_type_effective_fields(&city).into_iter().map(|f| f.key).collect();
-    assert_eq!(keys, ["aliases", "within", "summary", "affiliations", "facts", "population"]);
+    assert_eq!(keys, ["aliases", "kind", "climate", "sovereignty", "within", "coordinates", "summary", "geography", "politics", "affiliations", "possessions", "facts", "population"]);
 }

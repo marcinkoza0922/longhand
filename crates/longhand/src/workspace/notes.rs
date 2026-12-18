@@ -187,7 +187,10 @@ impl Workspace {
             | EntitySheetEvent::QuickAddStructuredFact { .. }
             | EntitySheetEvent::OpenFactBuilder { .. }
             | EntitySheetEvent::EndOrChangeFact { .. }
-            | EntitySheetEvent::DeleteFact(_) => {}
+            | EntitySheetEvent::DeleteFact(_)
+            | EntitySheetEvent::QuickAddRoute { .. }
+            | EntitySheetEvent::DeleteRoute(_)
+            | EntitySheetEvent::OpenWorldSettings => {}
         }
     }
 

@@ -488,7 +488,7 @@ fn codex_context_menu_starts_the_same_picker_in_a_blank_novel(cx: &mut TestAppCo
     click("menu-item-New entry…", cx);
     assert_eq!(rows(cx), [
         "Character", "Character › Main", "Character › Minor", "Character › Supporting",
-        "Concept", "Faction", "Institution", "Item", "Location", "Calendar",
+        "Concept", "Faction", "Institution", "Item", "Location", "Polity", "Species", "Vehicle", "Calendar",
     ]);
     click("picker-create", cx);
     for (a, b, slug) in [("Spell", "The Fog", "the-fog"), ("Boat", "Ferry", "ferry")] {

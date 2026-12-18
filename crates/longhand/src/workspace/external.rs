@@ -254,6 +254,9 @@ impl Workspace {
         if story {
             self.story_changed(cx);
         }
+        if changes.world || !changes.routes.is_empty() {
+            self.refresh_sheet_knowledge(cx);
+        }
         self.inspector_dirty = true;
         cx.notify();
     }

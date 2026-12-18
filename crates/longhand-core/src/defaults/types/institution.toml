@@ -10,12 +10,20 @@ help = "Other names for this institution. Used for automatic links."
 [[field]]
 key = "kind"
 kind = "enum"
+allow_custom = true
 options = ["school", "university", "company", "government", "guild", "hospital", "religious", "military", "other"]
 
 [[field]]
 key = "summary"
 kind = "longtext"
 help = "What this institution is and what role it plays in the story."
+
+[[field]]
+key = "politics"
+name = "Polity & jurisdiction"
+kind = "facts"
+category = "politics"
+help = "Polities this institution belongs to or operates in."
 
 [[field]]
 key = "affiliations"

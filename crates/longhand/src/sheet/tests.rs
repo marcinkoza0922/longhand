@@ -155,6 +155,9 @@ fn open(
                     }
                     EntitySheetEvent::EndOrChangeFact { entity, fact } => format!("end fact {entity} {fact}"),
                     EntitySheetEvent::DeleteFact(id) => format!("delete fact {id}"),
+                    EntitySheetEvent::QuickAddRoute { from, to, .. } => format!("add route {from} {to}"),
+                    EntitySheetEvent::DeleteRoute(id) => format!("delete route {id}"),
+                    EntitySheetEvent::OpenWorldSettings => "open world settings".into(),
                 });
             })
             .detach();

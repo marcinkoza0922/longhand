@@ -28,8 +28,8 @@ pub use resolve::{
 pub const CODEX_DIR: &str = "codex";
 pub const TYPES_DIR: &str = "codex/types";
 /// Folders under `codex/` that aren't a type's: the type definitions and
-/// built-in world records (calendars, events, facts). No type may use one for its sheets.
-pub const RESERVED_FOLDERS: &[&str] = &["types", "calendars", "events", "facts"];
+/// built-in world records (calendars, events, facts, travel). No type may use one for its sheets.
+pub const RESERVED_FOLDERS: &[&str] = &["types", "calendars", "events", "facts", "travel"];
 
 /// The entity types a new project starts with, as `(id, toml)`.
 pub const DEFAULT_TYPES: &[(&str, &str)] = &[
@@ -38,9 +38,12 @@ pub const DEFAULT_TYPES: &[(&str, &str)] = &[
     ("character-supporting", include_str!("defaults/types/character-supporting.toml")),
     ("character-minor", include_str!("defaults/types/character-minor.toml")),
     ("location", include_str!("defaults/types/location.toml")),
+    ("polity", include_str!("defaults/types/polity.toml")),
     ("institution", include_str!("defaults/types/institution.toml")),
     ("item", include_str!("defaults/types/item.toml")),
     ("faction", include_str!("defaults/types/faction.toml")),
+    ("vehicle", include_str!("defaults/types/vehicle.toml")),
+    ("species", include_str!("defaults/types/species.toml")),
     ("concept", include_str!("defaults/types/concept.toml")),
 ];
 
@@ -91,6 +94,12 @@ pub struct FieldDef {
     pub max: Option<f64>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<String>,
+    /// For `FieldKind::Enum`, allows custom values outside `options`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub allow_custom: bool,
+    /// For `FieldKind::Quantity`, optional unit dimension (e.g. `"length"`, `"mass"`, `"speed"`, `"currency"`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dimension: Option<String>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub help: String,
     /// Restrict a reference to an entity type or a manuscript level.
@@ -116,6 +125,8 @@ impl FieldDef {
             max: None,
             kind,
             options: Vec::new(),
+            allow_custom: false,
+            dimension: None,
             help: String::new(),
             to: None,
             multiple: false,
@@ -139,6 +150,8 @@ impl FieldDef {
             name: self.label(),
             kind: self.kind,
             options: self.options.clone(),
+            allow_custom: self.allow_custom,
+            dimension: self.dimension.clone(),
             help: self.help.clone(),
             to: self.to.clone(),
             multiple: self.multiple,
@@ -164,6 +177,8 @@ impl From<Field> for FieldDef {
             name,
             kind: f.kind,
             options: f.options,
+            allow_custom: f.allow_custom,
+            dimension: f.dimension,
             help: f.help,
             to: f.to,
             multiple: f.multiple,
