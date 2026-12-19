@@ -51,7 +51,7 @@ impl Corkboard {
         let title_el = match title_input {
             Some(input) => input,
             None => div()
-                .id(("board-heading", ix))
+                .id(SharedString::from(format!("board-heading-{id}")))
                 .debug_selector(|| format!("board-heading-{}", section.title))
                 .min_w_0()
                 .truncate()
@@ -73,7 +73,7 @@ impl Corkboard {
         };
 
         let heading_row = h_flex()
-            .id(("board-heading-row", ix))
+            .id(SharedString::from(format!("board-heading-row-{id}")))
             .group(group_name.clone())
             .w_full()
             .pl(px(PADDING + indent))

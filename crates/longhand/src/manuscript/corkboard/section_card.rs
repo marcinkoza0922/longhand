@@ -11,7 +11,7 @@ use longhand_core::Slug;
 
 use super::dragging::{DragKind, DraggedCard, Mark};
 use super::options::{GroupBy, LayoutMode};
-use super::{Corkboard, GAP};
+use super::{CardItem, Corkboard, GAP, Row};
 use crate::binder::BinderRef;
 use crate::manuscript::ItemRef;
 use crate::manuscript::cards::words;
@@ -25,9 +25,30 @@ impl Corkboard {
         if !self.collapsed.remove(id) {
             self.collapsed.insert(id.clone());
         }
-        let place = self.selected_visible_index();
-        self.rebuild(place, false, cx);
+        self.lay_out(cx);
+        self.selected_scenes
+            .retain(|scene| self.manuscript.position(scene).is_some_and(|ix| self.visible.contains(&CardItem::Scene(ix))));
+        if self.selected_row().is_none() {
+            // The selected scene or nested section was hidden inside `id`.
+            // Move selection onto `id`'s own heading without jumping the viewport.
+            let fallback = self
+                .manuscript
+                .section_position(id)
+                .filter(|&ix| self.rows.contains(&Row::SectionHeading(ix)))
+                .map(|_| ItemRef::Section(id.clone()))
+                .or_else(|| self.selected.as_ref().and_then(|item| self.visible_ancestor_of(item)))
+                .or_else(|| self.first_visible_item());
+            self.set_selected(fallback, cx);
+            // If `id`'s heading had been scrolled off the top (e.g. folding via `z`
+            // from deep inside a long chapter), bring the collapsed heading into view.
+            if let Some(row) = self.selected_row()
+                && self.list.item_is_above_viewport(row).unwrap_or(false)
+            {
+                self.list.scroll_to(ListOffset { item_ix: row, offset_in_item: px(0.) });
+            }
+        }
         cx.emit(StoryEvent::StateChanged);
+        cx.notify();
     }
 
     pub(super) fn expand_all(&mut self, cx: &mut Context<Self>) {
@@ -37,9 +58,13 @@ impl Corkboard {
             changed |= self.collapsed.remove(&id);
         }
         if changed {
-            let place = self.selected_visible_index();
-            self.rebuild(place, false, cx);
+            self.lay_out(cx);
+            if self.selected_row().is_none() {
+                let fallback = self.first_visible_item();
+                self.set_selected(fallback, cx);
+            }
             cx.emit(StoryEvent::StateChanged);
+            cx.notify();
         }
     }
 
@@ -50,9 +75,19 @@ impl Corkboard {
             changed |= self.collapsed.insert(id);
         }
         if changed {
-            let place = self.selected_visible_index();
-            self.rebuild(place, false, cx);
+            self.lay_out(cx);
+            self.selected_scenes
+                .retain(|scene| self.manuscript.position(scene).is_some_and(|ix| self.visible.contains(&CardItem::Scene(ix))));
+            if self.selected_row().is_none() {
+                let fallback = self
+                    .selected
+                    .as_ref()
+                    .and_then(|item| self.visible_ancestor_of(item))
+                    .or_else(|| self.first_visible_item());
+                self.set_selected(fallback, cx);
+            }
             cx.emit(StoryEvent::StateChanged);
+            cx.notify();
         }
     }
 

@@ -195,14 +195,12 @@ impl Corkboard {
         let place = self.selected_visible_index();
         let filtered = self.manuscript.planning.filters != manuscript.planning.filters;
         let scope_changed = self.manuscript.scope_id != manuscript.scope_id;
-        if self.manuscript.fields != manuscript.fields {
-            self.list.remeasure();
-        }
         self.manuscript = manuscript;
         self.selected_scenes.retain(|id| self.manuscript.scene(id).is_some());
         if self.editing.as_ref().is_some_and(|editing| !self.item_exists(&editing.target)) {
             self.editing = None;
         }
+        self.list.remeasure();
         self.rebuild(place, filtered || scope_changed, cx);
     }
 
@@ -385,13 +383,43 @@ impl Corkboard {
     }
 
     fn sync_list(&mut self, rows: Vec<Row>) {
-        if rows.len() != self.rows.len() {
-            let mut top = self.list.logical_scroll_top();
-            top.item_ix = top.item_ix.min(rows.len().saturating_sub(1));
+        if rows == self.rows {
+            return;
+        }
+        let old_count = self.rows.len();
+        if old_count == 0 || self.list.item_count() != old_count {
             self.list.reset(rows.len());
-            self.list.scroll_to(top);
-        } else if rows != self.rows {
-            self.list.remeasure();
+            self.rows = rows;
+            return;
+        }
+
+        let old_top = self.list.logical_scroll_top();
+        let prefix = self.rows.iter().zip(&rows).take_while(|(a, b)| a == b).count();
+        let max_suffix = (old_count - prefix).min(rows.len() - prefix);
+        let suffix = self
+            .rows
+            .iter()
+            .skip(prefix)
+            .rev()
+            .zip(rows.iter().skip(prefix).rev())
+            .take(max_suffix)
+            .take_while(|(a, b)| a == b)
+            .count();
+        let old_end = old_count - suffix;
+        let new_count = rows.len() - prefix - suffix;
+
+        // If the viewport's top row sits inside the replaced span (for example,
+        // Expand all / Collapse all, or collapsing a section whose heading was
+        // scrolled above the viewport), map that logical row to its new index
+        // before splicing so the viewport stays anchored in place.
+        let relocated = (prefix..old_end)
+            .contains(&old_top.item_ix)
+            .then(|| self.relocate_scroll_top(old_top, &rows))
+            .flatten();
+
+        self.list.splice(prefix..old_end, new_count);
+        if let Some(target) = relocated {
+            self.list.scroll_to(target);
         }
         self.rows = rows;
     }

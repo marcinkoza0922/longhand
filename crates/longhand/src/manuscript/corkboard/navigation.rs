@@ -53,7 +53,7 @@ impl Corkboard {
         None
     }
 
-    pub(super) fn select(&mut self, item: Option<ItemRef>, cx: &mut Context<Self>) {
+    pub(super) fn set_selected(&mut self, item: Option<ItemRef>, cx: &mut Context<Self>) {
         self.selected_scenes.clear();
         if let Some(ItemRef::Scene(id)) = &item {
             self.selected_scenes.insert(id.clone());
@@ -63,8 +63,72 @@ impl Corkboard {
             self.selected = item;
             cx.emit(StoryEvent::Selected(self.selected.as_ref().map(ItemRef::to_binder)));
         }
+    }
+
+    pub(super) fn select(&mut self, item: Option<ItemRef>, cx: &mut Context<Self>) {
+        self.set_selected(item, cx);
         self.scroll_to_selection();
         cx.notify();
+    }
+
+    /// Nearest ancestor section of `item` currently visible as a heading row.
+    pub(super) fn visible_ancestor_of(&self, item: &ItemRef) -> Option<ItemRef> {
+        for ancestor in self.manuscript.ancestors_of(item) {
+            if let Some(ix) = self.manuscript.section_position(&ancestor)
+                && self.rows.contains(&Row::SectionHeading(ix))
+            {
+                return Some(ItemRef::Section(ancestor));
+            }
+        }
+        None
+    }
+
+    /// First navigable card or visible section heading on the board.
+    pub(super) fn first_visible_item(&self) -> Option<ItemRef> {
+        self.visible.first().and_then(|c| self.card_ref(c)).or_else(|| {
+            self.rows.iter().find_map(|r| match r {
+                Row::SectionHeading(ix) => self.manuscript.sections.get(*ix).map(|s| ItemRef::Section(s.id.clone())),
+                Row::LaneHeading { .. } | Row::Unplaced(_) | Row::Gap(_) | Row::Cards(_) | Row::Empty(_) => None,
+            })
+        })
+    }
+
+    /// Find where the row currently at the top of the viewport lands in `new_rows`
+    /// (falling back to the row's owning section or nearest surviving ancestor).
+    pub(super) fn relocate_scroll_top(&self, old_top: ListOffset, new_rows: &[Row]) -> Option<ListOffset> {
+        let anchor = self.rows.get(old_top.item_ix)?;
+        if let Some(ix) = new_rows.iter().position(|r| r == anchor) {
+            return Some(ListOffset { item_ix: ix, offset_in_item: old_top.offset_in_item });
+        }
+        if let Row::Cards(cards) = anchor
+            && let Some(first) = cards.first()
+            && let Some(ix) = new_rows.iter().position(|r| matches!(r, Row::Cards(c) if c.contains(first)))
+        {
+            return Some(ListOffset { item_ix: ix, offset_in_item: px(0.) });
+        }
+        let mut sec_id = self.row_section_id(old_top.item_ix);
+        while let Some(id) = sec_id {
+            if let Some(sec_ix) = self.manuscript.section_position(&id)
+                && let Some(ix) = new_rows.iter().position(|r| *r == Row::SectionHeading(sec_ix))
+            {
+                return Some(ListOffset { item_ix: ix, offset_in_item: px(0.) });
+            }
+            sec_id = self.manuscript.section(&id).and_then(|s| s.parent.clone());
+        }
+        None
+    }
+
+    fn row_section_id(&self, row_ix: usize) -> Option<Slug> {
+        match self.rows.get(row_ix)? {
+            Row::SectionHeading(ix) => self.manuscript.sections.get(*ix).map(|s| s.id.clone()),
+            Row::Empty(id) => Some(id.clone()),
+            Row::Cards(cards) => cards.first().and_then(|card| match card {
+                CardItem::Scene(ix) => self.manuscript.scenes.get(*ix).and_then(|s| s.section.clone()),
+                CardItem::Section(ix) => self.manuscript.sections.get(*ix).map(|s| s.id.clone()),
+                CardItem::GhostAdd { section, .. } => Some(section.clone()),
+            }),
+            Row::LaneHeading { .. } | Row::Unplaced(_) | Row::Gap(_) => None,
+        }
     }
 
     /// Click selection on a scene card with Shift (range) or Ctrl/Cmd (toggle) multi-select.
@@ -135,13 +199,17 @@ impl Corkboard {
         {
             top -= 1;
         }
-        if self.list.bounds_for_item(row).is_none() {
-            self.list.scroll_to(ListOffset { item_ix: top, offset_in_item: px(0.) });
-        } else {
+        if let Some(bounds) = self.list.bounds_for_item(row) {
+            let viewport = self.list.viewport_bounds();
+            if viewport.size.height > px(0.) && bounds.top() >= viewport.top() && bounds.bottom() <= viewport.bottom() {
+                return;
+            }
             if top < row {
                 self.list.scroll_to_reveal_item(top);
             }
             self.list.scroll_to_reveal_item(row);
+        } else {
+            self.list.scroll_to(ListOffset { item_ix: top, offset_in_item: px(0.) });
         }
     }
 
@@ -161,7 +229,11 @@ impl Corkboard {
         }
         let at = self.selected_visible_index();
         let last = self.visible.len().saturating_sub(1);
-        let ix = at.map_or(0, |ix| ix.saturating_add_signed(by).min(last));
+        let ix = match at {
+            Some(ix) => ix.saturating_add_signed(by).min(last),
+            None if by == isize::MAX => last,
+            None => 0,
+        };
         if let Some(card) = self.visible.get(ix)
             && let Some(item) = self.card_ref(card)
         {
