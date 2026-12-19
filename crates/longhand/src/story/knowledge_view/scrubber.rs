@@ -199,7 +199,9 @@ impl KnowledgeView {
             .border_b_1()
             .border_color(c.border)
             .child(line)
-            .child(h_flex().px_3().pb_1p5().items_end().children(ticks.collect::<Vec<_>>()))
+            .when(!self.matrix.facts.is_empty(), |this| {
+                this.child(h_flex().px_3().pb_1p5().items_end().children(ticks.collect::<Vec<_>>()))
+            })
             .into_any_element()
     }
 }

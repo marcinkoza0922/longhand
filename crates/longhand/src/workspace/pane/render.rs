@@ -6,7 +6,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::resizable::{h_resizable, resizable_panel};
 use gpui_kit::component::{
-    ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, h_flex, v_flex,
+    ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, StyledExt as _, h_flex, v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -310,34 +310,33 @@ impl Workspace {
                 })
                 .into_any_element();
         }
+        let theme = cx.theme();
+        let (border, active_bg, fg, muted) =
+            (theme.border, theme.list_active, theme.foreground, theme.muted_foreground);
         h_flex()
             .flex_none()
             .items_center()
-            .gap_1()
+            .p(px(2.))
+            .gap(px(2.))
+            .rounded_md()
+            .border_1()
+            .border_color(border)
             .children(ManuscriptView::ALL.map(|view| {
                 let tip = crate::keys::tooltip(view.label(), view.open().as_ref(), cx);
                 let active = current == Some(view);
-                let prominent = matches!(
-                    view,
-                    ManuscriptView::Corkboard | ManuscriptView::Outline | ManuscriptView::Threads
-                );
                 let button = Button::new(view.key())
-                    .small()
+                    .xsmall()
+                    .ghost()
                     .icon(view.icon())
                     .label(view.label())
                     .tooltip(tip)
                     .selected(active)
                     .toggled(active)
+                    .when(active, |b| b.bg(active_bg).text_color(fg).font_semibold())
+                    .when(!active, |b| b.text_color(muted))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.switch_manuscript(view, window, cx)
                     }));
-                let button = if active {
-                    button.primary()
-                } else if prominent {
-                    button.outline()
-                } else {
-                    button.ghost()
-                };
                 div()
                     .debug_selector(move || format!("pane-view-{}", view.key()))
                     .child(button)

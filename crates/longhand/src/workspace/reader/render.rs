@@ -26,6 +26,8 @@ fn highlights(
     line: &Line,
     selected: Range<usize>,
     marks: &[Range<usize>],
+    selection_bg: Hsla,
+    mark_bg: Hsla,
 ) -> Vec<(Range<usize>, HighlightStyle)> {
     let from = line.point.byte;
     let mut result = Vec::new();
@@ -44,9 +46,9 @@ fn highlights(
         for (&s, &e) in cuts.iter().zip(cuts.iter().skip(1)) {
             let mut style = *style;
             if selected.contains(&s) {
-                style.background_color = Some(rgba(0x64a3ed88).into());
+                style.background_color = Some(selection_bg);
             } else if marks.iter().any(|r| r.contains(&s)) {
-                style.background_color = Some(rgba(0xe9af4f88).into());
+                style.background_color = Some(mark_bg);
             }
             if e > s {
                 result.push((s - from..e - from, style));
@@ -74,7 +76,8 @@ impl Reader {
                 (!span.is_empty()).then_some(span)
             })
             .collect::<Vec<_>>();
-        let marks = highlights(row, line, selected, &saved);
+        let theme = cx.theme();
+        let marks = highlights(row, line, selected, &saved, theme.selection, theme.warning.opacity(0.45));
         let text = StyledText::new(piece.to_string()).with_highlights(marks);
         let layout = text.layout().clone();
         let drag = layout.clone();

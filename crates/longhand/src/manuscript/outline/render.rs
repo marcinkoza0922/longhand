@@ -54,7 +54,14 @@ impl OutlineView {
                     .cursor_pointer()
                     .hover(|s| s.bg(hover))
                     .when(sort.is_some(), |this| this.text_color(fg).font_medium())
-                    .child(div().flex_1().min_w_0().truncate().child(label.to_owned()))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .when(matches!(column, Column::Goal | Column::Words), |this| this.text_right())
+                            .child(label.to_owned()),
+                    )
                     .children(sort.map(|sort| {
                         Icon::new(if sort.descending { IconName::ArrowDown } else { IconName::ArrowUp }).xsmall()
                     }))
@@ -136,7 +143,7 @@ impl OutlineView {
             .border_color(border.opacity(0.5))
             .text_sm()
             .when(self.manuscript.planning.highlighted.contains(scene.id()), |row| {
-                row.bg(ring.opacity(0.13)).border_l_2().border_color(ring)
+                row.bg(ring.opacity(0.14))
             })
             .when(selected, |this| this.bg(active))
             .when(!selected, |this| this.hover(|s| s.bg(hover)))
@@ -209,8 +216,16 @@ impl OutlineView {
                 } else {
                     px(0.)
                 };
+                let row_bg = if selected { theme.list_active } else { theme.background };
                 let del = div()
-                    .flex_none()
+                    .absolute()
+                    .right_0()
+                    .top_0()
+                    .bottom_0()
+                    .pl_1()
+                    .bg(row_bg)
+                    .flex()
+                    .items_center()
                     .when(!selected, |d| d.invisible().group_hover(group_name.clone(), |s| s.visible()))
                     .child(controls::delete_button(
                         &format!("scene-{}", scene.id()),
@@ -219,6 +234,7 @@ impl OutlineView {
                         cx,
                     ));
                 h_flex()
+                    .relative()
                     .w_full()
                     .min_w_0()
                     .pl(indent)

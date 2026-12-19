@@ -109,12 +109,14 @@ impl SettingsView {
         )
     }
 
+    #[expect(clippy::too_many_arguments, reason = "row rendering takes index, setting, search context, manual flag, window, and context")]
     fn render_row(
         &mut self,
         ix: usize,
         setting: &'static Setting,
         page: Option<&'static str>,
         positions: &[usize],
+        show_manual: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -139,14 +141,13 @@ impl SettingsView {
             )
             .when(modified, |this| this.child(div().text_xs().text_color(accent).child("Changed")))
             .children(page.map(|p| div().text_xs().text_color(muted).child(format!("{p} › {}", setting.group))));
-        let manual = manual_title(setting.manual).map(|title| {
-            div()
-                .id(("settings-manual", ix))
-                .text_xs()
-                .text_color(theme.link)
-                .cursor_pointer()
-                .hover(|this| this.underline())
-                .child(format!("Manual: {title}"))
+        let manual = show_manual.then(|| manual_title(setting.manual)).flatten().map(|title| {
+            Button::new(("settings-manual", ix))
+                .ghost()
+                .xsmall()
+                .compact()
+                .text_color(theme.muted_foreground)
+                .label(format!("Manual: {title}"))
                 .on_click(cx.listener(move |_, _, _, cx| cx.emit(SettingsEvent::OpenManual(setting.manual))))
         });
         let overridden = self.source.overridden(setting.key, cx).map(|note| {
@@ -200,12 +201,14 @@ impl SettingsView {
             .when(focus.is_focused(window), |this| this.bg(theme.list_active))
             .child(
                 h_flex()
-                    .gap_4()
+                    .flex_wrap()
+                    .gap_x_4()
+                    .gap_y_2()
                     .items_start()
                     .child(
                         v_flex()
                             .flex_1()
-                            .min_w_0()
+                            .min_w(px(200.))
                             .gap_0p5()
                             .child(title)
                             .when(!setting.description.is_empty(), |column| {
@@ -213,7 +216,7 @@ impl SettingsView {
                             })
                             .children(overridden)
                             .children(error.map(|e| div().text_sm().text_color(theme.danger).child(e)))
-                            .children(manual),
+                            .children(manual.map(|m| h_flex().pt_0p5().child(m))),
                     )
                     .child(h_flex().flex_none().gap_1().items_start().child(control).children(reset)),
             )
@@ -398,9 +401,11 @@ impl Render for SettingsView {
             items.push(div().px_3().pb_2().text_sm().text_color(cx.theme().muted_foreground).child(notice).into_any_element());
         }
         let mut group = None;
+        let mut last_manual: Option<&'static str> = None;
         for (ix, setting) in visible.iter().copied().enumerate() {
             if !searching && group != Some(setting.group) {
                 group = Some(setting.group);
+                last_manual = None;
                 let first = ix == 0;
                 items.push(
                     div()
@@ -414,12 +419,14 @@ impl Render for SettingsView {
                         .into_any_element(),
                 );
             }
+            let show_manual = searching || last_manual != Some(setting.manual);
+            last_manual = Some(setting.manual);
             let (page, positions) = match self.hits.get(ix).filter(|_| searching) {
                 Some(hit) => (Some(setting.page), hit.positions.clone()),
                 None => (None, Vec::new()),
             };
             self.row_items.push(items.len());
-            let row = self.render_row(ix, setting, page, &positions, window, cx);
+            let row = self.render_row(ix, setting, page, &positions, show_manual, window, cx);
             items.push(row);
         }
         if let Some(footer) = self.render_search_footer(cx) {

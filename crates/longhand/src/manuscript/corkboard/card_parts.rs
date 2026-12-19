@@ -101,16 +101,16 @@ impl Corkboard {
                     .h(px(18.))
                     .px_1p5()
                     .rounded_full()
-                    .bg(s_color.opacity(0.14))
+                    .bg(s_color.opacity(0.16))
                     .text_xs()
                     .font_medium()
-                    .text_color(s_color)
+                    .text_color(theme.foreground)
                     .tooltip("Change status")
                     .child(
                         h_flex()
                             .items_center()
                             .gap_1()
-                            .child(div().size(px(5.)).rounded_full().bg(s_color))
+                            .child(div().size(px(6.)).rounded_full().bg(s_color))
                             .child(scene.meta.status.label()),
                     )
                     .dropdown_menu(move |menu, _, _| {

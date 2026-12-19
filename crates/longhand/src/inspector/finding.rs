@@ -3,8 +3,8 @@
 //! records, and the actions; and, for an open scene, the findings with a
 //! passage in it, where a passage that lost its text is placed again.
 
-use gpui_kit::component::button::Button;
-use gpui_kit::component::{Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
@@ -145,7 +145,20 @@ impl Inspector {
             )
         };
         let id = || info.id.clone();
-        let row = h_flex().px_1().gap_1().flex_wrap();
+        let delete_id = info.id.clone();
+        let danger = cx.theme().danger;
+        let delete_btn = div().ml_auto().debug_selector(|| "finding-do-delete".into()).child(
+            Button::new("finding-do-delete")
+                .small()
+                .ghost()
+                .text_color(danger)
+                .label("Delete…")
+                .tooltip(crate::keys::tooltip("Delete the finding", &DeleteFinding, cx))
+                .on_click(cx.listener(move |_, _, _, cx| {
+                    cx.emit(InspectorEvent::Finding(FindingAction::Delete(delete_id.clone())))
+                })),
+        );
+        let row = h_flex().w_full().px_1().gap_1().flex_wrap();
         let row = if info.status.is_open() {
             row.child(button("finding-do-resolve", "Resolve", "The problem is fixed", &ResolveFinding, FindingAction::Resolve(id())))
                 .child(button(
@@ -158,7 +171,7 @@ impl Inspector {
         } else {
             row.child(button("finding-do-reopen", "Reopen", "It is a problem after all", &ReopenFinding, FindingAction::Reopen(id())))
         };
-        row.child(button("finding-do-delete", "Delete…", "Delete the finding", &DeleteFinding, FindingAction::Delete(id())))
+        row.child(delete_btn)
     }
 
     /// The findings with a passage in the open scene, for its subject.

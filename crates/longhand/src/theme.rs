@@ -137,7 +137,8 @@ pub fn init(config_dir: Option<&Path>, cx: &mut App) {
     apply_caret_blink(cx);
 }
 
-/// Apply `[editor] caret_blink` to GPUI Base's global caret blink policy.
+/// Apply `[editor] caret_blink` through GPUI Component's theme so it survives
+/// subsequent `KitTheme::update` / `Theme::sync_base` theme switches.
 pub fn apply_caret_blink(cx: &mut App) {
     use std::time::Duration;
     let blink = cx.try_global::<Config>().map_or(config::CaretBlink::Blink, |c| c.editor.caret_blink);
@@ -146,7 +147,7 @@ pub fn apply_caret_blink(cx: &mut App) {
         config::CaretBlink::Slow => gpui_base::input::CursorBlink::blinking(Duration::from_millis(900)),
         config::CaretBlink::Steady => gpui_base::input::CursorBlink::steady(),
     };
-    gpui_base::Theme::global_mut(cx).cursor_blink = policy;
+    KitTheme::update(cx, |kit| kit.cursor_blink = policy);
 }
 
 /// Read the writer's themes again and apply the configured one.

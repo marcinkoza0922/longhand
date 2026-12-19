@@ -328,7 +328,7 @@ impl Workspace {
                     // Folder rows (and rows with a **+** button) open from their
                     // name so the chevron expands or collapses them; leaf rows
                     // open from anywhere on the row.
-                    let name = div().id(("binder-name", ix)).flex_1().min_w_0().text_sm().truncate().child(item.label.clone());
+                    let name = div().id(("binder-name", ix)).flex_1().min_w_0().pr_2().text_sm().truncate().child(item.label.clone());
                     let opens = BinderRef::of_row(&item.id).filter(opens_on_click);
                     let add_button = adding.button(ix, &item.id, selected);
                     let click_whole_row = !entry.is_folder() && add_button.is_none();

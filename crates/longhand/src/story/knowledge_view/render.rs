@@ -16,10 +16,17 @@ impl KnowledgeView {
     /// What the icons and marks mean.
     fn render_legend(&self, c: Colors, cx: &App) -> AnyElement {
         let states = KnowledgeState::ALL.iter().map(|state| {
+            let label = match state {
+                KnowledgeState::BelievesFalse => "Believes otherwise (mistaken)",
+                KnowledgeState::Unaware
+                | KnowledgeState::Suspects
+                | KnowledgeState::Knows
+                | KnowledgeState::Forgot => state.label(),
+            };
             h_flex()
                 .gap_1()
                 .child(div().text_color(state_color(*state, cx)).child(state_icon(*state)))
-                .child(state.label())
+                .child(label)
         });
         h_flex()
             .flex_none()

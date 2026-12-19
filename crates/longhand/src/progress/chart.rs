@@ -52,7 +52,7 @@ impl ProgressView {
                 .absolute()
                 .right_0()
                 .bottom(relative(at))
-                .mb(px(-7.))
+                .mb(px(2.))
                 .text_xs()
                 .font_semibold()
                 .text_color(c.fg)
