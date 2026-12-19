@@ -408,7 +408,7 @@ hand, or stop a name from linking in one place: see [Link
 overrides](annotations.md#link-overrides).
 
 ## Units and travel
-<!-- keywords: location, polity, climate, sovereignty, border, distance, route, road, raw distance, travel, units, league, lightyear, currency, vehicle, species, inventory, coordinates, brachistochrone -->
+<!-- keywords: location, polity, climate, sovereignty, border, distance, route, road, raw distance, travel, units, league, lightyear, currency, vehicle, species, possessions, inventory, coordinates, brachistochrone -->
 
 Longhand includes structured Codex types for **Locations**, **Polities**,
 **Vehicles**, **Species**, **Institutions**, **Items**, **Factions**, and

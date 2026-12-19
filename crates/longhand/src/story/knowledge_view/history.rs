@@ -107,16 +107,20 @@ impl KnowledgeView {
             .border_color(c.border)
             .child(head)
             .child(
-                div().flex_1().min_h_0().child(
-                    div()
-                        .id("knowledge-history")
-                        .size_full()
-                        .overflow_y_scroll()
-                        .track_scroll(&self.history_scroll)
-                        .py_0p5()
-                        .children(rows)
-                        .vertical_scrollbar(&self.history_scroll),
-                ),
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .child(
+                        div()
+                            .id("knowledge-history")
+                            .size_full()
+                            .overflow_y_scroll()
+                            .track_scroll(&self.history_scroll)
+                            .py_0p5()
+                            .children(rows),
+                    )
+                    .vertical_scrollbar(&self.history_scroll),
             )
             .into_any_element()
     }

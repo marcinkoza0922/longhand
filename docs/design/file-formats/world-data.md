@@ -94,7 +94,7 @@ base = true
   `typical_height`, `typical_mass`, `preferred_climate`, `diet`, `senses`,
   `default_travel_mode`, `summary`, `Facts`. `Character` gains an optional
   `species` ref field.
-- **`Item` and Inventory**: `Item` adds optional `weight` and `value` quantity
+- **`Item` and Possessions**: `Item` adds optional `weight` and `value` quantity
   fields. Structured facts gain an optional `quantity` on `[structure]` and
   `possessions` predicates (`carries`, `stored-in`, alongside `owns`),
   projecting onto Character, Location, Vehicle and Item sheets.
