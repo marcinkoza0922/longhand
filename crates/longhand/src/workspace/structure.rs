@@ -385,6 +385,7 @@ impl Workspace {
 
     /// After any change to the manuscript's structure or titles.
     pub(super) fn structure_changed(&mut self, cx: &mut Context<Self>) {
+        self.clear_story_cache();
         self.notice = None;
         self.refresh_sheet_targets(cx);
         // The chapter being read is gone.

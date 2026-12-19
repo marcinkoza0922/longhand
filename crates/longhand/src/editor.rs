@@ -157,7 +157,7 @@ pub struct SceneEditor {
     draft_size: (Pixels, u32, SharedString),
     kind: ProseKind,
     /// The text as of the last change, and what was derived from it.
-    text: String,
+    text: SharedString,
     spans: Vec<longhand_core::markdown::Span>,
     concealed: Vec<Concealed>,
     /// True while [`Self::new_with`] is configuring initial state before the
@@ -189,7 +189,7 @@ pub struct SceneEditor {
     revision: revision::RevisionLayer,
     /// The text an edit the editor made itself ([`Self::apply`]) applies
     /// to: `text` already holds the result when its edit event arrives.
-    edit_base: Option<String>,
+    edit_base: Option<SharedString>,
     formatting: bool,
     diagnostics: diagnostics::DiagnosticLayer,
     /// When embedded inside a document that draws its own sheet backdrop and
@@ -203,6 +203,8 @@ pub struct SceneEditor {
     inline_boundaries: bool,
     /// Last measured height in inline mode, to notify the parent when it grows.
     inline_height: f32,
+    /// Last `scroll_beyond_last_line` value applied to `state`.
+    applied_beyond: Option<Option<usize>>,
     /// Focus mode (`focus`): the toolbar is hidden and text away from the
     /// cursor dimmed, by its own decoration collection.
     focus_mode: bool,
@@ -236,7 +238,7 @@ impl SceneEditor {
         cx: &mut Context<Self>,
         configure: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>),
     ) -> Self {
-        let prose_owned = prose.to_owned();
+        let prose_owned: SharedString = prose.to_owned().into();
         let state = cx.new(|cx| {
             let mut state = EditorState::new(window, cx)
                 .line_number(false)
@@ -318,6 +320,7 @@ impl SceneEditor {
             inline: false,
             inline_boundaries: false,
             inline_height: 0.,
+            applied_beyond: None,
             focus_mode: false,
             dim,
             lit: None,
@@ -327,8 +330,10 @@ impl SceneEditor {
             _subscriptions: subscriptions,
         };
         configure(&mut this, window, cx);
+        let beyond = this.inline.then_some(0);
+        this.applied_beyond = Some(beyond);
         this.state.update(cx, |state, cx| {
-            state.set_scroll_beyond_last_line(this.inline.then_some(0), window, cx);
+            state.set_scroll_beyond_last_line(beyond, window, cx);
         });
         this.defer_sync = false;
         this.text_changed_inner(false, cx);

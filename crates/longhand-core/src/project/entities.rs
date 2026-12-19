@@ -4,15 +4,16 @@
 use std::path::PathBuf;
 
 use super::{
-    Problem, StoryTarget, check_file_unchanged, files_with_extension, markdown_files, no_entity, no_scene, no_type,
-    read_toml, remove_file_if_exists,
+    StoryTarget, check_file_unchanged, no_entity, no_scene, no_type, remove_file_if_exists,
 };
 use crate::entity::{
-    self, EntityFile, EntityMeta, EntityType, NameAnachronism, Provenance, Reference, ResolvedEntity, StoryPoint,
+    self, EntityFile, EntityMeta, NameAnachronism, Provenance, Reference, ResolvedEntity, StoryPoint,
     link_names, populate_name_parts, resolve_entity_at, scene_anachronisms,
 };
 use crate::fsutil::{read_to_string, write_atomic};
 use crate::{Error, Project, Result, Slug};
+
+mod load;
 
 impl Project {
     /// Entities of one type, sorted by name.
@@ -402,72 +403,6 @@ impl Project {
         let path = self.entity_path(id).ok_or_else(|| no_entity(id))?;
         let entity = self.entities.get(id).ok_or_else(|| no_entity(id))?;
         check_file_unchanged(&path, &entity.to_text())
-    }
-
-    pub(super) fn load_codex(&mut self, problems: &mut Vec<Problem>) {
-        let types_dir = self.root.join(entity::TYPES_DIR);
-        for (id, path) in files_with_extension(&types_dir, "toml", problems) {
-            match read_toml::<EntityType>(&path) {
-                Ok(mut ty) => {
-                    ty.id = Some(id.clone());
-                    self.entity_types.push((id, ty));
-                }
-                Err(e) => problems.push(Problem { path, message: e.to_string() }),
-            }
-        }
-        self.entity_types.sort_by_key(|(_, ty)| ty.name.to_lowercase());
-
-        let types: Vec<_> = self.entity_types.iter().map(|(id, ty)| (id.clone(), ty.plural.clone())).collect();
-        for (kind, plural) in types {
-            let dir = self.root.join(entity::CODEX_DIR).join(plural.as_str());
-            if !dir.is_dir() {
-                continue;
-            }
-            for (id, path) in markdown_files(&dir, problems) {
-                let fallback = {
-                    let (id, kind) = (id.clone(), kind.clone());
-                    move || EntityMeta {
-                        name: id.to_string(),
-                        id,
-                        kind,
-                        aliases: Vec::new(),
-                        provenance: Default::default(),
-                        source_hashes: Default::default(),
-                        changes: Vec::new(),
-                        extra: Default::default(),
-                    }
-                };
-                match read_to_string(&path).and_then(|text| EntityFile::parse(&path, &text, fallback)) {
-                    // Skipped rather than kept under the file name: saving it
-                    // would then write to the wrong file.
-                    Ok(entity) if entity.meta().id != id => problems.push(Problem {
-                        path,
-                        message: format!(
-                            "frontmatter id {} doesn't match the file name; file skipped until they match",
-                            entity.meta().id
-                        ),
-                    }),
-                    Ok(entity) if entity.meta().kind != kind => problems.push(Problem {
-                        path,
-                        message: format!(
-                            "frontmatter type {} doesn't match the folder (codex/{plural} holds {kind} entries); \
-                             file skipped",
-                            entity.meta().kind
-                        ),
-                    }),
-                    Ok(_) if self.entities.contains_key(&id) => problems.push(Problem {
-                        path,
-                        message: format!(
-                            "another entry already uses the ID {id}; IDs must be unique across all types"
-                        ),
-                    }),
-                    Ok(entity) => {
-                        self.entities.insert(id, entity);
-                    }
-                    Err(e) => problems.push(Problem { path, message: e.to_string() }),
-                }
-            }
-        }
     }
 }
 

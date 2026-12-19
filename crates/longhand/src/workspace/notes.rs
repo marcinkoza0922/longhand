@@ -95,7 +95,18 @@ impl Workspace {
                 let (fields, cards) = (meta.as_entity(path.name()), self.cards.clone());
                 let template = meta.template.clone();
                 let sheet = cx.new(|cx| {
-                    let mut sheet = EntitySheet::new(fields, &prose, ty, cards, window, cx);
+                    let mut sheet = EntitySheet::new(
+                        fields,
+                        &prose,
+                        ty,
+                        cards,
+                        |body, cx| {
+                            body.set_links(Some(links.clone()), cx);
+                            body.set_checker(checker.clone(), cx);
+                        },
+                        window,
+                        cx,
+                    );
                     sheet.update_targets(&self.project, cx);
                     sheet.show_as_note(template);
                     sheet
@@ -104,10 +115,12 @@ impl Workspace {
                 (NoteDoc::Fields { sheet, meta }, subscription)
             }
         };
-        doc.body(cx).update(cx, |body, cx| {
-            body.set_links(Some(links), cx);
-            body.set_checker(checker, cx);
-        });
+        if let NoteDoc::Text(editor) = &doc {
+            editor.update(cx, |body, cx| {
+                body.set_links(Some(links), cx);
+                body.set_checker(checker, cx);
+            });
+        }
         self.restore_cursor(&target, &doc.body(cx), window, cx);
         self.set_open(OpenDoc { target, doc: Doc::Note(doc), _subscription: subscription }, cx);
         if focus {

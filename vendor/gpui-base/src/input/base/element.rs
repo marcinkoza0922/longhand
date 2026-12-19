@@ -751,6 +751,83 @@ fn visible_buffer_span(
     text.line_start_offset(visible_range.start)..end
 }
 
+/// longhand: shaped `LineLayout`s cached between frames so cursor moves,
+/// blinks, hover, and unrelated redraws reuse `LastLayout::lines` in O(1)
+/// without re-running `highlight_lines` or `layout_lines`.
+#[derive(Default)]
+pub(super) struct LinesLayoutCache {
+    key: Option<LinesLayoutKey>,
+    lines: Rc<Vec<LineLayout>>,
+}
+
+struct LinesLayoutKey {
+    document_revision: u64,
+    decorations_revision: u64,
+    wrap_width: Option<Pixels>,
+    wrapping_indent: crate::input::WrappingIndent,
+    wrap_row_count: usize,
+    display_row_count: usize,
+    visible_buffer_lines: Vec<usize>,
+    shaped_display_rows: Range<usize>,
+    font: gpui::Font,
+    font_size: Pixels,
+    color: Hsla,
+    background_color: Option<Hsla>,
+    underline: Option<UnderlineStyle>,
+    strikethrough: Option<StrikethroughStyle>,
+    disabled: bool,
+    text_align: TextAlign,
+    tab_size: usize,
+    multi_line: bool,
+    tokens_visible: bool,
+    row_heights: crate::input::display_map::RowHeights,
+    rich_runs: Rc<[crate::input::RichRun]>,
+    inline_metrics: Option<Rc<[(Range<usize>, Pixels)]>>,
+}
+
+impl LinesLayoutKey {
+    #[allow(clippy::too_many_arguments)]
+    fn matches<M: InputModeKind>(
+        &self,
+        state: &InputBaseState<M>,
+        last_layout: &LastLayout,
+        shaped_display_rows: &Range<usize>,
+        text_style: &TextStyle,
+        font_size: Pixels,
+        color: Hsla,
+        disabled: bool,
+        multi_line: bool,
+        inline_metrics: Option<&Rc<[(Range<usize>, Pixels)]>>,
+    ) -> bool {
+        self.document_revision == state.document_revision
+            && self.decorations_revision == state.extras.decorations_revision()
+            && self.wrap_width == last_layout.wrap_width
+            && self.wrapping_indent == last_layout.wrapping_indent
+            && self.wrap_row_count == state.display_map.wrap_row_count()
+            && self.display_row_count == state.display_map.display_row_count()
+            && self.visible_buffer_lines.as_slice() == last_layout.visible_buffer_lines.as_slice()
+            && self.shaped_display_rows == *shaped_display_rows
+            && self.font_size == font_size
+            && self.color == color
+            && self.background_color == text_style.background_color
+            && self.underline == text_style.underline
+            && self.strikethrough == text_style.strikethrough
+            && self.disabled == disabled
+            && self.text_align == state.text_align
+            && self.tab_size == state.mode.tab_size().tab_size
+            && self.multi_line == multi_line
+            && self.tokens_visible == state.tokens_visible()
+            && Rc::ptr_eq(&self.rich_runs, &state.rich_runs)
+            && match (&self.inline_metrics, inline_metrics) {
+                (Some(a), Some(b)) => Rc::ptr_eq(a, b),
+                (None, None) => true,
+                _ => false,
+            }
+            && self.row_heights == last_layout.row_heights
+            && self.font == text_style.font()
+    }
+}
+
 /// Overview ruler marks in display rows, sorted by lane and row. Painting keeps
 /// them while the decorations, the text, the folds and the wrapping stay the same,
 /// and only maps them onto the track each frame.
@@ -2993,21 +3070,32 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
         } else {
             spans.partition_point(|s| s.range().end <= start)
         };
+        // longhand: deduplicate off-screen token measurements by token value and
+        // only keep `AnyElement`s for visible tokens.
+        let mut seen_offscreen = std::collections::HashSet::new();
         let contexts: Vec<_> = spans[first..]
             .iter()
             .take_while(|s| all || s.range().start <= end)
-            .filter(|span| {
+            .filter_map(|span| {
                 let range = span.range();
-                (range.start <= end && range.end >= start)
-                    || cache.is_none_or(|cache| {
+                let visible = range.start <= end && range.end >= start;
+                if visible {
+                    Some((true, state.token_context(span, line_height, width)))
+                } else {
+                    let needs_width = cache.is_none_or(|cache| {
                         cache.key.as_ref() != Some(&key) || !cache.widths.contains_key(span.token())
-                    })
+                    });
+                    if needs_width && seen_offscreen.insert(span.token()) {
+                        Some((false, state.token_context(span, line_height, width)))
+                    } else {
+                        None
+                    }
+                }
             })
-            .map(|span| state.token_context(span, line_height, width))
             .collect();
         let mut elements = std::collections::HashMap::new();
         let mut measured = Vec::new();
-        for token in contexts {
+        for (visible, token) in contexts {
             let mut element = self.token_element(&token, window, cx);
             let size = element.layout_as_root(
                 size(
@@ -3018,7 +3106,23 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
                 cx,
             );
             measured.push((token.token().clone(), size.width.min(width).max(px(1.))));
-            elements.insert(token.range().start, (element, size));
+            if visible {
+                elements.insert(token.range().start, (element, size));
+            }
+        }
+        // longhand: fast path when cache key, revision, and all measured widths match.
+        let needs_update = {
+            let state = self.state.read(cx);
+            state.token_layout_cache.as_ref().is_none_or(|cache| {
+                cache.key.as_ref() != Some(&key)
+                    || cache.revision != revision
+                    || measured
+                        .iter()
+                        .any(|(token, w)| cache.widths.get(token) != Some(w))
+            })
+        };
+        if !needs_update {
+            return elements;
         }
         self.state.update(cx, |state, cx| {
             let mut cache = state.token_layout_cache.take().unwrap_or_default();
@@ -3122,6 +3226,7 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
         let spans = state.token_spans();
         let cache = state.token_layout_cache.as_ref();
         let rich = &state.rich_runs;
+        let run_index = RunIndex::new(runs);
         let mut run_offset = 0;
         last_layout
             .visible_buffer_lines
@@ -3153,7 +3258,8 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
                             let mut from = piece.start;
                             let mut emit = |end: usize| {
                                 if from >= end { return; }
-                                let mut part_runs = runs_for_range(runs, run_offset, &(from..end));
+                                let mut part_runs =
+                                    run_index.runs_for_range(run_offset, &(from..end));
                                 let mut size = font_size;
                                 if let Some(style) = style {
                                     size = style.size;
@@ -4132,6 +4238,61 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> Element for TextElement<M, R
             .map(|l| l.wrapping_indent != wrapping_indent)
             .unwrap_or(true);
 
+        let line_height = window.line_height();
+        // longhand: on the initial layout with inline tokens, seed `inline_metrics`
+        // before `on_layout_changed` so soft-wrapping runs once instead of twice.
+        if wrap_width_changed
+            && wrap_width.is_some()
+            && state.tokens_visible()
+            && state.last_layout.is_none()
+        {
+            let max_token_w = (text_width - RIGHT_MARGIN).max(px(1.));
+            let style = window.text_style();
+            let key = (
+                style.font(),
+                style.font_size.to_pixels(window.rem_size()),
+                max_token_w,
+                line_height,
+                state.is_single_line() || !state.soft_wrap,
+            );
+            let revision = state.document_revision;
+            let mut seen = std::collections::HashSet::new();
+            let unique_contexts: Vec<_> = state
+                .token_spans()
+                .iter()
+                .filter(|span| seen.insert(span.token()))
+                .map(|span| state.token_context(span, line_height, max_token_w))
+                .collect();
+            let mut widths = std::collections::HashMap::with_capacity(unique_contexts.len());
+            for token in unique_contexts {
+                let mut element = self.token_element(&token, window, cx);
+                let sz = element.layout_as_root(
+                    size(
+                        gpui::AvailableSpace::MaxContent,
+                        gpui::AvailableSpace::Definite(line_height),
+                    ),
+                    window,
+                    cx,
+                );
+                widths.insert(token.token().clone(), sz.width.min(max_token_w).max(px(1.)));
+            }
+            self.state.update(cx, |state, cx| {
+                let metrics: Rc<[(Range<usize>, Pixels)]> = state
+                    .token_spans()
+                    .iter()
+                    .filter_map(|span| widths.get(span.token()).map(|w| (span.range(), *w)))
+                    .collect();
+                state.display_map.set_inline_metrics(metrics.clone(), cx);
+                state.token_layout_cache = Some(Box::new(super::token_presentation::TokenLayoutCache {
+                    key: Some(key),
+                    revision,
+                    widths,
+                    metrics,
+                    unwrapped_width: px(0.),
+                }));
+            });
+        }
+
         if wrap_width_changed || wrapping_indent_changed {
             self.state.update(cx, |state, cx| {
                 state.display_map.on_layout_changed(wrap_width, cx);
@@ -4139,7 +4300,6 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> Element for TextElement<M, R
             });
         }
 
-        let line_height = window.line_height();
         let token_elements = self.measure_tokens(
             (text_width - RIGHT_MARGIN).max(px(1.)),
             line_height,
@@ -4188,15 +4348,6 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> Element for TextElement<M, R
         let visible_end_offset = state
             .text
             .line_end_offset(visible_range.end.saturating_sub(1));
-
-        let highlight_styles = self.highlight_lines(
-            &visible_buffer_lines,
-            visible_top,
-            visible_start_offset..visible_end_offset,
-            cx,
-        );
-
-        let state = self.state.read(cx);
 
         let visible_line_byte_offsets: Vec<usize> = visible_buffer_lines
             .iter()
@@ -4250,100 +4401,180 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> Element for TextElement<M, R
             content_width: bounds.size.width,
         };
 
-        let run = TextRun {
-            len: display_text.len(),
-            font: style.font(),
-            color: text_color,
-            background_color: None,
-            underline: None,
-            strikethrough: None,
-        };
-        let marked_run = TextRun {
-            len: 0,
-            font: style.font(),
-            color: text_color,
-            background_color: None,
-            underline: Some(UnderlineStyle {
-                thickness: px(1.),
-                color: Some(text_color),
-                wavy: false,
-            }),
-            strikethrough: None,
-        };
-
-        let ime_marked_range = ime_marked_display_range(
-            &text,
-            state.ime_marked_range.as_ref().map(|m| m.start..m.end),
-            state.masked,
-        );
-
-        let runs = if let (false, Some(highlight_styles)) = (is_empty, highlight_styles) {
-            let mut runs = Vec::with_capacity(highlight_styles.len() + 2);
-
-            for (range, style) in &highlight_styles {
-                let mut run = text_style.clone().highlight(*style).to_run(range.len());
-                if disabled {
-                    run.color = run.color.opacity(0.5);
-                }
-
-                runs.extend(split_run_for_ime_underline(
-                    run,
-                    range.clone(),
-                    ime_marked_range.clone(),
-                    marked_run.underline,
-                ));
-            }
-            runs
-        } else {
-            split_run_for_ime_underline(
-                run,
-                0..display_text.len(),
-                ime_marked_range,
-                marked_run.underline,
-            )
-            .into_vec()
-        };
-
         let document_colors = state
             .extras
             .document_color_swatches(&text, &last_layout.visible_range);
-
-        // Create shaped lines for whitespace indicators before layout
-        let whitespace_indicators =
-            Self::layout_whitespace_indicators(&state, text_size, &text_style, window, cx);
 
         // Rows within a screen of the viewport are shaped, so a short scroll paints shaped rows.
         let margin = visible_display_rows.len();
         let shaped_display_rows = visible_display_rows.start.saturating_sub(margin)
             ..visible_display_rows.end.saturating_add(margin);
-        let mut lines = Self::layout_lines(
-            &state,
-            &display_text,
-            &last_layout,
-            shaped_display_rows,
-            text_size,
-            &runs,
-            &document_colors,
-            whitespace_indicators,
-            window,
-        );
-        // A text area starts each paragraph at the edge it reads from, the way
-        // a native text view's natural alignment does; a field and a code
-        // editor keep one alignment for the whole.
-        for line in &mut lines {
-            line.align = if state.is_single_line() || state.is_code_editor() {
-                state.text_align
-            } else {
-                line.start_align()
+
+        // longhand: reuse shaped visible lines across frames when only cursor,
+        // selection, blink, or unrelated chrome changed.
+        let inline_metrics = state.token_layout_cache.as_ref().map(|c| &c.metrics);
+        let can_cache_lines = !state.is_code_editor()
+            && !is_empty
+            && !state.masked
+            && state.ime_marked_range.is_none()
+            && !state.show_whitespaces
+            && document_colors.is_empty()
+            && M::inlay_hints(state).is_empty()
+            && state.display_map.folded_ranges().is_empty()
+            && state.misspellings_shown(cx).is_empty();
+        let cached_lines = if can_cache_lines {
+            let cache = state.lines_layout_cache.borrow();
+            cache
+                .key
+                .as_ref()
+                .filter(|k| {
+                    k.matches(
+                        state,
+                        &last_layout,
+                        &shaped_display_rows,
+                        &text_style,
+                        text_size,
+                        text_color,
+                        disabled,
+                        multi_line,
+                        inline_metrics,
+                    )
+                })
+                .map(|_| cache.lines.clone())
+        } else {
+            None
+        };
+
+        let (state, lines) = if let Some(cached_lines) = cached_lines {
+            (state, cached_lines)
+        } else {
+            let highlight_styles = self.highlight_lines(
+                &last_layout.visible_buffer_lines,
+                visible_top,
+                visible_start_offset..visible_end_offset,
+                cx,
+            );
+            let state = self.state.read(cx);
+
+            let run = TextRun {
+                len: display_text.len(),
+                font: style.font(),
+                color: text_color,
+                background_color: None,
+                underline: None,
+                strikethrough: None,
             };
-        }
-        // longhand: each line's rows at their height. The placeholder of an
-        // empty input is not a buffer line.
-        if !last_layout.row_heights.is_uniform() && multi_line && !is_empty {
-            for (line, &buffer_line) in lines.iter_mut().zip(&last_layout.visible_buffer_lines) {
-                line.height = state.display_map.buffer_line_height(buffer_line);
+            let marked_run = TextRun {
+                len: 0,
+                font: style.font(),
+                color: text_color,
+                background_color: None,
+                underline: Some(UnderlineStyle {
+                    thickness: px(1.),
+                    color: Some(text_color),
+                    wavy: false,
+                }),
+                strikethrough: None,
+            };
+
+            let ime_marked_range = ime_marked_display_range(
+                &text,
+                state.ime_marked_range.as_ref().map(|m| m.start..m.end),
+                state.masked,
+            );
+
+            let runs = if let (false, Some(highlight_styles)) = (is_empty, highlight_styles) {
+                let mut runs = Vec::with_capacity(highlight_styles.len() + 2);
+
+                for (range, style) in &highlight_styles {
+                    let mut run = text_style.clone().highlight(*style).to_run(range.len());
+                    if disabled {
+                        run.color = run.color.opacity(0.5);
+                    }
+
+                    runs.extend(split_run_for_ime_underline(
+                        run,
+                        range.clone(),
+                        ime_marked_range.clone(),
+                        marked_run.underline,
+                    ));
+                }
+                runs
+            } else {
+                split_run_for_ime_underline(
+                    run,
+                    0..display_text.len(),
+                    ime_marked_range,
+                    marked_run.underline,
+                )
+                .into_vec()
+            };
+
+            // Create shaped lines for whitespace indicators before layout
+            let whitespace_indicators =
+                Self::layout_whitespace_indicators(state, text_size, &text_style, window, cx);
+
+            let mut lines = Self::layout_lines(
+                state,
+                display_text,
+                &last_layout,
+                shaped_display_rows.clone(),
+                text_size,
+                &runs,
+                &document_colors,
+                whitespace_indicators,
+                window,
+            );
+            // A text area starts each paragraph at the edge it reads from, the way
+            // a native text view's natural alignment does; a field and a code
+            // editor keep one alignment for the whole.
+            for line in &mut lines {
+                line.align = if state.is_single_line() || state.is_code_editor() {
+                    state.text_align
+                } else {
+                    line.start_align()
+                };
             }
-        }
+            // longhand: each line's rows at their height. The placeholder of an
+            // empty input is not a buffer line.
+            if !last_layout.row_heights.is_uniform() && multi_line && !is_empty {
+                for (line, &buffer_line) in lines.iter_mut().zip(&last_layout.visible_buffer_lines) {
+                    line.height = state.display_map.buffer_line_height(buffer_line);
+                }
+            }
+            let lines = Rc::new(lines);
+            if can_cache_lines {
+                let mut cache = state.lines_layout_cache.borrow_mut();
+                *cache = LinesLayoutCache {
+                    key: Some(LinesLayoutKey {
+                        document_revision: state.document_revision,
+                        decorations_revision: state.extras.decorations_revision(),
+                        wrap_width: last_layout.wrap_width,
+                        wrapping_indent: last_layout.wrapping_indent,
+                        wrap_row_count: state.display_map.wrap_row_count(),
+                        display_row_count: state.display_map.display_row_count(),
+                        visible_buffer_lines: last_layout.visible_buffer_lines.clone(),
+                        shaped_display_rows,
+                        font: text_style.font(),
+                        font_size: text_size,
+                        color: text_color,
+                        background_color: text_style.background_color,
+                        underline: text_style.underline,
+                        strikethrough: text_style.strikethrough,
+                        disabled,
+                        text_align: state.text_align,
+                        tab_size: state.mode.tab_size().tab_size,
+                        multi_line,
+                        tokens_visible: state.tokens_visible(),
+                        row_heights: last_layout.row_heights.clone(),
+                        rich_runs: state.rich_runs.clone(),
+                        inline_metrics: state.token_layout_cache.as_ref().map(|c| c.metrics.clone()),
+                    }),
+                    lines: lines.clone(),
+                };
+            }
+            (state, lines)
+        };
 
         let mut longest_line_width = wrap_width.unwrap_or(px(0.));
         // 1. Single line
@@ -4416,7 +4647,7 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> Element for TextElement<M, R
                     .map_or(px(0.), |cache| cache.unwrapped_width)
             };
         }
-        last_layout.lines = Rc::new(lines);
+        last_layout.lines = lines;
 
         let (ghost_first_line, ghost_lines) = Self::layout_inline_completion(
             state,
@@ -4727,21 +4958,13 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> Element for TextElement<M, R
                 || state.scroll_size != scroll_size
                 // longhand: notify inline hosts when wrapped height grows or shrinks inside the viewport.
                 || (state.document_height_f64 - document_height_f64).abs() > 0.01
-                || state.last_layout.as_ref().is_none_or(|layout| {
-                    let caret_moved = origin.is_none_or(|origin| {
-                        match (layout.cursor_bounds, last_layout.cursor_bounds) {
-                            (Some(last), Some(caret)) => {
-                                last.size != caret.size
-                                    || !same_place(
-                                        last.origin - origin,
-                                        caret.origin - bounds.origin,
-                                    )
-                            }
-                            (last, caret) => last.is_some() != caret.is_some(),
-                        }
-                    });
-                    caret_moved || layout.line_height != last_layout.line_height
-                });
+                // longhand: do not notify on caret movement alone when layout geometry is unchanged;
+                // caret-anchored popovers prepaint deferred in the same frame and IME updates in paint,
+                // while notifying on caret_moved forced a spurious second full window draw on every keystroke.
+                || state
+                    .last_layout
+                    .as_ref()
+                    .is_none_or(|layout| layout.line_height != last_layout.line_height);
             state.last_gutter_bounds = (last_layout.line_number_width > px(0.)).then(|| {
                 editor_gutter_bounds(
                     input_bounds,

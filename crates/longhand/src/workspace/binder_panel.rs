@@ -60,6 +60,7 @@ impl Workspace {
     }
 
     pub(super) fn refresh_binder(&mut self, cx: &mut Context<Self>) {
+        self.clear_story_cache();
         crate::commands::LowestLevel::set(&self.project.levels().chapter_level().name, cx);
         self.prune_kept();
         self.beside_dirty = true;

@@ -4,7 +4,7 @@
 
 use std::ops::Range;
 
-use longhand_core::markdown::{ConcealKind, SpanKind, concealed, spans};
+use longhand_core::markdown::{ConcealKind, SpanKind, concealed_from_spans, spans};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BlockKind {
@@ -48,9 +48,11 @@ pub fn formatted(prose: &str, styles: &longhand_core::draft::Styles) -> Vec<Bloc
     } else {
         longhand_core::draft::edit::runs(prose, styles)
     };
-    let (hidden, spans) = (concealed(prose), spans(prose));
+    let spans = spans(prose);
+    let hidden = concealed_from_spans(prose, &spans);
     let mut blocks = Vec::new();
     let (mut offset, mut tight) = (0, false);
+    let (mut hi, mut si, mut ri) = (0usize, 0usize, 0usize);
     for line in prose.split_inclusive('\n') {
         let start = offset;
         offset += line.len();
@@ -69,34 +71,60 @@ pub fn formatted(prose: &str, styles: &longhand_core::draft::Styles) -> Vec<Bloc
             pieces: Vec::new(),
         };
         let mut at = range.start;
-        for hidden in hidden.iter().filter(|h| h.range.start >= range.start && h.range.end <= range.end) {
-            block.push(prose, at..hidden.range.start);
-            match &hidden.kind {
-                ConcealKind::Marker => {}
-                ConcealKind::Quote => block.kind = BlockKind::Quote,
-                ConcealKind::SceneBreak => block.kind = BlockKind::SceneBreak,
-                ConcealKind::FootnoteRef(label) => {
-                    let from = block.text.len();
-                    block.pieces.push((from, hidden.range.start));
-                    block.text.push_str(label);
-                    block.styles.push((from..block.text.len(), SpanKind::FootnoteRef));
-                }
+        while hi < hidden.len() && hidden.get(hi).is_some_and(|h| h.range.start < range.start) {
+            hi += 1;
+        }
+        let mut h_idx = hi;
+        while let Some(hidden) = hidden.get(h_idx) {
+            if hidden.range.start >= range.end {
+                break;
             }
-            at = hidden.range.end;
+            if hidden.range.end <= range.end {
+                block.push(prose, at..hidden.range.start);
+                match &hidden.kind {
+                    ConcealKind::Marker => {}
+                    ConcealKind::Quote => block.kind = BlockKind::Quote,
+                    ConcealKind::SceneBreak => block.kind = BlockKind::SceneBreak,
+                    ConcealKind::FootnoteRef(label) => {
+                        let from = block.text.len();
+                        block.pieces.push((from, hidden.range.start));
+                        block.text.push_str(label);
+                        block.styles.push((from..block.text.len(), SpanKind::FootnoteRef));
+                    }
+                }
+                at = hidden.range.end;
+            }
+            h_idx += 1;
         }
         block.push(prose, at..range.end);
-        for span in spans.iter().filter(|s| s.range.start < range.end && s.range.end > range.start) {
-            if matches!(span.kind, SpanKind::Emphasis | SpanKind::Strong | SpanKind::Heading | SpanKind::FootnoteDef) {
+        while si < spans.len() && spans.get(si).is_some_and(|s| s.range.end <= range.start) {
+            si += 1;
+        }
+        for span in spans.get(si..).unwrap_or_default() {
+            if span.range.start >= range.end {
+                break;
+            }
+            if span.range.end > range.start
+                && matches!(span.kind, SpanKind::Emphasis | SpanKind::Strong | SpanKind::Heading | SpanKind::FootnoteDef)
+            {
                 let shown = block.shown(span.range.start)..block.shown(span.range.end);
                 if !shown.is_empty() {
                     block.styles.push((shown, span.kind));
                 }
             }
         }
-        for run in runs.iter().filter(|r| r.range.start < range.end && r.range.end > range.start) {
-            let shown = block.shown(run.range.start)..block.shown(run.range.end);
-            if !shown.is_empty() && !run.effective.is_empty() {
-                block.draft.push((shown,run.effective.clone()));
+        while ri < runs.len() && runs.get(ri).is_some_and(|r| r.range.end <= range.start) {
+            ri += 1;
+        }
+        for run in runs.get(ri..).unwrap_or_default() {
+            if run.range.start >= range.end {
+                break;
+            }
+            if run.range.end > range.start {
+                let shown = block.shown(run.range.start)..block.shown(run.range.end);
+                if !shown.is_empty() && !run.effective.is_empty() {
+                    block.draft.push((shown, run.effective.clone()));
+                }
             }
         }
         block.styles.sort_by_key(|(range, _)| (range.start, range.end));

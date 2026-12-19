@@ -120,15 +120,15 @@ impl Project {
     /// Rebuild `self.story.events` from all Event Codex entities in `self.entities`.
     pub(crate) fn rebuild_events(&mut self) {
         self.story.events.clear();
-        let event_ids: Vec<Slug> = self
-            .entities
+        let event_types: std::collections::HashSet<&Slug> = self
+            .entity_types
             .iter()
-            .filter(|(_, e)| self.is_event_entity(e))
-            .map(|(id, _)| id.clone())
+            .filter(|(id, _)| self.is_event_type(id))
+            .map(|(id, _)| id)
             .collect();
-        for id in event_ids {
-            if let Some(entity) = self.entities.get(&id) {
-                self.story.events.insert(id, event_from_entity(entity));
+        for (id, entity) in &self.entities {
+            if event_types.contains(&entity.meta().kind) {
+                self.story.events.insert(id.clone(), event_from_entity(entity));
             }
         }
     }

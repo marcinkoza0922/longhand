@@ -1102,6 +1102,12 @@ impl TextWrapper {
         if self.inline_metrics == metrics {
             return;
         }
+        // longhand: before the first wrap pass, just store the metrics so
+        // `set_wrap_width` wraps once with exact token widths instead of twice.
+        if !self._initialized || self.wrap_width.is_none() {
+            self.inline_metrics = metrics;
+            return;
+        }
         // Only rows whose element geometry changed need another wrap pass.
         let mut affected = Vec::new();
         let (mut old, mut new) = (

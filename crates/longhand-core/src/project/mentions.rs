@@ -22,7 +22,7 @@ impl Project {
             .entities
             .iter()
             .map(|(id, e)| {
-                let no_auto = self.resolved_entity_type(&e.meta().kind).is_some_and(|ty| ty.no_auto_link);
+                let no_auto = self.entity_type(&e.meta().kind).is_some_and(|ty| ty.no_auto_link);
                 if no_auto {
                     (id, "", e.meta().aliases.clone())
                 } else {

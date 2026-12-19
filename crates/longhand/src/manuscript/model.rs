@@ -204,29 +204,67 @@ impl Manuscript {
         let fields = &project.manifest.manuscript.fields;
         this.fields = fields.iter().map(|f| custom::Question::new(project, f)).collect();
         let reader = Reader::new(project, pending);
-        let depths = structure.depths();
+        let parents = structure.parents();
+        let n_secs = structure.sections.len();
+        let mut depths: Vec<usize> = Vec::with_capacity(parents.len());
+        let mut children_of: Vec<Vec<usize>> = vec![Vec::new(); n_secs];
+        let mut section_threads: Vec<Vec<Slug>> = Vec::with_capacity(n_secs);
+        for (ix, (&parent, sec)) in parents.iter().zip(&structure.sections).enumerate() {
+            let depth = parent.and_then(|p| depths.get(p)).map_or(0, |d| d + 1);
+            depths.push(depth);
+            if let Some(p) = parent
+                && let Some(list) = children_of.get_mut(p)
+            {
+                list.push(ix);
+            }
+            let mut inherited = parent.and_then(|p| section_threads.get(p)).cloned().unwrap_or_default();
+            for id in &sec.threads {
+                if !inherited.contains(id) {
+                    inherited.push(id.clone());
+                }
+            }
+            section_threads.push(inherited);
+        }
+        let mut section_words = vec![0usize; n_secs];
+        for (ix, (sec, &parent)) in structure.sections.iter().zip(&parents).enumerate().rev() {
+            let own: usize = sec.scenes.iter().map(|id| project.scene_word_count(id)).sum();
+            let total = section_words.get(ix).copied().unwrap_or(0) + own;
+            if let Some(slot) = section_words.get_mut(ix) {
+                *slot = total;
+            }
+            if let Some(p) = parent
+                && let Some(slot) = section_words.get_mut(p)
+            {
+                *slot += total;
+            }
+        }
         let base_depth = section
             .and_then(|id| structure.section_index(id))
             .and_then(|ix| depths.get(ix).copied())
             .map(|d| d + 1)
             .unwrap_or(0);
-        for (sec, abs_depth) in structure.sections.iter().zip(depths.iter().copied()).skip(range.start).take(range.len()) {
+        for (abs_ix, (sec, abs_depth)) in
+            structure.sections.iter().zip(depths.iter().copied()).enumerate().skip(range.start).take(range.len())
+        {
             // The scoped container itself is the header/breadcrumb, not a row inside itself.
             if section == Some(&sec.id) {
+                let sec_threads = section_threads.get(abs_ix).map(Vec::as_slice).unwrap_or_default();
                 for id in &sec.scenes {
-                    this.push_scene(reader.scene(id, Some(sec), 0));
+                    this.push_scene(reader.scene(id, Some(sec), sec_threads, 0));
                 }
                 continue;
             }
             let rel_depth = abs_depth.saturating_sub(base_depth);
             if levels.is_leaf(&sec.level) {
-                let parent = sec.parent.as_ref().and_then(|pid| structure.section(pid));
+                let parent_ix = parents.get(abs_ix).copied().flatten();
+                let parent = parent_ix.and_then(|p| structure.sections.get(p));
+                let sec_threads = parent_ix.and_then(|p| section_threads.get(p)).map(Vec::as_slice).unwrap_or_default();
                 for id in &sec.scenes {
-                    this.push_scene(reader.scene(id, parent, rel_depth));
+                    this.push_scene(reader.scene(id, parent, sec_threads, rel_depth));
                 }
                 continue;
             }
-            let direct = structure.direct_children(Some(&sec.id));
+            let direct = children_of.get(abs_ix).map(Vec::as_slice).unwrap_or_default();
             let direct_containers = direct
                 .iter()
                 .filter_map(|ix| structure.sections.get(*ix))
@@ -251,7 +289,7 @@ impl Manuscript {
                 title: sec.title.clone(),
                 synopsis: sec.synopsis.clone(),
                 depth: rel_depth,
-                words: project.section_word_count(&sec.id),
+                words: section_words.get(abs_ix).copied().unwrap_or(0),
                 scenes: direct_scenes,
                 child_count,
                 child_summary,
@@ -268,8 +306,9 @@ impl Manuscript {
                     .collect(),
             });
             this.lines.push(Line::Section(sec_ix));
+            let sec_threads = section_threads.get(abs_ix).map(Vec::as_slice).unwrap_or_default();
             for id in &sec.scenes {
-                this.push_scene(reader.scene(id, Some(sec), rel_depth + 1));
+                this.push_scene(reader.scene(id, Some(sec), sec_threads, rel_depth + 1));
             }
         }
         if section.is_some() {
@@ -283,7 +322,7 @@ impl Manuscript {
                 scenes: unplaced.len(),
             }));
             for id in &unplaced {
-                this.push_scene(reader.scene(id, None, 0));
+                this.push_scene(reader.scene(id, None, &[], 0));
             }
         }
         this
@@ -375,7 +414,13 @@ impl<'a> Reader<'a> {
         Self { project, pending, timeline: project.timeline(), shown }
     }
 
-    fn scene(&self, id: &Slug, section: Option<&longhand_core::structure::Section>, depth: usize) -> Option<SceneRow> {
+    fn scene(
+        &self,
+        id: &Slug,
+        section: Option<&longhand_core::structure::Section>,
+        section_threads: &[Slug],
+        depth: usize,
+    ) -> Option<SceneRow> {
         let scene = self.project.scene(id)?;
         let saved = scene.meta();
         let meta = self.pending.get(id).unwrap_or(saved).clone();
@@ -392,7 +437,7 @@ impl<'a> Reader<'a> {
             chapter: section.map_or_else(|| "Unplaced".to_owned(), |s| s.title.clone()),
             pov,
             when: self.when(&meta, saved, events),
-            threads: self.threads(&meta, section, events),
+            threads: self.threads(&meta, section_threads, events),
             answers: custom::answers(self.project, &meta.custom, section),
             meta,
         })
@@ -421,28 +466,9 @@ impl<'a> Reader<'a> {
     }
 
     /// Its own threads, those inherited from enclosing sections, and those its events put it in.
-    fn threads(
-        &self,
-        meta: &SceneMeta,
-        section: Option<&longhand_core::structure::Section>,
-        events: &[&Event],
-    ) -> Vec<ThreadMark> {
+    fn threads(&self, meta: &SceneMeta, section_threads: &[Slug], events: &[&Event]) -> Vec<ThreadMark> {
         let mut ids: Vec<Slug> = Vec::new();
-        for id in &meta.threads {
-            if !ids.contains(id) {
-                ids.push(id.clone());
-            }
-        }
-        if let Some(sec) = section {
-            for ancestor in self.project.structure.ancestors(&sec.id).into_iter().chain([sec]) {
-                for id in &ancestor.threads {
-                    if !ids.contains(id) {
-                        ids.push(id.clone());
-                    }
-                }
-            }
-        }
-        for id in events.iter().flat_map(|event| &event.threads) {
+        for id in meta.threads.iter().chain(section_threads).chain(events.iter().flat_map(|event| &event.threads)) {
             if !ids.contains(id) {
                 ids.push(id.clone());
             }

@@ -40,18 +40,55 @@ impl Workspace {
         let ty = self.project.resolved_entity_type(&meta.kind);
         let (cards, links) = (self.cards.clone(), self.links(Some(id.clone())));
         let checker = self.checker.clone();
+        let has_appearance = ty.as_ref().is_some_and(|ty| {
+            ty.fields.iter().any(|f| {
+                matches!(
+                    f.kind,
+                    longhand_core::entity::FieldKind::Appearance
+                        | longhand_core::entity::FieldKind::AppearanceTable
+                )
+            })
+        });
+        let story_cache = self.story_cache();
         let sheet = cx.new(|cx| {
-            let mut sheet = EntitySheet::new(meta, &prose, ty, cards, window, cx);
+            let mut sheet = EntitySheet::new(
+                meta,
+                &prose,
+                ty,
+                cards,
+                |body, cx| {
+                    body.set_links(Some(links), cx);
+                    body.set_checker(checker, cx);
+                },
+                window,
+                cx,
+            );
             sheet.update_targets(&self.project, cx);
             sheet.set_type_family(&self.project, window, cx);
-            sheet.set_knowledge(crate::sheet::SheetKnowledge::build(&self.project, &id, None), cx);
-            sheet.set_travel(crate::sheet::SheetTravel::build(&self.project, &id, None), cx);
-            let appearance_meta = sheet.meta(cx);
-            sheet.set_appearance_table(self.project.appearance_table_for_entity(&appearance_meta), cx);
-            sheet.body().update(cx, |body, cx| {
-                body.set_links(Some(links), cx);
-                body.set_checker(checker, cx);
-            });
+            sheet.set_knowledge(
+                crate::sheet::SheetKnowledge::build_with(
+                    &self.project,
+                    &id,
+                    None,
+                    &story_cache.timeline,
+                    &story_cache.reading,
+                ),
+                cx,
+            );
+            sheet.set_travel(
+                crate::sheet::SheetTravel::build_with(
+                    &self.project,
+                    &id,
+                    None,
+                    &story_cache.timeline,
+                    &story_cache.reading,
+                ),
+                cx,
+            );
+            if has_appearance {
+                let appearance_meta = sheet.meta(cx);
+                sheet.set_appearance_table(self.project.appearance_table_for_entity(&appearance_meta), cx);
+            }
             sheet
         });
         let subscription = cx.subscribe_in(&sheet, window, |this, sheet, event, window, cx| {
@@ -60,9 +97,20 @@ impl Workspace {
             }
             match event {
                 EntitySheetEvent::Changed => {
-                    let meta = sheet.read(cx).meta(cx);
-                    let table = this.project.appearance_table_for_entity(&meta);
-                    sheet.update(cx, |s, cx| s.set_appearance_table(table, cx));
+                    let has_appearance = sheet.read(cx).entity_type().is_some_and(|ty| {
+                        ty.fields.iter().any(|f| {
+                            matches!(
+                                f.kind,
+                                longhand_core::entity::FieldKind::Appearance
+                                    | longhand_core::entity::FieldKind::AppearanceTable
+                            )
+                        })
+                    });
+                    if has_appearance {
+                        let meta = sheet.read(cx).meta(cx);
+                        let table = this.project.appearance_table_for_entity(&meta);
+                        sheet.update(cx, |s, cx| s.set_appearance_table(table, cx));
+                    }
                     this.schedule_save(window, cx);
                 }
                 EntitySheetEvent::NamesFinished => {

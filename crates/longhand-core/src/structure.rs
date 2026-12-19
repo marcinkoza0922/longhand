@@ -184,7 +184,7 @@ impl Structure {
     pub fn parents(&self) -> Vec<Option<usize>> {
         // A section comes after the one it's in, so one named later isn't
         // its parent: that is how `arrange` leaves a section in itself.
-        let mut seen: HashMap<&Slug, usize> = HashMap::new();
+        let mut seen: HashMap<&Slug, usize> = HashMap::with_capacity(self.sections.len());
         let mut parents = Vec::with_capacity(self.sections.len());
         for (ix, section) in self.sections.iter().enumerate() {
             parents.push(section.parent.as_ref().and_then(|id| seen.get(id).copied()));
@@ -206,10 +206,29 @@ impl Structure {
     /// The section `id` and everything in it, as indices.
     pub fn subtree(&self, id: &Slug) -> Option<Range<usize>> {
         let start = self.section_index(id)?;
-        let depths = self.depths();
-        let own = *depths.get(start)?;
-        let inside = depths.iter().skip(start + 1).take_while(|d| **d > own).count();
-        Some(start..start + 1 + inside)
+        let mut stack: [&Slug; 16] = [id; 16];
+        let mut depth = 1usize;
+        let mut end = start + 1;
+        while let Some(sec) = self.sections.get(end) {
+            let Some(parent) = sec.parent.as_ref() else {
+                break;
+            };
+            if let Some(pos) = stack.get(..depth).and_then(|s| s.iter().rposition(|&a| a == parent)) {
+                depth = pos + 1;
+                if let Some(slot) = stack.get_mut(depth) {
+                    *slot = &sec.id;
+                    depth += 1;
+                    end += 1;
+                    continue;
+                }
+                let depths = self.depths();
+                let own = *depths.get(start)?;
+                let inside = depths.iter().skip(start + 1).take_while(|d| **d > own).count();
+                return Some(start..start + 1 + inside);
+            }
+            break;
+        }
+        Some(start..end)
     }
 
     /// The sections that `id` is in, the top one first.

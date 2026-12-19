@@ -38,6 +38,16 @@ Each is marked with a `// longhand:` comment.
    Replaced deprecated `core::u64::MAX` with `u64::MAX` in `ID::dummy`
    so building `fontdb` as a path dependency produces zero warnings.
    File: `src/lib.rs`.
+4. **Fontconfig directory-mtime snapshot cache (`fontdb-fc-v1.bin`).**
+   `load_fontconfig` checks a compact snapshot cache storing resolved generic
+   family aliases, deduplicated file paths, `FaceInfo` entries, and the
+   `(path, mtime)` list of fontconfig config paths and every traversed font
+   directory. When all watched mtimes match (and `FONTCONFIG_FILE` is
+   unchanged), startup skips fontconfig XML parsing, recursive directory
+   walking, symlink canonicalization, and per-file `stat()` calls, streaming
+   `FaceInfo` entries directly into `self.faces`. Any directory or config
+   change falls back to the full fontconfig + per-file `fontdb-v1.bin` path
+   and refreshes the snapshot atomically. Files: `src/cache.rs`, `src/lib.rs`.
 
 ## Upstream
 

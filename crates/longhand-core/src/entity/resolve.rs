@@ -227,6 +227,9 @@ pub fn scene_anachronisms(
     reading: &[Slug],
     scene_id: &Slug,
 ) -> Vec<NameAnachronism> {
+    if !project.entities().any(|(_, e)| e.meta().changes.iter().any(|c| is_name_field(&c.field))) {
+        return Vec::new();
+    }
     let Some(scene) = project.scene(scene_id) else { return Vec::new() };
     let prose = scene.prose();
     let overrides = project.annotations(scene_id).link_overrides();

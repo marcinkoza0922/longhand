@@ -51,7 +51,7 @@ pub struct Knowledge {
     pub steps: Vec<Step>,
     /// For each fact and `who`, the step index of each change (`None` if
     /// it can't be placed), in the order the file lists them.
-    placed: BTreeMap<(Slug, String), Vec<Option<usize>>>,
+    placed: BTreeMap<Slug, BTreeMap<String, Vec<Option<usize>>>>,
 }
 
 impl Knowledge {
@@ -103,32 +103,45 @@ impl Knowledge {
                 steps.extend(story_steps.into_iter().map(|(_, _, _, step)| step));
             }
         }
-        let mut index: HashMap<&Step, usize> = HashMap::new();
+        let mut scene_steps: HashMap<&Slug, usize> = HashMap::with_capacity(reading.len());
+        let mut event_steps: HashMap<&Slug, usize> = HashMap::new();
+        let mut date_steps: HashMap<(&str, Option<&Slug>), usize> = HashMap::new();
         for (i, step) in steps.iter().enumerate() {
-            index.entry(step).or_insert(i);
+            match step {
+                Step::Start => {}
+                Step::Scene(id) => {
+                    scene_steps.entry(id).or_insert(i);
+                }
+                Step::Event(id) => {
+                    event_steps.entry(id).or_insert(i);
+                }
+                Step::Date { at, calendar } => {
+                    date_steps.entry((at.as_str(), calendar.as_ref())).or_insert(i);
+                }
+            }
         }
-        let step_of = |step: Step| index.get(&step).copied();
         let place = |change: &Change| match change.anchor()? {
             Anchor::Start => Some(0),
-            Anchor::Scene(scene) => step_of(Step::Scene(scene)),
+            Anchor::Scene(scene) => scene_steps.get(&scene).copied(),
             Anchor::Event(event) => match order {
-                Order::Story => step_of(Step::Event(event)),
+                Order::Story => event_steps.get(&event).copied(),
                 // At the event's first depicting scene.
                 Order::Reading => {
-                    events.get(&event)?.depicted_in.iter().filter_map(|scene| step_of(Step::Scene(scene.clone()))).min()
+                    events.get(&event)?.depicted_in.iter().filter_map(|scene| scene_steps.get(scene).copied()).min()
                 }
             },
             Anchor::Date { at, calendar } => match order {
-                Order::Story => step_of(Step::Date { at, calendar }),
+                Order::Story => date_steps.get(&(at.as_str(), calendar.as_ref())).copied(),
                 Order::Reading => None,
             },
         };
-        let mut placed = BTreeMap::new();
+        let mut placed: BTreeMap<Slug, BTreeMap<String, Vec<Option<usize>>>> = BTreeMap::new();
         for fact in facts.values() {
+            let by_who = placed.entry(fact.id.clone()).or_default();
             for states in &fact.states {
                 // A character listed twice: the first `[[state]]` counts, as in `cell`.
-                placed
-                    .entry((fact.id.clone(), states.who.clone()))
+                by_who
+                    .entry(states.who.clone())
                     .or_insert_with(|| states.changes.iter().map(place).collect());
             }
         }
@@ -139,8 +152,9 @@ impl Knowledge {
     /// placed at or before it (later in the file wins a tie).
     /// A fact this wasn't built with has all its changes unplaced.
     pub fn cell(&self, fact: &Fact, who: &str, step: usize) -> Cell {
-        let count = fact.states.iter().find(|states| states.who == who).map_or(0, |states| states.changes.len());
-        let placed = self.placed.get(&(fact.id.clone(), who.to_owned()));
+        let history = fact.states.iter().find(|states| states.who == who);
+        let count = history.map_or(0, |states| states.changes.len());
+        let placed = self.placed.get(&fact.id).and_then(|by_who| by_who.get(who));
         let steps = (0..count).map(|i| placed.and_then(|placed| placed.get(i).copied().flatten()));
         let mut in_effect: Option<(usize, usize)> = None;
         let mut unplaced = 0;
@@ -152,13 +166,13 @@ impl Knowledge {
             }
         }
         let change = in_effect.map(|(_, i)| i);
-        let state = change.and_then(|i| Some(fact.states.iter().find(|s| s.who == who)?.changes.get(i)?.state));
+        let state = change.and_then(|i| Some(history?.changes.get(i)?.state));
         Cell { state: state.unwrap_or(KnowledgeState::Unaware), change, unplaced }
     }
 
     /// The step of a fact's character's change, if placed.
     pub fn change_step(&self, fact: &Slug, who: &str, change: usize) -> Option<usize> {
-        self.placed.get(&(fact.clone(), who.to_owned()))?.get(change).copied().flatten()
+        self.placed.get(fact)?.get(who)?.get(change).copied().flatten()
     }
 
     /// The step a scene or event is at in this order, if any.

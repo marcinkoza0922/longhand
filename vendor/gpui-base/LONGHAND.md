@@ -200,6 +200,32 @@ Each is marked with a `// longhand:` comment.
     internal scrollbar. Files: `src/input/base/state.rs`,
     `src/input/base/element.rs`.
 
+20. **Eliminate per-keystroke double-draw and duplicate initial token wrapping.**
+    - `geometry_changed` in `prepaint` no longer triggers `cx.notify()` solely
+      because `cursor_bounds` moved: caret-anchored popovers already prepaint
+      deferred in the same frame and IME coordinates update in `paint`, while
+      notifying on every caret move forced a second full window draw after
+      every keystroke and cursor movement.
+    - `measure_tokens` deduplicates off-screen token measurement by token value
+      and skips `state.update` when the cache key, revision, and widths are
+      unchanged.
+    - On the first wrapped layout with inline tokens, unique token widths and
+      `inline_metrics` are seeded before `on_layout_changed(wrap_width)` (and
+      `TextWrapper::set_inline_metrics` stores metrics without wrapping while
+      `wrap_width` is `None`), avoiding a full second wrap pass on scene open.
+    Files: `src/input/base/element.rs`,
+    `src/input/editor/display_map/text_wrapper.rs`.
+
+21. **Cache shaped visible lines across frames and index token runs.**
+    - Added `LinesLayoutCache` on `InputBaseState` so `TextElement::prepaint`
+      reuses `Rc<Vec<LineLayout>>` in O(1) — skipping `highlight_lines`, run
+      splitting, and `layout_lines` — when text, decorations, wrapping,
+      viewport, rich runs, and token metrics are unchanged (cursor movement,
+      cursor blink, hover, focus changes).
+    - Replaced the linear `runs_for_range` scan inside `layout_token_lines`
+      with `RunIndex::new(runs)` (O(log N) binary search per piece).
+    Files: `src/input/base/state.rs`, `src/input/base/element.rs`.
+
 ## Upstream
 
 Not yet proposed upstream. A cursor-shape option would help any modal

@@ -38,10 +38,70 @@ impl Project {
     }
 
     pub fn chapter_place(&self, scene: &Slug) -> Option<ChapterPlace<'_>> {
-        self.chapters().enumerate().find_map(|(ix, section)| {
-            let at = self.structure.scenes_in(&section.id).position(|s| s == scene)?;
-            Some(ChapterPlace { section, number: ix + 1, scene: at + 1 })
-        })
+        let levels = self.levels();
+        let is_chapter = |s: &Section| {
+            levels.is_chapter_level(&s.level) || (!levels.is_leaf(&s.level) && !s.scenes.is_empty())
+        };
+        let mut chapter_num = 0usize;
+        let mut active: Option<(&Section, usize, usize)> = None;
+        let mut stack: [&Slug; 16] = [scene; 16];
+        let mut depth = 0usize;
+        for section in &self.structure.sections {
+            if active.is_some() {
+                let pos = section
+                    .parent
+                    .as_ref()
+                    .and_then(|p| stack.get(..depth).and_then(|s| s.iter().rposition(|&a| a == p)));
+                match pos {
+                    Some(pos) if pos + 1 < stack.len() => {
+                        depth = pos + 1;
+                        if let Some(slot) = stack.get_mut(depth) {
+                            *slot = &section.id;
+                            depth += 1;
+                        }
+                    }
+                    Some(_) => {
+                        return self.chapters().enumerate().find_map(|(ix, section)| {
+                            let at = self.structure.scenes_in(&section.id).position(|s| s == scene)?;
+                            Some(ChapterPlace { section, number: ix + 1, scene: at + 1 })
+                        });
+                    }
+                    None => {
+                        active = None;
+                        depth = 0;
+                    }
+                }
+            }
+            if active.is_none() && is_chapter(section) {
+                chapter_num += 1;
+                active = Some((section, chapter_num, 0));
+                if let Some(slot) = stack.get_mut(0) {
+                    *slot = &section.id;
+                    depth = 1;
+                }
+            }
+            if let Some((chap, num, count)) = &mut active {
+                for s in &section.scenes {
+                    *count += 1;
+                    if s == scene {
+                        return Some(ChapterPlace { section: chap, number: *num, scene: *count });
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    /// Map every placed scene to its [`ChapterPlace`] in a single pass.
+    pub fn chapter_places(&self) -> std::collections::HashMap<&Slug, ChapterPlace<'_>> {
+        let mut out = std::collections::HashMap::with_capacity(self.scenes.len());
+        for (ix, section) in self.chapters().enumerate() {
+            let number = ix + 1;
+            for (at, scene) in self.structure.scenes_in(&section.id).enumerate() {
+                out.entry(scene).or_insert(ChapterPlace { section, number, scene: at + 1 });
+            }
+        }
+        out
     }
 
     /// The titles of the sections that section `id` is in, the top one

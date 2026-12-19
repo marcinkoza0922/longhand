@@ -2,8 +2,6 @@
 //! entity (or the story view's selection), and the edits and requests that
 //! come back from it (`docs/design/ui/README.md#layout`).
 
-use std::rc::Rc;
-
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::entity::Reference;
@@ -73,7 +71,7 @@ impl Workspace {
             _ => Subject::None,
         };
         let cards = match &subject {
-            Subject::Scene(info) => crate::codex::cards_for_scene(&self.project, &info.meta.id),
+            Subject::Scene(info) => crate::codex::cards_for_scene(&self.project, &self.cards, &info.meta.id),
             Subject::None
             | Subject::Section(_)
             | Subject::Entity(_)
@@ -141,7 +139,7 @@ impl Workspace {
             continuity: story.continuity,
             findings: self.scene_findings(id),
             scenes: story.scenes,
-            calendars: Rc::new(self.project.calendars().clone()),
+            calendars: self.cards.calendars.clone(),
         })
     }
 

@@ -30,7 +30,8 @@ use super::{
     change::Change,
     cursor::{CursorSelection, Selections},
     element::{
-        EditorScrollbar, EditorScrollbarSnapshot, LongestLineKey, OverviewRulerRows, TextElement,
+        EditorScrollbar, EditorScrollbarSnapshot, LinesLayoutCache, LongestLineKey,
+        OverviewRulerRows, TextElement,
         clamp_horizontal_scroll_offset, line_number_digits_width, line_number_len,
     },
     kind::InputModeKind,
@@ -618,6 +619,9 @@ pub struct InputBaseState<M: InputModeKind> {
     pub(super) editor_scrollbar_snapshot: Cell<Option<EditorScrollbarSnapshot>>,
     /// Overview ruler marks in display rows, kept between frames.
     pub(super) overview_ruler_rows: std::cell::RefCell<OverviewRulerRows>,
+    /// longhand: shaped visible lines kept between frames when text,
+    /// decorations, wrapping, and viewport are unchanged.
+    pub(super) lines_layout_cache: std::cell::RefCell<LinesLayoutCache>,
     pub(super) scrollbar_placement: ScrollbarPlacement,
     pub(super) gutter_side: Side,
     pub(super) gutter_order: [GutterColumn; 4],
@@ -1173,6 +1177,7 @@ impl<M: InputModeKind> InputBaseState<M> {
             document_height_f64: 0.0,
             editor_scrollbar_snapshot: Cell::new(None),
             overview_ruler_rows: Default::default(),
+            lines_layout_cache: Default::default(),
             scrollbar_placement: ScrollbarPlacement::default(),
             gutter_side: Side::Left,
             gutter_order: GutterColumn::DEFAULT_ORDER,

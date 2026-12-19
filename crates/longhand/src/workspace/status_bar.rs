@@ -78,15 +78,19 @@ impl Workspace {
                 | Doc::Import(_) => {}
             }
         }
+        self.shown_scene_words.set(open_scene_words);
         let scene = |id: &Slug| live.get(id).copied().unwrap_or_else(|| self.project.scene_word_count(id));
-        let mut by_item = HashMap::new();
-        let mut manuscript = 0;
         let sections = &self.project.structure.sections;
+        let scene_count = self.project.scenes().count();
+        let mut by_item = HashMap::with_capacity(sections.len() + scene_count + 1);
+        let mut manuscript = 0;
+        let mut placed_count = 0usize;
         let mut totals = vec![0; sections.len()];
         // From the last to the first: what is in a section is counted before
         // it is.
         for (ix, (section, parent)) in sections.iter().zip(self.project.structure.parents()).enumerate().rev() {
             let mut total = totals.get(ix).copied().unwrap_or_default();
+            placed_count += section.scenes.len();
             for id in &section.scenes {
                 let words = scene(id);
                 total += words;
@@ -98,8 +102,10 @@ impl Workspace {
             }
             by_item.insert(BinderRef::Section(section.id.clone()).id(), total);
         }
-        for id in self.project.unplaced_scenes() {
-            by_item.insert(BinderRef::Scene(id.clone()).id(), scene(id));
+        if placed_count < scene_count {
+            for id in self.project.unplaced_scenes() {
+                by_item.insert(BinderRef::Scene(id.clone()).id(), scene(id));
+            }
         }
         by_item.insert(crate::binder::MANUSCRIPT.id(), manuscript);
         let open_scene = self.open_scene_id().cloned().or_else(|| {

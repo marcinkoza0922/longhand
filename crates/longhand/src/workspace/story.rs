@@ -232,6 +232,7 @@ impl Workspace {
     /// refresh the binder, the inspector, Review and the open view or
     /// sheet.
     pub(super) fn story_changed(&mut self, cx: &mut Context<Self>) {
+        self.clear_story_cache();
         if *self.cards.calendars != *self.project.calendars() {
             self.cards.calendars = Rc::new(self.project.calendars().clone());
             self.refresh_open_doc(cx);

@@ -73,6 +73,7 @@ fn run_project_bench(label: &str, project_root: &Path, cx: &mut HeadlessAppConte
         .map(|(id, _)| id.clone())
         .unwrap();
     let normal_scene = scene_ids.first().cloned().unwrap();
+    let first_entity = project.entities().next().map(|(id, _)| id.clone());
     println!(
         "  Project::open:                    {:7.2} ms  (scenes={})",
         ms(open_dur),
@@ -226,6 +227,23 @@ fn run_project_bench(label: &str, project_root: &Path, cx: &mut HeadlessAppConte
         ms(resume_logic + resume_draw),
     );
 
+    // Open entity sheet (cold) and resume (warm)
+    if let Some(entity_id) = first_entity {
+        let t0 = Instant::now();
+        cx.update_window(window, |_, window, cx| {
+            ws.update(cx, |ws, cx| ws.open_item_for_perf(BinderRef::Entity(entity_id.clone()), true, window, cx));
+        })
+        .unwrap();
+        let logic = t0.elapsed();
+        let draw = draw_frame(cx, window);
+        println!(
+            "  Open entity sheet (cold):         {:7.2} ms logic + {:7.2} ms draw = {:7.2} ms",
+            ms(logic),
+            ms(draw),
+            ms(logic + draw),
+        );
+    }
+
     // Switch through planning & story views
     let views = [
         ("Corkboard", BinderRef::Manuscript(ManuscriptView::Corkboard)),
@@ -267,12 +285,16 @@ fn run_project_bench(label: &str, project_root: &Path, cx: &mut HeadlessAppConte
     );
     print_mem("after 20 scenes (kept full)");
 
-    // Clean single-frame typing & cursor movement (no `.clear(cx)` double-draw, no Harper wait)
+    // Clean single-frame typing & cursor movement: in `GpuiMode::Test`,
+    // `update_window` flushes effects and automatically runs 1 `window.draw(cx)`
+    // whenever the window is invalidated, so `dispatch_keystroke` alone times
+    // keystroke dispatch + state updates + 1 real frame draw.
     cx.update_window(window, |_, window, cx| {
         ws.update(cx, |ws, cx| ws.open_item_for_perf(BinderRef::Scene(longest_scene.clone()), true, window, cx));
     })
     .unwrap();
-    cx.update_window(window, |_, window, cx| drop(window.draw(cx))).unwrap();
+    let mut real_type_dispatch = Vec::with_capacity(30);
+    let mut real_type_draw = Vec::with_capacity(30);
     let mut real_type = Vec::with_capacity(30);
     for ch in "Rain hammered on the wet quay.".chars() {
         let key = if ch == ' ' { "space".to_owned() } else { ch.to_lowercase().to_string() };
@@ -282,27 +304,41 @@ fn run_project_bench(label: &str, project_root: &Path, cx: &mut HeadlessAppConte
             modifiers: gpui::Modifiers { shift: ch.is_uppercase(), ..Default::default() },
         };
         let t0 = Instant::now();
+        let mut t1 = t0;
         cx.update_window(window, |_, window, cx| {
             window.dispatch_keystroke(ks.clone(), cx);
-            drop(window.draw(cx));
+            t1 = Instant::now();
         })
         .unwrap();
-        real_type.push(t0.elapsed());
+        let t2 = Instant::now();
+        real_type_dispatch.push(t1 - t0);
+        real_type_draw.push(t2 - t1);
+        real_type.push(t2 - t0);
     }
     let (avg, p95, max) = stats_ms(&real_type);
-    println!("  [Real 1-draw] Type 30x (longest): avg={avg:6.2} ms  p95={p95:6.2} ms  max={max:6.2} ms");
+    let (d_avg, _, _) = stats_ms(&real_type_dispatch);
+    let (r_avg, _, _) = stats_ms(&real_type_draw);
+    println!("  [Real 1-draw] Type 30x (longest): avg={avg:6.2} ms  p95={p95:6.2} ms  max={max:6.2} ms  (input={d_avg:.2} flush+draw={r_avg:.2})");
+    let mut real_move_dispatch = Vec::with_capacity(30);
+    let mut real_move_draw = Vec::with_capacity(30);
     let mut real_move = Vec::with_capacity(30);
     for _ in 0..30 {
         let t0 = Instant::now();
+        let mut t1 = t0;
         cx.update_window(window, |_, window, cx| {
             window.dispatch_keystroke(left_ks.clone(), cx);
-            drop(window.draw(cx));
+            t1 = Instant::now();
         })
         .unwrap();
-        real_move.push(t0.elapsed());
+        let t2 = Instant::now();
+        real_move_dispatch.push(t1 - t0);
+        real_move_draw.push(t2 - t1);
+        real_move.push(t2 - t0);
     }
     let (avg, p95, max) = stats_ms(&real_move);
-    println!("  [Real 1-draw] Left 30x (longest): avg={avg:6.2} ms  p95={p95:6.2} ms  max={max:6.2} ms");
+    let (d_avg, _, _) = stats_ms(&real_move_dispatch);
+    let (r_avg, _, _) = stats_ms(&real_move_draw);
+    println!("  [Real 1-draw] Left 30x (longest): avg={avg:6.2} ms  p95={p95:6.2} ms  max={max:6.2} ms  (input={d_avg:.2} flush+draw={r_avg:.2})");
 
     // Close window
     cx.update_window(window, |_, window, _| window.remove_window()).unwrap();

@@ -397,6 +397,20 @@ impl Database {
         seen: &mut std::collections::HashSet<std::path::PathBuf>,
         out: &mut Vec<std::path::PathBuf>,
     ) {
+        self.collect_font_files_inner(dir, seen, out, None);
+    }
+
+    #[cfg(feature = "fs")]
+    fn collect_font_files_inner(
+        &self,
+        dir: &std::path::Path,
+        seen: &mut std::collections::HashSet<std::path::PathBuf>,
+        out: &mut Vec<std::path::PathBuf>,
+        mut visited_dirs: Option<&mut Vec<std::path::PathBuf>>,
+    ) {
+        if let Some(ref mut v) = visited_dirs {
+            v.push(dir.to_path_buf());
+        }
         let fonts_dir = match std::fs::read_dir(dir) {
             Ok(dir) => dir,
             Err(_) => return,
@@ -418,7 +432,7 @@ impl Database {
                     _ => {}
                 }
             } else if file_type.is_dir() {
-                self.collect_font_files(&path, seen, out);
+                self.collect_font_files_inner(&path, seen, out, visited_dirs.as_deref_mut());
             }
         }
     }
@@ -723,11 +737,45 @@ impl Database {
     fn load_fontconfig(&mut self) -> bool {
         use std::path::Path;
 
+        // longhand: fast directory- and config-mtime validated snapshot cache
+        // so warm startups skip fontconfig XML parsing, directory walking, and
+        // per-file stat calls.
+        let fc_cache = cache::fc_cache_path();
+        if let Some(ref fc_path) = fc_cache {
+            if let Some(snap) = cache::try_read_fc_cache(fc_path) {
+                let [serif, sans, mono, cursive, fantasy] = snap.families;
+                if let Some(s) = serif {
+                    self.set_serif_family(s);
+                }
+                if let Some(s) = sans {
+                    self.set_sans_serif_family(s);
+                }
+                if let Some(s) = mono {
+                    self.set_monospace_family(s);
+                }
+                if let Some(s) = cursive {
+                    self.set_cursive_family(s);
+                }
+                if let Some(s) = fantasy {
+                    self.set_fantasy_family(s);
+                }
+                self.faces.reserve(snap.faces.len());
+                for info in snap.faces {
+                    self.push_face_info(info);
+                }
+                return true;
+            }
+        }
+
         let mut fontconfig = fontconfig_parser::FontConfig::default();
         let home = std::env::var("HOME");
+        let fc_env = std::env::var("FONTCONFIG_FILE").ok();
+        let mut watched_paths: Vec<std::path::PathBuf> = Vec::new();
 
-        if let Ok(ref config_file) = std::env::var("FONTCONFIG_FILE") {
-            let _ = fontconfig.merge_config(Path::new(config_file));
+        if let Some(ref config_file) = fc_env {
+            let p = std::path::PathBuf::from(config_file);
+            watched_paths.push(p.clone());
+            let _ = fontconfig.merge_config(&p);
         } else {
             let xdg_config_home = if let Ok(val) = std::env::var("XDG_CONFIG_HOME") {
                 Some(val.into())
@@ -740,18 +788,27 @@ impl Database {
             };
 
             let read_global = match xdg_config_home {
-                Some(p) => fontconfig
-                    .merge_config(&p.join("fontconfig/fonts.conf"))
-                    .is_err(),
+                Some(p) => {
+                    let user_fc = p.join("fontconfig/fonts.conf");
+                    watched_paths.push(user_fc.clone());
+                    watched_paths.push(p.join("fontconfig/conf.d"));
+                    fontconfig.merge_config(&user_fc).is_err()
+                }
                 None => true,
             };
 
             if read_global {
-                let _ = fontconfig.merge_config(Path::new("/etc/fonts/local.conf"));
+                let local = Path::new("/etc/fonts/local.conf");
+                watched_paths.push(local.to_path_buf());
+                let _ = fontconfig.merge_config(local);
             }
-            let _ = fontconfig.merge_config(Path::new("/etc/fonts/fonts.conf"));
+            let global = Path::new("/etc/fonts/fonts.conf");
+            watched_paths.push(global.to_path_buf());
+            watched_paths.push(std::path::PathBuf::from("/etc/fonts/conf.d"));
+            let _ = fontconfig.merge_config(global);
         }
 
+        let mut resolved_families: [Option<String>; 5] = [None, None, None, None, None];
         for fontconfig_parser::Alias {
             alias,
             default,
@@ -766,12 +823,26 @@ impl Database {
 
             if let Some(name) = name {
                 match alias.to_lowercase().as_str() {
-                    "serif" => self.set_serif_family(name),
-                    "sans-serif" => self.set_sans_serif_family(name),
-                    "sans serif" => self.set_sans_serif_family(name),
-                    "monospace" => self.set_monospace_family(name),
-                    "cursive" => self.set_cursive_family(name),
-                    "fantasy" => self.set_fantasy_family(name),
+                    "serif" => {
+                        resolved_families[0] = Some(name.clone());
+                        self.set_serif_family(name);
+                    }
+                    "sans-serif" | "sans serif" => {
+                        resolved_families[1] = Some(name.clone());
+                        self.set_sans_serif_family(name);
+                    }
+                    "monospace" => {
+                        resolved_families[2] = Some(name.clone());
+                        self.set_monospace_family(name);
+                    }
+                    "cursive" => {
+                        resolved_families[3] = Some(name.clone());
+                        self.set_cursive_family(name);
+                    }
+                    "fantasy" => {
+                        resolved_families[4] = Some(name.clone());
+                        self.set_fantasy_family(name);
+                    }
                     _ => {}
                 }
             }
@@ -784,8 +855,9 @@ impl Database {
         let mut seen = Default::default();
         // longhand: deduplicate fontconfig directories and batch-parse all
         // collected files in one parallel pass.
-        let mut visited_dirs = std::collections::HashSet::new();
+        let mut visited_roots = std::collections::HashSet::new();
         let mut files = Vec::new();
+        let mut walked_dirs = Vec::new();
         for dir in fontconfig.dirs {
             let path = if dir.path.starts_with("~") {
                 if let Ok(ref home) = home {
@@ -796,11 +868,37 @@ impl Database {
             } else {
                 dir.path
             };
-            if visited_dirs.insert(path.clone()) {
-                self.collect_font_files(&path, &mut seen, &mut files);
+            if visited_roots.insert(path.clone()) {
+                self.collect_font_files_inner(&path, &mut seen, &mut files, Some(&mut walked_dirs));
             }
         }
+        let before_ids: std::collections::HashSet<ID> = self.faces.keys().map(ID).collect();
         self.load_system_font_files(files);
+
+        if let Some(ref fc_path) = fc_cache {
+            let mut seen_watched = std::collections::HashSet::new();
+            let mut watched = Vec::with_capacity(watched_paths.len() + walked_dirs.len());
+            for p in watched_paths.into_iter().chain(walked_dirs) {
+                if seen_watched.insert(p.clone()) {
+                    let mtime = cache::path_mtime(&p);
+                    watched.push((p, mtime));
+                }
+            }
+            let fam_refs: [Option<&str>; 5] = [
+                resolved_families[0].as_deref(),
+                resolved_families[1].as_deref(),
+                resolved_families[2].as_deref(),
+                resolved_families[3].as_deref(),
+                resolved_families[4].as_deref(),
+            ];
+            let added_faces: Vec<&FaceInfo> = self
+                .faces
+                .iter()
+                .filter(|(k, _)| !before_ids.contains(&ID(*k)))
+                .map(|(_, info)| info)
+                .collect();
+            cache::write_fc_cache(fc_path, fc_env.as_deref(), &watched, &fam_refs, &added_faces);
+        }
 
         true
     }

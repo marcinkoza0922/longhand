@@ -14,10 +14,15 @@ use crate::inspector::Link;
 use crate::inspector::continuity::{AnachronismRow, FactRow, SceneContinuity, StateRow};
 
 impl Workspace {
-    pub(super) fn scene_continuity(&self, meta: &SceneMeta, timeline: &Timeline) -> SceneContinuity {
-        let reading = self.project.reading_order();
+    pub(super) fn scene_continuity(
+        &self,
+        meta: &SceneMeta,
+        timeline: &Timeline,
+        reading: &[Slug],
+        cached_orders: Option<&Continuity>,
+    ) -> SceneContinuity {
         let anachronisms: Vec<AnachronismRow> =
-            longhand_core::entity::scene_anachronisms(&self.project, timeline, &reading, &meta.id)
+            longhand_core::entity::scene_anachronisms(&self.project, timeline, reading, &meta.id)
                 .into_iter()
                 .map(|a| AnachronismRow { entity: a.entity, matched: a.matched, reason: a.reason })
                 .collect();
@@ -25,7 +30,14 @@ impl Workspace {
         if facts.is_empty() {
             return SceneContinuity { anachronisms, ..SceneContinuity::default() };
         }
-        let orders = Continuity::new(&self.project, timeline);
+        let owned_orders;
+        let orders = match cached_orders {
+            Some(orders) => orders,
+            None => {
+                owned_orders = Continuity::new(&self.project, timeline);
+                &owned_orders
+            }
+        };
         let pov = meta.pov.as_ref().map(Slug::as_str);
         let character = pov.and_then(|who| Some((who, orders.position(&meta.id, who)?)));
         let reader = orders.position(&meta.id, READER);

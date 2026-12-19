@@ -41,7 +41,7 @@ impl SceneEditor {
             self.findings.edited(&range, new_len);
             self.diagnostics.edited(range, new_len);
             if ix + 1 < edits.len() {
-                before = after.to_string();
+                before = after.to_string().into();
             }
         }
         self.end_revision_edits(event.is_replay());
@@ -54,7 +54,7 @@ impl SceneEditor {
 
     pub(super) fn text_changed_inner(&mut self, read_state: bool, cx: &mut Context<Self>) {
         if read_state {
-            self.text = self.text(cx);
+            self.text = self.text(cx).into();
         }
         self.resolved_runs.take();
         self.toolbar_state = None;
@@ -163,16 +163,63 @@ impl SceneEditor {
 
     /// Replace formatting markers with inline tokens.
     pub(super) fn sync_tokens(&mut self, cx: &mut Context<Self>) {
-        let state_text = self.state.read(cx).value();
-        if state_text.as_ref() != self.text {
-            return; // A change event is on its way and will call us again.
+        let selection = &self.selection;
+        let cuts = |r: &Range<usize>, at: usize| r.start < at && at < r.end;
+        {
+            let state = self.state.read(cx);
+            if *state.text() != self.text.as_ref() {
+                return; // A change event is on its way and will call us again.
+            }
+            if (self.kind == ProseKind::PlainText || self.concealed.is_empty()) && state.tokens().is_empty() {
+                self.hidden.clear();
+                return;
+            }
+            // Fast path: when typing ordinary prose, `gpui-base` already shifts
+            // existing token ranges with the edit. If every concealed token still
+            // matches `state.token_spans()`, skip rebuilding `InputContent` and
+            // calling `set_tokens` (which re-verifies the entire Rope).
+            if self.kind == ProseKind::Formatted {
+                let existing = state.tokens();
+                let mut matched = 0usize;
+                let mut all_match = true;
+                for concealed in &self.concealed {
+                    let r = &concealed.range;
+                    if cuts(r, selection.start) || cuts(r, selection.end) {
+                        continue;
+                    }
+                    let Some(raw) = self.text.get(r.clone()) else { continue };
+                    let (id, label) = match &concealed.kind {
+                        ConcealKind::Marker => (TOKEN_MARKER, raw),
+                        ConcealKind::Quote => (TOKEN_QUOTE, "Quote"),
+                        ConcealKind::SceneBreak => (TOKEN_BREAK, "Scene break"),
+                        ConcealKind::FootnoteRef(label) => (TOKEN_FOOTNOTE, label.as_str()),
+                    };
+                    let Some(span) = existing.get(matched) else {
+                        all_match = false;
+                        break;
+                    };
+                    let tok = span.token();
+                    if span.range() != *r
+                        || tok.id().as_ref() != id
+                        || tok.text().as_ref() != raw
+                        || tok.label().as_ref() != label
+                    {
+                        all_match = false;
+                        break;
+                    }
+                    matched += 1;
+                }
+                if all_match && matched == existing.len() {
+                    self.hidden.clear();
+                    self.hidden.extend(existing.iter().map(|s| s.range()));
+                    return;
+                }
+            }
         }
         self.hidden.clear();
-        let mut content = InputContent::new(state_text);
+        let mut content = InputContent::new(self.text.clone());
         if self.kind == ProseKind::Formatted && !self.concealed.is_empty() {
             content.reserve_tokens(self.concealed.len());
-            let selection = &self.selection;
-            let cuts = |r: &Range<usize>, at: usize| r.start < at && at < r.end;
             for concealed in &self.concealed {
                 let r = &concealed.range;
                 if cuts(r, selection.start) || cuts(r, selection.end) {

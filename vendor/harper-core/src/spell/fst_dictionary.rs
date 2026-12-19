@@ -56,23 +56,32 @@ impl FstDictionary {
 
     /// Construct a new [`FstDictionary`] wrapping an existing shared
     /// [`MutableDictionary`] without cloning its word map.
-    // longhand: avoids duplicating `MutableDictionary::curated()` in RAM.
+    // longhand: avoids duplicating `MutableDictionary::curated()` in RAM and
+    // builds the FST from a single flat UTF-8 buffer instead of ~200k Strings.
     pub fn from_mutable(mutable_dict: Arc<MutableDictionary>) -> Self {
-        let mut entries: Vec<(String, u64)> = mutable_dict
-            .words_iter()
-            .map(|word_chars| {
-                let word = word_chars.iter().collect::<String>();
-                let id: u64 = CanonicalWordId::from_word_chars(word_chars).into();
-                (word, id)
-            })
-            .collect();
-        entries.sort_unstable_by(|(a, _), (b, _)| a.cmp(b));
-        entries.dedup_by(|(a, _), (b, _)| a == b);
+        let count = mutable_dict.word_count();
+        let mut buf = String::with_capacity(count.saturating_mul(10));
+        let mut entries: Vec<(u32, u32, u64)> = Vec::with_capacity(count);
+        for word_chars in mutable_dict.words_iter() {
+            let start = buf.len() as u32;
+            for &ch in word_chars {
+                buf.push(ch);
+            }
+            let len = (buf.len() as u32) - start;
+            let id: u64 = CanonicalWordId::from_word_chars(word_chars).into();
+            entries.push((start, len, id));
+        }
+        entries.sort_unstable_by(|&(s1, l1, _), &(s2, l2, _)| {
+            buf[s1 as usize..(s1 + l1) as usize].cmp(&buf[s2 as usize..(s2 + l2) as usize])
+        });
+        entries.dedup_by(|&mut (s1, l1, _), &mut (s2, l2, _)| {
+            buf[s1 as usize..(s1 + l1) as usize] == buf[s2 as usize..(s2 + l2) as usize]
+        });
 
         let mut builder = fst::MapBuilder::memory();
-        for (word, id) in entries {
+        for (start, len, id) in entries {
             builder
-                .insert(word, id)
+                .insert(&buf[start as usize..(start + len) as usize], id)
                 .expect("Insertion not in lexicographical order!");
         }
 

@@ -207,6 +207,7 @@ impl EntitySheet {
         prose: &str,
         ty: Option<EntityType>,
         cards: Cards,
+        configure_body: impl FnOnce(&mut SceneEditor, &mut Context<SceneEditor>),
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -214,6 +215,7 @@ impl EntitySheet {
             SceneEditor::new_with(prose, ProseKind::Formatted, window, cx, |editor, window, cx| {
                 editor.set_inline_document(true);
                 editor.set_placeholder("Write notes…", window, cx);
+                configure_body(editor, cx);
             })
         });
         let name = cx.new(|cx| InputState::new(window, cx).placeholder("Name").default_value(meta.name.clone()));
