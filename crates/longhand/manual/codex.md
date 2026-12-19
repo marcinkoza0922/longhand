@@ -114,7 +114,7 @@ The kinds of field:
 | Number | one line | optional minimum and maximum |
 | Yes / No | a checkbox | |
 | Choice | a drop-down or several choices | a list of options (`+ Add choice`) and **Multiple** |
-| List | a list of text boxes (`+ Add` to add more, `×` to remove) | |
+| List | inline chips (click to edit, **+ Add** or Enter to add more, **×** to remove) | |
 | Codex reference | another entry, picked by name | optional type and **Multiple** |
 | Scene reference | a scene | **Multiple** |
 | Section reference | a chapter, part or other section | optional level and **Multiple** |
@@ -215,16 +215,24 @@ An entry has:
   an agent wrote it. The entry's ID and who wrote it ("Written by you",
   "Generated, reviewed", or "Generated, not reviewed": see
   [Provenance](agents.md#provenance)) are in the inspector.
-- **The name**, large below the type. Edit it in place, or click the clock
-  button beside it to track how the entry's name changes over story time
-  (for example, a city renamed after a war). Characters also come with
-  **First name** and **Last name** fields: creating a character splits its
+- **The name**, large below the type. Edit it in place, or hover/focus it and
+  click the **clock** button to track how the entry's name changes over story
+  time (for example, a city renamed after a war). Characters also come with
+  **First name** and **Last name** fields (tucked under **Show empty fields**
+  when empty or identical to the main name): creating a character splits its
   initial name into both fields, and editing them keeps the main name in sync
   unless you edit the main name directly.
+- **The summary** directly beneath the name (when the type defines a `summary`
+  field), editable in place.
 - If it was written from scenes that have changed since, a line naming them
   and a **Mark up to date** button: see [Staleness](story.md#staleness).
-- **Details**: the fields of its type, one per row, collapsible when you want
-  more room for prose. Hover a label or focus a field to see its help text.
+- **Details**: populated fields of its type, grouped into attributes (short
+  fields in a two-column grid), structured facts, and knowledge — collapsible
+  when you want more room for prose. Unused fields and empty fact categories
+  stay hidden until you choose **Show empty fields** (or add one directly with
+  **Add fact…** or **Add distance…**). Hover a label or focus a field to see
+  its help text and its **clock** / **eye** buttons (which stay visible once
+  timed changes or tracking exist).
 - **Other fields**: values the entry has but its type doesn't define, shown
   read-only and kept as they are.
 - **The prose** below: notes, history, voice, anything. It is the same
@@ -232,8 +240,8 @@ An entry has:
   and spelling checks.
 
 Each field kind has its own control. Text, numbers and dates are
-typed; a list is a stack of text boxes (click **Add** or press Enter in a box
-to add another, and **×** to remove one);
+typed; a list is a row of inline chips (click a chip to edit, click **Add** or
+press Enter in a chip to add another, and **×** to remove one);
 a number that isn't one is shown in red and the field keeps its last valid
 value. A choice is a drop-down, with **None** for none; a value that isn't one
 of the options is kept and offered as "(not an option)". A reference is a

@@ -157,14 +157,50 @@ impl EntitySheet {
             let field_owned = change.field.clone();
             let note = (!change.note.is_empty()).then(|| format!("— {}", change.note));
             let canonical = field_key == NAME_KEY || self.field_def(field_key).is_none_or(is_canonical_field);
+            let change_span = change_anchor_to_span(&change.from);
+            let is_tracked = self
+                .knowledge
+                .tracked_fields
+                .contains_key(&(field_key.to_owned(), Some(change_span.clone())));
+            let row_group = SharedString::from(format!("sheet-change-group-{ix}"));
             let track_btn = canonical
-                .then(|| {
-                    self.render_track_fact_button(field_key, Some(change_anchor_to_span(&change.from)), true, cx)
-                })
-                .flatten();
+                .then(|| self.render_track_fact_button(field_key, Some(change_span), true, cx))
+                .flatten()
+                .map(|btn| {
+                    div()
+                        .flex_none()
+                        .when(!is_tracked, |el| el.invisible().group_hover(row_group.clone(), |s| s.visible()))
+                        .child(btn)
+                });
+            let row_actions = h_flex()
+                .flex_none()
+                .items_center()
+                .gap_0p5()
+                .invisible()
+                .group_hover(row_group.clone(), |s| s.visible())
+                .child(
+                    Button::new(SharedString::from(format!("sheet-change-edit-{ix}")))
+                        .ghost()
+                        .xsmall()
+                        .tab_stop(false)
+                        .label("Edit")
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.open_change_editor(field_owned.clone(), Some(ix), window, cx);
+                        })),
+                )
+                .child(
+                    Button::new(SharedString::from(format!("sheet-change-remove-{ix}")))
+                        .ghost()
+                        .xsmall()
+                        .tab_stop(false)
+                        .icon(IconName::Close)
+                        .tooltip("Remove timed change")
+                        .on_click(cx.listener(move |this, _, _, cx| this.remove_change(ix, cx))),
+                );
 
             let row = h_flex()
                 .debug_selector(move || format!("sheet-change-row-{ix}"))
+                .group(row_group)
                 .items_center()
                 .gap_1p5()
                 .px_1p5()
@@ -178,23 +214,7 @@ impl EntitySheet {
                 .children(note.map(|n| div().text_color(muted).truncate().child(n)))
                 .child(div().flex_1())
                 .children(track_btn)
-                .child(
-                    Button::new(SharedString::from(format!("sheet-change-edit-{ix}")))
-                        .ghost()
-                        .xsmall()
-                        .label("Edit")
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.open_change_editor(field_owned.clone(), Some(ix), window, cx);
-                        })),
-                )
-                .child(
-                    Button::new(SharedString::from(format!("sheet-change-remove-{ix}")))
-                        .ghost()
-                        .xsmall()
-                        .icon(IconName::Close)
-                        .tooltip("Remove timed change")
-                        .on_click(cx.listener(move |this, _, _, cx| this.remove_change(ix, cx))),
-                );
+                .child(row_actions);
             container = container.child(row);
         }
 

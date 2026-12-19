@@ -107,7 +107,7 @@ pub(crate) fn prose_size(cx: &App) -> (Pixels, f32) {
 }
 
 /// Choose the automatic line length at 100% so zoom scales the page with
-/// the text. Leave room for panels in fullscreen and less desk in focus mode.
+/// the text. Leave room for panels outside focus mode and less desk in it.
 fn measure(focus_mode: bool, average: f32, window: &Window, cx: &App) -> f32 {
     let config = cx.global::<crate::config::Config>();
     let layout = Spacing::get(cx).measure.or(config.prose.measure);
@@ -118,8 +118,8 @@ fn measure(focus_mode: bool, average: f32, window: &Window, cx: &App) -> f32 {
     let usual = layout.unwrap_or(70.);
     let length = if focus_mode {
         config.focus.measure.unwrap_or_else(|| automatic(0.75).clamp(120., 170.)).max(usual)
-    } else if layout.is_none() && (window.is_fullscreen() || window.is_maximized()) {
-        automatic(0.55).clamp(70., 140.)
+    } else if layout.is_none() {
+        automatic(0.5).clamp(70., 140.)
     } else {
         usual
     };

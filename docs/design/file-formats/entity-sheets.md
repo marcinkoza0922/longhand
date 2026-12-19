@@ -94,11 +94,16 @@ ID changes cascade into both `changes` values and anchors.
 disable inherited ones ([The Codex](../sections/codex.md#subtypes)).
 
 **In the app** (milestone 3), an entity sheet opens in the editor area as a
-single scrolling document with a pinned formatting toolbar: header,
-collapsible Details form (one control per effective type field, plus an eye
-icon beside canonical fields to lazily promote and track them as facts),
-divider, and inline prose notes scrolling together. Fields a sheet
-has but its type doesn't are kept and shown read-only. [Schemas](../ui/novel-settings.md#the-pages)
+single scrolling document with a pinned formatting toolbar: header (with the
+entry's `summary` promoted directly beneath the title), collapsible Details
+form (populated fields grouped into a two-column attribute grid, structured
+facts/distances, and knowledge; unused fields and empty fact categories tucked
+behind **Show empty fields** with quick **Add fact…** / **Add distance…**
+actions; inline chip lists; and clock/eye controls revealed on hover or focus
+unless active), divider, and inline prose notes scrolling together. Fields a
+sheet has but its type doesn't are kept and shown read-only. In the inspector,
+**Referenced by** groups references by kind (POV, entry types, Facts,
+Findings). [Schemas](../ui/novel-settings.md#the-pages)
 edits types (whose IDs derive automatically from their names), and the binder
 creates, renames, re-identifies and deletes entries. Changing an entity's id
 updates every reference to it: scene `pov` and `ref` fields of other

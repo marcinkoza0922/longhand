@@ -10,40 +10,41 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::entity::Provenance;
 
-use super::{CONTEXT, EntitySheet, EntitySheetEvent, FIELDS_CONTEXT, fields, provenance_badge, tab_moves_focus};
+use super::{CONTEXT, EntitySheet, EntitySheetEvent, FIELDS_CONTEXT, tab_moves_focus};
+
+/// Who wrote a record, as sheets show it in their header: an unreviewed
+/// (`agent`) one stands out.
+pub(crate) fn provenance_badge(provenance: Provenance, cx: &App) -> Div {
+    let theme = cx.theme();
+    let (fg, border) = match provenance {
+        Provenance::Agent => (theme.warning, theme.warning),
+        Provenance::Confirmed => (theme.success, theme.border),
+        Provenance::Human => (theme.muted_foreground, theme.border),
+    };
+    div()
+        .px_1p5()
+        .rounded(px(3.))
+        .border_1()
+        .border_color(border)
+        .text_color(fg)
+        .when(provenance == Provenance::Agent, |this| this.bg(theme.warning.opacity(0.12)).font_semibold())
+        .child(provenance.label())
+}
 
 impl EntitySheet {
     fn filled_fields_count(&self) -> usize {
+        let summary_ix = self.summary_index();
         let defined = self
             .fields
             .iter()
-            .filter(|f| match f.def.kind {
-                longhand_core::entity::FieldKind::Facts => match f.def.category.as_deref() {
-                    Some(cat) => self.knowledge.structured_sections.get(cat).is_some_and(|v| !v.is_empty()),
-                    None => !self.knowledge.subject_facts.is_empty(),
-                },
-                longhand_core::entity::FieldKind::Knowledge => !self.knowledge.knowledge.is_empty(),
-                longhand_core::entity::FieldKind::Text
-                | longhand_core::entity::FieldKind::Longtext
-                | longhand_core::entity::FieldKind::List
-                | longhand_core::entity::FieldKind::Number
-                | longhand_core::entity::FieldKind::Quantity
-                | longhand_core::entity::FieldKind::Enum
-                | longhand_core::entity::FieldKind::Ref
-                | longhand_core::entity::FieldKind::Date
-                | longhand_core::entity::FieldKind::Time
-                | longhand_core::entity::FieldKind::Bool
-                | longhand_core::entity::FieldKind::Scene
-                | longhand_core::entity::FieldKind::Section
-                | longhand_core::entity::FieldKind::Thread
-                | longhand_core::entity::FieldKind::Appearance
-                | longhand_core::entity::FieldKind::AppearanceTable => fields::get(&self.meta, &f.def.key).is_some(),
-            })
+            .enumerate()
+            .filter(|(ix, f)| Some(*ix) != summary_ix && self.field_has_value(f))
             .count();
-        defined + self.others.len()
+        let distances = usize::from(self.travel.is_location && self.note.is_none() && !self.travel.routes.is_empty());
+        defined + distances + self.others.len()
     }
 
-    fn render_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_header(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let (muted, hover, warning) = (theme.muted_foreground, theme.list_hover, theme.warning);
         let type_name = match (&self.type_label, &self.ty) {
@@ -77,6 +78,7 @@ impl EntitySheet {
             None => div().font_medium().child(type_name.clone()).into_any_element(),
         };
         let title_font = crate::editor::prose_font(cx);
+        let lead_summary = self.summary_index().and_then(|ix| self.render_lead_summary(ix, window, cx));
         if self.note.is_some() {
             let what = match &self.ty {
                 Some(_) => format!("Note · {type_name} fields"),
@@ -102,6 +104,7 @@ impl EntitySheet {
                         .font_weight(FontWeight::BOLD)
                         .child(self.meta.name.clone()),
                 )
+                .children(lead_summary)
                 .children(self.render_preview_controls(cx));
         }
         // Only unreviewed agent entries need a prominent badge on the sheet;
@@ -139,6 +142,31 @@ impl EntitySheet {
                         .on_click(cx.listener(move |_, _, _, cx| cx.emit(EntitySheetEvent::MarkUpToDate(id.clone())))),
                 )
         });
+        let name_focused = self.name.read(cx).focus_handle(cx).is_focused(window);
+        let name_tracked = self
+            .knowledge
+            .tracked_fields
+            .contains_key(&(longhand_core::entity::NAME_KEY.to_owned(), None));
+        let name_timed = !self.changes_for_field(longhand_core::entity::NAME_KEY).is_empty()
+            || self.editing_change.as_ref().is_some_and(|d| d.field == longhand_core::entity::NAME_KEY);
+        let title_group: SharedString = "sheet-title-row".into();
+        let name_track_btn = self
+            .render_track_fact_button(longhand_core::entity::NAME_KEY, None, !self.meta.name.trim().is_empty(), cx)
+            .map(|btn| {
+                div()
+                    .flex_none()
+                    .when(!name_focused && !name_tracked, |el| {
+                        el.invisible().group_hover(title_group.clone(), |s| s.visible())
+                    })
+                    .child(btn)
+            });
+        let name_time_btn = div()
+            .flex_none()
+            .when(!name_focused && !name_timed, |el| {
+                el.invisible().group_hover(title_group.clone(), |s| s.visible())
+            })
+            .child(self.render_time_button(longhand_core::entity::NAME_KEY, cx));
+
         v_flex()
             .gap_1()
             .child(
@@ -153,6 +181,7 @@ impl EntitySheet {
             )
             .child(
                 h_flex()
+                    .group(title_group)
                     .items_center()
                     .gap_1()
                     .child(
@@ -168,16 +197,12 @@ impl EntitySheet {
                                 .font_weight(FontWeight::BOLD),
                         ),
                     )
-                    .children(self.render_track_fact_button(
-                        longhand_core::entity::NAME_KEY,
-                        None,
-                        !self.meta.name.trim().is_empty(),
-                        cx,
-                    ))
-                    .child(self.render_time_button(longhand_core::entity::NAME_KEY, cx)),
+                    .children(name_track_btn)
+                    .child(name_time_btn),
             )
             .children(self.render_field_changes(longhand_core::entity::NAME_KEY, cx))
             .children(self.render_world_breadcrumb(cx))
+            .children(lead_summary)
             .children(self.render_preview_controls(cx))
             .children(stale)
     }
@@ -185,11 +210,10 @@ impl EntitySheet {
     fn render_fields_toggle(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let (muted, hover) = (theme.muted_foreground, theme.list_hover);
-        let total = self.fields.len() + self.others.len();
         let filled = self.filled_fields_count();
         let chevron = if self.fields_collapsed { IconName::ChevronRight } else { IconName::ChevronDown };
-        let summary = (self.fields_collapsed && filled > 0).then(|| format!("· {filled} of {total}"));
-        let tip = if self.fields_collapsed { "Show fields" } else { "Hide fields" };
+        let summary = (self.fields_collapsed && filled > 0).then(|| format!("· {filled}"));
+        let tip = if self.fields_collapsed { "Show details" } else { "Hide details" };
         h_flex().child(
             h_flex()
                 .id("sheet-fields-toggle")
@@ -230,7 +254,11 @@ impl Render for EntitySheet {
                 this.update(cx, |this, cx| this.focus(window, cx)).ok(); // gone with its window
             })
         };
-        let has_fields = !self.fields.is_empty() || !self.others.is_empty();
+        let summary_ix = self.summary_index();
+        let has_detail_fields = self.fields.iter().enumerate().any(|(ix, _)| Some(ix) != summary_ix)
+            || (self.travel.is_location && self.note.is_none())
+            || !self.others.is_empty();
+        let has_visible_details = self.has_visible_details(window, cx);
         let show_form = !focus_mode || self.form_open;
         let toolbar = (!focus_mode).then(|| self.body.update(cx, |body, cx| body.toolbar(cx)));
 
@@ -241,35 +269,29 @@ impl Render for EntitySheet {
             .justify_center()
             .key_context(FIELDS_CONTEXT)
             .child(desk_side("header-desk-left"))
-            .child(div().w_full().max_w(width).px_6().pt_5().pb_1().child(self.render_header(cx)))
+            .child(div().w_full().max_w(width).px_6().pt_5().pb_1().child(self.render_header(window, cx)))
             .child(desk_side("header-desk-right"));
 
-        let toggle = has_fields.then(|| {
+        let toggle = (has_detail_fields && (has_visible_details || self.fields_collapsed)).then(|| {
             div()
                 .flex()
                 .flex_none()
                 .justify_center()
                 .key_context(FIELDS_CONTEXT)
                 .child(desk_side("toggle-desk-left"))
-                .child(div().w_full().max_w(width).px_6().py_1().child(self.render_fields_toggle(cx)))
+                .child(div().w_full().max_w(width).px_6().pt_1().pb_0p5().child(self.render_fields_toggle(cx)))
                 .child(desk_side("toggle-desk-right"))
         });
 
-        let fields = (has_fields && !self.fields_collapsed).then(|| {
-            let rows: Vec<_> = self
-                .fields
-                .iter()
-                .enumerate()
-                .map(|(ix, field)| self.render_field(ix, field, window, cx).into_any_element())
-                .collect();
+        let footer = (!self.fields_collapsed).then(|| self.render_disclosure_footer(window, cx)).flatten();
+        let fields = (has_detail_fields && !self.fields_collapsed && (has_visible_details || footer.is_some())).then(|| {
             let column = v_flex()
                 .w_full()
                 .max_w(width)
                 .px_6()
                 .gap_1()
-                .children(rows)
-                .children(self.render_distances_section(cx))
-                .when(!self.others.is_empty(), |this| this.child(self.render_others(cx)));
+                .when(has_visible_details, |col| col.child(self.render_details_sections(window, cx)))
+                .children(footer);
             div()
                 .id("entity-sheet-fields")
                 .debug_selector(|| "entity-sheet-fields".into())

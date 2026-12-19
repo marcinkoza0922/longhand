@@ -38,11 +38,11 @@ especially, the page didn't read as a page.
   on the desk color.
 - **Chrome stays on the desk side.** The formatting toolbar spans the
   pane above the sheet in the panel color.
-- **Automatic line length.** A regular window starts at 70 characters.
-  In fullscreen or a maximized window, the sheet aims for 55% of the
-  window width, bounded to 70–140 characters. A number in the current
+- **Automatic line length.** The sheet aims for half the window width,
+  bounded to 70–140 characters, whether the window is resized by hand,
+  maximized or fullscreen. A number in the current
   [layout](../improvements/layouts.md) or `[prose] measure` fixes the line
-  length in all three window states. The layout takes precedence.
+  length instead. The layout takes precedence.
 - **Focus mode** keeps the sheet on the desk. With the panels hidden it
   aims for 75% of the window width, bounded to 120–170 characters, even
   when the window stays out of fullscreen. A number in `[focus] measure`

@@ -189,20 +189,20 @@ impl EntitySheet {
         let placeholder: SharedString = match def.kind {
             FieldKind::Number => "Number".into(),
             FieldKind::Quantity => match def.dimension.as_deref() {
-                Some("length") => "e.g. 12 km or 3 leagues".into(),
-                Some("mass") => "e.g. 5 kg or 12 lb".into(),
-                Some("speed") => "e.g. 14 kn or 0.1 c".into(),
-                Some("acceleration") => "e.g. 1 g or 9.8 m/s2".into(),
+                Some("length") => "e.g. 12 km".into(),
+                Some("mass") => "e.g. 5 kg".into(),
+                Some("speed") => "e.g. 14 kn".into(),
+                Some("acceleration") => "e.g. 1 g".into(),
                 Some(d) if d.starts_with("currency") => "e.g. 50 gp".into(),
-                _ => "Number and unit (e.g. 12 km)".into(),
+                _ => "e.g. 12 km".into(),
             },
             FieldKind::Date => "Date".into(),
-            FieldKind::Time => "Date, range, or after/before an event or scene".into(),
+            FieldKind::Time => "Date, range, or relative time".into(),
             FieldKind::Text | FieldKind::Longtext => {
-                if def.help.is_empty() {
-                    "None".into()
+                if def.key == "summary" {
+                    "Add a brief summary…".into()
                 } else {
-                    def.help.clone().into()
+                    "None".into()
                 }
             }
             FieldKind::List
@@ -230,7 +230,13 @@ impl EntitySheet {
             let subscription = cx.subscribe_in(&input, window, move |this, _, event: &InputEvent, window, cx| {
                 match event {
                     InputEvent::Change => this.field_edited(ix, window, cx),
-                    InputEvent::Focus | InputEvent::Blur => cx.notify(),
+                    InputEvent::Focus => {
+                        if let Some(key) = this.fields.get(ix).map(|f| f.def.key.clone()) {
+                            this.revealed_fields.insert(key);
+                        }
+                        cx.notify();
+                    }
+                    InputEvent::Blur => cx.notify(),
                     InputEvent::PressEnter { .. } => {}
                 }
                 if is_name_part {
@@ -299,7 +305,13 @@ impl EntitySheet {
                 });
                 let subscription = cx.subscribe_in(&input, window, move |this, _, event: &InputEvent, window, cx| match event {
                     InputEvent::Change => this.field_edited(ix, window, cx),
-                    InputEvent::Focus | InputEvent::Blur => cx.notify(),
+                    InputEvent::Focus => {
+                        if let Some(key) = this.fields.get(ix).map(|f| f.def.key.clone()) {
+                            this.revealed_fields.insert(key);
+                        }
+                        cx.notify();
+                    }
+                    InputEvent::Blur => cx.notify(),
                     InputEvent::PressEnter { .. } => {}
                 });
                 (Control::Long(input), vec![subscription])

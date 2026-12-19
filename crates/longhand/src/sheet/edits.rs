@@ -119,8 +119,11 @@ impl EntitySheet {
     pub(super) fn add_list_item(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
         let item = self.build_list_item(ix, String::new(), window, cx);
         item.input.update(cx, |input, cx| input.focus(window, cx));
-        if let Some(Control::List(items)) = self.fields.get_mut(ix).map(|f| &mut f.control) {
-            items.push(item);
+        if let Some(field) = self.fields.get_mut(ix) {
+            self.revealed_fields.insert(field.def.key.clone());
+            if let Control::List(items) = &mut field.control {
+                items.push(item);
+            }
         }
         cx.notify();
     }
@@ -149,6 +152,7 @@ impl EntitySheet {
 
     /// Set a field, emitting `Changed` if that changed anything.
     pub(super) fn apply(&mut self, key: &str, value: Option<Value>, cx: &mut Context<Self>) {
+        self.revealed_fields.insert(key.to_owned());
         let before = fields::get(&self.meta, key);
         fields::set(&mut self.meta, key, value);
         if fields::get(&self.meta, key) != before {

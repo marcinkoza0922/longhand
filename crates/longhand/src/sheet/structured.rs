@@ -1,23 +1,29 @@
 //! Viewpoint-projected structured fact sections (Relationships, Likes &
 //! dislikes, Places, Affiliations, etc.) on Codex entity sheets.
 //!
-//! Each fact is drawn as a single compacted tag per row that opens the fact
-//! modal for editing; **Add…** opens the same modal for creating a new fact.
+//! Each fact is drawn as a clean, borderless-at-rest row that opens the fact
+//! modal for editing; secondary actions reveal on hover, and **Add…** sits
+//! inline in the section header.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use longhand_core::entity::FieldDef;
 use longhand_core::story::{FactObject, ValidityStatus};
 
 use super::{EntitySheet, EntitySheetEvent};
 
 impl EntitySheet {
-    pub(super) fn render_structured_facts_field(&self, category: &str, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_structured_facts_field(
+        &self,
+        def: &FieldDef,
+        category: &str,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let theme = cx.theme();
-        let (muted, border, hover, secondary, accent, danger, warning) = (
+        let (muted, hover, secondary, accent, danger, warning) = (
             theme.muted_foreground,
-            theme.border,
             theme.list_hover,
             theme.secondary,
             theme.accent_foreground,
@@ -34,8 +40,8 @@ impl EntitySheet {
             let entity_end = entity.clone();
             let is_past = view.validity == ValidityStatus::Past;
             let cat_key = category.to_owned();
+            let row_group = SharedString::from(format!("sf-row-group-{cat_key}-{ix}"));
 
-            // Compacted tag summary so narrow panes still stay legible.
             let mut summary = format!("{} {}", view.relation_label, view.target_display);
             if let Some(q) = &view.qualifier {
                 summary.push_str(&format!(" ({q})"));
@@ -46,17 +52,19 @@ impl EntitySheet {
                 .w_full()
                 .min_w_0()
                 .items_center()
-                .gap_1p5()
-                .when(!view.truth, |el| el.child(div().flex_none().text_size(px(10.)).text_color(danger).child("FALSE")))
+                .gap_2()
+                .when(!view.truth, |el| {
+                    el.child(div().flex_none().text_size(px(10.)).font_medium().text_color(danger).child("FALSE"))
+                })
                 .child(div().flex_none().text_xs().text_color(muted).child(view.relation_label.clone()))
-                .child(div().flex_1().min_w_0().text_xs().font_medium().truncate().child(view.target_display.clone()))
+                .child(div().flex_1().min_w_0().text_sm().truncate().child(view.target_display.clone()))
                 .when_some(view.quantity.clone(), |el, qty| {
                     el.child(
                         div()
                             .flex_none()
                             .px_1()
                             .rounded(px(3.))
-                            .bg(accent.opacity(0.14))
+                            .bg(accent.opacity(0.12))
                             .text_size(px(10.))
                             .text_color(accent)
                             .child(qty),
@@ -70,7 +78,7 @@ impl EntitySheet {
                             .truncate()
                             .px_1()
                             .rounded(px(3.))
-                            .bg(secondary.opacity(0.6))
+                            .bg(secondary.opacity(0.5))
                             .text_size(px(10.))
                             .text_color(muted)
                             .child(q),
@@ -101,7 +109,7 @@ impl EntitySheet {
                 .xsmall()
                 .flex_1()
                 .min_w_0()
-                .px_1p5()
+                .px_1()
                 .accessibility_label(summary)
                 .tooltip(tip)
                 .on_click(cx.listener(move |_, _, _, cx| {
@@ -128,21 +136,12 @@ impl EntitySheet {
                 FactObject::Text(_) => None,
             };
 
-            h_flex()
-                .id(SharedString::from(format!("sf-row-{cat_key}-{ix}")))
-                .w_full()
-                .min_w_0()
+            let actions = h_flex()
+                .flex_none()
                 .items_center()
                 .gap_0p5()
-                .px_1()
-                .py_0p5()
-                .rounded(px(4.))
-                .border_1()
-                .border_color(border)
-                .bg(secondary.opacity(0.22))
-                .when(is_past, |el| el.opacity(0.65))
-                .hover(move |s| s.bg(hover))
-                .child(tag_btn)
+                .invisible()
+                .group_hover(row_group.clone(), |s| s.visible())
                 .children(open_target)
                 .child(
                     Button::new(SharedString::from(format!("sf-end-{cat_key}-{ix}")))
@@ -168,45 +167,55 @@ impl EntitySheet {
                         .on_click(cx.listener(move |_, _, _, cx| {
                             cx.emit(EntitySheetEvent::DeleteFact(fid_del.clone()));
                         })),
-                )
+                );
+
+            h_flex()
+                .id(SharedString::from(format!("sf-row-{cat_key}-{ix}")))
+                .group(row_group)
+                .w_full()
+                .min_w_0()
+                .ml(px(-4.))
+                .items_center()
+                .gap_0p5()
+                .px_1()
+                .py_0p5()
+                .rounded(px(4.))
+                .when(is_past, |el| el.opacity(0.65))
+                .hover(move |s| s.bg(hover.opacity(0.65)))
+                .child(tag_btn)
+                .child(actions)
         });
 
         let cat_add = category.to_owned();
         let cat_click = category.to_owned();
         let add_entity = entity.clone();
-        let empty_text = match category {
-            "relationships" => "No relationships recorded yet.",
-            "preferences" => "No likes or dislikes recorded yet.",
-            "places" => "No places recorded yet.",
-            "affiliations" => "No affiliations recorded yet.",
-            "geography" => "No geographic containment or borders recorded yet.",
-            "politics" => "No polity or rule links recorded yet.",
-            "possessions" => "No carried or stored items recorded yet.",
-            _ => "None recorded yet.",
-        };
+        let label = div()
+            .id(SharedString::from(format!("sheet-label-{}", def.key)))
+            .text_xs()
+            .font_medium()
+            .text_color(muted)
+            .when(!def.help.is_empty(), |d| d.tooltip(crate::keys::tip(def.help.clone())))
+            .child(def.label());
+        let add_btn = Button::new(SharedString::from(format!("sf-add-{category}")))
+            .debug_selector(move || format!("sf-add-{cat_add}"))
+            .ghost()
+            .xsmall()
+            .icon(IconName::Plus)
+            .label("Add…")
+            .text_color(muted)
+            .on_click(cx.listener(move |_, _, _, cx| {
+                cx.emit(EntitySheetEvent::OpenFactBuilder {
+                    entity: Some(add_entity.clone()),
+                    category: Some(cat_click.clone()),
+                    as_knowledge: false,
+                });
+            }));
 
         v_flex()
             .w_full()
-            .gap_1()
-            .when(items.is_empty(), |el| el.child(div().text_xs().text_color(muted).px_1().child(empty_text)))
+            .gap_0p5()
+            .child(h_flex().w_full().items_center().justify_between().gap_2().child(label).child(add_btn))
             .children(rows)
-            .child(
-                h_flex().gap_1().child(
-                    Button::new(SharedString::from(format!("sf-add-{category}")))
-                        .debug_selector(move || format!("sf-add-{cat_add}"))
-                        .ghost()
-                        .xsmall()
-                        .icon(IconName::Plus)
-                        .label("Add…")
-                        .on_click(cx.listener(move |_, _, _, cx| {
-                            cx.emit(EntitySheetEvent::OpenFactBuilder {
-                                entity: Some(add_entity.clone()),
-                                category: Some(cat_click.clone()),
-                                as_knowledge: false,
-                            });
-                        })),
-                ),
-            )
             .into_any_element()
     }
 }
