@@ -193,11 +193,10 @@ impl Workspace {
             EntitySheetEvent::MarkUpToDate(_)
             | EntitySheetEvent::NamesFinished
             | EntitySheetEvent::ChangeType(_)
-            | EntitySheetEvent::QuickAddOtherFact { .. }
+            | EntitySheetEvent::EditFact(_)
             | EntitySheetEvent::RemoveSubjectFact { .. }
             | EntitySheetEvent::SetKnowledge { .. }
             | EntitySheetEvent::TrackFieldFact { .. }
-            | EntitySheetEvent::QuickAddStructuredFact { .. }
             | EntitySheetEvent::OpenFactBuilder { .. }
             | EntitySheetEvent::EndOrChangeFact { .. }
             | EntitySheetEvent::DeleteFact(_)

@@ -191,6 +191,18 @@ fn the_bottom_panel_collapses_by_dragging_too(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn status_bar_button_toggles_the_bottom_panel(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    assert!(!shown(&workspace, cx).2);
+    assert!(is_drawn(cx, "bottom-panel-toggle"));
+    click(cx, "bottom-panel-toggle");
+    assert!(shown(&workspace, cx).2);
+    assert!(is_drawn(cx, "bottom-tab-review"));
+    click(cx, "bottom-panel-toggle");
+    assert!(!shown(&workspace, cx).2);
+}
+
+#[gpui::test]
 fn the_first_pages_rail_remembers_the_writers_choice(cx: &mut TestAppContext) {
     super::init(cx);
     let dir = tempfile::tempdir().unwrap();

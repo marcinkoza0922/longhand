@@ -217,6 +217,13 @@ context = "EntitySheet"
 "ctrl-alt-p" = "entity_sheet::FocusProse"
 
 [[section]]
+# Shift+Tab from an entity sheet's prose returns to the fields above it.
+context = "EntitySheet > SceneEditor > Input"
+
+[section.bindings]
+"shift-tab" = "entity_sheet::FocusPreviousField"
+
+[[section]]
 # Escape leaves the form for the prose.
 context = "EntitySheetFields"
 

@@ -10,7 +10,9 @@ use std::rc::Rc;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::{DialogClose, DialogFooter};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{
+    ActiveTheme as _, Icon, Selectable as _, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex,
+};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::{Error, Slug};
@@ -265,6 +267,7 @@ impl Workspace {
             .children(self.render_push_status(cx))
             .children(self.render_zoom(cx))
             .child(self.render_layout(cx))
+            .child(self.render_bottom_panel_toggle(cx))
             .when(matches!(self.pane.save_state, SaveState::Conflict), |this| {
                 this.child(
                     Button::new("conflict-reload")
@@ -288,6 +291,24 @@ impl Workspace {
 }
 
 impl Workspace {
+    /// Visible button in the status bar to show or hide the bottom panel.
+    fn render_bottom_panel_toggle(&self, cx: &App) -> impl IntoElement + use<> {
+        let shown = self.show_bottom_panel;
+        let icon = if shown { "icons/panel-bottom-close.svg" } else { "icons/panel-bottom-open.svg" };
+        let tip = if shown { "Hide bottom panel" } else { "Show bottom panel" };
+        div().debug_selector(|| "bottom-panel-toggle".into()).flex_none().child(
+            Button::new("bottom-panel-toggle")
+                .ghost()
+                .xsmall()
+                .tab_stop(false)
+                .selected(shown)
+                .icon(Icon::empty().path(icon))
+                .label("Panel")
+                .tooltip(crate::keys::tooltip(tip, &super::ToggleBottomPanel, cx))
+                .on_click(|_, window, cx| window.dispatch_action(super::ToggleBottomPanel.boxed_clone(), cx)),
+        )
+    }
+
     /// The selection's, scene's, chapter's and manuscript's words; a click
     /// opens Progress.
     fn render_word_counts(counts: &WordCounts, cx: &App) -> impl IntoElement + use<> {

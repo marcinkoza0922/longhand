@@ -7,7 +7,7 @@ use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::story::{
     Fact, FactObject, FactSpan, FactStructure, PredicateDef, RecordKind, SelfAwareness, SpanAnchor, TargetMode,
-    render_third_person,
+    render_third_person, sync_fact_structure,
 };
 
 use super::{AnchorControls, CustomPredDraft, FactBuilderView};
@@ -230,7 +230,9 @@ impl FactBuilderView {
                 return false;
             }
         };
-        let created = if self.mode.is_some() {
+        let saved = if let Some(edit_id) = self.init.edit_fact.clone() {
+            self.submit_edit(&ws, edit_id, valid, cx)
+        } else if self.mode.is_some() {
             let Some(structure) = self.current_structure(cx) else {
                 self.error = Some("Choose a subject, relation, and target.".into());
                 cx.notify();
@@ -282,8 +284,11 @@ impl FactBuilderView {
                 Ok::<Slug, String>(id)
             })
         };
-        match created {
+        match saved {
             Ok(fact_id) => {
+                if self.init.edit_fact.is_some() {
+                    return true;
+                }
                 let for_k = self.init.for_knowledge_of.clone();
                 let open = self.init.open_after_create;
                 let ws_defer = self.workspace.clone();
@@ -291,7 +296,7 @@ impl FactBuilderView {
                     ws_defer
                         .update(cx, |ws, cx| {
                             if let Some(who) = for_k {
-                                ws.open_knowledge_change_dialog(who, fact_id, window, cx);
+                                ws.open_knowledge_change_dialog(who.to_string(), fact_id, None, window, cx);
                             } else if open {
                                 ws.open_record(RecordKind::Fact, fact_id, true, window, cx);
                             }
@@ -306,5 +311,57 @@ impl FactBuilderView {
                 false
             }
         }
+    }
+
+    fn submit_edit(
+        &mut self,
+        ws: &Entity<super::Workspace>,
+        fact_id: Slug,
+        valid: Option<FactSpan>,
+        cx: &mut Context<Self>,
+    ) -> Result<Slug, String> {
+        let Some(mut fact) = ws.read(cx).project.record::<Fact>(&fact_id).cloned() else {
+            return Err(format!("There's no fact {fact_id}."));
+        };
+        let old_structure = fact.structure.clone();
+        if self.mode.is_some() {
+            let Some(mut structure) = self.current_structure(cx) else {
+                return Err("Choose a subject, relation, and target.".into());
+            };
+            let custom = {
+                let text = self.custom_phrasing.read(cx).value().trim().to_owned();
+                (!text.is_empty()).then_some(text)
+            };
+            if let Some(old) = &old_structure {
+                structure.quantity.clone_from(&old.quantity);
+                fact.subjects.retain(|s| s != &old.subject && old.object.entity() != Some(s));
+            }
+            if let Some(custom_stmt) = custom {
+                structure.custom_statement = true;
+                fact.statement = custom_stmt;
+            } else {
+                structure.custom_statement = false;
+            }
+            fact.structure = Some(structure);
+            let project = &ws.read(cx).project;
+            sync_fact_structure(&mut fact, project.predicates(), |id| {
+                project.entity(id).map_or_else(|| id.to_string(), |e| e.meta().name.clone())
+            });
+        } else {
+            let statement = self.freeform.read(cx).value().trim().to_owned();
+            if statement.is_empty() {
+                return Err("Enter a statement for this fact.".into());
+            }
+            fact.structure = None;
+            fact.statement = statement;
+        }
+        fact.truth = self.truth;
+        fact.valid = valid;
+        ws.update(cx, |ws, cx| {
+            ws.project.save_record(fact).map_err(|e| e.to_string())?;
+            ws.story_changed(cx);
+            ws.schedule_commit(cx);
+            Ok(fact_id)
+        })
     }
 }

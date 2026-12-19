@@ -7,9 +7,9 @@ use longhand_core::levels::Levels;
 
 use super::super::{
     DeleteItem, DismissFinding, EditEntityType, EditSchema, EditStructure, ManageSchemas, MergeWithNextScene,
-    MoveNote, MoveTo, MoveToCodex, MoveToGroup, MoveToNotes, NewCalendar, NewEvent, NewFact, NewFinding,
-    OpenCorkboard, OpenFindings, OpenItem, OpenKnowledge, OpenOutline, OpenReading, OpenThreads, OpenTimeline,
-    OpenToSide, RenameItem, ReopenFinding, ResolveFinding, SetNoteTemplate, ToggleEmptyTypes, Workspace,
+    MoveNote, MoveTo, MoveToCodex, MoveToGroup, MoveToNotes, NewCalendar, NewEvent, NewFinding, OpenCorkboard,
+    OpenFindings, OpenItem, OpenKnowledge, OpenOutline, OpenReading, OpenThreads, OpenTimeline, OpenToSide,
+    RenameItem, ReopenFinding, ResolveFinding, SetNoteTemplate, ToggleEmptyTypes, TrackCodexFact, Workspace,
 };
 use super::adding::{Addition, in_codex, in_entity_type, in_manuscript, in_notes, in_section};
 use crate::binder::{self, BinderRef};
@@ -192,9 +192,10 @@ fn row_menu(
         Some(BinderRef::View(binder::StoryView::Timeline)) => {
             menu.menu("Open timeline", Box::new(OpenTimeline)).separator().menu("New event…", Box::new(NewEvent))
         }
-        Some(BinderRef::View(binder::StoryView::Knowledge)) => {
-            menu.menu("Open knowledge matrix", Box::new(OpenKnowledge)).separator().menu("New fact…", Box::new(NewFact))
-        }
+        Some(BinderRef::View(binder::StoryView::Knowledge)) => menu
+            .menu("Open knowledge matrix", Box::new(OpenKnowledge))
+            .separator()
+            .menu("Select fact…", Box::new(TrackCodexFact)),
         Some(BinderRef::View(binder::StoryView::Findings)) => menu
             .menu("Open findings", Box::new(OpenFindings))
             .separator()

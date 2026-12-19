@@ -86,6 +86,11 @@ pub enum StoryEvent {
     CustomizeBuiltinCalendar(Slug),
     /// Lazily promote any canonical Codex field into a tracked fact from the Knowledge Matrix.
     PromoteFieldFact,
+    /// Add a character (or the Reader) to track knowledge of `fact` in the Knowledge Matrix.
+    AddCharacterKnowledge {
+        fact: Slug,
+        anchor: Option<longhand_core::story::records::Anchor>,
+    },
     /// The view changed a mode worth remembering (order, lanes, scrubber
     /// position): persist the UI state.
     StateChanged,

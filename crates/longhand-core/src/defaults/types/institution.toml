@@ -28,10 +28,10 @@ help = "Polities this institution belongs to or operates in."
 
 [[field]]
 key = "affiliations"
-name = "People & places"
+name = "Affiliations"
 kind = "facts"
 category = "affiliations"
-help = "People who work at, attend, lead or belong to this institution, and where it is located."
+help = "People who work at, attend, lead or belong to this institution."
 
 [[field]]
 key = "relationships"

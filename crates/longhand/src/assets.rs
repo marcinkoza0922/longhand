@@ -89,5 +89,7 @@ mod tests {
         assert_eq!(type_icon(Some("sailboat")).as_ref(), "icons/sailboat.svg");
         assert_eq!(type_icon(Some("no-such-icon")), type_icon(None));
         assert!(Assets.load(&type_icon(None)).unwrap().is_some());
+        assert!(Assets.load("icons/panel-bottom-open.svg").unwrap().is_some());
+        assert!(Assets.load("icons/panel-bottom-close.svg").unwrap().is_some());
     }
 }

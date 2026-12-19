@@ -16,7 +16,7 @@ pub(super) const SUGGESTED: &[(&str, &[&str])] = &[
         "TimelineView",
         &["workspace::NewEvent", "timeline_view::CycleOrder", "timeline_view::CycleLanes", "workspace::NewCalendar"],
     ),
-    ("KnowledgeView", &["workspace::NewFact", "knowledge_view::Activate", "knowledge_view::SwitchOrder"]),
+    ("KnowledgeView", &["workspace::TrackCodexFact", "knowledge_view::Activate", "knowledge_view::SwitchOrder"]),
     ("ThreadGraph", &["workspace::NewThread", "workspace::NewEvent", "thread_graph::ToggleSpacing", "thread_graph::ZoomFit"]),
     (
         "FindingsView",

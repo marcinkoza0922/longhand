@@ -290,7 +290,7 @@ impl FactBuilderView {
             .and_then(|s| s.object.entity())
             .and_then(|id| self.entities.iter().find(|e| &e.id == id))
             .map(|e| e.name.clone());
-        let awareness_row = (subj_name.is_some() || obj_name.is_some()).then(|| {
+        let awareness_row = (self.init.edit_fact.is_none() && (subj_name.is_some() || obj_name.is_some())).then(|| {
             h_flex()
                 .flex_wrap()
                 .gap_3()

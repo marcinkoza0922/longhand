@@ -60,11 +60,18 @@ category = "preferences"
 help = "Things this character likes, dislikes, fears, wants or is skilled at."
 
 [[field]]
+key = "places"
+name = "Places"
+kind = "facts"
+category = "places"
+help = "Where they live, who they live with, and where they are visiting, imprisoned or travelling."
+
+[[field]]
 key = "affiliations"
-name = "Places & affiliations"
+name = "Affiliations"
 kind = "facts"
 category = "affiliations"
-help = "Where they live, who they live with, where they work or attend, and what they belong to or own."
+help = "Where they work or attend, and what they belong to, lead or own."
 
 [[field]]
 key = "politics"

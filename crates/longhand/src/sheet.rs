@@ -58,6 +58,8 @@ actions!(
         FocusFields,
         /// Move focus to the entity sheet's prose.
         FocusProse,
+        /// Move focus from the entity sheet's prose back to the previous field.
+        FocusPreviousField,
     ]
 );
 
@@ -167,10 +169,6 @@ pub struct EntitySheet {
     travel: SheetTravel,
     /// Resolved species appearance table for rendering Appearance field summaries.
     appearance_table: ResolvedAppearanceTable,
-    /// Expanded inline quick-add draft for a categorized `Facts` section.
-    quick_fact: Option<structured::InlineFactDraft>,
-    /// Expanded inline quick-add draft for the uncategorized "Other facts" area.
-    other_fact_draft: Option<(Entity<InputState>, Subscription)>,
     /// Expanded inline quick-add draft for a Location's Distances & Travel section.
     route_draft: Option<travel::RouteDraft>,
     /// Fields the type doesn't define, as `(label, text)`.
@@ -283,8 +281,6 @@ impl EntitySheet {
             knowledge: SheetKnowledge::default(),
             travel: SheetTravel::default(),
             appearance_table: ResolvedAppearanceTable::human_default(),
-            quick_fact: None,
-            other_fact_draft: None,
             route_draft: None,
             others: Vec::new(),
             form_subscriptions: Vec::new(),

@@ -204,6 +204,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_mark_confirmed))
             .on_action(cx.listener(Self::on_new_event))
             .on_action(cx.listener(Self::on_new_fact))
+            .on_action(cx.listener(Self::on_track_codex_fact))
             .on_action(cx.listener(Self::on_new_thread))
             .on_action(cx.listener(Self::on_new_calendar))
             .on_action(cx.listener(Self::on_mark_up_to_date))

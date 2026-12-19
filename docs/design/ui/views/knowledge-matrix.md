@@ -14,9 +14,11 @@ cell is outlined (dramatic irony).
 Settled while building it:
 
 - **Layout.** Purely a visualizer of tracked facts (opened from the single
-  **Knowledge Matrix** row under **Codex › World**), with a **Track field…**
-  button in the scrubber that lazily promotes any canonical Codex field value
-  into a tracked fact on demand. Facts in id order, characters
+  **Knowledge Matrix** row under **Codex › World**), without creating new
+  freeform facts. **Select fact…** pulls an existing fact, canonical Codex
+  field (such as an alias or location), or Codex event into the matrix; **Add
+  character…** picks a character (or the reader) and opens the dialog to set
+  what they know about the selected fact. Facts in id order, characters
   by name; the fact column and the header row stay put while the grid
   scrolls both ways, and the reader's column is pinned at the right
   edge, so it is always beside the characters it is compared with. Only

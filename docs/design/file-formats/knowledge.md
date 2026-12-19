@@ -48,9 +48,11 @@ changes = [ { state = "knows", at_scene = "prologue" } ]
 
 Structured facts encode relationships (`friends-with`, `sibling-of`,
 `parent-of`, `enemies-with`, `rival-of`, `mentor-of`, …), preferences
-(`likes`, `dislikes`, `fears`, `wants`, `skilled-at`), and places or
-affiliations (`lives-in`, `lives-with`, `works-at`, `attends`, `member-of`,
-`leads`, `owns`, `located-in`), plus any custom predicates defined in
+(`likes`, `dislikes`, `fears`, `wants`, `skilled-at`), places (`lives-in`,
+`lives-with`, `visiting`, `imprisoned-in`, `travelling-through`,
+`travelling-to`), and affiliations (`works-at`, `attends`, `member-of`,
+`leads`, `owns`), plus geography (`located-in`, `borders`), politics,
+possessions, and any custom predicates defined in
 `codex/predicates.toml`. Each predicate stays compact and accepts an optional
 `qualifier` (such as `"father"`, `"older sister"`, or `"secretly"`).
 

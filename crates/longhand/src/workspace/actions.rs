@@ -53,6 +53,8 @@ actions!(
         OpenThreads,
         NewEvent,
         NewFact,
+        /// Select an existing Codex fact, field or event to track in the Knowledge Matrix.
+        TrackCodexFact,
         NewThread,
         NewCalendar,
         /// Restamp a stale record's sources: it has been checked against the scenes that changed.
