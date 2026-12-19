@@ -141,16 +141,11 @@ fn open(
                     EntitySheetEvent::ChangeType(kind) => format!("type {kind}"),
                     EntitySheetEvent::PreviewAt(pt) => format!("preview {pt:?}"),
                     EntitySheetEvent::OpenFact(id) => format!("open fact {id}"),
-                    EntitySheetEvent::QuickAddOtherFact { entity, statement } => {
-                        format!("quick other fact {entity} {statement}")
-                    }
+                    EntitySheetEvent::EditFact(id) => format!("edit fact {id}"),
                     EntitySheetEvent::RemoveSubjectFact { entity, fact } => format!("remove subject {entity} {fact}"),
                     EntitySheetEvent::SetKnowledge { entity, fact } => format!("set knowledge {entity} {fact:?}"),
                     EntitySheetEvent::TrackFieldFact { entity, key, .. } => {
                         format!("track field fact {entity} {key}")
-                    }
-                    EntitySheetEvent::QuickAddStructuredFact { subject, predicate, .. } => {
-                        format!("quick structured {subject} {predicate}")
                     }
                     EntitySheetEvent::OpenFactBuilder { entity, category, as_knowledge } => {
                         format!("fact builder {entity:?} {category:?} {as_knowledge}")
@@ -434,6 +429,8 @@ fn tab_moves_through_the_form(cx: &mut TestAppContext) {
     sheet.update_in(cx, |s, window, cx| s.focus_fields(window, cx));
     cx.run_until_parked();
     assert_eq!(focused_field(&sheet, cx), Some(ALIASES));
+    // Tab moves from the alias item to its Add button, then to ROLE.
+    cx.simulate_keystrokes("tab");
     cx.simulate_keystrokes("tab");
     assert_eq!(focused_field(&sheet, cx), Some(ROLE));
     cx.simulate_keystrokes("tab");
@@ -446,6 +443,31 @@ fn tab_moves_through_the_form(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("tab");
     assert_ne!(focused_field(&sheet, cx), Some(SUMMARY));
     assert_eq!(meta(&sheet, cx).extra.get("summary"), Some(&json!("Quiet.")));
+
+    // Tab into the prose notes, then Shift-Tab back into the form fields.
+    sheet.update_in(cx, |s, window, cx| s.focus(window, cx));
+    cx.run_until_parked();
+    assert!(sheet.update_in(cx, |s, window, cx| s.body.read(cx).text_focused(window, cx)));
+    cx.simulate_keystrokes("shift-tab");
+    cx.run_until_parked();
+    assert!(!sheet.update_in(cx, |s, window, cx| s.body.read(cx).text_focused(window, cx)), "shift-tab leaves notes back to fields");
+}
+
+#[gpui::test]
+fn tab_reaches_empty_list_add_button(cx: &mut TestAppContext) {
+    let mut empty = mara();
+    empty.aliases.clear();
+    let (sheet, _log, cx) = open(cx, empty, character());
+    sheet.update_in(cx, |s, window, cx| s.focus_name(window, cx));
+    cx.run_until_parked();
+    // Tab from Name lands on the empty aliases list's Add button (not ROLE).
+    cx.simulate_keystrokes("tab");
+    cx.run_until_parked();
+    assert_eq!(focused_field(&sheet, cx), None, "focused on empty list Add button, not skipped to ROLE");
+    // Tab once more reaches ROLE.
+    cx.simulate_keystrokes("tab");
+    cx.run_until_parked();
+    assert_eq!(focused_field(&sheet, cx), Some(ROLE));
 }
 
 #[gpui::test]

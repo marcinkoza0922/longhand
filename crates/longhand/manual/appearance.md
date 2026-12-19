@@ -50,9 +50,9 @@ each be shown or hidden:
 Each panel also has a button that hides it: at the right of the novel's
 title in the binder, of the inspector's heading, and of the bottom panel's
 tabs. Where the binder or the inspector was, a narrow strip stays at the
-edge of the window; click anywhere on it to bring the panel back. The bottom
-panel leaves no strip: use its key, or click the number of proposals in the
-status bar.
+edge of the window; click anywhere on it to bring the panel back. For the
+bottom panel, click **Panel** in the status bar (or use its key) to show or
+hide it at any time.
 
 Drag the edge between two panels to resize them. If you drag a panel's edge
 until the panel is much narrower than it can be, it closes when you let go;

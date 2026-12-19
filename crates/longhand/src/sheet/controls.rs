@@ -261,7 +261,6 @@ impl EntitySheet {
                         .debug_selector(move || format!("sheet-list-add-{add_key}"))
                         .ghost()
                         .xsmall()
-                        .tab_stop(false)
                         .px_2()
                         .icon(IconName::Plus)
                         .label("Add")

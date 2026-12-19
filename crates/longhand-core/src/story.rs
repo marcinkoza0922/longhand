@@ -28,8 +28,8 @@ pub use field_facts::{
     render_field_statement,
 };
 pub use predicates::{
-    BUILTIN_CATEGORIES, CAT_AFFILIATIONS, CAT_PREFERENCES, CAT_RELATIONSHIPS, PREDICATES_FILE, PredicateCatalog,
-    PredicateDef, PredicateFile, SelfAwareness, TargetMode, category_label,
+    BUILTIN_CATEGORIES, CAT_AFFILIATIONS, CAT_PLACES, CAT_PREFERENCES, CAT_RELATIONSHIPS, PREDICATES_FILE,
+    PredicateCatalog, PredicateDef, PredicateFile, SelfAwareness, TargetMode, category_label,
 };
 pub use records::{Event, Fact, RecordKind, RecordRef, StoryRecord, Thread};
 pub use structured::{

@@ -181,7 +181,6 @@ impl EntitySheet {
                             .debug_selector(|| "sheet-edit-appearance".into())
                             .ghost()
                             .xsmall()
-                            .tab_stop(false)
                             .icon(IconName::Plus)
                             .label(button_label)
                             .on_click(cx.listener(move |_, _, _, cx| {
@@ -259,7 +258,6 @@ impl EntitySheet {
                     .debug_selector(|| "sheet-edit-appearance-table".into())
                     .ghost()
                     .xsmall()
-                    .tab_stop(false)
                     .label(button_label)
                     .on_click(cx.listener(move |_, _, _, cx| {
                         cx.emit(EntitySheetEvent::EditAppearanceTable { field_index: ix });

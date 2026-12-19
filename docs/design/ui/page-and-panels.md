@@ -165,9 +165,9 @@ and no way back but those.
   focus mode shows it whole, as today; leaving focus mode restores panels
   and rails as they were.
 - **The bottom panel** gets a hide button (`panel-bottom-close`) at the
-  right of its tab bar, and collapses by dragging the same way (below
-  60 px). It has no rail: the status bar already reopens it (the proposal
-  count, and the keys).
+  right of its tab bar, collapses by dragging the same way (below
+  60 px), and has a visible **Panel** toggle button (`panel-bottom-open` /
+  `panel-bottom-close`) in the status bar to show or hide it at any time.
 - **The keyboard** doesn't stay in a panel that is hidden: it goes back to
   the document.
 - The View menu's Binder, Inspector and Bottom panel entries are unchanged.

@@ -99,7 +99,7 @@ fn shared_schema_editor_changes_an_open_sheet_and_preserves_its_body(cx: &mut Te
     click(cx, "codex:character-home_town-Delete…");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert_eq!(Project::open(&root).unwrap().entity_type(&kind).unwrap().fields.len(), 15);
+    assert_eq!(Project::open(&root).unwrap().entity_type(&kind).unwrap().fields.len(), 16);
     click(cx, "schema-level:chapter");
     click(cx, "add-field-level:chapter");
     cx.simulate_input("Goal");
@@ -484,12 +484,12 @@ fn subtypes_tree_inheritance_and_sibling_uniqueness(cx: &mut TestAppContext) {
     let p = Project::open(&root).unwrap();
     let city = Slug::new("location-city").unwrap();
     let keys: Vec<String> = p.entity_type_effective_fields(&city).into_iter().map(|f| f.key).collect();
-    assert_eq!(keys, ["aliases", "kind", "climate", "sovereignty", "coordinates", "summary", "geography", "politics", "affiliations", "possessions", "facts", "population"]);
+    assert_eq!(keys, ["aliases", "kind", "climate", "sovereignty", "coordinates", "summary", "geography", "politics", "places", "affiliations", "possessions", "facts", "population"]);
     assert_eq!(p.entity_type_children(Some(&Slug::new("location").unwrap())).len(), 1);
 
     // Re-enabling brings the inherited field back.
     click(cx, "codex:location-city-within-Enable");
     let p = Project::open(&root).unwrap();
     let keys: Vec<String> = p.entity_type_effective_fields(&city).into_iter().map(|f| f.key).collect();
-    assert_eq!(keys, ["aliases", "kind", "climate", "sovereignty", "within", "coordinates", "summary", "geography", "politics", "affiliations", "possessions", "facts", "population"]);
+    assert_eq!(keys, ["aliases", "kind", "climate", "sovereignty", "within", "coordinates", "summary", "geography", "politics", "places", "affiliations", "possessions", "facts", "population"]);
 }

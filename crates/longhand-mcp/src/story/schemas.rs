@@ -107,7 +107,7 @@ pub fn fact_properties() -> Value {
         },
         "structure": {
             "type": ["object", "null"],
-            "description": "Optional structured Subject–Predicate–Target form so the fact projects by viewpoint onto Codex sections (Relationships, Likes & dislikes, Places & affiliations). null clears structure.",
+            "description": "Optional structured Subject–Predicate–Target form so the fact projects by viewpoint onto Codex sections (Relationships, Likes & dislikes, Places, Affiliations). null clears structure.",
             "properties": {
                 "predicate": { "type": "string", "description": "Predicate slug, e.g. \"friends-with\", \"sibling-of\", \"parent-of\", \"enemies-with\", \"likes\", \"lives-in\", \"works-at\", \"member-of\", \"leads\", \"owns\", \"located-in\", \"borders\", \"part-of-polity\", \"ruled-by\", \"capital-of\", \"citizen-of\", \"operates-in\", \"vassal-of\", \"at-war-with\", \"carries\", \"stored-in\"." },
                 "subject": { "type": "string", "description": "Subject Codex entity id." },

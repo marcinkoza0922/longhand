@@ -230,3 +230,21 @@ fn custom_predicates_and_agent_upsert_structured_facts() {
     assert_eq!(fact.subjects, vec![mara, tobin]);
     assert_eq!(fact.valid.as_ref().unwrap().from, Some(SpanAnchor::Scene(slug("dockside"))));
 }
+
+#[test]
+fn places_and_affiliations_are_separate_with_travel_and_visit_predicates() {
+    let (_dir, project) = project();
+    let catalog = project.predicates();
+    let places: Vec<&str> = catalog.in_category("places").into_iter().map(|p| p.id.as_str()).collect();
+    let affiliations: Vec<&str> = catalog.in_category("affiliations").into_iter().map(|p| p.id.as_str()).collect();
+    for id in ["lives-in", "lives-with", "visiting", "imprisoned-in", "travelling-through", "travelling-to"] {
+        assert!(places.contains(&id), "missing {id} in places: {places:?}");
+        assert!(!affiliations.contains(&id), "{id} should not be in affiliations");
+    }
+    for id in ["works-at", "attends", "member-of", "leads", "owns"] {
+        assert!(affiliations.contains(&id), "missing {id} in affiliations: {affiliations:?}");
+        assert!(!places.contains(&id), "{id} should not be in places");
+    }
+    assert_eq!(crate::story::category_label("places"), "Places");
+    assert_eq!(crate::story::category_label("affiliations"), "Affiliations");
+}

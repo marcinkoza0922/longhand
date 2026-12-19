@@ -2,7 +2,7 @@
 //! collapsible properties block on the sheet, and the prose under them.
 
 use gpui_kit::component::button::Button;
-use gpui_kit::component::input::Input;
+use gpui_kit::component::input::{Input, OutdentInline};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::select::Select;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
@@ -322,6 +322,14 @@ impl Render for EntitySheet {
                 .flex()
                 .flex_none()
                 .justify_center()
+                .capture_action(cx.listener(|this, _: &OutdentInline, window, cx| {
+                    if this.body.read(cx).text_focused(window, cx)
+                        && (!this.body.read(cx).focus_mode() || this.form_open)
+                    {
+                        window.focus_prev(cx);
+                        cx.stop_propagation();
+                    }
+                }))
                 .child(desk_side("prose-desk-left"))
                 .child(div().debug_selector(|| "sheet".into()).w_full().max_w(width).child(self.body.clone()))
                 .child(desk_side("prose-desk-right"));
@@ -380,6 +388,7 @@ impl Render for EntitySheet {
             .key_context(CONTEXT)
             .on_action(cx.listener(Self::on_focus_fields))
             .on_action(cx.listener(Self::on_focus_prose))
+            .on_action(cx.listener(Self::on_focus_previous_field))
             .children(toolbar)
             .child(body_area)
     }

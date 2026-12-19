@@ -11,7 +11,7 @@ use longhand_core::entity::{FieldKind, StoryPoint};
 use longhand_core::story::knowledge::state_at_point;
 use longhand_core::story::records::{Anchor, Fact, KnowledgeState};
 use longhand_core::story::timeline::Timeline;
-use longhand_core::story::{EntityFactView, SpanAnchor, TargetMode, ValidityStatus, view_for_entity};
+use longhand_core::story::{EntityFactView, SpanAnchor, ValidityStatus, view_for_entity};
 use longhand_core::{Project, Slug};
 
 use super::EntitySheet;
@@ -40,31 +40,10 @@ pub struct KnowledgeEntry {
     pub note: Option<String>,
 }
 
-/// Compact predicate metadata for inline quick-add controls on Codex sheets.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct QuickPredicate {
-    pub id: Slug,
-    pub label: String,
-    pub target_mode: TargetMode,
-    pub target_types: Vec<Slug>,
-}
-
-/// Compact Codex entry summary for inline target pickers.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TargetEntityChoice {
-    pub id: Slug,
-    pub name: String,
-    pub kind: Slug,
-    pub ancestors: Vec<Slug>,
-    pub type_name: String,
-}
-
 /// Precomputed knowledge-base snapshot for one Codex entity sheet.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SheetKnowledge {
     pub structured_sections: BTreeMap<String, Vec<EntityFactView>>,
-    pub predicates_by_category: BTreeMap<String, Vec<QuickPredicate>>,
-    pub target_entities: Vec<TargetEntityChoice>,
     pub subject_facts: Vec<SubjectFact>,
     pub knowledge: Vec<KnowledgeEntry>,
     /// Canonical fields/changes on this entry that are already promoted into
@@ -156,43 +135,6 @@ impl SheetKnowledge {
             });
         }
 
-        let mut predicates_by_category: BTreeMap<String, Vec<QuickPredicate>> = BTreeMap::new();
-        let mut target_entities: Vec<TargetEntityChoice> = Vec::new();
-        if !claimed_categories.is_empty() {
-            for pred in project.predicates().all() {
-                predicates_by_category.entry(pred.category.clone()).or_default().push(QuickPredicate {
-                    id: pred.id.clone(),
-                    label: pred.label.clone(),
-                    target_mode: pred.target_mode,
-                    target_types: pred.target_types.clone(),
-                });
-            }
-
-            let mut type_info: std::collections::HashMap<&Slug, (String, Vec<Slug>)> = std::collections::HashMap::new();
-            for (kind, ty) in project.entity_types() {
-                let ancestors = project.entity_type_ancestors(kind);
-                type_info.insert(kind, (ty.name.clone(), ancestors));
-            }
-            target_entities = project
-                .entities()
-                .map(|(id, e)| {
-                    let meta = e.meta();
-                    let (type_name, ancestors) = type_info
-                        .get(&meta.kind)
-                        .cloned()
-                        .unwrap_or_else(|| (meta.kind.to_string(), Vec::new()));
-                    TargetEntityChoice {
-                        id: id.clone(),
-                        name: meta.name.clone(),
-                        kind: meta.kind.clone(),
-                        ancestors,
-                        type_name,
-                    }
-                })
-                .collect();
-            target_entities.sort_by_key(|e| e.name.to_lowercase());
-        }
-
         let make_entry = |fact: &Fact| -> KnowledgeEntry {
             let (state, change) = state_at_point(project, timeline, reading, fact, who, point);
             let anchor_label = change.and_then(|c| c.anchor()).map_or_else(String::new, |anchor| match anchor {
@@ -224,14 +166,7 @@ impl SheetKnowledge {
             .map(make_entry)
             .collect();
 
-        Self {
-            structured_sections,
-            predicates_by_category,
-            target_entities,
-            subject_facts,
-            knowledge,
-            tracked_fields,
-        }
+        Self { structured_sections, subject_facts, knowledge, tracked_fields }
     }
 }
 

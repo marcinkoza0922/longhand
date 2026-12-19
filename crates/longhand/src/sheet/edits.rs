@@ -6,7 +6,7 @@ use longhand_core::Slug;
 use longhand_core::entity::FieldKind;
 use serde_json::Value;
 
-use super::{Control, EntitySheet, EntitySheetEvent, FocusFields, FocusProse, fields};
+use super::{Control, EntitySheet, EntitySheetEvent, FocusFields, FocusPreviousField, FocusProse, fields};
 use crate::create::Create;
 use crate::picker::{Picked, Picker, PickerItem};
 
@@ -374,5 +374,21 @@ impl EntitySheet {
         self.scroll_to_caret = !focus_mode;
         self.focus(window, cx);
         cx.notify();
+    }
+
+    pub(super) fn on_focus_previous_field(
+        &mut self,
+        _: &FocusPreviousField,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.body.read(cx).text_focused(window, cx) {
+            cx.propagate();
+            return;
+        }
+        let show_form = !self.body.read(cx).focus_mode() || self.form_open;
+        if show_form {
+            window.focus_prev(cx);
+        }
     }
 }

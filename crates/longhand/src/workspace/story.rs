@@ -11,7 +11,7 @@ use longhand_core::story::calendar::GREGORIAN_TOML;
 use longhand_core::story::{Event, Fact, RecordKind, Thread};
 
 use super::{
-    Doc, MarkUpToDate, NewCalendar, NewEvent, NewFact, NewThread, OpenDoc, Workspace,
+    Doc, MarkUpToDate, NewCalendar, NewEvent, NewFact, NewThread, OpenDoc, TrackCodexFact, Workspace,
 };
 use super::binder_panel::Landing;
 use crate::binder::BinderRef;
@@ -112,6 +112,7 @@ impl Workspace {
             | StoryEvent::SetDefaultCalendar(_)
             | StoryEvent::CustomizeBuiltinCalendar(_)
             | StoryEvent::PromoteFieldFact
+            | StoryEvent::AddCharacterKnowledge { .. }
             | StoryEvent::SaveFact(_)
             | StoryEvent::MarkUpToDate(_)
             | StoryEvent::ReviewFact(_)
@@ -185,6 +186,9 @@ impl Workspace {
                 }
             }
             StoryEvent::PromoteFieldFact => self.open_promote_field_fact_picker(window, cx),
+            StoryEvent::AddCharacterKnowledge { fact, anchor } => {
+                self.open_add_knowledge_character_picker(fact.clone(), anchor.clone(), window, cx);
+            }
             StoryEvent::Selected(selection) => {
                 if self.pane.story_selection != *selection {
                     // Edits to the scene shown before are written first.
@@ -360,6 +364,10 @@ impl Workspace {
             ..super::fact_groups::FactBuilderInit::default()
         };
         self.open_fact_builder(init, window, cx);
+    }
+
+    pub(super) fn on_track_codex_fact(&mut self, _: &TrackCodexFact, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_promote_field_fact_picker(window, cx);
     }
 
     pub(super) fn on_new_thread(&mut self, _: &NewThread, window: &mut Window, cx: &mut Context<Self>) {

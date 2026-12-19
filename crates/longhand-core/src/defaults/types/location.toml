@@ -60,11 +60,18 @@ category = "politics"
 help = "Which polity this place belongs to, who rules it, and whether it is a capital."
 
 [[field]]
+key = "places"
+name = "Residents & visitors"
+kind = "facts"
+category = "places"
+help = "People who live, visit, are imprisoned or are travelling here."
+
+[[field]]
 key = "affiliations"
-name = "Residents & places"
+name = "Workplaces & owners"
 kind = "facts"
 category = "affiliations"
-help = "People who live or work here, and institutions here."
+help = "People who work here or own this place."
 
 [[field]]
 key = "possessions"

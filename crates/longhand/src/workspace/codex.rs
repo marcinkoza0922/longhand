@@ -136,8 +136,12 @@ impl Workspace {
                 }
                 EntitySheetEvent::PreviewAt(point) => this.preview_sheet_at(sheet, point.clone(), cx),
                 EntitySheetEvent::OpenFact(fact_id) => this.open_record(RecordKind::Fact, fact_id.clone(), true, window, cx),
-                EntitySheetEvent::QuickAddOtherFact { entity, statement } => {
-                    this.quick_add_other_fact(entity.clone(), statement.clone(), cx);
+                EntitySheetEvent::EditFact(fact_id) => {
+                    let init = super::fact_groups::FactBuilderInit {
+                        edit_fact: Some(fact_id.clone()),
+                        ..super::fact_groups::FactBuilderInit::default()
+                    };
+                    this.open_fact_builder(init, window, cx);
                 }
                 EntitySheetEvent::RemoveSubjectFact { entity, fact } => {
                     this.remove_subject_fact(entity, fact, window, cx);
@@ -147,15 +151,6 @@ impl Workspace {
                 }
                 EntitySheetEvent::TrackFieldFact { entity, key, change_from } => {
                     this.promote_field_fact(entity.clone(), key.clone(), change_from.clone(), window, cx);
-                }
-                EntitySheetEvent::QuickAddStructuredFact { subject, predicate, object, qualifier } => {
-                    this.quick_add_structured_fact(
-                        subject.clone(),
-                        predicate.clone(),
-                        object.clone(),
-                        qualifier.clone(),
-                        cx,
-                    );
                 }
                 EntitySheetEvent::OpenFactBuilder { entity, category, as_knowledge } => {
                     let init = super::fact_groups::FactBuilderInit {

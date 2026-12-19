@@ -11,7 +11,7 @@ use gpui_kit::component::{ActiveTheme as _, Sizable as _, WindowExt as _, h_flex
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::story::records::{Anchor, Change, KnowledgeState};
+use longhand_core::story::records::{Anchor, Change, KnowledgeState, READER};
 use longhand_core::story::{Event, Fact};
 
 use super::Workspace;
@@ -19,17 +19,25 @@ use crate::sheet::{Choice, choice_state, form_row};
 use crate::story::colors::state_icon;
 
 impl Workspace {
-    /// Open a modal to add or update a character's knowledge state for `fact_id`.
+    /// Open a modal to add or update a character's (or Reader's) knowledge state for `fact_id`.
     pub(super) fn open_knowledge_change_dialog(
         &mut self,
-        entity: Slug,
+        who: String,
         fact_id: Slug,
+        default_anchor: Option<Anchor>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let Some(fact) = self.project.record::<Fact>(&fact_id).cloned() else { return };
-        let entity_name = self.project.entity(&entity).map_or_else(|| entity.to_string(), |e| e.meta().name.clone());
-        let last_change = fact.states.iter().find(|s| s.who == entity.as_str()).and_then(|s| s.changes.last()).cloned();
+        let entity_name = if who == READER {
+            "Reader".to_owned()
+        } else {
+            Slug::new(&who)
+                .ok()
+                .and_then(|slug| self.project.entity(&slug))
+                .map_or_else(|| who.clone(), |e| e.meta().name.clone())
+        };
+        let last_change = fact.states.iter().find(|s| s.who == who).and_then(|s| s.changes.last()).cloned();
 
         let state_choices: Vec<Choice> = KnowledgeState::ALL
             .iter()
@@ -44,7 +52,8 @@ impl Workspace {
             Choice::new("At an event", Some("event".into())),
             Choice::new("On a date", Some("date".into())),
         ];
-        let (init_kind, init_scene, init_event, init_date, init_cal) = match last_change.as_ref().and_then(Change::anchor) {
+        let init_anchor = last_change.as_ref().and_then(Change::anchor).or(default_anchor);
+        let (init_kind, init_scene, init_event, init_date, init_cal) = match init_anchor {
             Some(Anchor::Scene(id)) => ("scene", Some(id.to_string()), None, String::new(), None),
             Some(Anchor::Event(id)) => ("event", None, Some(id.to_string()), String::new(), None),
             Some(Anchor::Date { at, calendar }) => ("date", None, None, at, calendar.map(|c| c.to_string())),
@@ -126,8 +135,8 @@ impl Workspace {
             );
             let (bl_ok, sr_ok, nt_ok) = (belief_input.clone(), source_input.clone(), note_input.clone());
             let (this_ok, err_ok) = (this.clone(), error.clone());
-            let (entity_ok, fact_ok, default_cal_ok, pref_cal_ok) =
-                (entity.clone(), fact_id.clone(), default_cal_id.clone(), preferred_cal_id.clone());
+            let (who_ok, fact_ok, default_cal_ok, pref_cal_ok) =
+                (who.clone(), fact_id.clone(), default_cal_id.clone(), preferred_cal_id.clone());
 
             dialog
                 .title(format!("Knowledge · {entity_name}"))
@@ -179,7 +188,14 @@ impl Workspace {
                 .footer(
                     DialogFooter::new()
                         .child(DialogClose::new().trigger(|b| b.label("Cancel")))
-                        .child(DialogAction::new().child(Button::new("knowledge-save").primary().label("Save"))),
+                        .child(
+                            DialogAction::new().child(
+                                Button::new("knowledge-save")
+                                    .debug_selector(|| "knowledge-save".into())
+                                    .primary()
+                                    .label("Save"),
+                            ),
+                        ),
                 )
                 .on_ok(move |_, window, cx| {
                     let state = st_ok
@@ -224,7 +240,7 @@ impl Workspace {
                     change.source = Some(sr_ok.read(cx).value().to_string()).filter(|s| !s.trim().is_empty());
                     change.note = Some(nt_ok.read(cx).value().to_string()).filter(|s| !s.trim().is_empty());
                     let res = this_ok.update(cx, |ws, cx| {
-                        ws.apply_knowledge_change(&entity_ok, &fact_ok, change, cx)
+                        ws.apply_knowledge_change(&who_ok, &fact_ok, change, cx)
                     });
                     match res {
                         Ok(Ok(())) => {

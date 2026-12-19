@@ -10,7 +10,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::binder::StoryView;
-use crate::workspace::{NewEvent, NewFact, NewFinding, NewScene, NewThread};
+use crate::workspace::{NewEvent, NewFinding, NewScene, NewThread};
 
 /// The colors chips are drawn in.
 #[derive(Clone, Copy)]
@@ -85,12 +85,8 @@ pub fn header(cx: &App) -> Scrollable<Div> {
 fn makes(view: StoryView) -> Vec<(&'static str, Box<dyn Action>)> {
     match view {
         StoryView::Timeline => vec![("New event…", Box::new(NewEvent)), ("New scene", Box::new(NewScene))],
-        StoryView::Knowledge => vec![
-            ("New fact…", Box::new(NewFact)),
-            ("New event…", Box::new(NewEvent)),
-        ],
+        StoryView::Knowledge | StoryView::Progress => Vec::new(),
         StoryView::Findings => vec![("New finding…", Box::new(NewFinding))],
-        StoryView::Progress => Vec::new(),
     }
 }
 

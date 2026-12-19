@@ -242,11 +242,11 @@ date is always on a date.
 Make them with **New ▾** at the top of a view, with **New event…**, **New
 fact…** and **New thread…** from the command palette, or with **+** on
 **Events** in the binder. **New fact…** opens the visual structured fact builder
-(or switch to **Freeform** for a single custom sentence). You can also add
-structured facts inline directly inside a Codex entry's **Relationships**,
-**Likes & dislikes**, or **Places & affiliations** sections, or click the
-**eye** icon beside any canonical Codex field to lazily promote it into a
-tracked fact.
+(or switch to **Freeform** for a single custom sentence). You can also click
+**Add…** inside a Codex entry's **Relationships**, **Likes & dislikes**,
+**Places**, or **Affiliations** sections to open the modal directly, click any
+fact tag to edit it, or click the **eye** icon beside any canonical Codex field
+to lazily promote it into a tracked fact.
 
 Open an event from **Codex › Events**, the Timeline, or the Thread Graph; open a
 fact from any Codex entry's **Facts** / **Knowledge** section or from the
@@ -410,11 +410,12 @@ An agent is optional.
 <!-- keywords: who knows what, secrets, reveals, clues -->
 
 Open it from **Codex › Knowledge Matrix** or with **Open the knowledge matrix**
-({workspace::OpenKnowledge}). It is a visualizer of tracked facts (rows) and
-characters (columns), with the reader's column at the right. Click **Track
-field…** in the scrubber bar to lazily promote any canonical Codex field value
-into a tracked row on the spot, or use **New ▾** for a structured or freeform
-fact. Each cell shows what that character knows of the fact at the current point
+({workspace::OpenKnowledge}). It tracks what characters know about existing
+Codex facts (rows) across characters (columns), with the reader's column at the
+right. Click **Select fact…** to pick an existing fact, canonical Codex field
+(such as a character's alias or a location's parent location), or Codex event
+into the matrix, then click **Add character…** to add characters (or the
+reader) and choose what each knows about it. Each cell shows what that character knows of the fact at the current point
 in the story, as an icon and a word: unaware, suspects, knows, mistaken (believes
 otherwise) or forgot. A cell where the reader knows more than the character has
 a dashed outline: dramatic irony. Facts whose subjects have been removed stay

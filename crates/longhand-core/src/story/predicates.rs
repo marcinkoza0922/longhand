@@ -17,16 +17,18 @@ pub const PREDICATES_FILE: &str = "codex/predicates.toml";
 /// Built-in structured-fact category keys.
 pub const CAT_RELATIONSHIPS: &str = "relationships";
 pub const CAT_PREFERENCES: &str = "preferences";
+pub const CAT_PLACES: &str = "places";
 pub const CAT_AFFILIATIONS: &str = "affiliations";
 pub const CAT_GEOGRAPHY: &str = "geography";
 pub const CAT_POLITICS: &str = "politics";
 pub const CAT_POSSESSIONS: &str = "possessions";
 
 /// Ordered built-in categories as `(key, label)`.
-pub const BUILTIN_CATEGORIES: [(&str, &str); 6] = [
+pub const BUILTIN_CATEGORIES: [(&str, &str); 7] = [
     (CAT_RELATIONSHIPS, "Relationships"),
     (CAT_PREFERENCES, "Likes & dislikes"),
-    (CAT_AFFILIATIONS, "Places & affiliations"),
+    (CAT_PLACES, "Places"),
+    (CAT_AFFILIATIONS, "Affiliations"),
     (CAT_GEOGRAPHY, "Geography & borders"),
     (CAT_POLITICS, "Polity & rule"),
     (CAT_POSSESSIONS, "Inventory & possessions"),
@@ -239,9 +241,14 @@ pub fn builtin_predicates() -> Vec<PredicateDef> {
         pred("fears", CAT_PREFERENCES, "Fears", Some("Feared by"), false, SubjectOnly, EntityOrText, &[], "{subject} fears {object}"),
         pred("wants", CAT_PREFERENCES, "Wants", Some("Wanted by"), false, SubjectOnly, EntityOrText, &[], "{subject} wants {object}"),
         pred("skilled-at", CAT_PREFERENCES, "Skilled at", None, false, SubjectOnly, EntityOrText, &[], "{subject} is skilled at {object}"),
-        // ---- Places & affiliations -----------------------------------------
-        pred("lives-in", CAT_AFFILIATIONS, "Lives in", Some("Resident"), false, SubjectOnly, EntityOrText, &["location"], "{subject} lives in {object}"),
-        pred("lives-with", CAT_AFFILIATIONS, "Lives with", None, true, Both, EntityOnly, &["character"], "{subject} lives with {object}"),
+        // ---- Places --------------------------------------------------------
+        pred("lives-in", CAT_PLACES, "Lives in", Some("Resident"), false, SubjectOnly, EntityOrText, &["location"], "{subject} lives in {object}"),
+        pred("lives-with", CAT_PLACES, "Lives with", None, true, Both, EntityOnly, &["character"], "{subject} lives with {object}"),
+        pred("visiting", CAT_PLACES, "Visiting", Some("Visitor"), false, SubjectOnly, EntityOrText, &["location", "vehicle"], "{subject} is visiting {object}"),
+        pred("imprisoned-in", CAT_PLACES, "Imprisoned in", Some("Prisoner"), false, SubjectOnly, EntityOrText, &["location", "institution", "vehicle"], "{subject} is imprisoned in {object}"),
+        pred("travelling-through", CAT_PLACES, "Travelling through", Some("Traveller passing through"), false, SubjectOnly, EntityOrText, &["location"], "{subject} is travelling through {object}"),
+        pred("travelling-to", CAT_PLACES, "Travelling to", Some("Destination of"), false, SubjectOnly, EntityOrText, &["location"], "{subject} is travelling to {object}"),
+        // ---- Affiliations --------------------------------------------------
         pred("works-at", CAT_AFFILIATIONS, "Works at", Some("Works here"), false, SubjectOnly, EntityOrText, &["institution", "faction", "location", "vehicle"], "{subject} works at {object}"),
         pred("attends", CAT_AFFILIATIONS, "Attends", Some("Attends"), false, SubjectOnly, EntityOrText, &["institution"], "{subject} attends {object}"),
         pred("member-of", CAT_AFFILIATIONS, "Member of", Some("Member"), false, SubjectOnly, EntityOrText, &["faction", "institution"], "{subject} is a member of {object}"),

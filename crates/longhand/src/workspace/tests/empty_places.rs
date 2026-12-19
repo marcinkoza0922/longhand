@@ -34,12 +34,6 @@ fn answer(text: &str, cx: &mut VisualTestContext) {
 fn an_empty_view_makes_its_first_record(cx: &mut TestAppContext) {
     for (target, button, name, made) in [
         (BinderRef::View(StoryView::Timeline), "empty-workspace::NewEvent", "Arrival", "entity:arrival"),
-        (
-            BinderRef::View(StoryView::Knowledge),
-            "empty-workspace::NewFact",
-            "Hale is Mara's father",
-            "fact:hale-is-maras-father",
-        ),
         (BinderRef::Manuscript(ManuscriptView::Threads), "empty-workspace::NewThread", "Smugglers", "thread:smugglers"),
     ] {
         let (_dir, _root, workspace, cx) = setup_with_root(cx);
@@ -49,6 +43,37 @@ fn an_empty_view_makes_its_first_record(cx: &mut TestAppContext) {
         let open = workspace.read_with(cx, |ws, _| ws.pane.open.as_ref().unwrap().target.id().to_string());
         assert_eq!(open, made);
     }
+}
+
+#[gpui::test]
+fn empty_knowledge_selects_existing_codex_fact_without_creating_new(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    workspace.update(cx, |ws, _| {
+        let mara = ws.project.create_entity(&longhand_core::Slug::new("character").unwrap(), "Mara").unwrap();
+        let mut meta = ws.project.entity(&mara).unwrap().meta().clone();
+        meta.aliases = vec!["The Ghost".into()];
+        ws.project.save_entity(meta, "").unwrap();
+        ws.project.create_entity(&longhand_core::Slug::new("event").unwrap(), "The Storm").unwrap();
+    });
+    open_target(&workspace, BinderRef::View(StoryView::Knowledge), cx);
+    press("empty-workspace::TrackCodexFact", cx);
+    let rows = testing::rows(cx);
+    assert!(rows.iter().any(|r| r.contains("Mara is also known as The Ghost")), "{rows:?}");
+    assert!(rows.iter().any(|r| r.contains("The Storm occurred")), "{rows:?}");
+    cx.simulate_input("Storm");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    // Stays in Knowledge Matrix with that fact selected; Add character button adds a character and sets knowledge.
+    press("knowledge-grid-add-character", cx);
+    let char_rows = testing::rows(cx);
+    assert!(char_rows.iter().any(|r| r == "Mara"), "{char_rows:?}");
+    assert!(char_rows.iter().any(|r| r == "Reader"), "{char_rows:?}");
+    cx.simulate_input("Mara");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    // Knowledge state dialog opens (defaults to Knows); click Save to add Mara to the matrix.
+    press("knowledge-save", cx);
+    assert!(cx.debug_bounds("knowledge-cell-0-0").is_some(), "Mara's cell appears in the matrix");
 }
 
 #[gpui::test]

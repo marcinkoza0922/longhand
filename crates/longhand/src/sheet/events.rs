@@ -35,11 +35,8 @@ pub enum EntitySheetEvent {
     PreviewAt(Option<longhand_core::entity::StoryPoint>),
     /// Open a Fact sheet from a `Facts` or `Knowledge` field.
     OpenFact(Slug),
-    /// Add an unstructured fact directly in the Other facts area of a Codex entry.
-    QuickAddOtherFact {
-        entity: Slug,
-        statement: String,
-    },
+    /// Edit an existing Fact in the visual fact builder modal.
+    EditFact(Slug),
     /// Remove a Fact from this entry (deleting it if solely about this entry).
     RemoveSubjectFact {
         entity: Slug,
@@ -57,14 +54,7 @@ pub enum EntitySheetEvent {
         key: String,
         change_from: Option<longhand_core::story::SpanAnchor>,
     },
-    /// Create a structured fact inline from a categorized Codex section.
-    QuickAddStructuredFact {
-        subject: Slug,
-        predicate: Slug,
-        object: longhand_core::story::FactObject,
-        qualifier: Option<String>,
-    },
-    /// Open the detailed visual structured-fact builder dialog.
+    /// Open the visual structured-fact builder modal dialog.
     OpenFactBuilder {
         entity: Option<Slug>,
         category: Option<String>,
@@ -114,11 +104,10 @@ impl EntitySheetEvent {
             | Self::ChangeType(_)
             | Self::PreviewAt(_)
             | Self::OpenFact(_)
-            | Self::QuickAddOtherFact { .. }
+            | Self::EditFact(_)
             | Self::RemoveSubjectFact { .. }
             | Self::SetKnowledge { .. }
             | Self::TrackFieldFact { .. }
-            | Self::QuickAddStructuredFact { .. }
             | Self::OpenFactBuilder { .. }
             | Self::EndOrChangeFact { .. }
             | Self::DeleteFact(_)

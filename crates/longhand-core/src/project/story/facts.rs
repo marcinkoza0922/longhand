@@ -4,7 +4,7 @@
 use crate::entity::{EntityMeta, NAME_KEY};
 use crate::story::field_facts::{
     FieldFactCandidate, FieldFactSource, change_anchor_to_span, display_field_value, field_value_for,
-    is_canonical_field, referenced_entities, render_field_statement,
+    is_canonical_field, referenced_entities, render_entity_field_statement,
 };
 use crate::story::records::Fact;
 use crate::story::structured::{FactSpan, SpanAnchor};
@@ -88,10 +88,13 @@ impl Project {
         let Some(file) = self.entity(entity) else { return Vec::new() };
         let meta = file.meta();
         let ty = self.resolved_entity_type(&meta.kind);
+        let event_slug = Slug::new("event").expect("event slug");
+        let is_event = self.entity_type_is_or_subtype_of(&meta.kind, &event_slug);
         let mut out = Vec::new();
 
-        // 1. Entry's canonical name (and any timed name changes).
-        self.push_field_candidates(meta, ty.as_ref(), NAME_KEY, "Name", None, &mut out);
+        // 1. Entry's canonical name (or event occurrence for Event entries) and any timed changes.
+        let name_label = if is_event { "Event" } else { "Name" };
+        self.push_field_candidates(meta, ty.as_ref(), is_event, NAME_KEY, name_label, None, &mut out);
 
         // 2. Canonical fields defined on the entry's type.
         if let Some(ty) = &ty {
@@ -100,7 +103,7 @@ impl Project {
                     continue;
                 }
                 let label = def.label();
-                self.push_field_candidates(meta, Some(ty), &def.key, &label, Some(def), &mut out);
+                self.push_field_candidates(meta, Some(ty), is_event, &def.key, &label, Some(def), &mut out);
             }
         }
         out
@@ -115,10 +118,12 @@ impl Project {
         out
     }
 
+    #[expect(clippy::too_many_arguments, reason = "internal helper assembling base and timed field candidates")]
     fn push_field_candidates(
         &self,
         meta: &EntityMeta,
         ty: Option<&crate::entity::EntityType>,
+        is_event: bool,
         key: &str,
         label: &str,
         def: Option<&crate::entity::FieldDef>,
@@ -127,7 +132,7 @@ impl Project {
         if let Some((val, _)) = field_value_for(meta, ty, key, None)
             && let Some(display) = display_field_value(self, def, key, &val)
         {
-            let statement = render_field_statement(&meta.name, key, label, Some(&display));
+            let statement = render_entity_field_statement(is_event, &meta.name, key, label, Some(&display));
             let fact_id = self.field_fact_for(&meta.id, key, None).map(|f| f.id.clone());
             out.push(FieldFactCandidate {
                 entity: meta.id.clone(),
@@ -143,7 +148,7 @@ impl Project {
         for change in meta.changes.iter().filter(|c| c.field == key) {
             let from = change_anchor_to_span(&change.from);
             let display = display_field_value(self, def, key, &change.value);
-            let statement = render_field_statement(&meta.name, key, label, display.as_deref());
+            let statement = render_entity_field_statement(is_event, &meta.name, key, label, display.as_deref());
             let fact_id = self.field_fact_for(&meta.id, key, Some(&from)).map(|f| f.id.clone());
             out.push(FieldFactCandidate {
                 entity: meta.id.clone(),
@@ -178,8 +183,10 @@ impl Project {
         {
             return Err(Error::Invalid(format!("field “{key}” is author metadata, not a canonical fact")));
         }
+        let event_slug = Slug::new("event").expect("event slug");
+        let is_event = self.entity_type_is_or_subtype_of(&meta.kind, &event_slug);
         let label = if key == NAME_KEY {
-            "Name".to_owned()
+            if is_event { "Event".to_owned() } else { "Name".to_owned() }
         } else {
             def.map(crate::entity::FieldDef::label).unwrap_or_else(|| key.to_owned())
         };
@@ -189,7 +196,7 @@ impl Project {
         if change_from.is_none() && display.is_none() {
             return Err(Error::Invalid(format!("{} has no value for field “{key}”", meta.name)));
         }
-        let statement = render_field_statement(&meta.name, key, &label, display.as_deref());
+        let statement = render_entity_field_statement(is_event, &meta.name, key, &label, display.as_deref());
         let id = self.create_record::<Fact>(&statement)?;
         let Some(mut fact) = self.record::<Fact>(&id).cloned() else {
             return Err(Error::Invalid(format!("created fact {id} disappeared")));
@@ -220,6 +227,8 @@ impl Project {
         let Some(file) = self.entity(entity) else { return Ok(()) };
         let meta = file.meta().clone();
         let ty = self.resolved_entity_type(&meta.kind);
+        let event_slug = Slug::new("event").expect("event slug");
+        let is_event = self.entity_type_is_or_subtype_of(&meta.kind, &event_slug);
         let affected: Vec<Fact> = self
             .story
             .facts
@@ -231,7 +240,7 @@ impl Project {
             let Some(src) = fact.field.clone() else { continue };
             let def = ty.as_ref().and_then(|t| t.fields.iter().find(|f| f.key == src.key));
             let label = if src.key == NAME_KEY {
-                "Name".to_owned()
+                if is_event { "Event".to_owned() } else { "Name".to_owned() }
             } else {
                 def.map(crate::entity::FieldDef::label).unwrap_or_else(|| src.key.clone())
             };
@@ -241,7 +250,7 @@ impl Project {
             let mut changed = false;
             if !src.custom_statement {
                 let display = display_field_value(self, def, &src.key, &value);
-                let next = render_field_statement(&meta.name, &src.key, &label, display.as_deref());
+                let next = render_entity_field_statement(is_event, &meta.name, &src.key, &label, display.as_deref());
                 if fact.statement != next {
                     fact.statement = next;
                     changed = true;

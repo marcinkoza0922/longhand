@@ -2,7 +2,6 @@
 //! Codex entity sheets.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -59,72 +58,52 @@ impl EntitySheet {
         Some(btn.into_any_element())
     }
 
-    fn open_other_fact_draft(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let input = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder("Add a fact that doesn't fit the structured fields…")
-        });
-        let sub = cx.subscribe_in(&input, window, |this, _, event: &InputEvent, window, cx| {
-            if matches!(event, InputEvent::PressEnter { .. }) {
-                this.submit_other_fact_draft(window, cx);
-            }
-        });
-        input.update(cx, |i, cx| i.focus(window, cx));
-        self.other_fact_draft = Some((input, sub));
-        cx.notify();
-    }
-
-    fn submit_other_fact_draft(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((input, _)) = &self.other_fact_draft else { return };
-        let statement = input.read(cx).value().trim().to_owned();
-        if statement.is_empty() {
-            return;
-        }
-        let entity = self.meta.id.clone();
-        input.update(cx, |i, cx| i.replace_all(String::new(), window, cx));
-        cx.emit(EntitySheetEvent::QuickAddOtherFact { entity, statement });
-    }
-
-    fn close_other_fact_draft(&mut self, cx: &mut Context<Self>) {
-        self.other_fact_draft = None;
-        cx.notify();
-    }
-
     pub(in crate::sheet) fn render_facts_field(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
-        let (muted, border, hover) = (theme.muted_foreground, theme.border, theme.list_hover);
+        let (muted, border, hover, secondary, danger) =
+            (theme.muted_foreground, theme.border, theme.list_hover, theme.secondary, theme.danger);
         let entity = self.meta.id.clone();
 
         let rows = self.knowledge.subject_facts.iter().enumerate().map(|(ix, fact)| {
             let fid = fact.id.clone();
             let fid_remove = fact.id.clone();
             let entity_remove = entity.clone();
+            let tag = Button::new(("sheet-subject-fact-open", ix))
+                .ghost()
+                .xsmall()
+                .flex_1()
+                .min_w_0()
+                .px_1p5()
+                .accessibility_label(fact.statement.clone())
+                .tooltip(format!("{} — click to edit", fact.statement))
+                .on_click(cx.listener(move |_, _, _, cx| {
+                    cx.emit(EntitySheetEvent::EditFact(fid.clone()));
+                }))
+                .child(
+                    h_flex()
+                        .w_full()
+                        .min_w_0()
+                        .gap_1p5()
+                        .items_center()
+                        .when(!fact.truth, |el| {
+                            el.child(div().flex_none().text_size(px(10.)).text_color(danger).child("FALSE"))
+                        })
+                        .child(div().flex_1().min_w_0().text_xs().truncate().child(fact.statement.clone())),
+                );
             h_flex()
                 .id(("sheet-subject-fact", ix))
+                .w_full()
+                .min_w_0()
                 .items_center()
-                .gap_1p5()
-                .px_2()
+                .gap_0p5()
+                .px_1()
                 .py_0p5()
                 .rounded(px(4.))
                 .border_1()
                 .border_color(border)
+                .bg(secondary.opacity(0.22))
                 .hover(move |s| s.bg(hover))
-                .child(
-                    h_flex()
-                        .id(("sheet-subject-fact-open", ix))
-                        .flex_1()
-                        .min_w_0()
-                        .gap_1p5()
-                        .items_center()
-                        .cursor_pointer()
-                        .on_click(cx.listener(move |_, _, _, cx| {
-                            cx.emit(EntitySheetEvent::OpenFact(fid.clone()));
-                        }))
-                        .when(!fact.truth, |el| {
-                            el.child(div().text_size(px(10.)).text_color(theme.danger).child("FALSE"))
-                        })
-                        .child(div().flex_1().min_w_0().text_xs().truncate().child(fact.statement.clone())),
-                )
+                .child(tag)
                 .child(
                     Button::new(("sheet-subject-fact-remove", ix))
                         .ghost()
@@ -141,68 +120,11 @@ impl EntitySheet {
                 )
         });
 
-        let builder_entity = entity.clone();
-        let footer = if let Some((input, _)) = &self.other_fact_draft {
-            h_flex()
-                .gap_1()
-                .items_center()
-                .p_1p5()
-                .rounded(px(6.))
-                .border_1()
-                .border_color(border)
-                .bg(theme.secondary.opacity(0.4))
-                .child(div().flex_1().min_w_0().child(Input::new(input).xsmall()))
-                .child(
-                    Button::new("sheet-other-fact-submit")
-                        .debug_selector(|| "sheet-other-fact-submit".into())
-                        .primary()
-                        .xsmall()
-                        .label("Add")
-                        .on_click(cx.listener(|this, _, window, cx| this.submit_other_fact_draft(window, cx))),
-                )
-                .child(
-                    Button::new("sheet-other-fact-cancel")
-                        .ghost()
-                        .xsmall()
-                        .label("Close")
-                        .on_click(cx.listener(|this, _, _, cx| this.close_other_fact_draft(cx))),
-                )
-                .into_any_element()
-        } else {
-            h_flex()
-                .gap_1()
-                .child(
-                    Button::new("sheet-add-other-fact")
-                        .debug_selector(|| "sheet-add-other-fact".into())
-                        .ghost()
-                        .xsmall()
-                        .tab_stop(false)
-                        .icon(IconName::Plus)
-                        .label("Add fact…")
-                        .on_click(cx.listener(|this, _, window, cx| this.open_other_fact_draft(window, cx))),
-                )
-                .child(
-                    Button::new("sheet-new-fact-builder")
-                        .debug_selector(|| "sheet-new-fact-builder".into())
-                        .ghost()
-                        .xsmall()
-                        .tab_stop(false)
-                        .label("Detailed…")
-                        .on_click(cx.listener(move |_, _, _, cx| {
-                            cx.emit(EntitySheetEvent::OpenFactBuilder {
-                                entity: Some(builder_entity.clone()),
-                                category: None,
-                                as_knowledge: false,
-                            });
-                        })),
-                )
-                .into_any_element()
-        };
-
+        let add_entity = entity.clone();
         v_flex()
             .w_full()
             .gap_1()
-            .when(self.knowledge.subject_facts.is_empty() && self.other_fact_draft.is_none(), |el| {
+            .when(self.knowledge.subject_facts.is_empty(), |el| {
                 el.child(
                     div()
                         .text_xs()
@@ -212,7 +134,23 @@ impl EntitySheet {
                 )
             })
             .children(rows)
-            .child(footer)
+            .child(
+                h_flex().gap_1().child(
+                    Button::new("sheet-add-other-fact")
+                        .debug_selector(|| "sheet-add-other-fact".into())
+                        .ghost()
+                        .xsmall()
+                        .icon(IconName::Plus)
+                        .label("Add…")
+                        .on_click(cx.listener(move |_, _, _, cx| {
+                            cx.emit(EntitySheetEvent::OpenFactBuilder {
+                                entity: Some(add_entity.clone()),
+                                category: None,
+                                as_knowledge: false,
+                            });
+                        })),
+                ),
+            )
             .into_any_element()
     }
 
@@ -312,7 +250,6 @@ impl EntitySheet {
                         .debug_selector(|| "sheet-add-knowledge".into())
                         .ghost()
                         .xsmall()
-                        .tab_stop(false)
                         .icon(IconName::Plus)
                         .label("Add / update knowledge…")
                         .on_click(cx.listener(move |_, _, _, cx| {

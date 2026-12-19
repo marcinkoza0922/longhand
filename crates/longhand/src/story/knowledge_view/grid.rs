@@ -2,6 +2,7 @@
 //! over the columns and the facts beside the rows, which stay put while
 //! the grid scrolls, and the reader's column at the right edge.
 
+use gpui_kit::component::button::Button;
 use gpui_kit::component::scroll::{ScrollableElement as _, ScrollbarAxis};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
@@ -73,17 +74,58 @@ impl KnowledgeView {
                 .collect(),
             None => Vec::new(),
         };
-        let body = div()
-            .id("knowledge-grid")
-            .flex_1()
-            .min_w_0()
-            .h_full()
-            .overflow_scroll()
-            .track_scroll(&self.grid_scroll)
-            .child(
-                div().relative().w(px(f32::lossy_from(cols) * COL_W)).h(px(f32::lossy_from(rows) * ROW_H)).children(cells),
-            )
-            .scrollbar(&self.grid_scroll, ScrollbarAxis::Both);
+        let body: AnyElement = if self.matrix.characters.is_empty() {
+            let fact_id = self.selected_fact().map(|f| f.id.clone());
+            let anchor = self.current_step().map(model::anchor_of);
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .h_full()
+                .items_center()
+                .justify_center()
+                .gap_2()
+                .px_6()
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(c.muted)
+                        .child("No characters tracked yet. Add a character to record what they know."),
+                )
+                .when_some(fact_id, |el, fact| {
+                    el.child(
+                        Button::new("knowledge-grid-add-character")
+                            .debug_selector(|| "knowledge-grid-add-character".into())
+                            .outline()
+                            .small()
+                            .icon(IconName::Plus)
+                            .label("Add character…")
+                            .on_click(cx.listener(move |_, _, _, cx| {
+                                cx.emit(super::StoryEvent::AddCharacterKnowledge {
+                                    fact: fact.clone(),
+                                    anchor: anchor.clone(),
+                                });
+                            })),
+                    )
+                })
+                .into_any_element()
+        } else {
+            div()
+                .id("knowledge-grid")
+                .flex_1()
+                .min_w_0()
+                .h_full()
+                .overflow_scroll()
+                .track_scroll(&self.grid_scroll)
+                .child(
+                    div()
+                        .relative()
+                        .w(px(f32::lossy_from(cols) * COL_W))
+                        .h(px(f32::lossy_from(rows) * ROW_H))
+                        .children(cells),
+                )
+                .scrollbar(&self.grid_scroll, ScrollbarAxis::Both)
+                .into_any_element()
+        };
         let reader_strip = reader.map(|_| {
             div()
                 .id("knowledge-reader")

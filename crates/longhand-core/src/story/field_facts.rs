@@ -128,6 +128,26 @@ pub fn render_field_statement(
     label: &str,
     value_display: Option<&str>,
 ) -> String {
+    render_entity_field_statement(false, entity_name, key, label, value_display)
+}
+
+/// Render a natural third-person canonical statement for a Codex field value,
+/// formatting Event entries as occurrences when `is_event` is true.
+pub fn render_entity_field_statement(
+    is_event: bool,
+    entity_name: &str,
+    key: &str,
+    label: &str,
+    value_display: Option<&str>,
+) -> String {
+    if is_event && key == NAME_KEY {
+        let val = value_display.map(str::trim).filter(|v| !v.is_empty()).unwrap_or(entity_name);
+        let mut sentence = format!("{val} occurred");
+        if !sentence.ends_with(['.', '!', '?']) {
+            sentence.push('.');
+        }
+        return sentence;
+    }
     let label_lower = label.to_lowercase();
     let Some(val) = value_display.map(str::trim).filter(|v| !v.is_empty()) else {
         return format!("{entity_name} has no {label_lower}.");
@@ -135,6 +155,7 @@ pub fn render_field_statement(
     let mut sentence = match key {
         NAME_KEY => format!("{entity_name}'s name is {val}"),
         "aliases" => format!("{entity_name} is also known as {val}"),
+        "within" => format!("{entity_name} is located in {val}"),
         "born" => {
             if val.chars().all(|c| c.is_ascii_digit() || c == '-') {
                 format!("{entity_name} was born in {val}")

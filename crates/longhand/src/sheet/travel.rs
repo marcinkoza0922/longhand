@@ -380,7 +380,6 @@ impl EntitySheet {
                                 .debug_selector(|| "loc-route-add".into())
                                 .ghost()
                                 .xsmall()
-                                .tab_stop(false)
                                 .icon(IconName::Plus)
                                 .label("Add distance / route…")
                                 .on_click(cx.listener(|this, _, window, cx| this.open_route_draft(window, cx))),

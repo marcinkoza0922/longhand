@@ -23,10 +23,10 @@ listed immediately; the rest appear once you add an entry):
 
 | Type | Fields |
 |---|---|
-| Character | first name, last name, aliases, role, born, summary, Relationships, Likes & dislikes, Places & affiliations, Other facts, Knowledge |
+| Character | first name, last name, aliases, role, born, summary, Relationships, Likes & dislikes, Places, Affiliations, Other facts, Knowledge |
 | Event | aliases, When (story time), Location, Participants, Leads to, Depicted in, Threads, summary, Facts |
-| Location | aliases, type, climate, sovereignty, coordinates, summary, Geography & borders, Polity & rule, Residents & places, Other facts |
-| Institution | aliases, kind (school, university, company, government, guild, hospital, religious, military, other), summary, People & places, Relationships, Other facts |
+| Location | aliases, type, climate, sovereignty, coordinates, summary, Geography & borders, Polity & rule, Residents & visitors, Workplaces & owners, Other facts |
+| Institution | aliases, kind (school, university, company, government, guild, hospital, religious, military, other), summary, Affiliations, Relationships, Other facts |
 | Item | aliases, summary, Ownership, Other facts |
 | Faction | aliases, summary, Members & leaders, Relationships, Other facts |
 | Polity | aliases, kind, summary, Polity & rule, Relationships, Other facts |
@@ -121,7 +121,7 @@ The kinds of field:
 | Date | one line: a date such as `2 March 1158` or `1158-03-02`, or chosen with [the button beside it](story.md#choosing-a-date) | |
 | Story time | exact date, range, or relative time (`after the-wedding + 2d`), with the full [date & time panel](story.md#choosing-a-date) | Codex types only |
 | Thread reference | plot thread chips, picked or created inline | Codex types only; **Multiple** |
-| Facts | live list of [facts](story.md#events-facts-and-threads) about this entry — either a viewpoint-projected structured section (**Relationships**, **Likes & dislikes**, **Places & affiliations**) with inline **Add…** / **Detailed…**, or **Other facts** (**Add fact…**, **Detailed…**) for details that don't fit the structured fields | Codex types only; optional Category |
+| Facts | live list of [facts](story.md#events-facts-and-threads) about this entry — either a viewpoint-projected structured section (**Relationships**, **Likes & dislikes**, **Places**, **Affiliations**) or **Other facts**; each row shows a single compacted tag that opens the fact modal when clicked, and **Add…** opens the modal to add a new fact | Codex types only; optional Category |
 | Knowledge | what this entry knows over time across tracked facts and lazily promoted Codex fields (self-known structured facts stay out unless tracked as a secret) | Codex types only (at most one per type) |
 | Appearance | opens the **Appearance** menu for physical traits (driven by the character's species table or the standard Human table) and miscellaneous distinguishing features (scars, beauty marks, tattoos) | Codex types only |
 | Appearance table | defines the physical traits shown in the **Appearance** menu for characters of this species (falls back to the Human default when empty) | Codex types only |
@@ -139,7 +139,7 @@ frontmatter: they project directly from the shared knowledge base in
 `codex/facts/`, and both follow the entry's **View as of…** preview point.
 Structured facts and multi-subject facts appear automatically on every entry
 they are about (for example, adding *Works at Harbour Watch* on a character also
-shows them under **People & places** on that institution), while appearing as
+shows them under **Affiliations** on that institution), while appearing as
 third-person statements elsewhere (such as another character's **Knowledge**
 picker).
 
@@ -280,9 +280,10 @@ Longhand uses timed changes across the app:
 The form and the prose are two stops:
 
 - {entity_sheet::FocusFields} goes to the form; Tab and Shift+Tab move
-  between its controls, also out of a long text field.
+  between its controls, including empty lists, out of a long text field, and
+  between the fields and the prose notes.
 - {entity_sheet::FocusProse} goes back to the prose; Escape in a field
-  does too.
+  does too. Shift+Tab from the prose returns to the fields above it.
 
 ### What an entry looks like on disk
 <!-- keywords: file format, toml -->

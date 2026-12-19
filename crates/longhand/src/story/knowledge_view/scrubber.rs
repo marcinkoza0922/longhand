@@ -3,17 +3,17 @@
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::story::knowledge::Order;
 
-use super::model::StepKind;
+use super::model::{self, StepKind};
 use super::view_state::order_key;
 use super::{Colors, KnowledgeView, StepBack, StepForward, StoryEvent, SwitchOrder};
 use crate::binder::StoryView;
+use crate::story::toolbar::{Controls, header};
 use crate::view_switcher::view_title;
-use crate::story::toolbar::{Controls, header, new_button};
 
 impl KnowledgeView {
     pub(super) fn render_scrubber(&self, c: Colors, cx: &mut Context<Self>) -> AnyElement {
@@ -92,20 +92,36 @@ impl KnowledgeView {
                 None => {}
             }
         }
+        let selected_fact_id = self.selected_fact().map(|f| f.id.clone());
+        let current_anchor = self.current_step().map(model::anchor_of);
         let line = header(cx)
             .gap_2()
             .border_b_0()
             .child(view_title(StoryView::Knowledge))
-            .child(new_button(StoryView::Knowledge, &self.focus, cx))
             .child(
-                Button::new("knowledge-track-field")
-                    .debug_selector(|| "knowledge-track-field".into())
-                    .ghost()
+                Button::new("knowledge-select-fact")
+                    .debug_selector(|| "knowledge-select-fact".into())
+                    .outline()
                     .xsmall()
                     .icon(IconName::Eye)
-                    .label("Track field…")
-                    .tooltip("Track who knows a canonical Codex field value")
+                    .label("Select fact…")
+                    .tooltip("Select an existing fact, field or event from Codex entries")
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(StoryEvent::PromoteFieldFact))),
+            )
+            .child(
+                Button::new("knowledge-add-character")
+                    .debug_selector(|| "knowledge-add-character".into())
+                    .ghost()
+                    .xsmall()
+                    .icon(IconName::Plus)
+                    .label("Add character…")
+                    .disabled(selected_fact_id.is_none())
+                    .tooltip("Add a character and set their knowledge of the selected fact")
+                    .on_click(cx.listener(move |_, _, _, cx| {
+                        if let Some(fact) = selected_fact_id.clone() {
+                            cx.emit(StoryEvent::AddCharacterKnowledge { fact, anchor: current_anchor.clone() });
+                        }
+                    })),
             )
             .child(
                 h_flex()
