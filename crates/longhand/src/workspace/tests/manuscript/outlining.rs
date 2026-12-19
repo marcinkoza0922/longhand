@@ -81,19 +81,28 @@ fn outline_drills_down_steps_up_expands_and_edits_section_synopsis(cx: &mut Test
 }
 
 #[gpui::test]
-fn corkboard_collapses_into_section_cards_drills_down_and_edits_synopses(cx: &mut TestAppContext) {
+fn corkboard_folds_in_place_switches_card_levels_drills_down_and_edits_synopses(cx: &mut TestAppContext) {
     let mut novel = three_level_novel(cx);
     novel.keys("ctrl-alt-v c");
     assert!(novel.drawn("board-heading-Act I"));
     assert!(novel.drawn("card-the-storm"));
 
-    // Collapse rolls Acts into section cards.
+    // Collapse folds headings in place without morphing them into cards.
     novel.click("collapse-all");
+    assert!(novel.drawn("board-heading-Act I"));
+    assert!(novel.drawn("board-heading-Act II"));
+    assert!(!novel.drawn("card-section-act-i"));
+    assert!(!novel.drawn("card-the-storm"));
+    novel.click("expand-all");
+    assert!(novel.drawn("card-the-storm"));
+
+    // Switching card level to Acts displays Acts as stacked section cards.
+    novel.click("board-level-act");
     assert!(novel.drawn("card-section-act-i"));
     assert!(novel.drawn("card-section-act-ii"));
     assert!(!novel.drawn("card-the-storm"));
 
-    // Edit Act I's synopsis directly on its collapsed section card.
+    // Edit Act I's synopsis directly on its section card.
     novel.click("card-synopsis-section-act-i");
     novel.type_text("The setup.");
     novel.keys("escape");
@@ -101,17 +110,18 @@ fn corkboard_collapses_into_section_cards_drills_down_and_edits_synopses(cx: &mu
         assert_eq!(ws.project.structure.section(&slug("act-i")).unwrap().synopsis, "The setup.");
     });
 
-    // Drill down into Act I, then expand Chapter 2 to see its scenes.
+    // Drill down into Act I steps cleanly to Chapter cards, then switch to Scenes.
     novel.click("drill-act-i");
     assert!(novel.drawn("planning-up-parent"));
     assert!(novel.drawn("card-section-chapter-1"));
     assert!(novel.drawn("card-section-chapter-2"));
-    novel.click("board-toggle-chapter-2");
+    novel.click("board-level-scenes");
     assert!(novel.drawn("card-the-storm"));
 
-    // Step back up to Project.
+    // Step back up to Project and switch back to Acts.
     novel.click("planning-up-parent");
     assert_eq!(novel.at().0, Some(BinderRef::Manuscript(ManuscriptView::Corkboard)));
+    novel.click("board-level-act");
     assert!(novel.drawn("card-section-act-i"));
 }
 

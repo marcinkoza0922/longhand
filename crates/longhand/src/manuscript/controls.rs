@@ -279,45 +279,52 @@ impl Manuscript {
     pub(super) fn legend<V: EventEmitter<StoryEvent> + Focusable>(&self, cx: &mut Context<V>) -> AnyElement {
         let threads = self.threads();
         let hover = cx.theme().list_hover;
-        h_flex()
+        div()
             .debug_selector(|| "thread-legend".into())
             .flex_none()
             .w_full()
-            .gap_2()
-            .px_3()
-            .py_1()
-            .text_xs()
             .border_b_1()
             .border_color(cx.theme().border)
-            .when(threads.is_empty(), |row| row.child("No scenes have threads yet."))
-            .children(threads.into_iter().map(|(id, thread)| {
-                let color = thread_color(thread.color.as_deref(), thread.index, cx);
-                let active = self.planning.filters.thread.as_ref() == Some(id);
-                let mut next = self.planning.filters.clone();
-                next.toggle_thread(id);
+            .child(
                 h_flex()
-                    .id(("legend", thread.index))
-                    .debug_selector(|| format!("legend-{id}"))
-                    .flex_none()
-                    .gap_1p5()
-                    .px_1()
-                    .rounded_sm()
-                    .cursor_pointer()
-                    .hover(|s| s.bg(hover))
-                    .when(active, |this| this.bg(cx.theme().list_active))
-                    .child(div().size(px(8.)).rounded_full().bg(color))
-                    .child(thread.title.clone())
-                    .tooltip(crate::keys::tip(format!(
-                        "{} · {id}",
-                        if active { "Remove filter" } else { "Filter by thread" }
-                    )))
-                    .on_click(cx.listener(move |view, _, window, cx| {
-                        view.focus_handle(cx).focus(window, cx);
-                        cx.emit(StoryEvent::FilterScenes(next.clone()));
+                    .id("thread-legend")
+                    .w_full()
+                    .h(px(30.))
+                    .items_center()
+                    .gap_2()
+                    .px_3()
+                    .text_xs()
+                    .when(threads.is_empty(), |row| row.child("No scenes have threads yet."))
+                    .children(threads.into_iter().map(|(id, thread)| {
+                        let color = thread_color(thread.color.as_deref(), thread.index, cx);
+                        let active = self.planning.filters.thread.as_ref() == Some(id);
+                        let mut next = self.planning.filters.clone();
+                        next.toggle_thread(id);
+                        h_flex()
+                            .id(("legend", thread.index))
+                            .debug_selector(|| format!("legend-{id}"))
+                            .flex_none()
+                            .items_center()
+                            .gap_1p5()
+                            .px_1p5()
+                            .py_0p5()
+                            .rounded_sm()
+                            .cursor_pointer()
+                            .hover(|s| s.bg(hover))
+                            .when(active, |this| this.bg(cx.theme().list_active))
+                            .child(div().size(px(8.)).rounded_full().bg(color))
+                            .child(thread.title.clone())
+                            .tooltip(crate::keys::tip(format!(
+                                "{} · {id}",
+                                if active { "Remove filter" } else { "Filter by thread" }
+                            )))
+                            .on_click(cx.listener(move |view, _, window, cx| {
+                                view.focus_handle(cx).focus(window, cx);
+                                cx.emit(StoryEvent::FilterScenes(next.clone()));
+                            }))
                     }))
-            }))
-            .overflow_x_scrollbar()
-            .id("thread-legend")
+                    .overflow_x_scrollbar(),
+            )
             .into_any_element()
     }
 }

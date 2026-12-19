@@ -2,6 +2,7 @@
 //! and moved in them, and the binder's selection going along.
 
 mod continuity;
+mod corkboard;
 mod outlining;
 mod planning;
 

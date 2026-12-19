@@ -5,14 +5,15 @@
 use std::collections::{BTreeMap, HashMap};
 
 use longhand_core::scene::SceneMeta;
-use longhand_core::story::time::TimeRef;
-use longhand_core::story::timeline::Timeline;
-use longhand_core::story::{Calendars, Event, Span, Thread};
+use longhand_core::story::{Calendars, Span};
 use longhand_core::{Project, Slug};
 
 pub mod custom;
 mod filtering;
+mod signals;
 pub use filtering::{Filters, Gap, Planning};
+pub use signals::SceneSignals;
+use signals::Reader;
 
 /// Scene metadata typed but not written yet, by scene.
 pub type Pending = BTreeMap<Slug, SceneMeta>;
@@ -64,12 +65,24 @@ pub struct ChildLevel {
     pub is_leaf: bool,
 }
 
+/// One card-level choice on the corkboard (`Some(level)` for a container level
+/// like Parts or Chapters; `None` for the leaf Scene level).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BoardLevel {
+    pub level: Option<Slug>,
+    pub plural: String,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct SceneRow {
     pub meta: SceneMeta,
     /// The title or its opening words, never copied into editable metadata.
     pub label: String,
+    /// Short plain-text excerpt of the opening prose, for cards without a synopsis.
+    pub opening: String,
     pub words: usize,
+    /// 1-based position within its enclosing section (or among unplaced scenes).
+    pub index_in_section: usize,
     /// The enclosing container section it is in; none if unplaced or top-level.
     pub section: Option<Slug>,
     /// Depth relative to the current scope (0 = direct child of scope).
@@ -77,8 +90,11 @@ pub struct SceneRow {
     /// That section's title, or "Unplaced".
     pub chapter: String,
     pub pov: Option<String>,
+    /// Stable palette slot for the POV character across the board.
+    pub pov_index: Option<usize>,
     pub when: When,
     pub threads: Vec<ThreadMark>,
+    pub signals: SceneSignals,
     pub answers: custom::Answers,
 }
 
@@ -151,6 +167,8 @@ pub struct Manuscript {
     pub scope: Option<String>,
     pub breadcrumbs: Vec<Crumb>,
     pub scope_child_levels: Vec<ChildLevel>,
+    /// Available corkboard card levels in this scope, from highest container down to scenes.
+    pub board_levels: Vec<BoardLevel>,
     pub lines: Vec<Line>,
     pub sections: Vec<SectionRow>,
     pub scenes: Vec<SceneRow>,
@@ -158,6 +176,12 @@ pub struct Manuscript {
     pub calendars: Calendars,
     pub planning: Planning,
     pub fields: Vec<custom::Question>,
+    /// Project-wide POV choices (characters / entities) for inline pickers & menus.
+    pub pov_choices: Vec<(Slug, String)>,
+    /// All threads in the project, for inline pickers, context menus & grouping.
+    pub all_threads: Vec<ThreadMark>,
+    /// All sections in the project that can hold scenes, for "Move to…" menus.
+    pub chapter_targets: Vec<(Slug, String)>,
 }
 
 impl Manuscript {
@@ -193,17 +217,24 @@ impl Manuscript {
                 .collect()
         };
         let scope_child_levels = child_levels_of(scope_sec.map(|s| &s.level));
+        let pov_choices = signals::pov_choices(project);
+        let all_threads = signals::all_threads(project);
+        let chapter_targets = signals::chapter_targets(project);
         let mut this = Self {
             scope_id: section.cloned(),
             scope,
             breadcrumbs,
             scope_child_levels,
             calendars: project.calendars().clone(),
+            pov_choices: pov_choices.clone(),
+            all_threads,
+            chapter_targets,
             ..Self::default()
         };
         let fields = &project.manifest.manuscript.fields;
         this.fields = fields.iter().map(|f| custom::Question::new(project, f)).collect();
-        let reader = Reader::new(project, pending);
+        let reader = Reader::new(project, pending, &pov_choices);
+        let mut section_scene_counts: HashMap<Option<Slug>, usize> = HashMap::new();
         let parents = structure.parents();
         let n_secs = structure.sections.len();
         let mut depths: Vec<usize> = Vec::with_capacity(parents.len());
@@ -250,7 +281,9 @@ impl Manuscript {
             if section == Some(&sec.id) {
                 let sec_threads = section_threads.get(abs_ix).map(Vec::as_slice).unwrap_or_default();
                 for id in &sec.scenes {
-                    this.push_scene(reader.scene(id, Some(sec), sec_threads, 0));
+                    let count = section_scene_counts.entry(Some(sec.id.clone())).or_default();
+                    *count += 1;
+                    this.push_scene(reader.scene(id, Some(sec), sec_threads, 0, *count));
                 }
                 continue;
             }
@@ -260,7 +293,9 @@ impl Manuscript {
                 let parent = parent_ix.and_then(|p| structure.sections.get(p));
                 let sec_threads = parent_ix.and_then(|p| section_threads.get(p)).map(Vec::as_slice).unwrap_or_default();
                 for id in &sec.scenes {
-                    this.push_scene(reader.scene(id, parent, sec_threads, rel_depth));
+                    let count = section_scene_counts.entry(parent.map(|p| p.id.clone())).or_default();
+                    *count += 1;
+                    this.push_scene(reader.scene(id, parent, sec_threads, rel_depth, *count));
                 }
                 continue;
             }
@@ -279,7 +314,7 @@ impl Manuscript {
                 + sec.scenes.len();
             let child_count = direct_containers + direct_scenes;
             let child_levels = child_levels_of(Some(&sec.level));
-            let child_summary = summarize_children(direct_containers, direct_scenes, &child_levels);
+            let child_summary = signals::summarize_children(direct_containers, direct_scenes, &child_levels);
             let sec_ix = this.sections.len();
             this.sections.push(SectionRow {
                 id: sec.id.clone(),
@@ -308,23 +343,34 @@ impl Manuscript {
             this.lines.push(Line::Section(sec_ix));
             let sec_threads = section_threads.get(abs_ix).map(Vec::as_slice).unwrap_or_default();
             for id in &sec.scenes {
-                this.push_scene(reader.scene(id, Some(sec), sec_threads, rel_depth + 1));
+                let count = section_scene_counts.entry(Some(sec.id.clone())).or_default();
+                *count += 1;
+                this.push_scene(reader.scene(id, Some(sec), sec_threads, rel_depth + 1, *count));
             }
         }
-        if section.is_some() {
-            return this;
-        }
-        let unplaced = project.unplaced_scenes();
-        if !unplaced.is_empty() {
-            this.lines.push(Line::Unplaced(Heading {
-                title: "Unplaced".to_owned(),
-                words: unplaced.iter().map(|id| project.scene_word_count(id)).sum(),
-                scenes: unplaced.len(),
-            }));
-            for id in &unplaced {
-                this.push_scene(reader.scene(id, None, &[], 0));
+        if section.is_none() {
+            let unplaced = project.unplaced_scenes();
+            if !unplaced.is_empty() {
+                this.lines.push(Line::Unplaced(Heading {
+                    title: "Unplaced".to_owned(),
+                    words: unplaced.iter().map(|id| project.scene_word_count(id)).sum(),
+                    scenes: unplaced.len(),
+                }));
+                for (ix, id) in unplaced.iter().enumerate() {
+                    this.push_scene(reader.scene(id, None, &[], 0, ix + 1));
+                }
             }
         }
+        let mut board_levels: Vec<BoardLevel> = levels
+            .iter()
+            .filter(|l| !levels.is_leaf(&l.id) && this.sections.iter().any(|s| s.level == l.id))
+            .map(|l| BoardLevel { level: Some(l.id.clone()), plural: longhand_core::levels::plural(&l.name) })
+            .collect();
+        board_levels.push(BoardLevel {
+            level: None,
+            plural: longhand_core::levels::plural(&levels.lowest().name),
+        });
+        this.board_levels = board_levels;
         this
     }
 
@@ -370,121 +416,6 @@ impl Manuscript {
             parent = sec.parent.clone();
         }
         out
-    }
-}
-
-fn summarize_children(containers: usize, scenes: usize, child_levels: &[ChildLevel]) -> String {
-    let total = containers + scenes;
-    if total == 0 {
-        return "Empty".to_owned();
-    }
-    let container_name = child_levels.iter().find(|c| !c.is_leaf).map(|c| c.name.to_lowercase());
-    let leaf_name = child_levels.iter().find(|c| c.is_leaf).map(|c| c.name.to_lowercase());
-    let mut parts = Vec::new();
-    if containers > 0 {
-        let word = container_name.as_deref().unwrap_or("section");
-        let label = if containers == 1 { word.to_owned() } else { longhand_core::levels::plural(word) };
-        parts.push(format!("{containers} {label}"));
-    }
-    if scenes > 0 {
-        let word = leaf_name.as_deref().unwrap_or("scene");
-        let label = if scenes == 1 { word.to_owned() } else { longhand_core::levels::plural(word) };
-        parts.push(format!("{scenes} {label}"));
-    }
-    parts.join(", ")
-}
-
-/// What is looked up for every scene, worked out once.
-struct Reader<'a> {
-    project: &'a Project,
-    pending: &'a Pending,
-    timeline: Timeline,
-    /// The events shown in each scene.
-    shown: HashMap<&'a Slug, Vec<&'a Event>>,
-}
-
-impl<'a> Reader<'a> {
-    fn new(project: &'a Project, pending: &'a Pending) -> Self {
-        let mut shown: HashMap<&Slug, Vec<&Event>> = HashMap::new();
-        for event in project.records::<Event>().values() {
-            for scene in &event.depicted_in {
-                shown.entry(scene).or_default().push(event);
-            }
-        }
-        Self { project, pending, timeline: project.timeline(), shown }
-    }
-
-    fn scene(
-        &self,
-        id: &Slug,
-        section: Option<&longhand_core::structure::Section>,
-        section_threads: &[Slug],
-        depth: usize,
-    ) -> Option<SceneRow> {
-        let scene = self.project.scene(id)?;
-        let saved = scene.meta();
-        let meta = self.pending.get(id).unwrap_or(saved).clone();
-        let events = self.shown.get(id).map(Vec::as_slice).unwrap_or_default();
-        let pov = meta
-            .pov
-            .as_ref()
-            .map(|id| self.project.entity(id).map_or_else(|| id.to_string(), |entity| entity.meta().name.clone()));
-        Some(SceneRow {
-            label: crate::scene_title::display(&meta.title, scene.prose()),
-            words: self.project.scene_word_count(id),
-            section: section.map(|s| s.id.clone()),
-            depth,
-            chapter: section.map_or_else(|| "Unplaced".to_owned(), |s| s.title.clone()),
-            pov,
-            when: self.when(&meta, saved, events),
-            threads: self.threads(&meta, section_threads, events),
-            answers: custom::answers(self.project, &meta.custom, section),
-            meta,
-        })
-    }
-
-    fn when(&self, meta: &SceneMeta, saved: &SceneMeta, events: &[&Event]) -> When {
-        let shown = |span: &Span| self.project.calendars().format(span, None);
-        let Some(spec) = &meta.time else {
-            let spans = events.iter().filter_map(|event| self.timeline.span(&TimeRef::Event(event.id.clone())));
-            return match spans.reduce(|a, b| a.hull(&b)) {
-                Some(span) => When::FromEvents(shown(&span), span),
-                None => When::Undated,
-            };
-        };
-        let item = TimeRef::Scene(meta.id.clone());
-        let span = if saved.time.as_ref() == Some(spec) {
-            let why = self.timeline.unresolved.iter().find(|(unresolved, _)| *unresolved == item);
-            self.timeline.span(&item).ok_or_else(|| why.map_or_else(String::new, |(_, why)| why.clone()))
-        } else {
-            self.project.resolve_time(spec)
-        };
-        match span {
-            Ok(span) => When::Own(shown(&span), span),
-            Err(why) => When::Wrong(why),
-        }
-    }
-
-    /// Its own threads, those inherited from enclosing sections, and those its events put it in.
-    fn threads(&self, meta: &SceneMeta, section_threads: &[Slug], events: &[&Event]) -> Vec<ThreadMark> {
-        let mut ids: Vec<Slug> = Vec::new();
-        for id in meta.threads.iter().chain(section_threads).chain(events.iter().flat_map(|event| &event.threads)) {
-            if !ids.contains(id) {
-                ids.push(id.clone());
-            }
-        }
-        self.thread_marks(&ids)
-    }
-
-    fn thread_marks(&self, ids: &[Slug]) -> Vec<ThreadMark> {
-        let threads = self.project.records::<Thread>();
-        ids.iter()
-            .filter_map(|id| {
-                let thread = threads.get(id)?;
-                let index = threads.keys().position(|key| key == id)?;
-                Some(ThreadMark { id: id.clone(), title: thread.title.clone(), color: thread.color.clone(), index })
-            })
-            .collect()
     }
 }
 

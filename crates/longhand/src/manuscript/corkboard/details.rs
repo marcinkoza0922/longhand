@@ -20,7 +20,7 @@ pub(super) fn stored(state: &toml::Table, key: &str) -> Vec<String> {
 
 impl Corkboard {
     fn details(&self) -> &[String] {
-        if self.compact { &self.compact_details } else { &self.details }
+        if self.size.is_compact() { &self.compact_details } else { &self.details }
     }
 
     pub(super) fn details_menu(&self, menu: &Dropdown, cx: &mut Context<Self>) -> AnyElement {
@@ -65,12 +65,12 @@ impl Corkboard {
                 cx,
             );
         }
-        let title = if self.compact { "Compact card details" } else { "Regular card details" };
+        let title = if self.size.is_compact() { "Compact card details" } else { "Regular card details" };
         menu.render(
             Some(title.into()),
             rows,
             |this, next, _, cx| {
-                if this.compact {
+                if this.size.is_compact() {
                     this.compact_details = next;
                 } else {
                     this.details = next;

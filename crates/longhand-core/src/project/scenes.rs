@@ -375,41 +375,54 @@ impl Project {
 
     /// Preview a placement using the same checks and indices as a move.
     pub fn plan_scene_placement(&self, id: &Slug, target: Option<(&Slug, usize)>) -> Result<crate::structure::Structure> {
-        let scene = self.scenes.get(id).ok_or_else(|| no_scene(id))?;
-        let target_leaf = match target {
-            Some((chapter, _)) => Some(self.scene_holder(chapter)?.1),
-            None => None,
-        };
         let mut structure = self.structure.clone();
+        match target {
+            None => {
+                let _ = self.scenes.get(id).ok_or_else(|| no_scene(id))?;
+                structure.unplace_with_levels(id, self.levels());
+            }
+            Some((chapter, index)) => {
+                let target_leaf = self.scene_holder(chapter)?.1;
+                self.place_one_scene(&mut structure, id, chapter, index, target_leaf.as_ref())?;
+            }
+        }
+        Ok(structure)
+    }
+
+    /// Preview placing several scenes together in `chapter`, starting at `at`.
+    pub fn plan_scenes_placement(&self, ids: &[Slug], chapter: &Slug, at: usize) -> Result<crate::structure::Structure> {
+        let target_leaf = self.scene_holder(chapter)?.1;
+        let mut structure = self.structure.clone();
+        for (offset, id) in ids.iter().enumerate() {
+            self.place_one_scene(&mut structure, id, chapter, at + offset, target_leaf.as_ref())?;
+        }
+        Ok(structure)
+    }
+
+    fn place_one_scene(&self, structure: &mut crate::structure::Structure, id: &Slug, chapter: &Slug, index: usize, target_leaf: Option<&Slug>) -> Result<()> {
+        let scene = self.scenes.get(id).ok_or_else(|| no_scene(id))?;
+        let levels = self.levels();
         let existing_leaf = structure
             .section_of(id)
-            .filter(|s| self.levels().is_leaf(&s.level) && s.scenes.len() == 1)
+            .filter(|s| levels.is_leaf(&s.level) && s.scenes.len() == 1)
             .map(|s| s.id.clone());
-        match (target, target_leaf, existing_leaf) {
-            (None, _, _) => {
-                structure.unplace_with_levels(id, self.levels());
+        match (target_leaf, existing_leaf) {
+            (Some(leaf_level), Some(sec_id)) => {
+                let keep = structure.section(&sec_id).zip(structure.section(chapter)).is_some_and(|(s, c)| levels.allows(Some(&c.level), &s.level));
+                structure.move_leaf_section(&sec_id, Some(chapter), index, (!keep).then_some(leaf_level))?;
             }
-            (Some((chapter, index)), Some(Some(leaf_level)), Some(sec_id)) => {
-                let keep_level = structure
-                    .section(&sec_id)
-                    .zip(structure.section(chapter))
-                    .is_some_and(|(s, c)| self.levels().allows(Some(&c.level), &s.level));
-                let next_level = (!keep_level).then_some(&leaf_level);
-                structure.move_leaf_section(&sec_id, Some(chapter), index, next_level)?;
+            (Some(leaf_level), None) => {
+                structure.unplace_with_levels(id, levels);
+                structure.insert_leaf_section(leaf_level, &scene.meta().title, Some(chapter), Some(index), id.clone());
             }
-            (Some((chapter, index)), Some(Some(leaf_level)), None) => {
-                structure.unplace_with_levels(id, self.levels());
-                structure.insert_leaf_section(&leaf_level, &scene.meta().title, Some(chapter), Some(index), id.clone());
-            }
-            (Some((chapter, index)), Some(None), _) => {
-                structure.unplace_with_levels(id, self.levels());
+            (None, _) => {
+                structure.unplace_with_levels(id, levels);
                 if let Some(sec) = structure.section_mut(chapter) {
                     sec.scenes.insert(index.min(sec.scenes.len()), id.clone());
                 }
             }
-            (Some(_), None, _) => unreachable!("target implies target_leaf"),
         }
-        Ok(structure)
+        Ok(())
     }
 
     /// Delete a scene's file and its annotations file, and remove it from

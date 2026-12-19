@@ -45,6 +45,8 @@ actions!(
         OpenSelected,
         /// Edit the selected card's synopsis, or the outline's selected cell.
         EditSelected,
+        /// Edit the selected card's title inline on the corkboard.
+        EditTitle,
         /// Leave a live card synopsis or cancel an outline cell draft.
         StopEditing,
         /// While reading: go to the next scene, or the previous.
@@ -56,6 +58,15 @@ actions!(
         FilterScenes,
         ClearFilters,
         ToggleCompactCards,
+        /// Make corkboard cards larger or smaller (Compact / Medium / Large).
+        CardSizeUp,
+        CardSizeDown,
+        /// Cycle card edge color coding on the corkboard.
+        CycleColorBy,
+        /// Switch between section rows and chapter columns on the corkboard.
+        ToggleColumnsMode,
+        /// Select all visible scene cards on the corkboard.
+        SelectAllCards,
         ChooseCardDetails,
         ChooseColumns,
         ColumnOptions,
@@ -66,6 +77,11 @@ actions!(
         ExpandAll,
         /// Collapse lower levels in the current scope.
         CollapseAll,
+        /// Collapse or expand the selected section (or the section holding the selected card).
+        ToggleSectionCollapse,
+        /// Jump to the previous or next section heading on the corkboard.
+        PrevSection,
+        NextSection,
     ]
 );
 
