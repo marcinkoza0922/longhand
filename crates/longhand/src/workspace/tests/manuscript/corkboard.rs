@@ -238,3 +238,84 @@ fn collapsing_and_expanding_sections_keeps_viewport_anchored(cx: &mut TestAppCon
     let ch4_after = novel.cx.debug_bounds("board-heading-Chapter 4").map(|b| b.top());
     assert_eq!(ch4_after, Some(ch4_top), "Expand all preserves the anchored chapter at the viewport top");
 }
+
+#[gpui::test]
+fn collapsed_sections_show_hint_of_hidden_items_and_click_to_reveal(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let levels = longhand_core::levels::ProjectPreset::ActChapter.levels();
+    let mut project = Project::create_with_levels(dir.path().join("folded"), "Folded Novel", levels).unwrap();
+    let ch1 = project.structure.sections[0].id.clone();
+    let s1 = project.structure.scenes().next().cloned().unwrap();
+    let part1 = project.create_section(&slug("act"), "Act 1", None).unwrap();
+    project.move_section(&ch1, Some(&part1)).unwrap();
+    let s2 = project.create_scene(&ch1, "Lanterns").unwrap();
+    for n in 3..=10 {
+        project.create_scene(&ch1, &format!("Scene {n}")).unwrap();
+    }
+    let ch_empty = project.create_section(&slug("chapter"), "Empty Chapter", Some(&part1)).unwrap();
+    let root = project.root().to_path_buf();
+    let (workspace, cx) = open(cx, &root, UiStateStore::none());
+    cx.simulate_resize(size(px(1000.), px(700.)));
+    cx.run_until_parked();
+    let mut novel = Novel { _dir: dir, workspace, cx };
+    novel.keys("ctrl-alt-v c");
+
+    // 1. Folding a chapter with many scenes shows a preview strip aligned with
+    // the expanded cards and local collapse toggle, capped cleanly with "+N more".
+    let ch1_toggle: &'static str = format!("board-toggle-{ch1}").leak();
+    let ch1_hint: &'static str = format!("board-folded-hint-{ch1}").leak();
+    let ch1_more: &'static str = format!("board-folded-hint-more-{ch1}").leak();
+    let s1_chip: &'static str = format!("board-hint-scene-{s1}").leak();
+    let s2_chip: &'static str = format!("board-hint-scene-{s2}").leak();
+    let card_left = novel.cx.debug_bounds(format!("card-{s1}").leak()).unwrap().left();
+    let toggle_left = novel.cx.debug_bounds(ch1_toggle).unwrap().left();
+    assert_eq!(toggle_left, card_left, "local collapse toggle aligns with cards inside the bubble");
+    novel.click(ch1_toggle);
+    assert!(novel.drawn(ch1_hint), "collapsed chapter shows folded hint tray");
+    assert_eq!(
+        novel.cx.debug_bounds(ch1_hint).unwrap().left(),
+        card_left,
+        "collapsed preview aligns with expanded cards"
+    );
+    assert!(novel.drawn(s1_chip), "folded hint shows first hidden scene");
+    assert!(novel.drawn(s2_chip), "folded hint shows second hidden scene");
+    assert!(novel.drawn(ch1_more), "many hidden scenes cap cleanly with +N more");
+    assert!(!novel.drawn(format!("card-{s2}").leak()), "full scene cards remain hidden");
+
+    // 2. Clicking a specific scene chip expands the chapter and selects that scene.
+    novel.click(s2_chip);
+    assert!(!novel.drawn(ch1_hint), "folded hint disappears once expanded");
+    assert!(novel.drawn(format!("card-{s2}").leak()), "scene cards reappear");
+    assert_eq!(novel.selected(), Some(BinderRef::Scene(s2.clone())));
+
+    // 3. Clicking the folded tray background itself expands the chapter too.
+    novel.click(ch1_toggle);
+    assert!(novel.drawn(ch1_hint));
+    let tray = novel.cx.debug_bounds(ch1_hint).unwrap();
+    let right_edge = point(tray.right() - px(8.), tray.center().y);
+    novel.cx.simulate_mouse_down(right_edge, MouseButton::Left, Modifiers::none());
+    novel.cx.simulate_mouse_up(right_edge, MouseButton::Left, Modifiers::none());
+    novel.cx.run_until_parked();
+    assert!(!novel.drawn(ch1_hint), "clicking the folded tray expands the section");
+
+    // 4. Collapse ch1 again so Empty Chapter sits in view; folding an empty chapter shows no hint.
+    novel.click(ch1_toggle);
+    let empty_toggle: &'static str = format!("board-toggle-{ch_empty}").leak();
+    let empty_hint: &'static str = format!("board-folded-hint-{ch_empty}").leak();
+    novel.click(empty_toggle);
+    assert!(!novel.drawn(empty_hint), "empty collapsed chapter shows no hint tray");
+
+    // 5. Folding a Part shows its hidden child chapters; clicking a chapter chip expands the Part and selects it.
+    let part_toggle: &'static str = format!("board-toggle-{part1}").leak();
+    let part_hint: &'static str = format!("board-folded-hint-{part1}").leak();
+    let ch1_chip: &'static str = format!("board-hint-section-{ch1}").leak();
+    let ch_empty_chip: &'static str = format!("board-hint-section-{ch_empty}").leak();
+    novel.click(part_toggle);
+    assert!(novel.drawn(part_hint), "collapsed Part shows folded hint tray");
+    assert!(novel.drawn(ch1_chip), "Part hint shows hidden chapter chip");
+    assert!(novel.drawn(ch_empty_chip), "Part hint shows second hidden chapter chip");
+    novel.click(ch1_chip);
+    assert!(!novel.drawn(part_hint), "clicking chapter chip expands Part");
+    assert_eq!(novel.selected(), Some(BinderRef::Section(ch1)));
+}

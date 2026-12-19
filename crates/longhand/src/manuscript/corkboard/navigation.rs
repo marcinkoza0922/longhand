@@ -36,8 +36,10 @@ impl Corkboard {
     fn selected_place(&self) -> Option<(usize, usize)> {
         let selected = self.selected_card()?;
         self.rows.iter().enumerate().find_map(|(row, item)| match item {
-            Row::Cards(cards) => Some((row, cards.iter().position(|card| *card == selected)?)),
-            Row::SectionHeading(_) | Row::LaneHeading { .. } | Row::Unplaced(_) | Row::Gap(_) | Row::Empty(_) => None,
+            Row::Cards(cards, _) => Some((row, cards.iter().position(|card| *card == selected)?)),
+            Row::SectionHeading { .. } | Row::LaneHeading { .. } | Row::Unplaced(_) | Row::Gap(..) | Row::Empty(..) => {
+                None
+            }
         })
     }
 
@@ -48,7 +50,7 @@ impl Corkboard {
         if let Some(ItemRef::Section(id)) = &self.selected
             && let Some(ix) = self.manuscript.section_position(id)
         {
-            return self.rows.iter().position(|r| *r == Row::SectionHeading(ix));
+            return self.rows.iter().position(|r| matches!(r, Row::SectionHeading { ix: r_ix, .. } if *r_ix == ix));
         }
         None
     }
@@ -75,7 +77,7 @@ impl Corkboard {
     pub(super) fn visible_ancestor_of(&self, item: &ItemRef) -> Option<ItemRef> {
         for ancestor in self.manuscript.ancestors_of(item) {
             if let Some(ix) = self.manuscript.section_position(&ancestor)
-                && self.rows.contains(&Row::SectionHeading(ix))
+                && self.rows.iter().any(|r| matches!(r, Row::SectionHeading { ix: r_ix, .. } if *r_ix == ix))
             {
                 return Some(ItemRef::Section(ancestor));
             }
@@ -87,8 +89,10 @@ impl Corkboard {
     pub(super) fn first_visible_item(&self) -> Option<ItemRef> {
         self.visible.first().and_then(|c| self.card_ref(c)).or_else(|| {
             self.rows.iter().find_map(|r| match r {
-                Row::SectionHeading(ix) => self.manuscript.sections.get(*ix).map(|s| ItemRef::Section(s.id.clone())),
-                Row::LaneHeading { .. } | Row::Unplaced(_) | Row::Gap(_) | Row::Cards(_) | Row::Empty(_) => None,
+                Row::SectionHeading { ix, .. } => {
+                    self.manuscript.sections.get(*ix).map(|s| ItemRef::Section(s.id.clone()))
+                }
+                Row::LaneHeading { .. } | Row::Unplaced(_) | Row::Gap(..) | Row::Cards(..) | Row::Empty(..) => None,
             })
         })
     }
@@ -100,16 +104,22 @@ impl Corkboard {
         if let Some(ix) = new_rows.iter().position(|r| r == anchor) {
             return Some(ListOffset { item_ix: ix, offset_in_item: old_top.offset_in_item });
         }
-        if let Row::Cards(cards) = anchor
+        if let Row::SectionHeading { ix: sec_ix, .. } = anchor
+            && let Some(ix) = new_rows.iter().position(|r| matches!(r, Row::SectionHeading { ix, .. } if *ix == *sec_ix))
+        {
+            return Some(ListOffset { item_ix: ix, offset_in_item: old_top.offset_in_item });
+        }
+        if let Row::Cards(cards, _) = anchor
             && let Some(first) = cards.first()
-            && let Some(ix) = new_rows.iter().position(|r| matches!(r, Row::Cards(c) if c.contains(first)))
+            && let Some(ix) = new_rows.iter().position(|r| matches!(r, Row::Cards(c, _) if c.contains(first)))
         {
             return Some(ListOffset { item_ix: ix, offset_in_item: px(0.) });
         }
         let mut sec_id = self.row_section_id(old_top.item_ix);
         while let Some(id) = sec_id {
             if let Some(sec_ix) = self.manuscript.section_position(&id)
-                && let Some(ix) = new_rows.iter().position(|r| *r == Row::SectionHeading(sec_ix))
+                && let Some(ix) =
+                    new_rows.iter().position(|r| matches!(r, Row::SectionHeading { ix, .. } if *ix == sec_ix))
             {
                 return Some(ListOffset { item_ix: ix, offset_in_item: px(0.) });
             }
@@ -120,14 +130,14 @@ impl Corkboard {
 
     fn row_section_id(&self, row_ix: usize) -> Option<Slug> {
         match self.rows.get(row_ix)? {
-            Row::SectionHeading(ix) => self.manuscript.sections.get(*ix).map(|s| s.id.clone()),
-            Row::Empty(id) => Some(id.clone()),
-            Row::Cards(cards) => cards.first().and_then(|card| match card {
+            Row::SectionHeading { ix, .. } => self.manuscript.sections.get(*ix).map(|s| s.id.clone()),
+            Row::Empty(id, _) => Some(id.clone()),
+            Row::Cards(cards, _) => cards.first().and_then(|card| match card {
                 CardItem::Scene(ix) => self.manuscript.scenes.get(*ix).and_then(|s| s.section.clone()),
                 CardItem::Section(ix) => self.manuscript.sections.get(*ix).map(|s| s.id.clone()),
                 CardItem::GhostAdd { section, .. } => Some(section.clone()),
             }),
-            Row::LaneHeading { .. } | Row::Unplaced(_) | Row::Gap(_) => None,
+            Row::LaneHeading { .. } | Row::Unplaced(_) | Row::Gap(..) => None,
         }
     }
 
@@ -194,7 +204,7 @@ impl Corkboard {
         while top > 0
             && matches!(
                 self.rows.get(top - 1),
-                Some(Row::SectionHeading(_) | Row::LaneHeading { .. } | Row::Unplaced(_))
+                Some(Row::SectionHeading { .. } | Row::LaneHeading { .. } | Row::Unplaced(_))
             )
         {
             top -= 1;
@@ -248,12 +258,14 @@ impl Corkboard {
         }
         let Some((row, column)) = self.selected_place() else { return self.step(0, cx) };
         let cards = |row: &Row| match row {
-            Row::Cards(cards) => {
+            Row::Cards(cards, _) => {
                 let real: Vec<CardItem> =
                     cards.iter().filter(|c| !matches!(c, CardItem::GhostAdd { .. })).cloned().collect();
                 (!real.is_empty()).then_some(real)
             }
-            Row::SectionHeading(_) | Row::LaneHeading { .. } | Row::Unplaced(_) | Row::Gap(_) | Row::Empty(_) => None,
+            Row::SectionHeading { .. } | Row::LaneHeading { .. } | Row::Unplaced(_) | Row::Gap(..) | Row::Empty(..) => {
+                None
+            }
         };
         let away = by.unsigned_abs();
         let reached: Vec<Vec<CardItem>> = if by < 0 {
@@ -277,14 +289,14 @@ impl Corkboard {
                 .iter()
                 .enumerate()
                 .skip(current + 1)
-                .find_map(|(_, r)| if let Row::SectionHeading(ix) = r { Some(*ix) } else { None })
+                .find_map(|(_, r)| if let Row::SectionHeading { ix, .. } = r { Some(*ix) } else { None })
         } else {
             self.rows
                 .iter()
                 .enumerate()
                 .take(current)
                 .rev()
-                .find_map(|(_, r)| if let Row::SectionHeading(ix) = r { Some(*ix) } else { None })
+                .find_map(|(_, r)| if let Row::SectionHeading { ix, .. } = r { Some(*ix) } else { None })
         };
         if let Some(sec_ix) = found
             && let Some(sec) = self.manuscript.sections.get(sec_ix)

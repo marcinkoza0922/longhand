@@ -3,11 +3,13 @@
 //! and synopsis editing, clickable metadata chips, multi-select, right-click
 //! menus, grouped lanes, and horizontal chapter/Kanban columns.
 
+mod bubble;
 mod card_parts;
 mod columns;
 mod details;
 mod dragging;
 mod editing;
+mod folded_hint;
 mod menus;
 mod navigation;
 mod options;
@@ -24,6 +26,7 @@ use gpui_kit::*;
 use longhand_core::num::LossyFrom;
 use longhand_core::{Project, Slug};
 
+use self::bubble::BubbleFrame;
 use self::dragging::{Dragging, LaneTarget};
 use self::editing::Editing;
 use self::options::{CardSize, ColorBy, GroupBy, LayoutMode};
@@ -51,7 +54,7 @@ pub(super) enum CardItem {
 /// A row of the grid board.
 #[derive(Debug, Clone, PartialEq)]
 enum Row {
-    SectionHeading(usize),
+    SectionHeading { ix: usize, folded: bool, frame: BubbleFrame },
     LaneHeading {
         title: String,
         count: usize,
@@ -60,10 +63,22 @@ enum Row {
         target: Option<LaneTarget>,
     },
     Unplaced(Heading),
-    Gap(Gap),
-    Cards(Vec<CardItem>),
+    Gap(Gap, BubbleFrame),
+    Cards(Vec<CardItem>, BubbleFrame),
     /// An expanded chapter with no scenes yet, where one can be dropped or added.
-    Empty(Slug),
+    Empty(Slug, BubbleFrame),
+}
+
+impl Row {
+    pub(super) fn frame_mut(&mut self) -> Option<&mut BubbleFrame> {
+        match self {
+            Self::SectionHeading { frame, .. }
+            | Self::Gap(_, frame)
+            | Self::Cards(_, frame)
+            | Self::Empty(_, frame) => Some(frame),
+            Self::LaneHeading { .. } | Self::Unplaced(_) => None,
+        }
+    }
 }
 
 pub struct Corkboard {
@@ -221,10 +236,10 @@ impl Corkboard {
             };
             let item = next.and_then(|c| self.card_ref(c)).or_else(|| {
                 self.rows.iter().find_map(|r| match r {
-                    Row::SectionHeading(ix) => {
+                    Row::SectionHeading { ix, .. } => {
                         self.manuscript.sections.get(*ix).map(|s| ItemRef::Section(s.id.clone()))
                     }
-                    Row::LaneHeading { .. } | Row::Unplaced(_) | Row::Gap(_) | Row::Cards(_) | Row::Empty(_) => None,
+                    Row::LaneHeading { .. } | Row::Unplaced(_) | Row::Gap(..) | Row::Cards(..) | Row::Empty(..) => None,
                 })
             });
             self.select(item, cx);
@@ -316,12 +331,14 @@ impl Corkboard {
                     hidden_below = Some(depth);
                     self.push_card(&mut rows, CardItem::Section(ix), true);
                 } else {
-                    rows.push(Row::SectionHeading(ix));
-                    if self.collapsed.contains(&id) {
+                    let folded = self.collapsed.contains(&id);
+                    rows.push(Row::SectionHeading { ix, folded, frame: BubbleFrame::default() });
+                    if folded {
                         hidden_below = Some(depth);
                     }
                 }
             }
+            self.assign_frames(&mut rows);
             self.sync_list(rows);
             return;
         }
@@ -337,10 +354,10 @@ impl Corkboard {
         let flush_ghost = |rows: &mut Vec<Row>, open: &mut Option<(Slug, usize)>, cols: usize| {
             if !filtered && let Some((section, count)) = open.take() && count > 0 {
                 let ghost = CardItem::GhostAdd { section, at: count };
-                if let Some(Row::Cards(cards)) = rows.last_mut() && cards.len() < cols {
+                if let Some(Row::Cards(cards, _)) = rows.last_mut() && cards.len() < cols {
                     cards.push(ghost);
                 } else {
-                    rows.push(Row::Cards(vec![ghost]));
+                    rows.push(Row::Cards(vec![ghost], BubbleFrame::default()));
                 }
             }
         };
@@ -353,10 +370,10 @@ impl Corkboard {
                     let folded = !filtered && self.collapsed.contains(&sec.id);
                     let empty = sec.holds_scenes && sec.scenes == 0;
                     let id = sec.id.clone();
-                    rows.push(Row::SectionHeading(ix));
+                    rows.push(Row::SectionHeading { ix, folded, frame: BubbleFrame::default() });
                     if !folded && !filtered {
                         if empty {
-                            rows.push(Row::Empty(id));
+                            rows.push(Row::Empty(id, BubbleFrame::default()));
                         } else if sec.holds_scenes {
                             open_chapter = Some((id, 0));
                         }
@@ -368,7 +385,7 @@ impl Corkboard {
                 }
                 Line::Gap(gap) => {
                     flush_ghost(&mut rows, &mut open_chapter, self.columns);
-                    rows.push(Row::Gap(gap));
+                    rows.push(Row::Gap(gap, BubbleFrame::default()));
                 }
                 Line::Scene(scene) => {
                     if let Some((_, count)) = &mut open_chapter {
@@ -379,6 +396,7 @@ impl Corkboard {
             }
         }
         flush_ghost(&mut rows, &mut open_chapter, self.columns);
+        self.assign_frames(&mut rows);
         self.sync_list(rows);
     }
 
@@ -428,12 +446,12 @@ impl Corkboard {
         if navigable {
             self.visible.push(card.clone());
         }
-        if let Some(Row::Cards(cards)) = rows.last_mut()
+        if let Some(Row::Cards(cards, _)) = rows.last_mut()
             && cards.len() < self.columns
         {
             cards.push(card);
         } else {
-            rows.push(Row::Cards(vec![card]));
+            rows.push(Row::Cards(vec![card], BubbleFrame::default()));
         }
     }
 

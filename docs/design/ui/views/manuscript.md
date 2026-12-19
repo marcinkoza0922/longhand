@@ -80,11 +80,11 @@ The layout choices below and each view’s legend are kept in UI state
 ## The corkboard
 
 A multi-level index-card board drawn on the `desk` surface with cards on
-`page`. Sections above the active card level render as selectable,
-foldable horizontal headings (top-level divisions show an uppercase level
-tag and divider rule; headings connect to their summary and drill-down
-(`→`), Read, **+** and delete controls). Clicking a heading's chevron
-(`▾` / `▸`) folds or unfolds its contents in place without changing shape.
+`page`. Sections above the active card level wrap their children in rounded
+foldable containers (with a local fold toggle, level tag for top-level
+divisions, summary, drill-down `→`, Read, **+** and delete controls). Clicking
+a container's toggle (`▾` / `▸`) folds its cards or child sections in place
+into a single-row preview strip inside the same aligned container.
 A segmented **card-level switch** in the toolbar (e.g. **Parts · Chapters ·
 Scenes**, matching the novel's levels) explicitly switches the whole board
 to stacked section cards for that level, where cards can be edited inline,
@@ -98,7 +98,10 @@ scene** ghost card.
 
 - **Fold and unfold**: click a heading's chevron (`▸` / `▾`), press `Z` (or
   `Left` / `Right` on a selected heading), or use **Collapse** (`Shift+Z`)
-  and **Expand all** (`Alt+Z`) to fold headings in place.
+  and **Expand all** (`Alt+Z`) to fold headings in place. Folded headings
+  show a single-row preview of hidden scenes or child sections (status dots,
+  finding cues, `+N more`); click to expand, or click a chip to expand and
+  select that item.
 - **Card level, sizes and Display**: pick **Parts**, **Chapters** or
   **Scenes** in the toolbar (or **Display**), press `C` for **Compact**, `=`
   and `-` to step **Compact / Medium / Large**, and open **Display** for

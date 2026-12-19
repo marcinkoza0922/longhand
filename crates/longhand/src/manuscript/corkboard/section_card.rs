@@ -34,7 +34,7 @@ impl Corkboard {
             let fallback = self
                 .manuscript
                 .section_position(id)
-                .filter(|&ix| self.rows.contains(&Row::SectionHeading(ix)))
+                .filter(|&ix| self.rows.iter().any(|r| matches!(r, Row::SectionHeading { ix: r_ix, .. } if *r_ix == ix)))
                 .map(|_| ItemRef::Section(id.clone()))
                 .or_else(|| self.selected.as_ref().and_then(|item| self.visible_ancestor_of(item)))
                 .or_else(|| self.first_visible_item());

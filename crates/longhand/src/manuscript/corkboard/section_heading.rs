@@ -7,6 +7,7 @@ use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, Styled
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use super::bubble::{BUBBLE_GAP, BUBBLE_PAD, BubbleFrame, bubble_colors, wrap_ancestors};
 use super::dragging::{DraggedCard, LaneTarget, Mark};
 use super::{Corkboard, PADDING};
 use crate::binder::BinderRef;
@@ -17,19 +18,26 @@ use crate::manuscript::model::{Heading, SectionRow};
 use crate::story::StoryEvent;
 
 impl Corkboard {
-    /// An expanded section heading over its children, with clear hierarchy
-    /// between top-level divisions (Parts/Acts) and leaf-holding chapters.
-    pub(super) fn render_section_heading(&self, ix: usize, section: &SectionRow, cx: &mut Context<Self>) -> AnyElement {
-        let (muted, lit, border_col, list_active, list_hover, foreground, muted_bg) = {
+    /// A section heading forming the top bar (or full collapsed bubble) of a
+    /// rounded container wrapping its child cards or nested section bubbles.
+    pub(super) fn render_section_heading(
+        &self,
+        sec_ix: usize,
+        section: &SectionRow,
+        frame: BubbleFrame,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let (muted, primary, border_col, list_active, foreground, muted_bg, bg, radius) = {
             let theme = cx.theme();
             (
                 theme.muted_foreground,
-                theme.drop_target,
+                theme.primary,
                 theme.border,
                 theme.list_active,
-                theme.list_hover,
                 theme.foreground,
                 theme.muted,
+                theme.background,
+                theme.radius,
             )
         };
         let id = section.id.clone();
@@ -38,12 +46,13 @@ impl Corkboard {
         let folded = !self.manuscript.planning.filters.active() && self.collapsed.contains(&id);
         let marked = self.dragging.drop.as_ref().is_some_and(|d| d.mark == Mark::Into(id.clone()));
         let top = section.depth == 0 && !section.holds_scenes;
+        let is_tray = folded || self.section_is_tray(sec_ix);
+        let (fill, stroke) = bubble_colors(is_tray, marked && (section.scenes > 0 || folded), false, cx);
         let group_name = SharedString::from(format!("board-sec-{id}"));
         let (toggle_id, select_target, drill_id, read_id) = (id.clone(), target.clone(), id.clone(), id.clone());
         let editing = self.editing.as_ref().filter(|e| e.target == target);
         let title_input = editing.and_then(|e| e.render_title(cx));
         let syn_input = editing.and_then(|e| e.render_synopsis(Some(px(64.)), cx));
-        let indent = if top { 0. } else { f32::from(u8::try_from(section.depth.min(3)).unwrap_or(3)) * 8. };
         let board = cx.entity().downgrade();
         let sec_for_menu = section.clone();
         let drop_id = id.clone();
@@ -57,7 +66,7 @@ impl Corkboard {
                 .truncate()
                 .font_semibold()
                 .cursor_pointer()
-                .map(|this| if top { this.text_lg() } else { this.text_sm() })
+                .map(|this| if top { this.text_base() } else { this.text_sm() })
                 .child(section.title.clone())
                 .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                     this.focus.focus(window, cx);
@@ -75,31 +84,30 @@ impl Corkboard {
         let heading_row = h_flex()
             .id(SharedString::from(format!("board-heading-row-{id}")))
             .group(group_name.clone())
-            .w_full()
-            .pl(px(PADDING + indent))
-            .pr(px(PADDING))
-            .when(top && ix > 0, |this| this.pt_4())
-            .when(!(top && ix > 0), |this| this.pt_2p5())
-            .pb_1p5()
+            .px_1()
+            .mx(px(-4.))
+            .py_0p5()
             .gap_2()
             .items_center()
-            .when(marked && (section.scenes > 0 || folded), |this| this.bg(lit))
-            .when(selected && !marked, |this| this.bg(list_active.opacity(0.35)))
-            .when(folded && !selected && !marked, |this| this.bg(muted_bg.opacity(0.28)))
+            .rounded_sm()
+            .when(selected && !marked, |this| this.bg(list_active.opacity(0.38)))
             .child(
                 div()
                     .id(SharedString::from(format!("board-toggle-{toggle_id}")))
                     .debug_selector(move || format!("board-toggle-{toggle_id}"))
                     .flex_none()
-                    .w(px(20.))
-                    .h(px(20.))
+                    .w(px(22.))
+                    .h(px(22.))
                     .flex()
                     .items_center()
                     .justify_center()
                     .rounded_sm()
+                    .border_1()
+                    .border_color(border_col.opacity(0.65))
+                    .bg(bg.opacity(0.7))
                     .cursor_pointer()
                     .text_color(muted)
-                    .hover(move |s| s.text_color(foreground).bg(list_hover))
+                    .hover(move |s| s.text_color(foreground).bg(bg).border_color(primary.opacity(0.65)))
                     .tooltip(crate::keys::tip(if folded {
                         format!("Expand {}", section.title)
                     } else {
@@ -119,7 +127,7 @@ impl Corkboard {
                         .px_1p5()
                         .py_0p5()
                         .rounded_sm()
-                        .bg(muted_bg.opacity(0.6))
+                        .bg(muted_bg.opacity(0.75))
                         .text_xs()
                         .font_medium()
                         .text_color(muted)
@@ -161,7 +169,7 @@ impl Corkboard {
                         cx,
                     )),
             )
-            .child(div().flex_1().min_w(px(12.)).h(px(1.)).bg(border_col.opacity(if top { 0.85 } else { 0.45 })))
+            .child(div().flex_1().min_w(px(8.)))
             .child(
                 h_flex()
                     .flex_none()
@@ -195,15 +203,13 @@ impl Corkboard {
             });
 
         let synopsis_line = if let Some(input) = syn_input {
-            Some(div().pl(px(PADDING + indent + 24.)).pr(px(PADDING)).pb_1p5().w_full().child(input).into_any_element())
+            Some(div().w_full().child(input).into_any_element())
         } else if !section.synopsis.is_empty() {
             let syn_target = target.clone();
             Some(
                 div()
                     .id(SharedString::from(format!("board-sec-syn-{}", section.id)))
-                    .pl(px(PADDING + indent + 24.))
-                    .pr(px(PADDING))
-                    .pb_1()
+                    .w_full()
                     .text_xs()
                     .text_color(muted)
                     .truncate()
@@ -219,15 +225,45 @@ impl Corkboard {
             None
         };
 
-        v_flex()
+        let folded_hint = folded
+            .then(|| self.render_folded_hint(sec_ix, section, usize::from(frame.ancestors), cx))
+            .flatten();
+        let has_hint = folded_hint.is_some();
+
+        let bubble = v_flex()
             .w_full()
-            .when(top && ix > 0, |col| {
-                col.child(div().mx(px(PADDING)).mt_2().h(px(1.)).bg(border_col.opacity(0.6)))
+            .px(px(BUBBLE_PAD))
+            .pt_2()
+            .when(frame.closes_self, |b| {
+                b.pb(px(if has_hint { BUBBLE_PAD } else { 8. }))
+                    .rounded(radius)
+                    .border_1()
+                    .when(folded, |b| b.border_dashed())
             })
+            .when(!frame.closes_self, |b| b.pb_2().rounded_t(radius).border_t_1().border_l_1().border_r_1())
+            .border_color(stroke)
+            .bg(fill)
+            .gap_1p5()
             .child(heading_row)
             .children(synopsis_line)
             .children(controls::details(section, cx))
-            .into_any_element()
+            .children(folded_hint);
+
+        if frame.ancestors == 0 {
+            div()
+                .w_full()
+                .px(px(PADDING))
+                .when(frame.closes_self, |d| d.pb(px(BUBBLE_GAP)))
+                .child(bubble)
+                .into_any_element()
+        } else {
+            let inner = div()
+                .w_full()
+                .when(frame.closes_self && frame.closes_ancestors == 0, |d| d.pb(px(BUBBLE_GAP)))
+                .child(bubble)
+                .into_any_element();
+            wrap_ancestors(inner, frame, cx)
+        }
     }
 
     /// Heading for a horizontal group lane (`Status`, `POV`, `Thread`) in Grid mode.

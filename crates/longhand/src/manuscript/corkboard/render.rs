@@ -9,6 +9,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
 
+use super::bubble::{BubbleFrame, wrap_ancestors};
 use super::dragging::{DraggedCard, Mark};
 use super::options::{CardSize, ColorBy, GroupBy, LayoutMode};
 use super::section_heading::render_unplaced;
@@ -27,46 +28,57 @@ use crate::story::StoryEvent;
 impl Corkboard {
     fn render_row(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         match self.rows.get(ix).cloned() {
-            Some(Row::SectionHeading(sec_ix)) => match self.manuscript.sections.get(sec_ix).cloned() {
-                Some(section) => self.render_section_heading(ix, &section, cx),
+            Some(Row::SectionHeading { ix: sec_ix, frame, .. }) => match self.manuscript.sections.get(sec_ix).cloned() {
+                Some(section) => self.render_section_heading(sec_ix, &section, frame, cx),
                 None => div().into_any_element(),
             },
             Some(Row::LaneHeading { title, count, words, accent, target }) => {
                 self.render_lane_heading(&title, count, words, accent, target, cx)
             }
             Some(Row::Unplaced(heading)) => render_unplaced(&heading, cx),
-            Some(Row::Gap(gap)) => controls::gap(gap, cx)
-                .on_drag_move(cx.listener(|this, event: &DragMoveEvent<DraggedCard>, _, cx| {
-                    if event.bounds.contains(&event.event.position) && this.dragging.drop.take().is_some() {
-                        cx.notify();
-                    }
-                }))
-                .into_any_element(),
-            Some(Row::Cards(cards)) => {
+            Some(Row::Gap(gap, frame)) => {
+                let el = controls::gap(gap, cx)
+                    .on_drag_move(cx.listener(|this, event: &DragMoveEvent<DraggedCard>, _, cx| {
+                        if event.bounds.contains(&event.event.position) && this.dragging.drop.take().is_some() {
+                            cx.notify();
+                        }
+                    }))
+                    .into_any_element();
+                wrap_ancestors(el, frame, cx)
+            }
+            Some(Row::Cards(cards, frame)) => {
                 let focused = self.focus.is_focused(window);
                 let solo_ghost = cards.len() == 1 && matches!(cards.first(), Some(CardItem::GhostAdd { .. }));
-                let row = h_flex().w_full().px(px(PADDING)).pb(px(GAP)).gap(px(GAP)).items_start();
+                let in_bubble = frame.ancestors > 0;
+                let row = h_flex()
+                    .w_full()
+                    .when(!in_bubble, |r| r.px(px(PADDING)).pb(px(GAP)))
+                    .when(in_bubble && !frame.closes_innermost(), |r| r.pb(px(GAP)))
+                    .gap(px(GAP))
+                    .items_start();
                 let blank = if solo_ghost { 0 } else { self.columns.saturating_sub(cards.len()) };
-                row.children(cards.into_iter().filter_map(|card| match card {
-                    CardItem::Scene(ix) => {
-                        let scene = self.manuscript.scenes.get(ix)?.clone();
-                        Some(self.render_card(&scene, focused, cx))
-                    }
-                    CardItem::Section(ix) => {
-                        let section = self.manuscript.sections.get(ix)?.clone();
-                        Some(self.render_section_card(&section, focused, cx))
-                    }
-                    CardItem::GhostAdd { section, at } => Some(self.render_ghost_add(&section, at, solo_ghost, cx)),
-                }))
-                .children((0..blank).map(|_| div().flex_1()))
-                .into_any_element()
+                let inner = row
+                    .children(cards.into_iter().filter_map(|card| match card {
+                        CardItem::Scene(ix) => {
+                            let scene = self.manuscript.scenes.get(ix)?.clone();
+                            Some(self.render_card(&scene, focused, cx))
+                        }
+                        CardItem::Section(ix) => {
+                            let section = self.manuscript.sections.get(ix)?.clone();
+                            Some(self.render_section_card(&section, focused, cx))
+                        }
+                        CardItem::GhostAdd { section, at } => Some(self.render_ghost_add(&section, at, solo_ghost, cx)),
+                    }))
+                    .children((0..blank).map(|_| div().flex_1()))
+                    .into_any_element();
+                wrap_ancestors(inner, frame, cx)
             }
-            Some(Row::Empty(section)) => self.render_empty(&section, cx),
+            Some(Row::Empty(section, frame)) => self.render_empty(&section, frame, cx),
             None => div().into_any_element(),
         }
     }
 
-    fn render_empty(&self, section: &Slug, cx: &mut Context<Self>) -> AnyElement {
+    fn render_empty(&self, section: &Slug, frame: BubbleFrame, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let marked = self.dragging.drop.as_ref().is_some_and(|d| d.mark == Mark::Into(section.clone()));
         let into = section.clone();
@@ -74,10 +86,10 @@ impl Corkboard {
             .manuscript
             .section(section)
             .and_then(|s| s.child_levels.iter().find(|c| c.is_leaf).cloned());
-        div()
+        let in_bubble = frame.ancestors > 0;
+        let inner = div()
             .w_full()
-            .px(px(PADDING))
-            .pb(px(GAP))
+            .when(!in_bubble, |d| d.px(px(PADDING)).pb(px(GAP)))
             .child(
                 h_flex()
                     .debug_selector(|| format!("board-empty-{section}"))
@@ -89,8 +101,8 @@ impl Corkboard {
                     .rounded(theme.radius)
                     .border_1()
                     .border_dashed()
-                    .border_color(if marked { theme.primary } else { theme.border })
-                    .bg(if marked { theme.drop_target } else { theme.background.opacity(0.4) })
+                    .border_color(if marked { theme.primary } else { theme.border.opacity(0.75) })
+                    .bg(if marked { theme.drop_target } else { theme.background.opacity(0.45) })
                     .text_sm()
                     .text_color(theme.muted_foreground)
                     .child("No scenes yet")
@@ -113,7 +125,8 @@ impl Corkboard {
                         }
                     })),
             )
-            .into_any_element()
+            .into_any_element();
+        wrap_ancestors(inner, frame, cx)
     }
 
     /// Segmented level switcher (e.g. `Parts | Chapters | Scenes`) when the
