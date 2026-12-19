@@ -1,7 +1,8 @@
 //! Appearance and species appearance-table field controls on Codex sheets.
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::entity::{
     AppearanceTraitDef, AppearanceValue, FieldDef, ResolvedAppearanceTable, appearance_table_to_json,
@@ -137,57 +138,72 @@ impl EntitySheet {
             }
         }
 
-        let button_label = if chips.is_empty() { "Edit appearance…" } else { "Edit…" };
-        let table_note = format!("Table: {}", table.source_name);
-        v_flex()
+        let button_label = if chips.is_empty() { "Add appearance…" } else { "Edit…" };
+        let table_note = table.is_custom.then(|| format!("Table: {}", table.source_name));
+        let row_group = SharedString::from(format!("sheet-appearance-{}", def.key));
+        let empty = chips.is_empty();
+        h_flex()
+            .id(SharedString::from(format!("sheet-appearance-card-{}", def.key)))
+            .group(row_group.clone())
             .w_full()
-            .gap_1()
-            .child(
+            .min_h(px(28.))
+            .items_center()
+            .justify_between()
+            .gap_2()
+            .rounded(px(4.))
+            .cursor_pointer()
+            .when(!empty, move |d| d.hover(move |s| s.bg(hover.opacity(0.45))))
+            .on_click(cx.listener(move |_, _, _, cx| {
+                cx.emit(EntitySheetEvent::EditAppearance { field_index: ix });
+            }))
+            .child(if empty {
                 h_flex()
-                    .id(SharedString::from(format!("sheet-appearance-card-{}", def.key)))
-                    .w_full()
+                    .flex_1()
+                    .min_w_0()
                     .items_center()
-                    .justify_between()
                     .gap_2()
-                    .px_2()
-                    .py_1()
-                    .rounded(px(4.))
-                    .border_1()
-                    .border_color(border)
-                    .cursor_pointer()
-                    .hover(move |s| s.bg(hover.opacity(0.65)))
-                    .on_click(cx.listener(move |_, _, _, cx| {
-                        cx.emit(EntitySheetEvent::EditAppearance { field_index: ix });
-                    }))
-                    .child(if chips.is_empty() {
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .text_xs()
-                            .text_color(muted)
-                            .child(format!("No appearance details yet · {table_note}"))
-                            .into_any_element()
-                    } else {
-                        v_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .gap_1()
-                            .child(h_flex().flex_wrap().gap_1().children(chips))
-                            .child(div().text_size(px(10.)).text_color(muted).child(table_note))
-                            .into_any_element()
-                    })
                     .child(
                         Button::new(SharedString::from(format!("sheet-edit-appearance-{}", def.key)))
                             .debug_selector(|| "sheet-edit-appearance".into())
-                            .ghost()
+                            .outline()
                             .xsmall()
+                            .px_2()
                             .icon(IconName::Plus)
                             .label(button_label)
+                            .text_color(muted)
                             .on_click(cx.listener(move |_, _, _, cx| {
                                 cx.emit(EntitySheetEvent::EditAppearance { field_index: ix });
                             })),
-                    ),
-            )
+                    )
+                    .children(table_note.map(|n| div().text_xs().text_color(muted.opacity(0.75)).child(n)))
+                    .into_any_element()
+            } else {
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .gap_1()
+                    .child(h_flex().flex_wrap().gap_1().children(chips))
+                    .children(table_note.map(|n| div().text_size(px(10.)).text_color(muted).child(n)))
+                    .into_any_element()
+            })
+            .when(!empty, |el| {
+                el.child(
+                    div()
+                        .flex_none()
+                        .child(
+                            Button::new(SharedString::from(format!("sheet-edit-appearance-{}", def.key)))
+                                .debug_selector(|| "sheet-edit-appearance".into())
+                                .outline()
+                                .xsmall()
+                                .tab_stop(false)
+                                .label(button_label)
+                                .text_color(muted)
+                                .on_click(cx.listener(move |_, _, _, cx| {
+                                    cx.emit(EntitySheetEvent::EditAppearance { field_index: ix });
+                                })),
+                        ),
+                )
+            })
             .into_any_element()
     }
 
@@ -196,7 +212,7 @@ impl EntitySheet {
         let (muted, border, chip_bg, hover) = (
             theme.muted_foreground,
             theme.border,
-            theme.secondary.opacity(0.65),
+            theme.secondary.opacity(0.45),
             theme.list_hover,
         );
         let traits = fields::get(&self.meta, &def.key)
@@ -204,7 +220,9 @@ impl EntitySheet {
             .unwrap_or_default();
 
         let button_label = if traits.is_empty() { "Customize table…" } else { "Edit table…" };
-        let body = if traits.is_empty() {
+        let empty = traits.is_empty();
+        let row_group = SharedString::from(format!("sheet-appearance-table-{}", def.key));
+        let body = if empty {
             let defaults: Vec<String> = default_human_appearance_table()
                 .into_iter()
                 .map(|t| t.display_label())
@@ -214,7 +232,8 @@ impl EntitySheet {
                 .min_w_0()
                 .text_xs()
                 .text_color(muted)
-                .child(format!("Uses Human default ({})", defaults.join(", ")))
+                .opacity(0.75)
+                .child(format!("Human default ({})", defaults.join(", ")))
                 .into_any_element()
         } else {
             h_flex()
@@ -229,7 +248,7 @@ impl EntitySheet {
                         .rounded(px(4.))
                         .bg(chip_bg)
                         .border_1()
-                        .border_color(border)
+                        .border_color(border.opacity(0.5))
                         .text_xs()
                         .child(t.display_label())
                 }))
@@ -238,30 +257,34 @@ impl EntitySheet {
 
         h_flex()
             .id(SharedString::from(format!("sheet-appearance-table-card-{}", def.key)))
+            .group(row_group.clone())
             .w_full()
+            .min_h(px(28.))
             .items_center()
             .justify_between()
             .gap_2()
-            .px_2()
-            .py_1()
             .rounded(px(4.))
-            .border_1()
-            .border_color(border)
             .cursor_pointer()
-            .hover(move |s| s.bg(hover.opacity(0.65)))
+            .when(!empty, move |d| d.hover(move |s| s.bg(hover.opacity(0.45))))
             .on_click(cx.listener(move |_, _, _, cx| {
                 cx.emit(EntitySheetEvent::EditAppearanceTable { field_index: ix });
             }))
             .child(body)
             .child(
-                Button::new(SharedString::from(format!("sheet-edit-appearance-table-{}", def.key)))
-                    .debug_selector(|| "sheet-edit-appearance-table".into())
-                    .ghost()
-                    .xsmall()
-                    .label(button_label)
-                    .on_click(cx.listener(move |_, _, _, cx| {
-                        cx.emit(EntitySheetEvent::EditAppearanceTable { field_index: ix });
-                    })),
+                div()
+                    .flex_none()
+                    .child(
+                        Button::new(SharedString::from(format!("sheet-edit-appearance-table-{}", def.key)))
+                            .debug_selector(|| "sheet-edit-appearance-table".into())
+                            .outline()
+                            .xsmall()
+                            .tab_stop(false)
+                            .label(button_label)
+                            .text_color(muted)
+                            .on_click(cx.listener(move |_, _, _, cx| {
+                                cx.emit(EntitySheetEvent::EditAppearanceTable { field_index: ix });
+                            })),
+                    ),
             )
             .into_any_element()
     }

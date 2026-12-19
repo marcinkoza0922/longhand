@@ -3,8 +3,8 @@
 use gpui::TestAppContext;
 use serde_json::json;
 
-use super::super::Control;
-use super::{field_error, mara, meta, open, retype};
+use super::super::{Control, FocusFields, FocusProse};
+use super::{ALIASES, character, field_error, focused_field, mara, meta, open, retype};
 
 #[gpui::test]
 fn extended_codex_fields_use_typed_controls(cx: &mut TestAppContext) {
@@ -96,7 +96,7 @@ fn sheet_scrolls_fields_and_prose_as_one_document(cx: &mut TestAppContext) {
     assert!(prose_after < prose_before - gpui::px(50.), "prose scrolled up with header");
 
     // FocusFields scrolls back to the top.
-    sheet.update_in(cx, |s, w, cx| s.on_focus_fields(&super::FocusFields, w, cx));
+    sheet.update_in(cx, |s, w, cx| s.on_focus_fields(&FocusFields, w, cx));
     cx.update(|window, cx| window.draw(cx).clear(cx));
     cx.run_until_parked();
     assert_eq!(sheet.read_with(cx, |s, _| s.scroll.offset().y), gpui::px(0.));
@@ -181,4 +181,83 @@ kind = "text"
         "cleared notes must not overflow internally: content={inner_content}, viewport={inner_viewport}"
     );
     assert!(outer_max <= gpui::px(0.5), "cleared sheet must not overflow outer scroll: max_y={outer_max:?}");
+}
+
+#[gpui::test]
+fn attributes_stay_visible_while_empty_fact_and_knowledge_sections_use_quick_add(cx: &mut TestAppContext) {
+    let ty: longhand_core::entity::EntityType = toml::from_str(
+        r#"
+name = "Character"
+plural = "characters"
+[[field]]
+key = "first_name"
+name = "First name"
+kind = "text"
+[[field]]
+key = "last_name"
+name = "Last name"
+kind = "text"
+[[field]]
+key = "role"
+kind = "text"
+[[field]]
+key = "summary"
+kind = "longtext"
+[[field]]
+key = "relationships"
+name = "Relationships"
+kind = "facts"
+category = "relationships"
+[[field]]
+key = "knowledge"
+name = "Knowledge"
+kind = "knowledge"
+"#,
+    )
+    .unwrap();
+    let mut m = longhand_core::entity::EntityMeta::new(super::slug("mara-voss"), super::slug("character"), "Mara Voss");
+    m.set_field(longhand_core::entity::FIRST_NAME_KEY, Some(json!("Mara")));
+    m.set_field(longhand_core::entity::LAST_NAME_KEY, Some(json!("Voss")));
+    let (sheet, _log, cx) = open(cx, m, Some(ty));
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.run_until_parked();
+
+    // All non-summary attributes stay visible in a fixed grid; empty facts and knowledge stay hidden
+    // behind quick-add buttons.
+    sheet.read_with(cx, |s, _| {
+        assert!(s.is_field_visible(0), "first_name stays visible");
+        assert!(s.is_field_visible(1), "last_name stays visible");
+        assert!(s.is_field_visible(2), "empty role stays visible");
+        assert!(!s.is_field_visible(3), "summary is promoted to header");
+        assert!(!s.is_field_visible(4), "empty fact category stays hidden");
+        assert!(!s.is_field_visible(5), "empty knowledge stays hidden");
+    });
+    assert!(cx.debug_bounds("sheet-quick-add-fact").is_some(), "quick Add fact action is drawn");
+    assert!(cx.debug_bounds("sheet-quick-add-knowledge").is_some(), "quick Add knowledge action is drawn");
+    assert!(cx.debug_bounds("sf-add-relationships").is_none(), "empty fact category header stays hidden");
+}
+
+#[gpui::test]
+fn actions_move_between_form_and_prose(cx: &mut TestAppContext) {
+    let (sheet, _log, cx) = open(cx, mara(), character());
+    sheet.update_in(cx, |s, window, cx| {
+        s.fields_collapsed = true;
+        s.focus(window, cx);
+    });
+    cx.dispatch_action(FocusFields);
+    cx.run_until_parked();
+    sheet.read_with(cx, |s, _| assert!(!s.fields_collapsed));
+    assert_eq!(focused_field(&sheet, cx), Some(ALIASES));
+
+    cx.dispatch_action(FocusProse);
+    cx.run_until_parked();
+    assert_eq!(focused_field(&sheet, cx), None);
+    cx.simulate_input("X");
+    assert!(sheet.read_with(cx, |s, cx| s.prose(cx)).contains('X'));
+}
+
+#[gpui::test]
+fn a_standalone_type_shows_no_family_switcher(cx: &mut TestAppContext) {
+    let (sheet, _, _cx) = open(cx, mara(), character());
+    sheet.read_with(_cx, |s, _| assert!(s.type_picker.is_none()));
 }

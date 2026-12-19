@@ -188,9 +188,8 @@ paragraph_spacing = 0.5    # space between paragraphs, in lines
 - **Settings › Appearance › Prose font** lists Source Serif 4 first, then
   **The system's serif** (`font = "system-serif"`) and your installed fonts.
   The default is Source Serif 4. Book PDFs keep their own typeface.
-- **Settings › Appearance › Line length** starts on **Auto**. About 70
-  characters fit on a line in a regular window. In fullscreen or a
-  maximized window, the page widens to fit up to 140 characters.
+- **Settings › Appearance › Line length** starts on **Auto**. The page
+  widens with the window, aiming for 70 to 140 characters per line.
   Enter a number to keep the same line length wherever it fits. Clear
   the field or remove `measure` from `[prose]` to go back to Auto.
 - `paragraph_spacing` sets the height of the blank line between paragraphs

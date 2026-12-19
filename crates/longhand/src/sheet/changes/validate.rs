@@ -251,7 +251,7 @@ impl EntitySheet {
         }
     }
 
-    pub(super) fn changes_for_field(&self, key: &str) -> Vec<(usize, &FieldChange)> {
+    pub(in crate::sheet) fn changes_for_field(&self, key: &str) -> Vec<(usize, &FieldChange)> {
         self.meta.changes.iter().enumerate().filter(|(_, c)| c.field == key).collect()
     }
 }

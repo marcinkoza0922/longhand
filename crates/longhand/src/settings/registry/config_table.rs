@@ -91,7 +91,7 @@ pub(super) const SETTINGS: &[Setting] = &[
         page: APPEARANCE,
         group: "Prose",
         name: "Line length",
-        description: "Leave blank for 70 characters, with longer lines in fullscreen or a maximized window.",
+        description: "Leave blank to fit the window (70 to 140 characters).",
         keywords: &["measure", "width", "column", "margins", "auto"],
         control: Control::Number(NumberRange { min: 20., max: 200., integer: false, unit: "characters" }),
         default: Lit::Absent,

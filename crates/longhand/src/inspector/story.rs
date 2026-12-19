@@ -385,7 +385,8 @@ impl Inspector {
         v_flex().gap_3().child(header).children(stale).child(details).child(referenced).into_any_element()
     }
 
-    /// "Referenced by": a row per reference, with how it refers.
+    /// "Referenced by": grouped by reference kind, with clean labels and
+    /// muted field/role details.
     pub(super) fn render_referenced_by(
         &mut self,
         references: &[(BinderRef, String, String)],
@@ -398,13 +399,83 @@ impl Inspector {
             if references.is_empty() {
                 return empty_note(empty, c);
             }
-            let rows: Vec<_> = (references.iter().enumerate())
-                .map(|(i, (target, label, how))| {
-                    let how = (!how.is_empty()).then(|| how.clone());
-                    this.link_row(format!("reference-{i}"), target.clone(), label.clone(), how, c, cx)
-                })
-                .collect();
-            v_flex().children(rows).into_any_element()
+            type ReferenceRow = (usize, BinderRef, String, Option<String>);
+            let mut groups: Vec<(String, Vec<ReferenceRow>)> = Vec::new();
+            for (i, (target, label, how)) in references.iter().enumerate() {
+                let (group, row_label, trailing) = this.classify_reference(target, label, how);
+                if let Some((_, items)) = groups.iter_mut().find(|(g, _)| g == &group) {
+                    items.push((i, target.clone(), row_label, trailing));
+                } else {
+                    groups.push((group, vec![(i, target.clone(), row_label, trailing)]));
+                }
+            }
+            let mut body = v_flex().gap_2();
+            for (title, items) in groups {
+                let mut group = v_flex().child(div().px_1().text_xs().text_color(c.muted).child(title));
+                for (i, target, row_label, trailing) in items {
+                    group = group.child(this.link_row(format!("reference-{i}"), target, row_label, trailing, c, cx));
+                }
+                body = body.child(group);
+            }
+            body.into_any_element()
         })
+    }
+
+    fn classify_reference(
+        &self,
+        target: &BinderRef,
+        label: &str,
+        how: &str,
+    ) -> (String, String, Option<String>) {
+        if matches!(target, BinderRef::Scene(_))
+            && how.is_empty()
+            && let Some(scene) = label.strip_prefix("POV of ")
+        {
+            return ("POV".into(), scene.to_owned(), None);
+        }
+        if let BinderRef::Entity(id) = target
+            && how.is_empty()
+            && let Some((field_part, entity_name)) = label.split_once(" of ")
+        {
+            let group = self.entity_ref_group(id);
+            return (group, entity_name.to_owned(), Some(field_part.to_owned()));
+        }
+        let group = match target {
+            BinderRef::Scene(_) => "Scenes".to_owned(),
+            BinderRef::Section(_) => "Sections".to_owned(),
+            BinderRef::Event(_) => "Events".to_owned(),
+            BinderRef::Fact(_) => "Facts".to_owned(),
+            BinderRef::Thread(_) => "Threads".to_owned(),
+            BinderRef::Finding(_) => "Findings".to_owned(),
+            BinderRef::Calendar(_) => "Calendars".to_owned(),
+            BinderRef::Entity(id) => self.entity_ref_group(id),
+            BinderRef::Group(_)
+            | BinderRef::EntityType(_)
+            | BinderRef::View(_)
+            | BinderRef::Manuscript(_)
+            | BinderRef::Editorial(_)
+            | BinderRef::Manual
+            | BinderRef::Settings
+            | BinderRef::Import
+            | BinderRef::Note(_)
+            | BinderRef::Research(_)
+            | BinderRef::ResearchFolder(_)
+            | BinderRef::NoteFolder(_) => "Other".to_owned(),
+        };
+        let trailing = if how.is_empty() {
+            None
+        } else {
+            let detail = how.split_once(" · ").map_or(how, |(_, rest)| rest);
+            Some(detail.to_owned())
+        };
+        (group, label.to_owned(), trailing)
+    }
+
+    fn entity_ref_group(&self, id: &Slug) -> String {
+        match self.cards.get(id) {
+            Some(card) if card.type_name == "Event" => "Events".to_owned(),
+            Some(card) => card.type_name.clone(),
+            None => "Codex".to_owned(),
+        }
     }
 }

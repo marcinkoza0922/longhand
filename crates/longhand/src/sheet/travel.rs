@@ -15,7 +15,7 @@ use longhand_core::world::{
 };
 use longhand_core::{Project, Slug};
 
-use super::{Choice, ChoiceState, EntitySheet, EntitySheetEvent, choice_state};
+use super::{Choice, ChoiceState, EntitySheet, EntitySheetEvent, card, choice_state};
 
 /// One connected raw distance or travel route shown on a Location sheet.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -251,65 +251,98 @@ impl EntitySheet {
             let other_id = row.other_id.clone();
             let del_id = row.id.clone();
             let badge_text = if row.is_raw { "Raw" } else { &row.name };
+            let row_group = SharedString::from(format!("loc-route-group-{ix}"));
             h_flex()
                 .id(SharedString::from(format!("loc-route-{ix}")))
+                .group(row_group.clone())
+                .w_full()
+                .min_w_0()
                 .items_center()
-                .gap_1p5()
-                .px_2()
-                .py_0p5()
-                .rounded(px(4.))
-                .border_1()
-                .border_color(border)
+                .px_3()
+                .py_1()
+                .when(ix > 0, |el| el.border_t_1().border_color(card::row_divider(cx)))
                 .when(row.is_past, |el| el.opacity(0.65))
-                .hover(move |s| s.bg(hover))
+                .hover(move |s| s.bg(hover.opacity(0.4)))
                 .child(
-                    div()
-                        .px_1p5()
-                        .rounded(px(3.))
-                        .bg(if row.is_raw { muted.opacity(0.16) } else { accent.opacity(0.14) })
-                        .text_size(px(10.))
-                        .text_color(if row.is_raw { muted } else { accent })
-                        .child(badge_text.to_owned()),
+                    h_flex()
+                        .w(px(card::KEY_COL_WIDTH))
+                        .flex_none()
+                        .pr_3()
+                        .items_center()
+                        .child(
+                            div()
+                                .px_1p5()
+                                .py(px(1.))
+                                .rounded(px(3.))
+                                .bg(if row.is_raw { muted.opacity(0.14) } else { accent.opacity(0.12) })
+                                .text_xs()
+                                .font_medium()
+                                .text_color(if row.is_raw { muted } else { accent })
+                                .truncate()
+                                .child(badge_text.to_owned()),
+                        ),
                 )
                 .child(
-                    Button::new(SharedString::from(format!("loc-route-dest-{ix}")))
-                        .ghost()
-                        .xsmall()
-                        .tab_stop(false)
-                        .label(row.other_name.clone())
-                        .on_click(cx.listener(move |_, ev: &ClickEvent, _, cx| {
-                            let to_side = ev.modifiers().secondary(cx) || ev.modifiers().shift;
-                            cx.emit(EntitySheetEvent::OpenEntity { id: other_id.clone(), to_side });
-                        })),
-                )
-                .child(div().text_xs().font_medium().child(row.distance_label.clone()))
-                .when_some(row.floor_summary.clone(), |el, fl| {
-                    el.child(div().text_size(px(11.)).text_color(muted).child(format!("· {fl}")))
-                })
-                .when_some(row.span_label.clone(), |el, sp| {
-                    el.child(div().text_size(px(10.)).text_color(muted).child(format!("[{sp}]")))
-                })
-                .child(
-                    div().ml_auto().child(
-                        Button::new(SharedString::from(format!("loc-route-del-{ix}")))
-                            .ghost()
-                            .xsmall()
-                            .tab_stop(false)
-                            .icon(IconName::Close)
-                            .tooltip("Delete distance / route")
-                            .on_click(cx.listener(move |_, _, _, cx| {
-                                cx.emit(EntitySheetEvent::DeleteRoute(del_id.clone()));
-                            })),
-                    ),
+                    h_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .items_center()
+                        .gap_2()
+                        .child(
+                            h_flex()
+                                .flex_1()
+                                .min_w_0()
+                                .items_center()
+                                .gap_2()
+                                .child(
+                                    Button::new(SharedString::from(format!("loc-route-dest-{ix}")))
+                                        .ghost()
+                                        .xsmall()
+                                        .tab_stop(false)
+                                        .label(row.other_name.clone())
+                                        .on_click(cx.listener(move |_, ev: &ClickEvent, _, cx| {
+                                            let to_side = ev.modifiers().secondary(cx) || ev.modifiers().shift;
+                                            cx.emit(EntitySheetEvent::OpenEntity { id: other_id.clone(), to_side });
+                                        })),
+                                )
+                                .child(div().text_sm().font_medium().child(row.distance_label.clone()))
+                                .when_some(row.floor_summary.clone(), |el, fl| {
+                                    el.child(div().text_xs().text_color(muted).truncate().child(format!("· {fl}")))
+                                }),
+                        )
+                        .when_some(row.span_label.clone(), |el, sp| {
+                            el.child(div().flex_none().text_xs().text_color(muted).child(sp))
+                        })
+                        .child(
+                            div()
+                                .flex_none()
+                                .invisible()
+                                .group_hover(row_group, |s| s.visible())
+                                .child(
+                                    Button::new(SharedString::from(format!("loc-route-del-{ix}")))
+                                        .ghost()
+                                        .xsmall()
+                                        .tab_stop(false)
+                                        .icon(IconName::Close)
+                                        .tooltip("Delete distance / route")
+                                        .on_click(cx.listener(move |_, _, _, cx| {
+                                            cx.emit(EntitySheetEvent::DeleteRoute(del_id.clone()));
+                                        })),
+                                ),
+                        ),
                 )
         });
 
         let warnings = self.travel.warnings.iter().map(|w| {
             div()
-                .px_2()
-                .py_1()
+                .mx_3()
+                .my_1p5()
+                .px_2p5()
+                .py_1p5()
                 .rounded(px(4.))
                 .bg(warning.opacity(0.12))
+                .border_1()
+                .border_color(warning.opacity(0.3))
                 .text_xs()
                 .text_color(warning)
                 .child(format!("⚠ {w}"))
@@ -318,14 +351,14 @@ impl EntitySheet {
         let inline_form = self.route_draft.as_ref().map(|draft| {
             v_flex()
                 .w_full()
-                .gap_1()
-                .p_2()
-                .rounded(px(4.))
-                .border_1()
-                .border_color(border)
+                .gap_1p5()
+                .p_3()
+                .border_t_1()
+                .border_color(border.opacity(0.75))
+                .bg(theme.group_box)
                 .child(
                     h_flex()
-                        .gap_1()
+                        .gap_1p5()
                         .items_center()
                         .child(div().w(px(150.)).child(Select::new(&draft.target).small()))
                         .child(div().w(px(145.)).child(Select::new(&draft.kind).small()))
@@ -333,7 +366,7 @@ impl EntitySheet {
                 )
                 .child(
                     h_flex()
-                        .gap_1()
+                        .gap_1p5()
                         .items_center()
                         .child(div().flex_1().min_w_0().child(Input::new(&draft.name).small()))
                         .child(
@@ -361,51 +394,48 @@ impl EntitySheet {
         });
 
         let is_open = self.route_draft.is_some();
-        let body = v_flex()
-            .flex_1()
-            .min_w_0()
+        let header_actions = h_flex()
+            .items_center()
             .gap_1()
-            .when(self.travel.routes.is_empty() && !is_open, |el| {
-                el.child(div().text_xs().text_color(muted).px_1().child("No distances or routes recorded yet."))
+            .when(!is_open, |el| {
+                el.child(
+                    Button::new("loc-route-add")
+                        .debug_selector(|| "loc-route-add".into())
+                        .ghost()
+                        .xsmall()
+                        .tab_stop(false)
+                        .icon(IconName::Plus)
+                        .label("Add distance / route…")
+                        .text_color(muted)
+                        .on_click(cx.listener(|this, _, window, cx| this.open_route_draft(window, cx))),
+                )
             })
-            .children(rows)
-            .children(warnings)
-            .children(inline_form)
             .child(
-                h_flex()
-                    .gap_1()
-                    .when(!is_open, |el| {
-                        el.child(
-                            Button::new("loc-route-add")
-                                .debug_selector(|| "loc-route-add".into())
-                                .ghost()
-                                .xsmall()
-                                .icon(IconName::Plus)
-                                .label("Add distance / route…")
-                                .on_click(cx.listener(|this, _, window, cx| this.open_route_draft(window, cx))),
-                        )
-                    })
-                    .child(
-                        Button::new("loc-open-world-settings")
-                            .ghost()
-                            .xsmall()
-                            .tab_stop(false)
-                            .label("Units & Travel…")
-                            .tooltip("Configure custom units, coordinate frames, and travel modes")
-                            .on_click(cx.listener(|_, _, _, cx| {
-                                cx.emit(EntitySheetEvent::OpenWorldSettings);
-                            })),
-                    ),
+                Button::new("loc-open-world-settings")
+                    .ghost()
+                    .xsmall()
+                    .tab_stop(false)
+                    .label("Units & Travel…")
+                    .text_color(muted)
+                    .tooltip("Configure custom units, coordinate frames, and travel modes")
+                    .on_click(cx.listener(|_, _, _, cx| {
+                        cx.emit(EntitySheetEvent::OpenWorldSettings);
+                    })),
             );
 
+        let has_body = !self.travel.routes.is_empty() || !self.travel.warnings.is_empty() || inline_form.is_some();
+        let header = card::section_header(
+            "Distances",
+            (!self.travel.routes.is_empty()).then_some(self.travel.routes.len()),
+            Some(header_actions.into_any_element()),
+            has_body,
+            cx,
+        );
+
         Some(
-            h_flex()
-                .w_full()
-                .items_start()
-                .gap_2()
-                .py_0p5()
-                .child(div().w(px(100.)).flex_none().pt(px(5.)).text_xs().text_color(muted).child("Distances"))
-                .child(body)
+            card::section_card(cx)
+                .child(header)
+                .when(has_body, |el| el.child(v_flex().w_full().children(rows).children(warnings).children(inline_form)))
                 .into_any_element(),
         )
     }

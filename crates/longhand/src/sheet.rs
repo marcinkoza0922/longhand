@@ -12,8 +12,7 @@
 
 use gpui_kit::component::input::{IndentInline, InputEvent, InputState, OutdentInline, TextareaState};
 use gpui_kit::component::select::{SelectEvent, SelectItem, SelectState};
-use gpui_kit::component::{ActiveTheme as _, StyledExt as _, h_flex};
-use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::component::{ActiveTheme as _, h_flex};
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::entity::{
@@ -26,6 +25,7 @@ use crate::editor::{SceneEditor, SceneEditorEvent, ProseKind};
 use crate::inspector::StaleScene;
 
 mod appearance;
+mod card;
 mod changes;
 mod controls;
 mod dates;
@@ -33,6 +33,8 @@ mod edits;
 mod events;
 mod fields;
 mod knowledge;
+mod layout;
+mod refs;
 mod render;
 mod schema;
 mod structured;
@@ -42,6 +44,7 @@ mod tests;
 
 pub use events::EntitySheetEvent;
 pub use knowledge::SheetKnowledge;
+pub(crate) use render::provenance_badge;
 pub use travel::SheetTravel;
 
 pub const CONTEXT: &str = "EntitySheet";
@@ -220,14 +223,15 @@ impl EntitySheet {
         let subscriptions = vec![
             cx.subscribe(&body, |this, _, event: &SceneEditorEvent, cx| {
                 match event {
-                    SceneEditorEvent::Changed
-                    | SceneEditorEvent::SelectionChanged
-                    | SceneEditorEvent::HeightChanged
-                    | SceneEditorEvent::Focused => {
+                    SceneEditorEvent::Changed | SceneEditorEvent::SelectionChanged => {
                         this.scroll_to_caret = true;
                         cx.notify();
                     }
-                    SceneEditorEvent::TitleChanged(_)
+                    SceneEditorEvent::HeightChanged => {
+                        cx.notify();
+                    }
+                    SceneEditorEvent::Focused
+                    | SceneEditorEvent::TitleChanged(_)
                     | SceneEditorEvent::OpenEntity { .. }
                     | SceneEditorEvent::AnnotationsChanged
                     | SceneEditorEvent::Create(_)
@@ -411,42 +415,30 @@ impl EntitySheet {
         self.name.update(cx, |name, cx| name.focus(window, cx));
     }
 
-    /// Focus the first field of the form (the name if the type has none
-    /// that takes focus directly).
+    /// Focus the first visible field of the form (or the summary, or the name
+    /// if the type has none that takes focus directly).
     pub fn focus_fields(&self, window: &mut Window, cx: &mut Context<Self>) {
-        let first = self.fields.iter().find_map(|field| match &field.control {
+        let handle_of = |field: &Field| match &field.control {
             Control::Line(input) => Some(input.read(cx).focus_handle(cx)),
             Control::Long(input) => Some(input.read(cx).focus_handle(cx)),
             Control::Choice(select) => Some(select.read(cx).focus_handle(cx)),
             Control::List(items) => items.first().map(|item| item.input.read(cx).focus_handle(cx)),
             Control::Bool | Control::Ref => None,
-        });
-        match first {
+        };
+        let first_visible = self
+            .fields
+            .iter()
+            .enumerate()
+            .filter(|(ix, _)| self.is_field_visible(*ix))
+            .find_map(|(_, field)| handle_of(field));
+        let summary = self.summary_index().and_then(|ix| self.fields.get(ix)).and_then(handle_of);
+        match first_visible.or(summary) {
             Some(handle) => handle.focus(window, cx),
             // A note's name isn't edited here.
             None if self.note.is_some() => self.focus(window, cx),
             None => self.focus_name(window, cx),
         }
     }
-}
-
-/// Who wrote a record, as sheets show it in their header: an unreviewed
-/// (`agent`) one stands out.
-pub(crate) fn provenance_badge(provenance: Provenance, cx: &App) -> Div {
-    let theme = cx.theme();
-    let (fg, border) = match provenance {
-        Provenance::Agent => (theme.warning, theme.warning),
-        Provenance::Confirmed => (theme.success, theme.border),
-        Provenance::Human => (theme.muted_foreground, theme.border),
-    };
-    div()
-        .px_1p5()
-        .rounded(px(3.))
-        .border_1()
-        .border_color(border)
-        .text_color(fg)
-        .when(provenance == Provenance::Agent, |this| this.bg(theme.warning.opacity(0.12)).font_semibold())
-        .child(provenance.label())
 }
 
 /// A form row: a label column, then whatever the caller adds.

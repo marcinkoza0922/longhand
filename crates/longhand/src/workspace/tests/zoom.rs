@@ -99,20 +99,28 @@ fn sheet(cx: &mut VisualTestContext) -> f32 {
 }
 
 #[gpui::test]
-fn fullscreen_and_focus_widen_the_page_and_restore_it_on_exit(cx: &mut TestAppContext) {
+fn resizing_the_window_and_focus_widen_the_page_with_limits(cx: &mut TestAppContext) {
     let (_dir, _root, _workspace, cx) = setup(cx);
-    cx.simulate_resize(size(px(2000.), px(1000.)));
-    let usual = sheet(cx);
-    cx.update(|window, _| window.toggle_fullscreen());
-    let fullscreen = sheet(cx);
-    assert!(fullscreen > usual * 1.3, "{usual} to {fullscreen}");
+    cx.simulate_resize(size(px(1400.), px(800.)));
+    let regular = sheet(cx);
+    cx.simulate_resize(size(px(2200.), px(1000.)));
+    let wide = sheet(cx);
+    assert!(wide > regular * 1.3, "{regular} to {wide}");
+    cx.simulate_resize(size(px(3200.), px(1000.)));
+    let capped = sheet(cx);
+    assert!(capped >= wide, "{wide} to {capped}");
+    cx.simulate_resize(size(px(4000.), px(1000.)));
+    assert_eq!(sheet(cx), capped, "stops at the upper line-length limit");
+
+    cx.simulate_resize(size(px(2200.), px(1000.)));
+    assert_eq!(sheet(cx), wide);
     keys(cx, "ctrl-alt-z");
     let focus = sheet(cx);
-    assert!(focus > fullscreen && focus < 2000., "{fullscreen} to {focus}");
+    assert!(focus > wide && focus < 2200., "{wide} to {focus}");
     keys(cx, "ctrl-alt-z");
-    assert_eq!(sheet(cx), fullscreen);
-    cx.update(|window, _| window.toggle_fullscreen());
-    assert_eq!(sheet(cx), usual);
+    assert_eq!(sheet(cx), wide);
+    cx.simulate_resize(size(px(1400.), px(800.)));
+    assert_eq!(sheet(cx), regular);
 }
 
 #[gpui::test]
@@ -136,20 +144,22 @@ fn windowed_focus_follows_the_window_and_zoom_with_limits(cx: &mut TestAppContex
 }
 
 #[gpui::test]
-fn explicit_line_lengths_still_control_fullscreen_and_focus(cx: &mut TestAppContext) {
+fn explicit_line_lengths_still_control_window_resizes_and_focus(cx: &mut TestAppContext) {
     let (_dir, _root, _workspace, cx) = setup(cx);
-    cx.simulate_resize(size(px(2200.), px(1000.)));
-    let usual = sheet(cx);
-    cx.update(|window, cx| {
+    cx.update(|_, cx| {
         let config = cx.global_mut::<Config>();
         config.prose.measure = Some(70.);
         config.focus.measure = Some(100.);
-        window.toggle_fullscreen();
     });
-    assert_eq!(sheet(cx), usual);
+    cx.simulate_resize(size(px(1400.), px(800.)));
+    let fixed = sheet(cx);
+    cx.simulate_resize(size(px(2200.), px(1000.)));
+    assert_eq!(sheet(cx), fixed);
+    cx.update(|window, _| window.toggle_fullscreen());
+    assert_eq!(sheet(cx), fixed);
     keys(cx, "ctrl-alt-z");
     let focus = sheet(cx);
-    assert!(focus > usual);
+    assert!(focus > fixed);
     cx.simulate_resize(size(px(2600.), px(1000.)));
     assert_eq!(sheet(cx), focus);
     cx.update(|_, cx| cx.set_global(Spacing { measure: Some(130.), ..Spacing::default() }));

@@ -62,7 +62,7 @@ See [Themes](appearance.md#themes).
 | `font` | `"Source Serif 4"` | A font family or `"system-serif"` for the system's serif. | Settings › Appearance › Prose font |
 | `size` | `17` | Font size, in pixels. | Settings › Appearance › Size |
 | `line_height` | `1.6` | Line height, as a multiple of the size. | Settings › Appearance › Line height |
-| `measure` | Auto (key omitted) | Line length in characters. Auto uses 70 in a regular window and up to 140 when maximized or fullscreen. | Settings › Appearance › Line length |
+| `measure` | Auto (key omitted) | Line length in characters. Auto aims for 70 to 140 characters per line, depending on window width. | Settings › Appearance › Line length |
 | `paragraph_spacing` | `0.5` | Space between paragraphs, in lines. | Settings › Appearance › Paragraph spacing |
 
 For one novel, [Writing and Reviewing](appearance.md#writing-and-reviewing-layouts)

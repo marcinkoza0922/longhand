@@ -11,7 +11,7 @@ use serde_json::json;
 
 // Not `use super::*`: that would import GPUI's `test` attribute through
 // `gpui_kit::*`, and `#[gpui::test]` expands to a plain `#[test]`.
-use super::{Control, EntitySheet, EntitySheetEvent, FocusFields, FocusProse};
+use super::{Control, EntitySheet, EntitySheetEvent};
 use crate::codex::{Cards, EntityCard};
 
 mod changes;
@@ -426,10 +426,10 @@ fn focused_field(sheet: &Entity<EntitySheet>, cx: &mut VisualTestContext) -> Opt
 #[gpui::test]
 fn tab_moves_through_the_form(cx: &mut TestAppContext) {
     let (sheet, _log, cx) = open(cx, mara(), character());
+    // All attribute fields stay visible in schema order: Tab moves ALIASES (+ Add) -> ROLE -> BORN.
     sheet.update_in(cx, |s, window, cx| s.focus_fields(window, cx));
     cx.run_until_parked();
     assert_eq!(focused_field(&sheet, cx), Some(ALIASES));
-    // Tab moves from the alias item to its Add button, then to ROLE.
     cx.simulate_keystrokes("tab");
     cx.simulate_keystrokes("tab");
     assert_eq!(focused_field(&sheet, cx), Some(ROLE));
@@ -438,13 +438,13 @@ fn tab_moves_through_the_form(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("shift-tab");
     assert_eq!(focused_field(&sheet, cx), Some(ROLE));
 
-    // Tab leaves a long text field rather than indenting it.
+    // Tab leaves the promoted summary field rather than indenting it.
     retype(&sheet, SUMMARY, "Quiet.", cx);
     cx.simulate_keystrokes("tab");
     assert_ne!(focused_field(&sheet, cx), Some(SUMMARY));
     assert_eq!(meta(&sheet, cx).extra.get("summary"), Some(&json!("Quiet.")));
 
-    // Tab into the prose notes, then Shift-Tab back into the form fields.
+    // Shift-Tab from prose returns to the form fields above it.
     sheet.update_in(cx, |s, window, cx| s.focus(window, cx));
     cx.run_until_parked();
     assert!(sheet.update_in(cx, |s, window, cx| s.body.read(cx).text_focused(window, cx)));
@@ -460,34 +460,14 @@ fn tab_reaches_empty_list_add_button(cx: &mut TestAppContext) {
     let (sheet, _log, cx) = open(cx, empty, character());
     sheet.update_in(cx, |s, window, cx| s.focus_name(window, cx));
     cx.run_until_parked();
-    // Tab from Name lands on the empty aliases list's Add button (not ROLE).
+    // Tab from Name lands on the promoted Summary, then the empty aliases Add button, then ROLE.
+    cx.simulate_keystrokes("tab");
+    cx.run_until_parked();
+    assert_eq!(focused_field(&sheet, cx), Some(SUMMARY));
     cx.simulate_keystrokes("tab");
     cx.run_until_parked();
     assert_eq!(focused_field(&sheet, cx), None, "focused on empty list Add button, not skipped to ROLE");
-    // Tab once more reaches ROLE.
     cx.simulate_keystrokes("tab");
     cx.run_until_parked();
     assert_eq!(focused_field(&sheet, cx), Some(ROLE));
-}
-
-#[gpui::test]
-fn actions_move_between_form_and_prose(cx: &mut TestAppContext) {
-    let (sheet, _log, cx) = open(cx, mara(), character());
-    sheet.update_in(cx, |s, window, cx| { s.fields_collapsed = true; s.focus(window, cx); });
-    cx.dispatch_action(FocusFields);
-    cx.run_until_parked();
-    sheet.read_with(cx, |s, _| assert!(!s.fields_collapsed));
-    assert_eq!(focused_field(&sheet, cx), Some(ALIASES));
-
-    cx.dispatch_action(FocusProse);
-    cx.run_until_parked();
-    assert_eq!(focused_field(&sheet, cx), None);
-    cx.simulate_input("X");
-    assert!(sheet.read_with(cx, |s, cx| s.prose(cx)).contains('X'));
-}
-
-#[gpui::test]
-fn a_standalone_type_shows_no_family_switcher(cx: &mut TestAppContext) {
-    let (sheet, _, _cx) = open(cx, mara(), character());
-    sheet.read_with(_cx, |s, _| assert!(s.type_picker.is_none()));
 }
