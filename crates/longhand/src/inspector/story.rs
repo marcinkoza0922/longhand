@@ -4,16 +4,22 @@
 //! summary and what refers to it; and staleness, for records and entities.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::input::Input;
+use gpui_kit::component::{Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::entity::Provenance;
 
-use super::{Colors, Inspector, InspectorEvent, SceneInfo, Section, Subject, empty_note, field};
+use super::render::{SectionOpts, section_stack};
+use super::subjects::FILTER_THRESHOLD;
+use super::{Colors, Inspector, InspectorEvent, SceneInfo, Section, empty_note};
 use crate::binder::BinderRef;
-use crate::create::What;
-use crate::picker::{Picked, Picker, PickerItem};
+
+/// Default row cap for "Based on this scene".
+const BASED_ON_LIMIT: usize = 8;
+/// Default row cap per group in "Referenced by".
+const REF_GROUP_LIMIT: usize = 6;
 
 /// A scene a stale record was derived from, which changed since or is gone.
 #[derive(Debug, Clone, PartialEq)]
@@ -73,146 +79,6 @@ pub struct RecordInfo {
 }
 
 impl Inspector {
-    // ---- A scene's threads ------------------------------------------------
-
-    fn set_threads(&mut self, threads: Vec<Slug>, cx: &mut Context<Self>) {
-        self.apply(|meta| meta.threads = threads, cx);
-    }
-
-    fn add_thread(&mut self, id: Slug, cx: &mut Context<Self>) {
-        let Some(mut threads) = self.scene_meta().map(|m| m.threads.clone()) else { return };
-        threads.push(id);
-        self.set_threads(threads, cx);
-    }
-
-    /// Ask for a thread to add to the scene: the threads it isn't in yet.
-    fn pick_thread(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Subject::Scene(info) = &self.subject else { return };
-        let available: Vec<(Slug, String)> =
-            info.threads.iter().filter(|(id, _)| !info.meta.threads.contains(id)).cloned().collect();
-        let items = available.iter().map(|(id, title)| PickerItem::new(title.clone()).detail(id.to_string())).collect();
-        self.ask_for_thread("Add the scene to a thread…", available, items, window, cx);
-    }
-
-    /// Ask for a thread to add the scene to or take it out of, for the
-    /// outline, which has no list to take one off.
-    pub(crate) fn pick_threads(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Subject::Scene(info) = &self.subject else { return };
-        let detail = |id: &Slug| if info.meta.threads.contains(id) { "in it: take it out" } else { "add it" };
-        let items = info.threads.iter().map(|(id, title)| PickerItem::new(title.clone()).detail(detail(id))).collect();
-        self.ask_for_thread("The scene's threads…", info.threads.clone(), items, window, cx);
-    }
-
-    fn ask_for_thread(
-        &mut self,
-        ask: &'static str,
-        available: Vec<(Slug, String)>,
-        items: Vec<PickerItem>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let this = cx.entity().downgrade();
-        Picker::open_or_create(
-            ask,
-            items,
-            "New thread",
-            move |picked, _, cx| {
-                let asked = this.update(cx, |this, cx| match picked {
-                    Picked::Item(ix) => {
-                        let Some((id, _)) = available.get(ix).cloned() else { return };
-                        match this.scene_meta().map(|meta| meta.threads.clone()) {
-                            Some(mut threads) if threads.contains(&id) => {
-                                threads.retain(|thread| *thread != id);
-                                this.set_threads(threads, cx);
-                            }
-                            Some(_) | None => this.add_thread(id, cx),
-                        }
-                    }
-                    Picked::New(title) => this.create(What::Thread, title, Self::add_thread, cx),
-                });
-                asked.ok(); // gone with its window
-            },
-            window,
-            cx,
-        );
-    }
-
-    /// The form's Threads field: a chip per thread (opens it, or removes
-    /// it), "Add…", and the threads its events put it in.
-    pub(super) fn render_threads_field(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> Div {
-        let name = |id: &Slug| info.threads.iter().find(|(t, _)| t == id).map(|(_, title)| title.clone());
-        let chips = info.meta.threads.iter().enumerate().map(|(n, id)| {
-            let (label, found) = match name(id) {
-                Some(title) => (title, true),
-                None => (format!("{id} (missing)"), false),
-            };
-            let (open, remove) = (id.clone(), id.clone());
-            h_flex()
-                .debug_selector({
-                    let id = id.clone();
-                    move || format!("scene-thread-{id}")
-                })
-                .gap_0p5()
-                .pl_1()
-                .rounded(px(4.))
-                .border_1()
-                .border_color(c.bar_track)
-                .child(
-                    Button::new(SharedString::from(format!("inspector-thread-{n}")))
-                        .ghost()
-                        .xsmall()
-                        .label(label)
-                        .when(!found, |this| this.text_color(c.danger))
-                        .tooltip("Open the thread")
-                        .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
-                            cx.emit(InspectorEvent::Open(BinderRef::Thread(open.clone())))
-                        })),
-                )
-                .child(
-                    div().debug_selector(move || format!("scene-thread-remove-{n}")).child(
-                        Button::new(SharedString::from(format!("inspector-thread-remove-{n}")))
-                            .ghost()
-                            .xsmall()
-                            .icon(IconName::Close)
-                            .tooltip("Take the scene out of this thread")
-                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                                let Some(mut threads) = this.scene_meta().map(|m| m.threads.clone()) else { return };
-                                threads.retain(|t| t != &remove);
-                                this.set_threads(threads, cx);
-                            })),
-                    ),
-                )
-        });
-        let add = div().debug_selector(|| "scene-thread-add".into()).child(
-            Button::new("inspector-thread-add")
-                .ghost()
-                .xsmall()
-                .icon(IconName::Plus)
-                .label("Add…")
-                .tooltip("Add to a thread, or make one")
-                .on_click(cx.listener(|this, _, window, cx| this.pick_thread(window, cx))),
-        );
-        let inherited: Vec<String> =
-            info.inherited_threads.iter().map(|id| name(id).unwrap_or_else(|| id.to_string())).collect();
-        let through_events: Vec<String> =
-            info.event_threads.iter().map(|id| name(id).unwrap_or_else(|| id.to_string())).collect();
-        let control = v_flex()
-            .gap_0p5()
-            .child(h_flex().flex_wrap().gap_1().children(chips).child(add))
-            .when(!inherited.is_empty(), |this| {
-                this.child(div().text_xs().text_color(c.muted).child(format!("Inherited · {}", inherited.join(", "))))
-            })
-            .when(!through_events.is_empty(), |this| {
-                this.child(
-                    div()
-                        .text_xs()
-                        .text_color(c.muted)
-                        .child(format!("From events · {}", through_events.join(", "))),
-                )
-            });
-        field("Threads", control, None, c)
-    }
-
     // ---- A scene's story records ------------------------------------------
 
     /// The events the scene shows, and the records based on it; each
@@ -241,23 +107,32 @@ impl Inspector {
                 0 => info.based_on.len().to_string(),
                 n => format!("{} · {n} stale", info.based_on.len()),
             });
-            out.push(self.section(Section::BasedOn, detail, c, cx, |this, cx| {
-                let rows: Vec<_> = (info.based_on.iter())
-                    .map(|(target, title, kind, stale)| {
-                        let trailing = if *stale { format!("{kind} · stale") } else { kind.clone() };
+            let opts = SectionOpts {
+                detail,
+                tooltip: Some("What an agent wrote from this scene; stale entries were written before it changed."),
+                alert: stale > 0,
+                expand_when_alert: true,
+            };
+            out.push(self.section_with(Section::BasedOn, opts, c, cx, |this, cx| {
+                let mut ordered: Vec<&(BinderRef, String, String, bool)> = info.based_on.iter().collect();
+                ordered.sort_by_key(|(_, _, _, is_stale)| !*is_stale);
+                let total = ordered.len();
+                let expanded = this.expanded_lists.contains("based-on");
+                let limit = if expanded { total } else { BASED_ON_LIMIT.min(total) };
+                let rows: Vec<_> = ordered
+                    .into_iter()
+                    .take(limit)
+                    .map(|(target, title, kind, is_stale)| {
+                        let trailing = if *is_stale { format!("{kind} · stale") } else { kind.clone() };
                         let selector = format!("based-on-{}", target.id());
-                        this.marked_row(selector, target.clone(), title.clone(), trailing, *stale, c, cx)
+                        this.marked_row(selector, target.clone(), title.clone(), trailing, *is_stale, c, cx)
                     })
                     .collect();
-                v_flex()
-                    .gap_1()
-                    .child(
-                        div().px_1().text_xs().text_color(c.muted).child(
-                            "What an agent wrote from this scene; stale ones were written before it changed.",
-                        ),
-                    )
-                    .child(v_flex().children(rows))
-                    .into_any_element()
+                let mut list = v_flex().children(rows);
+                if total > BASED_ON_LIMIT {
+                    list = list.child(this.list_toggle("based-on", total, "entries", c, cx));
+                }
+                list.into_any_element()
             }));
         }
         out
@@ -295,7 +170,13 @@ impl Inspector {
             return None;
         }
         let target = target.clone();
-        Some(self.section(Section::Stale, Some(stale.len().to_string()), c, cx, |this, cx| {
+        let opts = SectionOpts {
+            detail: Some(stale.len().to_string()),
+            tooltip: Some("Scenes changed since this was written; check it against them."),
+            alert: true,
+            expand_when_alert: true,
+        };
+        Some(self.section_with(Section::Stale, opts, c, cx, |this, cx| {
             let mut body = v_flex().gap_1().child(
                 div()
                     .px_1()
@@ -343,18 +224,32 @@ impl Inspector {
             Provenance::Confirmed => format!("{} · generated, reviewed", info.kind),
             Provenance::Human => info.kind.to_owned(),
         };
+        let show_filter = info.referenced_by.len() > FILTER_THRESHOLD;
+        let query = if show_filter { self.list_filter.read(cx).value().trim().to_lowercase() } else { String::new() };
         let header = v_flex()
-            .px_1()
-            .child(div().text_base().font_semibold().child(info.title.clone()))
-            .child(div().text_xs().text_color(c.muted).child(byline));
-        let stale = self.render_stale(&info.target, &info.stale, c, cx);
+            .gap_2()
+            .child(
+                v_flex()
+                    .px_1()
+                    .child(div().text_base().font_semibold().child(info.title.clone()))
+                    .child(div().text_xs().text_color(c.muted).child(byline)),
+            )
+            .when(show_filter, |this| {
+                this.child(
+                    div().px_1().debug_selector(|| "inspector-list-filter".into()).child(
+                        Input::new(&self.list_filter).small().cleanable(true).aria_label("Filter references"),
+                    ),
+                )
+            })
+            .into_any_element();
+        let mut sections = vec![header];
+        if let Some(stale) = self.render_stale(&info.target, &info.stale, c, cx) {
+            sections.push(stale);
+        }
         let details = self.section(Section::Details, None, c, cx, |this, cx| {
             let mut body = v_flex().gap_1().px_1();
             for (n, (label, links)) in info.details.iter().enumerate() {
-                // Links are underlined, so they need no commas between them.
-                // A value longer than the column wraps inside it rather than
-                // running past the panel's edge.
-                let mut value = h_flex().flex_1().min_w_0().flex_wrap().gap_x_2();
+                let mut value = h_flex().flex_1().min_w_0().flex_wrap().gap_x_2().gap_y_0p5();
                 if links.is_empty() {
                     value = value.child(div().text_color(c.muted).child("None"));
                 }
@@ -381,39 +276,85 @@ impl Inspector {
             }
             body.into_any_element()
         });
-        let referenced = self.render_referenced_by(&info.referenced_by, "Nothing refers to it yet.", c, cx);
-        v_flex().gap_3().child(header).children(stale).child(details).child(referenced).into_any_element()
+        sections.push(details);
+        let referenced = self.render_referenced_by(&info.referenced_by, &query, "Nothing refers to it yet.", c, cx);
+        sections.push(referenced);
+        section_stack(sections, c)
     }
 
-    /// "Referenced by": grouped by reference kind, with clean labels and
-    /// muted field/role details.
+    /// "Referenced by": grouped by reference kind, with clean labels,
+    /// per-group caps, and optional live filtering.
     pub(super) fn render_referenced_by(
         &mut self,
         references: &[(BinderRef, String, String)],
+        query: &str,
         empty: &'static str,
         c: Colors,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let detail = (!references.is_empty()).then(|| references.len().to_string());
+        type ReferenceRow = (usize, BinderRef, String, Option<String>);
+        let mut groups: Vec<(String, Vec<ReferenceRow>)> = Vec::new();
+        let mut matched_total = 0usize;
+        for (i, (target, label, how)) in references.iter().enumerate() {
+            let (group, row_label, trailing) = self.classify_reference(target, label, how);
+            if !query.is_empty() {
+                let matches = row_label.to_lowercase().contains(query)
+                    || group.to_lowercase().contains(query)
+                    || trailing.as_deref().is_some_and(|t| t.to_lowercase().contains(query));
+                if !matches {
+                    continue;
+                }
+            }
+            matched_total += 1;
+            if let Some((_, items)) = groups.iter_mut().find(|(g, _)| g == &group) {
+                items.push((i, target.clone(), row_label, trailing));
+            } else {
+                groups.push((group, vec![(i, target.clone(), row_label, trailing)]));
+            }
+        }
+        let detail = if references.is_empty() {
+            None
+        } else if !query.is_empty() {
+            Some(format!("{matched_total} of {}", references.len()))
+        } else {
+            Some(references.len().to_string())
+        };
         self.section(Section::ReferencedBy, detail, c, cx, |this, cx| {
             if references.is_empty() {
                 return empty_note(empty, c);
             }
-            type ReferenceRow = (usize, BinderRef, String, Option<String>);
-            let mut groups: Vec<(String, Vec<ReferenceRow>)> = Vec::new();
-            for (i, (target, label, how)) in references.iter().enumerate() {
-                let (group, row_label, trailing) = this.classify_reference(target, label, how);
-                if let Some((_, items)) = groups.iter_mut().find(|(g, _)| g == &group) {
-                    items.push((i, target.clone(), row_label, trailing));
-                } else {
-                    groups.push((group, vec![(i, target.clone(), row_label, trailing)]));
-                }
+            if groups.is_empty() {
+                return empty_note("No matching references.", c);
             }
             let mut body = v_flex().gap_2();
             for (title, items) in groups {
-                let mut group = v_flex().child(div().px_1().text_xs().text_color(c.muted).child(title));
-                for (i, target, row_label, trailing) in items {
+                let total = items.len();
+                let group_key = format!("ref-group-{title}");
+                let expanded = !query.is_empty() || this.expanded_lists.contains(&group_key);
+                let limit = if expanded { total } else { REF_GROUP_LIMIT.min(total) };
+                let heading = if total > 1 { format!("{title} · {total}") } else { title.clone() };
+                let mut group = v_flex().child(div().px_1().text_xs().text_color(c.muted).child(heading));
+                for (i, target, row_label, trailing) in items.into_iter().take(limit) {
                     group = group.child(this.link_row(format!("reference-{i}"), target, row_label, trailing, c, cx));
+                }
+                if query.is_empty() && total > REF_GROUP_LIMIT {
+                    let toggle_label = if expanded { "Show fewer".to_owned() } else { format!("Show all {total}") };
+                    let key_for_click = group_key.clone();
+                    group = group.child(
+                        h_flex().px_1().child(
+                            Button::new(SharedString::from(format!("expand-{group_key}")))
+                                .ghost()
+                                .xsmall()
+                                .text_color(c.muted)
+                                .label(toggle_label)
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    if !this.expanded_lists.remove(&key_for_click) {
+                                        this.expanded_lists.insert(key_for_click.clone());
+                                    }
+                                    cx.notify();
+                                })),
+                        ),
+                    );
                 }
                 body = body.child(group);
             }
@@ -474,7 +415,7 @@ impl Inspector {
     fn entity_ref_group(&self, id: &Slug) -> String {
         match self.cards.get(id) {
             Some(card) if card.type_name == "Event" => "Events".to_owned(),
-            Some(card) => card.type_name.clone(),
+            Some(card) => card.type_name.split_once(" › ").map_or(card.type_name.as_str(), |(top, _)| top).to_owned(),
             None => "Codex".to_owned(),
         }
     }

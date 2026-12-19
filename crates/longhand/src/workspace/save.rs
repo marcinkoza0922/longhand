@@ -332,6 +332,7 @@ impl Workspace {
             pane_split: self.panels.saved_split(),
             show_empty_types: self.show_empty_types,
             show_more_fields: self.inspector.read(cx).shows_more(),
+            inspector_collapsed: self.inspector.read(cx).collapsed_overrides(),
             history_scope: Some(self.bottom_panel.read(cx).history_scope().key().to_owned()),
             recent_commands: self.recent_commands.clone(),
             last_type: self.last_type.as_ref().map(ToString::to_string),

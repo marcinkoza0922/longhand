@@ -7,6 +7,7 @@ use gpui_kit::*;
 
 use super::Workspace;
 use crate::bottom_panel::Tab;
+use crate::inspector::InspectorTab;
 use crate::ui_state::{Layout, LayoutState, Spacing};
 
 mod spacing;
@@ -16,6 +17,10 @@ actions!(workspace, [WritingLayout, ReviewingLayout, SwitchLayout, LayoutSpacing
 impl LayoutState {
     pub(super) fn tab(&self) -> Tab {
         self.bottom_tab.as_deref().and_then(Tab::from_key).unwrap_or(Tab::Review)
+    }
+
+    pub(super) fn inspector_tab(&self) -> InspectorTab {
+        self.inspector_tab.as_deref().and_then(InspectorTab::from_key).unwrap_or_default()
     }
 }
 
@@ -41,6 +46,7 @@ impl Workspace {
             hide_inspector: !inspector,
             show_bottom_panel,
             bottom_tab: Some(self.bottom_panel.read(cx).tab().key().to_owned()),
+            inspector_tab: Some(self.inspector.read(cx).tab().key().to_owned()),
             marks: self.chosen_marks(),
             spacing: Spacing::get(cx),
             ..LayoutState::default()
@@ -86,6 +92,7 @@ impl Workspace {
                 && (self.binder.focus_handle(cx).contains_focused(window, cx)
                     || self.binder_filter.focus_handle(cx).contains_focused(window, cx)));
         self.bottom_panel.update(cx, |panel, cx| panel.set_tab(next.tab(), cx));
+        self.inspector.update(cx, |inspector, cx| inspector.set_tab(next.inspector_tab(), cx));
         if self.show_bottom_panel {
             self.history_changed(cx);
         }

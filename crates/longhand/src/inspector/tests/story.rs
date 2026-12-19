@@ -162,6 +162,7 @@ fn a_scene_lists_its_events_and_the_records_based_on_it(cx: &mut TestAppContext)
         (BinderRef::Entity(slug("mara-voss")), "Mara Voss".into(), "Character".into(), false),
     ];
     let (_inspector, cx, events) = setup(cx, Subject::Scene(info));
+    click(cx, "inspector-tab-story");
     click(cx, "depicts-arrives");
     assert_eq!(last_event(&events), InspectorEvent::Open(BinderRef::Event(slug("arrives"))));
     click(cx, "based-on-fact:owes");

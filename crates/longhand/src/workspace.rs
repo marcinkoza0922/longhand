@@ -214,7 +214,8 @@ impl Workspace {
         let binder = cx.new(|cx| TreeState::new(cx).items(rows));
         let binder_filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter"));
         let cards = codex_data::cards(&project);
-        let inspector = cx.new(|cx| Inspector::new(cards.clone(), restored.show_more_fields, window, cx));
+        let (tab_in, collapsed) = (current.inspector_tab(), &restored.inspector_collapsed);
+        let inspector = cx.new(|cx| Inspector::new(cards.clone(), restored.show_more_fields, tab_in, collapsed, window, cx));
         let tab = current.tab();
         let scope = restored
             .history_scope

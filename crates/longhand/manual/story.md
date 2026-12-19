@@ -384,11 +384,11 @@ opens it. The inspector shows the selected row.
 
 Does Mara already know who her father is? Open a scene or select it on the
 corkboard or outline. Once the novel has a [fact](#event-fact-and-thread-forms),
-**Continuity** in the [inspector](structure.md#the-inspector) shows what
+**Continuity** on the **Story** tab of the [inspector](structure.md#the-inspector) shows what
 the POV character and **The reader** know through that scene.
 
 In the sample novel, open *The Audience*. Mara suspects the truth.
-The reader knows it. Click *The Summer House* under the reader’s answer
+The reader knows it. Click *The Summer House* beside the reader’s answer
 to revisit the reveal. Click the statement to edit the fact.
 
 - The POV follows story time. If the scene has no usable date, Longhand
@@ -401,8 +401,11 @@ to revisit the reveal. Click the statement to edit the fact.
   **Conflicting states** means two different answers took effect at the
   same step. Check the changes in the fact’s form.
 
-The first three facts give priority to changes here, conflicts and stale
-facts. Choose **Show all** for the rest. To try this with your own novel,
+Continuity starts with facts relevant to the scene—changes here, conflicts,
+stale or tracked facts, and active knowledge involving the scene's POV or
+mentioned entries—and offers **Show all** for the rest. Expand a fact's
+sources link to inspect its other source scenes, or choose **Track** to watch
+the current scene's prose for staleness. To try this with your own novel,
 create a fact and give the character and **The reader** their own changes.
 An agent is optional.
 

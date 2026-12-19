@@ -428,7 +428,7 @@ See [Planning and reading](planning.md).
 
 ### The inspector
 
-`Tab` and `Shift+Tab` move between its controls and rows, `Enter` or `Space` activates one, and `Escape` returns to the editor. See [the inspector](structure.md#the-inspector).
+`Tab` and `Shift+Tab` move between its controls and rows, `Enter` or `Space` activates one, {inspector::PreviousTab} and {inspector::NextTab} switch scene tabs, and `Escape` returns to the editor. See [the inspector](structure.md#the-inspector).
 
 ### The bottom panel
 

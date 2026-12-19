@@ -12,11 +12,12 @@ exactly what the writer wants.
 
 ## In a scene
 
-The inspector’s **Continuity** section appears once the novel has facts.
-It follows the scene selection in other views too. It starts with three
-facts, putting changes here and conflicting states first, then stale facts
-and those based on this scene. The writer can expand the list or collapse
-the section. Each statement opens its form.
+The inspector’s **Continuity** section (on the **Story** tab) appears once
+the novel has facts. It follows the scene selection in other views too. By
+default it filters to facts relevant to the scene (changes here, conflicts,
+stale or tracked facts, and active knowledge involving the scene’s POV or
+mentioned entries), showing up to five at first. The writer can expand to
+all facts or collapse the section. Each statement opens its form.
 
 - The POV uses the [knowledge matrix](../ui/views/knowledge-matrix.md)
   at the scene’s step in story order. This includes changes anchored to

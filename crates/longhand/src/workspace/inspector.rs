@@ -252,7 +252,9 @@ impl Workspace {
                     self.schedule_commit(cx);
                 }
             }
-            InspectorEvent::MoreToggled => self.persist_ui_state(cx),
+            InspectorEvent::MoreToggled | InspectorEvent::TabChanged(_) | InspectorEvent::SectionsChanged => {
+                self.persist_ui_state(cx)
+            }
             InspectorEvent::ChooseTime => self.choose_scene_time(window, cx),
             InspectorEvent::ReviewFact(id) => self.review_fact(id, window, cx),
             InspectorEvent::TrackFact { fact, scene, track } => self.track_fact(fact, scene, *track, cx),

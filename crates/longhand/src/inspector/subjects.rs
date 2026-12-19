@@ -1,50 +1,122 @@
-//! A scene's and an entity's sections in the inspector: the scene's
-//! mentions and ambiguous names, under its form (`form`), and the entity's
-//! references.
+//! A scene's tabs (Details, Story, Notes) and an entity's sections in the
+//! inspector: mentions, ambiguous names, and filterable/capped references.
 
 use std::collections::BTreeMap;
 
-use gpui_kit::component::{StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::input::Input;
+use gpui_kit::component::{Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
 
-use super::{Colors, EntityInfo, Inspector, SceneInfo, Section};
+use super::render::{SectionOpts, section_stack};
+use super::{Colors, EntityInfo, Inspector, InspectorTab, SceneInfo, Section};
 use crate::binder::BinderRef;
 use crate::empty_state::{Empty, Room};
 
+/// Default row cap for scene mentions before offering "Show all".
+const SCENE_MENTION_LIMIT: usize = 12;
+/// Default row cap for an entity's "Mentioned in" list.
+const ENTITY_MENTION_LIMIT: usize = 10;
+/// Show an inline filter input on entities/records once total rows exceed this.
+pub(super) const FILTER_THRESHOLD: usize = 12;
+
 impl Inspector {
     pub(super) fn render_scene(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
-        let mut body = v_flex().gap_3();
-        body = body.child(self.section(Section::Scene, None, c, cx, |this, cx| this.render_form(info, c, cx)));
+        match self.tab {
+            InspectorTab::Details => self.render_scene_details(info, c, cx),
+            InspectorTab::Story => self.render_scene_story_tab(info, c, cx),
+            InspectorTab::Notes => self.render_scene_notes_tab(info, c, cx),
+        }
+    }
+
+    fn render_scene_details(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
+        let mut sections = vec![self.render_form(info, c, cx)];
+        if !self.fields.is_empty() {
+            let filled = self.fields.iter().filter(|f| f.value.is_some()).count();
+            let has_error = self.fields.iter().any(|f| f.error.is_some());
+            let opts = SectionOpts {
+                detail: Some(format!("{filled}/{}", self.fields.len())),
+                tooltip: Some("Custom planning fields for this scene"),
+                alert: has_error,
+                expand_when_alert: true,
+            };
+            sections.push(self.section_with(Section::Fields, opts, c, cx, |this, cx| {
+                this.render_fields(c, cx).into_any_element()
+            }));
+        }
+        section_stack(sections, c)
+    }
+
+    fn render_scene_story_tab(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
+        let mut sections = Vec::new();
         if !info.continuity.facts.is_empty() || !info.continuity.anachronisms.is_empty() {
-            body = body.child(self.render_continuity(info, c, cx));
+            sections.push(self.render_continuity(info, c, cx));
         }
         let detail = (!info.mentions.is_empty()).then(|| info.mentions.len().to_string());
-        body = body.child(self.section(Section::Mentions, detail, c, cx, |this, cx| this.render_mentions(info, c, cx)));
+        sections.push(self.section(Section::Mentions, detail, c, cx, |this, cx| this.render_mentions(info, c, cx)));
         if !info.ambiguous.is_empty() {
-            let detail = Some(info.ambiguous.len().to_string());
-            body = body.child(self.section(Section::Ambiguous, detail, c, cx, |this, cx| {
+            let opts = SectionOpts {
+                detail: Some(info.ambiguous.len().to_string()),
+                tooltip: Some(
+                    "Names that more than one entry uses aren't linked automatically, and don't count above.",
+                ),
+                alert: true,
+                expand_when_alert: true,
+            };
+            sections.push(self.section_with(Section::Ambiguous, opts, c, cx, |this, cx| {
                 this.render_ambiguous(info, c, cx)
             }));
         }
-        body = body.children(self.render_scene_story(info, c, cx));
-        body = body.children(self.render_scene_findings(&info.findings, c, cx));
-        body = body.children(self.render_annotations(c, cx));
-        body.into_any_element()
+        sections.extend(self.render_scene_story(info, c, cx));
+        section_stack(sections, c)
+    }
+
+    fn render_scene_notes_tab(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
+        let mut sections = Vec::new();
+        if let Some(orphaned) = self.render_orphaned_annotations(c, cx) {
+            sections.push(orphaned);
+        }
+        if let Some(findings) = self.render_scene_findings(&info.findings, c, cx) {
+            sections.push(findings);
+        }
+        if let Some(open) = self.render_open_annotations(c, cx) {
+            sections.push(open);
+        }
+        if let Some(revisions) = self.render_revision_annotations(c, cx) {
+            sections.push(revisions);
+        }
+        if let Some(closed) = self.render_closed_annotations(c, cx) {
+            sections.push(closed);
+        }
+        if sections.is_empty() {
+            return div().pt_2().child(Empty::Comments.render(Room::Section, cx)).into_any_element();
+        }
+        section_stack(sections, c)
     }
 
     fn render_mentions(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         if info.mentions.is_empty() {
             return Empty::Mentions.render(Room::Section, cx);
         }
-        // Grouped by type, types by name; within a type, most mentioned first.
+        let expanded = self.expanded_lists.contains("scene-mentions");
+        let total = info.mentions.len();
+        let limit = if expanded { total } else { SCENE_MENTION_LIMIT.min(total) };
+
+        // Group by top-level Codex type (merging e.g. "Character › Main" and
+        // "Character › Minor" into "Character") to avoid redundant sub-headers.
         let mut groups: BTreeMap<String, Vec<(Slug, usize)>> = BTreeMap::new();
-        for (id, count) in &info.mentions {
-            let ty = self.cards.get(id).map(|c| c.type_name.clone()).unwrap_or_else(|| "Missing entries".into());
+        for (id, count) in info.mentions.iter().take(limit) {
+            let ty = self
+                .cards
+                .get(id)
+                .map(|c| top_level_type(&c.type_name).to_owned())
+                .unwrap_or_else(|| "Missing entries".into());
             groups.entry(ty).or_default().push((id.clone(), *count));
         }
         let mut body = v_flex().gap_2();
-        for (ty, entities) in groups {
+        for (ty, mut entities) in groups {
+            entities.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
             let mut group = v_flex().child(div().px_1().text_xs().text_color(c.muted).child(ty));
             for (id, count) in entities {
                 let name = self.card_name(&id);
@@ -53,17 +125,14 @@ impl Inspector {
             }
             body = body.child(group);
         }
+        if total > SCENE_MENTION_LIMIT {
+            body = body.child(self.list_toggle("scene-mentions", total, "entries", c, cx));
+        }
         body.into_any_element()
     }
 
     fn render_ambiguous(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
-        let mut body = v_flex().gap_1p5().child(
-            div()
-                .px_1()
-                .text_xs()
-                .text_color(c.muted)
-                .child("Names that more than one entry uses aren't linked automatically, and don't count above."),
-        );
+        let mut body = v_flex().gap_1p5();
         for (name, candidates, count) in &info.ambiguous {
             let mut line = h_flex()
                 .px_1()
@@ -109,28 +178,76 @@ impl Inspector {
                     .child(info.id.to_string()),
             )
             .child(div().text_xs().text_color(provenance_color).child(info.provenance.label()));
-        let stale = self.render_stale(&BinderRef::Entity(info.id.clone()), &info.stale, c, cx);
 
-        let detail = (!info.mentioned_in.is_empty()).then(|| info.mentioned_in.len().to_string());
+        let show_filter = info.mentioned_in.len() + info.referenced_by.len() > FILTER_THRESHOLD;
+        let query = if show_filter { self.list_filter.read(cx).value().trim().to_lowercase() } else { String::new() };
+
+        let mut sections = Vec::new();
+        let top = v_flex()
+            .gap_2()
+            .child(header)
+            .when(show_filter, |this| {
+                this.child(
+                    div().px_1().debug_selector(|| "inspector-list-filter".into()).child(
+                        Input::new(&self.list_filter).small().cleanable(true).aria_label("Filter mentions and references"),
+                    ),
+                )
+            })
+            .into_any_element();
+        sections.push(top);
+
+        if let Some(stale) = self.render_stale(&BinderRef::Entity(info.id.clone()), &info.stale, c, cx) {
+            sections.push(stale);
+        }
+
+        let filtered_mentions: Vec<&(Slug, String, usize)> = if query.is_empty() {
+            info.mentioned_in.iter().collect()
+        } else {
+            info.mentioned_in.iter().filter(|(_, title, _)| title.to_lowercase().contains(&query)).collect()
+        };
+        let detail = if info.mentioned_in.is_empty() {
+            None
+        } else if !query.is_empty() {
+            Some(format!("{} of {}", filtered_mentions.len(), info.mentioned_in.len()))
+        } else {
+            Some(info.mentioned_in.len().to_string())
+        };
         let mentioned = self.section(Section::MentionedIn, detail, c, cx, |this, cx| {
             if info.mentioned_in.is_empty() {
                 return Empty::MentionedIn.render(Room::Section, cx);
             }
-            let rows: Vec<_> = info
-                .mentioned_in
+            if filtered_mentions.is_empty() {
+                return super::empty_note("No matching scenes.", c);
+            }
+            let expanded = !query.is_empty() || this.expanded_lists.contains("mentioned-in");
+            let total = filtered_mentions.len();
+            let limit = if expanded { total } else { ENTITY_MENTION_LIMIT.min(total) };
+            let rows: Vec<_> = filtered_mentions
                 .iter()
+                .take(limit)
                 .map(|(id, title, count)| {
                     let target = BinderRef::Scene(id.clone());
                     this.link_row(format!("scene-{id}"), target, title.clone(), Some(times(*count)), c, cx)
                 })
                 .collect();
-            v_flex().children(rows).into_any_element()
+            let mut list = v_flex().children(rows);
+            if query.is_empty() && total > ENTITY_MENTION_LIMIT {
+                list = list.child(this.list_toggle("mentioned-in", total, "scenes", c, cx));
+            }
+            list.into_any_element()
         });
+        sections.push(mentioned);
 
-        let referenced = self.render_referenced_by(&info.referenced_by, "Nothing refers to this entry yet.", c, cx);
+        let referenced = self.render_referenced_by(&info.referenced_by, &query, "Nothing refers to this entry yet.", c, cx);
+        sections.push(referenced);
 
-        v_flex().gap_3().child(header).children(stale).child(mentioned).child(referenced).into_any_element()
+        section_stack(sections, c)
     }
+}
+
+/// Top-level Codex type name (`"Character › Main"` → `"Character"`).
+fn top_level_type(type_name: &str) -> &str {
+    type_name.split_once(" › ").map_or(type_name, |(top, _)| top)
 }
 
 fn times(count: usize) -> String {

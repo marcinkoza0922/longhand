@@ -10,6 +10,7 @@ use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::finding::{FindingKind, FindingStatus};
 
+use super::render::{SectionOpts, section_stack};
 use super::story::Link;
 use super::{Colors, Inspector, InspectorEvent, Section};
 use crate::story::colors::{finding_color, finding_icon};
@@ -130,7 +131,12 @@ impl Inspector {
                 v_flex().children(rows).into_any_element()
             })
         });
-        v_flex().gap_3().child(header).child(status).child(actions).child(passages).children(records).into_any_element()
+        let top = v_flex().gap_2().child(header).child(status).child(actions).into_any_element();
+        let mut sections = vec![top, passages];
+        if let Some(records) = records {
+            sections.push(records);
+        }
+        section_stack(sections, c)
     }
 
     fn render_finding_actions(&self, info: &FindingInfo, cx: &mut Context<Self>) -> Div {
@@ -184,7 +190,13 @@ impl Inspector {
         if findings.is_empty() {
             return None;
         }
-        Some(self.section(Section::Findings, Some(findings.len().to_string()), c, cx, |this, cx| {
+        let opts = SectionOpts {
+            detail: Some(findings.len().to_string()),
+            tooltip: Some("Open findings with a passage in this scene"),
+            alert: true,
+            expand_when_alert: true,
+        };
+        Some(self.section_with(Section::Findings, opts, c, cx, |this, cx| {
             let rows: Vec<_> = (findings.iter())
                 .map(|f| this.passage_row(&f.finding, f.passage, Some((f.kind, &f.summary)), &f.row, c, cx))
                 .collect();

@@ -11,7 +11,10 @@ use longhand_core::scene::{SceneMeta, SceneStatus};
 
 // Not `use super::*`: that would import GPUI's `test` attribute through
 // `gpui_kit::*`, and `#[gpui::test]` expands to a plain `#[test]`.
-use super::{EntityInfo, Inspector, InspectorEvent, MoreFields, SceneInfo, Subject, TimeShown, parse_goal, thousands};
+use super::{
+    EntityInfo, Inspector, InspectorEvent, InspectorTab, MoreFields, SceneInfo, Subject, TimeShown, parse_goal,
+    thousands,
+};
 use crate::codex::{Cards, EntityCard};
 use crate::binder::BinderRef;
 
@@ -80,7 +83,7 @@ fn init(cx: &mut TestAppContext) {
 fn setup(cx: &mut TestAppContext, subject: Subject) -> (Entity<Inspector>, &mut VisualTestContext, Events) {
     init(cx);
     let (root, cx) = cx.add_window_view(|window, cx| {
-        let inspector = cx.new(|cx| Inspector::new(cards(), false, window, cx));
+        let inspector = cx.new(|cx| Inspector::new(cards(), false, InspectorTab::Details, &[], window, cx));
         Root::new(inspector, window, cx)
     });
     let inspector = root.read_with(cx, |root, _| root.view().clone().downcast::<Inspector>().ok().unwrap());
@@ -288,6 +291,7 @@ fn same_scene_keeps_what_the_writer_is_typing(cx: &mut TestAppContext) {
 #[gpui::test]
 fn mention_rows_open_entities(cx: &mut TestAppContext) {
     let (_inspector, cx, events) = setup(cx, Subject::Scene(scene("dockside", "Dockside")));
+    click(cx, "inspector-tab-story");
 
     click(cx, "mention-mara-voss");
     assert_eq!(last_event(&events), InspectorEvent::Open(BinderRef::Entity(slug("mara-voss"))));
@@ -353,3 +357,4 @@ fn goals_parse_as_whole_numbers() {
 }
 
 mod story;
+mod tabs;

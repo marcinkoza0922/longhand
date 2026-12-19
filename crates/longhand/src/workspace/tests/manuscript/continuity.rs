@@ -53,6 +53,7 @@ fn stale(book: &mut Novel<'_>) -> bool {
 fn follows_the_selection_and_opens_evidence_and_fact(cx: &mut TestAppContext) {
     let mut book = novel(cx);
     book.keys("ctrl-3");
+    book.click("inspector-tab-story");
     assert!(book.drawn("section-continuity"));
     assert_eq!(answers(&mut book), [Answer::State(KnowledgeState::Suspects), Answer::State(KnowledgeState::Unaware)]);
     book.keys("ctrl-2 ctrl-alt-v o end");
@@ -117,6 +118,7 @@ fn a_drop_and_move_to_check_the_same_reveal(cx: &mut TestAppContext) {
 fn track_review_and_confirm_only_the_text_seen(cx: &mut TestAppContext) {
     let mut book = novel(cx);
     book.keys("ctrl-3");
+    book.click("inspector-tab-story");
     book.click("track-fact-the-secret");
     book.workspace.read_with(book.cx, |ws, _| {
         assert_eq!(ws.project.based_on(&slug("untitled-scene")), [RecordRef::Fact(slug("the-secret"))]);
