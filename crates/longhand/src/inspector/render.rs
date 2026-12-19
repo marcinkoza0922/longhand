@@ -15,6 +15,17 @@ use crate::binder::BinderRef;
 use crate::empty_state::{Empty, Room};
 use crate::workspace::ToggleInspector;
 
+/// Options controlling a collapsible section's header and default state.
+#[derive(Default)]
+pub(super) struct SectionOpts {
+    pub detail: Option<String>,
+    pub tooltip: Option<&'static str>,
+    /// Show a subtle warning highlight on the count/header (e.g. stale/conflict).
+    pub alert: bool,
+    /// If true and the writer has not explicitly collapsed the section, start it open.
+    pub expand_when_alert: bool,
+}
+
 impl Inspector {
     /// The next focus handle in drawing order.
     pub(super) fn next_stop(&mut self, cx: &mut Context<Self>) -> FocusHandle {
@@ -43,13 +54,32 @@ impl Inspector {
         cx: &mut Context<Self>,
         body: impl FnOnce(&mut Self, &mut Context<Self>) -> AnyElement,
     ) -> AnyElement {
-        let collapsed = self.collapsed.contains(&section);
+        self.section_with(section, SectionOpts { detail, ..SectionOpts::default() }, c, cx, body)
+    }
+
+    /// A section with optional tooltip, warning emphasis and auto-expand override.
+    pub(super) fn section_with(
+        &mut self,
+        section: Section,
+        opts: SectionOpts,
+        c: Colors,
+        cx: &mut Context<Self>,
+        body: impl FnOnce(&mut Self, &mut Context<Self>) -> AnyElement,
+    ) -> AnyElement {
+        let expand_when_alert = opts.alert && opts.expand_when_alert;
+        let collapsed = self.is_collapsed(section, expand_when_alert);
         let handle = self.next_stop(cx);
         let chevron = if collapsed { IconName::ChevronRight } else { IconName::ChevronDown };
+        let tip = match opts.tooltip {
+            Some(extra) => extra,
+            None if collapsed => "Show this section",
+            None => "Hide this section",
+        };
+        let detail_color = if opts.alert { c.warning } else { c.muted };
         let header = h_flex()
             .id((ElementId::from("inspector-section"), section.key()))
             .debug_selector(|| format!("section-{}", section.key()))
-            .tooltip(crate::keys::tip(if collapsed { "Show this section" } else { "Hide this section" }))
+            .tooltip(crate::keys::tip(tip))
             .track_focus(&handle)
             .gap_1()
             .px_1()
@@ -65,15 +95,12 @@ impl Inspector {
             .focus(|s| s.border_color(c.ring))
             .child(Icon::new(chevron).xsmall())
             .child(div().flex_1().min_w_0().truncate().child(section.title().to_uppercase()))
-            .children(detail.map(|d| div().flex_none().font_normal().child(d)))
+            .children(opts.detail.map(|d| div().flex_none().font_normal().text_color(detail_color).child(d)))
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                if !this.collapsed.remove(&section) {
-                    this.collapsed.insert(section);
-                }
-                cx.notify();
+                this.toggle_section(section, expand_when_alert, cx);
             }));
         v_flex()
-            .gap_1()
+            .gap_1p5()
             .child(header)
             .when(!collapsed, |this| this.child(body(self, cx)))
             .into_any_element()
@@ -137,19 +164,68 @@ impl Inspector {
             .id(("inspector-row", ix))
             .debug_selector(move || selector)
             .track_focus(&handle)
-            .px_0p5()
+            .px_1p5()
+            .py_0p5()
             .rounded_sm()
             .border_1()
             .border_color(transparent_black())
-            .text_color(c.link)
-            .underline()
-            .cursor_pointer()
+            .bg(c.hover.opacity(0.45))
+            .text_color(c.fg)
             .hover(|s| s.bg(c.hover))
             .focus(|s| s.border_color(c.ring))
             .child(name)
             .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| cx.emit(InspectorEvent::Open(target.clone()))))
             .into_any_element()
     }
+
+    /// A "Show all N…" / "Show fewer" toggle for a capped list.
+    pub(super) fn list_toggle(
+        &mut self,
+        list_key: &'static str,
+        total: usize,
+        unit: &'static str,
+        c: Colors,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let expanded = self.expanded_lists.contains(list_key);
+        let label = if expanded {
+            "Show fewer".to_owned()
+        } else {
+            format!("Show all {total} {unit}")
+        };
+        h_flex()
+            .px_1()
+            .pt_0p5()
+            .child(
+                div().debug_selector(move || format!("inspector-expand-{list_key}")).child(
+                    Button::new(SharedString::from(format!("inspector-expand-{list_key}")))
+                        .ghost()
+                        .xsmall()
+                        .text_color(c.muted)
+                        .label(label)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if !this.expanded_lists.remove(list_key) {
+                                this.expanded_lists.insert(list_key.to_owned());
+                            }
+                            cx.notify();
+                        })),
+                ),
+            )
+            .into_any_element()
+    }
+}
+
+/// Stack inspector sections with subtle hairline separators between them.
+pub(super) fn section_stack(sections: Vec<AnyElement>, c: Colors) -> AnyElement {
+    let mut stack = v_flex().gap_3();
+    for (ix, item) in sections.into_iter().enumerate() {
+        if ix == 0 {
+            stack = stack.child(item);
+        } else {
+            stack = stack.child(div().border_t_1().border_color(c.border.opacity(0.55)).pt_2p5().child(item));
+        }
+    }
+    stack.into_any_element()
 }
 
 impl Render for Inspector {
@@ -157,32 +233,47 @@ impl Render for Inspector {
         self.next_stop = 0;
         let c = Colors::new(cx);
         let subject = self.subject.clone();
+        let tabs = match &subject {
+            Subject::Scene(info) => Some(self.render_scene_tabs(info, c, cx)),
+            Subject::None | Subject::Section(_) | Subject::Entity(_) | Subject::Record(_) | Subject::Finding(_) => None,
+        };
         let body = match &subject {
-            Subject::Section(info) => v_flex()
-                .gap_3()
-                .px_1()
-                .child(
+            Subject::Section(info) => {
+                let mut blocks = vec![
                     v_flex()
-                        .gap_0p5()
-                        .child(div().font_semibold().child(info.title.clone()))
+                        .gap_2()
+                        .px_1()
                         .child(
+                            v_flex()
+                                .gap_0p5()
+                                .child(div().font_semibold().child(info.title.clone()))
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(c.muted)
+                                        .child(format!("{} · {}", info.level, crate::manuscript::cards::words(info.words))),
+                                ),
+                        )
+                        .child(field(
+                            "Synopsis",
                             div()
-                                .text_xs()
-                                .text_color(c.muted)
-                                .child(format!("{} · {}", info.level, crate::manuscript::cards::words(info.words))),
-                        ),
-                )
-                .child(field(
-                    "Synopsis",
-                    div()
-                        .debug_selector(|| "inspector-section-synopsis".into())
-                        .child(Textarea::new(&self.synopsis).h(px(96.)).aria_label("Synopsis")),
-                    None,
-                    c,
-                ))
-                .child(self.render_section_threads_field(info, c, cx))
-                .child(self.render_fields(c, cx))
-                .into_any_element(),
+                                .debug_selector(|| "inspector-section-synopsis".into())
+                                .child(Textarea::new(&self.synopsis).h(px(96.)).aria_label("Synopsis")),
+                            None,
+                            c,
+                        ))
+                        .child(self.render_section_threads_field(info, c, cx))
+                        .into_any_element(),
+                ];
+                if !self.fields.is_empty() {
+                    let filled = self.fields.iter().filter(|f| f.value.is_some()).count();
+                    let detail = Some(format!("{filled}/{}", self.fields.len()));
+                    blocks.push(self.section(Section::Fields, detail, c, cx, |this, cx| {
+                        this.render_fields(c, cx).into_any_element()
+                    }));
+                }
+                section_stack(blocks, c)
+            }
             Subject::None => div().pt_2().child(Empty::Inspector.render(Room::Section, cx)).into_any_element(),
             Subject::Scene(info) => self.render_scene(info, c, cx),
             Subject::Entity(info) => self.render_entity(info, c, cx),
@@ -194,6 +285,8 @@ impl Render for Inspector {
             .id("inspector")
             .key_context(CONTEXT)
             .track_focus(&self.focus)
+            .on_action(cx.listener(Self::on_next_tab))
+            .on_action(cx.listener(Self::on_previous_tab))
             .size_full()
             .bg(theme.sidebar)
             .text_color(theme.sidebar_foreground)
@@ -217,9 +310,10 @@ impl Render for Inspector {
                         ),
                     ),
             )
+            .children(tabs)
             .child(
                 div().flex_1().min_h_0().child(
-                    v_flex().size_full().px_2().pb_3().text_color(c.fg).child(body).overflow_y_scrollbar(),
+                    v_flex().size_full().px_2().pt_2().pb_3().text_color(c.fg).child(body).overflow_y_scrollbar(),
                 ),
             )
     }

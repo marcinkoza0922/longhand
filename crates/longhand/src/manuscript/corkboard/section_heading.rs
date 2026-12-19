@@ -63,7 +63,8 @@ impl Corkboard {
             None => div()
                 .id(SharedString::from(format!("board-heading-{id}")))
                 .debug_selector(|| format!("board-heading-{}", section.title))
-                .min_w_0()
+                .flex_1()
+                .min_w(px(64.))
                 .truncate()
                 .font_semibold()
                 .cursor_pointer()
@@ -83,6 +84,7 @@ impl Corkboard {
         };
 
         let heading_row = h_flex()
+            .relative()
             .id(SharedString::from(format!("board-heading-row-{id}")))
             .group(group_name.clone())
             .px_1()
@@ -143,8 +145,32 @@ impl Corkboard {
                 h_flex()
                     .flex_none()
                     .items_center()
+                    .gap_1p5()
+                    .text_xs()
+                    .text_color(muted)
+                    .child(section.child_summary.clone())
+                    .child("·")
+                    .child(words(section.words)),
+            )
+            .child(
+                h_flex()
+                    .flex_none()
+                    .items_center()
+                    .when(!selected, |row| row.opacity(0.65).group_hover(group_name.clone(), |s| s.opacity(1.)))
+                    .children(controls::section_add_button(&section.id, &section.child_levels, cx)),
+            )
+            .child(
+                h_flex()
+                    .absolute()
+                    .right_6()
+                    .top_0()
+                    .bottom_0()
+                    .px_1()
+                    .rounded_sm()
+                    .bg(fill)
+                    .items_center()
                     .gap_0p5()
-                    .when(!selected, |row| row.invisible().group_hover(group_name.clone(), |s| s.visible()))
+                    .when(!selected, |row| row.invisible().group_hover(group_name, |s| s.visible()))
                     .child(controls::drill_button(&section.id, &section.title, cx))
                     .child(
                         div()
@@ -169,25 +195,6 @@ impl Corkboard {
                         BinderRef::Section(section.id.clone()),
                         cx,
                     )),
-            )
-            .child(div().flex_1().min_w(px(8.)))
-            .child(
-                h_flex()
-                    .flex_none()
-                    .items_center()
-                    .gap_1p5()
-                    .text_xs()
-                    .text_color(muted)
-                    .child(section.child_summary.clone())
-                    .child("·")
-                    .child(words(section.words)),
-            )
-            .child(
-                h_flex()
-                    .flex_none()
-                    .items_center()
-                    .when(!selected, |row| row.opacity(0.65).group_hover(group_name, |s| s.opacity(1.)))
-                    .children(controls::section_add_button(&section.id, &section.child_levels, cx)),
             )
             .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedCard>, _, cx| {
                 if event.bounds.contains(&event.event.position) {

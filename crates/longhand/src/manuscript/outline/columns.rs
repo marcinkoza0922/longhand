@@ -187,7 +187,7 @@ impl Column {
 
     pub(super) fn initial_width(self) -> u16 {
         match self {
-            Self::Title => 156,
+            Self::Title => 220,
             Self::Synopsis => 184,
             Self::Status => 82,
             Self::Pov => 112,

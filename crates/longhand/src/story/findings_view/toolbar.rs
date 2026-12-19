@@ -2,19 +2,18 @@
 //! kind, the open scene) with their keys.
 
 use gpui_kit::component::button::Button;
-use gpui_kit::component::kbd::Kbd;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::*;
 use longhand_core::finding::FindingKind;
 
 use super::model::StatusFilter;
-use super::{CONTEXT, CycleStatus, FilterKind, FindingsView, ToggleInScene};
+use super::{CycleStatus, FilterKind, FindingsView, ToggleInScene};
 use crate::binder::StoryView;
 use crate::view_switcher::view_title;
 use crate::story::toolbar::{ChipColors, chip, header, new_button, Controls};
 
 impl FindingsView {
-    pub(super) fn render_toolbar(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_toolbar(&self, _window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let chips = ChipColors::of(cx);
         let shown = self.filter.status;
         let status: Vec<AnyElement> = (StatusFilter::ALL.into_iter())
@@ -62,7 +61,7 @@ impl FindingsView {
             this.toggle_in_scene(cx);
         }));
         let mut controls = Controls::default()
-            .segmented("Show", Kbd::binding_for_action(&CycleStatus, Some(CONTEXT), window), status, chips)
+            .segmented("Show", None, status, chips)
             .control(kind);
         if self.filter.check.is_some() || self.rows.iter().any(|row| row.check.is_some()) {
             controls = controls.control(

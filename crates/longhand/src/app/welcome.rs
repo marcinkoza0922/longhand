@@ -6,7 +6,6 @@
 use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::link::Link;
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -265,18 +264,23 @@ fn render_project(ix: usize, recent: Recent, now: Timestamp, tz: &TimeZone, cx: 
         })
 }
 
-/// Where to find help, and every command: links, each with its key in the
-/// active keymap.
+/// Where to find help, and every command: quiet desktop actions, each with
+/// its key in the active keymap.
 fn render_help(cx: &App) -> Div {
     let muted = cx.theme().muted_foreground;
-    let link = |id: &'static str, label: &'static str, action: &dyn Action| {
+    let item = |id: &'static str, label: &'static str, action: &dyn Action| {
         let run = action.boxed_clone();
         h_flex()
             .justify_between()
+            .items_center()
             .gap_2()
-            .text_sm()
             .child(
-                Link::new(id).child(label).on_click(move |_, window, cx| window.dispatch_action(run.boxed_clone(), cx)),
+                Button::new(id)
+                    .ghost()
+                    .small()
+                    .compact()
+                    .label(label)
+                    .on_click(move |_, window, cx| window.dispatch_action(run.boxed_clone(), cx)),
             )
             .children(
                 crate::keys::keys(action, cx).map(|keys| div().flex_none().text_xs().text_color(muted).child(keys)),
@@ -284,14 +288,14 @@ fn render_help(cx: &App) -> Div {
     };
     v_flex()
         .flex_none()
-        .gap_2()
-        .child(h_flex().h(px(22.)).child(div().font_semibold().child("Help")))
-        .child(link("help-start", "Getting started", &Help))
-        .child(link("help-search", "Search the manual", &crate::picker::Manual))
-        .child(link("help-keyboard", "Keyboard reference", &KeyboardReference))
-        .child(link("help-commands", "All commands", &crate::picker::Commands))
-        .child(link("help-settings", "Settings", &OpenSettings))
-        .child(link("help-about", "About Longhand", &crate::about::About))
+        .gap_1()
+        .child(h_flex().h(px(22.)).mb_1().child(div().font_semibold().child("Help")))
+        .child(item("help-start", "Getting started", &Help))
+        .child(item("help-search", "Search the manual…", &crate::picker::Manual))
+        .child(item("help-keyboard", "Keyboard reference", &KeyboardReference))
+        .child(item("help-commands", "All commands…", &crate::picker::Commands))
+        .child(item("help-settings", "Settings…", &OpenSettings))
+        .child(item("help-about", "About Longhand…", &crate::about::About))
 }
 
 #[cfg(test)]

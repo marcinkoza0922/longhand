@@ -55,12 +55,20 @@ impl OutlineView {
         base + extra * (share / shares)
     }
 
+    /// Current horizontal scroll offset, clamped to `[-max, 0]` so `render()`
+    /// and `list` prepaint always agree even before the tracked scroll element
+    /// clamps a fresh wheel event.
+    pub(super) fn horizontal_offset(&self) -> Pixels {
+        let max = (self.content_width() - self.viewport).max(px(0.));
+        self.horizontal.offset().x.clamp(-max, px(0.))
+    }
+
     pub(super) fn reveal_column(&self) {
         if self.viewport <= px(0.) {
             return;
         }
         let max = (self.content_width() - self.viewport).max(px(0.));
-        let mut offset = (-self.horizontal.offset().x).min(max);
+        let mut offset = (-self.horizontal_offset()).min(max);
         if self.column == Column::Title {
             offset = px(0.);
         } else {
@@ -100,16 +108,16 @@ impl OutlineView {
 
     /// Clip the moving cells at the right edge of the pinned title.
     pub(super) fn cells<E: IntoElement>(&self, divider: Hsla, mut cell: impl FnMut(Column) -> E) -> Div {
+        let offset_x = self.horizontal_offset();
         let title = cell(Column::Title);
-        let scrolling =
-            h_flex().flex_none().relative().left(self.horizontal.offset().x).children(self.columns().skip(1).map(cell));
+        let scrolling = h_flex().flex_none().relative().left(offset_x).children(self.columns().skip(1).map(cell));
         h_flex()
             .w_full()
             .relative()
             .px(px(GUTTERS / 2.))
             .child(title)
             .child(h_flex().min_w_0().flex_1().overflow_hidden().child(scrolling))
-            .when(self.horizontal.offset().x < px(0.), |row| {
+            .when(offset_x < px(0.), |row| {
                 let edge = px(GUTTERS / 2. - 1.) + self.width(Column::Title);
                 row.child(div().absolute().top_0().bottom_0().left(edge).w(px(1.)).bg(divider))
             })

@@ -34,6 +34,7 @@ const NAMESPACES: &[&str] = &[
     "manual",
     "progress",
     "import_view",
+    "inspector",
 ];
 
 /// The places with commands of their own, in the words the palette uses
@@ -51,6 +52,7 @@ const WORKS_IN: &[(&str, &str)] = &[
     ("manual", "in the manual"),
     ("progress", "in Progress"),
     ("import_view", "while importing a manuscript"),
+    ("inspector", "in the inspector"),
 ];
 
 pub struct Command {

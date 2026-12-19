@@ -55,6 +55,7 @@ fn only_highlighted_scene_prose_enables_the_menu_and_inspector(cx: &mut TestAppC
     cx.simulate_input("Blue water.");
     select(&editor, 2..2, cx);
     check_menus(&app, false, cx);
+    click("inspector-tab-notes", cx);
     click("empty-scene_editor::AddComment", cx);
     assert!(!dialog(cx));
     cx.simulate_keystrokes("ctrl-2");

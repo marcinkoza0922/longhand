@@ -39,8 +39,13 @@ impl Sheet {
         })
     }
 
-    fn draw(&self, print: bool, fit_height: Pixels) -> Div {
-        let image = img(self.image.clone()).object_fit(ObjectFit::Contain).bg(white()).flex_none();
+    fn draw(&self, print: bool, fit_height: Pixels, border: Hsla) -> Div {
+        let image = img(self.image.clone())
+            .object_fit(ObjectFit::Contain)
+            .bg(white())
+            .border_1()
+            .border_color(border)
+            .flex_none();
         let column = v_flex().items_center().gap_1().child(div().text_xs().child(self.label.clone()));
         if print {
             column.flex_none().w(px(self.width)).child(image.w(px(self.width)).h(px(self.height)))
@@ -138,7 +143,8 @@ impl ExportDialog {
                 Button::new("jump-pdf")
                     .compact()
                     .small()
-                    .label("Chapters ▾")
+                    .dropdown_caret(true)
+                    .label("Chapters")
                     .selected(view.jump)
                     .disabled(pdf.chapters.is_empty())
                     .on_click(cx.listener(|d, _, _, cx| {
@@ -199,12 +205,13 @@ impl ExportDialog {
         if !view.images.is_empty() {
             // Reserve room for the navigation, caption and gaps.
             let fit_height = (height - px(120.)).max(px(180.));
+            let border = cx.theme().border;
             let sheets = h_flex()
                 .items_start()
                 .gap_2()
                 .w_full()
                 .flex_none()
-                .children(view.images.iter().map(|s| s.draw(view.print_size, fit_height)));
+                .children(view.images.iter().map(|s| s.draw(view.print_size, fit_height, border)));
             pane = pane.child(if view.print_size {
                 sheets.overflow_x_scrollbar().id("pdf-sheets").into_any_element()
             } else {

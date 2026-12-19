@@ -3,7 +3,7 @@
 //! Codex subtypes).
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::fields::Field;
@@ -117,7 +117,7 @@ impl Page {
                     Button::new(SharedString::from(selector.clone()))
                         .xsmall()
                         .outline()
-                        .label("Add field")
+                        .label("Add field…")
                         .debug_selector(move || selector)
                         .on_click(cx.listener(move |this, _, w, cx| this.edit(target.clone(), None, w, cx))),
                 ),
@@ -132,8 +132,17 @@ impl Page {
             Button::new(SharedString::from(selector.clone()))
                 .debug_selector(move || selector)
                 .xsmall()
-                .outline()
+                .ghost()
                 .label(label)
+        };
+        let move_button = |name: &'static str, icon: IconName, tip: &'static str| {
+            let selector = format!("{}-{}-{name}", f.target, f.key);
+            Button::new(SharedString::from(selector.clone()))
+                .debug_selector(move || selector)
+                .xsmall()
+                .ghost()
+                .icon(icon)
+                .tooltip(tip)
         };
         let row_id = format!("field-row-{}-{}", f.target, f.key);
         let row_sel = row_id.clone();
@@ -207,12 +216,12 @@ impl Page {
                     ))),
             )
             .child(
-                button("Up")
+                move_button("Up", IconName::ChevronUp, "Move field up")
                     .disabled(index == 0)
                     .on_click(cx.listener(move |this, _, w, cx| this.order(&up, true, w, cx))),
             )
             .child(
-                button("Down")
+                move_button("Down", IconName::ChevronDown, "Move field down")
                     .disabled(index + 1 == total)
                     .on_click(cx.listener(move |this, _, w, cx| this.order(&down, false, w, cx))),
             )
@@ -226,7 +235,7 @@ impl Page {
                         move || sel
                     })
                     .xsmall()
-                    .danger()
+                    .ghost()
                     .label("Delete…")
                     .on_click(cx.listener(move |this, _, w, cx| this.remove_field(delete.clone(), w, cx))),
             )

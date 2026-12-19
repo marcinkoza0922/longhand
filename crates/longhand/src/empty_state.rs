@@ -205,7 +205,7 @@ impl Empty {
         });
         let section = content.manual;
         let more = Button::new(SharedString::from(format!("empty-manual-{section}")))
-            .link()
+            .ghost()
             .label("Learn more")
             .tooltip("Read about it in the manual")
             .on_click(move |_, window, cx| {

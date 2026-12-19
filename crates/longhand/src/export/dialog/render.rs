@@ -22,7 +22,12 @@ impl ExportDialog {
             let radio = Radio::new(SharedString::from(format!("format-{}", format.extension())));
             if wide {
                 radio.label(format.label()).child(
-                    div().text_xs().text_color(muted).child(format!(".{} · {}", format.extension(), format_note(*format))),
+                    div()
+                        .min_w_0()
+                        .whitespace_normal()
+                        .text_xs()
+                        .text_color(muted)
+                        .child(format!(".{} · {}", format.extension(), format_note(*format))),
                 )
             } else {
                 radio.label(format.extension().to_uppercase()).accessibility_label(format.label()).tooltip(format.label())
@@ -93,12 +98,11 @@ impl ExportDialog {
                 }
             };
             column = column.child(note(info.into())).child(
-                RadioGroup::horizontal("private")
-                    .selected_index(Some(usize::from(self.highlights)))
-                    .child(Radio::new("private-off").label("Omit highlights"))
-                    .child(Radio::new("private-on").label("Include highlights"))
-                    .on_click(cx.listener(|this, i: &usize, _, cx| {
-                        this.highlights = *i == 1;
+                Checkbox::new("private-highlights")
+                    .label("Include private highlights")
+                    .checked(self.highlights)
+                    .on_click(cx.listener(|this, on: &bool, _, cx| {
+                        this.highlights = *on;
                         cx.notify();
                     })),
             );
@@ -294,7 +298,7 @@ impl ExportDialog {
             }));
         let settings = if wide {
             h_flex().items_start().gap_4().flex_none()
-                .child(v_flex().w(px(232.)).flex_none().gap_3().child(self.render_formats(true, cx)).child(snapshot))
+                .child(v_flex().w(px(252.)).flex_none().gap_3().child(self.render_formats(true, cx)).child(snapshot))
                 .child(div().w(px(1.)).flex_none().self_stretch().bg(border))
                 .child(self.render_options(cx))
         } else {

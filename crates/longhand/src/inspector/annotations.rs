@@ -13,6 +13,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::annotation::{Annotation, Kind, SceneAnnotations, Status};
 
+use super::render::SectionOpts;
 use super::{Colors, Inspector, InspectorEvent, Section};
 use crate::editor::annotations::{author_label, excerpt};
 use crate::editor::revision::{PassInfo, mark_summary, pass_color};
@@ -189,64 +190,81 @@ impl Inspector {
         }
     }
 
-    /// The annotation sections, for a scene with annotations.
-    pub(super) fn render_annotations(&mut self, c: Colors, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let Some(list) = self.annotations.clone() else { return Vec::new() };
-        let mut sections = Vec::new();
-        let count = |n: usize| (n > 0).then(|| n.to_string());
-        sections.push(self.section(Section::Annotations, count(list.open.len()), c, cx, |this, cx| {
+    /// Open comments and suggestions for the scene's Notes tab.
+    pub(super) fn render_open_annotations(&mut self, c: Colors, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let list = self.annotations.clone()?;
+        let detail = (!list.open.is_empty()).then(|| list.open.len().to_string());
+        Some(self.section(Section::Annotations, detail, c, cx, |this, cx| {
             if list.open.is_empty() {
                 return Empty::Comments.render(Room::Section, cx);
             }
             let rows: Vec<_> = list.open.iter().map(|row| this.annotation_row(row, c, cx)).collect();
             v_flex().children(rows).into_any_element()
-        }));
-        if !list.revisions.is_empty() {
-            let total = list.revision_count();
-            sections.push(self.section(Section::Revisions, count(total), c, cx, |this, cx| {
-                let groups: Vec<_> = list
-                    .revisions
-                    .iter()
-                    .map(|group| {
-                        let color = group.color.as_deref().map_or(c.muted, |slot| pass_color(slot, cx));
-                        let header = h_flex()
-                            .px_1()
-                            .pt_1()
-                            .gap_1p5()
-                            .items_center()
-                            .text_xs()
-                            .debug_selector({
-                                let pass = group.pass.clone();
-                                move || format!("revision-pass-{pass}")
-                            })
-                            .child(div().flex_none().size(px(8.)).rounded_full().bg(color))
-                            .child(div().flex_1().min_w_0().truncate().text_color(c.fg).child(group.name.clone()))
-                            .child(div().flex_none().text_color(c.muted).child(group.rows.len().to_string()));
-                        let rows: Vec<_> = group.rows.iter().map(|row| this.annotation_row(row, c, cx)).collect();
-                        v_flex().child(header).children(rows).into_any_element()
-                    })
-                    .collect();
-                v_flex().gap_1().children(groups).into_any_element()
-            }));
+        }))
+    }
+
+    /// Orphaned annotations needing re-anchoring, surfaced at the top of Notes.
+    pub(super) fn render_orphaned_annotations(&mut self, c: Colors, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let list = self.annotations.clone()?;
+        if list.orphaned.is_empty() {
+            return None;
         }
-        if !list.orphaned.is_empty() {
-            sections.push(self.section(Section::Orphaned, count(list.orphaned.len()), c, cx, |this, cx| {
-                let note = div()
-                    .px_1()
-                    .text_xs()
-                    .text_color(c.muted)
-                    .child("The text these were attached to is gone. Select where each belongs and place it, or delete it.");
-                let rows: Vec<_> = list.orphaned.iter().map(|row| this.orphan_row(row, c, cx)).collect();
-                v_flex().gap_1p5().child(note).children(rows).into_any_element()
-            }));
+        let opts = SectionOpts {
+            detail: Some(list.orphaned.len().to_string()),
+            tooltip: Some("The text these were attached to is gone. Select where each belongs and place it, or delete it."),
+            alert: true,
+            expand_when_alert: true,
+        };
+        Some(self.section_with(Section::Orphaned, opts, c, cx, |this, cx| {
+            let rows: Vec<_> = list.orphaned.iter().map(|row| this.orphan_row(row, c, cx)).collect();
+            v_flex().gap_1p5().children(rows).into_any_element()
+        }))
+    }
+
+    /// Placed revision marks grouped by pass (collapsed by default).
+    pub(super) fn render_revision_annotations(&mut self, c: Colors, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let list = self.annotations.clone()?;
+        if list.revisions.is_empty() {
+            return None;
         }
-        if !list.closed.is_empty() {
-            sections.push(self.section(Section::Closed, count(list.closed.len()), c, cx, |this, cx| {
-                let rows: Vec<_> = list.closed.iter().map(|row| this.annotation_row(row, c, cx)).collect();
-                v_flex().children(rows).into_any_element()
-            }));
+        let total = list.revision_count();
+        Some(self.section(Section::Revisions, Some(total.to_string()), c, cx, |this, cx| {
+            let groups: Vec<_> = list
+                .revisions
+                .iter()
+                .map(|group| {
+                    let color = group.color.as_deref().map_or(c.muted, |slot| pass_color(slot, cx));
+                    let header = h_flex()
+                        .px_1()
+                        .pt_1()
+                        .gap_1p5()
+                        .items_center()
+                        .text_xs()
+                        .debug_selector({
+                            let pass = group.pass.clone();
+                            move || format!("revision-pass-{pass}")
+                        })
+                        .child(div().flex_none().size(px(8.)).rounded_full().bg(color))
+                        .child(div().flex_1().min_w_0().truncate().text_color(c.fg).child(group.name.clone()))
+                        .child(div().flex_none().text_color(c.muted).child(group.rows.len().to_string()));
+                    let rows: Vec<_> = group.rows.iter().map(|row| this.annotation_row(row, c, cx)).collect();
+                    v_flex().child(header).children(rows).into_any_element()
+                })
+                .collect();
+            v_flex().gap_1().children(groups).into_any_element()
+        }))
+    }
+
+    /// Resolved comments and closed suggestions (collapsed by default).
+    pub(super) fn render_closed_annotations(&mut self, c: Colors, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let list = self.annotations.clone()?;
+        if list.closed.is_empty() {
+            return None;
         }
-        sections
+        Some(self.section(Section::Closed, Some(list.closed.len().to_string()), c, cx, |this, cx| {
+            let rows: Vec<_> = list.closed.iter().map(|row| this.annotation_row(row, c, cx)).collect();
+            v_flex().children(rows).into_any_element()
+        }))
     }
 
     /// A row that shows the annotation in the editor: click, Enter or Space.

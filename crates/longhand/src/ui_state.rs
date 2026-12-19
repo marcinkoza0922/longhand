@@ -72,6 +72,8 @@ pub struct LayoutState {
     pub inspector_width: Option<f32>,
     pub bottom_height: Option<f32>,
     pub bottom_tab: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub inspector_tab: Option<String>,
     #[serde(flatten)]
     pub marks: crate::editor::MarkSettings,
     pub spacing: Spacing,
@@ -110,6 +112,9 @@ pub struct UiState {
     pub show_empty_types: bool,
     /// More is open in the inspector's scene form.
     pub show_more_fields: bool,
+    /// Inspector section collapse overrides (`"key"` collapsed, `"+key"` expanded).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub inspector_collapsed: Vec<String>,
     /// How large prose is drawn, in percent, if not 100 (`crate::zoom`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub zoom: Option<u16>,

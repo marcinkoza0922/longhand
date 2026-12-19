@@ -113,6 +113,7 @@ impl KnowledgeView {
                 .relative()
                 .flex_1()
                 .min_w_0()
+                .max_w(px(f32::lossy_from(cols) * COL_W))
                 .h_full()
                 .child(
                     div()
@@ -141,6 +142,7 @@ impl KnowledgeView {
                 .h_full()
                 .overflow_hidden()
                 .border_l_1()
+                .border_r_1()
                 .border_color(c.border)
                 .on_scroll(cx.listener(Self::on_header_wheel))
                 .children(reader_cells)
@@ -161,6 +163,7 @@ impl KnowledgeView {
                     .relative()
                     .flex_1()
                     .min_w_0()
+                    .when(cols > 0, |this| this.max_w(px(f32::lossy_from(cols) * COL_W)))
                     .h_full()
                     .overflow_hidden()
                     .on_scroll(cx.listener(Self::on_header_wheel))
@@ -173,6 +176,7 @@ impl KnowledgeView {
                     .w(px(COL_W))
                     .h_full()
                     .border_l_1()
+                    .border_r_1()
                     .border_color(c.border)
                     .children(self.render_column_header(col, 0., c))
             }));
@@ -468,7 +472,7 @@ impl KnowledgeView {
     }
 }
 
-/// A state's name as a cell shows it (short).
+/// A state's compact name as a grid cell shows it.
 fn short_label(state: KnowledgeState) -> &'static str {
     match state {
         KnowledgeState::Unaware => "unaware",

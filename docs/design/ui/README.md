@@ -27,14 +27,19 @@ remember different panels, marks, line length and spacing for each novel.
   [manuscript](views/manuscript.md) as a whole, and the timeline, knowledge
   and thread views, one at a time or [two side by
   side](side-by-side.md).
-- **Right: Inspector.** Context for the current item: scene metadata, entities
-  mentioned in it, annotations, threads. For a scene: [its
-  form](#the-scenes-form); the entities mentioned, grouped by type, with
-  counts; ambiguous names. For an
-  entity: the scenes that mention it, in reading order, and what refers to
-  it. Toggled with `Ctrl+Alt+I`, focused with `Ctrl+3`, and [out of the
+- **Right: Inspector.** Context for the current item, toggled with
+  `Ctrl+Alt+I`, focused with `Ctrl+3`, and [out of the
   way](page-and-panels.md#where-there-is-nothing-to-inspect) where there is
-  nothing to inspect.
+  nothing to inspect. For a scene, three tabs separate its tasks (switched
+  with `Ctrl+PageUp`/`Ctrl+PageDown` and remembered per layout): **Details**
+  ([its form](#the-scenes-form) and collapsible custom **Fields**), **Story**
+  (relevance-filtered Continuity, entities mentioned grouped by top-level
+  type, ambiguous names, events shown, and derived items collapsed unless
+  stale), and **Notes** (orphaned annotations, findings, comments and
+  suggestions, revision marks and closed notes). For an entity or story
+  record: whether it is stale, the scenes that mention it in reading order,
+  and what refers to it, capped per section/group with an inline filter when
+  long. Section collapse choices are kept in `ui.toml`.
 - **Bottom: Review, Spelling and grammar, History and Search.** Proposals,
   suggestions, Harper diagnostics, agent activity, git history and Find in
   Project.

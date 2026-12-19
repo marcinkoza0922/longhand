@@ -239,17 +239,21 @@ context = "EntitySheetFields > Input"
 "escape" = "entity_sheet::FocusProse"
 
 [[section]]
-# The inspector: Escape returns to the editor.
+# The inspector: Escape returns to the editor; Ctrl+PageUp/PageDown switch tabs.
 context = "Inspector"
 
 [section.bindings]
 "escape" = "workspace::FocusEditor"
+"ctrl-pagedown" = "inspector::NextTab"
+"ctrl-pageup" = "inspector::PreviousTab"
 
 [[section]]
 context = "Inspector > Input"
 
 [section.bindings]
 "escape" = "workspace::FocusEditor"
+"ctrl-pagedown" = "inspector::NextTab"
+"ctrl-pageup" = "inspector::PreviousTab"
 
 [[section]]
 context = "InspectorValue > Input"

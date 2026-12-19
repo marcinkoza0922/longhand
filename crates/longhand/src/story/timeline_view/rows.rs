@@ -93,7 +93,7 @@ impl TimelineView {
             .size_full()
             .child(div().flex_none().w(px(DATE_W)).pr_2().child(date_cell(entry, c)))
             .child(div().flex_none().w(px(g.bars_w() + g.lanes_w())))
-            .child(title_cell(entry, true, c).flex_1().pl_1())
+            .child(title_cell(entry, true, c).flex_1().min_w_0().overflow_hidden().pl_1())
             .child(place_cell(entry, c).w(px(PLACE_W)).pl_2())
             .into_any_element()
     }

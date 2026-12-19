@@ -263,6 +263,8 @@ pub(super) const TITLES: &[(&str, &str)] = &[
     ("manual::Find", "Manual: find in this chapter"),
     ("manual::FindNext", "Manual: next match"),
     ("manual::FindPrevious", "Manual: previous match"),
+    ("inspector::NextTab", "Inspector: next tab"),
+    ("inspector::PreviousTab", "Inspector: previous tab"),
 ];
 
 /// Commands that aren't listed: ones that only make sense from a key.

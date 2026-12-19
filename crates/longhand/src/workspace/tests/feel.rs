@@ -312,10 +312,13 @@ fn caret_blink_setting_updates_global_policy(cx: &mut TestAppContext) {
 
         config.editor.caret_blink = CaretBlink::Slow;
         crate::settings::source::apply_config(config, cx);
-        assert_eq!(
-            gpui_base::Theme::global(cx).cursor_blink,
-            gpui_base::input::CursorBlink::blinking(Duration::from_millis(900))
-        );
+        let slow = gpui_base::input::CursorBlink::blinking(Duration::from_millis(900));
+        assert_eq!(gpui_base::Theme::global(cx).cursor_blink, slow);
+
+        // Switching color themes must not wipe out the configured caret blink.
+        let dark = crate::theme::find(longhand_theme::LONGHAND_DARK_NAME, cx).expect("Longhand Dark");
+        crate::theme::apply(&dark, cx);
+        assert_eq!(gpui_base::Theme::global(cx).cursor_blink, slow);
     });
 }
 

@@ -100,6 +100,11 @@ Each is marked with a `// longhand:` comment.
     `src/input/group.rs`, `src/label.rs`, `src/checkbox.rs`, `src/radio.rs`,
     `src/button/button.rs`, `src/button/toggle.rs`, `src/tab/tab.rs`,
     `src/attachment.rs`.
+11. **Content-sized dialog footer buttons.** `DialogClose::render` and
+    `DialogAction::render` wrapped their child button in `div().size_full()`,
+    which stretched footer buttons across the full width of the dialog and
+    defeated `DialogFooter`'s `.justify_flex_end()`. Both now wrap with
+    `div().flex_none()`. File: `src/dialog/footer.rs`.
 
 The crate's own tests were not run here (its dev-dependencies build a second
 GPUI); the test-only `AppMenuBar` literal was given the new field so it

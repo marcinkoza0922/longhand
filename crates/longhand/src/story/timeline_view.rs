@@ -80,7 +80,7 @@ const ROW_H: f32 = STRIP + CONTENT;
 /// margin, border and padding.
 const MARGIN: f32 = 4.;
 const PAD_X: f32 = MARGIN + 1. + 4.;
-const DATE_W: f32 = 176.;
+const DATE_W: f32 = 172.;
 /// One fuzzy-time bar's slot, and the space around the bars.
 const SLOT_W: f32 = 7.;
 const BARS_PAD: f32 = 10.;

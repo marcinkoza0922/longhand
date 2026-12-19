@@ -1,11 +1,13 @@
 //! Fill the inspector from the same two orders used in the knowledge matrix.
 
+use std::collections::HashSet;
+
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::scene::SceneMeta;
 use longhand_core::story::continuity::{Answer, Continuity, Position};
 use longhand_core::story::knowledge::Order;
-use longhand_core::story::records::{Anchor, Event, Fact, READER, RecordRef};
+use longhand_core::story::records::{Anchor, Event, Fact, KnowledgeState, READER, RecordRef};
 use longhand_core::story::timeline::Timeline;
 
 use super::Workspace;
@@ -41,13 +43,18 @@ impl Workspace {
         let pov = meta.pov.as_ref().map(Slug::as_str);
         let character = pov.and_then(|who| Some((who, orders.position(&meta.id, who)?)));
         let reader = orders.position(&meta.id, READER);
+        // Only show an explanatory caveat when ordering falls back or is incomplete;
+        // the normal rule ("POV follows story time, reader follows manuscript order")
+        // lives in the section header tooltip.
         let summary = match (character.map(|(_, position)| position.order()), reader.is_some()) {
-            (Some(Order::Story), true) => "POV follows story time. Reader follows manuscript order.",
+            (Some(Order::Story), true) => "",
             (Some(Order::Reading), true) => "Undated. Both follow manuscript order.",
             (None, true) => "Choose a POV to compare with the reader.",
             (Some(_), false) => "Unplaced. Only the POV has a position in story time.",
             (None, false) => "Place this scene in the manuscript to see what the reader knows.",
         };
+        let mentioned: HashSet<Slug> = self.project.mentions().entities_in(&meta.id).into_iter().map(|(id, _)| id).collect();
+
         let mut rows = Vec::new();
         for fact in facts.values() {
             let mut states = Vec::new();
@@ -57,7 +64,7 @@ impl Workspace {
             if let Some(position) = reader {
                 states.push(self.state_row(position, fact, READER));
             }
-            let stale = self
+            let stale: Vec<String> = self
                 .stale_scenes(&RecordRef::Fact(fact.id.clone()))
                 .into_iter()
                 .map(|s| {
@@ -73,21 +80,32 @@ impl Workspace {
                 .map(|id| self.evidence_scene(id))
                 .filter(|link| !states.iter().any(|state| state.anchors.contains(link)))
                 .collect();
+            let tracked = fact.source_hashes.contains_key(&meta.id);
+            let changes = states.iter().any(|s| s.here || s.answer == Answer::Conflict);
+            let has_active_state = states.iter().any(|s| is_active_answer(s.answer) || s.unplaced > 0);
+            let involves_scene = fact.subjects.is_empty()
+                || meta.pov.as_ref().is_some_and(|p| fact.subjects.contains(p))
+                || fact.subjects.iter().any(|s| mentioned.contains(s))
+                || pov.is_some_and(|p| fact.states.iter().any(|st| st.who == p));
+            let relevant = changes || !stale.is_empty() || tracked || (involves_scene && has_active_state);
+
             rows.push(FactRow {
                 id: fact.id.clone(),
                 statement,
                 states,
                 stale,
                 sources,
-                tracked: fact.source_hashes.contains_key(&meta.id),
+                tracked,
+                relevant,
             });
         }
-        // Surface a reveal or a problem before background facts. Keep ID
-        // order within each group so the list doesn't jump while typing.
+        // Surface relevant facts (reveals, conflicts, stale, tracked, active)
+        // before background facts. Keep ID order within each group so the list
+        // doesn't jump while typing.
         rows.sort_by_key(|row| {
             let changes = row.states.iter().any(|s| s.here || s.answer == Answer::Conflict);
             let unknown = row.states.iter().all(|s| s.answer == Answer::Unknown);
-            (!changes, row.stale.is_empty(), !row.tracked, unknown)
+            (!row.relevant, !changes, row.stale.is_empty(), !row.tracked, unknown)
         });
         SceneContinuity { summary: summary.into(), facts: rows, anachronisms }
     }
@@ -210,4 +228,17 @@ impl Workspace {
             Err(e) => self.report_error(e, cx),
         }
     }
+}
+
+fn is_active_answer(answer: Answer) -> bool {
+    matches!(
+        answer,
+        Answer::Conflict
+            | Answer::State(
+                KnowledgeState::Knows
+                    | KnowledgeState::Suspects
+                    | KnowledgeState::BelievesFalse
+                    | KnowledgeState::Forgot
+            )
+    )
 }

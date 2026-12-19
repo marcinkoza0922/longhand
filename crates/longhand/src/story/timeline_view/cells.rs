@@ -42,6 +42,7 @@ pub(super) fn title_cell(entry: &Entry, shift: bool, c: Colors) -> Div {
         .child(Icon::new(icon).xsmall().text_color(c.muted).flex_none())
         .child(
             div()
+                .flex_initial()
                 .min_w_0()
                 .truncate()
                 .text_sm()
@@ -104,8 +105,9 @@ fn shift_badge(entry: &Entry, c: Colors) -> AnyElement {
         .gap_1()
         .px_1()
         .rounded_sm()
+        .bg(c.background.opacity(0.75))
         .border_1()
-        .border_color(c.shift.opacity(0.6))
+        .border_color(c.shift.opacity(0.65))
         .text_xs()
         .text_color(c.shift)
         .child(Icon::new(icon).xsmall())

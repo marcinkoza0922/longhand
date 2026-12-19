@@ -100,7 +100,10 @@ impl ParentElement for DialogClose {
 
 impl RenderOnce for DialogClose {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        div().size_full().child(self.base)
+        // longhand: do not wrap the close trigger in `.size_full()`, which
+        // stretched footer buttons across the entire dialog and defeated
+        // `DialogFooter`'s trailing alignment.
+        div().flex_none().child(self.base)
     }
 }
 
@@ -126,8 +129,10 @@ impl ParentElement for DialogAction {
 impl RenderOnce for DialogAction {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let anchor = DialogDispatchAnchor::new("dialog-action-anchor", window, cx);
+        // longhand: keep footer action buttons content-sized so `DialogFooter`
+        // aligns them cleanly to the trailing edge instead of stretching 100%.
         div()
-            .size_full()
+            .flex_none()
             .id("dialog-action")
             .child(anchor.element())
             .on_click(move |_, window, cx| {

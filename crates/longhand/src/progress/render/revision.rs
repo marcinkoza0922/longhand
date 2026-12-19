@@ -1,7 +1,7 @@
 //! Revision progress in the same scrolling column as the word goals.
 
-use gpui_kit::component::button::Button;
-use gpui_kit::component::{Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::{IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::num::LossyFrom as _;
@@ -22,14 +22,18 @@ impl ProgressView {
     pub(super) fn progress_controls(&self, cx: &App) -> Div {
         let settings = &self.data.settings;
         let colors = ChipColors::of(cx);
-        let toggle = |id: &'static str, text, active, action: Box<dyn Action>| {
+        let toggle = |id: &'static str, text: &'static str, active: bool, action: Box<dyn Action>| {
             let focus = self.focus.clone();
-            chip(id, text, active, true, colors)
-                .debug_selector(move || id.into())
+            let btn = Button::new(id)
+                .xsmall()
+                .label(text)
+                .when(active, |b| b.outline().icon(IconName::Check))
+                .when(!active, |b| b.ghost().text_color(colors.muted))
                 .on_click(move |_, window, cx| {
                     focus.focus(window, cx);
                     focus.dispatch_action(action.as_ref(), window, cx);
-                })
+                });
+            div().debug_selector(move || id.into()).child(btn)
         };
         let mode = |id: &'static str, text, revision| {
             let selected = settings.revision == revision;
@@ -42,11 +46,18 @@ impl ProgressView {
                     }
                 })
         };
-        h_flex().flex_none().gap_1()
+        let tabs = h_flex()
+            .p(px(2.))
+            .gap(px(2.))
+            .rounded_md()
+            .border_1()
+            .border_color(colors.border)
             .child(mode("progress-words", "Words", false))
-            .child(mode("progress-revision", "Revision", true))
+            .child(mode("progress-revision", "Revision", true));
+        h_flex().flex_none().items_center().gap_2()
+            .child(tabs)
             .when(!settings.revision, |row| row
-                .child(div().mx_1().h(px(16.)).w(px(1.)).bg(colors.border))
+                .child(div().h(px(16.)).w(px(1.)).bg(colors.border))
                 .child(toggle("progress-streak", "Streak", !settings.hide_streak, Box::new(ToggleProgressStreak)))
                 .child(toggle("progress-projection", "Projected finish", !settings.hide_projection, Box::new(ToggleFinishProjection))))
     }

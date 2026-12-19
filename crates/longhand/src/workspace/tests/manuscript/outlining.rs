@@ -3,7 +3,7 @@
 //! levels, section synopses, smart pattern-based creation prompts, chapter-view
 //! title inheritance, and frictionless deletion of blank entries.
 
-use gpui::{TestAppContext, px, size};
+use gpui::{ScrollDelta, ScrollEvent, TestAppContext, point, px, size};
 use gpui_kit::component::WindowExt as _;
 use longhand_core::levels::ProjectPreset;
 use longhand_core::{Project, Slug};
@@ -203,4 +203,102 @@ fn new_scene_from_chapter_text_editor_inherits_chapter_name_without_prompting(cx
         let added = ws.project.scene(&scenes[1]).unwrap();
         assert_eq!(added.meta().title, "The Tempest");
     });
+}
+
+#[gpui::test]
+fn outline_vertical_and_horizontal_scrolling_keep_columns_anchored(cx: &mut TestAppContext) {
+    let mut novel = three_level_novel(cx);
+    novel.workspace.update(novel.cx, |ws, cx| {
+        let ch2 = slug("chapter-2");
+        for i in 1..=40 {
+            ws.project.create_scene(&ch2, &format!("Scene {i}")).unwrap();
+        }
+        ws.structure_changed(cx);
+    });
+    novel.keys("ctrl-alt-v o");
+
+    let wheel = |novel: &mut Novel<'_>, delta: ScrollDelta| {
+        let pos = novel.cx.debug_bounds("outline").unwrap().center();
+        novel.cx.simulate_event(ScrollEvent { position: pos, delta, ..Default::default() });
+        novel.cx.run_until_parked();
+    };
+
+    // 1. Wide window (all columns fit, zero horizontal overflow): vertical scrolling
+    //    must not shift the page horizontally.
+    novel.cx.simulate_resize(size(px(1900.), px(900.)));
+    novel.cx.run_until_parked();
+    let title_left = novel.cx.debug_bounds("outline-sort-title").unwrap().left();
+    let status_left = novel.cx.debug_bounds("outline-sort-status").unwrap().left();
+    for delta in [
+        ScrollDelta::Pixels(point(px(0.), px(-80.))),
+        ScrollDelta::Lines(point(0., -3.)),
+        ScrollDelta::Pixels(point(px(-3.), px(-40.))),
+        ScrollDelta::Pixels(point(px(0.), px(-160.))),
+        ScrollDelta::Pixels(point(px(0.), px(400.))),
+    ] {
+        wheel(&mut novel, delta);
+        assert_eq!(
+            novel.cx.debug_bounds("outline-sort-title").unwrap().left(),
+            title_left,
+            "vertical scroll must not shift the title column"
+        );
+        assert_eq!(
+            novel.cx.debug_bounds("outline-sort-status").unwrap().left(),
+            status_left,
+            "vertical scroll must not scroll columns horizontally"
+        );
+    }
+
+    // Verify vertical scrolling actually moved the list down.
+    assert!(novel.drawn("outline-scene-1"));
+    for _ in 0..8 {
+        wheel(&mut novel, ScrollDelta::Pixels(point(px(0.), px(-120.))));
+    }
+    assert!(!novel.drawn("outline-scene-1"), "vertical scroll should move past the top scenes");
+    assert!(novel.drawn("outline-scene-25"), "vertical scroll should bring lower scenes into view");
+    assert_eq!(novel.cx.debug_bounds("outline-sort-title").unwrap().left(), title_left);
+    assert_eq!(novel.cx.debug_bounds("outline-sort-status").unwrap().left(), status_left);
+
+    // Scroll back to the top so scene-1 is visible for alignment checks below.
+    for _ in 0..10 {
+        wheel(&mut novel, ScrollDelta::Pixels(point(px(0.), px(200.))));
+    }
+    assert!(novel.drawn("outline-scene-1"));
+
+    // 2. Narrower window (columns overflow horizontally): vertical scroll still stays vertical,
+    // horizontal scroll moves only the non-title columns, and overscroll never shifts the page.
+    novel.cx.simulate_resize(size(px(900.), px(700.)));
+    novel.cx.run_until_parked();
+    let title_left = novel.cx.debug_bounds("outline-sort-title").unwrap().left();
+    let status_left = novel.cx.debug_bounds("outline-sort-status").unwrap().left();
+
+    wheel(&mut novel, ScrollDelta::Pixels(point(px(0.), px(-90.))));
+    assert_eq!(novel.cx.debug_bounds("outline-sort-title").unwrap().left(), title_left);
+    assert_eq!(novel.cx.debug_bounds("outline-sort-status").unwrap().left(), status_left);
+
+    wheel(&mut novel, ScrollDelta::Pixels(point(px(-120.), px(0.))));
+    let scrolled_status = novel.cx.debug_bounds("outline-sort-status").unwrap().left();
+    assert_eq!(novel.cx.debug_bounds("outline-sort-title").unwrap().left(), title_left);
+    assert!(scrolled_status < status_left, "horizontal scroll should move columns left");
+    assert_eq!(
+        novel.cx.debug_bounds("outline-scene-1-status").unwrap().left(),
+        scrolled_status,
+        "header and rows must stay horizontally aligned"
+    );
+
+    // Vertical scroll while horizontally scrolled keeps the horizontal position intact.
+    wheel(&mut novel, ScrollDelta::Pixels(point(px(0.), px(-60.))));
+    assert_eq!(novel.cx.debug_bounds("outline-sort-title").unwrap().left(), title_left);
+    assert_eq!(novel.cx.debug_bounds("outline-sort-status").unwrap().left(), scrolled_status);
+
+    // Overscrolling past the right edge and past the left edge must not shift the page or desync headers.
+    wheel(&mut novel, ScrollDelta::Pixels(point(px(-5000.), px(0.))));
+    let right_threads = novel.cx.debug_bounds("outline-sort-threads").unwrap().left();
+    assert_eq!(novel.cx.debug_bounds("outline-sort-title").unwrap().left(), title_left);
+    assert_eq!(novel.cx.debug_bounds("outline-scene-1-threads").unwrap().left(), right_threads);
+
+    wheel(&mut novel, ScrollDelta::Pixels(point(px(5000.), px(0.))));
+    assert_eq!(novel.cx.debug_bounds("outline-sort-title").unwrap().left(), title_left);
+    assert_eq!(novel.cx.debug_bounds("outline-sort-status").unwrap().left(), status_left);
+    assert_eq!(novel.cx.debug_bounds("outline-scene-1-status").unwrap().left(), status_left);
 }

@@ -116,7 +116,7 @@ impl Render for Workspace {
                 && let Some(scene) = self.project.scene(id)
             {
                 let meta = self.pending_meta.get(id).unwrap_or(scene.meta());
-                let chapter = self.project.structure.section_of(id).map(|s| s.title.as_str());
+                let chapter = self.project.scene_parent(id).map(|s| s.title.as_str());
                 editor.update(cx, |editor, cx| editor.sync_title(&meta.title, chapter, window, cx));
             }
         }

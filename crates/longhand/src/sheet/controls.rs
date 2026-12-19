@@ -47,13 +47,12 @@ impl EntitySheet {
         }
 
         let theme = cx.theme();
-        let (muted, danger, hover, ring, page_bg, group_box, border, input_border) = (
+        let (muted, danger, hover, ring, page_bg, border, input_border) = (
             theme.muted_foreground,
             theme.danger,
             theme.list_hover,
             theme.ring,
             theme.background,
-            theme.group_box,
             theme.border,
             theme.input,
         );
@@ -61,19 +60,17 @@ impl EntitySheet {
         let has_value = self.field_has_value(field);
         let row_group = SharedString::from(format!("sheet-field-{}", field.def.key));
 
-        let shell = |content: AnyElement, dim_empty: bool| {
-            let idle_border = if has_value { input_border } else { border.opacity(0.8) };
-            let idle_bg = if has_value { page_bg } else { group_box };
+        let shell = |content: AnyElement, _dim_empty: bool| {
+            let idle_border = if has_value { input_border } else { input_border.opacity(0.85) };
             div()
                 .w_full()
                 .rounded(px(4.))
                 .border_1()
                 .border_color(if focused { ring } else { idle_border })
-                .bg(if focused { page_bg } else { idle_bg })
+                .bg(page_bg)
                 .when(!focused, move |d| {
-                    d.hover(move |s| s.border_color(input_border).bg(page_bg))
+                    d.hover(move |s| s.border_color(input_border))
                 })
-                .when(dim_empty && !has_value && !focused, |d| d.opacity(0.8))
                 .child(content)
                 .into_any_element()
         };

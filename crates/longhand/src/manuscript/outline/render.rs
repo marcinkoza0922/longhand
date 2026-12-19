@@ -1,7 +1,7 @@
 //! Drawing the outline: the header with column titles, selectable/expandable
 //! section rows with drill-down/add/delete actions, and indented scene rows.
 
-use gpui_kit::component::scroll::{ScrollableElement as _, Scrollbar, ScrollbarMode};
+use gpui_kit::component::scroll::{ScrollableElement as _, ScrollableMask, Scrollbar, ScrollbarMode};
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -54,7 +54,14 @@ impl OutlineView {
                     .cursor_pointer()
                     .hover(|s| s.bg(hover))
                     .when(sort.is_some(), |this| this.text_color(fg).font_medium())
-                    .child(div().flex_1().min_w_0().truncate().child(label.to_owned()))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .when(matches!(column, Column::Goal | Column::Words), |this| this.text_right())
+                            .child(label.to_owned()),
+                    )
                     .children(sort.map(|sort| {
                         Icon::new(if sort.descending { IconName::ArrowDown } else { IconName::ArrowUp }).xsmall()
                     }))
@@ -136,7 +143,7 @@ impl OutlineView {
             .border_color(border.opacity(0.5))
             .text_sm()
             .when(self.manuscript.planning.highlighted.contains(scene.id()), |row| {
-                row.bg(ring.opacity(0.13)).border_l_2().border_color(ring)
+                row.bg(ring.opacity(0.14))
             })
             .when(selected, |this| this.bg(active))
             .when(!selected, |this| this.hover(|s| s.bg(hover)))
@@ -209,8 +216,16 @@ impl OutlineView {
                 } else {
                     px(0.)
                 };
+                let row_bg = if selected { theme.list_active } else { theme.background };
                 let del = div()
-                    .flex_none()
+                    .absolute()
+                    .right_0()
+                    .top_0()
+                    .bottom_0()
+                    .pl_1()
+                    .bg(row_bg)
+                    .flex()
+                    .items_center()
                     .when(!selected, |d| d.invisible().group_hover(group_name.clone(), |s| s.visible()))
                     .child(controls::delete_button(
                         &format!("scene-{}", scene.id()),
@@ -219,6 +234,7 @@ impl OutlineView {
                         cx,
                     ));
                 h_flex()
+                    .relative()
                     .w_full()
                     .min_w_0()
                     .pl(indent)
@@ -344,10 +360,7 @@ impl Render for OutlineView {
                 )
         });
         let body = v_flex()
-            .relative()
-            .left(-self.horizontal.offset().x)
-            .h_full()
-            .w(self.viewport)
+            .size_full()
             .overflow_hidden()
             .child(self.render_titles(cx))
             .child(
@@ -359,6 +372,16 @@ impl Render for OutlineView {
                     .child(list(self.list.clone(), cx.processor(Self::render_row)).size_full())
                     .vertical_scrollbar(&self.list),
             );
+        // Track horizontal bounds and content width for `Scrollbar` and
+        // `ScrollableMask` without `overflow_x_scroll` (which maps vertical
+        // wheel input onto horizontal scrolling) and without translating `body`.
+        let track = div()
+            .id("outline-horizontal-track")
+            .absolute()
+            .inset_0()
+            .overflow_x_hidden()
+            .track_scroll(&self.horizontal)
+            .child(div().flex_none().h_full().w(self.content_width().max(self.viewport)));
         let table = div()
             .id("outline")
             .debug_selector(|| "outline".into())
@@ -366,10 +389,9 @@ impl Render for OutlineView {
             .when(self.editing.is_none() && self.dropdown.is_none(), |this| this.key_context(CONTEXT))
             .size_full()
             .relative()
-            .overflow_x_scroll()
-            .track_scroll(&self.horizontal)
             .child(self.measure(cx))
-            .child(div().h_full().w(self.content_width().max(self.viewport)).child(body));
+            .child(track)
+            .child(body);
         let theme = cx.theme();
         v_flex()
             .size_full()
@@ -385,6 +407,7 @@ impl Render for OutlineView {
                     .min_h_0()
                     .w_full()
                     .child(Self::actions(table, cx))
+                    .child(ScrollableMask::new(Axis::Horizontal, &self.horizontal).id("outline-horizontal-wheel"))
                     .child(Scrollbar::horizontal(&self.horizontal).mode(ScrollbarMode::Always)),
             )
     }

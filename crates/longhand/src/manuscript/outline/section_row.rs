@@ -23,8 +23,8 @@ impl OutlineView {
         let target = ItemRef::Section(section.id.clone());
         let selected = self.selected.as_ref() == Some(&target);
         let divider = theme.muted_foreground.opacity(0.35);
-        let (border, hover, active, ring, muted) =
-            (theme.border, theme.list_hover, theme.list_active, theme.primary, theme.muted_foreground);
+        let (border, hover, active, ring, muted, bg) =
+            (theme.border, theme.list_hover, theme.list_active, theme.primary, theme.muted_foreground, theme.background);
         let id = section.id.clone();
         let group_name = SharedString::from(format!("outline-sec-{id}"));
         let collapsed = self.is_collapsed(&id);
@@ -47,6 +47,7 @@ impl OutlineView {
                 let here = selected && self.column == column;
                 let editing = self.editing.as_ref().filter(|e| here && e.target == target && e.column == column);
                 let key = column.key(&self.manuscript);
+                let row_bg = if selected { active } else { bg };
                 self.cell(column)
                     .id(SharedString::from(format!("sec-{id}-{key}")))
                     .border_1()
@@ -55,7 +56,7 @@ impl OutlineView {
                     .cursor_pointer()
                     .child(match editing {
                         Some(editing) => editing.render(column.label(&self.manuscript), cx),
-                        None => self.render_section_cell(section, column, collapsed, selected, indent, &group_name, muted, cx),
+                        None => self.render_section_cell(section, column, collapsed, selected, indent, &group_name, muted, row_bg, cx),
                     })
                     .when(editing.is_none(), |this| {
                         this.on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
@@ -84,7 +85,7 @@ impl OutlineView {
             .into_any_element()
     }
 
-    #[expect(clippy::too_many_arguments, reason = "cell rendering needs section, column, toggle, selection, indent, hover group, color, and context")]
+    #[expect(clippy::too_many_arguments, reason = "cell rendering needs section, column, toggle, selection, indent, hover group, colors, and context")]
     fn render_section_cell(
         &self,
         section: &SectionRow,
@@ -94,6 +95,7 @@ impl OutlineView {
         indent: Pixels,
         group_name: &SharedString,
         muted: Hsla,
+        row_bg: Hsla,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let id = section.id.clone();
@@ -103,7 +105,12 @@ impl OutlineView {
                 let read_id = id.clone();
                 let chevron = if collapsed { IconName::ChevronRight } else { IconName::ChevronDown };
                 let actions = h_flex()
-                    .flex_none()
+                    .absolute()
+                    .right_0()
+                    .top_0()
+                    .bottom_0()
+                    .pl_1()
+                    .bg(row_bg)
                     .items_center()
                     .gap_0p5()
                     .when(!selected, |row| row.invisible().group_hover(group_name.clone(), |s| s.visible()))
@@ -134,6 +141,7 @@ impl OutlineView {
                         cx,
                     ));
                 h_flex()
+                    .relative()
                     .w_full()
                     .min_w_0()
                     .pl(indent)
