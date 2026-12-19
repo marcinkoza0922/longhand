@@ -209,19 +209,23 @@ impl Project {
         let touched = self.refresh_scenes(&mut changes);
         self.refresh_annotation_files(&touched, &mut changes);
         let types = self.refresh_entity_types(&mut changes);
-        let prev_events = self.story.events.clone();
+        let entities_before = changes.entities.len();
+        let types_changed = !changes.entity_types.is_empty();
         if self.refresh_entities(&types, &mut changes) {
             self.rebuild_mentions();
         }
-        self.rebuild_events();
-        for (id, ev) in &self.story.events {
-            if prev_events.get(id) != Some(ev) {
-                changes.events.insert(id.clone());
+        if types_changed || changes.entities.len() != entities_before {
+            let prev_events = self.story.events.clone();
+            self.rebuild_events();
+            for (id, ev) in &self.story.events {
+                if prev_events.get(id) != Some(ev) {
+                    changes.events.insert(id.clone());
+                }
             }
-        }
-        for id in prev_events.keys() {
-            if !self.story.events.contains_key(id) {
-                changes.events.insert(id.clone());
+            for id in prev_events.keys() {
+                if !self.story.events.contains_key(id) {
+                    changes.events.insert(id.clone());
+                }
             }
         }
         self.refresh_calendars(&mut changes);
@@ -241,8 +245,18 @@ impl Project {
         changes.editorial_checks = self.follow_checks();
         changes.proposals = self.disk.proposals_changed(&self.root.join(crate::proposal::PROPOSALS_DIR));
         self.disk.finish();
-        self.check_templates();
-        self.check_fields();
+        if changes.manifest || changes.structure || !changes.scenes.is_empty() {
+            self.check_templates();
+        }
+        if changes.manifest
+            || changes.structure
+            || !changes.scenes.is_empty()
+            || !changes.entities.is_empty()
+            || !changes.entity_types.is_empty()
+            || !changes.calendars.is_empty()
+        {
+            self.check_fields();
+        }
         changes
     }
 

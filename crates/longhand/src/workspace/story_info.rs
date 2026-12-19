@@ -85,12 +85,20 @@ impl Workspace {
     /// A scene's time, threads, events and the records based on it, with
     /// `meta` as the inspector has it (perhaps not saved yet).
     pub(super) fn scene_story(&self, id: &Slug, meta: &SceneMeta) -> SceneStory {
-        let timeline = self.project.timeline_with_scene(meta);
+        let saved = self.project.scene(id).and_then(|s| s.meta().time.as_ref());
+        let same_time = meta.time.as_ref() == saved;
+        let cached = self.story_cache();
+        let owned_timeline;
+        let timeline = if same_time {
+            &cached.timeline
+        } else {
+            owned_timeline = self.project.timeline_with_scene(meta);
+            &owned_timeline
+        };
         let events = self.project.records::<Event>();
         let mut depicting: Vec<&Event> = events.values().filter(|e| e.depicted_in.contains(id)).collect();
-        depicting.sort_by_key(|e| story_position(&timeline, &TimeRef::Event(e.id.clone())));
+        depicting.sort_by_key(|e| story_position(timeline, &TimeRef::Event(e.id.clone())));
 
-        let saved = self.project.scene(id).and_then(|s| s.meta().time.clone());
         let time = match &meta.time {
             None => {
                 let hull = (depicting.iter())
@@ -101,11 +109,11 @@ impl Workspace {
                     None => TimeShown::Undated,
                 }
             }
-            Some(spec) if Some(spec) == saved.as_ref() => {
+            Some(spec) if same_time => {
                 let item = TimeRef::Scene(id.clone());
                 match timeline.span(&item) {
                     Some(span) => TimeShown::Own(self.show_span(&span, Some(spec))),
-                    None => TimeShown::Wrong(unresolved(&timeline, &item)),
+                    None => TimeShown::Wrong(unresolved(timeline, &item)),
                 }
             }
             Some(spec) => match self.project.resolve_time(spec) {
@@ -135,6 +143,11 @@ impl Workspace {
                 (target.unwrap_or(BinderRef::Scene(id.clone())), name, kind, stale)
             })
             .collect();
+        let cached_orders = same_time.then(|| {
+            cached.continuity.get_or_init(|| {
+                longhand_core::story::continuity::Continuity::new(&self.project, &cached.timeline)
+            })
+        });
         SceneStory {
             time,
             threads: self.project.records::<Thread>().values().map(|t| (t.id.clone(), t.title.clone())).collect(),
@@ -142,7 +155,7 @@ impl Workspace {
             event_threads,
             depicted: depicting.iter().map(|e| (e.id.clone(), e.title.clone())).collect(),
             based_on,
-            continuity: Rc::new(self.scene_continuity(meta, &timeline)),
+            continuity: Rc::new(self.scene_continuity(meta, timeline, &cached.reading, cached_orders)),
             scenes: Rc::new(self.project.scenes().map(|(id, _)| id.clone()).collect()),
         }
     }
@@ -162,7 +175,8 @@ impl Workspace {
 
     /// An event, fact or thread for the inspector.
     pub(super) fn record_info(&self, target: &BinderRef) -> Option<RecordInfo> {
-        let timeline = self.project.timeline();
+        let cached = self.story_cache();
+        let timeline = &cached.timeline;
         let (record, story_target, kind, title, provenance, summary, details) = match target {
             BinderRef::Event(id) => {
                 let e = self.project.record::<Event>(id)?;
@@ -176,7 +190,7 @@ impl Workspace {
                             None => dates,
                         })
                     }
-                    (Some(_), None) => Link::text(format!("Doesn't resolve: {}", unresolved(&timeline, &item))),
+                    (Some(_), None) => Link::text(format!("Doesn't resolve: {}", unresolved(timeline, &item))),
                 };
                 let details = vec![
                     ("When", vec![when]),
@@ -214,7 +228,7 @@ impl Workspace {
             }
             BinderRef::Thread(id) => {
                 let t = self.project.record::<Thread>(id)?;
-                let members = thread_members(t, self.project.records::<Event>(), &timeline);
+                let members = thread_members(t, self.project.records::<Event>(), timeline);
                 let details = vec![
                     ("Kind", vec![Link::text(t.kind.label())]),
                     ("Events", members.iter().map(|e| self.record_link(RecordKind::Event, e)).collect()),

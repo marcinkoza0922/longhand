@@ -90,6 +90,10 @@ fn scene_break_lines(text: &str, concealed: &[Concealed]) -> Vec<usize> {
 /// Compute scene-break spacers and blank-line paragraph heights in one pass.
 pub(super) fn compute(text: &str, concealed: &[Concealed], spacing: f32) -> (Vec<Spacer>, Vec<LineHeight>) {
     let breaks = scene_break_lines(text, concealed);
+    #[expect(clippy::float_cmp, reason = "1.0 is the setting's exact default, not a computed value")]
+    if breaks.is_empty() && spacing == 1. {
+        return (Vec::new(), Vec::new());
+    }
     let lines: Vec<&str> = text.split('\n').collect();
     let blank = |line: usize| lines.get(line).is_none_or(|l| l.trim().is_empty());
 

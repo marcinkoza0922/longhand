@@ -57,6 +57,7 @@ impl Data {
             }
         };
 
+        let places = project.chapter_places();
         let mut entries: Vec<Entry> = Vec::with_capacity(timeline.story.len());
         for item in &timeline.story {
             let (title, spec, pov, participants, mut member_of, stale) = match &item.item {
@@ -84,7 +85,7 @@ impl Data {
                 None => (None, None),
             };
             let place = match &item.item {
-                TimeRef::Scene(id) => project.chapter_place(id).map(|place| Place {
+                TimeRef::Scene(id) => places.get(id).map(|place| Place {
                     level: project.level_name(place.section),
                     chapter: place.number,
                     scene: place.scene,

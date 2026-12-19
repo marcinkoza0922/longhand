@@ -125,7 +125,7 @@ fn open(
     let (_, cx) = cx.add_window_view({
         let (slot, log) = (slot.clone(), log.clone());
         move |window, cx| {
-            let sheet = cx.new(|cx| EntitySheet::new(meta, "Prose.", ty, cards(), window, cx));
+            let sheet = cx.new(|cx| EntitySheet::new(meta, "Prose.", ty, cards(), |_, _| {}, window, cx));
             cx.subscribe(&sheet, move |_, _, event: &EntitySheetEvent, _| {
                 log.borrow_mut().push(match event {
                     EntitySheetEvent::Changed => "changed".into(),

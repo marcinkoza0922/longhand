@@ -66,14 +66,17 @@ impl Deref for Cards {
 
 /// Cards for every entity in the project.
 pub fn cards(project: &Project) -> Cards {
+    let mut type_meta: std::collections::HashMap<&Slug, (String, Vec<Slug>)> = std::collections::HashMap::new();
+    for (kind, _) in project.entity_types() {
+        type_meta.insert(kind, (project.entity_type_breadcrumb(kind), project.entity_type_ancestors(kind)));
+    }
     let mut out = BTreeMap::new();
     for (id, entity) in project.entities() {
         let meta = entity.meta();
-        let type_name = project
-            .entity_type(&meta.kind)
-            .map(|_| project.entity_type_breadcrumb(&meta.kind))
-            .unwrap_or_else(|| meta.kind.to_string());
-        let ancestor_types = project.entity_type_ancestors(&meta.kind);
+        let (type_name, ancestor_types) = type_meta
+            .get(&meta.kind)
+            .cloned()
+            .unwrap_or_else(|| (meta.kind.to_string(), Vec::new()));
         let summary = meta
             .extra
             .get("summary")
@@ -100,12 +103,11 @@ pub fn cards(project: &Project) -> Cards {
 }
 
 /// Cards resolved as of `scene_id` (using story time when dated, else reading
-/// order). Entries without timed changes reuse their base card directly.
-pub fn cards_for_scene(project: &Project, scene_id: &Slug) -> Cards {
-    let base = cards(project);
+/// order). Entries without timed changes reuse `base` directly in O(1).
+pub fn cards_for_scene(project: &Project, base: &Cards, scene_id: &Slug) -> Cards {
     let any_timed = project.entities().any(|(_, e)| !e.meta().changes.is_empty());
     if !any_timed {
-        return base;
+        return base.clone();
     }
     let reading = project.reading_order();
     let timeline = project.timeline();

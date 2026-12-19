@@ -32,10 +32,19 @@ impl Workspace {
     }
 
     pub(super) fn schedule_save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.schedule_save_inner(true, window, cx);
+    }
+
+    pub(super) fn schedule_save_prose(&mut self, notify: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.schedule_save_inner(notify, window, cx);
+    }
+
+    fn schedule_save_inner(&mut self, notify: bool, window: &mut Window, cx: &mut Context<Self>) {
         if matches!(self.pane.save_state, SaveState::Conflict) {
             cx.notify();
             return;
         }
+        let was_pending = matches!(self.pane.save_state, SaveState::Pending);
         self.pane.save_state = SaveState::Pending;
         self.pane.pending_save = Some(cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(AUTOSAVE_DELAY).await;
@@ -43,7 +52,9 @@ impl Workspace {
         }));
         self.schedule_commit(cx);
         self.search_changed(cx);
-        cx.notify();
+        if notify || !was_pending {
+            cx.notify();
+        }
     }
 
     /// Write the open document to disk if it changed.
@@ -298,8 +309,8 @@ impl Workspace {
     pub(super) fn persist_ui_state(&self, cx: &App) {
         // With the split view open, what was open before it: the import
         // isn't reopened.
-        if self.aside {
-            // Not about the pane that doesn't lead.
+        if self.aside || self.ui_state.is_none() {
+            // Not about the pane that doesn't lead (or no UI state file in tests).
             return;
         }
         let item = match (&self.pane.open, &self.import) {

@@ -154,10 +154,14 @@ impl Doc {
     /// saved yet, or the project's). Its type gives the fields searched.
     pub fn entity(project: &Project, meta: &EntityMeta, prose: &str) -> Self {
         let ty = project.resolved_entity_type(&meta.kind);
+        Self::entity_with_type(ty.as_ref(), meta, prose)
+    }
+
+    fn entity_with_type(ty: Option<&EntityType>, meta: &EntityMeta, prose: &str) -> Self {
         let mut fields = vec![(Field::Name, meta.name.clone())];
-        fields.extend(sheet_fields(ty.as_ref(), meta));
+        fields.extend(sheet_fields(ty, meta));
         fields.push((Field::Prose, prose.to_owned()));
-        let group = ty.map_or_else(|| meta.kind.to_string(), |t| t.name);
+        let group = ty.map_or_else(|| meta.kind.to_string(), |t| t.name.clone());
         Self { target: DocRef::Entity(meta.id.clone()), title: meta.name.clone(), group, fields }
     }
 
@@ -312,6 +316,7 @@ fn manuscript(project: &Project, docs: &mut Vec<Doc>, planning: bool) {
             Doc::scene(id.clone(), title, group, scene.prose())
         })
     };
+    let places = project.chapter_places();
     for section in &project.structure.sections {
         if planning && !project.levels().is_leaf(&section.level) {
             docs.push(Doc {
@@ -322,7 +327,7 @@ fn manuscript(project: &Project, docs: &mut Vec<Doc>, planning: bool) {
             });
         }
         docs.extend(section.scenes.iter().filter_map(|id| {
-            let group = project.chapter_place(id).map_or(section.title.as_str(), |c| c.section.title.as_str());
+            let group = places.get(id).map_or(section.title.as_str(), |c| c.section.title.as_str());
             scene_doc(id, group)
         }));
     }
@@ -333,8 +338,9 @@ fn manuscript(project: &Project, docs: &mut Vec<Doc>, planning: bool) {
 
 fn codex(project: &Project, docs: &mut Vec<Doc>) {
     for (kind, _) in project.entity_types() {
+        let ty = project.resolved_entity_type(kind);
         for entity in project.entities_of(kind) {
-            docs.push(Doc::entity(project, entity.meta(), entity.prose()));
+            docs.push(Doc::entity_with_type(ty.as_ref(), entity.meta(), entity.prose()));
         }
     }
     let by_title = |mut list: Vec<Doc>| {

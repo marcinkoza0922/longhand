@@ -342,12 +342,18 @@ fn files_with_extension(dir: &Path, ext: &str, problems: &mut Vec<Problem>) -> V
     let mut out = Vec::new();
     for entry in entries.flatten() {
         let path = entry.path();
-        if !path.is_file() || path.extension().is_none_or(|e| e != ext) {
+        if path.extension().is_none_or(|e| e != ext) {
             continue;
         }
         let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else { continue };
         if stem.starts_with('.') {
             continue; // editor swap files, our own temp files
+        }
+        let is_file = entry
+            .file_type()
+            .map_or_else(|_| path.is_file(), |ft| ft.is_file() || (ft.is_symlink() && path.is_file()));
+        if !is_file {
+            continue;
         }
         match Slug::new(stem) {
             Ok(id) => out.push((id, path)),

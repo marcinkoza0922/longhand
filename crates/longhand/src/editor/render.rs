@@ -121,7 +121,10 @@ impl Render for SceneEditor {
             self.sync_spacing(cx);
         }
         let beyond = self.inline.then_some(0);
-        self.state.update(cx, |state, cx| state.set_scroll_beyond_last_line(beyond, window, cx));
+        if self.applied_beyond != Some(beyond) {
+            self.applied_beyond = Some(beyond);
+            self.state.update(cx, |state, cx| state.set_scroll_beyond_last_line(beyond, window, cx));
+        }
         if !self.inline {
             self.sync_typewriter(window, cx);
         }

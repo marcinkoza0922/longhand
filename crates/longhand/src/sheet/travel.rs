@@ -9,6 +9,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::entity::StoryPoint;
 use longhand_core::story::structured::{ValidityStatus, format_span_label, validity_at_point};
+use longhand_core::story::timeline::Timeline;
 use longhand_core::world::{
     Quantity, RouteKind, check_geometry, estimate_travel, format_duration_secs, location_context_at, polity_context_at,
 };
@@ -44,6 +45,25 @@ pub struct SheetTravel {
 
 impl SheetTravel {
     pub fn build(project: &Project, entity_id: &Slug, point: Option<&StoryPoint>) -> Self {
+        Self::build_inner(project, entity_id, point, None)
+    }
+
+    pub fn build_with(
+        project: &Project,
+        entity_id: &Slug,
+        point: Option<&StoryPoint>,
+        timeline: &Timeline,
+        reading: &[Slug],
+    ) -> Self {
+        Self::build_inner(project, entity_id, point, Some((timeline, reading)))
+    }
+
+    fn build_inner(
+        project: &Project,
+        entity_id: &Slug,
+        point: Option<&StoryPoint>,
+        cached: Option<(&Timeline, &[Slug])>,
+    ) -> Self {
         let Some(entity) = project.entity(entity_id) else {
             return Self::default();
         };
@@ -75,8 +95,14 @@ impl SheetTravel {
         }
 
         let breadcrumb = location_context_at(project, entity_id, point).and_then(|ctx| ctx.breadcrumb());
-        let timeline = project.timeline();
-        let reading = project.reading_order();
+        let owned_story;
+        let (timeline, reading) = match cached {
+            Some(pair) => pair,
+            None => {
+                owned_story = (project.timeline(), project.reading_order());
+                (&owned_story.0, owned_story.1.as_slice())
+            }
+        };
         let units = project.units();
         let hours = project.default_hours_per_day();
 
@@ -86,7 +112,7 @@ impl SheetTravel {
             let other_name = project
                 .entity(&other_id)
                 .map_or_else(|| other_id.to_string(), |e| e.meta().name.clone());
-            let status = validity_at_point(project, &timeline, &reading, route.valid.as_ref(), point);
+            let status = validity_at_point(project, timeline, reading, route.valid.as_ref(), point);
             if point.is_some() && status == ValidityStatus::Future {
                 continue;
             }

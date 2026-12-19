@@ -122,6 +122,7 @@ impl Matrix {
             })
             .collect();
 
+        let places = project.chapter_places();
         let step_info = |step: &Step| -> StepInfo {
             match step {
                 Step::Start => StepInfo {
@@ -133,7 +134,7 @@ impl Matrix {
                 },
                 Step::Scene(id) => {
                     let scene = project.scene(id);
-                    let place = project.chapter_place(id).map(|p| format!("{} · {}", p.section.title, p.scene));
+                    let place = places.get(id).map(|p| format!("{} · {}", p.section.title, p.scene));
                     StepInfo {
                         step: step.clone(),
                         kind: StepKind::Scene,

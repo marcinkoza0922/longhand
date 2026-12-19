@@ -42,6 +42,15 @@ enum SaveState {
     Failed(SharedString),
 }
 
+/// Lazily built timeline, reading order, and continuity snapshot for the
+/// current project state. Cleared whenever story records, structure, Codex,
+/// or scene metadata change.
+pub(super) struct StoryCache {
+    pub(super) timeline: longhand_core::story::timeline::Timeline,
+    pub(super) reading: Vec<Slug>,
+    pub(super) continuity: std::cell::OnceCell<longhand_core::story::continuity::Continuity>,
+}
+
 pub struct Workspace {
     project: Project,
     binder: Entity<TreeState>,
@@ -88,6 +97,10 @@ pub struct Workspace {
     linker: Rc<longhand_core::mentions::Linker>,
     renames: BTreeMap<Slug, rename::Pending>,
     cards: Cards,
+    /// Cached timeline, reading order, and continuity for inspector & sheets.
+    story_cache: std::cell::RefCell<Option<Rc<StoryCache>>>,
+    /// Open scene word count last rendered into the status bar and binder.
+    shown_scene_words: std::cell::Cell<Option<usize>>,
     /// Spelling and grammar, built on a background thread; rebuilt when the
     /// Codex or the dictionary changes. `None` until the first build is done.
     checker: Option<Arc<longhand_core::language::Checker>>,
@@ -263,6 +276,8 @@ impl Workspace {
             linker,
             renames: BTreeMap::new(),
             cards,
+            story_cache: std::cell::RefCell::new(None),
+            shown_scene_words: std::cell::Cell::new(None),
             checker: None,
             building_checker: None,
             pending_meta: BTreeMap::new(),
@@ -345,6 +360,27 @@ impl Workspace {
     /// The prose editors in both panes.
     fn prose_editors(&self, cx: &App) -> Vec<Entity<SceneEditor>> {
         self.panes().filter_map(|pane| pane.open.as_ref()?.prose(cx)).collect()
+    }
+
+    /// Cached timeline, reading order, and lazily-built continuity for the
+    /// project as currently saved.
+    pub(super) fn story_cache(&self) -> Rc<StoryCache> {
+        if let Some(cached) = self.story_cache.borrow().as_ref() {
+            return cached.clone();
+        }
+        let cached = Rc::new(StoryCache {
+            timeline: self.project.timeline(),
+            reading: self.project.reading_order(),
+            continuity: std::cell::OnceCell::new(),
+        });
+        *self.story_cache.borrow_mut() = Some(cached.clone());
+        cached
+    }
+
+    /// Drop the cached timeline/continuity after any project mutation that
+    /// may affect story order, facts, events, or scene times.
+    pub(super) fn clear_story_cache(&self) {
+        *self.story_cache.borrow_mut() = None;
     }
 
     /// Save everything, remember the UI state and commit. Called when the

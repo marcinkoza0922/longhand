@@ -34,12 +34,21 @@ Each is marked with a `// longhand:` comment.
    dictionary words. It now queries `FstDictionary::curated()` directly
    with `contains_exact_word(&chars[..k])` for `1..chars.len()`. File:
    `src/linting/split_words.rs`.
-3. **Compact `WordMap` storage.**
-   Changed `WordMap::case_folded` values from `Vec<usize>` to
-   `SmallVec<[usize; 1]>` (eliminating ~150k heap allocations for
-   single-case words) and added `WordMap::shrink_to_fit()` at the end of
-   `WordMap::from_rune_files` to release hash-table growth slack. File:
-   `src/spell/word_map/mod.rs`.
+3. **Compact `WordMap` storage and flat FST construction.**
+   - Replaced inline 72-byte `CharString` (`SmallVec<[char; 16]>`) and
+     redundant 16-byte `WordIdPair` inside `WordMap::canonical` with a flat
+     `Vec<char>` arena plus `(chars_start: u32, chars_len: u16)` offsets.
+   - Packed `WordMap::case_folded` values into a single `u32` (high bit 0 =
+     single canonical index, high bit 1 = index into `overflow: Vec<Vec<u32>>`),
+     halving `case_folded`'s hash-table footprint and avoiding ~150k per-word
+     heap allocations.
+   - Pre-sized `WordMap` in `WordMap::from_rune_files` and added
+     `WordMap::shrink_to_fit()` to release growth slack.
+   - Built `FstDictionary::from_mutable` from one flat UTF-8 buffer +
+     `(start, len, id)` index slice instead of allocating ~200k temporary
+     `String`s.
+   Files: `src/spell/word_map/mod.rs`, `src/spell/mutable_dictionary.rs`,
+   `src/spell/fst_dictionary.rs`.
 
 ## Upstream
 

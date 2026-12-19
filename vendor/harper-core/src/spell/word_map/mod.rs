@@ -1,14 +1,10 @@
-use std::{
-    ops::Index,
-    sync::{Arc, LazyLock},
-};
+use std::sync::{Arc, LazyLock};
 
 use hashbrown::{DefaultHashBuilder, HashMap};
 use indexmap::IndexMap;
-use smallvec::{SmallVec, smallvec};
 
 use crate::{
-    DictWordMetadata,
+    CharString, DictWordMetadata,
     spell::{
         dictionary::{ANNOTATIONS_STR, CURATED_DICT_STR},
         rune::{self, AttributeList, parse_word_list},
@@ -19,15 +15,19 @@ use crate::{
 pub mod word_map_entry;
 pub use word_map_entry::WordMapEntry;
 
-/// Type used to store the canonical entries in the word map.
-///
-/// This currently uses an [`IndexMap`], so a word can be indexed either by its canonical word ID
-/// (which is the same across all word maps), or directly via a `usize` index (specific to this
-/// word map only).
-///
-/// The latter property is used to allow [`WordMap::case_folded`] to indirectly reference entries
-/// in [`WordMap::canonical`].
-type CanonicalStorage = IndexMap<CanonicalWordId, WordMapEntry, DefaultHashBuilder>;
+// longhand: compact internal entry referencing `WordMap::chars` instead of
+// storing a 72-byte `CharString` (`SmallVec<[char; 16]>`) and redundant
+// 16-byte `WordIdPair` inline per word (~15 MB saved on the curated dict).
+#[derive(Debug, Clone, Eq, PartialEq)]
+struct StoredWord {
+    metadata: DictWordMetadata,
+    chars_start: u32,
+    chars_len: u16,
+}
+
+type CanonicalStorage = IndexMap<CanonicalWordId, StoredWord, DefaultHashBuilder>;
+
+const OVERFLOW_BIT: u32 = 1 << 31;
 
 /// The most basic dictionary. Stores a list of words and their metadata, while allowing for
 /// efficient case-folded lookups.
@@ -37,11 +37,31 @@ type CanonicalStorage = IndexMap<CanonicalWordId, WordMapEntry, DefaultHashBuild
 pub struct WordMap {
     /// Underlying container for the entries in the word map.
     canonical: CanonicalStorage,
-    /// A map containing indices into `canonical` for a specific `CaseFoldedWordId`. This is used for
-    /// case-folded lookups in the word map.
-    // longhand: use `SmallVec<[usize; 1]>` instead of `Vec<usize>` to avoid ~150k heap allocations
-    // for single-entry case-folded words in the curated dictionary.
-    case_folded: HashMap<CaseFoldedWordId, SmallVec<[usize; 1]>>,
+    /// Flat contiguous char arena storing all canonical spellings.
+    chars: Vec<char>,
+    /// A map containing indices into `canonical` for a specific `CaseFoldedWordId`.
+    /// High bit 0 = single canonical index; high bit 1 = index into `overflow`.
+    // longhand: pack single-entry case-folded indices into a single `u32`
+    // (halving `case_folded` hash table footprint).
+    case_folded: HashMap<CaseFoldedWordId, u32>,
+    overflow: Vec<Vec<u32>>,
+}
+
+/// Slice of canonical indices for a case-folded word ID.
+enum CaseFoldedSlice<'a> {
+    Empty,
+    Single(u32),
+    Many(&'a [u32]),
+}
+
+impl<'a> CaseFoldedSlice<'a> {
+    fn as_indices(&self) -> &[u32] {
+        match self {
+            Self::Empty => &[],
+            Self::Single(idx) => std::slice::from_ref(idx),
+            Self::Many(slice) => slice,
+        }
+    }
 }
 
 impl WordMap {
@@ -60,39 +80,58 @@ impl WordMap {
         (*CURATED).clone()
     }
 
+    #[inline]
+    fn spelling(&self, word: &StoredWord) -> &[char] {
+        let start = word.chars_start as usize;
+        let end = start + word.chars_len as usize;
+        &self.chars[start..end]
+    }
+
+    #[inline]
+    fn case_folded_indices(&self, id: CaseFoldedWordId) -> CaseFoldedSlice<'_> {
+        match self.case_folded.get(&id).copied() {
+            None => CaseFoldedSlice::Empty,
+            Some(v) if (v & OVERFLOW_BIT) == 0 => CaseFoldedSlice::Single(v),
+            Some(v) => CaseFoldedSlice::Many(&self.overflow[(v & !OVERFLOW_BIT) as usize]),
+        }
+    }
+
     /// Does the word map contain a word with the given [`CanonicalWordId`]?
     pub fn contains_canonical(&self, id: CanonicalWordId) -> bool {
-        self.get_canonical(id).is_some()
+        self.canonical.contains_key(&id)
     }
 
     /// Does the word map contain any words with the given [`CaseFoldedWordId`]?
     pub fn contains_case_folded(&self, id: CaseFoldedWordId) -> bool {
-        !self.get_canonical_indices_from_case_folded(id).is_empty()
+        self.case_folded.contains_key(&id)
     }
 
-    /// Get an entry from the word map using a word identifier.
-    pub fn get_canonical(&self, id: CanonicalWordId) -> Option<&WordMapEntry> {
-        self.canonical.get(&id)
+    /// Get metadata and canonical spelling for a canonical word identifier.
+    pub fn get_canonical(&self, id: CanonicalWordId) -> Option<(&DictWordMetadata, &[char])> {
+        self.canonical
+            .get(&id)
+            .map(|w| (&w.metadata, self.spelling(w)))
     }
 
     /// Get the entries corresponding to the provided [`CaseFoldedWordId`].
     pub fn get_case_folded(
         &self,
         id: CaseFoldedWordId,
-    ) -> impl ExactSizeIterator<Item = &WordMapEntry> {
-        self.get_canonical_indices_from_case_folded(id)
-            .iter()
-            .map(|canonical_index| &self[*canonical_index])
+    ) -> impl ExactSizeIterator<Item = (&DictWordMetadata, &[char])> {
+        let slice = self.case_folded_indices(id);
+        let len = slice.as_indices().len();
+        (0..len).map(move |i| {
+            let canonical_index = slice.as_indices()[i] as usize;
+            let w = &self.canonical[canonical_index];
+            (&w.metadata, self.spelling(w))
+        })
     }
 
     /// Convenience wrapper for [`Self::get_case_folded`].
-    ///
-    /// This recalculates the word ID every time. If you're going to be querying the same word
-    /// multiple times, consider storing the word ID and using [`Self::get_case_folded`] instead.
     pub fn get_case_folded_chars(
         &self,
         word: &[char],
-    ) -> impl ExactSizeIterator<Item = &WordMapEntry> + use<'_> {
+    ) -> impl ExactSizeIterator<Item = (&DictWordMetadata, &[char])> + use<'_> {
         self.get_case_folded(CaseFoldedWordId::from_word_chars(word).0)
     }
 
@@ -115,34 +154,55 @@ impl WordMap {
             (entry.word_ids.canonical(), entry.word_ids.case_folded());
 
         if let Some(existing_entry) = self.canonical.get_mut(&canonical_id) {
-            // An existing word with the same canonical ID exists; update its entry.
             existing_entry.metadata.merge(&entry.metadata);
         } else {
-            // An existing word with the same canonical ID does NOT exist; insert it.
-            let (canonical_idx, _) = self.canonical.insert_full(canonical_id, entry);
-            if let Some(existing_case_folded_entry) = self.case_folded.get_mut(&case_folded_id) {
-                // `case_folded` already has a canonical ID list for this word; append to it, if
-                // the same entry does not already exist.
-                if !existing_case_folded_entry.contains(&canonical_idx) {
-                    existing_case_folded_entry.push(canonical_idx);
+            let chars_start = u32::try_from(self.chars.len()).expect("WordMap char arena overflow");
+            let chars_len =
+                u16::try_from(entry.canonical_spelling.len()).expect("word exceeds u16 length");
+            self.chars.extend_from_slice(&entry.canonical_spelling);
+            let stored = StoredWord {
+                metadata: entry.metadata,
+                chars_start,
+                chars_len,
+            };
+            let (canonical_idx, _) = self.canonical.insert_full(canonical_id, stored);
+            let idx_u32 = u32::try_from(canonical_idx).expect("WordMap entry count overflow");
+            match self.case_folded.get_mut(&case_folded_id) {
+                Some(slot) => {
+                    if (*slot & OVERFLOW_BIT) == 0 {
+                        let first = *slot;
+                        if first != idx_u32 {
+                            let overflow_idx =
+                                u32::try_from(self.overflow.len()).expect("overflow index");
+                            self.overflow.push(vec![first, idx_u32]);
+                            *slot = OVERFLOW_BIT | overflow_idx;
+                        }
+                    } else {
+                        let list = &mut self.overflow[(*slot & !OVERFLOW_BIT) as usize];
+                        if !list.contains(&idx_u32) {
+                            list.push(idx_u32);
+                        }
+                    }
                 }
-            } else {
-                // `case_folded` does NOT have a canonical ID list for this word; initialize one.
-                self.case_folded.insert(case_folded_id, smallvec![canonical_idx]);
+                None => {
+                    self.case_folded.insert(case_folded_id, idx_u32);
+                }
             }
         }
     }
 
     /// Reserves capacity for at least `additional` more elements to be inserted
-    /// in the `WordMap`. The collection may reserve more space to avoid
-    /// frequent reallocations.
+    /// in the `WordMap`.
     pub fn reserve(&mut self, additional: usize) {
         self.canonical.reserve(additional);
+        self.case_folded.reserve(additional);
     }
 
-    /// Iterate through the canonical spellings of the words in the map.
-    pub fn iter(&self) -> impl ExactSizeIterator<Item = &WordMapEntry> {
-        self.canonical.values()
+    /// Iterate through the canonical spellings and metadata of the words in the map.
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = (&DictWordMetadata, &[char])> {
+        self.canonical
+            .values()
+            .map(|w| (&w.metadata, self.spelling(w)))
     }
 
     /// The number of words in the word map.
@@ -157,7 +217,9 @@ impl WordMap {
     pub fn with_capacity(capacity: usize) -> Self {
         Self {
             canonical: IndexMap::with_capacity_and_hasher(capacity, DefaultHashBuilder::default()),
-            case_folded: HashMap::new(),
+            chars: Vec::with_capacity(capacity.saturating_mul(9)),
+            case_folded: HashMap::with_capacity(capacity),
+            overflow: Vec::new(),
         }
     }
 
@@ -165,10 +227,13 @@ impl WordMap {
         let word_list = parse_word_list(word_list)?;
         let attr_list = AttributeList::parse(attr_list)?;
 
-        let mut word_map = WordMap::default();
+        // longhand: pre-size for affix expansion (~3x root words) to avoid
+        // repeated multi-megabyte hash-table reallocations during startup.
+        let estimated = word_list.len().saturating_mul(3);
+        let mut word_map = WordMap::with_capacity(estimated);
 
         attr_list.expand_annotated_words(word_list, &mut word_map);
-        // longhand: release hash-table growth slack after bulk loading.
+        // longhand: release hash-table and arena growth slack after bulk loading.
         word_map.shrink_to_fit();
 
         Ok(word_map)
@@ -177,34 +242,23 @@ impl WordMap {
     // longhand: reclaim unused capacity after bulk construction.
     pub fn shrink_to_fit(&mut self) {
         self.canonical.shrink_to_fit();
+        self.chars.shrink_to_fit();
         self.case_folded.shrink_to_fit();
-        for indices in self.case_folded.values_mut() {
-            indices.shrink_to_fit();
+        self.overflow.shrink_to_fit();
+        for list in &mut self.overflow {
+            list.shrink_to_fit();
         }
-    }
-
-    /// Get indices into [`Self::canonical`] using the provided [`CaseFoldedWordId`].
-    fn get_canonical_indices_from_case_folded(&self, id: CaseFoldedWordId) -> &[usize] {
-        self.case_folded
-            .get(&id)
-            .map_or(&[], |canonical_indices| canonical_indices)
     }
 }
 
 // Functions for backward compatibility.
 impl WordMap {
     /// Append a single word to the dictionary.
-    ///
-    /// If you are appending many words, consider using [`Self::extend_words`]
-    /// instead.
     pub fn append_word(&mut self, word: impl AsRef<[char]>, metadata: DictWordMetadata) {
         self.insert(WordMapEntry::new(word.as_ref()).with_md(metadata));
     }
 
     /// Append a single word to the dictionary.
-    ///
-    /// If you are appending many words, consider using [`Self::extend_words`]
-    /// instead.
     pub fn append_word_str(&mut self, word: &str, metadata: DictWordMetadata) {
         self.insert(WordMapEntry::new_str(word).with_md(metadata));
     }
@@ -222,11 +276,6 @@ impl WordMap {
 
 impl Extend<WordMapEntry> for WordMap {
     fn extend<T: IntoIterator<Item = WordMapEntry>>(&mut self, iter: T) {
-        // [Copied from HashBrown::map::HashMap::extend]
-        // Keys may be already present or show multiple times in the iterator.
-        // Reserve the entire hint lower bound if the map is empty.
-        // Otherwise reserve half the hint (rounded up), so the map
-        // will only resize twice in the worst case.
         let iter = iter.into_iter();
         let reserve = if self.is_empty() {
             iter.size_hint().0
@@ -240,20 +289,23 @@ impl Extend<WordMapEntry> for WordMap {
     }
 }
 
-impl Index<usize> for WordMap {
-    type Output = <CanonicalStorage as Index<usize>>::Output;
-
-    fn index(&self, index: usize) -> &Self::Output {
-        &self.canonical[index]
-    }
-}
-
 impl IntoIterator for WordMap {
     type Item = WordMapEntry;
-    type IntoIter = indexmap::map::IntoValues<CanonicalWordId, WordMapEntry>;
+    type IntoIter = std::vec::IntoIter<WordMapEntry>;
 
     fn into_iter(self) -> Self::IntoIter {
-        self.canonical.into_values()
+        let chars = self.chars;
+        let entries: Vec<WordMapEntry> = self
+            .canonical
+            .into_values()
+            .map(|w| {
+                let start = w.chars_start as usize;
+                let end = start + w.chars_len as usize;
+                let spelling: CharString = chars[start..end].into();
+                WordMapEntry::new(spelling).with_md(w.metadata)
+            })
+            .collect();
+        entries.into_iter()
     }
 }
 

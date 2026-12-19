@@ -213,26 +213,31 @@ pub fn state_dir() -> Option<PathBuf> {
 #[derive(Debug, Clone)]
 pub struct UiStateStore {
     path: Option<PathBuf>,
+    last_written: std::rc::Rc<std::cell::RefCell<Option<String>>>,
 }
 
 impl UiStateStore {
+    pub fn is_none(&self) -> bool {
+        self.path.is_none()
+    }
+
     pub fn backup_path(&self) -> Option<PathBuf> {
         self.path.as_ref().map(|path| path.with_file_name("backups.toml"))
     }
 
     /// The default location for the project with this manifest id.
     pub fn for_project(id: uuid::Uuid) -> Self {
-        Self { path: state_dir().map(|b| b.join(id.to_string()).join("ui.toml")) }
+        Self { path: state_dir().map(|b| b.join(id.to_string()).join("ui.toml")), last_written: Default::default() }
     }
 
     #[cfg(test)]
     pub fn none() -> Self {
-        Self { path: None }
+        Self { path: None, last_written: Default::default() }
     }
 
     #[cfg(test)]
     pub fn at(path: PathBuf) -> Self {
-        Self { path: Some(path) }
+        Self { path: Some(path), last_written: Default::default() }
     }
 
     pub fn load(&self) -> UiState {
@@ -247,12 +252,15 @@ impl UiStateStore {
     pub fn save(&self, state: &UiState) {
         let Some(path) = &self.path else { return };
         let Ok(text) = toml::to_string(state) else { return };
+        if self.last_written.borrow().as_deref() == Some(text.as_str()) {
+            return;
+        }
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).ok();
         }
         let tmp = path.with_extension("toml.tmp");
-        if std::fs::write(&tmp, text).is_ok() {
-            std::fs::rename(&tmp, path).ok();
+        if std::fs::write(&tmp, &text).is_ok() && std::fs::rename(&tmp, path).is_ok() {
+            *self.last_written.borrow_mut() = Some(text);
         }
     }
 }

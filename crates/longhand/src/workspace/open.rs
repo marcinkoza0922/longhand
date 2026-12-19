@@ -160,9 +160,10 @@ impl Workspace {
                         this.in_other_pane(cx, |ws, cx| ws.save_now(cx));
                         return;
                     }
-                    this.scene_prose_changed(cx);
+                    let started = this.scene_prose_changed(cx);
                     this.schedule_rules(cx);
-                    this.schedule_save(window, cx);
+                    let words_changed = this.shown_scene_words.get() != Some(editor.read(cx).words());
+                    this.schedule_save_prose(started || words_changed, window, cx);
                 }
                 SceneEditorEvent::AnnotationsChanged => this.editor_annotations_changed(window, cx),
                 SceneEditorEvent::SelectionChanged => cx.notify(),
@@ -220,6 +221,7 @@ impl Workspace {
         self.pane.reading = None;
         self.pane.pending_save = None;
         self.pane.save_state = SaveState::Saved;
+        self.shown_scene_words.set(None);
         // What the view being closed remembers (the manual's place, a story
         // view's modes), for when it opens again.
         self.view_states = self.current_view_states(cx);
@@ -266,6 +268,7 @@ impl Workspace {
         self.import = None;
         self.pane.story_selection = None;
         self.pane.save_state = SaveState::Saved;
+        self.shown_scene_words.set(None);
         self.leave_inspector();
         cx.notify();
     }
@@ -288,12 +291,13 @@ impl Workspace {
 
     /// Link settings for a scene editor, resolving timed Codex entries at that scene.
     pub(super) fn links_for_scene(&self, scene: &Slug) -> Links {
-        Links { linker: self.linker.clone(), cards: codex_data::cards_for_scene(&self.project, scene), exclude: None }
+        Links { linker: self.linker.clone(), cards: codex_data::cards_for_scene(&self.project, &self.cards, scene), exclude: None }
     }
 
     /// After entities were added, removed or renamed: refresh links, cards,
     /// the binder and the inspector.
     pub(super) fn codex_changed(&mut self, cx: &mut Context<Self>) {
+        self.clear_story_cache();
         self.remember_renames(cx);
         self.linker = Rc::new(self.project.linker().clone());
         self.language_changed(cx);

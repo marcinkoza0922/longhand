@@ -182,12 +182,14 @@ impl Workspace {
 
     /// The open scene's prose changed: start a session, or go on with the
     /// running one (ending it first if it has been idle too long).
-    pub(super) fn scene_prose_changed(&mut self, cx: &mut Context<Self>) {
+    /// Record prose activity; returns whether a new writing session started.
+    pub(super) fn scene_prose_changed(&mut self, cx: &mut Context<Self>) -> bool {
         let now = self.writing.clock.now(cx);
         if self.writing.running.as_ref().is_some_and(|s| s.is_idle(now)) {
             self.end_session(cx);
         }
-        if self.writing.running.is_none() {
+        let started = self.writing.running.is_none();
+        if started {
             let goal = self.next_session_goal();
             self.writing.next_goal = None;
             self.writing.running = Some(Session::start(now, goal));
@@ -200,6 +202,7 @@ impl Workspace {
             cx.background_executor().timer(idle_after).await;
             this.update(cx, |this, cx| this.end_idle_session(cx)).ok();
         }));
+        started
     }
 
     /// End the session if writing has paused for long enough.

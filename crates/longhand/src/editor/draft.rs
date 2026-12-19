@@ -86,7 +86,12 @@ impl Screen {
 
 pub fn face(p: &Properties, cx: &App) -> (SharedString, bool) {
     let Some(font) = p.get("font") else { return (prose_font(cx), false) };
-    if font == crate::assets::BOOK_FONT || cx.text_system().all_font_names().iter().any(|f| f == font) {
+    if font == crate::assets::BOOK_FONT {
+        return (font.to_string().into(), false);
+    }
+    static FONTS: std::sync::OnceLock<std::collections::HashSet<String>> = std::sync::OnceLock::new();
+    let known = FONTS.get_or_init(|| cx.text_system().all_font_names().into_iter().collect());
+    if known.contains(font) {
         (font.to_string().into(), false)
     } else {
         (crate::assets::BOOK_FONT.into(), true)

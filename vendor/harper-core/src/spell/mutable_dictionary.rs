@@ -93,15 +93,15 @@ impl Default for MutableDictionary {
 impl Dictionary for MutableDictionary {
     fn get_word_metadata(&self, word: &[char]) -> Option<Cow<'_, DictWordMetadata>> {
         let mut found_words = self.word_map.get_case_folded_chars(word);
-        let first = &found_words.next()?.metadata;
+        let (first, _) = found_words.next()?;
 
-        if let Some(second) = found_words.next() {
-            let mut first = first.clone();
-            first.merge(&second.metadata);
-            found_words.for_each(|entry| {
-                first.merge(&entry.metadata);
+        if let Some((second, _)) = found_words.next() {
+            let mut merged = first.clone();
+            merged.merge(second);
+            found_words.for_each(|(md, _)| {
+                merged.merge(md);
             });
-            Some(Cow::Owned(first))
+            Some(Cow::Owned(merged))
         } else {
             Some(Cow::Borrowed(first))
         }
@@ -124,11 +124,11 @@ impl Dictionary for MutableDictionary {
 
     fn get_correct_capitalization_of(&self, word: &[char]) -> Option<&'_ [char]> {
         let mut entries = self.word_map.get_case_folded_chars(word);
-        let first = entries.next()?;
+        let (_, first) = entries.next()?;
         if entries.next().is_some() {
             None
         } else {
-            Some(first.canonical_spelling.as_slice())
+            Some(first)
         }
     }
 
@@ -139,14 +139,14 @@ impl Dictionary for MutableDictionary {
         Box::new(
             self.word_map
                 .get_case_folded_chars(word)
-                .map(|entry| entry.canonical_spelling.as_slice()),
+                .map(|(_, spelling)| spelling),
         )
     }
 
     fn get_word_metadata_exact(&self, word: &[char]) -> Option<&DictWordMetadata> {
         self.word_map
             .get_canonical(CanonicalWordId::from_word_chars(word))
-            .map(|entry| &entry.metadata)
+            .map(|(md, _)| md)
     }
 
     fn fuzzy_match(
@@ -215,11 +215,7 @@ impl Dictionary for MutableDictionary {
     }
 
     fn words_iter(&self) -> Box<dyn Iterator<Item = &'_ [char]> + Send + '_> {
-        Box::new(
-            self.word_map
-                .iter()
-                .map(|v| v.canonical_spelling.as_slice()),
-        )
+        Box::new(self.word_map.iter().map(|(_, spelling)| spelling))
     }
 
     fn word_count(&self) -> usize {
@@ -239,7 +235,7 @@ impl Dictionary for MutableDictionary {
     fn get_word_from_id(&self, id: &CanonicalWordId) -> Option<&[char]> {
         self.word_map
             .get_canonical(*id)
-            .map(|w| w.canonical_spelling.as_ref())
+            .map(|(_, spelling)| spelling)
     }
 
     fn find_words_with_prefix(&self, prefix: &[char]) -> Vec<Cow<'_, [char]>> {

@@ -179,8 +179,8 @@ impl AttributeList {
         let mut full_metadata = base_metadata;
 
         // Merge with any existing metadata for this word
-        if let Some(existing_entry) = word_map.get_canonical(annotated_word_id) {
-            full_metadata.merge(&existing_entry.metadata);
+        if let Some((existing_metadata, _)) = word_map.get_canonical(annotated_word_id) {
+            full_metadata.merge(existing_metadata);
         }
 
         // Store the final metadata for the base word

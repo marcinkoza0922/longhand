@@ -10,6 +10,7 @@ use gpui_kit::*;
 use longhand_core::entity::{FieldKind, StoryPoint};
 use longhand_core::story::knowledge::state_at_point;
 use longhand_core::story::records::{Anchor, Fact, KnowledgeState};
+use longhand_core::story::timeline::Timeline;
 use longhand_core::story::{EntityFactView, SpanAnchor, TargetMode, ValidityStatus, view_for_entity};
 use longhand_core::{Project, Slug};
 
@@ -75,6 +76,16 @@ impl SheetKnowledge {
     pub fn build(project: &Project, entity: &Slug, point: Option<&StoryPoint>) -> Self {
         let timeline = project.timeline();
         let reading = project.reading_order();
+        Self::build_with(project, entity, point, &timeline, &reading)
+    }
+
+    pub fn build_with(
+        project: &Project,
+        entity: &Slug,
+        point: Option<&StoryPoint>,
+        timeline: &Timeline,
+        reading: &[Slug],
+    ) -> Self {
         let who = entity.as_str();
 
         // Categories that have their own dedicated `FieldKind::Facts` section on this sheet.
@@ -101,7 +112,7 @@ impl SheetKnowledge {
                 // Field-backed facts already show inline on their field control; omit from Other facts.
                 continue;
             }
-            if let Some(view) = view_for_entity(project, &timeline, &reading, f, entity, point) {
+            if let Some(view) = view_for_entity(project, timeline, reading, f, entity, point) {
                 let claimed = claimed_categories.contains(&view.category);
                 let visible_at_point = point.is_none() || view.validity == ValidityStatus::Active;
                 if visible_at_point {
@@ -117,8 +128,8 @@ impl SheetKnowledge {
             } else {
                 let status = longhand_core::story::validity_at_point(
                     project,
-                    &timeline,
-                    &reading,
+                    timeline,
+                    reading,
                     f.valid.as_ref(),
                     point,
                 );
@@ -146,44 +157,44 @@ impl SheetKnowledge {
         }
 
         let mut predicates_by_category: BTreeMap<String, Vec<QuickPredicate>> = BTreeMap::new();
-        for pred in project.predicates().all() {
-            predicates_by_category.entry(pred.category.clone()).or_default().push(QuickPredicate {
-                id: pred.id.clone(),
-                label: pred.label.clone(),
-                target_mode: pred.target_mode,
-                target_types: pred.target_types.clone(),
-            });
+        let mut target_entities: Vec<TargetEntityChoice> = Vec::new();
+        if !claimed_categories.is_empty() {
+            for pred in project.predicates().all() {
+                predicates_by_category.entry(pred.category.clone()).or_default().push(QuickPredicate {
+                    id: pred.id.clone(),
+                    label: pred.label.clone(),
+                    target_mode: pred.target_mode,
+                    target_types: pred.target_types.clone(),
+                });
+            }
+
+            let mut type_info: std::collections::HashMap<&Slug, (String, Vec<Slug>)> = std::collections::HashMap::new();
+            for (kind, ty) in project.entity_types() {
+                let ancestors = project.entity_type_ancestors(kind);
+                type_info.insert(kind, (ty.name.clone(), ancestors));
+            }
+            target_entities = project
+                .entities()
+                .map(|(id, e)| {
+                    let meta = e.meta();
+                    let (type_name, ancestors) = type_info
+                        .get(&meta.kind)
+                        .cloned()
+                        .unwrap_or_else(|| (meta.kind.to_string(), Vec::new()));
+                    TargetEntityChoice {
+                        id: id.clone(),
+                        name: meta.name.clone(),
+                        kind: meta.kind.clone(),
+                        ancestors,
+                        type_name,
+                    }
+                })
+                .collect();
+            target_entities.sort_by_key(|e| e.name.to_lowercase());
         }
 
-        let mut target_entities: Vec<TargetEntityChoice> = project
-            .entities()
-            .map(|(id, e)| {
-                let meta = e.meta();
-                let type_name = project
-                    .entity_type(&meta.kind)
-                    .map_or_else(|| meta.kind.to_string(), |t| t.name.clone());
-                let mut ancestors = Vec::new();
-                let mut cur = meta.kind.clone();
-                while let Some(parent) = project.entity_type(&cur).and_then(|t| t.parent.clone()) {
-                    if ancestors.contains(&parent) {
-                        break;
-                    }
-                    ancestors.push(parent.clone());
-                    cur = parent;
-                }
-                TargetEntityChoice {
-                    id: id.clone(),
-                    name: meta.name.clone(),
-                    kind: meta.kind.clone(),
-                    ancestors,
-                    type_name,
-                }
-            })
-            .collect();
-        target_entities.sort_by_key(|e| e.name.to_lowercase());
-
         let make_entry = |fact: &Fact| -> KnowledgeEntry {
-            let (state, change) = state_at_point(project, &timeline, &reading, fact, who, point);
+            let (state, change) = state_at_point(project, timeline, reading, fact, who, point);
             let anchor_label = change.and_then(|c| c.anchor()).map_or_else(String::new, |anchor| match anchor {
                 Anchor::Start => "from start".into(),
                 Anchor::Scene(id) => project.scene(&id).map_or_else(|| id.to_string(), |s| s.meta().title.clone()),
