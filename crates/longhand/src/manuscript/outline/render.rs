@@ -1,7 +1,7 @@
 //! Drawing the outline: the header with column titles, selectable/expandable
 //! section rows with drill-down/add/delete actions, and indented scene rows.
 
-use gpui_kit::component::scroll::{ScrollableElement as _, Scrollbar, ScrollbarMode};
+use gpui_kit::component::scroll::{ScrollableElement as _, ScrollableMask, Scrollbar, ScrollbarMode};
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -360,10 +360,7 @@ impl Render for OutlineView {
                 )
         });
         let body = v_flex()
-            .relative()
-            .left(-self.horizontal.offset().x)
-            .h_full()
-            .w(self.viewport)
+            .size_full()
             .overflow_hidden()
             .child(self.render_titles(cx))
             .child(
@@ -375,6 +372,16 @@ impl Render for OutlineView {
                     .child(list(self.list.clone(), cx.processor(Self::render_row)).size_full())
                     .vertical_scrollbar(&self.list),
             );
+        // Track horizontal bounds and content width for `Scrollbar` and
+        // `ScrollableMask` without `overflow_x_scroll` (which maps vertical
+        // wheel input onto horizontal scrolling) and without translating `body`.
+        let track = div()
+            .id("outline-horizontal-track")
+            .absolute()
+            .inset_0()
+            .overflow_x_hidden()
+            .track_scroll(&self.horizontal)
+            .child(div().flex_none().h_full().w(self.content_width().max(self.viewport)));
         let table = div()
             .id("outline")
             .debug_selector(|| "outline".into())
@@ -382,10 +389,9 @@ impl Render for OutlineView {
             .when(self.editing.is_none() && self.dropdown.is_none(), |this| this.key_context(CONTEXT))
             .size_full()
             .relative()
-            .overflow_x_scroll()
-            .track_scroll(&self.horizontal)
             .child(self.measure(cx))
-            .child(div().h_full().w(self.content_width().max(self.viewport)).child(body));
+            .child(track)
+            .child(body);
         let theme = cx.theme();
         v_flex()
             .size_full()
@@ -401,6 +407,7 @@ impl Render for OutlineView {
                     .min_h_0()
                     .w_full()
                     .child(Self::actions(table, cx))
+                    .child(ScrollableMask::new(Axis::Horizontal, &self.horizontal).id("outline-horizontal-wheel"))
                     .child(Scrollbar::horizontal(&self.horizontal).mode(ScrollbarMode::Always)),
             )
     }
