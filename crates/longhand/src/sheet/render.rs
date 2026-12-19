@@ -328,7 +328,7 @@ impl Render for EntitySheet {
                 .id("entity-sheet-prose-tail")
                 .debug_selector(|| "entity-sheet-prose-tail".into())
                 .flex_1()
-                .min_h(px(180.))
+                .min_h(px(32.))
                 .w_full()
                 .flex()
                 .justify_center()

@@ -327,6 +327,9 @@ impl SceneEditor {
             _subscriptions: subscriptions,
         };
         configure(&mut this, window, cx);
+        this.state.update(cx, |state, cx| {
+            state.set_scroll_beyond_last_line(this.inline.then_some(0), window, cx);
+        });
         this.defer_sync = false;
         this.text_changed_inner(false, cx);
         this.sync_cursor_shape(cx);

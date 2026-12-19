@@ -94,6 +94,9 @@ impl SceneEditor {
                 cx.emit(SceneEditorEvent::SelectionChanged);
             }
         }
+        if self.inline && (self.inline_height(cx) - self.inline_height).abs() > 0.5 {
+            cx.notify();
+        }
     }
 
     /// Re-read the selection. Returns whether it changed.

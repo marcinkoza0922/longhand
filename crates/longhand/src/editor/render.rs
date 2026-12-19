@@ -1,9 +1,18 @@
 //! Drawing the scene editor, text column and mark gutter.
 
 use gpui_kit::component::input::Editor;
-use gpui_kit::component::v_flex;
+use gpui_kit::component::{Size as ComponentSize, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+
+/// Outer vertical padding around an inline editor (`Editor::py`).
+const INLINE_PAD_Y: f32 = 8.;
+
+/// Total vertical padding between the inline editor frame and its text viewport
+/// (outer `INLINE_PAD_Y` plus the editor's own `Size::Medium` vertical inset).
+fn inline_vertical_padding() -> f32 {
+    INLINE_PAD_Y * 2. + f32::from(ComponentSize::Medium.input_py()) * 2.
+}
 
 use super::{
     GUTTER_RIGHT, ProseKind, SceneEditor, SceneEditorEvent, TEXT_PADDING, marks,
@@ -42,13 +51,14 @@ impl SceneEditor {
         use longhand_core::num::LossyFrom as _;
         let (size, line_height) = prose_size(cx);
         let row_px = f32::from(size) * line_height;
-        let min_h = row_px * 1.5 + 16.;
-        let measured = self.state.read(cx).content_height_f64();
+        let pad_y = inline_vertical_padding();
+        let min_h = (row_px * 1.5).ceil() + pad_y;
+        let measured = self.state.read(cx).document_height_f64();
         if measured > 0. {
-            (f32::lossy_from(measured) + 16.).max(min_h)
+            (f32::lossy_from(measured).ceil() + pad_y).max(min_h)
         } else {
             let lines = self.text.lines().count().max(1);
-            (f32::lossy_from(lines) * row_px + 24.).max(min_h)
+            ((f32::lossy_from(lines) * row_px).ceil() + pad_y).max(min_h)
         }
     }
 
@@ -110,6 +120,8 @@ impl Render for SceneEditor {
         {
             self.sync_spacing(cx);
         }
+        let beyond = self.inline.then_some(0);
+        self.state.update(cx, |state, cx| state.set_scroll_beyond_last_line(beyond, window, cx));
         if !self.inline {
             self.sync_typewriter(window, cx);
         }
@@ -164,7 +176,7 @@ impl Render for SceneEditor {
                                     .bordered(false)
                                     .h_full()
                                     .px(px(TEXT_PADDING))
-                                    .py_2()
+                                    .py(px(INLINE_PAD_Y))
                                     .font_family(prose_font(cx))
                                     .text_size(prose_size(cx).0)
                                     .line_height(relative(prose_size(cx).1))

@@ -191,6 +191,15 @@ Each is marked with a `// longhand:` comment.
     so hosts do not clone `InputContent` per token. File:
     `src/input/base/inline_tokens.rs`.
 
+19. **Laid-out document height without viewport floor.**
+    `InputBaseState::document_height_f64` records the wrapped text and spacer
+    height before `fit_content_height_f64` floors it to the viewport or adds
+    `scroll_beyond_last_line`, and `geometry_changed` notifies when it changes.
+    Inline editors (entity-sheet notes, reading view) size themselves to this
+    height so they grow and shrink with their text without triggering an
+    internal scrollbar. Files: `src/input/base/state.rs`,
+    `src/input/base/element.rs`.
+
 ## Upstream
 
 Not yet proposed upstream. A cursor-shape option would help any modal

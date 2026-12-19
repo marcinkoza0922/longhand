@@ -611,6 +611,8 @@ pub struct InputBaseState<M: InputModeKind> {
     pub(crate) last_synced_handle_y: Cell<Pixels>,
     /// Authoritative `f64` scrollable height in pixels.
     pub(crate) scroll_height_f64: f64,
+    // longhand: laid-out content height without viewport floor or scroll-beyond-last-line.
+    pub(crate) document_height_f64: f64,
     /// The size of the scrollable content.
     pub(crate) scroll_size: gpui::Size<Pixels>,
     pub(super) editor_scrollbar_snapshot: Cell<Option<EditorScrollbarSnapshot>>,
@@ -1168,6 +1170,7 @@ impl<M: InputModeKind> InputBaseState<M> {
             reflow_anchor: None,
             last_synced_handle_y: Cell::new(px(0.)),
             scroll_height_f64: 0.0,
+            document_height_f64: 0.0,
             editor_scrollbar_snapshot: Cell::new(None),
             overview_ruler_rows: Default::default(),
             scrollbar_placement: ScrollbarPlacement::default(),
@@ -4042,6 +4045,12 @@ impl<M: InputModeKind> InputBaseState<M> {
         } else {
             f64::from(f32::from(self.scroll_size.height))
         }
+    }
+
+    /// longhand: laid-out height of the wrapped text and spacers in `f64`
+    /// pixels, without the viewport floor or `scroll_beyond_last_line` margin.
+    pub fn document_height_f64(&self) -> f64 {
+        self.document_height_f64
     }
 
     /// Laid-out line height; `None` before first layout.

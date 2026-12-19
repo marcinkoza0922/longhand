@@ -101,3 +101,84 @@ fn sheet_scrolls_fields_and_prose_as_one_document(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(sheet.read_with(cx, |s, _| s.scroll.offset().y), gpui::px(0.));
 }
+
+#[gpui::test]
+fn sheet_notes_show_no_scrollbar_until_overflowing_and_shrink_when_cleared(cx: &mut TestAppContext) {
+    let ty: longhand_core::entity::EntityType = toml::from_str(
+        r#"
+name = "Creature"
+plural = "creatures"
+[[field]]
+key = "habitat"
+kind = "text"
+[[field]]
+key = "traits"
+kind = "text"
+"#,
+    )
+    .unwrap();
+    let meta = longhand_core::entity::EntityMeta::new(super::slug("l"), super::slug("creature"), "l");
+    let (sheet, _log, cx) = open(cx, meta, Some(ty));
+    cx.simulate_resize(gpui::size(gpui::px(1000.), gpui::px(700.)));
+
+    let settle = |cx: &mut gpui::VisualTestContext| {
+        for _ in 0..3 {
+            cx.update(|window, cx| window.draw(cx).clear(cx));
+            cx.run_until_parked();
+        }
+    };
+    let set_notes = |text: &str, cx: &mut gpui::VisualTestContext| {
+        let body = sheet.read_with(cx, |s, _| s.body().clone());
+        let state = body.read_with(cx, |b, _| b.state().clone());
+        state.update_in(cx, |state, window, cx| state.set_value(text, window, cx));
+        settle(cx);
+    };
+    let inner_overflows = |cx: &mut gpui::VisualTestContext| {
+        let body = sheet.read_with(cx, |s, _| s.body().clone());
+        body.read_with(cx, |b, cx| {
+            let state = b.state().read(cx);
+            let viewport = f64::from(f32::from(state.input_bounds().size.height));
+            (state.content_height_f64(), viewport)
+        })
+    };
+
+    // Empty notes: neither the inner editor nor the outer sheet container overflows.
+    set_notes("", cx);
+    let (inner_content, inner_viewport) = inner_overflows(cx);
+    let outer_max = sheet.read_with(cx, |s, _| s.scroll.max_offset().y);
+    assert!(
+        inner_content <= inner_viewport + 0.5,
+        "empty notes must not overflow internally: content={inner_content}, viewport={inner_viewport}"
+    );
+    assert!(outer_max <= gpui::px(0.5), "short sheet must not overflow outer scroll: max_y={outer_max:?}");
+    let empty_height = cx.debug_bounds("sheet").unwrap().size.height;
+
+    // A single long paragraph that soft-wraps across many lines grows the inline editor
+    // without triggering an inner scrollbar, and activates the outer sheet scrollbar.
+    let overflowing = "A creature of the northern marshes that hunts only by starlight. ".repeat(60);
+    set_notes(&overflowing, cx);
+    let (inner_content, inner_viewport) = inner_overflows(cx);
+    let outer_max = sheet.read_with(cx, |s, _| s.scroll.max_offset().y);
+    let tall_height = cx.debug_bounds("sheet").unwrap().size.height;
+    assert!(tall_height > empty_height + gpui::px(200.), "inline notes grew: {empty_height:?} -> {tall_height:?}");
+    assert!(
+        inner_content <= inner_viewport + 0.5,
+        "overflowing notes still fit inside inline editor: content={inner_content}, viewport={inner_viewport}"
+    );
+    assert!(outer_max > gpui::px(100.), "overflowing notes activate outer sheet scrollbar: max_y={outer_max:?}");
+
+    // Clearing the notes shrinks the inline editor back down and hides the outer scrollbar again.
+    set_notes("", cx);
+    let (inner_content, inner_viewport) = inner_overflows(cx);
+    let outer_max = sheet.read_with(cx, |s, _| s.scroll.max_offset().y);
+    let shrunk_height = cx.debug_bounds("sheet").unwrap().size.height;
+    assert!(
+        (shrunk_height - empty_height).abs() <= gpui::px(2.),
+        "clearing notes shrinks editor back: empty={empty_height:?}, shrunk={shrunk_height:?}"
+    );
+    assert!(
+        inner_content <= inner_viewport + 0.5,
+        "cleared notes must not overflow internally: content={inner_content}, viewport={inner_viewport}"
+    );
+    assert!(outer_max <= gpui::px(0.5), "cleared sheet must not overflow outer scroll: max_y={outer_max:?}");
+}
