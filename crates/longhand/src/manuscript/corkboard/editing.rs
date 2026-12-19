@@ -2,8 +2,10 @@
 //! Tab-to-synopsis, live synopsis (`TextareaState`) with Ctrl+Enter / Escape
 //! to finish, and direct single/batch updates for Status, POV and Threads.
 
+use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{IndentInline, Input, InputEvent, InputState, OutdentInline, Textarea, TextareaState};
-use gpui_kit::component::Sizable as _;
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::scene::{SceneMeta, SceneStatus};
@@ -287,4 +289,178 @@ impl Corkboard {
         }
         cx.notify();
     }
+}
+
+/// Visual inputs for a click-to-edit synopsis field on a scene or section card.
+pub(super) struct SynopsisBox {
+    pub(super) id: SharedString,
+    pub(super) selector: String,
+    pub(super) text: String,
+    pub(super) empty: bool,
+    pub(super) showing_opening: bool,
+    pub(super) selected: bool,
+    pub(super) compact: bool,
+    pub(super) lines: usize,
+}
+
+fn edit_pencil(size: Pixels, rest: Hsla, hover: Hsla, group: SharedString) -> Div {
+    div()
+        .relative()
+        .flex_none()
+        .size(size)
+        .child(
+            div()
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .group_hover(group.clone(), |s| s.invisible())
+                .child(Icon::new(IconName::Pencil).size(size).text_color(rest)),
+        )
+        .child(
+            div()
+                .absolute()
+                .inset_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .invisible()
+                .group_hover(group, |s| s.visible())
+                .child(Icon::new(IconName::Pencil).size(size).text_color(hover)),
+        )
+}
+
+/// Resting synopsis box for scene and section cards, framed like a lightweight
+/// text field with a subtle edit icon and hover affordance so it reads as
+/// directly editable before clicking.
+pub(super) fn render_synopsis_box(
+    spec: SynopsisBox,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> AnyElement {
+    let theme = cx.theme();
+    let (muted, fg, primary, input_border, bg, muted_bg, radius) = (
+        theme.muted_foreground,
+        theme.foreground,
+        theme.primary,
+        theme.input,
+        theme.background,
+        theme.muted,
+        theme.radius,
+    );
+    let syn_group = SharedString::from(format!("syn-grp-{}", spec.id));
+    let rest_bg = if spec.selected { bg } else { muted_bg.opacity(0.32) };
+    let rest_border = if spec.selected { input_border } else { input_border.opacity(0.65) };
+    let icon_rest = if spec.selected || spec.empty { muted.opacity(0.75) } else { muted.opacity(0.48) };
+    let tip = if spec.showing_opening {
+        "Opening prose · Click to write a synopsis"
+    } else if spec.empty {
+        "Click to write a synopsis"
+    } else if spec.selected {
+        "Click to edit synopsis"
+    } else {
+        "Click to select, then click to edit synopsis"
+    };
+    let text_el = if spec.compact {
+        div().w_full().truncate().child(spec.text.replace('\n', " "))
+    } else {
+        div().line_clamp(spec.lines).text_ellipsis().child(spec.text)
+    };
+    let icon_el = edit_pencil(px(11.), icon_rest, primary, syn_group.clone())
+        .when(!spec.compact, |d| d.mt(px(3.)));
+    let selector = spec.selector;
+
+    h_flex()
+        .id(spec.id)
+        .debug_selector(move || selector.clone())
+        .group(syn_group)
+        .flex_1()
+        .min_h_0()
+        .w_full()
+        .overflow_hidden()
+        .map(|box_el| {
+            if spec.compact {
+                box_el.items_center().px_1p5().py_0p5().gap_1()
+            } else {
+                box_el.items_start().px_2().py_1().gap_1p5()
+            }
+        })
+        .rounded(radius)
+        .border_1()
+        .when(spec.empty, |box_el| box_el.border_dashed())
+        .border_color(rest_border)
+        .bg(rest_bg)
+        .cursor_text()
+        .hover(move |s| s.border_color(primary.opacity(0.75)).bg(bg))
+        .tooltip(crate::keys::tip(tip))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .overflow_hidden()
+                .text_sm()
+                .line_height(relative(1.38))
+                .when(spec.empty, |t| t.text_color(muted))
+                .when(spec.showing_opening, |t| t.italic())
+                .when(!spec.empty, |t| t.text_color(fg.opacity(0.88)))
+                .child(text_el),
+        )
+        .child(icon_el)
+        .on_click(on_click)
+        .into_any_element()
+}
+
+/// Compact click-to-edit synopsis strip beneath an expanded or folded section heading.
+pub(super) fn render_heading_synopsis(
+    section_id: &Slug,
+    synopsis: &str,
+    selected: bool,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> AnyElement {
+    let theme = cx.theme();
+    let (muted, fg, primary, input_border, bg, radius) = (
+        theme.muted_foreground,
+        theme.foreground,
+        theme.primary,
+        theme.input,
+        theme.background,
+        theme.radius,
+    );
+    let id = SharedString::from(format!("board-sec-syn-{section_id}"));
+    let selector = format!("board-sec-syn-{section_id}");
+    let syn_group = SharedString::from(format!("sec-syn-grp-{section_id}"));
+    let rest_bg = if selected { bg } else { bg.opacity(0.6) };
+    let rest_border = if selected { input_border } else { input_border.opacity(0.6) };
+    let icon_rest = if selected { muted.opacity(0.75) } else { muted.opacity(0.5) };
+
+    h_flex()
+        .id(id)
+        .debug_selector(move || selector.clone())
+        .group(syn_group.clone())
+        .w_full()
+        .items_center()
+        .gap_1p5()
+        .px_2()
+        .py_0p5()
+        .rounded(radius)
+        .border_1()
+        .border_color(rest_border)
+        .bg(rest_bg)
+        .cursor_text()
+        .hover(move |s| s.border_color(primary.opacity(0.75)).bg(bg))
+        .tooltip(crate::keys::tip("Click to edit synopsis"))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .text_xs()
+                .text_color(muted)
+                .group_hover(syn_group.clone(), move |s| s.text_color(fg))
+                .child(synopsis.replace('\n', " ")),
+        )
+        .child(edit_pencil(px(10.), icon_rest, primary, syn_group))
+        .on_click(on_click)
+        .into_any_element()
 }

@@ -11,6 +11,7 @@ use longhand_core::num::LossyFrom;
 
 use super::card_parts::render_signals;
 use super::dragging::{DragKind, DraggedCard, Mark};
+use super::editing::{SynopsisBox, render_synopsis_box};
 use super::options::card_stripe;
 use super::{Corkboard, GAP};
 use crate::binder::BinderRef;
@@ -113,7 +114,7 @@ impl Corkboard {
                 }))
                 .into_any_element(),
         };
-        let body_el = syn_input.unwrap_or_else(|| self.render_synopsis(scene, muted, cx));
+        let body_el = syn_input.unwrap_or_else(|| self.render_synopsis(scene, primary_selected, cx));
         let foot_el = self.render_foot(scene, cx);
         let del_el = controls::delete_button(
             &format!("scene-{id}"),
@@ -238,7 +239,7 @@ impl Corkboard {
     }
 
     /// The synopsis (or opening prose excerpt when blank and enabled), edited in place on click.
-    fn render_synopsis(&self, scene: &SceneRow, muted: Hsla, cx: &mut Context<Self>) -> AnyElement {
+    fn render_synopsis(&self, scene: &SceneRow, selected: bool, cx: &mut Context<Self>) -> AnyElement {
         let id = scene.id().clone();
         let target = ItemRef::Scene(id.clone());
         let empty = scene.meta.synopsis.is_empty();
@@ -250,39 +251,30 @@ impl Corkboard {
         } else {
             "Add a synopsis…".to_owned()
         };
-        let lines = self.size.synopsis_lines(scene.pov.is_some());
-        div()
-            .id(SharedString::from(format!("card-synopsis-{id}")))
-            .debug_selector(|| format!("card-synopsis-{id}"))
-            .flex_1()
-            .min_h_0()
-            .w_full()
-            .overflow_hidden()
-            .text_sm()
-            .line_height(relative(1.38))
-            .cursor_text()
-            .when(empty, |this| this.text_color(muted))
-            .when(showing_opening, |this| this.italic())
-            .when(!empty, |this| this.text_color(cx.theme().foreground.opacity(0.88)))
-            .when(showing_opening, |this| {
-                this.tooltip(crate::keys::tip("Opening prose · Click to write a synopsis"))
-            })
-            .child(if self.size.is_compact() {
-                div().w_full().truncate().child(text.replace('\n', " "))
-            } else {
-                div().line_clamp(lines).text_ellipsis().child(text)
-            })
-            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+        let selector = format!("card-synopsis-{id}");
+        render_synopsis_box(
+            SynopsisBox {
+                id: SharedString::from(selector.clone()),
+                selector,
+                text,
+                empty,
+                showing_opening,
+                selected,
+                compact: self.size.is_compact(),
+                lines: self.size.synopsis_lines(scene.pov.is_some()),
+            },
+            cx.listener(move |this, event: &ClickEvent, window, cx| {
                 if event.modifiers().shift || event.modifiers().control || event.modifiers().platform {
                     return;
                 }
-                let selected = this.selected.as_ref() == Some(&target);
-                if event.click_count() == 1 && (selected || empty) {
+                let is_selected = this.selected.as_ref() == Some(&target);
+                if event.click_count() == 1 && (is_selected || empty) {
                     cx.stop_propagation();
                     this.select(Some(target.clone()), cx);
                     this.edit_synopsis(window, cx);
                 }
-            }))
-            .into_any_element()
+            }),
+            cx,
+        )
     }
 }

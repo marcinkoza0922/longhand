@@ -9,6 +9,7 @@ use gpui_kit::*;
 
 use super::bubble::{BUBBLE_GAP, BUBBLE_PAD, BubbleFrame, bubble_colors, wrap_ancestors};
 use super::dragging::{DraggedCard, LaneTarget, Mark};
+use super::editing::render_heading_synopsis;
 use super::{Corkboard, PADDING};
 use crate::binder::BinderRef;
 use crate::manuscript::ItemRef;
@@ -206,21 +207,16 @@ impl Corkboard {
             Some(div().w_full().child(input).into_any_element())
         } else if !section.synopsis.is_empty() {
             let syn_target = target.clone();
-            Some(
-                div()
-                    .id(SharedString::from(format!("board-sec-syn-{}", section.id)))
-                    .w_full()
-                    .text_xs()
-                    .text_color(muted)
-                    .truncate()
-                    .cursor_text()
-                    .child(section.synopsis.replace('\n', " "))
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.select(Some(syn_target.clone()), cx);
-                        this.edit_synopsis(window, cx);
-                    }))
-                    .into_any_element(),
-            )
+            Some(render_heading_synopsis(
+                &section.id,
+                &section.synopsis,
+                selected,
+                cx.listener(move |this, _, window, cx| {
+                    this.select(Some(syn_target.clone()), cx);
+                    this.edit_synopsis(window, cx);
+                }),
+                cx,
+            ))
         } else {
             None
         };

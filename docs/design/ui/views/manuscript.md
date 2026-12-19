@@ -110,11 +110,14 @@ scene** ghost card.
   swimlane Columns), opening-prose fallback and scene numbers (all saved in
   UI state).
 - **Inline editing and menus**: click a selected title or press `E` to rename
-  inline (`Tab` moves into the synopsis); click the synopsis or press `Space`
-  (`i` in Helix and Vim; `Ctrl+Enter` or `Escape` finishes). Click Status,
-  POV or thread dots on a card footer to change them in place, or right-click
-  any card or section for a context menu (open, split, edit, status/POV/threads,
-  insert before/after, move to chapter, duplicate, delete).
+  inline (`Tab` moves into the synopsis); each card and section heading frames
+  its synopsis in a subtle bordered field with a pencil icon (dashed when
+  blank) that highlights on hover so it reads as editable before clicking—click
+  it or press `Space` (`i` in Helix and Vim; `Ctrl+Enter` or `Escape`
+  finishes). Click Status, POV or thread dots on a card footer to change them
+  in place, or right-click any card or section for a context menu (open, split,
+  edit, status/POV/threads, insert before/after, move to chapter, duplicate,
+  delete).
 - **Multi-select**: `Shift+Click`, `Ctrl+Click` or `Ctrl+A` selects multiple
   scene cards and shows a batch bar (Status, POV, Move to chapter); dragging
   moves them together and `Escape` clears multi-selection first.

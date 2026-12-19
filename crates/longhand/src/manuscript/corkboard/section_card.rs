@@ -10,6 +10,7 @@ use gpui_kit::*;
 use longhand_core::Slug;
 
 use super::dragging::{DragKind, DraggedCard, Mark};
+use super::editing::{SynopsisBox, render_synopsis_box};
 use super::options::{GroupBy, LayoutMode};
 use super::{CardItem, Corkboard, GAP, Row};
 use crate::binder::BinderRef;
@@ -240,31 +241,30 @@ impl Corkboard {
 
         let card_body = match editing.and_then(|e| e.render_synopsis(None, cx)) {
             Some(input) => input,
-            None => div()
-                .id(SharedString::from(format!("card-synopsis-section-{id}")))
-                .debug_selector(|| format!("card-synopsis-section-{id}"))
-                .flex_1()
-                .min_h_0()
-                .w_full()
-                .overflow_hidden()
-                .text_sm()
-                .line_height(relative(1.38))
-                .cursor_text()
-                .when(empty, |this| this.text_color(muted))
-                .child(if self.size.is_compact() {
-                    div().w_full().truncate().child(syn_text.replace('\n', " "))
-                } else {
-                    div().line_clamp(self.size.synopsis_lines(false)).text_ellipsis().child(syn_text)
-                })
-                .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-                    let is_selected = this.selected.as_ref() == Some(&syn_target);
-                    if event.click_count() == 1 && (is_selected || empty) {
-                        cx.stop_propagation();
-                        this.select(Some(syn_target.clone()), cx);
-                        this.edit_synopsis(window, cx);
-                    }
-                }))
-                .into_any_element(),
+            None => {
+                let selector = format!("card-synopsis-section-{id}");
+                render_synopsis_box(
+                    SynopsisBox {
+                        id: SharedString::from(selector.clone()),
+                        selector,
+                        text: syn_text,
+                        empty,
+                        showing_opening: false,
+                        selected,
+                        compact: self.size.is_compact(),
+                        lines: self.size.synopsis_lines(false),
+                    },
+                    cx.listener(move |this, event: &ClickEvent, window, cx| {
+                        let is_selected = this.selected.as_ref() == Some(&syn_target);
+                        if event.click_count() == 1 && (is_selected || empty) {
+                            cx.stop_propagation();
+                            this.select(Some(syn_target.clone()), cx);
+                            this.edit_synopsis(window, cx);
+                        }
+                    }),
+                    cx,
+                )
+            }
         };
 
         let card = v_flex()
