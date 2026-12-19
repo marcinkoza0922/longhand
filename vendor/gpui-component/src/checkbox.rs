@@ -390,7 +390,9 @@ impl RenderOnce for Checkbox {
                     v_flex()
                         .flex_1()
                         .overflow_hidden()
-                        .line_height(relative(1.25))
+                        // longhand: 1.25 with `overflow_hidden` clips descenders
+                        // in fonts like Noto Sans (1.362).
+                        .line_height(relative(1.4))
                         .gap_1()
                         .map(|this| {
                             if let Some(label) = self.label {

@@ -126,6 +126,8 @@ pub struct Workspace {
     /// The last report that isn't an error (an export done), with more in
     /// its tooltip (the file's path).
     info: Option<(SharedString, Option<SharedString>)>,
+    clear_info: Option<Task<()>>,
+    clear_commit: Option<Task<()>>,
     /// The Export dialog's choices and the folder exported to; kept in UI state.
     export_state: crate::ui_state::ExportState,
     /// The Export and archive dialogs, while open.
@@ -292,6 +294,8 @@ impl Workspace {
             backups: snapshots::Backups::load(ui_state.backup_path()),
             notice: None,
             info: None,
+            clear_info: None,
+            clear_commit: None,
             export_state: restored.export.clone(),
             export_dialog: None,
             archive_dialog: None,
@@ -309,7 +313,7 @@ impl Workspace {
             story_doc,
             manuscript_doc: views::Views::new(restored.manuscript_view.as_deref()),
             planning: Default::default(),
-            kept: kept::Kept::new(restored.cursors.clone()),
+            kept: kept::Kept::new(restored.cursors.clone(), restored.scrolls.clone()),
             dragging: Default::default(),
             stale: Vec::new(),
             stale_ids: Rc::default(),

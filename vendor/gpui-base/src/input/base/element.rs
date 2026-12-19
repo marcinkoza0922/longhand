@@ -4069,6 +4069,19 @@ fn clamp_frame_to_content_mask(
         .collect()
 }
 
+// longhand: a single-line input clips its text box with `overflow_x_hidden`
+// (which clips both axes in GPUI), so a line height shorter than the font's
+// ascent + descent cuts off descenders (`g`, `y`, `p`, `q`) and ascenders.
+fn single_line_height(window: &Window) -> Pixels {
+    let style = window.text_style();
+    let font_size = style.font_size.to_pixels(window.rem_size());
+    let font_id = window.text_system().resolve_font(&style.font());
+    let ascent = window.text_system().ascent(font_id, font_size);
+    let descent = window.text_system().descent(font_id, font_size).abs();
+    let glyph_height = (ascent + descent).ceil();
+    window.line_height().max(glyph_height)
+}
+
 impl<M: InputModeKind, R: EditorLineNumberRenderer> Element for TextElement<M, R> {
     type RequestLayoutState = ();
     type PrepaintState = PrepaintState;
@@ -4106,7 +4119,13 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> Element for TextElement<M, R
         }
 
         let state = self.state.read(cx);
-        let line_height = window.line_height();
+        let line_height = if state.is_multi_line() {
+            window.line_height()
+        } else {
+            // longhand: keep single-line inputs tall enough for the font's
+            // ascent + descent so `overflow_x_hidden` never clips descenders.
+            single_line_height(window)
+        };
 
         let mut style = Style::default();
         style.size.width = relative(1.).into();
@@ -4238,7 +4257,13 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> Element for TextElement<M, R
             .map(|l| l.wrapping_indent != wrapping_indent)
             .unwrap_or(true);
 
-        let line_height = window.line_height();
+        let line_height = if multi_line {
+            window.line_height()
+        } else {
+            // longhand: match `request_layout` so single-line painting centers
+            // glyphs inside a box at least as tall as ascent + descent.
+            single_line_height(window)
+        };
         // longhand: on the initial layout with inline tokens, seed `inline_metrics`
         // before `on_layout_changed` so soft-wrapping runs once instead of twice.
         if wrap_width_changed
@@ -5069,7 +5094,9 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> Element for TextElement<M, R
         }
 
         // Paint multi line text
-        let line_height = window.line_height();
+        // longhand: use the laid-out line height so single-line inputs paint
+        // with the same ascent + descent floor used in layout and prepaint.
+        let line_height = prepaint.last_layout.line_height;
         let origin = bounds.origin;
 
         let active_line_color = editor_style

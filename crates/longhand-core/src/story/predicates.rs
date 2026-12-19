@@ -31,7 +31,7 @@ pub const BUILTIN_CATEGORIES: [(&str, &str); 7] = [
     (CAT_AFFILIATIONS, "Affiliations"),
     (CAT_GEOGRAPHY, "Geography & borders"),
     (CAT_POLITICS, "Polity & rule"),
-    (CAT_POSSESSIONS, "Inventory & possessions"),
+    (CAT_POSSESSIONS, "Possessions"),
 ];
 
 /// Display label for a structured-fact category key.
@@ -264,7 +264,7 @@ pub fn builtin_predicates() -> Vec<PredicateDef> {
         pred("citizen-of", CAT_POLITICS, "Citizen of", Some("Citizen"), false, Both, EntityOnly, &["polity"], "{subject} is a citizen of {object}"),
         pred("operates-in", CAT_POLITICS, "Operates in", Some("Hosts"), false, Both, EntityOnly, &["polity", "location"], "{subject} operates in {object}"),
         pred("vassal-of", CAT_POLITICS, "Vassal of", Some("Overlord of"), false, Both, EntityOnly, &["polity"], "{subject} is a vassal of {object}"),
-        // ---- Inventory & possessions ---------------------------------------
+        // ---- Possessions ---------------------------------------------------
         pred("carries", CAT_POSSESSIONS, "Carries", Some("Carried by"), false, SubjectOnly, EntityOrText, &["item"], "{subject} carries {object}"),
         pred("stored-in", CAT_POSSESSIONS, "Stored in", Some("Stores"), false, Neither, EntityOnly, &["location", "vehicle", "item"], "{subject} is stored in {object}"),
     ]

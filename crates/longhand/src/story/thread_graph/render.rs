@@ -176,6 +176,7 @@ impl ThreadGraph {
                     .px_2()
                     .pl(px(8. + inset))
                     .justify_center()
+                    .line_height(relative(1.4))
                     .child(
                         h_flex()
                             .gap_1()

@@ -203,10 +203,16 @@ As you type, Longhand turns typewriter punctuation into typographic punctuation:
 - `"` and `'` become curly quotes. A quote opens after a space, at the start of a line, after an opening bracket or a dash, and closes everywhere else. An apostrophe in or after a word is `’`.
 - `--` becomes an em dash, `—`.
 - `...` becomes an ellipsis, `…`.
+- Typing `"`, `'`, `(` or `[` while text is selected wraps the selection in a matching pair (`“…”`, `‘…’`, `(…)` or `[…]`) instead of replacing it, as a single undo step.
 
 It does not run inside code or in the frontmatter. If you wanted what you typed, press `Backspace` (or undo) right after the replacement to put it back.
 
 Autocorrect is on by default. To turn it off, set `autocorrect = false` under `[editor]` in `config.toml` (see [config.toml](configuration.md#configtoml)).
+
+## Caret blink
+<!-- keywords: cursor blink, steady cursor, solid caret -->
+
+Choose **Settings › Editor › Caret blink** (or `caret_blink` under `[editor]` in `config.toml`) to switch between the default blink (`"blink"`), a slower cadence (`"slow"`), or a steady cursor (`"steady"`).
 
 <!-- m7: check against implementation -->
 ## Paragraph spacing
@@ -218,9 +224,11 @@ The default is half a line. Change it in **Settings › Appearance** for all nov
 
 <!-- m7: check against implementation -->
 ## Typewriter scrolling
-<!-- keywords: center cursor, centered line, keep line in the middle -->
+<!-- keywords: center cursor, centered line, keep line in the middle, smooth scroll -->
 
-**Toggle typewriter scrolling** ({workspace::ToggleTypewriterScrolling}) keeps the line you are writing in the middle of the editor as the cursor moves, with room after the last line so the end of a scene can reach the middle too. Longhand remembers the setting (`typewriter` under `[editor]` in `config.toml`).
+**Toggle typewriter scrolling** ({workspace::ToggleTypewriterScrolling}) keeps the line you are writing in the middle of the editor as the cursor moves, gliding smoothly into place with room after the last line so the end of a scene can reach the middle too. Outside typewriter mode, a small vertical margin keeps the active line clear of the viewport's edge. Longhand remembers the setting (`typewriter` under `[editor]` in `config.toml`).
+
+Move directly between adjacent scenes in manuscript order with **Previous scene** ({workspace::PreviousScene}) and **Next scene** ({workspace::NextScene}), or move between a scene's title and its first line with `Down` and `Up`. `Ctrl+click` an underlined Codex name in prose to open its entry right away (`Ctrl+Shift+click` opens it beside). Longhand remembers your window size and position, your cursor, and your exact scroll position across restarts.
 
 It works on its own or together with [focus mode](appearance.md#focus-mode), which hides everything but the page.
 

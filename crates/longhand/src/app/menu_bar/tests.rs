@@ -327,3 +327,32 @@ fn snapshot_buttons_compare_and_open_the_copy_as_a_new_project(cx: &mut TestAppC
         assert_eq!(crate::recent_projects::list(cx).first(), Some(&dest));
     });
 }
+
+#[gpui::test]
+fn focus_mode_hides_menu_bar_until_opened_with_f10(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let root = novel(dir.path());
+    let (app, cx) = open(Preset::Standard, Some(&root), cx);
+
+    app.read_with(cx, |app, cx| {
+        assert!(app.render_menu_bar(cx).is_some(), "menu bar visible outside focus mode");
+    });
+
+    cx.simulate_keystrokes("ctrl-alt-z");
+    cx.run_until_parked();
+    app.read_with(cx, |app, cx| {
+        assert!(app.render_menu_bar(cx).is_none(), "menu bar hidden in focus mode");
+    });
+
+    cx.simulate_keystrokes("f10");
+    cx.run_until_parked();
+    app.read_with(cx, |app, cx| {
+        assert!(app.render_menu_bar(cx).is_some(), "F10 reveals menu bar on demand in focus mode");
+    });
+
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    app.read_with(cx, |app, cx| {
+        assert!(app.render_menu_bar(cx).is_none(), "closing menu hides menu bar again in focus mode");
+    });
+}

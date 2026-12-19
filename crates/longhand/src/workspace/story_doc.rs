@@ -177,8 +177,13 @@ impl Workspace {
         }
     }
 
-    /// A click on a binder row that opens a document in the last-focused pane.
-    pub(super) fn click_row_name(&mut self, row: BinderRef, _twice: bool, window: &mut Window, cx: &mut Context<Self>) {
+    /// A click on a binder row that opens a document in the last-focused pane,
+    /// or in the other pane on `Ctrl+click` / middle-click.
+    pub(super) fn click_row_name(&mut self, row: BinderRef, to_side: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if to_side && row.opens() {
+            self.open_to_side(row, window, cx);
+            return;
+        }
         if row == binder::MANUSCRIPT {
             self.click_manuscript_row(window, cx);
         } else {

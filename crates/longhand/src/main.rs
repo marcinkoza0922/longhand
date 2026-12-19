@@ -55,6 +55,7 @@ mod theme;
 mod type_editor;
 mod ui_state;
 mod view_switcher;
+mod window_state;
 #[cfg(test)]
 mod wording;
 mod workspace;
@@ -84,7 +85,7 @@ fn main() {
         app::init(cx);
 
         let options = WindowOptions {
-            window_bounds: Some(WindowBounds::centered(None, size(px(1280.), px(820.)), cx)),
+            window_bounds: Some(window_state::initial_bounds(cx)),
             titlebar: Some(TitlebarOptions { title: Some("Longhand".into()), ..Default::default() }),
             app_id: Some("longhand".into()),
             window_min_size: Some(size(px(640.), px(400.))),

@@ -9,12 +9,19 @@
 //! remembered between runs: the UI state keeps the panels as leaving would
 //! restore them.
 
+use std::time::Duration;
+
+use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 
 use super::doc::NoteDoc;
-use super::{Doc, Workspace};
+use super::status_bar::{WordCounts, format_count};
+use super::{Doc, OpenProgress, Workspace};
 use crate::config::{self, Config, ConfigDir};
 use crate::manuscript::ManuscriptDoc;
+
+/// Pause after typing before the focus-mode word-count whisper softly reappears.
+const WHISPER_REVEAL_DELAY: Duration = Duration::from_millis(1500);
 
 actions!(
     workspace,
@@ -35,6 +42,9 @@ pub(super) struct FocusMode {
     /// Focus mode made the window fullscreen.
     fullscreen: bool,
     clean_page: bool,
+    /// True while the writer is actively typing so the corner whisper fades.
+    typing: bool,
+    whisper_timer: Option<Task<()>>,
 }
 
 impl Workspace {
@@ -46,8 +56,61 @@ impl Workspace {
         marks
     }
 
-    pub(super) fn in_focus_mode(&self) -> bool {
+    pub(crate) fn in_focus_mode(&self) -> bool {
         self.focus_mode.is_some()
+    }
+
+    /// Note typing activity so the focus-mode corner word-count whisper fades
+    /// out while drafting and gently returns after a brief pause.
+    pub(super) fn focus_mode_typing(&mut self, cx: &mut Context<Self>) {
+        let Some(focus) = &mut self.focus_mode else { return };
+        focus.typing = true;
+        focus.whisper_timer = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(WHISPER_REVEAL_DELAY).await;
+            this.update(cx, |this, cx| {
+                if let Some(focus) = &mut this.focus_mode {
+                    focus.typing = false;
+                    focus.whisper_timer = None;
+                    cx.notify();
+                }
+            })
+            .ok();
+        }));
+    }
+
+    /// Faint corner word count in focus mode when `[focus] word_count` is on.
+    pub(super) fn render_focus_whisper(&self, counts: &WordCounts, cx: &App) -> Option<AnyElement> {
+        let focus = self.focus_mode.as_ref()?;
+        if !cx.try_global::<Config>().is_none_or(|c| c.focus.word_count) {
+            return None;
+        }
+        let (label, met) = match self.goal_status(cx) {
+            Some((label, _, met)) => (label, met),
+            None => (format!("{} words", format_count(counts.scene.unwrap_or(counts.manuscript))), false),
+        };
+        let theme = cx.theme();
+        let color = if met { theme.success } else { theme.muted_foreground };
+        let opacity = if focus.typing { 0.14 } else { 0.55 };
+        Some(
+            div()
+                .id("focus-word-count")
+                .debug_selector(|| "focus-word-count".into())
+                .absolute()
+                .right_4()
+                .bottom_3()
+                .px_2()
+                .py_0p5()
+                .rounded_sm()
+                .text_xs()
+                .text_color(color)
+                .opacity(opacity)
+                .cursor_pointer()
+                .hover(|s| s.opacity(0.95).bg(theme.accent.opacity(0.4)))
+                .tooltip(crate::keys::tip(crate::keys::tooltip("Open progress", &OpenProgress, cx)))
+                .on_click(|_, window, cx| window.dispatch_action(OpenProgress.boxed_clone(), cx))
+                .child(label)
+                .into_any_element(),
+        )
     }
 
     /// The panels as the writer chose them: outside focus mode, what is
@@ -84,6 +147,8 @@ impl Workspace {
         self.sync_focus_mode(cx);
         // The keyboard stays in (or goes back to) the document.
         self.focus_open(window, cx);
+        // Refresh the window so LonghandApp hides or shows the menu bar at once.
+        cx.refresh_windows();
         cx.notify();
     }
 
@@ -102,6 +167,8 @@ impl Workspace {
             bottom_panel: std::mem::take(&mut self.show_bottom_panel),
             fullscreen,
             clean_page: self.marks.clean_page,
+            typing: false,
+            whisper_timer: None,
         });
         self.marks.clean_page |= cx.try_global::<Config>().is_none_or(|c| c.focus.clean_page);
     }

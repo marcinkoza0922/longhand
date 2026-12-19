@@ -31,6 +31,10 @@ actions!(
         ClearBinderFilter,
         /// Open the item selected in the binder.
         OpenItem,
+        /// Open the next scene in manuscript order.
+        NextScene,
+        /// Open the previous scene in manuscript order.
+        PreviousScene,
         /// Create a Codex entry: a character, a place, …
         NewEntity,
         NewEntityType,

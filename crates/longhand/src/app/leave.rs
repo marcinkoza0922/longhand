@@ -50,6 +50,9 @@ impl LonghandApp {
     /// Quit, from a menu, a key or the palette. (The system ending the
     /// session can't be held up to ask.)
     pub(super) fn on_quit(&mut self, _: &Quit, window: &mut Window, cx: &mut Context<Self>) {
+        if cx.has_global::<super::WatchFiles>() {
+            crate::window_state::save_window(window);
+        }
         if self.save_to_leave(cx) {
             cx.quit();
         } else {
@@ -61,6 +64,9 @@ impl LonghandApp {
     pub(super) fn ask_before_closing(window: &Window, cx: &Context<Self>) {
         let this = cx.entity().downgrade();
         window.on_window_should_close(cx, move |window, cx| {
+            if cx.has_global::<super::WatchFiles>() {
+                crate::window_state::save_window(window);
+            }
             this.update(cx, |this, cx| {
                 let close = this.save_to_leave(cx);
                 if !close {

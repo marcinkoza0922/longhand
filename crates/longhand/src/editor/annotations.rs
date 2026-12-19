@@ -307,6 +307,7 @@ impl SceneEditor {
         // Take the new selection now, so that the selection change doesn't
         // hide the card shown next.
         self.update_selection(cx);
+        self.flash_arrival(Some(range.clone()), cx);
         self.show_card(Target::Annotation { range, id: id.to_owned() }, cx);
         true
     }

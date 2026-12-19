@@ -204,7 +204,8 @@ impl RenderOnce for Toggle {
                 this.on_change(move |next, _, window, cx| on_click(&next, window, cx))
             })
             .flex_row_dir(cx)
-            .line_height(relative(1.25))
+            // longhand: match Button's 1.4 line height for descender clearance.
+            .line_height(relative(1.4))
             .items_center()
             .justify_center()
             .map(|this| match self.size {

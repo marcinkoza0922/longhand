@@ -28,6 +28,8 @@ pub(super) const TITLES: &[(&str, &str)] = &[
     ("workspace::FocusOtherPane", "Go to the other pane"),
     ("workspace::Back", "Back"),
     ("workspace::Forward", "Forward"),
+    ("workspace::NextScene", "Next scene"),
+    ("workspace::PreviousScene", "Previous scene"),
     ("workspace::RenameItem", "Rename…"),
     ("workspace::ChangeItemId", "Change ID…"),
     ("workspace::ChangeTemplate", "Change template…"),

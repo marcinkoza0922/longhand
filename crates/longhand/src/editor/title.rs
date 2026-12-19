@@ -1,6 +1,7 @@
 //! A scene's title is a separate input in the space above the prose.
 //! It follows the first row in the same frame, like the mark gutter.
 
+use gpui_base::input::{MoveDown, MoveUp};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::*;
@@ -76,10 +77,47 @@ impl SceneEditor {
         usize::lossy_from((needed / (size * height)).ceil()).max(1)
     }
 
-    pub(super) fn render_title(&self, cx: &App) -> Option<impl IntoElement + use<>> {
+    /// Focus the scene title with the caret at its end.
+    pub(super) fn focus_title_at_end(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(title) = &self.title else { return };
+        title.input.update(cx, |input, cx| {
+            let end = input.text().len();
+            input.focus(window, cx);
+            input.set_selected_range(end..end, cx);
+        });
+    }
+
+    /// Pressing Up from the first visual row of a scene moves into its title.
+    pub(super) fn on_title_up(&mut self, _: &MoveUp, window: &mut Window, cx: &mut Context<Self>) {
+        if self.inline || self.focus_mode || self.title.is_none() || self.modal.mode != super::modal::Mode::Insert {
+            return;
+        }
+        if !self.text_focused(window, cx) {
+            return;
+        }
+        let cursor = self.cursor(cx);
+        if self.text.get(..cursor).is_some_and(|before| before.contains('\n')) {
+            return;
+        }
+        let state = self.state.read(cx);
+        let on_first_visual_row = match (state.range_to_bounds(&(cursor..cursor)), state.range_to_bounds(&(0..0))) {
+            (Some(cur), Some(first)) => cur.top() <= first.top() + px(1.),
+            _ => true,
+        };
+        if on_first_visual_row {
+            cx.stop_propagation();
+            self.focus_title_at_end(window, cx);
+        }
+    }
+
+    pub(super) fn render_title(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
         let title = self.title.as_ref().filter(|_| !self.focus_mode)?;
         let state = self.state.clone();
         let muted = cx.theme().muted_foreground;
+        let on_down = cx.listener(|this, _: &MoveDown, window, cx| {
+            cx.stop_propagation();
+            this.focus_at(0, window, cx);
+        });
         let mut heading = v_flex()
             .id("page-heading")
             .w_full()
@@ -88,22 +126,29 @@ impl SceneEditor {
                 title
                     .chapter
                     .clone()
-                    .map(|chapter| div().h(px(18.)).line_height(px(18.)).text_xs().truncate().child(chapter)),
+                    .map(|chapter| {
+                        div().min_h(px(18.)).line_height(relative(1.5)).text_xs().truncate().child(chapter)
+                    }),
             )
             .child(
-                div().debug_selector(|| "scene-title".into()).w_full().h(title_height(cx)).child(
-                    Input::new(&title.input)
-                        .aria_label("Scene title")
-                        .appearance(false)
-                        .bordered(false)
-                        .p_0()
-                        .h_full()
-                        .font_family(prose_font(cx))
-                        .text_size(title_size(cx))
-                        .line_height(relative(1.3))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(muted),
-                ),
+                div()
+                    .debug_selector(|| "scene-title".into())
+                    .w_full()
+                    .h(title_height(cx))
+                    .capture_action(on_down)
+                    .child(
+                        Input::new(&title.input)
+                            .aria_label("Scene title")
+                            .appearance(false)
+                            .bordered(false)
+                            .p_0()
+                            .h_full()
+                            .font_family(prose_font(cx))
+                            .text_size(title_size(cx))
+                            .line_height(relative(1.4))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(muted),
+                    ),
             )
             .into_any_element();
         Some(
@@ -139,5 +184,5 @@ fn title_size(cx: &App) -> Pixels {
 }
 
 fn title_height(cx: &App) -> Pixels {
-    (title_size(cx) * 1.4).ceil()
+    (title_size(cx) * 1.45).ceil()
 }

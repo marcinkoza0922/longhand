@@ -98,7 +98,7 @@ impl EntitySheet {
                         .truncate()
                         .font_family(title_font)
                         .text_size(px(26.))
-                        .line_height(relative(1.25))
+                        .line_height(relative(1.4))
                         .font_weight(FontWeight::BOLD)
                         .child(self.meta.name.clone()),
                 )
@@ -161,9 +161,10 @@ impl EntitySheet {
                                 .appearance(false)
                                 .bordered(false)
                                 .p_0()
+                                .h_auto()
                                 .font_family(title_font)
                                 .text_size(px(26.))
-                                .line_height(relative(1.25))
+                                .line_height(relative(1.4))
                                 .font_weight(FontWeight::BOLD),
                         ),
                     )

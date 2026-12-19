@@ -129,10 +129,22 @@ impl Workspace {
             Ok(outcome) => {
                 if let Some(summary) = outcome.summary {
                     self.commit_state = CommitState::Done(summary.into());
+                    self.clear_commit = Some(cx.spawn(async move |this, cx| {
+                        cx.background_executor().timer(super::status_bar::INFO_CLEAR_DELAY).await;
+                        this.update(cx, |this, cx| {
+                            if matches!(this.commit_state, CommitState::Done(_)) {
+                                this.commit_state = CommitState::Idle;
+                                this.clear_commit = None;
+                                cx.notify();
+                            }
+                        })
+                        .ok();
+                    }));
                     self.history_changed(cx);
                     self.after_commit(cx);
                 } else if matches!(self.commit_state, CommitState::Running) {
                     self.commit_state = CommitState::Idle;
+                    self.clear_commit = None;
                 }
                 for held in &outcome.held_back {
                     eprintln!("longhand: not versioned (too large): {} ({} bytes)", held.path, held.size);

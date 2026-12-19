@@ -134,6 +134,19 @@ pub fn init(config_dir: Option<&Path>, cx: &mut App) {
     // Always show scrollbars whenever content overflows its viewport so
     // scrollable areas are obvious without hovering or scrolling first.
     KitTheme::set_scrollbar_mode(ScrollbarMode::Always, cx);
+    apply_caret_blink(cx);
+}
+
+/// Apply `[editor] caret_blink` to GPUI Base's global caret blink policy.
+pub fn apply_caret_blink(cx: &mut App) {
+    use std::time::Duration;
+    let blink = cx.try_global::<Config>().map_or(config::CaretBlink::Blink, |c| c.editor.caret_blink);
+    let policy = match blink {
+        config::CaretBlink::Blink => gpui_base::input::CursorBlink::default(),
+        config::CaretBlink::Slow => gpui_base::input::CursorBlink::blinking(Duration::from_millis(900)),
+        config::CaretBlink::Steady => gpui_base::input::CursorBlink::steady(),
+    };
+    gpui_base::Theme::global_mut(cx).cursor_blink = policy;
 }
 
 /// Read the writer's themes again and apply the configured one.
@@ -148,6 +161,7 @@ pub fn reload(cx: &mut App) {
     themes.problems = problems;
     let appearance = cx.window_appearance();
     apply_configured(appearance, cx);
+    apply_caret_blink(cx);
 }
 
 /// Where the writer's themes are, in tests.

@@ -244,7 +244,7 @@ impl Corkboard {
             .w_full()
             .overflow_hidden()
             .text_sm()
-            .line_height(relative(1.35))
+            .line_height(relative(1.4))
             .cursor_text()
             .when(empty, |this| this.text_color(muted))
             .child(if self.compact {

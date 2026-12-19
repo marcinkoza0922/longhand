@@ -159,7 +159,10 @@ impl Workspace {
         self.pane.places.travelling = true;
         self.open_item(next.item, focus, window, cx);
         if let (Some(cursor), Some(editor)) = (next.cursor, self.prose_editor(cx)) {
-            editor.update(cx, |editor, cx| editor.set_cursor(cursor, window, cx));
+            editor.update(cx, |editor, cx| {
+                editor.set_cursor(cursor, window, cx);
+                editor.flash_arrival(None, cx);
+            });
         }
         if focus {
             self.focus_open(window, cx);

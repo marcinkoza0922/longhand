@@ -171,4 +171,24 @@ fn a_large_grid_draws_what_is_in_sight(cx: &mut TestAppContext) {
     keys(cx, "ctrl-end");
     assert!(drawn(cx, format!("knowledge-fact-{}", 301)));
     assert!(!drawn(cx, format!("knowledge-fact-{row}")));
+
+    // The grid's scrollbars stay pinned to the grid viewport edges when
+    // scrolled on both axes rather than scrolling away with the cells:
+    // clicking the top of the vertical track (right edge) and the left of the
+    // horizontal track (bottom edge) scrolls back toward the origin.
+    let grid_bounds = cx.debug_bounds("knowledge-grid").unwrap();
+    let scrolled = view.read_with(cx, |v, _| v.grid_scroll.offset());
+    assert!(scrolled.x < gpui::px(0.) && scrolled.y < gpui::px(0.));
+    let v_track_top = gpui::point(grid_bounds.right() - gpui::px(4.), grid_bounds.top() + gpui::px(12.));
+    cx.simulate_mouse_down(v_track_top, gpui::MouseButton::Left, gpui::Modifiers::none());
+    cx.simulate_mouse_up(v_track_top, gpui::MouseButton::Left, gpui::Modifiers::none());
+    cx.run_until_parked();
+    let after_v = view.read_with(cx, |v, _| v.grid_scroll.offset());
+    assert!(after_v.y > scrolled.y, "vertical scrollbar track at right edge scrolled up: {after_v:?} vs {scrolled:?}");
+    let h_track_left = gpui::point(grid_bounds.left() + gpui::px(12.), grid_bounds.bottom() - gpui::px(4.));
+    cx.simulate_mouse_down(h_track_left, gpui::MouseButton::Left, gpui::Modifiers::none());
+    cx.simulate_mouse_up(h_track_left, gpui::MouseButton::Left, gpui::Modifiers::none());
+    cx.run_until_parked();
+    let after_h = view.read_with(cx, |v, _| v.grid_scroll.offset());
+    assert!(after_h.x > after_v.x, "horizontal scrollbar track at bottom edge scrolled left: {after_h:?} vs {after_v:?}");
 }

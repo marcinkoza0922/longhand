@@ -82,7 +82,7 @@ help = "Polities they are a citizen of or rule."
 
 [[field]]
 key = "possessions"
-name = "Inventory"
+name = "Possessions"
 kind = "facts"
 category = "possessions"
 help = "Items this character carries."

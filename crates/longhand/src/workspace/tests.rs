@@ -298,6 +298,7 @@ mod deleting;
 mod diagnostics;
 mod export;
 mod external;
+mod feel;
 mod findings;
 mod focus;
 mod empty_places;

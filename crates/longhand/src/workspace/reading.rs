@@ -195,7 +195,7 @@ impl Workspace {
         None
     }
 
-    fn edit_adjacent(&mut self, next: bool, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn edit_adjacent(&mut self, next: bool, window: &mut Window, cx: &mut Context<Self>) {
         if self.pane.reading.is_none() {
             return self.report("Open a scene from Read first.".into(), cx);
         }

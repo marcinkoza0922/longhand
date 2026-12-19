@@ -110,18 +110,24 @@ impl KnowledgeView {
                 .into_any_element()
         } else {
             div()
-                .id("knowledge-grid")
+                .relative()
                 .flex_1()
                 .min_w_0()
                 .h_full()
-                .overflow_scroll()
-                .track_scroll(&self.grid_scroll)
                 .child(
                     div()
-                        .relative()
-                        .w(px(f32::lossy_from(cols) * COL_W))
-                        .h(px(f32::lossy_from(rows) * ROW_H))
-                        .children(cells),
+                        .id("knowledge-grid")
+                        .debug_selector(|| "knowledge-grid".into())
+                        .size_full()
+                        .overflow_scroll()
+                        .track_scroll(&self.grid_scroll)
+                        .child(
+                            div()
+                                .relative()
+                                .w(px(f32::lossy_from(cols) * COL_W))
+                                .h(px(f32::lossy_from(rows) * ROW_H))
+                                .children(cells),
+                        ),
                 )
                 .scrollbar(&self.grid_scroll, ScrollbarAxis::Both)
                 .into_any_element()

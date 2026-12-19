@@ -14,6 +14,7 @@
 use std::collections::BTreeMap;
 
 use gpui_kit::*;
+use longhand_core::num::LossyFrom as _;
 use longhand_core::story::{Event, Fact, Thread};
 
 use super::doc::NoteDoc;
@@ -32,16 +33,27 @@ pub(super) struct Kept {
     /// Where the cursor was in each document with prose, by binder id. One
     /// at the start isn't listed.
     cursors: BTreeMap<String, usize>,
+    /// Exact vertical scroll offset (`<= 0.0`) in each document with prose.
+    scrolls: BTreeMap<String, f32>,
 }
 
 impl Kept {
-    pub(super) fn new(cursors: BTreeMap<String, usize>) -> Self {
-        Self { docs: Vec::new(), cursors }
+    pub(super) fn new(cursors: BTreeMap<String, usize>, scrolls: BTreeMap<String, f32>) -> Self {
+        Self { docs: Vec::new(), cursors, scrolls }
     }
 
     /// Where the cursor was in `item`, if it isn't the start.
     fn cursor(&self, item: &BinderRef) -> Option<usize> {
         self.cursors.get(item.id().as_ref()).copied()
+    }
+
+    /// Saved vertical scroll offset for `item`, if scrolled away from the top.
+    fn scroll(&self, item: &BinderRef) -> Option<f64> {
+        self.scrolls
+            .get(item.id().as_ref())
+            .copied()
+            .filter(|y| y.is_finite() && *y < -0.5)
+            .map(f64::from)
     }
 
     fn set_cursor(&mut self, item: &BinderRef, cursor: usize) {
@@ -50,6 +62,15 @@ impl Kept {
             self.cursors.remove(&id);
         } else {
             self.cursors.insert(id, cursor);
+        }
+    }
+
+    fn set_scroll(&mut self, item: &BinderRef, y: f64) {
+        let id = item.id().to_string();
+        if !y.is_finite() || y >= -0.5 {
+            self.scrolls.remove(&id);
+        } else {
+            self.scrolls.insert(id, f32::lossy_from(y));
         }
     }
 
@@ -75,6 +96,13 @@ impl Kept {
             .map(|(id, cursor)| {
                 let new = BinderRef::parse(&id).as_ref().and_then(&moved);
                 (new.map_or(id, |new| new.id().to_string()), cursor)
+            })
+            .collect();
+        let scrolls = std::mem::take(&mut self.scrolls);
+        self.scrolls = (scrolls.into_iter())
+            .map(|(id, scroll)| {
+                let new = BinderRef::parse(&id).as_ref().and_then(&moved);
+                (new.map_or(id, |new| new.id().to_string()), scroll)
             })
             .collect();
     }
@@ -111,7 +139,9 @@ impl Workspace {
     /// Keep a document that another replaced.
     pub(super) fn keep_left(&mut self, open: OpenDoc, cx: &App) {
         if let Some(editor) = open.prose(cx) {
-            self.kept.set_cursor(&open.target, editor.read(cx).cursor(cx));
+            let editor = editor.read(cx);
+            self.kept.set_cursor(&open.target, editor.cursor(cx));
+            self.kept.set_scroll(&open.target, editor.scroll_y(cx));
             self.kept.keep(open);
         } else if matches!(open.target, BinderRef::Section(_)) {
             self.kept.keep(open);
@@ -138,7 +168,24 @@ impl Workspace {
         cursors
     }
 
-    /// Put the cursor of a document opened anew where the writer left it.
+    /// The vertical scroll offsets to write in the UI state.
+    pub(super) fn kept_scrolls(&self, cx: &App) -> BTreeMap<String, f32> {
+        let mut scrolls = self.kept.scrolls.clone();
+        for open in self.panes().filter_map(|pane| pane.open.as_ref()) {
+            let Some(editor) = open.prose(cx) else { continue };
+            let y = editor.read(cx).scroll_y(cx);
+            let id = open.target.id().to_string();
+            if !y.is_finite() || y >= -0.5 {
+                scrolls.remove(&id);
+            } else {
+                scrolls.insert(id, f32::lossy_from(y));
+            }
+        }
+        scrolls
+    }
+
+    /// Put the cursor and scroll offset of a document opened anew where the
+    /// writer left them.
     pub(super) fn restore_cursor(
         &self,
         item: &BinderRef,
@@ -149,6 +196,14 @@ impl Workspace {
         if let Some(cursor) = self.kept.cursor(item) {
             editor.update(cx, |editor, cx| editor.set_cursor(cursor, window, cx));
         }
+        self.restore_scroll(item, editor, cx);
+    }
+
+    /// Restore a saved vertical scroll offset, if any.
+    pub(super) fn restore_scroll(&self, item: &BinderRef, editor: &Entity<SceneEditor>, cx: &mut App) {
+        if let Some(y) = self.kept.scroll(item) {
+            editor.update(cx, |editor, cx| editor.set_scroll_y(y, cx));
+        }
     }
 
     /// Forget documents that are gone, so that a new one with the same id
@@ -157,6 +212,7 @@ impl Workspace {
         let mut kept = std::mem::take(&mut self.kept);
         kept.docs.retain(|open| self.exists(&open.target));
         kept.cursors.retain(|id, _| BinderRef::parse(id).is_some_and(|item| self.exists(&item)));
+        kept.scrolls.retain(|id, _| BinderRef::parse(id).is_some_and(|item| self.exists(&item)));
         self.kept = kept;
     }
 

@@ -2,7 +2,6 @@
 //! drawing it with its context menus.
 
 use gpui_base::actions::{SelectFirst, SelectLast};
-use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::list::ListItem;
 use gpui_kit::component::tree::{TreeEntry, TreeState, tree};
@@ -14,7 +13,7 @@ use longhand_core::num::LossyFrom;
 use super::notes::divider;
 use super::status_bar::WordCounts;
 use super::{
-    BINDER_CONTEXT, ClearBinderFilter, FilterBinder, FocusEditor, OpenItem, OpenNovelSettings, ToggleBinder,
+    BINDER_CONTEXT, ClearBinderFilter, FilterBinder, FocusEditor, OpenItem,
     ToggleEmptyTypes, Workspace, format_count,
 };
 use crate::binder::{self, BinderRef, Section};
@@ -227,54 +226,6 @@ impl Workspace {
         self.pane.target().cloned()
     }
 
-    /// The novel's title, and the gear that opens Project settings (as a
-    /// click on the title does).
-    fn render_binder_title(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let tooltip = crate::keys::tooltip("Project settings", &OpenNovelSettings, cx);
-        h_flex()
-            .pl_3()
-            .pr_1()
-            .py_1()
-            .gap_1()
-            .child(
-                div()
-                    .id("binder-title")
-                    .debug_selector(|| "binder-title".into())
-                    .min_w_0()
-                    .py_1()
-                    .truncate()
-                    .text_xs()
-                    .text_color(cx.theme().muted_foreground)
-                    .cursor_pointer()
-                    .hover(|this| this.text_color(cx.theme().foreground))
-                    .child(self.project.title().to_uppercase())
-                    .tooltip(crate::keys::tip(tooltip.clone()))
-                    .on_click(cx.listener(|this, _, window, cx| this.open_novel_settings(None, None, window, cx))),
-            )
-            // Right after the title, which gives way to it when it's long.
-            .child(
-                div().debug_selector(|| "binder-novel-settings".into()).flex_none().child(
-                    Button::new("binder-novel-settings")
-                        .ghost()
-                        .xsmall()
-                        .icon(IconName::Settings)
-                        .tooltip(tooltip)
-                        .on_click(cx.listener(|this, _, window, cx| this.open_novel_settings(None, None, window, cx))),
-                ),
-            )
-            .child(div().flex_1())
-            .child(
-                div().debug_selector(|| "binder-hide".into()).flex_none().child(
-                    Button::new("binder-hide")
-                        .ghost()
-                        .xsmall()
-                        .icon(IconName::PanelLeftClose)
-                        .tooltip(crate::keys::tooltip("Hide binder", &ToggleBinder, cx))
-                        .on_click(cx.listener(|this, _, window, cx| this.set_binder_shown(false, window, cx))),
-                ),
-            )
-    }
-
     pub(super) fn render_binder(&self, counts: &WordCounts, cx: &mut Context<Self>) -> impl IntoElement {
         let drag = self.drag_marks(cx);
         let theme = cx.theme();
@@ -295,7 +246,9 @@ impl Workspace {
         let books: std::collections::HashSet<_> =
             manuscript_rows.iter().cloned().chain([binder::MANUSCRIPT.id()]).collect();
         let stale = self.stale_ids.clone();
-        let (muted, warning, border) = (theme.muted_foreground, theme.warning, theme.sidebar_border);
+        let beside_id = self.beside.as_ref().and_then(|pane| pane.target()).map(BinderRef::id);
+        let (muted, warning, border, primary) =
+            (theme.muted_foreground, theme.warning, theme.sidebar_border, theme.primary);
         let menu_target = cx.entity().downgrade();
         let split = self.split_label();
         let levels = self.project.levels().clone();
@@ -385,14 +338,7 @@ impl Workspace {
                             if click_whole_row {
                                 name
                             } else {
-                                let this = this.clone();
-                                let target = target.clone();
-                                name.on_click(move |event, window, cx| {
-                                    cx.stop_propagation();
-                                    let twice = event.click_count() > 1;
-                                    // Gone with its window.
-                                    this.update(cx, |this, cx| this.click_row_name(target.clone(), twice, window, cx)).ok();
-                                })
+                                attach_row_clicks(name, &this, target)
                             }
                         }
                         None => name,
@@ -422,20 +368,26 @@ impl Workspace {
                     });
                     // The same room in every row, so that the counts line up.
                     let add = h_flex().flex_none().w_5().justify_end().children(add_button);
+                    let is_beside = beside_id.as_ref() == Some(&item.id);
                     let row = h_flex()
                         .id(("binder-row", ix))
                         .when(is_book && !selected, |row| {
                             row.rounded_sm().bg(book_color.opacity(0.08))
                         })
                         .when_some(opens.filter(|_| click_whole_row), |row, target| {
-                            let this = this.clone();
-                            row.on_click(move |event, window, cx| {
-                                cx.stop_propagation();
-                                let twice = event.click_count() > 1;
-                                // Gone with its window.
-                                this.update(cx, |this, cx| this.click_row_name(target.clone(), twice, window, cx)).ok();
-                            })
+                            attach_row_clicks(row, &this, &target)
                         });
+                    let beside_mark = is_beside.then(|| {
+                        div()
+                            .id(("binder-beside", ix))
+                            .debug_selector(|| format!("binder-beside-{}", item.id))
+                            .flex_none()
+                            .pr_1()
+                            .text_xs()
+                            .text_color(primary)
+                            .tooltip(crate::keys::tip("Open in other pane"))
+                            .child("●")
+                    });
                     ListItem::new(ix).selected(selected).py_0p5().child(
                         drag.row(row, &item.id, &item.label, cx)
                             .group(adding::ROW)
@@ -451,6 +403,7 @@ impl Workspace {
                                     .children(icon)
                                     .child(name),
                             )
+                            .children(beside_mark)
                             .children(stale)
                             .children(misplaced)
                             .children(note.map(|note| div().flex_none().pr_2().text_xs().text_color(muted).child(note)))
@@ -465,6 +418,27 @@ impl Workspace {
                 cx,
             ))
     }
+}
+
+/// Attach click (lead pane, or other pane with Ctrl) and middle-click (other pane) handlers.
+fn attach_row_clicks<E: InteractiveElement + StatefulInteractiveElement>(
+    el: E,
+    workspace: &WeakEntity<Workspace>,
+    target: &BinderRef,
+) -> E {
+    let click_ws = workspace.clone();
+    let click_target = target.clone();
+    let mid_ws = workspace.clone();
+    let mid_target = target.clone();
+    el.on_click(move |event, window, cx| {
+        cx.stop_propagation();
+        let to_side = event.modifiers().secondary(cx);
+        click_ws.update(cx, |ws, cx| ws.click_row_name(click_target.clone(), to_side, window, cx)).ok();
+    })
+    .on_mouse_down(MouseButton::Middle, move |_, window, cx| {
+        cx.stop_propagation();
+        mid_ws.update(cx, |ws, cx| ws.click_row_name(mid_target.clone(), true, window, cx)).ok();
+    })
 }
 
 /// Whether a click on this binder row opens a document in the last-focused

@@ -267,7 +267,8 @@ impl RenderOnce for Radio {
                 this.child(
                     v_flex()
                         .w_full()
-                        .line_height(relative(1.25))
+                        // longhand: match Checkbox's 1.4 line height for descender clearance.
+                        .line_height(relative(1.4))
                         .gap_1()
                         .when_some(self.label, |this, label| {
                             this.child(

@@ -134,6 +134,7 @@ impl Render for SceneEditor {
             .size_full()
             .key_context(key_context)
             .capture_key_down(cx.listener(Self::on_modal_key_down))
+            .capture_key_down(cx.listener(Self::on_wrap_key_down))
             .when(self.inline && self.inline_boundaries, |this| {
                 this.capture_key_down(cx.listener(Self::on_inline_key_down))
             });
@@ -154,6 +155,7 @@ impl Render for SceneEditor {
             .on_action(cx.listener(Self::on_toggle_quote))
             .on_action(cx.listener(Self::on_go_to_entity))
             .on_action(cx.listener(Self::on_go_to_entity_to_side))
+            .capture_action(cx.listener(Self::on_title_up))
             .capture_action(cx.listener(Self::on_backspace));
         if self.inline {
             let height = self.inline_height(cx);
@@ -170,8 +172,11 @@ impl Render for SceneEditor {
                         .id("inline-scene-text")
                         .relative()
                         .size_full()
+                        .when(self.ctrl_link_hover(), |this| this.cursor_pointer())
+                        .on_modifiers_changed(cx.listener(Self::on_link_modifiers_changed))
                         .on_mouse_move(cx.listener(Self::on_pointer_move))
                         .on_hover(cx.listener(Self::on_text_hover))
+                        .capture_any_mouse_down(cx.listener(Self::on_link_mouse_down))
                         .child(
                             prose.child(
                                 Editor::new(&self.state)
@@ -213,8 +218,11 @@ impl Render for SceneEditor {
                     .relative()
                     .flex()
                     .justify_center()
+                    .when(self.ctrl_link_hover(), |this| this.cursor_pointer())
+                    .on_modifiers_changed(cx.listener(Self::on_link_modifiers_changed))
                     .on_mouse_move(cx.listener(Self::on_pointer_move))
                     .on_hover(cx.listener(Self::on_text_hover))
+                    .capture_any_mouse_down(cx.listener(Self::on_link_mouse_down))
                     .capture_any_mouse_down(cx.listener(Self::on_ruler_mouse_down))
                     .capture_any_mouse_down(cx.listener(Self::on_typewriter_mouse_down))
                     .capture_any_mouse_up(cx.listener(Self::on_typewriter_mouse_up))

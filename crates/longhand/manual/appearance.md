@@ -225,11 +225,15 @@ good, in every project, set `size` in [Prose typography](#prose-typography).
 ## Focus mode
 <!-- keywords: distraction free, zen mode -->
 
-Focus mode hides everything but your prose: the binder, the inspector, the
-bottom panel, the status bar and the editor's header. The page stays
+Focus mode hides everything but your prose: the menu bar, the binder, the
+inspector, the bottom panel, the status bar and the editor's header (press
+`Alt` or `F10` if you need a menu). The page stays
 in the middle, on its desk, and the window goes fullscreen. The page
 uses about three quarters of the window, aiming for 120 to 170 characters
-per line when there's room.
+per line when there's room. A faint word count in the bottom-right corner
+fades while you type and reappears when you pause; turn it off in
+**Settings › Editor › Word count in focus mode**. The page's own
+scrollbar stays hidden until you scroll or hover it.
 
 For a fixed width, enter a number in **Settings › Editor › Line length in
 focus mode**. Clear it to restore **Auto**. A longer line length you set

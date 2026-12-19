@@ -18,8 +18,9 @@ impl SceneEditor {
             return;
         }
         self.set_cursor(range.start, window, cx);
-        self.state.update(cx, |state, cx| state.set_selected_range(range, cx));
+        self.state.update(cx, |state, cx| state.set_selected_range(range.clone(), cx));
         self.update_selection(cx);
+        self.flash_arrival(Some(range), cx);
     }
 
     /// Replace each `(range, text)` of the text, as one step to undo. Every
