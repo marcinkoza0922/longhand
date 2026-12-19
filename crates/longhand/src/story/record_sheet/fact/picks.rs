@@ -178,15 +178,18 @@ impl RecordSheet {
             });
         let (init_date, init_cal) = existing.unwrap_or((String::new(), None));
         let date_input = cx.new(|cx| InputState::new(window, cx).placeholder("e.g. 1420-03-15").default_value(init_date));
-        let cal_choices: Vec<Choice> = self
-            .lookup
-            .calendars()
-            .iter()
-            .map(|(id, cal)| Choice::new(cal.name.clone(), Some(id.to_string())))
-            .collect();
-        let default_cal_id = self.lookup.calendars().default_id().clone();
-        let selected_cal = init_cal.map_or_else(|| default_cal_id.to_string(), |c| c.to_string());
-        let cal_select = choice_state(cal_choices, Some(selected_cal), window, cx);
+        let calendars = self.lookup.calendars();
+        let default_cal_id = calendars.default_id().clone();
+        let preferred_cal_id = calendars.preferred_date_calendar().clone();
+        let cal_select = calendars.show_calendar_choice(init_cal.as_ref()).then(|| {
+            let cal_choices: Vec<Choice> = calendars
+                .date_calendar_options(init_cal.as_ref())
+                .into_iter()
+                .map(|(id, cal)| Choice::new(cal.name.clone(), Some(id.to_string())))
+                .collect();
+            let selected_cal = init_cal.as_ref().unwrap_or(&preferred_cal_id).to_string();
+            choice_state(cal_choices, Some(selected_cal), window, cx)
+        });
         let error: Rc<RefCell<Option<SharedString>>> = Rc::new(RefCell::new(None));
         let focus_once = Rc::new(std::cell::Cell::new(true));
         let this = cx.entity().downgrade();
@@ -197,8 +200,14 @@ impl RecordSheet {
             }
             let danger = cx.theme().danger;
             let err_msg = error.borrow().clone();
-            let (dt_ok, cl_ok, err_ok, this_ok, def_cal_ok) =
-                (date_input.clone(), cal_select.clone(), error.clone(), this.clone(), default_cal_id.clone());
+            let (dt_ok, cl_ok, err_ok, this_ok, def_cal_ok, pref_cal_ok) = (
+                date_input.clone(),
+                cal_select.clone(),
+                error.clone(),
+                this.clone(),
+                default_cal_id.clone(),
+                preferred_cal_id.clone(),
+            );
             dialog
                 .title("Date of knowledge change")
                 .w(px(440.))
@@ -212,7 +221,9 @@ impl RecordSheet {
                                     .min_w_0()
                                     .gap_1p5()
                                     .child(div().flex_1().min_w_0().child(Input::new(&date_input).small()))
-                                    .child(div().w(px(150.)).child(Select::new(&cal_select).small())),
+                                    .children(
+                                        cal_select.as_ref().map(|sel| div().w(px(150.)).child(Select::new(sel).small())),
+                                    ),
                             ),
                         )
                         .when_some(err_msg, |el, msg| el.child(div().text_xs().text_color(danger).child(msg))),
@@ -228,12 +239,11 @@ impl RecordSheet {
                         *err_ok.borrow_mut() = Some("Enter a date.".into());
                         return false;
                     }
-                    let calendar = cl_ok
-                        .read(cx)
-                        .selected_value()
-                        .and_then(Option::as_deref)
-                        .and_then(|s| Slug::new(s).ok())
-                        .filter(|c| *c != def_cal_ok);
+                    let chosen = cl_ok
+                        .as_ref()
+                        .and_then(|sel| sel.read(cx).selected_value().and_then(Option::as_deref).and_then(|s| Slug::new(s).ok()))
+                        .unwrap_or_else(|| pref_cal_ok.clone());
+                    let calendar = (chosen != def_cal_ok).then_some(chosen);
                     this_ok
                         .update(cx, |sheet, cx| {
                             sheet.edit_change(p, c, cx, |change| change.set_anchor(Anchor::Date { at, calendar }));

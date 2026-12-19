@@ -143,7 +143,19 @@ fn the_days_are_the_months_in_that_year(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn another_calendar_has_its_own_months(cx: &mut TestAppContext) {
-    let (panel, cx) = open(cx, "1182-02-03");
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::app::init_with(crate::config::Config::default(), None, cx);
+    });
+    let dir = tempfile::tempdir().unwrap();
+    let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
+    project.save_calendar_text(&slug("calder"), CALDER).unwrap();
+    project.create_calendar_with_system("Gregorian", longhand_core::story::CalendarSystem::Gregorian).unwrap();
+    project.set_default_calendar(Some(&slug("calder"))).unwrap();
+    let lookup = Lookup::new(&project, None);
+    let time = Some(time_text::parse("1182-02-03", lookup.calendars(), |_| false).unwrap());
+    let init = DatePanelInit { time, own: None, only_date: false, lookup };
+    let (panel, cx) = cx.add_window_view(|window, cx| DatePanel::new(init, window, cx));
     let calendar = panel.read_with(cx, |panel, _| panel.calendar.clone().unwrap());
     choose(&calendar, Some("gregorian"), cx);
     assert_eq!(says(&panel, cx), "1182-02-03 in gregorian");
@@ -203,17 +215,25 @@ fn after_or_before_something_picked_by_name(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn without_custom_calendars_panel_defaults_to_gregorian(cx: &mut TestAppContext) {
+fn without_multiple_calendars_panel_hides_chooser_and_defaults_appropriately(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
         crate::app::init_with(crate::config::Config::default(), None, cx);
     });
+    // Zero project calendars: hides selector, defaults to Gregorian.
     let dir = tempfile::tempdir().unwrap();
-    let project = Project::create(dir.path().join("novel"), "Novel").unwrap();
+    let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
     let lookup = Lookup::new(&project, None);
     let init = DatePanelInit { time: None, own: None, only_date: true, lookup };
     let (panel, cx) = cx.add_window_view(|window, cx| DatePanel::new(init, window, cx));
-    let calendar = panel.read_with(cx, |panel, _| panel.calendar.clone()).expect("calendar selector shown");
-    let selected = calendar.read_with(cx, |select, _| select.selected_value().cloned().flatten());
-    assert_eq!(selected.as_deref(), Some("gregorian"));
+    assert!(panel.read_with(cx, |panel, _| panel.calendar.is_none()));
+    assert_eq!(panel.read_with(cx, |panel, cx| panel.calendar_id(cx).as_str().to_owned()), "gregorian");
+
+    // One project calendar: still hides selector, defaults to that calendar.
+    project.save_calendar_text(&slug("calder"), CALDER).unwrap();
+    let lookup = Lookup::new(&project, None);
+    let init = DatePanelInit { time: None, own: None, only_date: true, lookup };
+    let (panel, cx) = cx.add_window_view(|window, cx| DatePanel::new(init, window, cx));
+    assert!(panel.read_with(cx, |panel, _| panel.calendar.is_none()));
+    assert_eq!(panel.read_with(cx, |panel, cx| panel.calendar_id(cx).as_str().to_owned()), "calder");
 }

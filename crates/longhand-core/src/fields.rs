@@ -28,24 +28,30 @@ pub enum FieldKind {
     Thread,
     Facts,
     Knowledge,
+    Appearance,
+    #[serde(rename = "appearance_table")]
+    AppearanceTable,
 }
 
 impl FieldKind {
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 17] = [
         Self::Text, Self::Longtext, Self::Number, Self::Quantity, Self::Enum, Self::List,
         Self::Bool, Self::Date, Self::Time, Self::Ref, Self::Scene, Self::Section,
-        Self::Thread, Self::Facts, Self::Knowledge,
+        Self::Thread, Self::Facts, Self::Knowledge, Self::Appearance, Self::AppearanceTable,
     ];
 
     /// Field kinds valid on manuscript levels and scenes (excludes Codex-only
-    /// knowledge-base and event-timeline projections).
+    /// knowledge-base, appearance, and event-timeline projections).
     pub const MANUSCRIPT: [Self; 11] = [
         Self::Text, Self::Longtext, Self::Number, Self::Quantity, Self::Enum, Self::List,
         Self::Bool, Self::Date, Self::Ref, Self::Scene, Self::Section,
     ];
 
     pub fn is_codex_only(self) -> bool {
-        matches!(self, Self::Time | Self::Thread | Self::Facts | Self::Knowledge)
+        matches!(
+            self,
+            Self::Time | Self::Thread | Self::Facts | Self::Knowledge | Self::Appearance | Self::AppearanceTable
+        )
     }
 
     pub fn key(self) -> &'static str {
@@ -65,6 +71,8 @@ impl FieldKind {
             Self::Thread => "thread",
             Self::Facts => "facts",
             Self::Knowledge => "knowledge",
+            Self::Appearance => "appearance",
+            Self::AppearanceTable => "appearance_table",
         }
     }
 
@@ -85,6 +93,8 @@ impl FieldKind {
             Self::Thread => "Thread reference",
             Self::Facts => "Facts",
             Self::Knowledge => "Knowledge",
+            Self::Appearance => "Appearance",
+            Self::AppearanceTable => "Appearance table",
         }
     }
 
@@ -210,7 +220,8 @@ impl Field {
                 FieldKind::Section => project.levels().get(to).is_some(),
                 FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::Quantity | FieldKind::List
                 | FieldKind::Bool | FieldKind::Date | FieldKind::Time | FieldKind::Enum | FieldKind::Scene
-                | FieldKind::Thread | FieldKind::Facts | FieldKind::Knowledge => false,
+                | FieldKind::Thread | FieldKind::Facts | FieldKind::Knowledge
+                | FieldKind::Appearance | FieldKind::AppearanceTable => false,
             };
             if !valid {
                 return Err(Error::Invalid(format!("Unknown reference type “{to}”")));
@@ -275,6 +286,12 @@ impl Field {
                     return Err(Error::Invalid(format!("Unknown {} “{id}”", self.kind.label())));
                 }
             }
+            FieldKind::Appearance => {
+                crate::entity::AppearanceValue::from_json(value).map_err(Error::Invalid)?;
+            }
+            FieldKind::AppearanceTable => {
+                crate::entity::parse_appearance_table(value).map_err(Error::Invalid)?;
+            }
             FieldKind::Facts | FieldKind::Knowledge => {}
         }
         Ok(())
@@ -306,7 +323,7 @@ impl Field {
             FieldKind::Thread => Some(&project.record::<crate::story::Thread>(&id)?.title),
             FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::Quantity | FieldKind::List
             | FieldKind::Bool | FieldKind::Date | FieldKind::Time | FieldKind::Enum | FieldKind::Facts
-            | FieldKind::Knowledge => None,
+            | FieldKind::Knowledge | FieldKind::Appearance | FieldKind::AppearanceTable => None,
         }
     }
 
@@ -323,7 +340,8 @@ impl Field {
             FieldKind::Enum => self.options.iter().map(|s| (s.clone(), s.clone())).collect(),
             FieldKind::Bool => vec![("true".into(), "Yes".into()), ("false".into(), "No".into())],
             FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::Quantity | FieldKind::List
-            | FieldKind::Date | FieldKind::Time | FieldKind::Facts | FieldKind::Knowledge => Vec::new(),
+            | FieldKind::Date | FieldKind::Time | FieldKind::Facts | FieldKind::Knowledge
+            | FieldKind::Appearance | FieldKind::AppearanceTable => Vec::new(),
         }
     }
 
@@ -352,7 +370,8 @@ impl Field {
                 },
                 FieldKind::Text | FieldKind::Longtext => input.into(),
                 FieldKind::Enum | FieldKind::Ref | FieldKind::Scene | FieldKind::Section | FieldKind::Thread
-                | FieldKind::List | FieldKind::Facts | FieldKind::Knowledge => text.into(),
+                | FieldKind::List | FieldKind::Facts | FieldKind::Knowledge
+                | FieldKind::Appearance | FieldKind::AppearanceTable => text.into(),
             }
         };
         self.validate(project, &value)?;
@@ -360,6 +379,16 @@ impl Field {
     }
 
     pub fn display(&self, project: &Project, value: &Value) -> String {
+        if self.kind == FieldKind::Appearance
+            && let Ok(app) = crate::entity::AppearanceValue::from_json(value)
+        {
+            return app.summary(&crate::entity::default_human_appearance_table());
+        }
+        if self.kind == FieldKind::AppearanceTable
+            && let Ok(table) = crate::entity::parse_appearance_table(value)
+        {
+            return table.iter().map(crate::entity::AppearanceTraitDef::display_label).collect::<Vec<_>>().join(", ");
+        }
         if let Some(items) = value.as_array() {
             if items.is_empty() {
                 return "Empty list".into();
@@ -424,60 +453,5 @@ pub fn valid_key(key: &str) -> bool {
     !key.is_empty() && key.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
 }
 
-/// A numeric key compares both encodings of zero equally. JSON numbers are finite.
-#[derive(Debug, Clone, Copy)]
-pub struct Number(f64);
-
-impl Ord for Number {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        self.0.partial_cmp(&other.0).expect("finite field values")
-    }
-}
-
-impl PartialOrd for Number {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> { Some(self.cmp(other)) }
-}
-
-impl PartialEq for Number {
-    fn eq(&self, other: &Self) -> bool { self.cmp(other).is_eq() }
-}
-
-impl Eq for Number {}
-
-/// The outline and dataset tables use the same sort key. Missing or
-/// unparseable numbers and dates stay at the end in either direction.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Order {
-    Number(Number),
-    Date(i64),
-    Choices(Vec<usize>),
-    Text(String),
-}
-
-impl Field {
-    pub fn order(&self, project: &Project, value: &Value) -> Option<Order> {
-        if value.is_null() { return None; }
-        match self.kind {
-            FieldKind::Date => Self::date_tick(project, value).ok().map(Order::Date),
-            FieldKind::Number => Some(Order::Number(Number(value.as_f64()?))),
-            FieldKind::Quantity => {
-                let qty = crate::world::Quantity::from_json(value).ok()?;
-                let (_, base) = project.units().to_base(&qty, self.dimension.as_deref(), project.default_hours_per_day()).ok()?;
-                base.is_finite().then_some(Order::Number(Number(base)))
-            }
-            FieldKind::Enum => {
-                let items = value.as_array().map_or(std::slice::from_ref(value), Vec::as_slice);
-                let mut ranks = items.iter().map(|v| {
-                    self.options.iter().position(|option| option == v).unwrap_or(usize::MAX)
-                }).collect::<Vec<_>>();
-                ranks.sort_unstable();
-                Some(Order::Choices(ranks))
-            }
-            FieldKind::Bool | FieldKind::Text | FieldKind::Longtext | FieldKind::List
-            | FieldKind::Time | FieldKind::Ref | FieldKind::Scene | FieldKind::Section | FieldKind::Thread
-            | FieldKind::Facts | FieldKind::Knowledge => {
-                Some(Order::Text(self.display(project, value).to_lowercase()))
-            }
-        }
-    }
-}
+mod order;
+pub use order::{Number, Order};

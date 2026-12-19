@@ -152,3 +152,42 @@ fn codex_new_entry_modal_shows_icons_and_keeps_parents_above_children(cx: &mut T
     assert!(pos("Character") < pos("Character › Minor"), "parent above child: {rows:?}");
     assert_eq!(rows.last().map(String::as_str), Some("Calendar"));
 }
+
+#[test]
+fn schema_show_when_empty_overrides_default_visibility() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = new_novel(dir.path());
+    let mut project = Project::open(&root).unwrap();
+
+    // By default Species is hidden and Events is shown.
+    assert!(!rows(&project, "", false).contains(&"Species".to_owned()));
+    assert!(rows(&project, "", false).contains(&"Events".to_owned()));
+
+    // Declaring Species visible when empty shows it in the binder even with 0 entries.
+    let mut species = project.entity_type(&slug("species")).unwrap().clone();
+    species.show_when_empty = Some(true);
+    project.save_entity_type(&slug("species"), species).unwrap();
+    assert!(rows(&project, "", false).contains(&"Species".to_owned()));
+
+    // Declaring Events hidden when empty hides it until an entry is added.
+    let mut event = project.entity_type(&slug("event")).unwrap().clone();
+    event.show_when_empty = Some(false);
+    project.save_entity_type(&slug("event"), event).unwrap();
+    assert!(!rows(&project, "", false).contains(&"Events".to_owned()));
+
+    // Declaring a subtype hidden when empty hides that subtype under Characters.
+    let mut minor = project.entity_type(&slug("character-minor")).unwrap().clone();
+    minor.show_when_empty = Some(false);
+    project.save_entity_type(&slug("character-minor"), minor).unwrap();
+    let items = binder::items(&project, "", &Default::default(), false);
+    let codex = items.iter().find(|i| i.id == CODEX.id()).unwrap();
+    let chars = codex.children.iter().find(|i| i.label.as_ref() == "Characters").unwrap();
+    let sub_labels: Vec<_> = chars.children.iter().map(|i| i.label.as_ref()).collect();
+    assert!(!sub_labels.contains(&"Minor"), "hidden subtype should not appear when empty: {sub_labels:?}");
+    assert!(sub_labels.contains(&"Main"));
+
+    // Persists across reopen.
+    let reopened = Project::open(&root).unwrap();
+    assert!(rows(&reopened, "", false).contains(&"Species".to_owned()));
+    assert!(!rows(&reopened, "", false).contains(&"Events".to_owned()));
+}

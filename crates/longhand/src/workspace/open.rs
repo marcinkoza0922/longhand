@@ -330,6 +330,7 @@ impl Workspace {
                 | Doc::Import(_) => self.story_changed(cx),
             }
         }
+        self.refresh_open_appearance_tables(cx);
         self.inspector_dirty = true;
         self.review_dirty = true;
         self.update_stale(cx);

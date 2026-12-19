@@ -16,7 +16,7 @@ impl EntitySheet {
             "From",
             &draft.from_kind,
             &draft.from_date,
-            &draft.from_cal,
+            draft.from_cal.as_ref(),
             &draft.from_event,
             &draft.from_scene,
             cx,
@@ -28,7 +28,7 @@ impl EntitySheet {
                 "Until",
                 &draft.until_kind,
                 &draft.until_date,
-                &draft.until_cal,
+                draft.until_cal.as_ref(),
                 &draft.until_event,
                 &draft.until_scene,
                 cx,
@@ -45,7 +45,7 @@ impl EntitySheet {
         label: &str,
         kind_select: &Entity<ChoiceState>,
         date_input: &Entity<InputState>,
-        cal_select: &Entity<ChoiceState>,
+        cal_select: Option<&Entity<ChoiceState>>,
         event_select: &Entity<ChoiceState>,
         scene_select: &Entity<ChoiceState>,
         cx: &App,
@@ -77,13 +77,11 @@ impl EntitySheet {
                 if at.is_empty() {
                     return Err(format!("{label} date is required."));
                 }
-                let cal = cal_select
-                    .read(cx)
-                    .selected_value()
-                    .cloned()
-                    .flatten()
+                let chosen = cal_select
+                    .and_then(|sel| sel.read(cx).selected_value().cloned().flatten())
                     .and_then(|s| Slug::new(&s).ok())
-                    .filter(|s| s != self.cards.calendars.default_id());
+                    .unwrap_or_else(|| self.cards.calendars.preferred_date_calendar().clone());
+                let cal = (chosen != *self.cards.calendars.default_id()).then_some(chosen);
                 self.cards.calendars.span(&at, cal.as_ref()).map_err(|e| format!("{label} date: {e}"))?;
                 Ok(ChangeAnchor::Date { at, calendar: cal })
             }
@@ -123,12 +121,13 @@ impl EntitySheet {
                 Ok(fields::list_value(items).unwrap_or(Value::Null))
             }
             FieldKind::Date => {
-                let cal = draft
+                let chosen = draft
                     .value_cal
                     .as_ref()
                     .and_then(|s| s.read(cx).selected_value().cloned().flatten())
                     .and_then(|s| Slug::new(&s).ok())
-                    .filter(|s| s != self.cards.calendars.default_id());
+                    .unwrap_or_else(|| self.cards.calendars.preferred_date_calendar().clone());
+                let cal = (chosen != *self.cards.calendars.default_id()).then_some(chosen);
                 Ok(match cal {
                     Some(cal) => {
                         let mut map = Map::new();
@@ -149,7 +148,9 @@ impl EntitySheet {
             | FieldKind::Thread
             | FieldKind::Time
             | FieldKind::Facts
-            | FieldKind::Knowledge => Ok(Value::String(trimmed.to_owned())),
+            | FieldKind::Knowledge
+            | FieldKind::Appearance
+            | FieldKind::AppearanceTable => Ok(Value::String(trimmed.to_owned())),
         }
     }
 
@@ -238,7 +239,9 @@ impl EntitySheet {
             | FieldKind::Number
             | FieldKind::Enum
             | FieldKind::Facts
-            | FieldKind::Knowledge => {
+            | FieldKind::Knowledge
+            | FieldKind::Appearance
+            | FieldKind::AppearanceTable => {
                 if value.is_array() {
                     fields::list_text(value)
                 } else {

@@ -35,9 +35,12 @@ pub enum EntitySheetEvent {
     PreviewAt(Option<longhand_core::entity::StoryPoint>),
     /// Open a Fact sheet from a `Facts` or `Knowledge` field.
     OpenFact(Slug),
-    /// Pick or create a Fact to link as about this entry (`Fact.subjects`).
-    AddSubjectFact(Slug),
-    /// Unlink a Fact from this entry (`Fact.subjects`).
+    /// Add an unstructured fact directly in the Other facts area of a Codex entry.
+    QuickAddOtherFact {
+        entity: Slug,
+        statement: String,
+    },
+    /// Remove a Fact from this entry (deleting it if solely about this entry).
     RemoveSubjectFact {
         entity: Slug,
         fact: Slug,
@@ -86,6 +89,14 @@ pub enum EntitySheetEvent {
     DeleteRoute(Slug),
     /// Open Project settings › Units & Travel.
     OpenWorldSettings,
+    /// Open the Character Appearance menu for this field.
+    EditAppearance {
+        field_index: usize,
+    },
+    /// Open the Species Appearance Table editor for this field.
+    EditAppearanceTable {
+        field_index: usize,
+    },
 }
 
 impl EntitySheetEvent {
@@ -103,7 +114,7 @@ impl EntitySheetEvent {
             | Self::ChangeType(_)
             | Self::PreviewAt(_)
             | Self::OpenFact(_)
-            | Self::AddSubjectFact(_)
+            | Self::QuickAddOtherFact { .. }
             | Self::RemoveSubjectFact { .. }
             | Self::SetKnowledge { .. }
             | Self::TrackFieldFact { .. }
@@ -113,7 +124,9 @@ impl EntitySheetEvent {
             | Self::DeleteFact(_)
             | Self::QuickAddRoute { .. }
             | Self::DeleteRoute(_)
-            | Self::OpenWorldSettings => true,
+            | Self::OpenWorldSettings
+            | Self::EditAppearance { .. }
+            | Self::EditAppearanceTable { .. } => true,
         }
     }
 }

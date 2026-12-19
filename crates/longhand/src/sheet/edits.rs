@@ -64,7 +64,9 @@ impl EntitySheet {
             | FieldKind::Section
             | FieldKind::Thread
             | FieldKind::Facts
-            | FieldKind::Knowledge => {
+            | FieldKind::Knowledge
+            | FieldKind::Appearance
+            | FieldKind::AppearanceTable => {
                 return;
             }
         };
@@ -344,7 +346,9 @@ impl EntitySheet {
             | FieldKind::Time
             | FieldKind::Bool
             | FieldKind::Facts
-            | FieldKind::Knowledge => {}
+            | FieldKind::Knowledge
+            | FieldKind::Appearance
+            | FieldKind::AppearanceTable => {}
         }
     }
 

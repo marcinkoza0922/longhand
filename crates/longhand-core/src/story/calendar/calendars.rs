@@ -14,6 +14,9 @@ const DAY_SECONDS: i64 = 86_400;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Calendars {
     default: Slug,
+    /// IDs of calendars defined in the project (`codex/calendars/*.toml`).
+    /// Empty when the project relies solely on the built-in Gregorian calendar.
+    project_ids: BTreeSet<Slug>,
     calendars: BTreeMap<Slug, Calendar>,
     /// The tick of each calendar's 1-01-01.
     offsets: BTreeMap<Slug, i64>,
@@ -30,6 +33,7 @@ impl Default for Calendars {
         calendar.id = Some(id.clone());
         Self {
             default: id.clone(),
+            project_ids: BTreeSet::new(),
             calendars: BTreeMap::from([(id.clone(), calendar)]),
             offsets: BTreeMap::from([(id.clone(), 0)]),
             sync_groups: BTreeMap::from([(id, 0)]),
@@ -47,6 +51,7 @@ impl Calendars {
         let mut out = Self::default();
         let mut problems = Vec::new();
         for (id, mut calendar) in calendars {
+            out.project_ids.insert(id.clone());
             calendar.id = Some(id.clone());
             out.calendars.insert(id, calendar);
         }
@@ -260,6 +265,60 @@ impl Calendars {
 
     pub fn default_id(&self) -> &Slug {
         &self.default
+    }
+
+    /// IDs of calendars explicitly added to this project (`codex/calendars/`).
+    pub fn project_ids(&self) -> &BTreeSet<Slug> {
+        &self.project_ids
+    }
+
+    /// The calendar a date field should default to when the writer doesn't
+    /// choose one explicitly: Gregorian when the project has no calendars of
+    /// its own, the sole project calendar when there is only one, or the
+    /// project's default calendar when there are several.
+    pub fn preferred_date_calendar(&self) -> &Slug {
+        match self.project_ids.len() {
+            0 => &self.default,
+            1 => self.project_ids.iter().next().unwrap_or(&self.default),
+            _ if self.project_ids.contains(&self.default) => &self.default,
+            _ => self.project_ids.iter().next().unwrap_or(&self.default),
+        }
+    }
+
+    /// Whether date controls should show a calendar chooser: only when the
+    /// project defines more than one calendar, or when an existing stored date
+    /// already names a different calendar so it isn't silently hidden.
+    pub fn show_calendar_choice(&self, existing: Option<&Slug>) -> bool {
+        self.project_ids.len() > 1
+            || existing.is_some_and(|id| id != self.preferred_date_calendar() && self.calendars.contains_key(id))
+    }
+
+    /// Calendars offered in a date field's calendar chooser, preferred first.
+    pub fn date_calendar_options(&self, existing: Option<&Slug>) -> Vec<(&Slug, &Calendar)> {
+        let preferred = self.preferred_date_calendar();
+        let mut out = Vec::new();
+        {
+            let mut push = |id: &Slug| {
+                if !out.iter().any(|(seen, _): &(&Slug, &Calendar)| *seen == id)
+                    && let Some((k, v)) = self.calendars.get_key_value(id)
+                {
+                    out.push((k, v));
+                }
+            };
+            push(preferred);
+            for id in &self.project_ids {
+                push(id);
+            }
+            if let Some(id) = existing {
+                push(id);
+            }
+        }
+        if out.is_empty()
+            && let Some((k, v)) = self.calendars.get_key_value(&self.default)
+        {
+            out.push((k, v));
+        }
+        out
     }
 
     pub fn default_calendar(&self) -> &Calendar {

@@ -47,7 +47,7 @@ pub(super) struct AnchorControls {
     pub scene: Entity<ChoiceState>,
     pub event: Entity<ChoiceState>,
     pub date: Entity<InputState>,
-    pub calendar: Entity<ChoiceState>,
+    pub calendar: Option<Entity<ChoiceState>>,
 }
 
 pub(super) struct CustomPredDraft {
@@ -171,6 +171,8 @@ impl FactBuilderView {
             None
         } else if let Some(cat) = init.category.clone() {
             Some(cat)
+        } else if init.subject.is_some() {
+            None
         } else if !entities.is_empty() {
             Some(CAT_RELATIONSHIPS.to_owned())
         } else {
@@ -230,15 +232,18 @@ impl FactBuilderView {
             }));
         }
         for sel in [
-            &from_anchor.kind,
-            &from_anchor.scene,
-            &from_anchor.event,
-            &from_anchor.calendar,
-            &until_anchor.kind,
-            &until_anchor.scene,
-            &until_anchor.event,
-            &until_anchor.calendar,
-        ] {
+            Some(&from_anchor.kind),
+            Some(&from_anchor.scene),
+            Some(&from_anchor.event),
+            from_anchor.calendar.as_ref(),
+            Some(&until_anchor.kind),
+            Some(&until_anchor.scene),
+            Some(&until_anchor.event),
+            until_anchor.calendar.as_ref(),
+        ]
+        .into_iter()
+        .flatten()
+        {
             subscriptions.push(cx.subscribe(sel, |this, _, _: &SelectEvent<Vec<Choice>>, cx| {
                 this.error = None;
                 cx.notify();
@@ -309,13 +314,16 @@ impl FactBuilderView {
         let default_event = event_choices.first().and_then(|c| c.value.clone());
         let event = choice_state(event_choices, default_event, window, cx);
         let date = cx.new(|cx| InputState::new(window, cx).placeholder("e.g. 1420-03-15"));
-        let cal_choices: Vec<Choice> = project
-            .calendars()
-            .iter()
-            .map(|(id, cal)| Choice::new(cal.name.clone(), Some(id.to_string())))
-            .collect();
-        let default_cal = Some(project.calendars().default_id().to_string());
-        let calendar = choice_state(cal_choices, default_cal, window, cx);
+        let calendar = project.calendars().show_calendar_choice(None).then(|| {
+            let cal_choices: Vec<Choice> = project
+                .calendars()
+                .date_calendar_options(None)
+                .into_iter()
+                .map(|(id, cal)| Choice::new(cal.name.clone(), Some(id.to_string())))
+                .collect();
+            let default_cal = Some(project.calendars().preferred_date_calendar().to_string());
+            choice_state(cal_choices, default_cal, window, cx)
+        });
         AnchorControls { kind, scene, event, date, calendar }
     }
 

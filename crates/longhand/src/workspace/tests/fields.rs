@@ -64,7 +64,7 @@ fn a_chapter_answer_belongs_to_the_section(cx: &mut TestAppContext) {
 fn shared_schema_editor_changes_an_open_sheet_and_preserves_its_body(cx: &mut TestAppContext) {
     use crate::workspace::Doc;
     let (_dir, root, ws, cx) = setup_with_root(cx);
-    cx.simulate_resize(size(px(1500.), px(1350.)));
+    cx.simulate_resize(size(px(1500.), px(1550.)));
     let kind = Slug::new("character").unwrap();
     let body = ws.update_in(cx, |ws, window, cx| {
         let id = ws.project.create_entity(&kind, "Wren").unwrap();
@@ -99,7 +99,7 @@ fn shared_schema_editor_changes_an_open_sheet_and_preserves_its_body(cx: &mut Te
     click(cx, "codex:character-home_town-Delete…");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert_eq!(Project::open(&root).unwrap().entity_type(&kind).unwrap().fields.len(), 14);
+    assert_eq!(Project::open(&root).unwrap().entity_type(&kind).unwrap().fields.len(), 15);
     click(cx, "schema-level:chapter");
     click(cx, "add-field-level:chapter");
     cx.simulate_input("Goal");
@@ -112,7 +112,7 @@ fn shared_schema_editor_changes_an_open_sheet_and_preserves_its_body(cx: &mut Te
 fn a_template_refresh_keeps_the_notes_own_keys_and_undo_history(cx: &mut TestAppContext) {
     use crate::workspace::{Doc, doc::NoteDoc};
     let (_dir, root, ws, cx) = setup_with_root(cx);
-    cx.simulate_resize(size(px(1500.), px(1350.)));
+    cx.simulate_resize(size(px(1500.), px(1550.)));
     let kind = Slug::new("character").unwrap();
     let sheet = ws.update_in(cx, |ws, window, cx| {
         let path = ws.project.create_note(None, "Draft", Some(&kind)).unwrap();

@@ -153,6 +153,10 @@ impl EntitySheet {
                 None => self.render_facts_field(cx),
             },
             Control::Ref if field.def.kind == FieldKind::Knowledge => self.render_knowledge_field(cx),
+            Control::Ref if field.def.kind == FieldKind::Appearance => self.render_appearance_field(ix, &field.def, cx),
+            Control::Ref if field.def.kind == FieldKind::AppearanceTable => {
+                self.render_appearance_table_field(ix, &field.def, cx)
+            }
             Control::Ref => self.render_ref(ix, &field.def, cx).into_any_element(),
         };
         // Show help text inline only while actively editing so idle sheets stay scannable.

@@ -141,7 +141,9 @@ fn open(
                     EntitySheetEvent::ChangeType(kind) => format!("type {kind}"),
                     EntitySheetEvent::PreviewAt(pt) => format!("preview {pt:?}"),
                     EntitySheetEvent::OpenFact(id) => format!("open fact {id}"),
-                    EntitySheetEvent::AddSubjectFact(id) => format!("add subject fact {id}"),
+                    EntitySheetEvent::QuickAddOtherFact { entity, statement } => {
+                        format!("quick other fact {entity} {statement}")
+                    }
                     EntitySheetEvent::RemoveSubjectFact { entity, fact } => format!("remove subject {entity} {fact}"),
                     EntitySheetEvent::SetKnowledge { entity, fact } => format!("set knowledge {entity} {fact:?}"),
                     EntitySheetEvent::TrackFieldFact { entity, key, .. } => {
@@ -158,6 +160,10 @@ fn open(
                     EntitySheetEvent::QuickAddRoute { from, to, .. } => format!("add route {from} {to}"),
                     EntitySheetEvent::DeleteRoute(id) => format!("delete route {id}"),
                     EntitySheetEvent::OpenWorldSettings => "open world settings".into(),
+                    EntitySheetEvent::EditAppearance { field_index } => format!("edit appearance {field_index}"),
+                    EntitySheetEvent::EditAppearanceTable { field_index } => {
+                        format!("edit appearance table {field_index}")
+                    }
                 });
             })
             .detach();

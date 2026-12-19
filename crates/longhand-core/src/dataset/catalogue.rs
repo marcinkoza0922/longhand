@@ -205,7 +205,7 @@ pub fn describe(project: &Project, source: Source, level: Option<&Slug>, entry_t
             continue;
         }
         let kind = match field.kind {
-            K::Text | K::Longtext | K::List | K::Enum | K::Quantity => Text,
+            K::Text | K::Longtext | K::List | K::Enum | K::Quantity | K::Appearance | K::AppearanceTable => Text,
             K::Number => Number,
             K::Date | K::Time => Date,
             K::Bool => Boolean,
@@ -223,7 +223,7 @@ pub fn describe(project: &Project, source: Source, level: Option<&Slug>, entry_t
         use crate::entity::FieldKind as K;
         for field in &ty.fields {
             let kind = match field.kind {
-                K::Text | K::Longtext | K::List | K::Enum | K::Quantity => Text,
+                K::Text | K::Longtext | K::List | K::Enum | K::Quantity | K::Appearance | K::AppearanceTable => Text,
                 K::Number => Number,
                 K::Date | K::Time => Date,
                 K::Bool => Boolean,

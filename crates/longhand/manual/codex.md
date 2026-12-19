@@ -51,7 +51,10 @@ has one of its own.
 
 To see them all, choose **Show empty types** in the right-click menu of
 **Codex**, or run **Show or hide empty types** from the command palette. The
-choice is kept for each novel. Filtering the binder finds them too.
+choice is kept for each novel. Filtering the binder finds them too. You can
+also declare per type (or subtype) whether it stays visible in the binder when
+empty using **Show in binder when empty** in **Project settings › Schemas** (or
+in **Type details…**).
 
 ### Creating a type
 <!-- keywords: new category -->
@@ -98,6 +101,9 @@ For the type itself, open **Type details…** to edit it in a modal dialog and f
   icon grid or search for a name like `sailboat`. Click an icon or press
   Enter for the highlighted one. **Use general icon** clears the choice.
   An unknown name stays in the file and shows the general shapes icon.
+- **Binder (`Show in binder even when empty`)** declares whether this type
+  stays visible in the binder while it has no entries (`show_when_empty` in
+  `codex/types/<id>.toml`).
 
 The kinds of field:
 
@@ -115,8 +121,10 @@ The kinds of field:
 | Date | one line: a date such as `2 March 1158` or `1158-03-02`, or chosen with [the button beside it](story.md#choosing-a-date) | |
 | Story time | exact date, range, or relative time (`after the-wedding + 2d`), with the full [date & time panel](story.md#choosing-a-date) | Codex types only |
 | Thread reference | plot thread chips, picked or created inline | Codex types only; **Multiple** |
-| Facts | live list of [facts](story.md#events-facts-and-threads) about this entry — either a viewpoint-projected structured section (**Relationships**, **Likes & dislikes**, **Places & affiliations**) with inline **Add…** / **Detailed…**, or **Other facts** (`Link fact…`, `New fact…`) | Codex types only; optional Category |
+| Facts | live list of [facts](story.md#events-facts-and-threads) about this entry — either a viewpoint-projected structured section (**Relationships**, **Likes & dislikes**, **Places & affiliations**) with inline **Add…** / **Detailed…**, or **Other facts** (**Add fact…**, **Detailed…**) for details that don't fit the structured fields | Codex types only; optional Category |
 | Knowledge | what this entry knows over time across tracked facts and lazily promoted Codex fields (self-known structured facts stay out unless tracked as a secret) | Codex types only (at most one per type) |
+| Appearance | opens the **Appearance** menu for physical traits (driven by the character's species table or the standard Human table) and miscellaneous distinguishing features (scars, beauty marks, tattoos) | Codex types only |
+| Appearance table | defines the physical traits shown in the **Appearance** menu for characters of this species (falls back to the Human default when empty) | Codex types only |
 
 Every canonical Codex field (anything not marked **Author metadata** in the
 field editor — fields such as **Role**, **Summary**, **Depicted in**, and
@@ -305,9 +313,9 @@ Grew up above her father's chandlery. Speaks quickly when she lies.
 
 You can edit it in any text editor; Longhand picks up the change. A date can
 be a plain string or a table with `at` and `calendar` (see
-[Calendars](story.md#calendars)); each date field lets you choose its calendar
-beside the date (defaulting to Gregorian when no calendar has been added to
-the Codex).
+[Calendars](story.md#calendars)); a calendar chooser appears beside date fields
+only when the project defines more than one calendar (otherwise dates default
+to the project's single calendar, or Gregorian if none has been added).
 
 ## Renaming, changing IDs and deleting
 <!-- keywords: rename character, change name, remove -->
@@ -434,6 +442,13 @@ entry). Magic systems stay deliberately free-form on **Concepts** (with a
   modes (`codex/travel/modes.toml`, with an **Advanced** fold for
   constant-acceleration brachistochrone flight and non-Euclidean jumps). Named
   **Vehicle** Codex entries also act as travel modes automatically.
+- **Character appearance and species tables.** Characters include an
+  **Appearance** field that opens a dedicated menu for physical traits (Height,
+  Build, Eye color, Hair color, Hair style, Skin color by default for humans)
+  plus miscellaneous distinguishing features (scars, beauty marks, tattoos, etc.).
+  Any **Species** entry can define its own **Appearance table** — directly on
+  the species entry or from **Species tables…** inside the Appearance menu — so
+  non-human species get their own physical trait fields.
 - **Travel continuity checks.** Longhand warns when a non-portal route is
   shorter than raw distance or when raw distances violate the triangle
   inequality. Agents can call `estimate_travel` and `audit_travel` during

@@ -213,7 +213,7 @@ impl EntitySheet {
 
         let anchor_control = |kind: &str,
                               date_in: &Entity<InputState>,
-                              cal_sel: &Entity<crate::sheet::ChoiceState>,
+                              cal_sel: Option<&Entity<crate::sheet::ChoiceState>>,
                               ev_sel: &Entity<crate::sheet::ChoiceState>,
                               sc_sel: &Entity<crate::sheet::ChoiceState>| {
             match kind {
@@ -224,7 +224,11 @@ impl EntitySheet {
                     .min_w_0()
                     .gap_1()
                     .child(div().flex_1().min_w_0().child(Input::new(date_in).xsmall()))
-                    .child(div().w(px(130.)).flex_none().child(Select::new(cal_sel).xsmall().menu_width(px(190.))))
+                    .children(
+                        cal_sel.map(|sel| {
+                            div().w(px(130.)).flex_none().child(Select::new(sel).xsmall().menu_width(px(190.)))
+                        }),
+                    )
                     .into_any_element(),
             }
         };
@@ -274,7 +278,7 @@ impl EntitySheet {
                         .child(anchor_control(
                             &from_kind,
                             &draft.from_date,
-                            &draft.from_cal,
+                            draft.from_cal.as_ref(),
                             &draft.from_event,
                             &draft.from_scene,
                         )),
@@ -288,7 +292,13 @@ impl EntitySheet {
                         .gap_1()
                         .child(div().w(px(124.)).flex_none().child(Select::new(&draft.until_kind).xsmall()))
                         .children(until_kind.as_deref().map(|k| {
-                            anchor_control(k, &draft.until_date, &draft.until_cal, &draft.until_event, &draft.until_scene)
+                            anchor_control(
+                                k,
+                                &draft.until_date,
+                                draft.until_cal.as_ref(),
+                                &draft.until_event,
+                                &draft.until_scene,
+                            )
                         })),
                 ),
             )

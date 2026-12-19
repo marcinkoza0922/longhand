@@ -213,7 +213,9 @@ impl EntitySheet {
             | FieldKind::Section
             | FieldKind::Thread
             | FieldKind::Facts
-            | FieldKind::Knowledge => "".into(),
+            | FieldKind::Knowledge
+            | FieldKind::Appearance
+            | FieldKind::AppearanceTable => "".into(),
         };
         let line = |text: String, window: &mut Window, cx: &mut Context<Self>| {
             let input = cx.new(|cx| {
@@ -258,22 +260,24 @@ impl EntitySheet {
             FieldKind::Date => {
                 date_base = fields::date_base(value.as_ref());
                 let stored_cal = dates::calendar(date_base.as_ref());
-                let choices = dates::calendar_choices(&self.cards.calendars, stored_cal.as_ref());
-                let selected = stored_cal
-                    .unwrap_or_else(|| self.cards.calendars.default_id().clone())
-                    .to_string();
-                let select = choice_state(choices, Some(selected), window, cx);
-                let cal_sub = cx.subscribe(&select, move |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
-                    let SelectEvent::Confirm(value) = event;
-                    this.calendar_changed(ix, value.clone().flatten(), cx);
-                });
-                date_calendar = Some(select);
                 let (ctrl, mut subs) = line(
                     value.as_ref().map(fields::date_text).unwrap_or_default(),
                     window,
                     cx,
                 );
-                subs.push(cal_sub);
+                if self.cards.calendars.show_calendar_choice(stored_cal.as_ref()) {
+                    let choices = dates::calendar_choices(&self.cards.calendars, stored_cal.as_ref());
+                    let selected = stored_cal
+                        .unwrap_or_else(|| self.cards.calendars.preferred_date_calendar().clone())
+                        .to_string();
+                    let select = choice_state(choices, Some(selected), window, cx);
+                    let cal_sub = cx.subscribe(&select, move |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
+                        let SelectEvent::Confirm(value) = event;
+                        this.calendar_changed(ix, value.clone().flatten(), cx);
+                    });
+                    date_calendar = Some(select);
+                    subs.push(cal_sub);
+                }
                 (ctrl, subs)
             }
             FieldKind::Time => {
@@ -352,7 +356,9 @@ impl EntitySheet {
             | FieldKind::Section
             | FieldKind::Thread
             | FieldKind::Facts
-            | FieldKind::Knowledge => (Control::Ref, Vec::new()),
+            | FieldKind::Knowledge
+            | FieldKind::Appearance
+            | FieldKind::AppearanceTable => (Control::Ref, Vec::new()),
         };
         let targets = if def.kind == FieldKind::Enum && def.multiple {
             def.options.iter().map(|o| (o.clone(), o.clone())).collect()

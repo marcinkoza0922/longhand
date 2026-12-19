@@ -90,8 +90,14 @@ impl Workspace {
                     if sys == CalendarSystem::Custom {
                         this.prompt_fictional_calendar(window, cx);
                     } else {
+                        let first_calendar = this.project.calendars().project_ids().is_empty()
+                            && this.project.manifest.timeline.calendar.is_none();
                         match this.project.create_calendar_with_system(sys.default_name(), sys) {
                             Ok(id) => {
+                                if first_calendar {
+                                    // Ignore manifest write failure here; calendar file was created.
+                                    this.project.set_default_calendar(Some(&id)).ok();
+                                }
                                 this.story_changed(cx);
                                 this.schedule_commit(cx);
                                 this.open_calendar(id, false, window, cx);
@@ -116,7 +122,13 @@ impl Workspace {
             String::new(),
             "Create",
             |this, name, window, cx| {
+                let first_calendar = this.project.calendars().project_ids().is_empty()
+                    && this.project.manifest.timeline.calendar.is_none();
                 let id = this.project.create_calendar(&name).map_err(|e| e.to_string())?;
+                if first_calendar {
+                    // Ignore manifest write failure here; calendar file was created.
+                    this.project.set_default_calendar(Some(&id)).ok();
+                }
                 this.story_changed(cx);
                 this.schedule_commit(cx);
                 this.open_calendar(id, false, window, cx);

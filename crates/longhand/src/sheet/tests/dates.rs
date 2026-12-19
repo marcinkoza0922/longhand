@@ -68,32 +68,65 @@ fn plain_dates_stay_plain(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn date_fields_select_a_calendar_defaulting_to_gregorian(cx: &mut TestAppContext) {
+fn date_fields_hide_calendar_chooser_until_multiple_project_calendars_exist(cx: &mut TestAppContext) {
     use std::collections::BTreeMap;
     use std::rc::Rc;
 
     use gpui_kit::component::select::SelectEvent;
     use longhand_core::story::{Calendar, Calendars};
 
-    // With no calendars added to the Codex, the date field defaults to Gregorian.
+    // With no project calendars added, no calendar dropdown is shown and typing uses Gregorian.
     let mut m = mara();
     m.extra.remove("born");
     let (sheet, _log, cx) = open(cx, m, character());
-    let cal_select = sheet.read_with(cx, |s, _| s.fields[BORN].date_calendar.clone().expect("calendar select"));
-    let selected = cal_select.read_with(cx, |s, _| s.selected_value().cloned().flatten());
-    assert_eq!(selected.as_deref(), Some("gregorian"));
+    assert!(sheet.read_with(cx, |s, _| s.fields[BORN].date_calendar.is_none()));
+    retype(&sheet, BORN, "1158-03-02", cx);
+    assert_eq!(meta(&sheet, cx).extra.get("born"), Some(&json!("1158-03-02")));
+    assert_eq!(sheet.read_with(cx, |s, cx| s.date_shown(&s.fields[BORN], cx)), Some(Ok("2 March 1158".into())));
 
-    // Adding another calendar to the project makes it selectable on the date field.
+    // With a single project calendar (Calder), still no calendar dropdown; dates default to Calder.
     let calder = Calendar::parse("name = \"Calder\"\nepoch_label = \"AC\"\n[[month]]\nname = \"Thaw\"\ndays = 30\n").unwrap();
-    let (calendars, _) = Calendars::new(None, BTreeMap::from([(slug("calder"), calder)]));
+    let (one_cal, _) = Calendars::new(Some(&slug("calder")), BTreeMap::from([(slug("calder"), calder.clone())]));
     sheet.update(cx, |s, cx| {
         let mut cards = s.cards.clone();
-        cards.calendars = Rc::new(calendars);
+        cards.calendars = Rc::new(one_cal);
+        s.set_cards(cards, cx);
+    });
+    cx.run_until_parked();
+    assert!(sheet.read_with(cx, |s, _| s.fields[BORN].date_calendar.is_none()));
+    retype(&sheet, BORN, "1158-01-14", cx);
+    assert_eq!(meta(&sheet, cx).extra.get("born"), Some(&json!("1158-01-14")));
+    assert_eq!(sheet.read_with(cx, |s, cx| s.date_shown(&s.fields[BORN], cx)), Some(Ok("14 Thaw 1158 AC".into())));
+
+    // Adding a second project calendar shows the calendar dropdown and allows switching between them.
+    let imperial =
+        Calendar::parse("name = \"Imperial\"\nepoch_label = \"IC\"\n[[month]]\nname = \"Frost\"\ndays = 30\n").unwrap();
+    let (two_cals, _) = Calendars::new(
+        Some(&slug("calder")),
+        BTreeMap::from([(slug("calder"), calder), (slug("imperial"), imperial)]),
+    );
+    sheet.update(cx, |s, cx| {
+        let mut cards = s.cards.clone();
+        cards.calendars = Rc::new(two_cals);
         s.set_cards(cards, cx);
     });
     cx.run_until_parked();
 
-    // Selecting Calder before typing remembers it for both the date panel and typing.
+    let cal_select = sheet.read_with(cx, |s, _| s.fields[BORN].date_calendar.clone().expect("calendar select"));
+    assert_eq!(cal_select.read_with(cx, |s, _| s.selected_value().cloned().flatten()).as_deref(), Some("calder"));
+
+    cx.update(|window, cx| {
+        cal_select.update(cx, |s, cx| {
+            let val = Some("imperial".to_owned());
+            s.set_selected_value(&val, window, cx);
+            cx.emit(SelectEvent::Confirm(Some(val)));
+        });
+    });
+    cx.run_until_parked();
+    assert_eq!(meta(&sheet, cx).extra.get("born"), Some(&json!({ "at": "1158-01-14", "calendar": "imperial" })));
+    assert_eq!(sheet.read_with(cx, |s, cx| s.date_shown(&s.fields[BORN], cx)), Some(Ok("14 Frost 1158 IC".into())));
+
+    // Switching back to Calder (the default) stores a plain date string.
     cx.update(|window, cx| {
         cal_select.update(cx, |s, cx| {
             let val = Some("calder".to_owned());
@@ -102,22 +135,6 @@ fn date_fields_select_a_calendar_defaulting_to_gregorian(cx: &mut TestAppContext
         });
     });
     cx.run_until_parked();
-    let (_, panel_init) = sheet.read_with(cx, |s, _| s.date_field(BORN).unwrap());
-    assert_eq!(panel_init.and_then(|t| t.calendar), Some(slug("calder")));
-
-    retype(&sheet, BORN, "1158-01-14", cx);
-    assert_eq!(meta(&sheet, cx).extra.get("born"), Some(&json!({ "at": "1158-01-14", "calendar": "calder" })));
-    assert_eq!(sheet.read_with(cx, |s, cx| s.date_shown(&s.fields[BORN], cx)), Some(Ok("14 Thaw 1158 AC".into())));
-
-    // Switching back to Gregorian (the default) stores a plain date string.
-    cx.update(|window, cx| {
-        cal_select.update(cx, |s, cx| {
-            let val = Some("gregorian".to_owned());
-            s.set_selected_value(&val, window, cx);
-            cx.emit(SelectEvent::Confirm(Some(val)));
-        });
-    });
-    cx.run_until_parked();
     assert_eq!(meta(&sheet, cx).extra.get("born"), Some(&json!("1158-01-14")));
-    assert_eq!(sheet.read_with(cx, |s, cx| s.date_shown(&s.fields[BORN], cx)), Some(Ok("14 January 1158".into())));
+    assert_eq!(sheet.read_with(cx, |s, cx| s.date_shown(&s.fields[BORN], cx)), Some(Ok("14 Thaw 1158 AC".into())));
 }

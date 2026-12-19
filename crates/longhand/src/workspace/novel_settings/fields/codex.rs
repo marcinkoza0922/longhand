@@ -4,6 +4,7 @@
 use std::cell::Cell;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex};
@@ -121,6 +122,24 @@ impl Page {
         Ok(())
     }
 
+    pub(super) fn toggle_show_when_empty(
+        &mut self,
+        id: &Slug,
+        show: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(ws) = self.workspace.upgrade() else { return };
+        let res = ws.update(cx, |ws, cx| {
+            ws.save_both(cx)?;
+            let mut ty = ws.project.entity_type(id).ok_or("This type was removed.")?.clone();
+            ty.show_when_empty = Some(show);
+            ws.save_schema(id, ty, window, cx).map(|_| ())
+        });
+        self.error = res.err();
+        cx.notify();
+    }
+
     pub(super) fn toggle_inherited_field(
         &mut self,
         id: &Slug,
@@ -188,7 +207,9 @@ impl Page {
             parts.push(format!("{fields} {}", if fields == 1 { "field" } else { "fields" }));
             let meta = parts.join(" · ");
             let id_sel = (*id).clone();
+            let id_vis = (*id).clone();
             let id_del = (*id).clone();
+            let shown_when_empty = ty.is_shown_when_empty(id);
             let block = codex_delete_block_reason(p, id);
             let icon = crate::assets::type_icon(p.entity_type_effective_icon(id));
             list = list.child(
@@ -213,6 +234,18 @@ impl Page {
                             }))
                             .child(div().text_sm().font_semibold().truncate().child(ty.name.clone()))
                             .child(div().text_xs().text_color(theme.muted_foreground).truncate().child(meta)),
+                    )
+                    .child(
+                        Checkbox::new(SharedString::from(format!("codex-root-visible-{id}")))
+                            .debug_selector(move || format!("codex-root-visible-{id_vis}"))
+                            .checked(shown_when_empty)
+                            .label("Show when empty")
+                            .on_click({
+                                let id_vis = (*id).clone();
+                                cx.listener(move |this, on: &bool, w, cx| {
+                                    this.toggle_show_when_empty(&id_vis, *on, w, cx);
+                                })
+                            }),
                     )
                     .child(
                         Button::new(SharedString::from(format!("codex-root-delete-{id}")))
@@ -267,7 +300,9 @@ impl Page {
             None => format!("codex/types/{id}.toml · {usage}"),
         };
         let icon = crate::assets::type_icon(p.entity_type_effective_icon(id));
+        let id_vis = id.clone();
         let id_del = id.clone();
+        let shown_when_empty = ty.is_shown_when_empty(id);
         let block = codex_delete_block_reason(p, id);
         let del_selector = format!("delete-type-{id}");
         let header = v_flex()
@@ -283,7 +318,8 @@ impl Page {
             )
             .child(
                 h_flex()
-                    .gap_1p5()
+                    .gap_2()
+                    .items_center()
                     .flex_wrap()
                     .child(
                         Button::new("schema-details")
@@ -305,6 +341,15 @@ impl Page {
                                 if let Some(ws) = this.workspace.upgrade() {
                                     ws.update(cx, |ws, cx| ws.delete_entity_type(id_del.clone(), w, cx));
                                 }
+                            })),
+                    )
+                    .child(
+                        Checkbox::new("codex-type-show-when-empty")
+                            .debug_selector(|| "codex-type-show-when-empty".into())
+                            .checked(shown_when_empty)
+                            .label("Show in binder when empty")
+                            .on_click(cx.listener(move |this, on: &bool, w, cx| {
+                                this.toggle_show_when_empty(&id_vis, *on, w, cx);
                             })),
                     ),
             );

@@ -16,13 +16,16 @@ use gpui_kit::component::{ActiveTheme as _, StyledExt as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::entity::{EntityMeta, EntityType, FieldDef, FieldKind, Provenance, RESERVED_KEYS};
+use longhand_core::entity::{
+    EntityMeta, EntityType, FieldDef, FieldKind, Provenance, RESERVED_KEYS, ResolvedAppearanceTable,
+};
 use serde_json::{Map, Value};
 
 use crate::codex::Cards;
 use crate::editor::{SceneEditor, SceneEditorEvent, ProseKind};
 use crate::inspector::StaleScene;
 
+mod appearance;
 mod changes;
 mod controls;
 mod dates;
@@ -162,8 +165,12 @@ pub struct EntitySheet {
     knowledge: SheetKnowledge,
     /// Precomputed geography, polity, and travel routes snapshot.
     travel: SheetTravel,
+    /// Resolved species appearance table for rendering Appearance field summaries.
+    appearance_table: ResolvedAppearanceTable,
     /// Expanded inline quick-add draft for a categorized `Facts` section.
     quick_fact: Option<structured::InlineFactDraft>,
+    /// Expanded inline quick-add draft for the uncategorized "Other facts" area.
+    other_fact_draft: Option<(Entity<InputState>, Subscription)>,
     /// Expanded inline quick-add draft for a Location's Distances & Travel section.
     route_draft: Option<travel::RouteDraft>,
     /// Fields the type doesn't define, as `(label, text)`.
@@ -273,7 +280,9 @@ impl EntitySheet {
             next_uid: 0,
             knowledge: SheetKnowledge::default(),
             travel: SheetTravel::default(),
+            appearance_table: ResolvedAppearanceTable::human_default(),
             quick_fact: None,
+            other_fact_draft: None,
             route_draft: None,
             others: Vec::new(),
             form_subscriptions: Vec::new(),

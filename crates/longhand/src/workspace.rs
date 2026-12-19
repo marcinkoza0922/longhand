@@ -407,6 +407,7 @@ mod panes;
 mod pickers;
 mod places;
 mod prompt;
+mod appearance;
 mod records;
 mod remote;
 mod rename;

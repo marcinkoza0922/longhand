@@ -46,6 +46,8 @@ impl Workspace {
             sheet.set_type_family(&self.project, window, cx);
             sheet.set_knowledge(crate::sheet::SheetKnowledge::build(&self.project, &id, None), cx);
             sheet.set_travel(crate::sheet::SheetTravel::build(&self.project, &id, None), cx);
+            let appearance_meta = sheet.meta(cx);
+            sheet.set_appearance_table(self.project.appearance_table_for_entity(&appearance_meta), cx);
             sheet.body().update(cx, |body, cx| {
                 body.set_links(Some(links), cx);
                 body.set_checker(checker, cx);
@@ -57,7 +59,12 @@ impl Workspace {
                 this.lead_from(sheet.entity_id(), window, cx);
             }
             match event {
-                EntitySheetEvent::Changed => this.schedule_save(window, cx),
+                EntitySheetEvent::Changed => {
+                    let meta = sheet.read(cx).meta(cx);
+                    let table = this.project.appearance_table_for_entity(&meta);
+                    sheet.update(cx, |s, cx| s.set_appearance_table(table, cx));
+                    this.schedule_save(window, cx);
+                }
                 EntitySheetEvent::NamesFinished => {
                     if this.pane.target() == Some(&BinderRef::Entity(sheet.read(cx).id().clone())) {
                         this.save_now(cx);
@@ -81,8 +88,12 @@ impl Workspace {
                 }
                 EntitySheetEvent::PreviewAt(point) => this.preview_sheet_at(sheet, point.clone(), cx),
                 EntitySheetEvent::OpenFact(fact_id) => this.open_record(RecordKind::Fact, fact_id.clone(), true, window, cx),
-                EntitySheetEvent::AddSubjectFact(entity_id) => this.add_subject_fact(entity_id.clone(), window, cx),
-                EntitySheetEvent::RemoveSubjectFact { entity, fact } => this.remove_subject_fact(entity, fact, cx),
+                EntitySheetEvent::QuickAddOtherFact { entity, statement } => {
+                    this.quick_add_other_fact(entity.clone(), statement.clone(), cx);
+                }
+                EntitySheetEvent::RemoveSubjectFact { entity, fact } => {
+                    this.remove_subject_fact(entity, fact, window, cx);
+                }
                 EntitySheetEvent::SetKnowledge { entity, fact } => {
                     this.set_entity_knowledge(entity.clone(), fact.clone(), window, cx);
                 }
@@ -139,6 +150,12 @@ impl Workspace {
                 },
                 EntitySheetEvent::OpenWorldSettings => {
                     this.open_novel_settings(Some("Units & Travel"), None, window, cx);
+                }
+                EntitySheetEvent::EditAppearance { field_index } => {
+                    this.edit_appearance(sheet.clone(), *field_index, window, cx);
+                }
+                EntitySheetEvent::EditAppearanceTable { field_index } => {
+                    this.edit_appearance_table(sheet.clone(), *field_index, window, cx);
                 }
             }
         });

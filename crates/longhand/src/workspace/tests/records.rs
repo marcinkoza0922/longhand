@@ -458,3 +458,31 @@ fn structured_facts_project_onto_codex_sheets_and_filter_knowledge_picker(cx: &m
     assert!(lira_rows.iter().any(|r| r == "Mara Voss and Tobin are friends."), "{lira_rows:?}");
     assert!(lira_rows.iter().any(|r| r == "Mara Voss likes Burgers."), "{lira_rows:?}");
 }
+
+#[gpui::test]
+fn other_facts_quick_add_and_remove_unstructured_details(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
+    let (workspace, cx) = open(cx, &root, UiStateStore::none());
+
+    let mara = workspace.update(cx, |ws, _| ws.project.create_entity(&slug("character"), "Mara Voss").unwrap());
+    workspace.update(cx, |ws, cx| {
+        ws.quick_add_other_fact(mara.clone(), "Never sleeps with the lights off.".into(), cx);
+    });
+    cx.run_until_parked();
+
+    let fact_id = workspace.read_with(cx, |ws, _| {
+        let k = crate::sheet::SheetKnowledge::build(&ws.project, &mara, None);
+        assert_eq!(k.subject_facts.len(), 1);
+        assert_eq!(k.subject_facts[0].statement, "Never sleeps with the lights off.");
+        k.subject_facts[0].id.clone()
+    });
+
+    workspace.update_in(cx, |ws, window, cx| ws.remove_subject_fact(&mara, &fact_id, window, cx));
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, _| {
+        assert!(crate::sheet::SheetKnowledge::build(&ws.project, &mara, None).subject_facts.is_empty());
+        assert!(ws.project.record::<Fact>(&fact_id).is_none(), "sole-subject other fact deleted cleanly");
+    });
+}
