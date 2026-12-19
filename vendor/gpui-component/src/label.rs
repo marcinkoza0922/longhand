@@ -3,7 +3,7 @@ use std::{ops::Range, panic::Location};
 use gpui::{
     App, ElementId, HighlightStyle, InteractiveElement as _, IntoElement, ParentElement,
     RenderOnce, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, StyledText,
-    Window, div, prelude::FluentBuilder, rems,
+    Window, div, prelude::FluentBuilder, relative,
 };
 
 use gpui_base::{LayoutDirection, LogicalStyledExt as _};
@@ -242,7 +242,9 @@ impl RenderOnce for Label {
                 // A `Label` node is named by its value, not its label.
                 this.role(gpui::Role::Label).aria_value(text)
             })
-            .line_height(rems(1.25))
+            // longhand: scale line height with the label's own font size so
+            // larger labels don't clip descenders when truncated.
+            .line_height(relative(1.4))
             .text_color(cx.theme().foreground)
             // Start-aligned in RTL; LTR keeps the inherited alignment.
             .when(LayoutDirection::global(cx).is_rtl(), |this| {

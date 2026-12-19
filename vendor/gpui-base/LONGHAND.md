@@ -226,6 +226,15 @@ Each is marked with a `// longhand:` comment.
       with `RunIndex::new(runs)` (O(log N) binary search per piece).
     Files: `src/input/base/state.rs`, `src/input/base/element.rs`.
 
+22. **Never clip descenders in single-line inputs.**
+    `TextElement` in single-line mode now floors its `line_height` at
+    `(ascent + descent).ceil()` from the resolved font (`single_line_height`)
+    and uses `prepaint.last_layout.line_height` when painting, so the
+    `overflow_x_hidden` frame (which clips both axes in GPUI) never cuts off
+    descenders (`g`, `y`, `p`, `q`) or ascenders even if a caller sets a
+    larger font size or tight line height. Multi-line editors keep
+    `window.line_height()` unchanged. File: `src/input/base/element.rs`.
+
 ## Upstream
 
 Not yet proposed upstream. A cursor-shape option would help any modal

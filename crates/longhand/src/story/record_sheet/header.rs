@@ -22,7 +22,16 @@ impl RecordSheet {
         let path = format!("{}/{}.toml", kind.dir(), self.id());
         v_flex()
             .gap_1()
-            .child(Input::new(&self.title).appearance(false).large().px_0().text_2xl().font_semibold())
+            .child(
+                Input::new(&self.title)
+                    .appearance(false)
+                    .bordered(false)
+                    .p_0()
+                    .h_auto()
+                    .text_2xl()
+                    .line_height(relative(1.4))
+                    .font_semibold(),
+            )
             .child(
                 h_flex()
                     .gap_2()

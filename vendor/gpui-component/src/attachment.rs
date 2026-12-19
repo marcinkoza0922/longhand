@@ -1156,7 +1156,8 @@ impl RenderOnce for AttachmentDescription {
             .min_w_0()
             .truncate()
             .text_size(card_metrics(self.size.unwrap_or_default()).description)
-            .line_height(relative(1.25))
+            // longhand: 1.25 with `truncate()` clips descenders in Noto Sans.
+            .line_height(relative(1.4))
             .text_color(color)
             .child(self.text)
             .refine_style(&self.style)

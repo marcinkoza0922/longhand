@@ -86,12 +86,14 @@ impl TabVariant {
         match size {
             Size::XSmall => match self {
                 TabVariant::Tab | TabVariant::Outline | TabVariant::Pill => px(18.),
-                TabVariant::Segmented | TabVariant::Folder => px(16.),
+                // longhand: 16px clips 12px descenders inside `overflow_hidden`.
+                TabVariant::Segmented | TabVariant::Folder => px(18.),
                 TabVariant::Underline => px(20.),
             },
             Size::Small => match self {
                 TabVariant::Tab | TabVariant::Outline | TabVariant::Pill => px(22.),
-                TabVariant::Segmented | TabVariant::Folder => px(18.),
+                // longhand: 18px clips 14px descenders inside `overflow_hidden`.
+                TabVariant::Segmented | TabVariant::Folder => px(20.),
                 TabVariant::Underline => px(22.),
             },
             Size::Large => match self {
@@ -868,7 +870,8 @@ impl RenderOnce for Tab {
         let inner_content = h_flex()
             .flex_1()
             .h(inner_height)
-            .line_height(relative(1.25))
+            // longhand: 1.4 clears descenders inside the tab's `overflow_hidden`.
+            .line_height(relative(1.4))
             .whitespace_nowrap()
             .items_center()
             .justify_center()

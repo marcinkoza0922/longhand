@@ -71,3 +71,123 @@ fn keys_move_in_and_out_of_fields(cx: &mut TestAppContext) {
     f.cx.dispatch_action(LeaveField);
     assert!(!in_time(&mut f));
 }
+
+#[gpui::test]
+fn title_line_height_clears_descenders_on_record_sheets(cx: &mut TestAppContext) {
+    let f = open(cx, BinderRef::Fact(slug("a-secret")));
+    f.cx.update(|window, cx| window.draw(cx).clear(cx));
+    let (line_height, bounds_height) = f.sheet.read_with(f.cx, |s, cx| {
+        let state = s.title.read(cx);
+        let lh = state.line_height().expect("title input laid out");
+        let bh = state.prepaint_caret_geometry().expect("title caret geometry").input_bounds().size.height;
+        (lh, bh)
+    });
+    // `text_2xl()` at 16 px rem is 24 px; relative(1.4) gives 34 px, well above
+    // the old fixed 20 px `Rems(1.25)` that sliced off `g`, `y`, `p`, `q`.
+    assert!(line_height >= gpui::px(33.), "title line height {line_height:?} is too short for 24 px text");
+    assert!(bounds_height >= line_height, "title box {bounds_height:?} clips its line height {line_height:?}");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn single_line_inputs_never_clip_descenders_with_real_fonts() {
+    use std::sync::Arc;
+
+    use gpui::{AppContext as _, FontWeight, HeadlessAppContext, IntoElement, ParentElement as _, Styled as _, px, relative, size};
+    use gpui_kit::component::{Sizable as _, StyledExt as _};
+    use gpui_kit::component::input::{Input, InputState};
+    use gpui_kit::component::v_flex;
+    use gpui_wgpu::CosmicTextSystem;
+
+    let text = Arc::new(CosmicTextSystem::new("IBM Plex Sans"));
+    let renderer = gpui_kit::platform::current_headless_renderer;
+    let mut cx = HeadlessAppContext::with_platform(text, Arc::new(crate::assets::Assets), renderer);
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::app::init_with(crate::config::Config::default(), None, cx);
+        cx.set_reduce_motion(true);
+    });
+
+    struct Harness {
+        heading: gpui::Entity<InputState>,
+        serif: gpui::Entity<InputState>,
+        tight: gpui::Entity<InputState>,
+        small: gpui::Entity<InputState>,
+        xsmall: gpui::Entity<InputState>,
+    }
+
+    impl gpui::Render for Harness {
+        fn render(&mut self, _window: &mut gpui::Window, _cx: &mut gpui::Context<Self>) -> impl IntoElement {
+            v_flex()
+                .gap_2()
+                .p_4()
+                .child(Input::new(&self.heading).appearance(false).large().px_0().text_2xl().font_semibold())
+                .child(
+                    Input::new(&self.serif)
+                        .appearance(false)
+                        .bordered(false)
+                        .p_0()
+                        .font_family("Source Serif 4")
+                        .text_size(px(26.))
+                        .font_weight(FontWeight::BOLD),
+                )
+                .child(Input::new(&self.tight).appearance(false).p_0().text_2xl().line_height(relative(0.8)))
+                .child(Input::new(&self.small).small())
+                .child(Input::new(&self.xsmall).xsmall())
+        }
+    }
+
+    let sample = "Danglars composed psychology quip";
+    let window = cx
+        .open_window(size(px(800.), px(400.)), |window, cx| {
+            let make = |window: &mut gpui::Window, cx: &mut gpui::App| {
+                cx.new(|cx| InputState::new(window, cx).default_value(sample))
+            };
+            let h = Harness {
+                heading: make(window, cx),
+                serif: make(window, cx),
+                tight: make(window, cx),
+                small: make(window, cx),
+                xsmall: make(window, cx),
+            };
+            cx.new(|_| h)
+        })
+        .expect("headless window");
+    cx.run_until_parked();
+    let window_handle = window.into();
+    cx.update_window(window_handle, |_, window, cx| window.draw(cx).clear(cx)).unwrap();
+
+    cx.update_window(window_handle, |root, window, cx| {
+        let harness = root.downcast::<Harness>().unwrap().read(cx);
+        let ui_font = gpui_kit::component::ActiveTheme::theme(cx).font_family.clone();
+        let cases: [(&str, &gpui::Entity<InputState>, gpui::Font, gpui::Pixels); 5] = [
+            (
+                "text_2xl heading",
+                &harness.heading,
+                gpui::Font { weight: FontWeight::SEMIBOLD, ..gpui::font(ui_font.clone()) },
+                px(24.),
+            ),
+            (
+                "Source Serif 4 26px",
+                &harness.serif,
+                gpui::Font { weight: FontWeight::BOLD, ..gpui::font("Source Serif 4") },
+                px(26.),
+            ),
+            ("tight line_height override", &harness.tight, gpui::font(ui_font.clone()), px(24.)),
+            ("small input", &harness.small, gpui::font(ui_font.clone()), px(14.)),
+            ("xsmall input", &harness.xsmall, gpui::font(ui_font), px(12.)),
+        ];
+        for (label, entity, font, font_size) in cases {
+            let state = entity.read(cx);
+            let lh = state.line_height().expect("laid out");
+            let bh = state.prepaint_caret_geometry().expect("caret geometry").input_bounds().size.height;
+            let font_id = window.text_system().resolve_font(&font);
+            let ascent = window.text_system().ascent(font_id, font_size);
+            let descent = window.text_system().descent(font_id, font_size).abs();
+            let needed = (ascent + descent).ceil();
+            assert!(lh >= needed, "{label}: line_height {lh:?} < ascent+descent {needed:?}");
+            assert!(bh >= lh, "{label}: input bounds height {bh:?} < line_height {lh:?}");
+        }
+    })
+    .unwrap();
+}

@@ -3,7 +3,7 @@ use std::rc::Rc;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, DefiniteLength, Edges, ElementId, Entity, Global, Hsla,
-    InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Rems, RenderOnce, Role,
+    InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, RenderOnce, Role,
     SharedString, StyleRefinement, Styled, TextAlign, TouchPhase, Window, div, px, relative,
 };
 
@@ -678,7 +678,11 @@ fn start_text_align(cx: &App) -> TextAlign {
 
 impl RenderOnce for Input {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        const LINE_HEIGHT: Rems = Rems(1.25);
+        // longhand: scale line height with the input's own font size (not
+        // fixed rems) and give descenders clearance for fonts like Noto Sans
+        // (1.362) and Source Serif 4 (1.371).
+        const LINE_HEIGHT: f32 = 1.4;
+        let custom_font_size = self.style.text.font_size.is_some();
         // Unless the caller aligns the text, it starts on the start edge.
         let text_align = self
             .style
@@ -925,13 +929,17 @@ impl RenderOnce for Input {
             .role(RoleOverride::Presentational)
             .flex_row_dir(cx)
             .size_full()
-            .line_height(LINE_HEIGHT)
+            .line_height(relative(LINE_HEIGHT))
             .when(!is_multi_line, |this| {
                 this.input_px(self.size).input_py(self.size)
             })
             .input_h(self.size)
             .input_text_size(self.size)
             .items_center()
+            // longhand: when a single-line input overrides its font size (e.g.
+            // `.text_2xl()`), let the frame grow instead of overflowing or
+            // clipping against the fixed `input_h`.
+            .when(!is_multi_line && custom_font_size, |this| this.h_auto())
             .when(presentation.is_multi_line(), |this| {
                 this.h_auto()
                     .when_some(self.height, |this, height| this.h(height))

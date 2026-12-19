@@ -88,7 +88,9 @@ impl SceneEditor {
                 title
                     .chapter
                     .clone()
-                    .map(|chapter| div().h(px(18.)).line_height(px(18.)).text_xs().truncate().child(chapter)),
+                    .map(|chapter| {
+                        div().min_h(px(18.)).line_height(relative(1.5)).text_xs().truncate().child(chapter)
+                    }),
             )
             .child(
                 div().debug_selector(|| "scene-title".into()).w_full().h(title_height(cx)).child(
@@ -100,7 +102,7 @@ impl SceneEditor {
                         .h_full()
                         .font_family(prose_font(cx))
                         .text_size(title_size(cx))
-                        .line_height(relative(1.3))
+                        .line_height(relative(1.4))
                         .font_weight(FontWeight::BOLD)
                         .text_color(muted),
                 ),
@@ -139,5 +141,5 @@ fn title_size(cx: &App) -> Pixels {
 }
 
 fn title_height(cx: &App) -> Pixels {
-    (title_size(cx) * 1.4).ceil()
+    (title_size(cx) * 1.45).ceil()
 }

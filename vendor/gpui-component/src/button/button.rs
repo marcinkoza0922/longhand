@@ -783,7 +783,9 @@ impl RenderOnce for Button {
                     .border_color(hover_style.border)
                     .text_color(hover_style.fg)
             })
-            .line_height(relative(1.25))
+            // longhand: 1.4 gives descenders clearance inside the button's
+            // `overflow_hidden` label box.
+            .line_height(relative(1.4))
             .refine_style(&instance_style);
 
         // The explicit name wins: it exists precisely for the cases where the

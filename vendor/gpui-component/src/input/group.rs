@@ -16,7 +16,8 @@ use gpui_base::TestSupportExt as _;
 use gpui::{
     AnyElement, App, ElementId, InteractiveElement, Interactivity, IntoElement, MouseButton,
     ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
-    StyleRefinement, Styled, ViewElement, Window, div, prelude::FluentBuilder as _, px, rems,
+    StyleRefinement, Styled, ViewElement, Window, div, prelude::FluentBuilder as _, px, relative,
+    rems,
 };
 
 use crate::{
@@ -570,7 +571,8 @@ impl InputGroupButton {
         };
         let content_style = div()
             .text_sm()
-            .line_height(rems(1.25))
+            // longhand: relative line height for descender clearance.
+            .line_height(relative(1.4))
             .map(|this| match self.size {
                 Size::XSmall => this.gap_1(),
                 _ => this.gap_1p5(),

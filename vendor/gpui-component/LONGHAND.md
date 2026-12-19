@@ -86,6 +86,20 @@ Each is marked with a `// longhand:` comment.
    `exit_duration` so `WindowState::defer_close_dialog` waits only that exit
    duration before restoring focus rather than `ANIMATION_DURATION` (250 ms).
    Files: `src/dialog/entrance.rs`, `src/dialog/dialog.rs`, `src/root.rs`.
+10. **Relative 1.4 line heights so descenders are not clipped.**
+    `Input`, `Label`, and `InputGroup` set an absolute `rems(1.25)` line height
+    that stayed 20 px even when a caller styled an input or label with a larger
+    font (`.text_2xl()`, `.text_size(px(26.))`), clipping descenders (`g`, `y`,
+    `p`, `q`) against `overflow_x_hidden`. `Checkbox`, `Radio`, `Button`,
+    `Toggle`, `Tab`, and `Attachment` used `relative(1.25)` (and `16`/`18` px
+    inner heights on compact tabs), which is shorter than `ascent + descent` in
+    Noto Sans (`1.362`) and Source Serif 4 (`1.371`). All now use
+    `relative(1.4)`; single-line `Input` switches to `h_auto()` when a custom
+    `font_size` is styled on it; and `XSmall`/`Small` `Segmented`/`Folder` tabs
+    bump their inner height to `18`/`20` px. Files: `src/input/input.rs`,
+    `src/input/group.rs`, `src/label.rs`, `src/checkbox.rs`, `src/radio.rs`,
+    `src/button/button.rs`, `src/button/toggle.rs`, `src/tab/tab.rs`,
+    `src/attachment.rs`.
 
 The crate's own tests were not run here (its dev-dependencies build a second
 GPUI); the test-only `AppMenuBar` literal was given the new field so it
