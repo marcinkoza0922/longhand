@@ -32,6 +32,8 @@ pub enum StoryEvent {
     /// Open an item (Enter on a row, node or cell's fact; a reference in a
     /// sheet).
     Open(BinderRef),
+    /// Open an item in the companion split pane.
+    OpenToSide(BinderRef),
     /// Open the scene of a finding's first passage, with the passage selected.
     OpenPassage(Slug),
     /// Open a scene with the cursor at this place in it.
@@ -53,9 +55,21 @@ pub enum StoryEvent {
     /// A scene's details were edited on its card or in its row: shown there
     /// already, and to write after a pause.
     SceneMeta(Box<SceneMeta>),
+    /// Multiple scenes' details were edited together (e.g. multi-select batch update).
+    BatchSceneMeta(Vec<SceneMeta>),
     /// A card was dropped at this place in a section, once it is out of
     /// where it was.
     PlaceScene { scene: Slug, section: Slug, at: usize },
+    /// Multiple selected cards were dropped together into a section at `at`.
+    PlaceScenes { scenes: Vec<Slug>, section: Slug, at: usize },
+    /// A collapsed section card was dragged before or after another section.
+    MoveSectionBeside { section: Slug, beside: Slug, after: bool },
+    /// A collapsed section card was dragged into a parent container section.
+    MoveSectionInto { section: Slug, parent: Slug },
+    /// Insert a new scene directly in `section` at `at` (e.g. ghost card or context menu).
+    InsertScene { section: Slug, at: usize },
+    /// Duplicate a scene (prose and metadata) right after it in its section.
+    DuplicateScene(Slug),
     /// Choose the open event's time in a panel.
     ChooseTime,
     /// Choose the selected scene's POV or threads from a list.

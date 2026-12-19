@@ -2,9 +2,10 @@
 //! navigation, context-aware "+ New …" controls, expand/collapse all, filters,
 //! layout controls, and section custom details.
 
+use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
@@ -25,6 +26,10 @@ pub(in crate::manuscript) struct Header {
     pub any_collapsed: bool,
     pub any_expanded: bool,
     pub popup: Option<(Kind, AnyElement)>,
+    /// Optional corkboard "View" dropdown trigger rendered in the right cluster.
+    pub view_options: Option<AnyElement>,
+    /// Optional corkboard card-level segmented switcher (e.g. Parts | Chapters | Scenes).
+    pub level_switcher: Option<AnyElement>,
 }
 
 impl Header {
@@ -34,7 +39,17 @@ impl Header {
         focus: &FocusHandle,
         cx: &mut Context<V>,
     ) -> Div {
-        let Self { width, compact, legend, has_sections, any_collapsed, any_expanded, mut popup } = self;
+        let Self {
+            width,
+            compact,
+            legend,
+            has_sections,
+            any_collapsed,
+            any_expanded,
+            mut popup,
+            view_options,
+            level_switcher,
+        } = self;
         let details = compact.is_some();
         let narrow = width < px(if details { 540. } else { 420. });
         let small = width < px(345.);
@@ -64,6 +79,7 @@ impl Header {
                     row.child(button("collapse-all", "Collapse", "Collapse lower levels", CollapseAll, false, focus, cx))
                 })
         });
+        let view_menu = view_options.map(|trigger| attach(trigger, Kind::Options));
         let extras = if narrow {
             let context = focus.clone();
             let more =
@@ -77,7 +93,12 @@ impl Header {
                             .menu_with_check("Thread legend", legend, Box::new(ToggleThreadLegend))
                     },
                 );
-            attach(more.into_any_element(), Kind::Details)
+            h_flex()
+                .flex_none()
+                .gap_1p5()
+                .children(view_menu)
+                .child(attach(more.into_any_element(), Kind::Details))
+                .into_any_element()
         } else {
             h_flex()
                 .flex_none()
@@ -106,6 +127,7 @@ impl Header {
                     focus,
                     cx,
                 ))
+                .children(view_menu)
                 .into_any_element()
         };
         let add_control = (!small).then(|| render_add_button(book, focus, cx));
@@ -131,6 +153,7 @@ impl Header {
                         )
                     })
                     .children(add_control)
+                    .children(level_switcher)
                     .child(filter)
                     .child(layout)
                     .child(extras),
@@ -360,7 +383,7 @@ pub(in crate::manuscript) fn delete_button<V: EventEmitter<StoryEvent>>(
             Button::new(SharedString::from(format!("del-btn-{id}")))
                 .ghost()
                 .xsmall()
-                .icon(IconName::Delete)
+                .icon(IconName::Trash)
                 .tooltip(tip)
                 .on_click(cx.listener(move |_, _, _, cx| {
                     cx.stop_propagation();

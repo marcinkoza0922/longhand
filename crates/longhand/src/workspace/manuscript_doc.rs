@@ -307,6 +307,93 @@ impl Workspace {
         self.schedule_commit(cx);
     }
 
+    /// Insert a new blank scene directly in `section` at index `at` (e.g., from
+    /// a corkboard ghost card or context menu).
+    pub(super) fn insert_scene_at(
+        &mut self,
+        section: &Slug,
+        at: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let title = longhand_core::scene::UNTITLED.to_owned();
+        let result = self.project.create_scene_from_template_titled(section, at, &title, None);
+        self.created_scene(result, window, cx);
+    }
+
+    /// Duplicate a scene (prose and metadata) right after it in its section.
+    pub(super) fn duplicate_scene(&mut self, scene: &Slug, cx: &mut Context<Self>) {
+        self.save_now(cx);
+        let Some(orig) = self.project.scene(scene) else { return };
+        let orig_meta = orig.meta().clone();
+        let prose = orig.prose().to_owned();
+        let structure = &self.project.structure;
+        let levels = self.project.levels();
+        let Some(sec) = structure.section_of(scene) else { return };
+        let (parent, at) = if levels.is_leaf(&sec.level) {
+            let Some(parent) = sec.parent.clone() else { return };
+            let children = structure.direct_children(Some(&parent));
+            let pos = structure
+                .section_index(&sec.id)
+                .and_then(|ix| children.iter().position(|c| *c == ix))
+                .map_or(children.len(), |p| p + 1);
+            (parent, pos)
+        } else {
+            let pos = sec.scenes.iter().position(|id| id == scene).map_or(sec.scenes.len(), |p| p + 1);
+            (sec.id.clone(), pos)
+        };
+        let copy_title = if orig_meta.title == longhand_core::scene::UNTITLED {
+            orig_meta.title.clone()
+        } else {
+            format!("{} (copy)", orig_meta.title)
+        };
+        let created = self.project.create_scene_from_template_titled(&parent, at, &copy_title, orig_meta.template.clone());
+        match created {
+            Ok(new_id) => {
+                if !prose.is_empty()
+                    && let Err(e) = self.project.save_scene_prose(&new_id, &prose)
+                {
+                    self.report_error(e, cx);
+                }
+                let mut meta = orig_meta;
+                meta.id = new_id.clone();
+                meta.title = copy_title;
+                if let Err(e) = self.project.set_scene_meta(meta) {
+                    self.report_error(e, cx);
+                }
+                self.structure_changed(cx);
+                self.reveal_created_scene(&new_id, cx);
+                self.schedule_commit(cx);
+            }
+            Err(e) => self.report_error(e, cx),
+        }
+    }
+
+    /// Move several scenes together into `section` starting at `at`, keeping
+    /// their relative manuscript order and respecting continuity checks via the
+    /// first scene.
+    pub(super) fn place_scenes(
+        &mut self,
+        scenes: &[Slug],
+        section: &Slug,
+        at: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if scenes.is_empty() {
+            return;
+        }
+        if let [single] = scenes {
+            let landing = super::binder_panel::Landing::Scene { section: section.clone(), at };
+            return self.land(&BinderRef::Scene(single.clone()), landing, window, cx);
+        }
+        self.save_now(cx);
+        let proposed = self.project.plan_scenes_placement(scenes, section, at);
+        if let Some(first) = scenes.first() {
+            self.preview_move(&BinderRef::Scene(first.clone()), proposed, window, cx);
+        }
+    }
+
     /// Choose the POV or the threads of the scene selected in the outline,
     /// with the inspector's pickers.
     pub(super) fn pick_for_scene(&mut self, what: ScenePicker, window: &mut Window, cx: &mut Context<Self>) {

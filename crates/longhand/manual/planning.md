@@ -40,11 +40,11 @@ Both ends count. Check the count in the preview before applying.
 Choose an active filter to remove it, even if the field has gone away.
 
 ## The corkboard
-<!-- keywords: index cards, storyboard, plan, synopsis, rearrange scenes, scrivener, plotter, beat sheet -->
+<!-- keywords: index cards, storyboard, plan, synopsis, rearrange scenes, scrivener, plotter, beat sheet, kanban, columns -->
 
-A multi-level card board. Expanded sections (acts, parts, chapters) appear as headings over their children with their synopsis, counts, collapse chevron, drill-down arrow, Read button, **+** add button and delete button. Click a section's chevron (**▾**) or choose **Collapse** at the top to roll lower levels up into section cards; click **▸** or **Expand all** to show lower levels again. Each scene card shows its title, synopsis, status and point of view, a dot for each of its [threads](story.md#events-facts-and-threads), and its words against its [goal](goals.md#scene-goals). Scenes in no chapter sit at the end, under **Unplaced**.
+A multi-level index-card board. Sections above the active card level appear as horizontal headings over their children with their synopsis, counts, fold chevron, **+** add button, drill-down arrow, Read button and delete button. Click a heading's chevron (**▾** / **▸**), press {manuscript_view::ToggleSectionCollapse}, or use **Collapse** and **Expand all** to fold or unfold sections cleanly in place without changing their shape. To plan or reorder at a higher level (such as **Parts** or **Chapters**), pick that level in the toolbar's card-level switch (or **Display**) to show those sections as stacked index cards; double-click a section card or click **→** to drill down into its children. Each scene card shows its number, title, synopsis (or opening prose in italics when the synopsis is blank), subtle cues for open findings, notes or stale details, clickable POV, colored status badge, clickable [thread](story.md#events-facts-and-threads) dots, and its words against its [goal](goals.md#scene-goals). Unwritten scenes show a dashed border, and each expanded chapter ends with a **+ New scene** card. Scenes in no chapter sit at the end, under **Unplaced**.
 
-Choose **Compact** ({manuscript_view::ToggleCompactCards}) to fit more cards on screen. The synopsis takes one line and expands while you edit it. Longhand remembers this choice for the project. When you move a filtered card, it lands directly before or after the card you drop it beside. Keyboard moves still step through the full manuscript.
+Choose **Compact** ({manuscript_view::ToggleCompactCards}) for dense cards, or step through **Compact**, **Medium** and **Large** with {manuscript_view::CardSizeUp} and {manuscript_view::CardSizeDown}. Open **Display** to choose card size, a left **Color cards by** stripe ({manuscript_view::CycleColorBy}: None, Status, POV or Thread), **Group by** (Structure, Status, POV or Thread), **Rows** or **Columns** layout ({manuscript_view::ToggleColumnsMode}), opening-prose previews, and scene numbers. Longhand remembers these choices for the project. When you move a filtered card, it lands directly before or after the card you drop it beside. Keyboard moves still step through the full manuscript.
 
 Open **Card details** ({manuscript_view::ChooseCardDetails}). If you have no
 scene fields yet, choose **Open project settings** and add one under **Schemas › Scene**.
@@ -54,12 +54,13 @@ Click the line to edit it. Compact and regular cards each remember their
 own choices on this device. Section fields appear below their headings on
 the corkboard and in the outline. Click one to edit it.
 
-- **Select** a scene or section card with a click or the arrow keys. The [inspector](structure.md#the-inspector) shows its details and synopsis, and the binder selects it too.
-- **Write its synopsis** on the card (for both scenes and sections): click the synopsis of the selected card, or press {manuscript_view::EditSelected}. `Escape` goes back to the cards.
-- **Open or drill down** with a double-click or `Enter` (opens a scene, or zooms into a section), or open beside the corkboard with {workspace::OpenToSide}.
-- **Move it** by dragging it: a line shows where it will go, and a chapter's heading or collapsed card lights up when it would go to that chapter's end. Or use {workspace::MoveItemUp} and {workspace::MoveItemDown}, which move it earlier and later, as in [the binder](structure.md#chapters-and-scenes).
-- **Add items** with the **+** button at the top (matching the current level) or on any section heading or card. Longhand prompts for a title and suggests the next name when existing titles follow a pattern (such as *Act 1*, *Act 2* → *Act 3* or *Act I*, *Act II* → *Act III*).
-- **Delete items** with the trash button on a card or heading, or with {workspace::DeleteItem}. Completely blank entries delete straight away (with **Undo** in the status bar); anything with content or children asks first.
+- **Select** a scene or section card with a click or the arrow keys; jump between section headings with {manuscript_view::PrevSection} and {manuscript_view::NextSection}. Use `Shift+Click`, `Ctrl+Click` or {manuscript_view::SelectAllCards} to select several scene cards together for batch Status, POV or chapter moves (`Escape` clears multi-selection first).
+- **Edit directly on the card**: click the selected card's title or press {manuscript_view::EditTitle} to rename it inline (`Tab` moves straight into the synopsis); click the synopsis or press {manuscript_view::EditSelected} to edit the synopsis (`Ctrl+Enter` or `Escape` finishes). Click a card's status pill, POV name or thread dots to change them in place.
+- **Right-click** any card or section for a menu to open, open to the side, edit, set status, POV or threads, insert a scene before or after, move to another chapter, duplicate or delete.
+- **Open or drill down** with a double-click or `Enter` (opens a scene, or zooms into a section), step up with {manuscript_view::GoToParent}, or open beside the corkboard with {workspace::OpenToSide}.
+- **Move it** by dragging scene cards or collapsed section cards: a bar shows where it will go, and a chapter or lane lights up when dropping into it. In Status, POV or Thread grouped/column views, dragging a card across lanes updates that field. Or use {workspace::MoveItemUp} and {workspace::MoveItemDown} to move it earlier and later.
+- **Add items** with the **+** button at the top, on any section heading or card, or with the **+ New scene** ghost card at the end of a chapter.
+- **Delete items** from the card's hover or right-click menu, or with {workspace::DeleteItem}. Completely blank entries delete straight away (with **Undo** in the status bar); anything with content or children asks first.
 
 Everything else you can do to a scene or section works on the selected item: rename it, delete it, or [merge a scene with the next](#splitting-and-merging-scenes).
 

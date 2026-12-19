@@ -9,6 +9,10 @@
 # path = "crates/…/tables.rs"
 # reason = "Only the … tables, generated from …"
 
+[[exception]]
+path = "crates/longhand/src/commands/tables.rs"
+reason = "Only constant command title, alias and keyword tables."
+
 # Link targets that aren't in the repository because the build makes them.
 [[generated]]
 path = "crates/longhand/manual/about-themes.md"

@@ -14,6 +14,7 @@ use super::outline::Column;
 pub(crate) enum Kind {
     Filters,
     Details,
+    Options,
     Columns,
     Heading(Column),
 }
@@ -43,6 +44,7 @@ pub(crate) trait Host: Focusable + Sized + 'static {
         let placeholder = match kind {
             Kind::Filters => "Find a filter…",
             Kind::Details => "Find a field…",
+            Kind::Options => "Find an option…",
             Kind::Columns => "Find a column…",
             Kind::Heading(_) => "Find an action…",
         };
@@ -229,7 +231,11 @@ impl Dropdown {
             .id("planning-dropdown")
             .track_focus(&self.focus)
             .debug_selector(|| "planning-dropdown".into())
-            .w(px(if self.kind == Kind::Filters { 348. } else { 238. }))
+            .w(px(match self.kind {
+                Kind::Filters => 348.,
+                Kind::Options => 290.,
+                Kind::Details | Kind::Columns | Kind::Heading(_) => 238.,
+            }))
             .p_1()
             .gap_1()
             .bg(cx.theme().popover)

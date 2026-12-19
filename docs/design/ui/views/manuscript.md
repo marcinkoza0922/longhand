@@ -79,38 +79,53 @@ The layout choices below and each view’s legend are kept in UI state
 
 ## The corkboard
 
-A multi-level card board: expanded container sections (acts, parts, chapters)
-render as selectable headings with their synopsis, child count, word count,
-drill-down (`→`), Read, **+** add-child and delete controls; collapsed sections
-render as index cards in the grid alongside scenes. Each scene card shows its
-title, synopsis, status, POV, thread dots, words against goal, and a delete
-control.
+A multi-level index-card board drawn on the `desk` surface with cards on
+`page`. Sections above the active card level render as selectable,
+foldable horizontal headings (top-level divisions show an uppercase level
+tag and divider rule; headings connect to their summary and drill-down
+(`→`), Read, **+** and delete controls). Clicking a heading's chevron
+(`▾` / `▸`) folds or unfolds its contents in place without changing shape.
+A segmented **card-level switch** in the toolbar (e.g. **Parts · Chapters ·
+Scenes**, matching the novel's levels) explicitly switches the whole board
+to stacked section cards for that level, where cards can be edited inline,
+dragged to reorder, or double-clicked (`→`) to drill down a level. Each
+scene card shows its number, ruled title header, quiet health cues (open
+findings, notes, stale details), synopsis (or opening prose in muted italics
+when blank), clickable POV, colored Status pill, thread dots, words against
+goal and a flush bottom progress bar when a goal is set. Unwritten scenes
+use a dashed border, and each expanded chapter ends with a dashed **+ New
+scene** ghost card.
 
-- **Expand and collapse**: click a section's chevron (`▸` / `▾`) to expand or
-  collapse its lower levels in place, or use **Expand all** and **Collapse** in
-  the header to view all lower levels or roll up to the current scope's top
-  items.
-- **Compact** (`C`) fits more cards across and shows one line of synopsis.
-  An edited card expands. The POV has a line of its own in both sizes.
-- **The synopsis is edited on the card** (for both scenes and sections): a
-  click on it once the card is selected, or `Space` (`i` in Helix and Vim).
-  `Escape` goes back to the cards. A double-click or `Enter` opens a scene or
-  drills down into a section.
-- **Cards are dragged**, with the binder's own code for where they land: a
-  line beside a card, or a chapter's heading or collapsed card lit for its end.
-  Near the top or the bottom the board scrolls.
-- **`Alt+Up` and `Alt+Down`** move a card earlier and later, the binder's
-  Move up and Move down. The plan was `Alt` with all four arrows, but
-  `Alt+Left` and `Alt+Right` are [Back and Forward](../back-and-forward.md).
-- **Adding items**: the header **+** button matches the current scope's direct
-  child level (and every section offers its own **+** button), prompting with a
-  pattern-detected title when existing siblings follow a numbering scheme.
+- **Fold and unfold**: click a heading's chevron (`▸` / `▾`), press `Z` (or
+  `Left` / `Right` on a selected heading), or use **Collapse** (`Shift+Z`)
+  and **Expand all** (`Alt+Z`) to fold headings in place.
+- **Card level, sizes and Display**: pick **Parts**, **Chapters** or
+  **Scenes** in the toolbar (or **Display**), press `C` for **Compact**, `=`
+  and `-` to step **Compact / Medium / Large**, and open **Display** for
+  **Color cards by** (`S`: None, Status, POV, Thread — a 3 px left stripe),
+  **Group by** (Structure, Status, POV, Thread), **Layout** (`M`: Rows or
+  swimlane Columns), opening-prose fallback and scene numbers (all saved in
+  UI state).
+- **Inline editing and menus**: click a selected title or press `E` to rename
+  inline (`Tab` moves into the synopsis); click the synopsis or press `Space`
+  (`i` in Helix and Vim; `Ctrl+Enter` or `Escape` finishes). Click Status,
+  POV or thread dots on a card footer to change them in place, or right-click
+  any card or section for a context menu (open, split, edit, status/POV/threads,
+  insert before/after, move to chapter, duplicate, delete).
+- **Multi-select**: `Shift+Click`, `Ctrl+Click` or `Ctrl+A` selects multiple
+  scene cards and shows a batch bar (Status, POV, Move to chapter); dragging
+  moves them together and `Escape` clears multi-selection first.
+- **Dragging and keys**: drag scenes or collapsed sections to reorder; in
+  grouped/Columns views, dragging into another Status, POV or Thread lane
+  updates it. Arrows move across cards, `[` / `]` jump between section
+  headings, `Backspace` steps up, and `Alt+Up`/`Alt+Down` or
+  `Ctrl+Shift+Left`/`Right` reorder.
 
 **Card details** (`D`) shows checked fields, their order and move controls
 for the current card size. **More** holds controls that would overflow a
-narrow pane. Point for the full value and
-click to edit. Both the corkboard and outline show section fields below their
-row or heading. A click edits the field.
+narrow pane. Point for the full value and click to edit. Both the corkboard
+and outline show section fields below their row or heading. A click edits
+the field.
 
 ## The outline
 

@@ -100,6 +100,7 @@ impl Workspace {
             }
             StoryEvent::Selected(_) | StoryEvent::Changed | StoryEvent::StateChanged => {}
             StoryEvent::Open(_)
+            | StoryEvent::OpenToSide(_)
             | StoryEvent::OpenPassage(_)
             | StoryEvent::OpenScene { .. }
             | StoryEvent::MountEditor { .. }
@@ -117,7 +118,13 @@ impl Workspace {
             | StoryEvent::MarkUpToDate(_)
             | StoryEvent::ReviewFact(_)
             | StoryEvent::SceneMeta(_)
+            | StoryEvent::BatchSceneMeta(_)
             | StoryEvent::PlaceScene { .. }
+            | StoryEvent::PlaceScenes { .. }
+            | StoryEvent::MoveSectionBeside { .. }
+            | StoryEvent::MoveSectionInto { .. }
+            | StoryEvent::InsertScene { .. }
+            | StoryEvent::DuplicateScene(_)
             | StoryEvent::PickForScene(_)
             | StoryEvent::FilterScenes(_)
             | StoryEvent::FilterField(_)
@@ -127,6 +134,7 @@ impl Workspace {
         }
         match event {
             StoryEvent::Open(item) => self.open_item(item.clone(), true, window, cx),
+            StoryEvent::OpenToSide(item) => self.open_to_side(item.clone(), window, cx),
             StoryEvent::OpenPassage(id) => self.open_passage(id, None, window, cx),
             StoryEvent::OpenScene { scene, at } => self.edit_while_reading(scene, *at, window, cx),
             StoryEvent::MountEditor { scene, at } => {
@@ -214,9 +222,32 @@ impl Workspace {
                 self.inspector_dirty = true;
                 self.scene_meta_edited(meta, window, cx);
             }
+            StoryEvent::BatchSceneMeta(metas) => {
+                self.inspector_dirty = true;
+                for meta in metas {
+                    self.scene_meta_edited(meta, window, cx);
+                }
+            }
             StoryEvent::PlaceScene { scene, section, at } => {
                 let landing = Landing::Scene { section: section.clone(), at: *at };
                 self.land(&BinderRef::Scene(scene.clone()), landing, window, cx);
+            }
+            StoryEvent::PlaceScenes { scenes, section, at } => {
+                self.place_scenes(scenes, section, *at, window, cx);
+            }
+            StoryEvent::MoveSectionBeside { section, beside, after } => {
+                let landing = Landing::Beside { section: beside.clone(), after: *after };
+                self.land(&BinderRef::Section(section.clone()), landing, window, cx);
+            }
+            StoryEvent::MoveSectionInto { section, parent } => {
+                let landing = Landing::Into(parent.clone());
+                self.land(&BinderRef::Section(section.clone()), landing, window, cx);
+            }
+            StoryEvent::InsertScene { section, at } => {
+                self.insert_scene_at(section, *at, window, cx);
+            }
+            StoryEvent::DuplicateScene(scene) => {
+                self.duplicate_scene(scene, cx);
             }
             StoryEvent::ChooseTime => self.choose_event_time(window, cx),
             StoryEvent::PickForScene(what) => self.pick_for_scene(*what, window, cx),

@@ -398,10 +398,22 @@ In a Codex entry, **Go to the fields** ({entity_sheet::FocusFields}) moves from 
 |---|---|
 | **Corkboard, outline, reading: open the scene** | {manuscript_view::OpenSelected} |
 | **Corkboard, outline: edit the synopsis or the cell** | {manuscript_view::EditSelected} |
+| **Corkboard: edit the selected card's title** | {manuscript_view::EditTitle} |
 | **Filter scenes on the corkboard and outline** | {manuscript_view::FilterScenes} |
 | **Clear scene filters** | {manuscript_view::ClearFilters} |
 | **Show or hide the thread legend** | {manuscript_view::ToggleThreadLegend} |
 | **Toggle compact cards on the corkboard** | {manuscript_view::ToggleCompactCards} |
+| **Corkboard: larger cards** | {manuscript_view::CardSizeUp} |
+| **Corkboard: smaller cards** | {manuscript_view::CardSizeDown} |
+| **Corkboard: cycle card color stripe** | {manuscript_view::CycleColorBy} |
+| **Corkboard: switch between rows and columns** | {manuscript_view::ToggleColumnsMode} |
+| **Corkboard: select all visible cards** | {manuscript_view::SelectAllCards} |
+| **Corkboard: collapse or expand current section** | {manuscript_view::ToggleSectionCollapse} |
+| **Collapse all lower levels** | {manuscript_view::CollapseAll} |
+| **Expand all lower levels** | {manuscript_view::ExpandAll} |
+| **Step up to parent level** | {manuscript_view::GoToParent} |
+| **Corkboard: previous section heading** | {manuscript_view::PrevSection} |
+| **Corkboard: next section heading** | {manuscript_view::NextSection} |
 | **Choose card details** | {manuscript_view::ChooseCardDetails} |
 | **Outline columns…** | {manuscript_view::ChooseColumns} |
 | **Column settings…** | {manuscript_view::ColumnOptions} |

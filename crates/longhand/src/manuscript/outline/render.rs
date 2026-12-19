@@ -301,7 +301,7 @@ impl Render for OutlineView {
         let popup = self.dropdown.as_ref().and_then(|menu| match menu.kind {
             Kind::Filters => Some((menu.kind, self.manuscript.filter_menu(menu, cx))),
             Kind::Columns => Some((menu.kind, self.column_menu(menu, cx))),
-            Kind::Heading(_) | Kind::Details => None,
+            Kind::Heading(_) | Kind::Details | Kind::Options => None,
         });
         let has_sections = self.sort.is_none() && !self.manuscript.sections.is_empty();
         let any_collapsed = has_sections && self.manuscript.sections.iter().any(|s| self.collapsed.contains(&s.id));
@@ -314,6 +314,8 @@ impl Render for OutlineView {
             any_collapsed,
             any_expanded,
             popup,
+            view_options: None,
+            level_switcher: None,
         };
         let sort = self.sort.map(|sort| {
             let arrow = if sort.descending { "↓" } else { "↑" };
