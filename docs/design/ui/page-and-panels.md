@@ -26,16 +26,15 @@ especially, the page didn't read as a page.
 - **Narrow panes.** When the pane is narrower than the sheet plus 24 px
   of desk on each side, the sheet fills the pane and its border is
   dropped.
-- **What gets a sheet** includes scenes, entity sheets and record sheets
-  (event, fact, thread). Scenes and entity sheets have the prose width
-  ([Themes](themes.md), *Measure*), record sheets their own 820 px. An
-  entity sheet's header and fields
-  are on the sheet, above its prose.
-- **What doesn't**: the story views, Progress, Settings and the manual are
-  views and pages rather than documents. They fill the pane in the page
-  color, with no desk. So do the entity type and calendar editors and
-  Import manuscript's split view. They are content too; only the chrome is
-  on the desk color.
+- **What gets a sheet** includes scenes and record sheets (event, fact,
+  thread), plus Codex entries when in focus mode on their notes. Scenes have
+  the prose width ([Themes](themes.md), *Measure*), record sheets their own
+  820 px.
+- **What doesn't**: Codex entries (structured dossier pages, up to 960 px
+  wide), the story views, Progress, Settings and the manual are views and
+  pages rather than documents. They fill the pane in the page color, with no
+  desk. So do the entity type and calendar editors and Import manuscript's
+  split view. They are content too; only the chrome is on the desk color.
 - **Chrome stays on the desk side.** The formatting toolbar spans the
   pane above the sheet in the panel color.
 - **Automatic line length.** The sheet aims for half the window width,

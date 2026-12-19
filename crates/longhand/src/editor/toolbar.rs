@@ -46,6 +46,52 @@ fn indicator(color: Hsla) -> Div {
 }
 
 impl SceneEditor {
+    /// Compact formatting controls (Bold, Italic, Block quote) embedded in the
+    /// Notes section header of an entity sheet.
+    pub(crate) fn inline_toolbar(&mut self, cx: &mut Context<Self>) -> Div {
+        let focus = self.state.read(cx).focus_handle(cx);
+        if self.toolbar_state.is_none() {
+            self.toolbar_state = Some(self.current_format(cx));
+        }
+        let current = self.toolbar_state.as_ref().expect("computed above");
+        let compact = |id, icon, title, action: &dyn Action| {
+            let dispatch = action.boxed_clone();
+            let focus = focus.clone();
+            Button::new(id)
+                .ghost()
+                .xsmall()
+                .tab_stop(false)
+                .icon(icon)
+                .accessibility_label(title)
+                .tooltip(crate::keys::tooltip(title, action, cx))
+                .on_click(move |_, window, cx| {
+                    focus.focus(window, cx);
+                    focus.dispatch_action(dispatch.as_ref(), window, cx);
+                })
+        };
+        let toggle = |id, key, icon, title, action: &dyn Action| {
+            let active = current.value(key) == "yes";
+            let mixed = current.value(key) == "Mixed";
+            let b = compact(id, icon, title, action)
+                .selected(active)
+                .toggled(active)
+                .when(mixed, |b| b.tooltip(crate::keys::tooltip(&format!("{title} · Mixed"), action, cx)));
+            control(id, b).when(mixed, |d| d.child(indicator(cx.theme().muted_foreground)))
+        };
+        h_flex()
+            .debug_selector(|| "format-toolbar".into())
+            .flex_none()
+            .items_center()
+            .gap_0p5()
+            .child(toggle("fmt-bold", "bold", IconName::Bold, "Bold", &ToggleBold))
+            .child(toggle("fmt-italic", "italic", IconName::Italic, "Italic", &ToggleItalic))
+            .child(div().mx_0p5().h(px(14.)).w(px(1.)).bg(cx.theme().border))
+            .child(control(
+                "fmt-quote",
+                compact("fmt-quote", IconName::TextQuote, "Block quote", &ToggleQuote),
+            ))
+    }
+
     pub(crate) fn toolbar(&mut self, cx: &mut Context<Self>) -> Div {
         let focus = self.state.read(cx).focus_handle(cx);
         let scene = self.title.is_some();

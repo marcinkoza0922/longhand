@@ -25,6 +25,7 @@ use crate::editor::{SceneEditor, SceneEditorEvent, ProseKind};
 use crate::inspector::StaleScene;
 
 mod appearance;
+mod card;
 mod changes;
 mod controls;
 mod dates;
@@ -33,6 +34,7 @@ mod events;
 mod fields;
 mod knowledge;
 mod layout;
+mod refs;
 mod render;
 mod schema;
 mod structured;
@@ -187,11 +189,6 @@ pub struct EntitySheet {
     form_open: bool,
     /// Whether the writer collapsed the properties block above the prose.
     fields_collapsed: bool,
-    /// Whether empty fields (and empty structured-fact categories) are expanded.
-    pub(crate) show_empty_fields: bool,
-    /// Field keys interacted with while viewing this sheet, kept visible so
-    /// clearing a value doesn't make the field vanish under the cursor.
-    revealed_fields: std::collections::HashSet<String>,
     /// Project calendars changed since date fields built their dropdowns.
     calendars_dirty: bool,
     /// For a note with fields, which isn't an entity: its template, as the
@@ -226,14 +223,15 @@ impl EntitySheet {
         let subscriptions = vec![
             cx.subscribe(&body, |this, _, event: &SceneEditorEvent, cx| {
                 match event {
-                    SceneEditorEvent::Changed
-                    | SceneEditorEvent::SelectionChanged
-                    | SceneEditorEvent::HeightChanged
-                    | SceneEditorEvent::Focused => {
+                    SceneEditorEvent::Changed | SceneEditorEvent::SelectionChanged => {
                         this.scroll_to_caret = true;
                         cx.notify();
                     }
-                    SceneEditorEvent::TitleChanged(_)
+                    SceneEditorEvent::HeightChanged => {
+                        cx.notify();
+                    }
+                    SceneEditorEvent::Focused
+                    | SceneEditorEvent::TitleChanged(_)
                     | SceneEditorEvent::OpenEntity { .. }
                     | SceneEditorEvent::AnnotationsChanged
                     | SceneEditorEvent::Create(_)
@@ -296,8 +294,6 @@ impl EntitySheet {
             stale: Vec::new(),
             form_open: false,
             fields_collapsed: false,
-            show_empty_fields: false,
-            revealed_fields: std::collections::HashSet::new(),
             calendars_dirty: false,
             note: None,
             _subscriptions: subscriptions,
@@ -433,7 +429,7 @@ impl EntitySheet {
             .fields
             .iter()
             .enumerate()
-            .filter(|(ix, _)| self.is_field_visible(*ix, window, cx))
+            .filter(|(ix, _)| self.is_field_visible(*ix))
             .find_map(|(_, field)| handle_of(field));
         let summary = self.summary_index().and_then(|ix| self.fields.get(ix)).and_then(handle_of);
         match first_visible.or(summary) {

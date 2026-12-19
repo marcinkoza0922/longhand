@@ -426,19 +426,7 @@ fn focused_field(sheet: &Entity<EntitySheet>, cx: &mut VisualTestContext) -> Opt
 #[gpui::test]
 fn tab_moves_through_the_form(cx: &mut TestAppContext) {
     let (sheet, _log, cx) = open(cx, mara(), character());
-    // At rest, empty fields (like ROLE) are hidden: Tab skips from ALIASES (+ Add) to BORN.
-    sheet.update_in(cx, |s, window, cx| s.focus_fields(window, cx));
-    cx.run_until_parked();
-    assert_eq!(focused_field(&sheet, cx), Some(ALIASES));
-    cx.simulate_keystrokes("tab");
-    cx.simulate_keystrokes("tab");
-    assert_eq!(focused_field(&sheet, cx), Some(BORN));
-
-    // With empty fields shown, Tab visits ROLE between ALIASES and BORN.
-    sheet.update(cx, |s, cx| {
-        s.show_empty_fields = true;
-        cx.notify();
-    });
+    // All attribute fields stay visible in schema order: Tab moves ALIASES (+ Add) -> ROLE -> BORN.
     sheet.update_in(cx, |s, window, cx| s.focus_fields(window, cx));
     cx.run_until_parked();
     assert_eq!(focused_field(&sheet, cx), Some(ALIASES));
@@ -470,10 +458,6 @@ fn tab_reaches_empty_list_add_button(cx: &mut TestAppContext) {
     let mut empty = mara();
     empty.aliases.clear();
     let (sheet, _log, cx) = open(cx, empty, character());
-    sheet.update(cx, |s, cx| {
-        s.show_empty_fields = true;
-        cx.notify();
-    });
     sheet.update_in(cx, |s, window, cx| s.focus_name(window, cx));
     cx.run_until_parked();
     // Tab from Name lands on the promoted Summary, then the empty aliases Add button, then ROLE.

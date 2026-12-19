@@ -1,9 +1,9 @@
-//! Viewpoint-projected structured fact sections (Relationships, Likes &
-//! dislikes, Places, Affiliations, etc.) on Codex entity sheets.
+//! Viewpoint-projected structured fact section cards (Relationships, Likes &
+//! dislikes, Places, Affiliations, etc.) on Codex entity dossiers.
 //!
-//! Each fact is drawn as a clean, borderless-at-rest row that opens the fact
-//! modal for editing; secondary actions reveal on hover, and **Add…** sits
-//! inline in the section header.
+//! Each category renders as a crisp bordered section card with aligned
+//! relation-and-target columns, hairline row dividers, and hover-revealed
+//! actions.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
@@ -12,7 +12,7 @@ use gpui_kit::*;
 use longhand_core::entity::FieldDef;
 use longhand_core::story::{FactObject, ValidityStatus};
 
-use super::{EntitySheet, EntitySheetEvent};
+use super::{EntitySheet, EntitySheetEvent, card};
 
 impl EntitySheet {
     pub(super) fn render_structured_facts_field(
@@ -22,13 +22,14 @@ impl EntitySheet {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let theme = cx.theme();
-        let (muted, hover, secondary, accent, danger, warning) = (
+        let (muted, hover, muted_bg, accent, danger, warning, border) = (
             theme.muted_foreground,
             theme.list_hover,
-            theme.secondary,
+            theme.muted,
             theme.accent_foreground,
             theme.danger,
             theme.warning,
+            theme.border,
         );
         let entity = self.meta.id.clone();
         let items = self.knowledge.structured_sections.get(category).map(Vec::as_slice).unwrap_or(&[]);
@@ -48,24 +49,45 @@ impl EntitySheet {
             }
             let tip = format!("{} — click to edit", view.statement);
 
-            let tag_content = h_flex()
-                .w_full()
-                .min_w_0()
+            let relation_col = h_flex()
+                .w(px(card::KEY_COL_WIDTH))
+                .flex_none()
+                .pr_3()
                 .items_center()
-                .gap_2()
+                .gap_1()
                 .when(!view.truth, |el| {
-                    el.child(div().flex_none().text_size(px(10.)).font_medium().text_color(danger).child("FALSE"))
-                })
-                .child(div().flex_none().text_xs().text_color(muted).child(view.relation_label.clone()))
-                .child(div().flex_1().min_w_0().text_sm().truncate().child(view.target_display.clone()))
-                .when_some(view.quantity.clone(), |el, qty| {
                     el.child(
                         div()
                             .flex_none()
                             .px_1()
                             .rounded(px(3.))
-                            .bg(accent.opacity(0.12))
+                            .bg(danger.opacity(0.14))
                             .text_size(px(10.))
+                            .font_semibold()
+                            .text_color(danger)
+                            .child("FALSE"),
+                    )
+                })
+                .child(div().min_w_0().text_xs().font_medium().text_color(muted).truncate().child(view.relation_label.clone()));
+
+            let target_content = h_flex()
+                .w_full()
+                .min_w_0()
+                .items_center()
+                .gap_1p5()
+                .child(div().min_w_0().text_sm().font_medium().truncate().child(view.target_display.clone()))
+                .when_some(view.quantity.clone(), |el, qty| {
+                    el.child(
+                        div()
+                            .flex_none()
+                            .px_1p5()
+                            .py(px(1.))
+                            .rounded(px(3.))
+                            .bg(accent.opacity(0.12))
+                            .border_1()
+                            .border_color(border.opacity(0.6))
+                            .text_size(px(10.))
+                            .font_medium()
                             .text_color(accent)
                             .child(qty),
                     )
@@ -74,28 +96,30 @@ impl EntitySheet {
                     el.child(
                         div()
                             .flex_none()
-                            .max_w(px(120.))
+                            .max_w(px(140.))
                             .truncate()
-                            .px_1()
+                            .px_1p5()
+                            .py(px(1.))
                             .rounded(px(3.))
-                            .bg(secondary.opacity(0.5))
+                            .bg(muted_bg)
+                            .border_1()
+                            .border_color(border.opacity(0.6))
                             .text_size(px(10.))
                             .text_color(muted)
                             .child(q),
                     )
                 })
-                .when_some(view.span_label.clone(), |el, span| {
-                    el.child(div().flex_none().text_size(px(10.)).text_color(muted).child(span))
-                })
                 .when(view.tracked_for_entity, |el| {
                     el.child(
                         div()
                             .flex_none()
-                            .px_1()
+                            .px_1p5()
+                            .py(px(1.))
                             .rounded(px(3.))
                             .bg(warning.opacity(0.14))
                             .text_size(px(10.))
-                            .text_color(accent)
+                            .font_medium()
+                            .text_color(warning)
                             .child("tracked"),
                     )
                 });
@@ -107,6 +131,7 @@ impl EntitySheet {
                 })
                 .ghost()
                 .xsmall()
+                .tab_stop(false)
                 .flex_1()
                 .min_w_0()
                 .px_1()
@@ -115,7 +140,7 @@ impl EntitySheet {
                 .on_click(cx.listener(move |_, _, _, cx| {
                     cx.emit(EntitySheetEvent::EditFact(fid_edit.clone()));
                 }))
-                .child(tag_content);
+                .child(target_content);
 
             let open_target = match &view.target {
                 FactObject::Entity(target_id) => {
@@ -174,32 +199,35 @@ impl EntitySheet {
                 .group(row_group)
                 .w_full()
                 .min_w_0()
-                .ml(px(-4.))
                 .items_center()
-                .gap_0p5()
-                .px_1()
-                .py_0p5()
-                .rounded(px(4.))
+                .px_3()
+                .py_1()
+                .when(ix > 0, |el| el.border_t_1().border_color(card::row_divider(cx)))
                 .when(is_past, |el| el.opacity(0.65))
-                .hover(move |s| s.bg(hover.opacity(0.65)))
-                .child(tag_btn)
-                .child(actions)
+                .hover(move |s| s.bg(hover.opacity(0.4)))
+                .child(relation_col)
+                .child(
+                    h_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .items_center()
+                        .gap_1()
+                        .child(tag_btn)
+                        .when_some(view.span_label.clone(), |el, span| {
+                            el.child(div().flex_none().text_xs().text_color(muted).child(span))
+                        })
+                        .child(actions),
+                )
         });
 
         let cat_add = category.to_owned();
         let cat_click = category.to_owned();
         let add_entity = entity.clone();
-        let label = div()
-            .id(SharedString::from(format!("sheet-label-{}", def.key)))
-            .text_xs()
-            .font_medium()
-            .text_color(muted)
-            .when(!def.help.is_empty(), |d| d.tooltip(crate::keys::tip(def.help.clone())))
-            .child(def.label());
         let add_btn = Button::new(SharedString::from(format!("sf-add-{category}")))
             .debug_selector(move || format!("sf-add-{cat_add}"))
             .ghost()
             .xsmall()
+            .tab_stop(false)
             .icon(IconName::Plus)
             .label("Add…")
             .text_color(muted)
@@ -211,11 +239,22 @@ impl EntitySheet {
                 });
             }));
 
-        v_flex()
+        let header = card::section_header(
+            def.label(),
+            Some(items.len()),
+            Some(add_btn.into_any_element()),
+            !items.is_empty(),
+            cx,
+        );
+        let header = div()
+            .id(SharedString::from(format!("sheet-label-{}", def.key)))
             .w_full()
-            .gap_0p5()
-            .child(h_flex().w_full().items_center().justify_between().gap_2().child(label).child(add_btn))
-            .children(rows)
+            .when(!def.help.is_empty(), |d| d.tooltip(crate::keys::tip(def.help.clone())))
+            .child(header);
+
+        card::section_card(cx)
+            .child(header)
+            .child(v_flex().w_full().children(rows))
             .into_any_element()
     }
 }

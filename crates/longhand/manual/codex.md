@@ -2,9 +2,9 @@
 <!-- keywords: story bible, series bible, wiki, worldbuilding, encyclopedia, entity, entities -->
 
 The Codex holds what you know about your story's world: its characters,
-places, events, objects, groups and ideas. Each **entry** scrolls as a single
-document: its fields at the top, followed directly by free notes in the same
-editor you write scenes in.
+places, events, objects, groups and ideas. Each **entry** opens as a structured
+page with distinct section cards — its details, facts and knowledge above, and
+a **Notes** card below in the same editor you write scenes in.
 
 Entries are listed in the binder under **Codex**, by type and
 [subtype](#subtypes) — including **Events** in story order. Under a **World**
@@ -218,26 +218,25 @@ An entry has:
 - **The name**, large below the type. Edit it in place, or hover/focus it and
   click the **clock** button to track how the entry's name changes over story
   time (for example, a city renamed after a war). Characters also come with
-  **First name** and **Last name** fields (tucked under **Show empty fields**
-  when empty or identical to the main name): creating a character splits its
+  **First name** and **Last name** fields: creating a character splits its
   initial name into both fields, and editing them keeps the main name in sync
   unless you edit the main name directly.
 - **The summary** directly beneath the name (when the type defines a `summary`
   field), editable in place.
 - If it was written from scenes that have changed since, a line naming them
   and a **Mark up to date** button: see [Staleness](story.md#staleness).
-- **Details**: populated fields of its type, grouped into attributes (short
-  fields in a two-column grid), structured facts, and knowledge — collapsible
-  when you want more room for prose. Unused fields and empty fact categories
-  stay hidden until you choose **Show empty fields** (or add one directly with
-  **Add fact…** or **Add distance…**). Hover a label or focus a field to see
-  its help text and its **clock** / **eye** buttons (which stay visible once
-  timed changes or tracking exist).
+- **Details**: the fields of its type arranged in a collapsible key–value
+  table, followed by dedicated cards for populated structured facts, distances
+  and knowledge. Empty fact, knowledge and distance sections stay out of the
+  way until they have entries; use **Add fact…**, **Add knowledge…** or
+  **Add distance…** below Details to add to any of them directly. Hover a label
+  or focus a field to see its help text and its **clock** / **eye** buttons
+  (which stay visible once timed changes or tracking exist).
 - **Other fields**: values the entry has but its type doesn't define, shown
-  read-only and kept as they are.
-- **The prose** below: notes, history, voice, anything. It is the same
-  editor as a scene's, with its formatting bar at the top and the same links
-  and spelling checks.
+  read-only in their own card and kept as they are.
+- **Notes**: free-form prose below — history, voice, anything — in its own card
+  with the formatting buttons in the card header and the same links and
+  spelling checks as a scene.
 
 Each field kind has its own control. Text, numbers and dates are
 typed; a list is a row of inline chips (click a chip to edit, click **Add** or

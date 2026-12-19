@@ -1,6 +1,6 @@
-//! Drawing an entity sheet's property rows: borderless-at-rest controls,
-//! wrapping inline list chips, reference chips, and read-only fields the type
-//! doesn't define.
+//! Drawing an entity dossier's key–value property rows: framed editable
+//! controls with clear populated-vs-empty contrast, wrapping inline list chips,
+//! reference pickers, and read-only fields the type doesn't define.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
@@ -9,13 +9,9 @@ use gpui_kit::component::select::Select;
 use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use longhand_core::Slug;
 use longhand_core::entity::{FieldDef, FieldKind};
 
-use super::{Control, EntitySheet, EntitySheetEvent, Field, fields};
-
-/// Width of the label column in read-only "Other fields" rows.
-const OTHER_LABEL_WIDTH: f32 = 140.;
+use super::{Control, EntitySheet, EntitySheetEvent, Field, card, fields};
 
 impl EntitySheet {
     pub(super) fn field_focused(&self, field: &Field, window: &Window, cx: &App) -> bool {
@@ -35,10 +31,11 @@ impl EntitySheet {
         &self,
         ix: usize,
         field: &Field,
+        is_first: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        // Structured facts and knowledge render their own header + inline Add action.
+        // Structured facts and knowledge render their own dossier section card.
         if field.def.kind == FieldKind::Facts {
             return match field.def.category.as_deref() {
                 Some(category) => self.render_structured_facts_field(&field.def, category, cx),
@@ -50,22 +47,33 @@ impl EntitySheet {
         }
 
         let theme = cx.theme();
-        let (muted, danger, hover, ring, page_bg) =
-            (theme.muted_foreground, theme.danger, theme.list_hover, theme.ring, theme.background);
+        let (muted, danger, hover, ring, page_bg, group_box, border, input_border) = (
+            theme.muted_foreground,
+            theme.danger,
+            theme.list_hover,
+            theme.ring,
+            theme.background,
+            theme.group_box,
+            theme.border,
+            theme.input,
+        );
         let focused = self.field_focused(field, window, cx);
         let has_value = self.field_has_value(field);
         let row_group = SharedString::from(format!("sheet-field-{}", field.def.key));
 
         let shell = |content: AnyElement, dim_empty: bool| {
+            let idle_border = if has_value { input_border } else { border.opacity(0.8) };
+            let idle_bg = if has_value { page_bg } else { group_box };
             div()
                 .w_full()
-                .ml(px(-8.))
                 .rounded(px(4.))
                 .border_1()
-                .border_color(if focused { ring } else { transparent_black() })
-                .when(focused, move |d| d.bg(page_bg))
-                .when(!focused, move |d| d.hover(move |s| s.bg(hover.opacity(0.65))))
-                .when(dim_empty && !has_value && !focused, |d| d.opacity(0.58))
+                .border_color(if focused { ring } else { idle_border })
+                .bg(if focused { page_bg } else { idle_bg })
+                .when(!focused, move |d| {
+                    d.hover(move |s| s.border_color(input_border).bg(page_bg))
+                })
+                .when(dim_empty && !has_value && !focused, |d| d.opacity(0.8))
                 .child(content)
                 .into_any_element()
         };
@@ -80,12 +88,14 @@ impl EntitySheet {
                     div()
                         .flex_none()
                         .w(px(116.))
+                        .border_l_1()
+                        .border_color(border.opacity(0.75))
                         .debug_selector(move || cal_selector.clone())
                         .child(
                             Select::new(select)
                                 .xsmall()
                                 .appearance(false)
-                                .px_1()
+                                .px_1p5()
                                 .menu_width(px(200.))
                                 .text_color(muted)
                                 .accessibility_label(format!("{} calendar", field.def.label())),
@@ -93,12 +103,12 @@ impl EntitySheet {
                 });
                 let row = h_flex()
                     .items_center()
-                    .gap_1()
+                    .gap_0p5()
                     .child(
                         div()
                             .flex_1()
                             .min_w_0()
-                            .when(!has_value && !focused, |d| d.opacity(0.58))
+                            .when(!has_value && !focused, |d| d.opacity(0.8))
                             .child(
                                 Input::new(input)
                                     .small()
@@ -109,15 +119,22 @@ impl EntitySheet {
                     )
                     .children(cal_select)
                     .child(
-                        div().flex_none().pr_0p5().debug_selector(move || selector.clone()).child(
-                            Button::new(button)
-                                .ghost()
-                                .xsmall()
-                                .icon(assets::IconName::CalendarDays)
-                                .text_color(muted)
-                                .tooltip("Choose a date…")
-                                .on_click(choose),
-                        ),
+                        div()
+                            .flex_none()
+                            .px_0p5()
+                            .border_l_1()
+                            .border_color(border.opacity(0.6))
+                            .debug_selector(move || selector.clone())
+                            .child(
+                                Button::new(button)
+                                    .ghost()
+                                    .xsmall()
+                                    .tab_stop(false)
+                                    .icon(assets::IconName::CalendarDays)
+                                    .text_color(muted)
+                                    .tooltip("Choose a date…")
+                                    .on_click(choose),
+                            ),
                     );
                 shell(row.into_any_element(), false)
             }
@@ -156,7 +173,7 @@ impl EntitySheet {
                 let key = field.def.key.clone();
                 let label = field.def.label();
                 h_flex()
-                    .py_0p5()
+                    .min_h(px(28.))
                     .items_center()
                     .child(
                         Checkbox::new(SharedString::from(format!("sheet-bool-{key}")))
@@ -183,9 +200,13 @@ impl EntitySheet {
         let show_inline_help = focused && !field.def.help.is_empty();
         let label = div()
             .id(SharedString::from(format!("sheet-label-{}", field.def.key)))
+            .w(px(card::KEY_COL_WIDTH))
+            .flex_none()
+            .pr_3()
+            .pt(px(5.))
             .text_xs()
             .font_medium()
-            .text_color(muted)
+            .text_color(if has_value { muted } else { muted.opacity(0.75) })
             .truncate()
             .when(!field.def.help.is_empty(), |d| d.tooltip(crate::keys::tip(field.def.help.clone())))
             .child(field.def.label());
@@ -217,21 +238,28 @@ impl EntitySheet {
                 .child(self.render_time_button(&field.def.key, cx))
         });
 
-        let header = h_flex()
-            .w_full()
+        let utility_actions = h_flex()
+            .w(px(48.))
+            .flex_none()
             .items_center()
-            .gap_1()
-            .child(div().flex_1().min_w_0().child(label))
+            .justify_end()
+            .gap_0p5()
+            .pt(px(2.))
             .children(track_btn)
             .children(time_btn);
 
-        v_flex()
-            .group(row_group)
-            .w_full()
+        let value_col = v_flex()
+            .flex_1()
             .min_w_0()
-            .gap_0p5()
-            .child(header)
-            .child(control)
+            .gap_1()
+            .child(
+                h_flex()
+                    .w_full()
+                    .items_start()
+                    .gap_1p5()
+                    .child(div().flex_1().min_w_0().child(control))
+                    .child(utility_actions),
+            )
             .children(self.render_field_preview_badge(&field.def.key, cx))
             .children(self.date_shown(field, cx).map(|shown| match shown {
                 Ok(date) => div().text_xs().text_color(muted).child(date),
@@ -241,7 +269,19 @@ impl EntitySheet {
             .when(show_inline_help, |this| {
                 this.child(div().text_xs().text_color(muted).child(field.def.help.clone()))
             })
-            .children(self.render_field_changes(&field.def.key, cx))
+            .children(self.render_field_changes(&field.def.key, cx));
+
+        h_flex()
+            .group(row_group)
+            .w_full()
+            .min_w_0()
+            .items_start()
+            .px_3()
+            .py_1()
+            .when(!is_first, |el| el.border_t_1().border_color(card::row_divider(cx)))
+            .hover(move |s| s.bg(hover.opacity(0.32)))
+            .child(label)
+            .child(value_col)
             .into_any_element()
     }
 
@@ -254,12 +294,13 @@ impl EntitySheet {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let theme = cx.theme();
-        let (border, hover, ring, page_bg, secondary, muted) = (
+        let (border, input_border, hover, ring, page_bg, muted_bg, muted) = (
             theme.border,
+            theme.input,
             theme.list_hover,
             theme.ring,
             theme.background,
-            theme.secondary,
+            theme.muted,
             theme.muted_foreground,
         );
         let label = def.label();
@@ -277,9 +318,9 @@ impl EntitySheet {
                 .items_center()
                 .rounded(px(4.))
                 .border_1()
-                .border_color(if focused { ring } else { border.opacity(0.45) })
-                .bg(if focused { page_bg } else { secondary.opacity(0.35) })
-                .when(!focused, move |d| d.hover(move |s| s.bg(hover.opacity(0.65))))
+                .border_color(if focused { ring } else { border })
+                .bg(if focused { page_bg } else { muted_bg })
+                .when(!focused, move |d| d.hover(move |s| s.border_color(input_border).bg(hover.opacity(0.65))))
                 .child(
                     div().w(input_width).min_w(px(48.)).max_w(px(300.)).child(
                         Input::new(&item.input)
@@ -293,7 +334,7 @@ impl EntitySheet {
                     div()
                         .flex_none()
                         .pr_0p5()
-                        .when(!focused, |el| el.opacity(0.45).group_hover(chip_group, |s| s.opacity(1.0)))
+                        .when(!focused, |el| el.opacity(0.55).group_hover(chip_group, |s| s.opacity(1.0)))
                         .child(
                             Button::new(SharedString::from(format!("list-{ix}-remove-{uid}")))
                                 .debug_selector(move || format!("sheet-list-remove-{key}-{uid}"))
@@ -311,6 +352,7 @@ impl EntitySheet {
         let add_key = def.key.clone();
         let add_tip = format!("Add {}", label.to_lowercase());
         h_flex()
+            .min_h(px(28.))
             .flex_wrap()
             .items_center()
             .gap_1p5()
@@ -318,9 +360,9 @@ impl EntitySheet {
             .child(
                 Button::new(SharedString::from(format!("list-{ix}-add")))
                     .debug_selector(move || format!("sheet-list-add-{add_key}"))
-                    .ghost()
+                    .outline()
                     .xsmall()
-                    .px_1p5()
+                    .px_2()
                     .icon(IconName::Plus)
                     .label("Add")
                     .text_color(muted)
@@ -331,112 +373,6 @@ impl EntitySheet {
             )
     }
 
-    /// The name to show for a referenced id, and whether the entity exists.
-    pub(super) fn ref_label(&self, id: &str) -> (SharedString, bool) {
-        match Slug::new(id).ok().and_then(|slug| self.cards.get(&slug)) {
-            Some(card) => (card.name.clone().into(), true),
-            None => (format!("{id} (missing)").into(), false),
-        }
-    }
-
-    fn render_ref(&self, ix: usize, def: &FieldDef, cx: &mut Context<Self>) -> impl IntoElement {
-        let ids = self.ref_ids(ix);
-        let label_for = |id: &str| {
-            if def.kind == FieldKind::Ref {
-                return self.ref_label(id);
-            }
-            let label = self.fields.get(ix).and_then(|f| f.targets.iter().find(|(key, _)| key == id));
-            match label {
-                Some((_, name)) => (name.clone().into(), true),
-                None => (format!("{id} (missing)").into(), false),
-            }
-        };
-        let theme = cx.theme();
-        let (danger, border, muted, secondary) = (theme.danger, theme.border, theme.muted_foreground, theme.secondary);
-        let pick = cx.listener(move |this, _: &ClickEvent, window, cx| this.pick_ref(ix, window, cx));
-        if def.multiple {
-            let chips = ids.into_iter().enumerate().map(|(n, id)| {
-                let (label, found) = label_for(&id);
-                let open = id.clone();
-                let remove = id.clone();
-                h_flex()
-                    .items_center()
-                    .gap_0p5()
-                    .pl_1p5()
-                    .pr_0p5()
-                    .rounded(px(4.))
-                    .bg(secondary.opacity(0.45))
-                    .border_1()
-                    .border_color(border.opacity(0.5))
-                    .when(def.kind == FieldKind::Enum, |chip| {
-                        chip.child(div().text_sm().when(!found, |d| d.text_color(danger)).child(label.clone()))
-                    })
-                    .when(def.kind != FieldKind::Enum, |chip| {
-                        chip.child(
-                            Button::new(SharedString::from(format!("ref-{ix}-open-{n}")))
-                                .ghost()
-                                .xsmall()
-                                .label(label)
-                                .when(!found, |this| this.text_color(danger))
-                                .tooltip("Open")
-                                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.open_ref(ix, &open, cx))),
-                        )
-                    })
-                    .child(
-                        Button::new(SharedString::from(format!("ref-{ix}-remove-{n}")))
-                            .ghost()
-                            .xsmall()
-                            .tab_stop(false)
-                            .icon(IconName::Close)
-                            .tooltip("Remove")
-                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.remove_ref(ix, &remove, cx))),
-                    )
-            });
-            h_flex().flex_wrap().items_center().gap_1p5().children(chips).child(
-                Button::new(SharedString::from(format!("ref-{ix}-add")))
-                    .ghost()
-                    .xsmall()
-                    .icon(IconName::Plus)
-                    .label("Add…")
-                    .text_color(muted)
-                    .tooltip("Choose a value to add")
-                    .on_click(pick),
-            )
-        } else {
-            let current = ids.into_iter().next();
-            let is_none = current.is_none();
-            let (label, found) = match &current {
-                Some(id) => label_for(id),
-                None => ("None".into(), true),
-            };
-            h_flex()
-                .ml(px(-8.))
-                .items_center()
-                .gap_1()
-                .child(
-                    Button::new(SharedString::from(format!("ref-{ix}")))
-                        .ghost()
-                        .small()
-                        .px_2()
-                        .label(label)
-                        .when(is_none, |this| this.text_color(muted).opacity(0.58))
-                        .when(!found, |this| this.text_color(danger))
-                        .tooltip("Choose…")
-                        .on_click(pick),
-                )
-                .children(current.map(|id| {
-                    Button::new(SharedString::from(format!("ref-{ix}-open")))
-                        .ghost()
-                        .xsmall()
-                        .tab_stop(false)
-                        .icon(IconName::ExternalLink)
-                        .text_color(muted)
-                        .tooltip("Open")
-                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.open_ref(ix, &id, cx)))
-                }))
-        }
-    }
-
     pub(super) fn render_others(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let muted = cx.theme().muted_foreground;
         let note = if self.ty.is_some() {
@@ -444,31 +380,34 @@ impl EntitySheet {
         } else {
             "There is no such type; fields are kept as they are."
         };
-        v_flex()
-            .gap_1()
-            .pt_1()
-            .child(
-                h_flex()
-                    .gap_2()
-                    .text_xs()
-                    .child(div().text_color(cx.theme().foreground).font_semibold().child("Other fields"))
-                    .child(div().text_color(muted).child(note)),
-            )
-            .children(self.others.iter().map(|(label, text)| {
-                h_flex()
-                    .items_start()
-                    .gap_2()
-                    .child(
-                        div()
-                            .w(px(OTHER_LABEL_WIDTH))
-                            .flex_none()
-                            .pt(px(2.))
-                            .text_xs()
-                            .text_color(muted)
-                            .truncate()
-                            .child(label.clone()),
-                    )
-                    .child(div().flex_1().min_w_0().text_sm().child(text.clone()))
-            }))
+        let header = card::section_header(
+            "Other fields",
+            Some(self.others.len()),
+            Some(div().text_xs().text_color(muted).child(note).into_any_element()),
+            !self.others.is_empty(),
+            cx,
+        );
+        let rows = self.others.iter().enumerate().map(|(pos, (label, text))| {
+            h_flex()
+                .w_full()
+                .items_start()
+                .px_3()
+                .py_1p5()
+                .when(pos > 0, |el| el.border_t_1().border_color(card::row_divider(cx)))
+                .child(
+                    div()
+                        .w(px(card::KEY_COL_WIDTH))
+                        .flex_none()
+                        .pr_3()
+                        .pt(px(2.))
+                        .text_xs()
+                        .font_medium()
+                        .text_color(muted)
+                        .truncate()
+                        .child(label.clone()),
+                )
+                .child(div().flex_1().min_w_0().text_sm().child(text.clone()))
+        });
+        card::section_card(cx).child(header).child(v_flex().w_full().children(rows))
     }
 }

@@ -230,13 +230,7 @@ impl EntitySheet {
             let subscription = cx.subscribe_in(&input, window, move |this, _, event: &InputEvent, window, cx| {
                 match event {
                     InputEvent::Change => this.field_edited(ix, window, cx),
-                    InputEvent::Focus => {
-                        if let Some(key) = this.fields.get(ix).map(|f| f.def.key.clone()) {
-                            this.revealed_fields.insert(key);
-                        }
-                        cx.notify();
-                    }
-                    InputEvent::Blur => cx.notify(),
+                    InputEvent::Focus | InputEvent::Blur => cx.notify(),
                     InputEvent::PressEnter { .. } => {}
                 }
                 if is_name_part {
@@ -305,13 +299,7 @@ impl EntitySheet {
                 });
                 let subscription = cx.subscribe_in(&input, window, move |this, _, event: &InputEvent, window, cx| match event {
                     InputEvent::Change => this.field_edited(ix, window, cx),
-                    InputEvent::Focus => {
-                        if let Some(key) = this.fields.get(ix).map(|f| f.def.key.clone()) {
-                            this.revealed_fields.insert(key);
-                        }
-                        cx.notify();
-                    }
-                    InputEvent::Blur => cx.notify(),
+                    InputEvent::Focus | InputEvent::Blur => cx.notify(),
                     InputEvent::PressEnter { .. } => {}
                 });
                 (Control::Long(input), vec![subscription])

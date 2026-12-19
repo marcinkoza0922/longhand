@@ -68,10 +68,6 @@ fn sheet_scrolls_fields_and_prose_as_one_document(cx: &mut TestAppContext) {
     }
     let ty: longhand_core::entity::EntityType = toml::from_str(&spec).unwrap();
     let (sheet, _log, cx) = open(cx, mara(), Some(ty));
-    sheet.update(cx, |s, cx| {
-        s.show_empty_fields = true;
-        cx.notify();
-    });
     cx.simulate_resize(gpui::size(gpui::px(900.), gpui::px(500.)));
     cx.update(|window, cx| window.draw(cx).clear(cx));
     cx.run_until_parked();
@@ -188,7 +184,7 @@ kind = "text"
 }
 
 #[gpui::test]
-fn empty_fields_and_redundant_name_parts_hide_until_expanded(cx: &mut TestAppContext) {
+fn attributes_stay_visible_while_empty_fact_and_knowledge_sections_use_quick_add(cx: &mut TestAppContext) {
     let ty: longhand_core::entity::EntityType = toml::from_str(
         r#"
 name = "Character"
@@ -212,6 +208,10 @@ key = "relationships"
 name = "Relationships"
 kind = "facts"
 category = "relationships"
+[[field]]
+key = "knowledge"
+name = "Knowledge"
+kind = "knowledge"
 "#,
     )
     .unwrap();
@@ -222,32 +222,19 @@ category = "relationships"
     cx.update(|window, cx| window.draw(cx).clear(cx));
     cx.run_until_parked();
 
-    // Summary is promoted to the header; redundant name parts, empty role, and empty facts stay hidden.
-    assert!(cx.debug_bounds("sheet-more-fields").is_some(), "Show empty fields toggle is drawn");
+    // All non-summary attributes stay visible in a fixed grid; empty facts and knowledge stay hidden
+    // behind quick-add buttons.
+    sheet.read_with(cx, |s, _| {
+        assert!(s.is_field_visible(0), "first_name stays visible");
+        assert!(s.is_field_visible(1), "last_name stays visible");
+        assert!(s.is_field_visible(2), "empty role stays visible");
+        assert!(!s.is_field_visible(3), "summary is promoted to header");
+        assert!(!s.is_field_visible(4), "empty fact category stays hidden");
+        assert!(!s.is_field_visible(5), "empty knowledge stays hidden");
+    });
     assert!(cx.debug_bounds("sheet-quick-add-fact").is_some(), "quick Add fact action is drawn");
-    assert!(cx.debug_bounds("sf-add-relationships").is_none(), "empty fact category stays hidden at rest");
-
-    // Expanding shows empty fields and hides the quick Add fact button (each category has its own Add).
-    sheet.update(cx, |s, cx| {
-        s.show_empty_fields = true;
-        cx.notify();
-    });
-    cx.update(|window, cx| window.draw(cx).clear(cx));
-    cx.run_until_parked();
-    assert!(cx.debug_bounds("sf-add-relationships").is_some(), "empty fact category shown when expanded");
-    assert!(cx.debug_bounds("sheet-quick-add-fact").is_none(), "quick Add fact hidden when categories are shown");
-
-    // Filling role and then collapsing keeps role visible at rest while hiding empty categories again.
-    retype(&sheet, 2, "protagonist", cx);
-    sheet.update(cx, |s, cx| {
-        s.show_empty_fields = false;
-        cx.notify();
-    });
-    cx.update(|window, cx| window.draw(cx).clear(cx));
-    cx.run_until_parked();
-    assert!(cx.debug_bounds("sf-add-relationships").is_none());
-    assert!(sheet.update_in(cx, |s, w, cx| s.is_field_visible(2, w, cx)), "filled role stays visible");
-    assert!(!sheet.update_in(cx, |s, w, cx| s.is_field_visible(0, w, cx)), "redundant first_name stays hidden");
+    assert!(cx.debug_bounds("sheet-quick-add-knowledge").is_some(), "quick Add knowledge action is drawn");
+    assert!(cx.debug_bounds("sf-add-relationships").is_none(), "empty fact category header stays hidden");
 }
 
 #[gpui::test]

@@ -1,5 +1,6 @@
-//! Rendering `Facts` (uncategorized / other facts) and `Knowledge` fields on
-//! Codex entity sheets with borderless-at-rest rows and hover-revealed actions.
+//! Rendering `Facts` (uncategorized / other facts) and `Knowledge` section
+//! cards on Codex entity dossiers with pill status badges, right-aligned story
+//! anchors, and hairline row dividers.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
@@ -8,11 +9,8 @@ use gpui_kit::*;
 use longhand_core::entity::FieldDef;
 
 use super::KnowledgeEntry;
-use crate::sheet::{EntitySheet, EntitySheetEvent};
+use crate::sheet::{EntitySheet, EntitySheetEvent, card};
 use crate::story::colors::{state_color, state_icon};
-
-/// Fixed width for the knowledge status column so fact statements align.
-const KNOWLEDGE_STATUS_WIDTH: f32 = 96.;
 
 impl EntitySheet {
     /// Subtle "Track knowledge" button shown beside populated canonical Codex
@@ -66,6 +64,7 @@ impl EntitySheet {
         let theme = cx.theme();
         let (muted, hover, danger) = (theme.muted_foreground, theme.list_hover, theme.danger);
         let entity = self.meta.id.clone();
+        let count = self.knowledge.subject_facts.len();
 
         let rows = self.knowledge.subject_facts.iter().enumerate().map(|(ix, fact)| {
             let fid = fact.id.clone();
@@ -75,6 +74,7 @@ impl EntitySheet {
             let tag = Button::new(("sheet-subject-fact-open", ix))
                 .ghost()
                 .xsmall()
+                .tab_stop(false)
                 .flex_1()
                 .min_w_0()
                 .px_1()
@@ -90,7 +90,17 @@ impl EntitySheet {
                         .gap_1p5()
                         .items_center()
                         .when(!fact.truth, |el| {
-                            el.child(div().flex_none().text_size(px(10.)).font_medium().text_color(danger).child("FALSE"))
+                            el.child(
+                                div()
+                                    .flex_none()
+                                    .px_1()
+                                    .rounded(px(3.))
+                                    .bg(danger.opacity(0.14))
+                                    .text_size(px(10.))
+                                    .font_semibold()
+                                    .text_color(danger)
+                                    .child("FALSE"),
+                            )
                         })
                         .child(div().flex_1().min_w_0().text_sm().truncate().child(fact.statement.clone())),
                 );
@@ -99,13 +109,12 @@ impl EntitySheet {
                 .group(row_group.clone())
                 .w_full()
                 .min_w_0()
-                .ml(px(-4.))
                 .items_center()
-                .gap_0p5()
-                .px_1()
-                .py_0p5()
-                .rounded(px(4.))
-                .hover(move |s| s.bg(hover.opacity(0.65)))
+                .gap_1()
+                .px_3()
+                .py_1p5()
+                .when(ix > 0, |el| el.border_t_1().border_color(card::row_divider(cx)))
+                .hover(move |s| s.bg(hover.opacity(0.4)))
                 .child(tag)
                 .child(
                     div()
@@ -130,17 +139,11 @@ impl EntitySheet {
         });
 
         let add_entity = entity.clone();
-        let label = div()
-            .id(SharedString::from(format!("sheet-label-{}", def.key)))
-            .text_xs()
-            .font_medium()
-            .text_color(muted)
-            .when(!def.help.is_empty(), |d| d.tooltip(crate::keys::tip(def.help.clone())))
-            .child(def.label());
         let add_btn = Button::new("sheet-add-other-fact")
             .debug_selector(|| "sheet-add-other-fact".into())
             .ghost()
             .xsmall()
+            .tab_stop(false)
             .icon(IconName::Plus)
             .label("Add…")
             .text_color(muted)
@@ -152,11 +155,21 @@ impl EntitySheet {
                 });
             }));
 
-        v_flex()
+        let header = div()
+            .id(SharedString::from(format!("sheet-label-{}", def.key)))
             .w_full()
-            .gap_0p5()
-            .child(h_flex().w_full().items_center().justify_between().gap_2().child(label).child(add_btn))
-            .children(rows)
+            .when(!def.help.is_empty(), |d| d.tooltip(crate::keys::tip(def.help.clone())))
+            .child(card::section_header(
+                def.label(),
+                Some(count),
+                Some(add_btn.into_any_element()),
+                count > 0,
+                cx,
+            ));
+
+        card::section_card(cx)
+            .child(header)
+            .child(v_flex().w_full().children(rows))
             .into_any_element()
     }
 
@@ -164,6 +177,7 @@ impl EntitySheet {
         let theme = cx.theme();
         let (muted, hover) = (theme.muted_foreground, theme.list_hover);
         let entity = self.meta.id.clone();
+        let count = self.knowledge.knowledge.len();
 
         let render_entry = |id_prefix: &'static str, ix: usize, entry: &KnowledgeEntry, cx: &mut Context<Self>| {
             let color = state_color(entry.state, cx);
@@ -172,73 +186,97 @@ impl EntitySheet {
             let fid_edit = entry.fact_id.clone();
             let who_edit = entity.clone();
             let row_group = SharedString::from(format!("{id_prefix}-group-{ix}"));
-            let mut details = Vec::new();
-            if !entry.anchor_label.is_empty() {
-                details.push(entry.anchor_label.clone());
-            }
+            let mut sub_notes = Vec::new();
             if let Some(belief) = entry.belief.as_deref().filter(|s| !s.is_empty()) {
-                details.push(format!("believes: {belief}"));
+                sub_notes.push(format!("believes: {belief}"));
             }
             if let Some(note) = entry.note.as_deref().filter(|s| !s.is_empty()) {
-                details.push(note.to_owned());
+                sub_notes.push(note.to_owned());
             }
+            let status_pill = h_flex()
+                .px_2()
+                .py(px(1.))
+                .rounded(px(999.))
+                .bg(color.opacity(0.13))
+                .border_1()
+                .border_color(color.opacity(0.32))
+                .gap_1()
+                .items_center()
+                .text_xs()
+                .font_medium()
+                .text_color(color)
+                .child(icon)
+                .child(entry.state.label());
+
+            let anchor = (!entry.anchor_label.is_empty()).then(|| {
+                div()
+                    .flex_none()
+                    .max_w(px(180.))
+                    .truncate()
+                    .text_xs()
+                    .text_color(muted)
+                    .child(entry.anchor_label.clone())
+            });
+
             h_flex()
                 .id((id_prefix, ix))
                 .group(row_group.clone())
                 .w_full()
                 .min_w_0()
-                .ml(px(-4.))
-                .items_start()
-                .gap_2()
-                .px_1()
-                .py_1()
-                .rounded(px(4.))
-                .hover(move |s| s.bg(hover.opacity(0.65)))
+                .items_center()
+                .px_3()
+                .py_1p5()
+                .when(ix > 0, |el| el.border_t_1().border_color(card::row_divider(cx)))
+                .hover(move |s| s.bg(hover.opacity(0.4)))
                 .child(
                     h_flex()
-                        .w(px(KNOWLEDGE_STATUS_WIDTH))
+                        .w(px(card::KEY_COL_WIDTH))
                         .flex_none()
-                        .pt(px(1.))
-                        .gap_1()
+                        .pr_3()
                         .items_center()
-                        .text_xs()
-                        .font_medium()
-                        .text_color(color)
-                        .child(icon)
-                        .child(entry.state.label()),
+                        .child(status_pill),
                 )
                 .child(
-                    v_flex()
-                        .id(SharedString::from(format!("{id_prefix}-open-{ix}")))
+                    h_flex()
                         .flex_1()
                         .min_w_0()
-                        .cursor_pointer()
-                        .on_click(cx.listener(move |_, _, _, cx| {
-                            cx.emit(EntitySheetEvent::OpenFact(fid.clone()));
-                        }))
-                        .child(div().text_sm().truncate().child(entry.statement.clone()))
-                        .when(!details.is_empty(), |el| {
-                            el.child(div().text_xs().text_color(muted).truncate().child(details.join(" · ")))
-                        }),
-                )
-                .child(
-                    div()
-                        .flex_none()
-                        .invisible()
-                        .group_hover(row_group, |s| s.visible())
+                        .items_center()
+                        .gap_2()
                         .child(
-                            Button::new(SharedString::from(format!("{id_prefix}-edit-{ix}")))
-                                .ghost()
-                                .xsmall()
-                                .tab_stop(false)
-                                .icon(assets::IconName::CalendarDays)
-                                .tooltip("Update knowledge state / date")
+                            v_flex()
+                                .id(SharedString::from(format!("{id_prefix}-open-{ix}")))
+                                .flex_1()
+                                .min_w_0()
+                                .gap_0p5()
+                                .cursor_pointer()
                                 .on_click(cx.listener(move |_, _, _, cx| {
-                                    cx.emit(EntitySheetEvent::SetKnowledge {
-                                        entity: who_edit.clone(),
-                                        fact: Some(fid_edit.clone()),
-                                    });
-                                })),
+                                    cx.emit(EntitySheetEvent::OpenFact(fid.clone()));
+                                }))
+                                .child(div().text_sm().truncate().child(entry.statement.clone()))
+                                .when(!sub_notes.is_empty(), |el| {
+                                    el.child(div().text_xs().text_color(muted).truncate().child(sub_notes.join(" · ")))
+                                }),
+                        )
+                        .children(anchor)
+                        .child(
+                            div()
+                                .flex_none()
+                                .invisible()
+                                .group_hover(row_group, |s| s.visible())
+                                .child(
+                                    Button::new(SharedString::from(format!("{id_prefix}-edit-{ix}")))
+                                        .ghost()
+                                        .xsmall()
+                                        .tab_stop(false)
+                                        .icon(assets::IconName::CalendarDays)
+                                        .tooltip("Update knowledge state / date")
+                                        .on_click(cx.listener(move |_, _, _, cx| {
+                                            cx.emit(EntitySheetEvent::SetKnowledge {
+                                                entity: who_edit.clone(),
+                                                fact: Some(fid_edit.clone()),
+                                            });
+                                        })),
+                                ),
                         ),
                 )
         };
@@ -252,17 +290,11 @@ impl EntitySheet {
             .collect();
 
         let add_who = entity.clone();
-        let label = div()
-            .id(SharedString::from(format!("sheet-label-{}", def.key)))
-            .text_xs()
-            .font_medium()
-            .text_color(muted)
-            .when(!def.help.is_empty(), |d| d.tooltip(crate::keys::tip(def.help.clone())))
-            .child(def.label());
         let add_btn = Button::new("sheet-add-knowledge")
             .debug_selector(|| "sheet-add-knowledge".into())
             .ghost()
             .xsmall()
+            .tab_stop(false)
             .icon(IconName::Plus)
             .label("Add / update…")
             .text_color(muted)
@@ -270,11 +302,21 @@ impl EntitySheet {
                 cx.emit(EntitySheetEvent::SetKnowledge { entity: add_who.clone(), fact: None });
             }));
 
-        v_flex()
+        let header = div()
+            .id(SharedString::from(format!("sheet-label-{}", def.key)))
             .w_full()
-            .gap_0p5()
-            .child(h_flex().w_full().items_center().justify_between().gap_2().child(label).child(add_btn))
-            .children(rows)
+            .when(!def.help.is_empty(), |d| d.tooltip(crate::keys::tip(def.help.clone())))
+            .child(card::section_header(
+                def.label(),
+                Some(count),
+                Some(add_btn.into_any_element()),
+                count > 0,
+                cx,
+            ));
+
+        card::section_card(cx)
+            .child(header)
+            .child(v_flex().w_full().children(rows))
             .into_any_element()
     }
 }

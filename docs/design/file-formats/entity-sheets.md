@@ -94,14 +94,16 @@ ID changes cascade into both `changes` values and anchors.
 disable inherited ones ([The Codex](../sections/codex.md#subtypes)).
 
 **In the app** (milestone 3), an entity sheet opens in the editor area as a
-single scrolling document with a pinned formatting toolbar: header (with the
-entry's `summary` promoted directly beneath the title), collapsible Details
-form (populated fields grouped into a two-column attribute grid, structured
-facts/distances, and knowledge; unused fields and empty fact categories tucked
-behind **Show empty fields** with quick **Add fact…** / **Add distance…**
-actions; inline chip lists; and clock/eye controls revealed on hover or focus
-unless active), divider, and inline prose notes scrolling together. Fields a
-sheet has but its type doesn't are kept and shown read-only. In the inspector,
+structured full-pane dossier (no narrow paper sheet on a desk outside focus
+mode): a clear masthead (type pill/selector, title, optional world breadcrumb,
+lightly framed `summary`, and `View as of…` / stale banners), followed by
+distinct bordered section cards with aligned key–value rails — a collapsible
+**Details** property table with framed controls, populated structured fact and
+distance cards, a **Knowledge** card with status pills and right-aligned story
+anchors, read-only **Other fields** when present, quick-add buttons for empty
+fact/knowledge/distance sections, and a **Notes** card with its own inline
+formatting toolbar (`B`, `I`, block quote) in the card header. Fields a sheet
+has but its type doesn't are kept and shown read-only. In the inspector,
 **Referenced by** groups references by kind (POV, entry types, Facts,
 Findings). [Schemas](../ui/novel-settings.md#the-pages)
 edits types (whose IDs derive automatically from their names), and the binder

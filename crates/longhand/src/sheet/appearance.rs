@@ -1,6 +1,6 @@
 //! Appearance and species appearance-table field controls on Codex sheets.
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -146,13 +146,13 @@ impl EntitySheet {
             .id(SharedString::from(format!("sheet-appearance-card-{}", def.key)))
             .group(row_group.clone())
             .w_full()
+            .min_h(px(28.))
             .items_center()
             .justify_between()
             .gap_2()
-            .py_0p5()
             .rounded(px(4.))
             .cursor_pointer()
-            .hover(move |s| s.bg(hover.opacity(0.65)))
+            .when(!empty, move |d| d.hover(move |s| s.bg(hover.opacity(0.45))))
             .on_click(cx.listener(move |_, _, _, cx| {
                 cx.emit(EntitySheetEvent::EditAppearance { field_index: ix });
             }))
@@ -165,10 +165,9 @@ impl EntitySheet {
                     .child(
                         Button::new(SharedString::from(format!("sheet-edit-appearance-{}", def.key)))
                             .debug_selector(|| "sheet-edit-appearance".into())
-                            .ghost()
+                            .outline()
                             .xsmall()
-                            .px_1p5()
-                            .ml(px(-6.))
+                            .px_2()
                             .icon(IconName::Plus)
                             .label(button_label)
                             .text_color(muted)
@@ -191,13 +190,12 @@ impl EntitySheet {
                 el.child(
                     div()
                         .flex_none()
-                        .invisible()
-                        .group_hover(row_group, |s| s.visible())
                         .child(
                             Button::new(SharedString::from(format!("sheet-edit-appearance-{}", def.key)))
                                 .debug_selector(|| "sheet-edit-appearance".into())
-                                .ghost()
+                                .outline()
                                 .xsmall()
+                                .tab_stop(false)
                                 .label(button_label)
                                 .text_color(muted)
                                 .on_click(cx.listener(move |_, _, _, cx| {
@@ -261,13 +259,13 @@ impl EntitySheet {
             .id(SharedString::from(format!("sheet-appearance-table-card-{}", def.key)))
             .group(row_group.clone())
             .w_full()
+            .min_h(px(28.))
             .items_center()
             .justify_between()
             .gap_2()
-            .py_0p5()
             .rounded(px(4.))
             .cursor_pointer()
-            .hover(move |s| s.bg(hover.opacity(0.65)))
+            .when(!empty, move |d| d.hover(move |s| s.bg(hover.opacity(0.45))))
             .on_click(cx.listener(move |_, _, _, cx| {
                 cx.emit(EntitySheetEvent::EditAppearanceTable { field_index: ix });
             }))
@@ -275,12 +273,12 @@ impl EntitySheet {
             .child(
                 div()
                     .flex_none()
-                    .when(!empty, |el| el.invisible().group_hover(row_group, |s| s.visible()))
                     .child(
                         Button::new(SharedString::from(format!("sheet-edit-appearance-table-{}", def.key)))
                             .debug_selector(|| "sheet-edit-appearance-table".into())
-                            .ghost()
+                            .outline()
                             .xsmall()
+                            .tab_stop(false)
                             .label(button_label)
                             .text_color(muted)
                             .on_click(cx.listener(move |_, _, _, cx| {
