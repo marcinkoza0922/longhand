@@ -180,7 +180,7 @@ impl Workspace {
             EntitySheetEvent::MarkUpToDate(_)
             | EntitySheetEvent::NamesFinished
             | EntitySheetEvent::ChangeType(_)
-            | EntitySheetEvent::AddSubjectFact(_)
+            | EntitySheetEvent::QuickAddOtherFact { .. }
             | EntitySheetEvent::RemoveSubjectFact { .. }
             | EntitySheetEvent::SetKnowledge { .. }
             | EntitySheetEvent::TrackFieldFact { .. }
@@ -190,7 +190,9 @@ impl Workspace {
             | EntitySheetEvent::DeleteFact(_)
             | EntitySheetEvent::QuickAddRoute { .. }
             | EntitySheetEvent::DeleteRoute(_)
-            | EntitySheetEvent::OpenWorldSettings => {}
+            | EntitySheetEvent::OpenWorldSettings
+            | EntitySheetEvent::EditAppearance { .. }
+            | EntitySheetEvent::EditAppearanceTable { .. } => {}
         }
     }
 

@@ -130,58 +130,29 @@ impl Workspace {
         });
     }
 
-    /// Link an existing or newly created fact to `entity` via `Fact.subjects`.
-    pub(super) fn add_subject_fact(&mut self, entity: Slug, window: &mut Window, cx: &mut Context<Self>) {
-        let mut facts: Vec<(Slug, String, String)> = self
-            .project
-            .records::<Fact>()
-            .values()
-            .filter(|f| !f.subjects.contains(&entity))
-            .map(|f| (f.id.clone(), f.statement.clone(), self.fact_picker_detail(f)))
-            .collect();
-        facts.sort_by_key(|(_, s, _)| s.to_lowercase());
-        let items: Vec<PickerItem> = facts
-            .iter()
-            .map(|(_, statement, detail)| PickerItem::new(statement.clone()).detail(detail.clone()))
-            .collect();
-        let this = cx.entity().downgrade();
-        let this_builder = cx.entity().downgrade();
-        let entity_for_builder = entity.clone();
-        let picker = Picker::open_or_create(
-            "Link or create a fact…",
-            items,
-            "New fact",
-            move |picked, _window, cx| {
-                this.update(cx, |ws, cx| match picked {
-                    Picked::Item(ix) => {
-                        let Some((fact_id, _, _)) = facts.get(ix) else { return };
-                        ws.link_subject_fact(&entity, fact_id, cx);
+    /// Create a freeform fact directly in an entry's "Other facts" area for
+    /// details that don't fit the structured fields.
+    pub(super) fn quick_add_other_fact(&mut self, entity: Slug, statement: String, cx: &mut Context<Self>) {
+        let statement = statement.trim();
+        if statement.is_empty() {
+            return;
+        }
+        match self.project.create_record::<Fact>(statement) {
+            Ok(fact_id) => {
+                if let Some(mut fact) = self.project.record::<Fact>(&fact_id).cloned() {
+                    if !fact.subjects.contains(&entity) {
+                        fact.subjects.push(entity);
                     }
-                    Picked::New(statement) => match ws.project.create_record::<Fact>(&statement) {
-                        Ok(fact_id) => ws.link_subject_fact(&entity, &fact_id, cx),
-                        Err(e) => ws.report_error(e, cx),
-                    },
-                })
-                .ok(); // gone with its window
-            },
-            window,
-            cx,
-        );
-        picker.update(cx, |picker, _| {
-            picker.set_create_hint("Not listed? Type a statement, or choose New fact…");
-            picker.set_create_prompt(move |query, window, cx| {
-                window.close_dialog(cx);
-                let ws_defer = this_builder.clone();
-                let init = FactBuilderInit {
-                    subject: Some(entity_for_builder.clone()),
-                    initial_text: query,
-                    ..FactBuilderInit::default()
-                };
-                window.defer(cx, move |window, cx| {
-                    ws_defer.update(cx, |ws, cx| ws.open_fact_builder(init, window, cx)).ok();
-                });
-            });
-        });
+                    if let Err(e) = self.project.save_record(fact) {
+                        self.report_error(e, cx);
+                        return;
+                    }
+                }
+                self.story_changed(cx);
+                self.schedule_commit(cx);
+            }
+            Err(e) => self.report_error(e, cx),
+        }
     }
 
     /// Create a structured fact inline from a categorized Codex section.
@@ -217,23 +188,32 @@ impl Workspace {
         });
     }
 
-    fn link_subject_fact(&mut self, entity: &Slug, fact_id: &Slug, cx: &mut Context<Self>) {
+    /// Remove an entry's "Other fact": delete it when it belongs solely to
+    /// this entry, or unlink `entity` from `Fact.subjects` when shared.
+    pub(super) fn remove_subject_fact(
+        &mut self,
+        entity: &Slug,
+        fact_id: &Slug,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(mut fact) = self.project.record::<Fact>(fact_id).cloned() else { return };
-        if !fact.subjects.contains(entity) {
-            fact.subjects.push(entity.clone());
-            match self.project.save_record(fact) {
-                Ok(()) => {
+        let solely_here = fact.structure.is_none()
+            && fact.field.is_none()
+            && fact.subjects.iter().all(|s| s == entity);
+        if solely_here {
+            if fact.states.is_empty() {
+                if let Err(e) = self.project.delete_record::<Fact>(fact_id) {
+                    self.report_error(e, cx);
+                } else {
                     self.story_changed(cx);
                     self.schedule_commit(cx);
                 }
-                Err(e) => self.report_error(e, cx),
+            } else {
+                self.delete_structured_fact(fact_id.clone(), window, cx);
             }
+            return;
         }
-    }
-
-    /// Unlink `fact_id` from `entity` (`Fact.subjects`).
-    pub(super) fn remove_subject_fact(&mut self, entity: &Slug, fact_id: &Slug, cx: &mut Context<Self>) {
-        let Some(mut fact) = self.project.record::<Fact>(fact_id).cloned() else { return };
         let before = fact.subjects.len();
         fact.subjects.retain(|s| s != entity);
         if fact.subjects.len() != before {

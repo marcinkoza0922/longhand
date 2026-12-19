@@ -168,21 +168,27 @@ impl DatePanel {
         let DatePanelInit { time, own, only_date, lookup } = init;
         let time = time.unwrap_or_default();
         let calendars = lookup.calendars();
-        let chosen = time.calendar.clone().filter(|id| calendars.get(id).is_some());
-        let chosen = chosen.unwrap_or_else(|| calendars.default_id().clone());
-        let choices: Vec<Choice> =
-            calendars.iter().map(|(id, c)| Choice::new(c.name.clone(), Some(id.to_string()))).collect();
+        let stored_cal = time.calendar.clone().filter(|id| calendars.get(id).is_some());
+        let chosen = stored_cal.clone().unwrap_or_else(|| calendars.preferred_date_calendar().clone());
         let mut subscriptions = Vec::new();
 
-        let calendar = Some(choice_state(choices, Some(chosen.to_string()), window, cx));
-        if let Some(select) = &calendar {
-            subscriptions.push(cx.subscribe_in(select, window, |this, _, _: &SelectEvent<Vec<Choice>>, window, cx| {
+        let calendar = if calendars.show_calendar_choice(stored_cal.as_ref()) {
+            let choices: Vec<Choice> = calendars
+                .date_calendar_options(stored_cal.as_ref())
+                .into_iter()
+                .map(|(id, c)| Choice::new(c.name.clone(), Some(id.to_string())))
+                .collect();
+            let select = choice_state(choices, Some(chosen.to_string()), window, cx);
+            subscriptions.push(cx.subscribe_in(&select, window, |this, _, _: &SelectEvent<Vec<Choice>>, window, cx| {
                 let calendar = this.calendar(cx).clone();
                 this.from.set_calendar(&calendar, window, cx);
                 this.to.set_calendar(&calendar, window, cx);
                 cx.notify();
             }));
-        }
+            Some(select)
+        } else {
+            None
+        };
 
         let read = |text: Option<&DateText>| text.and_then(|text| Date::parse(text.as_str()).ok());
         let calendar_shown = calendars.get(&chosen).unwrap_or_else(|| calendars.default_calendar()).clone();
@@ -246,7 +252,9 @@ impl DatePanel {
 
     fn calendar_id(&self, cx: &App) -> Slug {
         let chosen = self.calendar.as_ref().and_then(|select| select.read(cx).selected_value().cloned().flatten());
-        chosen.and_then(|id| Slug::new(id).ok()).unwrap_or_else(|| self.lookup.calendars().default_id().clone())
+        chosen
+            .and_then(|id| Slug::new(id).ok())
+            .unwrap_or_else(|| self.lookup.calendars().preferred_date_calendar().clone())
     }
 
     fn calendar(&self, cx: &App) -> &Calendar {

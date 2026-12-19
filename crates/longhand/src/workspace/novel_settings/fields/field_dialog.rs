@@ -343,9 +343,12 @@ impl Render for FieldEditor {
             | FieldKind::Bool
             | FieldKind::Scene
             | FieldKind::Thread
-            | FieldKind::Knowledge => {}
+            | FieldKind::Knowledge
+            | FieldKind::Appearance
+            | FieldKind::AppearanceTable => {}
         }
-        let show_metadata = self.target.starts_with("codex:") && !matches!(kind, FieldKind::Facts | FieldKind::Knowledge);
+        let show_metadata = self.target.starts_with("codex:")
+            && !matches!(kind, FieldKind::Facts | FieldKind::Knowledge | FieldKind::AppearanceTable);
         form = form.when(show_metadata, |form| {
             form.child(
                 form_row("In-world fact", cx).child(

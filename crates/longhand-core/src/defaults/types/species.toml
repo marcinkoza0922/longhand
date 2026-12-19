@@ -43,6 +43,13 @@ name = "Senses & traits"
 kind = "list"
 
 [[field]]
+key = "appearance_table"
+name = "Appearance table"
+kind = "appearance_table"
+metadata = true
+help = "Physical traits shown in the Appearance menu for characters of this species. Leave empty to use the Human default."
+
+[[field]]
 key = "default_travel_mode"
 name = "Default travel mode"
 kind = "text"

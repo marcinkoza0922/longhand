@@ -73,6 +73,10 @@ pub(super) const CODEX: &[Tool] = &[
                     "items": { "type": "string" },
                     "description": "Keys of inherited parent fields to disable on this subtype. Omit to keep existing ones.",
                 },
+                "show_when_empty": {
+                    "type": "boolean",
+                    "description": "Whether this Codex type is listed in the binder even when it has no entries. Omit to keep existing setting.",
+                },
                 "fields": {
                     "type": "array",
                     "description": "The type's fields, in order.",

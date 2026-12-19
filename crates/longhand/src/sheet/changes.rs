@@ -34,12 +34,12 @@ pub(super) struct ChangeDraft {
     pub index: Option<usize>,
     pub from_kind: Entity<ChoiceState>,
     pub from_date: Entity<InputState>,
-    pub from_cal: Entity<ChoiceState>,
+    pub from_cal: Option<Entity<ChoiceState>>,
     pub from_event: Entity<ChoiceState>,
     pub from_scene: Entity<ChoiceState>,
     pub until_kind: Entity<ChoiceState>,
     pub until_date: Entity<InputState>,
-    pub until_cal: Entity<ChoiceState>,
+    pub until_cal: Option<Entity<ChoiceState>>,
     pub until_event: Entity<ChoiceState>,
     pub until_scene: Entity<ChoiceState>,
     pub value_input: Option<Entity<InputState>>,
@@ -105,7 +105,7 @@ impl EntitySheet {
         cx: &mut Context<Self>,
     ) {
         let existing = index.and_then(|i| self.meta.changes.get(i)).cloned();
-        let default_cal = self.cards.calendars.default_id().to_string();
+        let default_cal = self.cards.calendars.preferred_date_calendar().to_string();
         let mut subs = Vec::new();
         let sub_select = |select: &Entity<ChoiceState>, subs: &mut Vec<Subscription>, cx: &mut Context<Self>| {
             subs.push(cx.subscribe(select, |_, _, _: &SelectEvent<Vec<Choice>>, cx| cx.notify()));
@@ -191,9 +191,12 @@ impl EntitySheet {
             ),
         };
 
-        let cal_choices = |selected: &str| {
+        let build_cal = |selected: &str, window: &mut Window, cx: &mut Context<Self>| {
             let stored = Slug::new(selected).ok();
-            dates::calendar_choices(&self.cards.calendars, stored.as_ref())
+            self.cards.calendars.show_calendar_choice(stored.as_ref()).then(|| {
+                let choices = dates::calendar_choices(&self.cards.calendars, stored.as_ref());
+                choice_state(choices, Some(selected.to_owned()), window, cx)
+            })
         };
         let event_choices = |selected: Option<&str>| make_story_choices(&self.story.events, selected, "No events");
         let scene_choices = |selected: Option<&str>| make_story_choices(&self.story.scenes, selected, "No scenes");
@@ -201,14 +204,14 @@ impl EntitySheet {
         let from_kind = choice_state(from_kinds, Some(f_kind.into()), window, cx);
         sub_select(&from_kind, &mut subs, cx);
         let from_date = cx.new(|cx| InputState::new(window, cx).placeholder("YYYY-MM-DD").default_value(f_date_v));
-        let from_cal = choice_state(cal_choices(&f_cal_v), Some(f_cal_v), window, cx);
+        let from_cal = build_cal(&f_cal_v, window, cx);
         let from_event = choice_state(event_choices(f_ev_v.as_deref()), f_ev_v, window, cx);
         let from_scene = choice_state(scene_choices(f_sc_v.as_deref()), f_sc_v, window, cx);
 
         let until_kind = choice_state(until_kinds, u_kind, window, cx);
         sub_select(&until_kind, &mut subs, cx);
         let until_date = cx.new(|cx| InputState::new(window, cx).placeholder("YYYY-MM-DD").default_value(u_date_v));
-        let until_cal = choice_state(cal_choices(&u_cal_v), Some(u_cal_v), window, cx);
+        let until_cal = build_cal(&u_cal_v, window, cx);
         let until_event = choice_state(event_choices(u_ev_v.as_deref()), u_ev_v, window, cx);
         let until_scene = choice_state(scene_choices(u_sc_v.as_deref()), u_sc_v, window, cx);
 
@@ -296,12 +299,16 @@ impl EntitySheet {
             FieldKind::Date => {
                 let text = existing.filter(|v| !v.is_null()).map(fields::date_text).unwrap_or_default();
                 let stored_cal = dates::calendar(fields::date_base(existing).as_ref());
-                let cal_choices = dates::calendar_choices(&self.cards.calendars, stored_cal.as_ref());
-                let selected_cal = stored_cal.unwrap_or_else(|| self.cards.calendars.default_id().clone()).to_string();
                 let input =
                     cx.new(|cx| InputState::new(window, cx).placeholder("Date (blank to clear)").default_value(text));
-                let cal = choice_state(cal_choices, Some(selected_cal), window, cx);
-                (Some(input), None, Some(cal))
+                let cal = self.cards.calendars.show_calendar_choice(stored_cal.as_ref()).then(|| {
+                    let cal_choices = dates::calendar_choices(&self.cards.calendars, stored_cal.as_ref());
+                    let selected_cal = stored_cal
+                        .unwrap_or_else(|| self.cards.calendars.preferred_date_calendar().clone())
+                        .to_string();
+                    choice_state(cal_choices, Some(selected_cal), window, cx)
+                });
+                (Some(input), None, cal)
             }
             FieldKind::Text
             | FieldKind::Longtext
@@ -315,7 +322,9 @@ impl EntitySheet {
             | FieldKind::Section
             | FieldKind::Thread
             | FieldKind::Facts
-            | FieldKind::Knowledge => {
+            | FieldKind::Knowledge
+            | FieldKind::Appearance
+            | FieldKind::AppearanceTable => {
                 let text = match existing {
                     None | Some(Value::Null) => String::new(),
                     Some(v) if kind == FieldKind::Quantity => fields::quantity_text(v),

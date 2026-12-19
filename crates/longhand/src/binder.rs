@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use gpui_kit::SharedString;
 use gpui_kit::component::tree::TreeItem;
-use longhand_core::entity::{DEFAULT_TYPES, EntityFile};
+use longhand_core::entity::EntityFile;
 use longhand_core::note::NotePath;
 use longhand_core::story::time::TimeRef;
 use longhand_core::{Project, Slug};
@@ -169,13 +169,6 @@ fn section_items(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool)
     made.remove(&None).unwrap_or_default().into_iter().rev().collect()
 }
 
-/// Whether a type is listed while it has no entries: Characters, Events and
-/// Locations, which a novel starts with, and the types its writer made.
-fn listed_when_empty(kind: &Slug) -> bool {
-    matches!(kind.as_str(), "character" | "location" | "event")
-        || DEFAULT_TYPES.iter().all(|(id, _)| *id != kind.as_str())
-}
-
 /// "Characters (3)", or "Characters" when there are none.
 fn counted(name: &str, n: usize) -> String {
     if n == 0 { name.to_owned() } else { format!("{name} ({n})") }
@@ -194,7 +187,7 @@ fn codex_type_item(
 ) -> Option<TreeItem> {
     let ty = project.entity_type(kind)?;
     let total_entries = project.entities_in_subtree(kind).len();
-    if !is_subtype && total_entries == 0 && !everything && !listed_when_empty(kind) {
+    if total_entries == 0 && !everything && !ty.is_shown_when_empty(kind) {
         return None;
     }
     let display = if is_subtype { ty.name.clone() } else { capitalize(ty.plural.as_str()) };

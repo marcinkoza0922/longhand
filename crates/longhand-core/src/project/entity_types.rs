@@ -69,6 +69,7 @@ impl Project {
             parent: parent.cloned(),
             disabled_fields: Vec::new(),
             no_auto_link: false,
+            show_when_empty: None,
             fields,
             extra: toml::Table::new(),
         };

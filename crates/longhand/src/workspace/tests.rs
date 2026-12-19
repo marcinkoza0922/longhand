@@ -287,6 +287,7 @@ fn checkpoint_commits_with_the_writers_message(cx: &mut TestAppContext) {
 }
 
 mod annotations;
+mod appearance;
 mod codex;
 mod binder;
 mod binder_mouse;

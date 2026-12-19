@@ -72,14 +72,20 @@ impl Workspace {
         let event_select = choice_state(event_choices, default_event, window, cx);
 
         let date_input = cx.new(|cx| InputState::new(window, cx).placeholder("e.g. 1420-03-15").default_value(init_date));
-        let cal_choices: Vec<Choice> = self
-            .project
-            .calendars()
-            .iter()
-            .map(|(id, cal)| Choice::new(cal.name.clone(), Some(id.to_string())))
-            .collect();
-        let default_cal = init_cal.unwrap_or_else(|| self.project.calendars().default_id().to_string());
-        let cal_select = choice_state(cal_choices, Some(default_cal), window, cx);
+        let init_cal_slug = init_cal.as_deref().and_then(|s| Slug::new(s).ok());
+        let default_cal_id = self.project.calendars().default_id().clone();
+        let preferred_cal_id = self.project.calendars().preferred_date_calendar().clone();
+        let cal_select = self.project.calendars().show_calendar_choice(init_cal_slug.as_ref()).then(|| {
+            let cal_choices: Vec<Choice> = self
+                .project
+                .calendars()
+                .date_calendar_options(init_cal_slug.as_ref())
+                .into_iter()
+                .map(|(id, cal)| Choice::new(cal.name.clone(), Some(id.to_string())))
+                .collect();
+            let default_cal = init_cal.unwrap_or_else(|| preferred_cal_id.to_string());
+            choice_state(cal_choices, Some(default_cal), window, cx)
+        });
 
         let belief_input = cx.new(|cx| {
             InputState::new(window, cx)
@@ -103,7 +109,6 @@ impl Workspace {
         let error: Rc<RefCell<Option<SharedString>>> = Rc::new(RefCell::new(None));
         let this = cx.entity().downgrade();
         let statement = fact.statement.clone();
-        let default_cal_id = self.project.calendars().default_id().clone();
 
         window.open_dialog(cx, move |dialog, _window, cx| {
             let theme = cx.theme();
@@ -121,7 +126,8 @@ impl Workspace {
             );
             let (bl_ok, sr_ok, nt_ok) = (belief_input.clone(), source_input.clone(), note_input.clone());
             let (this_ok, err_ok) = (this.clone(), error.clone());
-            let (entity_ok, fact_ok, default_cal_ok) = (entity.clone(), fact_id.clone(), default_cal_id.clone());
+            let (entity_ok, fact_ok, default_cal_ok, pref_cal_ok) =
+                (entity.clone(), fact_id.clone(), default_cal_id.clone(), preferred_cal_id.clone());
 
             dialog
                 .title(format!("Knowledge · {entity_name}"))
@@ -147,7 +153,11 @@ impl Workspace {
                                             h_flex()
                                                 .gap_1p5()
                                                 .child(div().flex_1().min_w_0().child(Input::new(&date_input).small()))
-                                                .child(div().w(px(150.)).child(Select::new(&cal_select).small())),
+                                                .children(
+                                                    cal_select
+                                                        .as_ref()
+                                                        .map(|sel| div().w(px(150.)).child(Select::new(sel).small())),
+                                                ),
                                         )
                                     }),
                             ),
@@ -200,12 +210,11 @@ impl Workspace {
                                 *err_ok.borrow_mut() = Some("Enter a date.".into());
                                 return false;
                             }
-                            let cal = cl_ok
-                                .read(cx)
-                                .selected_value()
-                                .and_then(Option::as_deref)
-                                .and_then(|s| Slug::new(s).ok())
-                                .filter(|c| *c != default_cal_ok);
+                            let chosen = cl_ok
+                                .as_ref()
+                                .and_then(|sel| sel.read(cx).selected_value().and_then(Option::as_deref).and_then(|s| Slug::new(s).ok()))
+                                .unwrap_or_else(|| pref_cal_ok.clone());
+                            let cal = (chosen != default_cal_ok).then_some(chosen);
                             Anchor::Date { at, calendar: cal }
                         }
                         _ => Anchor::Start,

@@ -35,7 +35,9 @@ impl EntitySheet {
                 | longhand_core::entity::FieldKind::Bool
                 | longhand_core::entity::FieldKind::Scene
                 | longhand_core::entity::FieldKind::Section
-                | longhand_core::entity::FieldKind::Thread => fields::get(&self.meta, &f.def.key).is_some(),
+                | longhand_core::entity::FieldKind::Thread
+                | longhand_core::entity::FieldKind::Appearance
+                | longhand_core::entity::FieldKind::AppearanceTable => fields::get(&self.meta, &f.def.key).is_some(),
             })
             .count();
         defined + self.others.len()
@@ -328,7 +330,7 @@ impl Render for EntitySheet {
                 .id("entity-sheet-prose-tail")
                 .debug_selector(|| "entity-sheet-prose-tail".into())
                 .flex_1()
-                .min_h(px(180.))
+                .min_h(px(32.))
                 .w_full()
                 .flex()
                 .justify_center()

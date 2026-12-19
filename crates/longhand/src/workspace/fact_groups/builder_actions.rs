@@ -200,13 +200,13 @@ impl FactBuilderView {
                     if at.is_empty() {
                         return Err(format!("Enter a date for {which}."));
                     }
-                    let cal = controls
+                    let chosen = controls
                         .calendar
-                        .read(cx)
-                        .selected_value()
-                        .cloned()
-                        .flatten()
-                        .and_then(|s| Slug::new(s).ok());
+                        .as_ref()
+                        .and_then(|sel| sel.read(cx).selected_value().cloned().flatten())
+                        .and_then(|s| Slug::new(s).ok())
+                        .unwrap_or_else(|| project.calendars().preferred_date_calendar().clone());
+                    let cal = (chosen != *project.calendars().default_id()).then_some(chosen);
                     project.calendars().span(&at, cal.as_ref()).map_err(|e| format!("Invalid {which} date: {e}"))?;
                     Ok(Some(SpanAnchor::Date { at, calendar: cal }))
                 }

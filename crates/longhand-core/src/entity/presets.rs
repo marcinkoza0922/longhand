@@ -260,6 +260,7 @@ pub fn custom_entity_type(id: Slug, name: &str, plural: Slug) -> (Slug, EntityTy
         parent: None,
         disabled_fields: Vec::new(),
         no_auto_link: false,
+        show_when_empty: None,
         fields: vec![summary, facts_field()],
         extra: toml::Table::new(),
     };
@@ -289,6 +290,7 @@ fn make_type(id: &str, name: &str, plural: &str, icon: &str, fields: Vec<FieldDe
         parent: None,
         disabled_fields: Vec::new(),
         no_auto_link: false,
+        show_when_empty: None,
         fields,
         extra: toml::Table::new(),
     };

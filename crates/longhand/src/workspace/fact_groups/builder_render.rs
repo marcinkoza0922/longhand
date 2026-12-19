@@ -424,7 +424,12 @@ fn render_anchor_row(label: &'static str, controls: &AnchorControls, cx: &App) -
         "date" => {
             row = row
                 .child(div().flex_1().min_w_0().child(Input::new(&controls.date).small()))
-                .child(div().w(px(130.)).flex_none().child(Select::new(&controls.calendar).small()));
+                .children(
+                    controls
+                        .calendar
+                        .as_ref()
+                        .map(|cal| div().w(px(130.)).flex_none().child(Select::new(cal).small())),
+                );
         }
         _ => {}
     }

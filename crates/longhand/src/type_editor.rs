@@ -1,5 +1,6 @@
 //! Codex-specific details in Project settings: name, folder and icon.
 
+use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
@@ -24,6 +25,7 @@ pub struct TypeEditor {
     usage: TypeUsage,
     name: Entity<InputState>,
     plural: Entity<InputState>,
+    show_when_empty: bool,
     error: Option<String>,
     _subscriptions: Vec<Subscription>,
 }
@@ -43,12 +45,14 @@ impl TypeEditor {
         };
         let (name, s1) = input(ty.name.clone(), "Name", window, cx);
         let (plural, s2) = input(ty.plural.to_string(), "characters", window, cx);
+        let show_when_empty = ty.is_shown_when_empty(&id);
         Self {
             id,
             ty,
             usage,
             name,
             plural,
+            show_when_empty,
             error: None,
             _subscriptions: vec![s1, s2],
         }
@@ -74,6 +78,12 @@ impl TypeEditor {
             return Err(format!("“{plural}” is a folder of the Codex's own; choose another folder name."));
         }
         let icon = self.ty.icon.clone();
+        let default_shown = EntityType::default_shown_when_empty(&self.id, self.ty.parent.is_some());
+        let show_when_empty = if self.ty.show_when_empty.is_none() && self.show_when_empty == default_shown {
+            None
+        } else {
+            Some(self.show_when_empty)
+        };
         Ok(EntityType {
             id: self.ty.id.clone(),
             name,
@@ -82,6 +92,7 @@ impl TypeEditor {
             parent: self.ty.parent.clone(),
             disabled_fields: self.ty.disabled_fields.clone(),
             no_auto_link: self.ty.no_auto_link,
+            show_when_empty,
             fields: self.ty.fields.clone(),
             extra: self.ty.extra.clone(),
         })
@@ -131,7 +142,19 @@ impl Render for TypeEditor {
                         )),
                 ),
             )
-            .child(form_row("Icon", cx).child(self.icon_button(cx)));
+            .child(form_row("Icon", cx).child(self.icon_button(cx)))
+            .child(
+                form_row("Binder", cx).child(
+                    Checkbox::new("type-show-when-empty")
+                        .debug_selector(|| "type-show-when-empty".into())
+                        .checked(self.show_when_empty)
+                        .label("Show in binder even when empty")
+                        .on_click(cx.listener(|this, on: &bool, _, cx| {
+                            this.show_when_empty = *on;
+                            cx.notify();
+                        })),
+                ),
+            );
         let column = v_flex()
             .w_full()
             .gap_2()

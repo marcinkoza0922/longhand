@@ -4442,9 +4442,10 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> Element for TextElement<M, R
         // left a band of empty space the cursor could never reach.
         // longhand: less what rows shorter than a line height fall short by.
         let content_rows = total_wrapped_lines as f64 - state.display_map.row_height_shortfall();
+        // longhand: laid-out height of text and spacers before viewport floor or trailing margin.
+        let document_height_f64 = (content_rows * f64::from(f32::from(line_height))).max(0.0);
         let scroll_height_f64 = fit_content_height_f64(
-            content_rows * f64::from(f32::from(line_height))
-                + f64::from(f32::from(empty_bottom_height.max(ghost_lines_height))),
+            document_height_f64 + f64::from(f32::from(empty_bottom_height.max(ghost_lines_height))),
             f64::from(f32::from(bounds.size.height)),
             window.scale_factor(),
         );
@@ -4724,6 +4725,8 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> Element for TextElement<M, R
                     )
                 })
                 || state.scroll_size != scroll_size
+                // longhand: notify inline hosts when wrapped height grows or shrinks inside the viewport.
+                || (state.document_height_f64 - document_height_f64).abs() > 0.01
                 || state.last_layout.as_ref().is_none_or(|layout| {
                     let caret_moved = origin.is_none_or(|origin| {
                         match (layout.cursor_bounds, last_layout.cursor_bounds) {
@@ -4755,6 +4758,7 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> Element for TextElement<M, R
             state.last_selected_range = Some(selected_range);
             state.scroll_size = scroll_size;
             state.scroll_height_f64 = scroll_height_f64;
+            state.document_height_f64 = document_height_f64;
             state.update_scroll_offset_parts(cursor_scroll_offset.x, final_scroll_y_f64, cx);
             state.deferred_scroll_offset = None;
             state.deferred_scroll_y_f64 = None;

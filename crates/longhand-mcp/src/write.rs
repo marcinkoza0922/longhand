@@ -144,6 +144,11 @@ pub fn upsert_entity_type(server: &mut Server, args: &Args) -> ToolResult {
         .get("no_auto_link")
         .and_then(Value::as_bool)
         .unwrap_or_else(|| existing.as_ref().is_some_and(|t| t.no_auto_link));
+    let show_when_empty = match args.raw().get("show_when_empty") {
+        Some(Value::Bool(b)) => Some(*b),
+        Some(Value::Null) => None,
+        _ => existing.as_ref().and_then(|t| t.show_when_empty),
+    };
     let ty = EntityType {
         id: Some(id.clone()),
         name,
@@ -152,6 +157,7 @@ pub fn upsert_entity_type(server: &mut Server, args: &Args) -> ToolResult {
         parent,
         disabled_fields,
         no_auto_link,
+        show_when_empty,
         fields,
         extra: existing.as_ref().map(|t| t.extra.clone()).unwrap_or_default(),
     };

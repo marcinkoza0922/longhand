@@ -62,13 +62,16 @@ impl Workspace {
         let default_event = event_choices.first().and_then(|c| c.value.clone());
         let event_sel = choice_state(event_choices, default_event, window, cx);
         let date_input = cx.new(|cx| InputState::new(window, cx).placeholder("e.g. 1420-03-15"));
-        let cal_choices: Vec<Choice> = self
-            .project
-            .calendars()
-            .iter()
-            .map(|(id, cal)| Choice::new(cal.name.clone(), Some(id.to_string())))
-            .collect();
-        let cal_sel = choice_state(cal_choices, Some(self.project.calendars().default_id().to_string()), window, cx);
+        let cal_sel = self.project.calendars().show_calendar_choice(None).then(|| {
+            let cal_choices: Vec<Choice> = self
+                .project
+                .calendars()
+                .date_calendar_options(None)
+                .into_iter()
+                .map(|(id, cal)| Choice::new(cal.name.clone(), Some(id.to_string())))
+                .collect();
+            choice_state(cal_choices, Some(self.project.calendars().preferred_date_calendar().to_string()), window, cx)
+        });
 
         let preds = self.project.predicates().in_category(&cat);
         let pred_choices: Vec<Choice> =
@@ -151,7 +154,11 @@ impl Workspace {
                                             .min_w_0()
                                             .gap_1()
                                             .child(div().flex_1().min_w_0().child(Input::new(&date_input).small()))
-                                            .child(div().w(px(110.)).flex_none().child(Select::new(&cal_sel).small()))
+                                            .children(
+                                                cal_sel
+                                                    .as_ref()
+                                                    .map(|sel| div().w(px(110.)).flex_none().child(Select::new(sel).small())),
+                                            )
                                             .into_any_element(),
                                         _ => div().flex_1().min_w_0().child(Select::new(&scene_sel).small()).into_any_element(),
                                     }),
@@ -209,12 +216,12 @@ impl Workspace {
                                 if at.is_empty() {
                                     return Err("Enter a date.".to_owned());
                                 }
-                                let cal = cal_ok
-                                    .read(cx)
-                                    .selected_value()
-                                    .cloned()
-                                    .flatten()
-                                    .and_then(|s| Slug::new(s).ok());
+                                let chosen = cal_ok
+                                    .as_ref()
+                                    .and_then(|sel| sel.read(cx).selected_value().cloned().flatten())
+                                    .and_then(|s| Slug::new(s).ok())
+                                    .unwrap_or_else(|| ws.project.calendars().preferred_date_calendar().clone());
+                                let cal = (chosen != *ws.project.calendars().default_id()).then_some(chosen);
                                 ws.project.calendars().span(&at, cal.as_ref()).map_err(|e| format!("Invalid date: {e}"))?;
                                 SpanAnchor::Date { at, calendar: cal }
                             }

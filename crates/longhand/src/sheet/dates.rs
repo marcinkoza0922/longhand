@@ -25,23 +25,30 @@ impl EntitySheet {
         let text = text.trim();
         let calendars = self.cards.calendars.clone();
         let default_id = calendars.default_id().clone();
+        let preferred_id = calendars.preferred_date_calendar().clone();
         let field = self.fields.get_mut(ix)?;
         if Date::parse(text).is_err() {
             let own = calendar(field.date_base.as_ref());
-            let written = own.and_then(|own| calendars.read(text, Some(&own)).map(|date| (date, Some(own))));
+            let preferred = own.clone().or_else(|| (preferred_id != default_id).then_some(preferred_id.clone()));
+            let written = preferred
+                .as_ref()
+                .and_then(|cal| calendars.read(text, Some(cal)).map(|date| (date, Some(cal.clone()))));
             let written = written.or_else(|| {
                 let date = calendars.read(text, None)?;
                 let calendar = date.calendar.clone();
                 Some((date, calendar))
             });
             if let Some((date, cal)) = written.filter(|(date, _)| date.to.is_none()) {
-                field.date_base = with_calendar(field.date_base.take(), cal.as_ref());
-                let selected = cal.unwrap_or(default_id).to_string();
+                let stored = cal.filter(|c| *c != default_id);
+                field.date_base = with_calendar(field.date_base.take(), stored.as_ref());
+                let selected = stored.unwrap_or(default_id).to_string();
                 if let Some(select) = &field.date_calendar {
                     select.update(cx, |s, cx| s.set_selected_value(&Some(selected), window, cx));
                 }
                 return fields::date_value(field.date_base.as_ref(), &date.from.to_string());
             }
+        } else if calendar(field.date_base.as_ref()).is_none() && preferred_id != default_id {
+            field.date_base = with_calendar(field.date_base.take(), Some(&preferred_id));
         }
         fields::date_value(field.date_base.as_ref(), text)
     }
@@ -67,20 +74,41 @@ impl EntitySheet {
     }
 
     /// Refresh every date field's calendar dropdown after the project's
-    /// calendars change.
-    pub(super) fn refresh_date_calendars(&mut self, window: &mut Window, cx: &mut App) {
-        let calendars = &self.cards.calendars;
-        let default_id = calendars.default_id();
-        for field in &self.fields {
-            let Some(select) = &field.date_calendar else { continue };
+    /// calendars change, showing or hiding it based on whether the project has
+    /// more than one calendar.
+    pub(super) fn refresh_date_calendars(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        use gpui_kit::component::select::SelectEvent;
+
+        let calendars = self.cards.calendars.clone();
+        let preferred_id = calendars.preferred_date_calendar().clone();
+        let mut new_subs = Vec::new();
+        for (ix, field) in self.fields.iter_mut().enumerate() {
+            if field.def.kind != FieldKind::Date {
+                continue;
+            }
             let current = calendar(field.date_base.as_ref());
-            let choices = calendar_choices(calendars, current.as_ref());
-            let selected = Some(current.as_ref().unwrap_or(default_id).to_string());
-            select.update(cx, |s, cx| {
-                s.set_items(choices, window, cx);
-                s.set_selected_value(&selected, window, cx);
-            });
+            if !calendars.show_calendar_choice(current.as_ref()) {
+                field.date_calendar = None;
+                continue;
+            }
+            let choices = calendar_choices(&calendars, current.as_ref());
+            let selected = Some(current.as_ref().unwrap_or(&preferred_id).to_string());
+            if let Some(select) = &field.date_calendar {
+                select.update(cx, |s, cx| {
+                    s.set_items(choices, window, cx);
+                    s.set_selected_value(&selected, window, cx);
+                });
+            } else {
+                let select = super::choice_state(choices, selected, window, cx);
+                let sub = cx.subscribe(&select, move |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
+                    let SelectEvent::Confirm(value) = event;
+                    this.calendar_changed(ix, value.clone().flatten(), cx);
+                });
+                field.date_calendar = Some(select);
+                new_subs.push(sub);
+            }
         }
+        self.form_subscriptions.extend(new_subs);
     }
 
     /// Parse a `FieldKind::Time` value (story time: exact date, range, or relative).
@@ -168,11 +196,13 @@ impl EntitySheet {
 }
 
 /// Choices for a date field's calendar dropdown: the project's calendars
-/// (default first — Gregorian if none have been added), plus a missing stored
-/// calendar so it isn't silently lost.
+/// (preferred first), plus a missing stored calendar so it isn't silently lost.
 pub(super) fn calendar_choices(calendars: &Calendars, current: Option<&Slug>) -> Vec<Choice> {
-    let mut choices: Vec<Choice> =
-        calendars.iter().map(|(id, cal)| Choice::new(cal.name.clone(), Some(id.to_string()))).collect();
+    let mut choices: Vec<Choice> = calendars
+        .date_calendar_options(current)
+        .into_iter()
+        .map(|(id, cal)| Choice::new(cal.name.clone(), Some(id.to_string())))
+        .collect();
     if let Some(id) = current.filter(|id| calendars.get(id).is_none()) {
         choices.push(Choice::new(format!("{id} (missing)"), Some(id.to_string())));
     }

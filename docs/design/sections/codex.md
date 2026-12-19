@@ -51,7 +51,12 @@ own. The types stay on disk, so agents see no difference.
   for the entry's name directly.
 - **Show empty types**, in the Codex's menu and the palette, lists them all,
   and is kept in the UI state (`show_empty_types`).
-- A type the writer made is always listed, and a filter finds every type.
+- Each Codex type (and subtype) also supports an explicit `show_when_empty`
+  boolean in `codex/types/<id>.toml`, toggled in **Project settings › Schemas**
+  (in the Codex overview, the type header, and **Type details…**), so writers
+  can declare any default level visible or hidden when empty.
+- A type the writer made is listed by default unless `show_when_empty = false`,
+  and a filter finds every type.
 - Any type, including the six defaults, can be deleted from **Project settings › Schemas**
   (with a red **Delete type…** button) or the binder. When a type or its
   subtypes have entries, Longhand saves a snapshot in History

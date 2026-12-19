@@ -293,6 +293,12 @@ pub fn describe_field(field: &FieldDef) -> String {
         }
         FieldKind::Facts => out.push_str(": facts about this entry (stored in codex/facts/)"),
         FieldKind::Knowledge => out.push_str(": what this entry knows over time (stored in codex/facts/)"),
+        FieldKind::Appearance => out.push_str(
+            ": {\"traits\": {\"height\": ..., \"eye_color\": ...}, \"features\": [{\"feature\": \"Scar\", \"detail\": ...}]}",
+        ),
+        FieldKind::AppearanceTable => {
+            out.push_str(": list of {\"key\": ..., \"label\": ..., \"placeholder\": ...} trait definitions")
+        }
         FieldKind::Text | FieldKind::Longtext => {}
     }
     out.push(')');

@@ -361,6 +361,14 @@ fn sheet_fields(ty: Option<&EntityType>, meta: &EntityMeta) -> Vec<(Field, Strin
                     }
                 }
             }
+            (FieldKind::Appearance, Some(val)) => {
+                if let Ok(app) = crate::entity::AppearanceValue::from_json(val) {
+                    let summary = app.summary(&crate::entity::default_human_appearance_table());
+                    if !summary.is_empty() {
+                        fields.push((Field::Value(def.key.clone()), summary));
+                    }
+                }
+            }
             (
                 FieldKind::Text
                 | FieldKind::Longtext
@@ -376,7 +384,9 @@ fn sheet_fields(ty: Option<&EntityType>, meta: &EntityMeta) -> Vec<(Field, Strin
                 | FieldKind::Time
                 | FieldKind::Thread
                 | FieldKind::Facts
-                | FieldKind::Knowledge,
+                | FieldKind::Knowledge
+                | FieldKind::Appearance
+                | FieldKind::AppearanceTable,
                 _,
             ) => {}
         }
