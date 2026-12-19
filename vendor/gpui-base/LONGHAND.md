@@ -235,6 +235,14 @@ Each is marked with a `// longhand:` comment.
     larger font size or tight line height. Multi-line editors keep
     `window.line_height()` unchanged. File: `src/input/base/element.rs`.
 
+23. **Smooth vertical easing for cursor-reveal scrolling.**
+    `InputBaseState::set_smooth_scroll(Option<Duration>)` enables cubic
+    ease-out interpolation inside `scroll_to_with_padding` when reduced motion
+    is off, so typewriter scrolling and jump commands glide instead of
+    snapping. Manual wheel scrolling, scrollbar dragging, and explicit scroll
+    setters cancel any in-flight animation immediately. File:
+    `src/input/base/state.rs`.
+
 ## Upstream
 
 Not yet proposed upstream. A cursor-shape option would help any modal

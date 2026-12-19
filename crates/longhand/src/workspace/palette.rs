@@ -124,6 +124,9 @@ impl Workspace {
             "workspace::ContinueReading" | "workspace::EditNextScene" | "workspace::EditPreviousScene" => {
                 (self.pane.reading.is_some(), "while editing a scene in Read")
             }
+            "workspace::NextScene" | "workspace::PreviousScene" => {
+                (self.open_scene_id().is_some() || self.pane.reading.is_some(), "in a scene")
+            }
             "workspace::UndoBinder" => (!self.binder_undo.is_empty(), "after moving or deleting a binder item"),
             "workspace::RenameItem" => (target().is_some_and(|item| self.can_be_renamed(&item)), "on a named binder item"),
             "workspace::DeleteItem" => (target().is_some_and(|item| self.can_delete(&item)), "on a deletable binder item"),

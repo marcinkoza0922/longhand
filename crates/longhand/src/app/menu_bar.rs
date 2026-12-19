@@ -55,6 +55,7 @@ impl LonghandApp {
                 bar.open(0, window, cx);
             }
         });
+        cx.notify();
     }
 
     /// Alt and a menu's letter: open that menu.
@@ -65,6 +66,7 @@ impl LonghandApp {
             .position(|menu| menus::plain_name(&menu.name) == action.menu.as_ref());
         if let Some(ix) = ix {
             self.menu_bar.update(cx, |bar, cx| bar.open(ix, window, cx));
+            cx.notify();
         }
     }
 
@@ -95,9 +97,15 @@ impl LonghandApp {
         self.lone_alt = false;
     }
 
-    /// The menu bar, as drawn above the screen.
+    /// The menu bar, as drawn above the screen. Hidden in Reader mode, and
+    /// hidden in Focus mode unless a menu is actively open (F10 / Alt).
     pub(super) fn render_menu_bar(&self, cx: &App) -> Option<impl IntoElement + use<>> {
-        if matches!(&self.screen, Screen::Workspace(ws) if ws.read(cx).in_reader()) { return None; }
+        if let Screen::Workspace(ws) = &self.screen {
+            let ws = ws.read(cx);
+            if ws.in_reader() || (ws.in_focus_mode() && !self.menu_bar.read(cx).is_open()) {
+                return None;
+            }
+        }
         IN_WINDOW.then(|| {
             let theme = cx.theme();
             div()

@@ -4,9 +4,11 @@
 use std::collections::HashMap;
 
 use gpui_kit::assets::IconName as LucideIcon;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, h_flex};
 use gpui_kit::*;
 
-use super::super::Workspace;
+use super::super::{OpenNovelSettings, ToggleBinder, Workspace};
 use crate::assets::type_icon;
 use crate::binder::{self, BinderRef};
 
@@ -61,6 +63,54 @@ impl Workspace {
             .chain(folders)
             .chain(sections.map(|(row, icon)| (row.id(), icon.path())))
             .collect()
+    }
+
+    /// The novel's title, and the gear that opens Project settings (as a
+    /// click on the title does).
+    pub(super) fn render_binder_title(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let tooltip = crate::keys::tooltip("Project settings", &OpenNovelSettings, cx);
+        h_flex()
+            .pl_3()
+            .pr_1()
+            .py_1()
+            .gap_1()
+            .child(
+                div()
+                    .id("binder-title")
+                    .debug_selector(|| "binder-title".into())
+                    .min_w_0()
+                    .py_1()
+                    .truncate()
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .cursor_pointer()
+                    .hover(|this| this.text_color(cx.theme().foreground))
+                    .child(self.project.title().to_uppercase())
+                    .tooltip(crate::keys::tip(tooltip.clone()))
+                    .on_click(cx.listener(|this, _, window, cx| this.open_novel_settings(None, None, window, cx))),
+            )
+            // Right after the title, which gives way to it when it's long.
+            .child(
+                div().debug_selector(|| "binder-novel-settings".into()).flex_none().child(
+                    Button::new("binder-novel-settings")
+                        .ghost()
+                        .xsmall()
+                        .icon(IconName::Settings)
+                        .tooltip(tooltip)
+                        .on_click(cx.listener(|this, _, window, cx| this.open_novel_settings(None, None, window, cx))),
+                ),
+            )
+            .child(div().flex_1())
+            .child(
+                div().debug_selector(|| "binder-hide".into()).flex_none().child(
+                    Button::new("binder-hide")
+                        .ghost()
+                        .xsmall()
+                        .icon(IconName::PanelLeftClose)
+                        .tooltip(crate::keys::tooltip("Hide binder", &ToggleBinder, cx))
+                        .on_click(cx.listener(|this, _, window, cx| this.set_binder_shown(false, window, cx))),
+                ),
+            )
     }
 
     /// Why each section that the novel's levels don't allow where it is isn't

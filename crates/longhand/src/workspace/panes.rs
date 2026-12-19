@@ -179,6 +179,8 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_toggle_empty_types))
             .on_action(cx.listener(Self::on_clear_binder_filter))
             .on_action(cx.listener(Self::on_open_item))
+            .on_action(cx.listener(Self::on_next_scene))
+            .on_action(cx.listener(Self::on_previous_scene))
             .on_action(cx.listener(Self::on_commands))
             .on_action(cx.listener(Self::on_pick_scene))
             .on_action(cx.listener(Self::on_pick_entity))
@@ -236,8 +238,10 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_toggle_focus_mode))
             .on_action(cx.listener(Self::on_toggle_typewriter))
             .size_full()
+            .relative()
             .child(div().flex_1().min_h_0().child(main))
             .children(self.rename_offer(cx))
             .when(!self.in_focus_mode(), |this| this.child(self.render_status_bar(&counts, cx)))
+            .children(self.render_focus_whisper(&counts, cx))
     }
 }

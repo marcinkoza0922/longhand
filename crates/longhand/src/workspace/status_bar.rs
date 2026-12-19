@@ -7,11 +7,11 @@
 
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::dialog::{DialogClose, DialogFooter};
 use gpui_kit::component::{
-    ActiveTheme as _, Icon, Selectable as _, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex,
+    ActiveTheme as _, Icon, Selectable as _, Sizable as _, StyledExt as _, h_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -19,6 +19,16 @@ use longhand_core::{Error, Slug};
 
 use super::{CommitState, Doc, OpenProgress, SaveState, Workspace};
 use crate::binder::BinderRef;
+
+mod problems;
+pub(super) use problems::config_problems;
+
+/// How long routine status confirmations stay before quietly clearing.
+pub(crate) const INFO_CLEAR_DELAY: Duration = Duration::from_secs(5);
+/// Longer window when the confirmation offers a binder Undo button.
+const UNDO_INFO_CLEAR_DELAY: Duration = Duration::from_secs(10);
+/// Average reading speed used for estimated reading time in tooltips.
+const READING_WPM: usize = 250;
 
 impl Workspace {
     pub(super) fn report_error(&mut self, error: Error, cx: &mut Context<Self>) {
@@ -28,14 +38,26 @@ impl Workspace {
     pub(crate) fn report(&mut self, message: SharedString, cx: &mut Context<Self>) {
         self.notice = Some(message);
         self.info = None;
+        self.clear_info = None;
         cx.notify();
     }
 
     /// Report something done (not an error) in the status bar, with
-    /// `detail` in its tooltip.
+    /// `detail` in its tooltip. Auto-clears quietly after a few seconds.
     pub(crate) fn report_info(&mut self, message: SharedString, detail: Option<SharedString>, cx: &mut Context<Self>) {
+        let has_undo = self.binder_undo.last().is_some_and(|change| change.message == message);
+        let delay = if has_undo { UNDO_INFO_CLEAR_DELAY } else { INFO_CLEAR_DELAY };
         self.info = Some((message, detail));
         self.notice = None;
+        self.clear_info = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(delay).await;
+            this.update(cx, |this, cx| {
+                this.info = None;
+                this.clear_info = None;
+                cx.notify();
+            })
+            .ok();
+        }));
         cx.notify();
     }
 
@@ -213,7 +235,24 @@ impl Workspace {
             .children(self.rule_status(cx).map(|button| div().debug_selector(|| "rule-status".into()).child(button)))
             .children(self.render_revision_status(cx))
             .child(div().flex_1())
-            .children(self.notice.clone().map(|n| div().text_color(theme.danger).truncate().child(n)))
+            .children(self.notice.clone().map(|n| {
+                h_flex()
+                    .id("status-notice")
+                    .debug_selector(|| "status-notice".into())
+                    .gap_1()
+                    .px_1()
+                    .rounded_sm()
+                    .cursor_pointer()
+                    .text_color(theme.danger)
+                    .hover(|s| s.bg(theme.accent))
+                    .tooltip(crate::keys::tip("Click to dismiss"))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.notice = None;
+                        cx.notify();
+                    }))
+                    .child(div().max_w(px(420.)).truncate().child(n))
+                    .child(div().flex_none().opacity(0.7).child("×"))
+            }))
             .children(self.info.clone().map(|(message, detail)| {
                 div()
                     .id("status-info")
@@ -313,6 +352,19 @@ impl Workspace {
     /// opens Progress.
     fn render_word_counts(counts: &WordCounts, cx: &App) -> impl IntoElement + use<> {
         let hover = cx.theme().accent;
+        let mut tip_parts = Vec::new();
+        if let Some(scene_words) = counts.scene {
+            tip_parts.push(format!("Scene: {}", format_reading_time(scene_words)));
+        }
+        if counts.manuscript > 0 {
+            tip_parts.push(format!("{}: {}", counts.label, format_reading_time(counts.manuscript)));
+        }
+        let open_tip = crate::keys::tooltip("Open progress: goals and words written", &OpenProgress, cx);
+        let tooltip: SharedString = if tip_parts.is_empty() {
+            open_tip
+        } else {
+            format!("{} — {open_tip}", tip_parts.join(" · ")).into()
+        };
         h_flex()
             .id("word-counts")
             .debug_selector(|| "word-counts".into())
@@ -327,129 +379,28 @@ impl Workspace {
             .child(h_flex().gap_1()
                 .child(div().max_w(px(146.)).truncate().child(format!("{}:", counts.label)))
                 .child(format!("{} words", format_count(counts.manuscript))))
-            .tooltip(crate::keys::tip(crate::keys::tooltip("Open progress: goals and words written", &OpenProgress, cx)))
+            .tooltip(crate::keys::tip(tooltip))
             .on_click(|_, window, cx| window.dispatch_action(OpenProgress.boxed_clone(), cx))
     }
+}
 
-    /// The list of problems the status bar counts: in `config.toml` and the
-    /// keymaps, and files in the project that can't be read. It follows
-    /// fixes while open (Reload keymaps, a file read again).
-    pub(super) fn open_problems(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let workspace = cx.entity().downgrade();
-        window.open_dialog(cx, move |dialog, _, cx| {
-            let files: Vec<(SharedString, SharedString)> = workspace
-                .upgrade()
-                .map(|ws| {
-                    let ws = ws.read(cx);
-                    let root = ws.project.root();
-                    (ws.project.problems.iter())
-                        .map(|p| {
-                            let path = p.path.strip_prefix(root).unwrap_or(&p.path);
-                            (path.display().to_string().into(), p.message.clone().into())
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
-            let config = config_problems(cx);
-            let config_file_broken = cx.try_global::<crate::keymap::Keymaps>().is_some_and(|k| k.config_problem.is_some());
-            let reload = crate::keys::tooltip("Read config.toml and the keymaps again", &crate::app::ReloadKeymaps, cx);
-            let settings = crate::keys::tooltip("Settings show what's wrong, and can start over", &crate::settings::OpenSettings, cx);
-            dialog
-                .title("Problems")
-                .w(px(640.))
-                .child(render_problems(&config, &files, cx))
-                .footer(
-                    DialogFooter::new()
-                        .when(files.iter().any(|(path, _)| path.as_ref() == "AGENTS.md"), |this| {
-                            this.child(
-                                Button::new("problems-agents")
-                                    .label("Agent instructions…")
-                                    .tooltip("Inspect the markers and retry refresh")
-                                    .on_click(|_, window, cx| {
-                                        window.close_dialog(cx);
-                                        window.dispatch_action(super::editorial::OpenAgentInstructions.boxed_clone(), cx);
-                                    }),
-                            )
-                        })
-                        .when(config_file_broken, |this| {
-                            this.child(
-                                Button::new("problems-settings")
-                                    .label("Open Settings")
-                                    .tooltip(settings)
-                                    .on_click(|_, window, cx| {
-                                        window.close_dialog(cx);
-                                        window.dispatch_action(crate::settings::OpenSettings.boxed_clone(), cx);
-                                    }),
-                            )
-                        })
-                        .when(!config.is_empty(), |this| {
-                            this.child(
-                                Button::new("problems-reload")
-                                    .label("Reload keymaps")
-                                    .tooltip(reload)
-                                    .on_click(|_, window, cx| {
-                                        window.dispatch_action(crate::app::ReloadKeymaps.boxed_clone(), cx);
-                                    }),
-                            )
-                        })
-                        .child(DialogClose::new().trigger(|button| button.label("Close"))),
-                )
-        });
+/// Estimated reading time at ~250 words per minute.
+pub(crate) fn format_reading_time(words: usize) -> String {
+    if words == 0 {
+        return "0 min read".to_owned();
     }
-}
-
-/// What is wrong with `config.toml` and the keymap files, as last read:
-/// where (the file) and what.
-pub(super) fn config_problems(cx: &App) -> Vec<(SharedString, SharedString)> {
-    let Some(keymaps) = cx.try_global::<crate::keymap::Keymaps>() else { return Vec::new() };
-    // Each reads "file: what".
-    (keymaps.config_problem.iter().chain(&keymaps.problems))
-        .map(|p| match p.split_once(": ") {
-            Some((file, message)) => (file.to_owned().into(), message.to_owned().into()),
-            None => (SharedString::from("config"), p.clone().into()),
-        })
-        .collect()
-}
-
-/// The problems dialog's body: a group for configuration, a group for the
-/// project's files, each problem with its file.
-fn render_problems(
-    config: &[(SharedString, SharedString)],
-    files: &[(SharedString, SharedString)],
-    cx: &App,
-) -> impl IntoElement + use<> {
-    let theme = cx.theme();
-    let muted = theme.muted_foreground;
-    let group = |title: &'static str, note: &'static str, rows: &[(SharedString, SharedString)]| {
-        v_flex()
-            .gap_1()
-            .child(div().font_semibold().child(title))
-            .child(div().text_sm().text_color(muted).child(note))
-            .children(rows.iter().map(|(file, message)| {
-                v_flex()
-                    .py_1()
-                    .child(div().text_sm().text_color(muted).child(file.clone()))
-                    .child(div().text_sm().child(message.clone()))
-            }))
-    };
-    v_flex()
-        .debug_selector(|| "problems-list".into())
-        .gap_4()
-        .when(config.is_empty() && files.is_empty(), |this| this.child("No problems."))
-        .when(!config.is_empty(), |this| {
-            this.child(group(
-                "Configuration",
-                "A problem in config.toml is shown in Settings too. A keymap line that can't be used is skipped; the rest applies.",
-                config,
-            ))
-        })
-        .when(!files.is_empty(), |this| {
-            this.child(group(
-                "Project files",
-                "Longhand leaves these files as they are. Fix one with another program and Longhand reads it again.",
-                files,
-            ))
-        })
+    let minutes = words.div_ceil(READING_WPM);
+    if minutes < 60 {
+        format!("~{minutes} min read")
+    } else {
+        let hours = minutes / 60;
+        let rem = minutes % 60;
+        if rem == 0 {
+            format!("~{hours} hr read")
+        } else {
+            format!("~{hours} hr {rem} min read")
+        }
+    }
 }
 
 pub(super) struct WordCounts {

@@ -298,6 +298,8 @@ pub const MENUS: &[Menu] = &[
         items: &[
             cmd("Back", "workspace::Back"),
             cmd("Forward", "workspace::Forward"),
+            cmd("Previous Scene", "workspace::PreviousScene"),
+            cmd("Next Scene", "workspace::NextScene"),
             SEP,
             cmd("Command Palette", "picker::Commands"),
             cmd("Scene…", "picker::Scenes"),

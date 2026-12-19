@@ -68,6 +68,7 @@ impl SceneEditor {
         let Some(index) = index else { return };
         let Some(range) = all.get(index).map(|d| d.range.clone()) else { return };
         self.set_cursor(range.start, window, cx);
+        self.flash_arrival(Some(range.clone()), cx);
         // After the cursor move, which hides cards, has been handled.
         cx.defer_in(window, move |this, _, cx| {
             if this.diagnostics.diagnostics.get(index).is_some_and(|d| d.range == range) {
@@ -81,6 +82,7 @@ impl SceneEditor {
     pub fn reveal_diagnostic(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(range) = self.diagnostics.diagnostics.get(index).map(|d| d.range.clone()) else { return };
         self.set_cursor(range.start, window, cx);
+        self.flash_arrival(Some(range.clone()), cx);
         cx.defer_in(window, move |this, _, cx| {
             if this.diagnostics.diagnostics.get(index).is_some_and(|d| d.range == range) {
                 this.show_card(Target::Diagnostic { range, index }, cx);

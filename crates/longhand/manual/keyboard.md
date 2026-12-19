@@ -292,6 +292,8 @@ Every command, with its key in your keymap.
 | **Close pane** | {workspace::ClosePane} |
 | **Back** | {workspace::Back} |
 | **Forward** | {workspace::Forward} |
+| **Previous scene** | {workspace::PreviousScene} |
+| **Next scene** | {workspace::NextScene} |
 | **Toggle binder** | {workspace::ToggleBinder} |
 | **Toggle inspector** | {workspace::ToggleInspector} |
 | **Toggle bottom panel** | {workspace::ToggleBottomPanel} |

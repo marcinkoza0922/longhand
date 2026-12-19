@@ -58,9 +58,10 @@ impl Workspace {
                     });
                 }
                 (Some(item), _) => {
-                    self.open_item(item, true, window, cx);
+                    self.open_item(item.clone(), true, window, cx);
                     if let Some(editor) = self.pane.open.as_ref().and_then(|open| open.prose(cx)) {
                         editor.update(cx, |editor, cx| editor.set_cursor(restored.cursor, window, cx));
+                        self.restore_scroll(&item, &editor, cx);
                     }
                 }
                 (None, Some(item)) => self.open_item(item, true, window, cx),

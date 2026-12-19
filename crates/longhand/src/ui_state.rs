@@ -98,6 +98,10 @@ pub struct UiState {
     /// Where the cursor was in each document with prose, by binder id; one
     /// that was at the start isn't listed.
     pub cursors: std::collections::BTreeMap<String, usize>,
+    /// Exact vertical scroll offset (`<= 0.0`) in each prose document, by
+    /// binder id; documents at the top aren't listed.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub scrolls: std::collections::BTreeMap<String, f32>,
     pub layout: Layout,
     #[serde(flatten)]
     pub current: LayoutState,

@@ -325,6 +325,7 @@ impl Workspace {
             item,
             cursor,
             cursors: self.kept_cursors(cx),
+            scrolls: self.kept_scrolls(cx),
             layout: self.layout,
             current: self.current_layout(cx),
             other_layout: Some(self.other_layout.clone()),

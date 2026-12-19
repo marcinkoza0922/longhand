@@ -23,6 +23,7 @@ pub(crate) const TEXT_PADDING: f32 = 24.;
 const GUTTER_RIGHT: f32 = 28.;
 
 pub mod annotations;
+pub(crate) mod arrival;
 mod autocorrect;
 mod clipboard;
 mod context_menu;
@@ -52,6 +53,7 @@ mod typewriter;
 mod title;
 mod toolbar;
 mod visibility;
+mod wrap;
 
 pub use visibility::MarkSettings;
 
@@ -208,6 +210,9 @@ pub struct SceneEditor {
     /// Focus mode (`focus`): the toolbar is hidden and text away from the
     /// cursor dimmed, by its own decoration collection.
     focus_mode: bool,
+    arrival: TextDecorationCollection,
+    arrival_active: bool,
+    arrival_task: Option<Task<()>>,
     dim: TextDecorationCollection,
     /// The lit range and text length the dimming was last set for.
     lit: Option<(Range<usize>, usize)>,
@@ -215,6 +220,9 @@ pub struct SceneEditor {
     /// center the cursor, and whether the left button is down in the text.
     centered: bool,
     pointer_down: bool,
+    applied_surrounding: Option<Option<usize>>,
+    applied_smooth: Option<Option<std::time::Duration>>,
+    smooth_scroll_override: Option<Option<std::time::Duration>>,
     /// Typographic autocorrect's last correction and undo steps.
     autocorrect: autocorrect::Autocorrect,
     _subscriptions: Vec<Subscription>,
@@ -251,11 +259,19 @@ impl SceneEditor {
                 .searchable(true)
                 .default_value(prose_owned.clone());
             state.set_token_renderer(Some(render_token));
+            state.set_scrollbar_renderer(Some(std::rc::Rc::new(|ctx, _, _| {
+                gpui_base::Scrollbar::vertical(&ctx)
+                    .mode(gpui_base::ScrollbarMode::Scrolling)
+                    .placement(ctx.placement())
+                    .into_any_element()
+            })));
             state
         });
         let spacing = std::rc::Rc::new(spacing::Spacing::default());
         state.update(cx, |state, cx| state.set_spacer_provider(Some(spacing.clone()), cx));
         let decorations = state.update(cx, |state, cx| state.create_decorations_collection(Vec::new(), cx));
+        // Brief jump arrival pulse sits above syntax/links, below focus dimming.
+        let arrival = state.update(cx, |state, cx| state.create_decorations_collection(Vec::new(), cx));
         // After the styling, which wins where both set a property; dimming
         // only fades.
         let dim = state.update(cx, |state, cx| state.create_decorations_collection(Vec::new(), cx));
@@ -322,10 +338,16 @@ impl SceneEditor {
             inline_height: 0.,
             applied_beyond: None,
             focus_mode: false,
+            arrival,
+            arrival_active: false,
+            arrival_task: None,
             dim,
             lit: None,
             centered: false,
             pointer_down: false,
+            applied_surrounding: None,
+            applied_smooth: None,
+            smooth_scroll_override: None,
             autocorrect: autocorrect::Autocorrect::default(),
             _subscriptions: subscriptions,
         };
@@ -390,6 +412,18 @@ impl SceneEditor {
     /// The cursor, as a byte offset into the Markdown source.
     pub fn cursor(&self, cx: &App) -> usize {
         self.state.read(cx).cursor()
+    }
+
+    /// Current vertical scroll offset in pixels (`<= 0.0`).
+    pub fn scroll_y(&self, cx: &App) -> f64 {
+        self.state.read(cx).scroll_y_f64()
+    }
+
+    /// Restore a saved vertical scroll offset (`<= 0.0`).
+    pub fn set_scroll_y(&self, y: f64, cx: &mut Context<Self>) {
+        if y.is_finite() && y <= 0. {
+            self.state.update(cx, |state, cx| state.set_scroll_y_f64(y, cx));
+        }
     }
 
     /// Put the cursor at a byte offset (clamped to the text) and scroll to it.

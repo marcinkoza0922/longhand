@@ -19,6 +19,8 @@ context = "Workspace"
 [section.bindings]
 "ctrl-o" = "workspace::Back"
 "ctrl-i" = "workspace::Forward"
+"leader [" = "workspace::PreviousScene"
+"leader ]" = "workspace::NextScene"
 "ctrl-w" = false
 "ctrl-w w" = "workspace::FocusOtherPane"
 "ctrl-w ctrl-w" = "workspace::FocusOtherPane"

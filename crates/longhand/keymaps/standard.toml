@@ -99,6 +99,8 @@ context = "Workspace"
 # buttons do the same).
 "alt-left" = "workspace::Back"
 "alt-right" = "workspace::Forward"
+"alt-pageup" = "workspace::PreviousScene"
+"alt-pagedown" = "workspace::NextScene"
 # Two panes side by side: F6 goes to the other, Ctrl+W closes this one.
 # Ctrl+Enter in the binder and the pickers, and Shift+F12 on a name, open to
 # the side.

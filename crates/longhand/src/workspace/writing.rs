@@ -184,6 +184,7 @@ impl Workspace {
     /// running one (ending it first if it has been idle too long).
     /// Record prose activity; returns whether a new writing session started.
     pub(super) fn scene_prose_changed(&mut self, cx: &mut Context<Self>) -> bool {
+        self.focus_mode_typing(cx);
         let now = self.writing.clock.now(cx);
         if self.writing.running.as_ref().is_some_and(|s| s.is_idle(now)) {
             self.end_session(cx);
@@ -291,9 +292,27 @@ impl Workspace {
         Some((label, tooltip.to_owned(), met))
     }
 
+    /// Completion fraction (`0.0..=1.0`) for the active daily or session word goal.
+    fn goal_progress(&self, cx: &App) -> Option<f32> {
+        if self.writing.progress.revision {
+            return None;
+        }
+        let session = self.writing.running.as_ref();
+        if !self.writing.manual_goal
+            && let Some(daily) = self.active_goals().daily.filter(|g| *g > 0)
+        {
+            let today = self.today_words(cx).max(0);
+            return Some((f32::lossy_from(today) / f32::lossy_from(daily)).clamp(0., 1.));
+        }
+        let goal = session.map_or_else(|| self.next_session_goal(), |s| s.goal.filter(|g| *g > 0))?;
+        let words = session.map_or(0, Session::net).max(0);
+        Some((f32::lossy_from(words) / f32::lossy_from(goal)).clamp(0., 1.))
+    }
+
     pub(super) fn render_session_status(&self, cx: &App) -> Option<AnyElement> {
         use gpui_kit::component::button::{Button, ButtonVariants as _};
         use gpui_kit::component::{ActiveTheme as _, Sizable as _};
+        use gpui_kit::prelude::FluentBuilder as _;
         let (label, tooltip, met) = self.goal_status(cx)?;
         let tooltip = crate::keys::tooltip(&tooltip, &OpenProgress, cx);
         let button = Button::new("session-words")
@@ -302,8 +321,22 @@ impl Workspace {
             .label(label)
             .tooltip(tooltip)
             .on_click(|_, window, cx| window.dispatch_action(OpenProgress.boxed_clone(), cx));
-        let color = if met { cx.theme().success } else { cx.theme().muted_foreground };
-        Some(div().text_color(color).child(button).into_any_element())
+        let theme = cx.theme();
+        let color = if met { theme.success } else { theme.muted_foreground };
+        let progress = self.goal_progress(cx).filter(|p| *p > 0.);
+        let fill = if met { theme.success.opacity(0.18) } else { theme.primary.opacity(0.15) };
+        Some(
+            div()
+                .relative()
+                .overflow_hidden()
+                .rounded_sm()
+                .text_color(color)
+                .when_some(progress, |this, ratio| {
+                    this.child(div().absolute().top_0().bottom_0().left_0().w(relative(ratio)).bg(fill))
+                })
+                .child(button)
+                .into_any_element(),
+        )
     }
 
     // ---- Progress ---------------------------------------------------------

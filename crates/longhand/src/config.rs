@@ -129,12 +129,24 @@ pub struct EditorConfig {
     pub typewriter: bool,
     /// Curly quotes, dashes and ellipses as you type.
     pub autocorrect: bool,
+    /// How the text caret blinks.
+    pub caret_blink: CaretBlink,
 }
 
 impl Default for EditorConfig {
     fn default() -> Self {
-        Self { typewriter: false, autocorrect: true }
+        Self { typewriter: false, autocorrect: true, caret_blink: CaretBlink::Blink }
     }
+}
+
+/// `[editor] caret_blink`: caret animation style.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CaretBlink {
+    #[default]
+    Blink,
+    Slow,
+    Steady,
 }
 
 /// `[focus]`: focus mode.
@@ -149,11 +161,13 @@ pub struct FocusConfig {
     pub dim: FocusDim,
     /// Characters per line in focus mode. Without a setting it follows the window.
     pub measure: Option<f32>,
+    /// Show a faint corner word count in focus mode that fades while typing.
+    pub word_count: bool,
 }
 
 impl Default for FocusConfig {
     fn default() -> Self {
-        Self { fullscreen: true, clean_page: true, dim: FocusDim::Paragraph, measure: None }
+        Self { fullscreen: true, clean_page: true, dim: FocusDim::Paragraph, measure: None, word_count: true }
     }
 }
 

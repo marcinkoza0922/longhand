@@ -159,6 +159,8 @@ pub(super) struct Hover {
     card: Option<Target>,
     /// Whether the pointer is over the card.
     over_card: bool,
+    /// Pointer is over a linked/ambiguous name while Ctrl/Cmd is held.
+    ctrl_link: bool,
     task: Option<Task<()>>,
 }
 
@@ -254,7 +256,7 @@ impl SceneEditor {
     }
 
     /// What is under a window position, if the pointer is over its glyphs.
-    fn target_at_point(&self, position: Point<Pixels>, cx: &App) -> Option<Target> {
+    pub(super) fn target_at_point(&self, position: Point<Pixels>, cx: &App) -> Option<Target> {
         let state = self.state.read(cx);
         let InputHitArea::Text { offset, .. } = state.hit_test(position)?.area else {
             return None;
@@ -284,12 +286,39 @@ impl SceneEditor {
             return;
         }
         let target = self.target_at_point(event.position, cx);
+        let ctrl_link = event.modifiers.secondary(cx) && target.as_ref().is_some_and(Target::is_name);
+        if self.hover.ctrl_link != ctrl_link {
+            self.hover.ctrl_link = ctrl_link;
+            cx.notify();
+        }
         self.pointer_moved(target, cx);
+    }
+
+    /// Update pointer cursor if Ctrl/Cmd is pressed or released while hovering a linked name.
+    pub(super) fn on_link_modifiers_changed(
+        &mut self,
+        event: &ModifiersChangedEvent,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let ctrl_link = event.modifiers.secondary(cx) && self.hover.pointer.as_ref().is_some_and(Target::is_name);
+        if self.hover.ctrl_link != ctrl_link {
+            self.hover.ctrl_link = ctrl_link;
+            cx.notify();
+        }
+    }
+
+    /// Whether the pointer is hovering a Codex link while Ctrl/Cmd is held.
+    pub(super) fn ctrl_link_hover(&self) -> bool {
+        self.hover.ctrl_link
     }
 
     /// The pointer left the text, for somewhere else or for the card.
     pub(super) fn on_text_hover(&mut self, hovered: &bool, _: &mut Window, cx: &mut Context<Self>) {
         if !*hovered {
+            if std::mem::take(&mut self.hover.ctrl_link) {
+                cx.notify();
+            }
             self.pointer_moved(None, cx);
         }
     }
@@ -345,9 +374,14 @@ impl SceneEditor {
     /// The key that opens the entity under the cursor, as the writer types it.
     fn open_hint(&self, window: &Window, cx: &App) -> SharedString {
         let focus = self.state.read(cx).focus_handle(cx);
+        let mod_click = if cfg!(target_os = "macos") { "⌘+click" } else { "Ctrl+click" };
         match window.highest_precedence_binding_for_action_in(&GoToEntity, &focus) {
-            Some(binding) => format!("Click, or {} at the cursor, to open", crate::picker::format_binding(&binding)).into(),
-            None => "Click to open".into(),
+            Some(binding) => format!(
+                "Click, {mod_click} in prose, or {} at the cursor to open",
+                crate::picker::format_binding(&binding)
+            )
+            .into(),
+            None => format!("Click, or {mod_click} in prose, to open").into(),
         }
     }
 

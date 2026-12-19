@@ -474,6 +474,12 @@ impl PrepaintCaretGeometry {
 // The optional direction describes a collapsed Backspace (true) or Delete.
 type InteractiveEdit = fn(&str, Range<usize>, &str, Option<bool>) -> (Range<usize>, String, usize);
 
+// longhand: in-flight vertical smooth scroll animation state.
+struct SmoothScroll {
+    target_y: f64,
+    _task: gpui::Task<()>,
+}
+
 /// The shared text-editing engine behind [`crate::input::InputState`],
 /// [`crate::input::TextareaState`] and [`crate::input::EditorState`].
 ///
@@ -607,6 +613,9 @@ pub struct InputBaseState<M: InputModeKind> {
     /// Authoritative `f64` vertical scroll offset (`<= 0.0`) to preserve precision past `2^24` px.
     pub(crate) scroll_y_f64: f64,
     pub(crate) deferred_scroll_y_f64: Option<f64>,
+    // longhand: optional vertical scroll easing for cursor reveals.
+    smooth_scroll_duration: Option<std::time::Duration>,
+    smooth_scroll: Option<SmoothScroll>,
     // longhand: byte, wrap affinity and viewport y to keep through one reflow.
     pub(super) reflow_anchor: Option<(usize, bool, f64)>,
     pub(crate) last_synced_handle_y: Cell<Pixels>,
@@ -1171,6 +1180,8 @@ impl<M: InputModeKind> InputBaseState<M> {
             scroll_size: gpui::size(px(0.), px(0.)),
             scroll_y_f64: 0.0,
             deferred_scroll_y_f64: None,
+            smooth_scroll_duration: None,
+            smooth_scroll: None,
             reflow_anchor: None,
             last_synced_handle_y: Cell::new(px(0.)),
             scroll_height_f64: 0.0,
@@ -1613,6 +1624,8 @@ impl<M: InputModeKind> InputBaseState<M> {
     }
 
     fn reset_scroll_to_start(&mut self) {
+        // longhand: cancel any active smooth scroll when resetting to start.
+        self.smooth_scroll = None;
         // Move scroll to the start. For single-line the caret is at the end, so
         // override the cursor-follow scroll for the next painted frame to keep
         // the start visible; the deferred offset is consumed during that paint.
@@ -3259,6 +3272,8 @@ impl<M: InputModeKind> InputBaseState<M> {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // longhand: manual wheel scrolling cancels any in-flight smooth reveal.
+        self.smooth_scroll = None;
         let line_height = self
             .last_layout
             .as_ref()
@@ -3553,10 +3568,78 @@ impl<M: InputModeKind> InputBaseState<M> {
             f64::from(f32::from(self.input_bounds.size.height)),
         );
         scroll_offset.x = scroll_offset.x.min(px(0.));
+        // longhand: ease vertical cursor-reveal scrolling when configured and
+        // reduced motion is off, so typewriter scrolling and jumps glide.
+        if let Some(duration) = self.smooth_scroll_duration.filter(|d| !d.is_zero())
+            && !cx.reduce_motion()
+            && (target_y_f64 - was_y_f64).abs() > 1.0
+        {
+            if self
+                .smooth_scroll
+                .as_ref()
+                .is_some_and(|s| (s.target_y - target_y_f64).abs() < 0.5)
+            {
+                return;
+            }
+            self.start_smooth_scroll(was_y_f64, target_y_f64, scroll_offset.x, duration, cx);
+            return;
+        }
+        self.smooth_scroll = None;
         scroll_offset.y = px(target_y_f64 as f32);
         self.deferred_scroll_offset = Some(scroll_offset);
         self.deferred_scroll_y_f64 = Some(target_y_f64);
         cx.notify();
+    }
+
+    // longhand: animate vertical scroll with cubic ease-out, cancelling if the
+    // scrollbar handle is moved externally.
+    fn start_smooth_scroll(
+        &mut self,
+        from_y: f64,
+        target_y: f64,
+        x: Pixels,
+        duration: std::time::Duration,
+        cx: &mut Context<Self>,
+    ) {
+        let start = cx.background_executor().now();
+        let frame = std::time::Duration::from_millis(16);
+        let task = cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(frame).await;
+                let elapsed = cx.background_executor().now().saturating_duration_since(start);
+                let t = (elapsed.as_secs_f64() / duration.as_secs_f64()).min(1.0);
+                let eased = 1.0 - (1.0 - t).powi(3);
+                let next_y = if t >= 1.0 {
+                    target_y
+                } else {
+                    from_y + (target_y - from_y) * eased
+                };
+                let keep_going = this
+                    .update(cx, |state, cx| {
+                        let handle_y = state.scroll_handle.offset().y;
+                        let synced_y = state.last_synced_handle_y.get();
+                        if (handle_y - synced_y).abs() > px(1.) {
+                            state.smooth_scroll = None;
+                            return false;
+                        }
+                        state.deferred_scroll_offset = Some(point(x, px(next_y as f32)));
+                        state.deferred_scroll_y_f64 = Some(next_y);
+                        if t >= 1.0 {
+                            state.smooth_scroll = None;
+                        }
+                        cx.notify();
+                        t < 1.0
+                    })
+                    .unwrap_or(false);
+                if !keep_going {
+                    break;
+                }
+            }
+        });
+        self.smooth_scroll = Some(SmoothScroll {
+            target_y,
+            _task: task,
+        });
     }
 
     pub(super) fn show_character_palette(
@@ -3979,9 +4062,19 @@ impl<M: InputModeKind> InputBaseState<M> {
     ///
     /// The offset will be clamped to the valid range, and applied after the next layout.
     pub fn set_scroll_offset(&mut self, offset: gpui::Point<gpui::Pixels>, cx: &mut Context<Self>) {
+        // longhand: an explicit scroll cancels any in-flight smooth scroll.
+        self.smooth_scroll = None;
         self.deferred_scroll_offset = Some(offset);
         self.deferred_scroll_y_f64 = Some(f64::from(f32::from(offset.y)));
         cx.notify();
+    }
+
+    /// longhand: enable or disable vertical smooth easing for cursor reveals.
+    pub fn set_smooth_scroll(&mut self, duration: Option<std::time::Duration>) {
+        self.smooth_scroll_duration = duration.filter(|d| !d.is_zero());
+        if self.smooth_scroll_duration.is_none() {
+            self.smooth_scroll = None;
+        }
     }
 
     /// Authoritative vertical scroll offset in `f64` pixels (`<= 0.0`).
@@ -4017,6 +4110,8 @@ impl<M: InputModeKind> InputBaseState<M> {
 
     /// Set vertical scroll offset in `f64` pixels without `f32` quantization.
     pub fn set_scroll_y_f64(&mut self, y: f64, cx: &mut Context<Self>) {
+        // longhand: an explicit scroll cancels any in-flight smooth scroll.
+        self.smooth_scroll = None;
         let x = self
             .deferred_scroll_offset
             .map_or_else(|| self.scroll_handle.offset().x, |offset| offset.x);
@@ -4027,6 +4122,8 @@ impl<M: InputModeKind> InputBaseState<M> {
 
     /// Scroll vertically by `delta_y` in `f64` pixels without `f32` quantization.
     pub fn scroll_by_y_f64(&mut self, delta_y: f64, cx: &mut Context<Self>) {
+        // longhand: desk wheel scrolling cancels any in-flight smooth scroll.
+        self.smooth_scroll = None;
         let current_x = self.scroll_handle.offset().x;
         let next_y = self.effective_scroll_y_f64() + delta_y;
         self.update_scroll_offset_parts(current_x, next_y, cx);

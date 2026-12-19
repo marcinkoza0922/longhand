@@ -1,5 +1,7 @@
-//! Typewriter scrolling (`docs/design/editor/writing-aids.md`): the cursor's
-//! row stays at the middle of the editor as it moves.
+//! Typewriter scrolling and vertical comfort margin
+//! (`docs/design/editor/writing-aids.md`): in typewriter mode, the cursor's
+//! row stays at the middle of the editor as it moves; outside it, a small
+//! comfort margin keeps the active line off the viewport's edge.
 //!
 //! The engine keeps `cursor_surrounding_lines` clear around the cursor when
 //! it reveals it; asking for more lines than fit, it clamps them to half
@@ -16,6 +18,9 @@
 //! selects what is under the pointer and not what moved there), and
 //! centers the cursor when the button is released.
 
+use std::time::Duration;
+
+use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 
 use super::SceneEditor;
@@ -23,9 +28,21 @@ use crate::config::Config;
 
 /// More lines than any viewport has: the engine clamps them to half.
 const CENTERING_LINES: usize = 10_000;
+/// Lines kept clear above and below the cursor outside typewriter mode.
+const COMFORT_LINES: usize = 3;
+/// Vertical smooth-scroll duration for typewriter reveals and jumps.
+const SMOOTH_SCROLL_DURATION: Duration = Duration::from_millis(100);
 
 fn enabled(cx: &App) -> bool {
     cx.try_global::<Config>().is_some_and(|config| config.editor.typewriter)
+}
+
+fn smooth_scroll_duration(cx: &App) -> Option<Duration> {
+    if !cx.has_global::<crate::app::WatchFiles>() {
+        return None;
+    }
+    let normal = cx.theme().motion_tokens().duration_normal;
+    if normal.is_zero() { None } else { Some(SMOOTH_SCROLL_DURATION.min(normal)) }
 }
 
 impl SceneEditor {
@@ -34,20 +51,40 @@ impl SceneEditor {
         enabled(cx) && !self.pointer_down
     }
 
-    /// Apply the setting to the engine; called on each render.
+    /// Apply the typewriter / comfort-margin and smooth-scroll settings to
+    /// the engine; called on each render.
     pub(super) fn sync_typewriter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let centering = self.centering(cx);
-        if centering == self.centered {
+        let lines = if centering {
+            Some(CENTERING_LINES)
+        } else if self.pointer_down {
+            None
+        } else {
+            Some(COMFORT_LINES)
+        };
+        let smooth = self.smooth_scroll_override.unwrap_or_else(|| smooth_scroll_duration(cx));
+        if centering == self.centered && self.applied_surrounding == Some(lines) && self.applied_smooth == Some(smooth) {
             return;
         }
+        let became_centered = centering && !self.centered;
         self.centered = centering;
-        let lines = centering.then_some(CENTERING_LINES);
+        self.applied_surrounding = Some(lines);
+        self.applied_smooth = Some(smooth);
         self.state.update(cx, |state, cx| {
             state.set_cursor_surrounding_lines(lines, window, cx);
-            if centering {
+            state.set_smooth_scroll(smooth);
+            if became_centered {
                 state.reveal_cursor(cx);
             }
         });
+    }
+
+    /// Override smooth scroll duration (used in tests).
+    #[cfg(test)]
+    pub(crate) fn set_smooth_scroll(&mut self, duration: Option<Duration>, cx: &mut Context<Self>) {
+        self.smooth_scroll_override = Some(duration);
+        self.applied_smooth = Some(duration);
+        self.state.update(cx, |state, _| state.set_smooth_scroll(duration));
     }
 
     /// After a selection change: bring the cursor to the middle.

@@ -133,9 +133,11 @@ Settled while building focus mode, typewriter scrolling and autocorrect:
   only if focus mode turned it on; a window that was already fullscreen
   stays so. UI state saved meanwhile (a panel toggle, quitting) records
   the panels as leaving would restore them, so the next run opens without
-  focus mode and with the writer's panels. The editor hides its formatting
-  toolbar and scene heading. By default `[focus] clean_page = true` also
-  turns on [Clean page](README.md#clean-page). Leaving restores the
+  focus mode and with the writer's panels. Focus mode hides the menu bar
+  (except while opened with `Alt` or `F10`), the formatting toolbar and
+  scene heading, and shows a faint bottom-right word count (`[focus]
+  word_count = true`) that fades while typing and returns on pause. By
+  default `[focus] clean_page = true` also turns on [Clean page](README.md#clean-page). Leaving restores the
   previous Clean page choice. An entity sheet in focus mode
   shows only its prose, until "Focus the fields" (`Ctrl+Alt+F`; `g f`)
   brings the header and fields back, and "Focus the prose" hides them
@@ -146,10 +148,14 @@ Settled while building focus mode, typewriter scrolling and autocorrect:
   decoration layer of its own, so syntax styling, marks and squiggles
   stay as they are under it. A selection lights every paragraph or
   sentence it touches.
-- **Typewriter scrolling** uses the editor's own reveal: the cursor is
+- **Typewriter scrolling** uses the editor's own reveal with smooth cubic
+  ease-out when reduced motion is off: the cursor is
   kept that many rows clear of the edges ("surrounding lines", clamped to
   half the viewport, which centers it), and every selection change, also a
   programmatic one (search, a jump, a modal motion), reveals it that way.
+  Outside typewriter mode, 3 surrounding lines keep the active line off
+  the bottom edge. The prose scrollbar fades away while typing.
+  `[editor] caret_blink` configures `"blink"`, `"slow"` or `"steady"`.
   The default room after the last line (half a viewport) lets the end
   reach the middle. While the mouse button is down it doesn't center, so a
   drag doesn't run away; on release, the clicked row comes to the middle.

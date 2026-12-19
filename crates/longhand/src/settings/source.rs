@@ -238,12 +238,16 @@ pub fn apply_config(new: Config, cx: &mut App) {
     }
     let keymap = old.keymap != new.keymap;
     let theme = old.theme != new.theme;
+    let caret_blink = old.editor.caret_blink != new.editor.caret_blink;
     cx.set_global(new);
     if keymap {
         crate::keymap::reload(cx);
     }
     if theme {
         crate::theme::apply_configured(cx.window_appearance(), cx);
+    }
+    if caret_blink {
+        crate::theme::apply_caret_blink(cx);
     }
     cx.refresh_windows();
 }

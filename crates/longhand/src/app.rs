@@ -178,6 +178,8 @@ pub struct LonghandApp {
     _appearance: Subscription,
     /// Rebuilds the menus when what they are built from changes.
     _menus: Vec<Subscription>,
+    /// Debounces saving window bounds after a move or resize.
+    window_save: Option<Task<()>>,
 }
 
 impl LonghandApp {
@@ -194,6 +196,13 @@ impl LonghandApp {
             this.not_lone_alt();
             this.menu_bar.update(cx, |bar, cx| bar.set_alt_held(false, cx));
         }));
+        let menu_bar = AppMenuBar::new(cx);
+        menus.push(cx.observe(&menu_bar, |_, _, cx| cx.notify()));
+        if cx.has_global::<WatchFiles>() {
+            menus.push(cx.observe_window_bounds(window, |this, window, cx| {
+                this.schedule_window_save(window, cx);
+            }));
+        }
         let mut this = Self {
             screen: Screen::Welcome,
             error: None,
@@ -205,10 +214,11 @@ impl LonghandApp {
             ui_state: UiStateStore::for_project,
             sample_dir: sample::default_dir(),
             focus: cx.focus_handle(),
-            menu_bar: AppMenuBar::new(cx),
+            menu_bar,
             lone_alt: false,
             _appearance: appearance,
             _menus: menus,
+            window_save: None,
         };
         this.rebuild_menus(cx);
         match path.or_else(|| projects::launch_project(cx)) {
@@ -220,6 +230,13 @@ impl LonghandApp {
         }
         this.import_from_env(window, cx);
         this
+    }
+
+    fn schedule_window_save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.window_save = Some(cx.spawn_in(window, async move |_, cx| {
+            cx.background_executor().timer(std::time::Duration::from_millis(300)).await;
+            cx.update(|window, _| crate::window_state::save_window(window)).ok();
+        }));
     }
 
     fn open_path(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {

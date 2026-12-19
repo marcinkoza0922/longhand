@@ -213,6 +213,37 @@ impl Workspace {
         }
     }
 
+    pub(super) fn on_next_scene(&mut self, _: &super::NextScene, window: &mut Window, cx: &mut Context<Self>) {
+        self.step_open_scene(true, window, cx);
+    }
+
+    pub(super) fn on_previous_scene(&mut self, _: &super::PreviousScene, window: &mut Window, cx: &mut Context<Self>) {
+        self.step_open_scene(false, window, cx);
+    }
+
+    /// Step linearly to the next or previous scene in manuscript order,
+    /// keeping keyboard focus in the prose.
+    fn step_open_scene(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.pane.reading.is_some() {
+            return self.edit_adjacent(forward, window, cx);
+        }
+        let Some(current) = self.open_scene_id().cloned() else {
+            return self.report_info("Open a scene first.".into(), None, cx);
+        };
+        let scenes: Vec<Slug> = self.project.structure.scenes().cloned().collect();
+        let Some(ix) = scenes.iter().position(|id| id == &current) else {
+            return self.report_info("This scene isn't in the manuscript order.".into(), None, cx);
+        };
+        let next = if forward { ix.checked_add(1).and_then(|i| scenes.get(i)) } else { ix.checked_sub(1).and_then(|i| scenes.get(i)) };
+        match next.cloned() {
+            Some(id) => self.open_scene(id, true, window, cx),
+            None => {
+                let msg = if forward { "This is the last scene." } else { "This is the first scene." };
+                self.report_info(msg.into(), None, cx);
+            }
+        }
+    }
+
     /// Make `item` the open document; the previous one must be saved
     /// ([`Self::may_open`]).
     pub(super) fn set_open(&mut self, item: OpenDoc, cx: &mut Context<Self>) {

@@ -78,6 +78,7 @@ impl Workspace {
         self.leave_place(cx);
         editor.update(cx, |editor, cx| {
             editor.set_cursor(place.start, window, cx);
+            editor.flash_arrival(None, cx);
             editor.focus(window, cx);
         });
     }
