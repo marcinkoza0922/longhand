@@ -346,6 +346,12 @@ impl Workspace {
     pub(super) fn reopen(&mut self, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(open) = &self.pane.open else { return };
         let target = open.target.clone();
+        let prev_focus = window.focused(cx);
+        let prev_sheet_mode = if let Doc::Entity(sheet) = &open.doc {
+            Some(sheet.read(cx).mode())
+        } else {
+            None
+        };
         let cursor = open.prose(cx).map_or(0, |editor| editor.read(cx).cursor(cx));
         let inspector_anyway = self.pane.inspector_anyway;
         let visited = self.pane.places.is_visited();
@@ -355,8 +361,24 @@ impl Workspace {
         if visited {
             self.pane.places.visited();
         }
+        if let (Some(mode), Some(Doc::Entity(sheet))) = (prev_sheet_mode, self.pane.open.as_ref().map(|o| &o.doc)) {
+            sheet.update(cx, |sheet, cx| sheet.set_mode(mode, window, cx));
+        }
         if let Some(editor) = self.prose_editor(cx) {
             editor.update(cx, |editor, cx| editor.set_cursor(cursor, window, cx));
+        }
+        let in_sheet_view = matches!(
+            self.pane.open.as_ref().map(|o| &o.doc),
+            Some(Doc::Entity(sheet)) if sheet.read(cx).is_view_mode()
+        );
+        if !focus {
+            if let Some(handle) = prev_focus {
+                handle.focus(window, cx);
+            } else if in_sheet_view {
+                self.focus_open(window, cx);
+            }
+        } else if in_sheet_view {
+            self.focus_open(window, cx);
         }
     }
 }

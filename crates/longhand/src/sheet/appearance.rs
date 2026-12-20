@@ -9,7 +9,7 @@ use longhand_core::entity::{
     default_human_appearance_table, parse_appearance_table,
 };
 
-use super::{EntitySheet, EntitySheetEvent, fields};
+use super::{EntitySheet, EntitySheetEvent, card, fields};
 
 impl EntitySheet {
     /// Update the resolved species appearance table used to label this sheet's
@@ -81,6 +81,8 @@ impl EntitySheet {
             .cleaned();
         let table = &self.appearance_table;
 
+        let text_xs = card::text_xs(cx);
+        let text_micro = card::text_micro(cx);
         let mut chips: Vec<AnyElement> = Vec::new();
         let mut seen = Vec::new();
         for trait_def in &table.traits {
@@ -95,7 +97,7 @@ impl EntitySheet {
                         .bg(chip_bg)
                         .border_1()
                         .border_color(border)
-                        .text_xs()
+                        .text_size(text_xs)
                         .child(div().text_color(muted).child(format!("{}:", trait_def.display_label())))
                         .child(div().child(val.clone()))
                         .into_any_element(),
@@ -113,7 +115,7 @@ impl EntitySheet {
                         .bg(chip_bg)
                         .border_1()
                         .border_color(border)
-                        .text_xs()
+                        .text_size(text_xs)
                         .child(div().text_color(muted).child(format!("{}:", longhand_core::entity::humanize(k))))
                         .child(div().child(val.clone()))
                         .into_any_element(),
@@ -131,7 +133,7 @@ impl EntitySheet {
                         .bg(chip_bg)
                         .border_1()
                         .border_color(border)
-                        .text_xs()
+                        .text_size(text_xs)
                         .child(text)
                         .into_any_element(),
                 );
@@ -175,7 +177,7 @@ impl EntitySheet {
                                 cx.emit(EntitySheetEvent::EditAppearance { field_index: ix });
                             })),
                     )
-                    .children(table_note.map(|n| div().text_xs().text_color(muted.opacity(0.75)).child(n)))
+                    .children(table_note.map(|n| div().text_size(text_xs).text_color(muted.opacity(0.75)).child(n)))
                     .into_any_element()
             } else {
                 v_flex()
@@ -183,7 +185,7 @@ impl EntitySheet {
                     .min_w_0()
                     .gap_1()
                     .child(h_flex().flex_wrap().gap_1().children(chips))
-                    .children(table_note.map(|n| div().text_size(px(10.)).text_color(muted).child(n)))
+                    .children(table_note.map(|n| div().text_size(text_micro).text_color(muted).child(n)))
                     .into_any_element()
             })
             .when(!empty, |el| {
@@ -222,6 +224,7 @@ impl EntitySheet {
         let button_label = if traits.is_empty() { "Customize table…" } else { "Edit table…" };
         let empty = traits.is_empty();
         let row_group = SharedString::from(format!("sheet-appearance-table-{}", def.key));
+        let text_xs = card::text_xs(cx);
         let body = if empty {
             let defaults: Vec<String> = default_human_appearance_table()
                 .into_iter()
@@ -230,7 +233,7 @@ impl EntitySheet {
             div()
                 .flex_1()
                 .min_w_0()
-                .text_xs()
+                .text_size(text_xs)
                 .text_color(muted)
                 .opacity(0.75)
                 .child(format!("Human default ({})", defaults.join(", ")))
@@ -249,7 +252,7 @@ impl EntitySheet {
                         .bg(chip_bg)
                         .border_1()
                         .border_color(border.opacity(0.5))
-                        .text_xs()
+                        .text_size(text_xs)
                         .child(t.display_label())
                 }))
                 .into_any_element()

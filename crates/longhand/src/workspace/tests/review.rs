@@ -239,6 +239,8 @@ fn accepting_over_a_changed_record_asks_first(cx: &mut TestAppContext) {
     // The writer is editing Mara's sheet: unsaved edits are saved first,
     // which makes the record differ from what the proposal was made from.
     workspace.update_in(cx, |ws, window, cx| ws.open_entity(slug("mara-voss"), true, window, cx));
+    cx.simulate_keystrokes("ctrl-alt-p");
+    cx.run_until_parked();
     workspace.update_in(cx, |ws, window, cx| {
         let editor = ws.prose_editor(cx).unwrap();
         editor.update(cx, |editor, cx| {

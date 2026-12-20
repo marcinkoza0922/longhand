@@ -139,7 +139,7 @@ impl SceneEditor {
         decorations.extend(self.annotations.decorations(theme, self.visibility));
         decorations.extend(self.finding_decorations(cx));
         decorations.extend(self.revision_decorations(cx));
-        if self.visibility.diagnostics() {
+        if self.show_diagnostics() {
             decorations.extend(self.diagnostics.decorations(theme));
         }
         decorations

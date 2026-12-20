@@ -63,6 +63,7 @@ impl EntitySheet {
     pub(in crate::sheet) fn render_facts_field(&self, def: &FieldDef, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let (muted, hover, danger) = (theme.muted_foreground, theme.list_hover, theme.danger);
+        let view_mode = self.is_view_mode();
         let entity = self.meta.id.clone();
         let count = self.knowledge.subject_facts.len();
 
@@ -71,6 +72,11 @@ impl EntitySheet {
             let fid_remove = fact.id.clone();
             let entity_remove = entity.clone();
             let row_group = SharedString::from(format!("sheet-subject-fact-group-{ix}"));
+            let tip = if view_mode {
+                format!("{} — click to open", fact.statement)
+            } else {
+                format!("{} — click to edit", fact.statement)
+            };
             let tag = Button::new(("sheet-subject-fact-open", ix))
                 .ghost()
                 .xsmall()
@@ -79,9 +85,13 @@ impl EntitySheet {
                 .min_w_0()
                 .px_1()
                 .accessibility_label(fact.statement.clone())
-                .tooltip(format!("{} — click to edit", fact.statement))
+                .tooltip(tip)
                 .on_click(cx.listener(move |_, _, _, cx| {
-                    cx.emit(EntitySheetEvent::EditFact(fid.clone()));
+                    if view_mode {
+                        cx.emit(EntitySheetEvent::OpenFact(fid.clone()));
+                    } else {
+                        cx.emit(EntitySheetEvent::EditFact(fid.clone()));
+                    }
                 }))
                 .child(
                     h_flex()
@@ -96,17 +106,37 @@ impl EntitySheet {
                                     .px_1()
                                     .rounded(px(3.))
                                     .bg(danger.opacity(0.14))
-                                    .text_size(px(10.))
+                                    .text_size(card::text_micro(cx))
                                     .font_semibold()
                                     .text_color(danger)
                                     .child("FALSE"),
                             )
                         })
-                        .child(div().flex_1().min_w_0().text_sm().truncate().child(fact.statement.clone())),
+                        .child(div().flex_1().min_w_0().text_size(card::text_sm(cx)).truncate().child(fact.statement.clone())),
                 );
+            let remove_btn = (!view_mode).then(|| {
+                div()
+                    .flex_none()
+                    .invisible()
+                    .group_hover(row_group.clone(), |s| s.visible())
+                    .child(
+                        Button::new(("sheet-subject-fact-remove", ix))
+                            .ghost()
+                            .xsmall()
+                            .tab_stop(false)
+                            .icon(IconName::Close)
+                            .tooltip("Remove fact")
+                            .on_click(cx.listener(move |_, _, _, cx| {
+                                cx.emit(EntitySheetEvent::RemoveSubjectFact {
+                                    entity: entity_remove.clone(),
+                                    fact: fid_remove.clone(),
+                                });
+                            })),
+                    )
+            });
             h_flex()
                 .id(("sheet-subject-fact", ix))
-                .group(row_group.clone())
+                .group(row_group)
                 .w_full()
                 .min_w_0()
                 .items_center()
@@ -116,56 +146,34 @@ impl EntitySheet {
                 .when(ix > 0, |el| el.border_t_1().border_color(card::row_divider(cx)))
                 .hover(move |s| s.bg(hover.opacity(0.4)))
                 .child(tag)
-                .child(
-                    div()
-                        .flex_none()
-                        .invisible()
-                        .group_hover(row_group, |s| s.visible())
-                        .child(
-                            Button::new(("sheet-subject-fact-remove", ix))
-                                .ghost()
-                                .xsmall()
-                                .tab_stop(false)
-                                .icon(IconName::Close)
-                                .tooltip("Remove fact")
-                                .on_click(cx.listener(move |_, _, _, cx| {
-                                    cx.emit(EntitySheetEvent::RemoveSubjectFact {
-                                        entity: entity_remove.clone(),
-                                        fact: fid_remove.clone(),
-                                    });
-                                })),
-                        ),
-                )
+                .children(remove_btn)
         });
 
-        let add_entity = entity.clone();
-        let add_btn = Button::new("sheet-add-other-fact")
-            .debug_selector(|| "sheet-add-other-fact".into())
-            .ghost()
-            .xsmall()
-            .tab_stop(false)
-            .icon(IconName::Plus)
-            .label("Add…")
-            .text_color(muted)
-            .on_click(cx.listener(move |_, _, _, cx| {
-                cx.emit(EntitySheetEvent::OpenFactBuilder {
-                    entity: Some(add_entity.clone()),
-                    category: None,
-                    as_knowledge: false,
-                });
-            }));
+        let add_btn = (!view_mode).then(|| {
+            let add_entity = entity.clone();
+            Button::new("sheet-add-other-fact")
+                .debug_selector(|| "sheet-add-other-fact".into())
+                .ghost()
+                .xsmall()
+                .tab_stop(false)
+                .icon(IconName::Plus)
+                .label("Add…")
+                .text_color(muted)
+                .on_click(cx.listener(move |_, _, _, cx| {
+                    cx.emit(EntitySheetEvent::OpenFactBuilder {
+                        entity: Some(add_entity.clone()),
+                        category: None,
+                        as_knowledge: false,
+                    });
+                }))
+                .into_any_element()
+        });
 
         let header = div()
             .id(SharedString::from(format!("sheet-label-{}", def.key)))
             .w_full()
             .when(!def.help.is_empty(), |d| d.tooltip(crate::keys::tip(def.help.clone())))
-            .child(card::section_header(
-                def.label(),
-                Some(count),
-                Some(add_btn.into_any_element()),
-                count > 0,
-                cx,
-            ));
+            .child(card::section_header(def.label(), Some(count), add_btn, count > 0, cx));
 
         card::section_card(cx)
             .child(header)
@@ -176,6 +184,7 @@ impl EntitySheet {
     pub(in crate::sheet) fn render_knowledge_field(&self, def: &FieldDef, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let (muted, hover) = (theme.muted_foreground, theme.list_hover);
+        let view_mode = self.is_view_mode();
         let entity = self.meta.id.clone();
         let count = self.knowledge.knowledge.len();
 
@@ -202,7 +211,7 @@ impl EntitySheet {
                 .border_color(color.opacity(0.32))
                 .gap_1()
                 .items_center()
-                .text_xs()
+                .text_size(card::text_xs(cx))
                 .font_medium()
                 .text_color(color)
                 .child(icon)
@@ -211,9 +220,9 @@ impl EntitySheet {
             let anchor = (!entry.anchor_label.is_empty()).then(|| {
                 div()
                     .flex_none()
-                    .max_w(px(180.))
+                    .max_w(card::zpx(180., cx))
                     .truncate()
-                    .text_xs()
+                    .text_size(card::text_xs(cx))
                     .text_color(muted)
                     .child(entry.anchor_label.clone())
             });
@@ -230,7 +239,7 @@ impl EntitySheet {
                 .hover(move |s| s.bg(hover.opacity(0.4)))
                 .child(
                     h_flex()
-                        .w(px(card::KEY_COL_WIDTH))
+                        .w(card::zpx(card::KEY_COL_WIDTH, cx))
                         .flex_none()
                         .pr_3()
                         .items_center()
@@ -252,32 +261,40 @@ impl EntitySheet {
                                 .on_click(cx.listener(move |_, _, _, cx| {
                                     cx.emit(EntitySheetEvent::OpenFact(fid.clone()));
                                 }))
-                                .child(div().text_sm().truncate().child(entry.statement.clone()))
+                                .child(div().text_size(card::text_sm(cx)).truncate().child(entry.statement.clone()))
                                 .when(!sub_notes.is_empty(), |el| {
-                                    el.child(div().text_xs().text_color(muted).truncate().child(sub_notes.join(" · ")))
+                                    el.child(
+                                        div()
+                                            .text_size(card::text_xs(cx))
+                                            .text_color(muted)
+                                            .truncate()
+                                            .child(sub_notes.join(" · ")),
+                                    )
                                 }),
                         )
                         .children(anchor)
-                        .child(
-                            div()
-                                .flex_none()
-                                .invisible()
-                                .group_hover(row_group, |s| s.visible())
-                                .child(
-                                    Button::new(SharedString::from(format!("{id_prefix}-edit-{ix}")))
-                                        .ghost()
-                                        .xsmall()
-                                        .tab_stop(false)
-                                        .icon(assets::IconName::CalendarDays)
-                                        .tooltip("Update knowledge state / date")
-                                        .on_click(cx.listener(move |_, _, _, cx| {
-                                            cx.emit(EntitySheetEvent::SetKnowledge {
-                                                entity: who_edit.clone(),
-                                                fact: Some(fid_edit.clone()),
-                                            });
-                                        })),
-                                ),
-                        ),
+                        .when(!view_mode, |el| {
+                            el.child(
+                                div()
+                                    .flex_none()
+                                    .invisible()
+                                    .group_hover(row_group, |s| s.visible())
+                                    .child(
+                                        Button::new(SharedString::from(format!("{id_prefix}-edit-{ix}")))
+                                            .ghost()
+                                            .xsmall()
+                                            .tab_stop(false)
+                                            .icon(assets::IconName::CalendarDays)
+                                            .tooltip("Update knowledge state / date")
+                                            .on_click(cx.listener(move |_, _, _, cx| {
+                                                cx.emit(EntitySheetEvent::SetKnowledge {
+                                                    entity: who_edit.clone(),
+                                                    fact: Some(fid_edit.clone()),
+                                                });
+                                            })),
+                                    ),
+                            )
+                        }),
                 )
         };
 
@@ -289,30 +306,27 @@ impl EntitySheet {
             .map(|(ix, entry)| render_entry("sheet-k-entry", ix, entry, cx))
             .collect();
 
-        let add_who = entity.clone();
-        let add_btn = Button::new("sheet-add-knowledge")
-            .debug_selector(|| "sheet-add-knowledge".into())
-            .ghost()
-            .xsmall()
-            .tab_stop(false)
-            .icon(IconName::Plus)
-            .label("Add / update…")
-            .text_color(muted)
-            .on_click(cx.listener(move |_, _, _, cx| {
-                cx.emit(EntitySheetEvent::SetKnowledge { entity: add_who.clone(), fact: None });
-            }));
+        let add_btn = (!view_mode).then(|| {
+            let add_who = entity.clone();
+            Button::new("sheet-add-knowledge")
+                .debug_selector(|| "sheet-add-knowledge".into())
+                .ghost()
+                .xsmall()
+                .tab_stop(false)
+                .icon(IconName::Plus)
+                .label("Add / update…")
+                .text_color(muted)
+                .on_click(cx.listener(move |_, _, _, cx| {
+                    cx.emit(EntitySheetEvent::SetKnowledge { entity: add_who.clone(), fact: None });
+                }))
+                .into_any_element()
+        });
 
         let header = div()
             .id(SharedString::from(format!("sheet-label-{}", def.key)))
             .w_full()
             .when(!def.help.is_empty(), |d| d.tooltip(crate::keys::tip(def.help.clone())))
-            .child(card::section_header(
-                def.label(),
-                Some(count),
-                Some(add_btn.into_any_element()),
-                count > 0,
-                cx,
-            ));
+            .child(card::section_header(def.label(), Some(count), add_btn, count > 0, cx));
 
         card::section_card(cx)
             .child(header)

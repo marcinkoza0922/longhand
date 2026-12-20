@@ -107,6 +107,8 @@ fn an_events_time(cx: &mut TestAppContext) {
 fn a_codex_entrys_date(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     open(&workspace, BinderRef::Entity(slug("mara")), cx);
+    // Mara has a birth date so she opens in View mode; `e` enters Edit mode.
+    keys(cx, "e");
     press(&workspace, "sheet-choose-born", cx);
     keys(cx, "escape");
     let text = saved(&root, "codex/people/mara.md", cx);

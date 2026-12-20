@@ -335,6 +335,8 @@ fn stale_marks_follow_scene_edits_and_mark_up_to_date(cx: &mut TestAppContext) {
     assert!(fs::read_to_string(root.join(MARA)).unwrap().contains(&hash), "restamped");
 
     // Editing the sheet afterwards keeps the new hashes (and makes it the writer's).
+    cx.simulate_keystrokes("ctrl-alt-p");
+    cx.run_until_parked();
     cx.simulate_input("More. ");
     save(cx);
     let text = fs::read_to_string(root.join(MARA)).unwrap();

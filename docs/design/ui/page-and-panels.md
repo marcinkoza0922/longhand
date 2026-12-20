@@ -112,10 +112,11 @@ with care; the chrome moves away from it:
 The size of the prose on screen, apart from its size in the settings
 (added 2026-12-15):
 
-- **What it scales**: the prose of scenes and entity sheets, in every view
-  and in focus mode, with its line height, and the sheet's width, so lines
-  break where they did until the pane is full. Not the binder, the
-  inspector, forms or the manual.
+- **What it scales**: the prose of scenes (in every view and in focus mode),
+  with its line height and sheet width so lines break where they did until the
+  pane is full, and Codex entries as a whole (header, details, cards and notes,
+  in both View and Edit mode). Not the binder, the inspector, standalone forms
+  or the manual.
 - **What it leaves alone**: `[prose] size`, the project's files and exports.
   It is UI state, `zoom` in the project's `ui.toml`, left out at 100%.
 - **Levels**: 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250 and

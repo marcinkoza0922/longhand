@@ -59,7 +59,13 @@ impl Workspace {
                 }
                 (Some(item), _) => {
                     self.open_item(item.clone(), true, window, cx);
-                    if let Some(editor) = self.pane.open.as_ref().and_then(|open| open.prose(cx)) {
+                    let in_sheet_view = matches!(
+                        self.pane.open.as_ref().map(|o| &o.doc),
+                        Some(super::Doc::Entity(sheet)) if sheet.read(cx).is_view_mode()
+                    );
+                    if !in_sheet_view
+                        && let Some(editor) = self.pane.open.as_ref().and_then(|open| open.prose(cx))
+                    {
                         editor.update(cx, |editor, cx| editor.set_cursor(restored.cursor, window, cx));
                         self.restore_scroll(&item, &editor, cx);
                     }

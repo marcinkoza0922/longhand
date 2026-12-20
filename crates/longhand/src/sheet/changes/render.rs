@@ -11,7 +11,7 @@ use longhand_core::entity::NAME_KEY;
 use longhand_core::story::field_facts::{change_anchor_to_span, is_canonical_field};
 
 use super::ChangeDraft;
-use crate::sheet::{EntitySheet, form_row, form_row_required};
+use crate::sheet::{EntitySheet, card, form_row, form_row_required};
 
 impl EntitySheet {
     /// Small button to add a timed value on `field_key` (or show how many exist).
@@ -61,7 +61,7 @@ impl EntitySheet {
             .border_1()
             .border_color(if self.preview.is_some() { link.opacity(0.4) } else { border.opacity(0.6) })
             .when(self.preview.is_some(), |d| d.bg(link.opacity(0.08)))
-            .text_xs();
+            .text_size(card::text_xs(cx));
 
         if let Some(preview) = &self.preview {
             let mut label = format!("Viewing as of {}", preview.label);
@@ -120,7 +120,7 @@ impl EntitySheet {
         Some(
             div()
                 .px_2()
-                .text_xs()
+                .text_size(card::text_xs(cx))
                 .text_color(cx.theme().link)
                 .child(format!("At {}: {formatted}", preview.label)),
         )
@@ -207,7 +207,7 @@ impl EntitySheet {
                 .py_0p5()
                 .rounded(px(4.))
                 .hover(move |s| s.bg(hover.opacity(0.6)))
-                .text_xs()
+                .text_size(card::text_xs(cx))
                 .child(div().text_color(muted).child(span_label))
                 .child(div().text_color(muted).child("→"))
                 .child(div().font_medium().child(value_text))

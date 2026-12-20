@@ -372,7 +372,7 @@ Every command, with its key in your keymap.
 | **Delete comment or suggestion** | {scene_editor::DeleteAnnotation} |
 | **Show context menu** | {scene_editor::ShowContextMenu} |
 
-In a Codex entry, **Go to the fields** ({entity_sheet::FocusFields}) moves from the prose to the form and **Go to the prose** ({entity_sheet::FocusProse}) back; `Escape` in a field also goes back to the prose.
+In a Codex entry, **Edit or view entry** ({entity_sheet::ToggleEditMode}) switches between View mode and Edit mode (`e` — and `i` in Helix and Vim — also enters Edit mode while viewing). **Go to the fields** ({entity_sheet::FocusFields}) moves to the form and **Go to the prose** ({entity_sheet::FocusProse}) to the notes; `Escape` in a field also goes back to the prose.
 
 ### The binder
 

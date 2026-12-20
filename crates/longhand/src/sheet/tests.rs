@@ -17,6 +17,7 @@ use crate::codex::{Cards, EntityCard};
 mod changes;
 mod dates;
 mod extended;
+mod view_mode;
 
 const CHARACTER: &str = r#"
 name = "Character"

@@ -148,11 +148,13 @@ impl EntitySheet {
                 .small()
                 .appearance(false)
                 .bordered(false)
+                .text_size(card::text_sm(cx))
                 .into_any_element(),
             Control::Line(input) => Input::new(input)
                 .small()
                 .appearance(false)
                 .bordered(false)
+                .text_size(card::text_sm(cx))
                 .aria_label(field.def.label())
                 .into_any_element(),
             Control::Choice(_) | Control::Bool | Control::List(_) | Control::Ref => return None,
@@ -190,7 +192,7 @@ impl EntitySheet {
                 .gap_1()
                 .child(shell)
                 .children(self.render_field_preview_badge(&field.def.key, cx))
-                .when(show_help, |el| el.child(div().text_xs().text_color(muted).child(field.def.help.clone())))
+                .when(show_help, |el| el.child(div().text_size(card::text_xs(cx)).text_color(muted).child(field.def.help.clone())))
                 .children(self.render_field_changes(&field.def.key, cx))
                 .into_any_element(),
         )
@@ -248,7 +250,7 @@ impl EntitySheet {
                 .id("sheet-fields-toggle")
                 .debug_selector(|| "sheet-fields-toggle".into())
                 .w_full()
-                .min_h(px(32.))
+                .min_h(card::zpx(32., cx))
                 .px_3()
                 .py_1()
                 .gap_2()
@@ -268,7 +270,7 @@ impl EntitySheet {
                         .items_center()
                         .gap_1p5()
                         .child(Icon::new(chevron).xsmall().text_color(muted))
-                        .child(div().text_xs().font_semibold().text_color(theme.foreground).child("Details")),
+                        .child(div().text_size(card::text_xs(cx)).font_semibold().text_color(theme.foreground).child("Details")),
                 )
                 .child(card::count_pill(badge_text, cx));
 

@@ -17,6 +17,14 @@ use crate::type_editor::TypeUsage;
 mod delete_entity;
 mod delete_type;
 
+fn has_appearance_field(ty: Option<&longhand_core::entity::EntityType>) -> bool {
+    ty.is_some_and(|ty| {
+        ty.fields.iter().any(|f| {
+            matches!(f.kind, longhand_core::entity::FieldKind::Appearance | longhand_core::entity::FieldKind::AppearanceTable)
+        })
+    })
+}
+
 impl Workspace {
     // ---- Opening --------------------------------------------------------
 
@@ -40,15 +48,7 @@ impl Workspace {
         let ty = self.project.resolved_entity_type(&meta.kind);
         let (cards, links) = (self.cards.clone(), self.links(Some(id.clone())));
         let checker = self.checker.clone();
-        let has_appearance = ty.as_ref().is_some_and(|ty| {
-            ty.fields.iter().any(|f| {
-                matches!(
-                    f.kind,
-                    longhand_core::entity::FieldKind::Appearance
-                        | longhand_core::entity::FieldKind::AppearanceTable
-                )
-            })
-        });
+        let has_appearance = has_appearance_field(ty.as_ref());
         let story_cache = self.story_cache();
         let sheet = cx.new(|cx| {
             let mut sheet = EntitySheet::new(
@@ -89,6 +89,7 @@ impl Workspace {
                 let appearance_meta = sheet.meta(cx);
                 sheet.set_appearance_table(self.project.appearance_table_for_entity(&appearance_meta), cx);
             }
+            sheet.enter_initial_mode(cx);
             sheet
         });
         let subscription = cx.subscribe_in(&sheet, window, |this, sheet, event, window, cx| {
@@ -97,16 +98,7 @@ impl Workspace {
             }
             match event {
                 EntitySheetEvent::Changed => {
-                    let has_appearance = sheet.read(cx).entity_type().is_some_and(|ty| {
-                        ty.fields.iter().any(|f| {
-                            matches!(
-                                f.kind,
-                                longhand_core::entity::FieldKind::Appearance
-                                    | longhand_core::entity::FieldKind::AppearanceTable
-                            )
-                        })
-                    });
-                    if has_appearance {
+                    if has_appearance_field(sheet.read(cx).entity_type()) {
                         let meta = sheet.read(cx).meta(cx);
                         let table = this.project.appearance_table_for_entity(&meta);
                         sheet.update(cx, |s, cx| s.set_appearance_table(table, cx));
@@ -202,7 +194,9 @@ impl Workspace {
                 }
             }
         });
-        self.restore_cursor(&target, &sheet.read(cx).body().clone(), window, cx);
+        if !sheet.read(cx).is_view_mode() {
+            self.restore_cursor(&target, &sheet.read(cx).body().clone(), window, cx);
+        }
         self.set_open(OpenDoc { target, doc: Doc::Entity(sheet), _subscription: subscription }, cx);
         if focus {
             self.focus_open(window, cx);
@@ -278,12 +272,22 @@ impl Workspace {
     /// outside it (an id refactor) left its form out of date.
     fn reopen_sheet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(BinderRef::Entity(id)) = self.pane.open.as_ref().map(|open| open.target.clone()) else { return };
+        let prev_mode = match self.pane.open.as_ref().map(|open| &open.doc) {
+            Some(Doc::Entity(sheet)) => Some(sheet.read(cx).mode()),
+            _ => None,
+        };
         let cursor = self.prose_editor(cx).map_or(0, |editor| editor.read(cx).cursor(cx));
         self.close_open(cx);
         if self.project.entity(&id).is_some() {
             self.open_entity(id, false, window, cx);
-            if let Some(editor) = self.prose_editor(cx) {
-                editor.update(cx, |editor, cx| editor.set_cursor(cursor, window, cx));
+            if let Some(Doc::Entity(sheet)) = self.pane.open.as_ref().map(|open| &open.doc) {
+                if let Some(mode) = prev_mode {
+                    sheet.update(cx, |sheet, cx| sheet.set_mode(mode, window, cx));
+                }
+                if !sheet.read(cx).is_view_mode() {
+                    let body = sheet.read(cx).body().clone();
+                    body.update(cx, |editor, cx| editor.set_cursor(cursor, window, cx));
+                }
             }
         }
     }
@@ -331,6 +335,9 @@ impl Workspace {
             this.codex_changed(cx);
             this.schedule_commit(cx);
             this.open_entity(id, false, window, cx);
+            if let Some(Doc::Entity(sheet)) = this.pane.open.as_ref().map(|open| &open.doc) {
+                sheet.update(cx, |sheet, cx| sheet.set_mode(crate::sheet::SheetMode::Edit, window, cx));
+            }
             // After the dialog has closed and put focus back.
             cx.spawn_in(window, async move |this, cx| {
                 this.update_in(cx, |this, window, cx| this.focus_open(window, cx)).ok();

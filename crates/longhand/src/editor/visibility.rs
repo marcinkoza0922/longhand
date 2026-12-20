@@ -75,4 +75,22 @@ impl SceneEditor {
         self.restyle(cx);
         cx.notify();
     }
+
+    /// Display the prose read-only (hiding spelling/grammar diagnostics while
+    /// preserving text selection, copy, and Codex entity links).
+    pub fn set_read_only(&mut self, read_only: bool, cx: &mut Context<Self>) {
+        if self.read_only == read_only {
+            return;
+        }
+        self.read_only = read_only;
+        self.state.update(cx, |state, cx| state.set_readonly(read_only, cx));
+        self.hide_card(cx);
+        self.sync_diagnostic_marks(cx);
+        self.restyle(cx);
+        cx.notify();
+    }
+
+    pub(super) fn show_diagnostics(&self) -> bool {
+        !self.read_only && self.visibility.diagnostics()
+    }
 }

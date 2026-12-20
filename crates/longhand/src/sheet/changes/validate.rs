@@ -158,7 +158,7 @@ impl EntitySheet {
         self.fields.iter().find(|f| f.def.key == key).map(|f| &f.def)
     }
 
-    pub(super) fn format_anchor(&self, anchor: &ChangeAnchor) -> String {
+    pub(in crate::sheet) fn format_anchor(&self, anchor: &ChangeAnchor) -> String {
         match anchor {
             ChangeAnchor::Date { at, calendar } => match self.cards.calendars.span(at, calendar.as_ref()) {
                 Ok(span) => self.cards.calendars.format(&span, calendar.as_ref()),
@@ -182,7 +182,7 @@ impl EntitySheet {
         }
     }
 
-    pub(super) fn format_change_value(&self, field_key: &str, value: &Value) -> String {
+    pub(in crate::sheet) fn format_change_value(&self, field_key: &str, value: &Value) -> String {
         if value.is_null() {
             return "(cleared)".into();
         }

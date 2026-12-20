@@ -203,6 +203,8 @@ pub struct SceneEditor {
     /// Whether Up/Down at the first/last line in inline mode emit boundary
     /// events instead of staying inside the editor (used by `ReadingView`).
     inline_boundaries: bool,
+    /// When true, prose is displayed read-only (e.g. Codex View mode).
+    read_only: bool,
     /// Last measured height in inline mode, to notify the parent when it grows.
     inline_height: f32,
     /// Last `scroll_beyond_last_line` value applied to `state`.
@@ -335,6 +337,7 @@ impl SceneEditor {
             embedded: false,
             inline: false,
             inline_boundaries: false,
+            read_only: false,
             inline_height: 0.,
             applied_beyond: None,
             focus_mode: false,

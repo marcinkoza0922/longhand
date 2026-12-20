@@ -180,10 +180,11 @@ impl Render for SceneEditor {
                         .child(
                             prose.child(
                                 Editor::new(&self.state)
+                                    .readonly(self.read_only)
                                     .appearance(false)
                                     .bordered(false)
                                     .h_full()
-                                    .px(px(TEXT_PADDING))
+                                    .px(px(if self.read_only { 12. } else { TEXT_PADDING }))
                                     .py(px(INLINE_PAD_Y))
                                     .font_family(prose_font(cx))
                                     .text_size(prose_size(cx).0)
@@ -232,6 +233,7 @@ impl Render for SceneEditor {
                     .child(
                     div().debug_selector(|| "sheet".into()).relative().h_full().w_full().max_w(column).child(
                         prose.child(Editor::new(&self.state)
+                            .readonly(self.read_only)
                             .appearance(false)
                             .bordered(false)
                             .h_full()

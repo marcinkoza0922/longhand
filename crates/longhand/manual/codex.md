@@ -208,7 +208,21 @@ You stay in the scene, and the name is underlined at once. A possessive
 ending and punctuation are left out, so “Lira’s” becomes "Lira". This works
 in notes and in the prose of entries too.
 
-An entry has:
+An entry has two modes — **View** and **Edit** — toggled with **Edit** /
+**Done** in the top-right of the header or {entity_sheet::ToggleEditMode}
+(and `e` while viewing):
+
+- **View mode** opens automatically for entries that already have details or
+  notes. It hides empty fields, form borders, quick-add buttons and the Notes
+  formatting bar, turns references into clickable links, resolves **View as
+  of…** values in place, and keeps Notes read-only (with text copying and
+  Codex links active).
+- **Edit mode** opens automatically for new or empty entries, or when you
+  click **Edit**, rename an open entry, or jump to the fields or prose. All
+  edits save on their own after a pause; click **Done** when you want the
+  clean reference view back.
+
+An entry holds:
 
 - **Its type** at the top (a drop-down when the type has a parent or
   [subtypes](#subtypes)), with a **Generated, not reviewed** badge when
@@ -284,13 +298,15 @@ Longhand uses timed changes across the app:
 
 ### Moving around an entry
 
-The form and the prose are two stops:
-
-- {entity_sheet::FocusFields} goes to the form; Tab and Shift+Tab move
-  between its controls, including empty lists, out of a long text field, and
-  between the fields and the prose notes.
-- {entity_sheet::FocusProse} goes back to the prose; Escape in a field
-  does too. Shift+Tab from the prose returns to the fields above it.
+- {entity_sheet::ToggleEditMode} switches between **View** and **Edit** mode
+  (in View mode, `e` — and `i` in Helix and Vim — also enters Edit mode, and
+  arrow keys / `j` and `k` scroll).
+- {entity_sheet::FocusFields} enters Edit mode if needed and goes to the form;
+  Tab and Shift+Tab move between its controls, including empty lists, out of a
+  long text field, and between the fields and the prose notes.
+- {entity_sheet::FocusProse} enters Edit mode if needed and goes to the prose;
+  Escape in a field does too. Shift+Tab from the prose returns to the fields
+  above it.
 
 ### What an entry looks like on disk
 <!-- keywords: file format, toml -->

@@ -91,6 +91,7 @@ pub(crate) fn places(modal: bool) -> Vec<Vec<KeyContext>> {
         &["RecordSheet"],
         &["CalendarEditor"],
         &["TypeEditor"],
+        &["EntitySheet", "EntitySheetView"],
         &["EntitySheet", "EntitySheetFields", "Input"],
         &["Manual", "ManualPage"],
         &["Manual", "Input"],

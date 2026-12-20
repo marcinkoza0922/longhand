@@ -95,15 +95,26 @@ disable inherited ones ([The Codex](../sections/codex.md#subtypes)).
 
 **In the app** (milestone 3), an entity sheet opens in the editor area as a
 structured full-pane dossier (no narrow paper sheet on a desk outside focus
-mode): a clear masthead (type pill/selector, title, optional world breadcrumb,
-lightly framed `summary`, and `View as of…` / stale banners), followed by
-distinct bordered section cards with aligned key–value rails — a collapsible
-**Details** property table with framed controls, populated structured fact and
-distance cards, a **Knowledge** card with status pills and right-aligned story
-anchors, read-only **Other fields** when present, quick-add buttons for empty
-fact/knowledge/distance sections, and a **Notes** card with its own inline
-formatting toolbar (`B`, `I`, block quote) in the card header. Fields a sheet
-has but its type doesn't are kept and shown read-only. In the inspector,
+mode) with two modes — **View** and **Edit** — switched from the **Edit** /
+**Done** button in the header or `entity_sheet::ToggleEditMode` (`Ctrl+E`,
+or `e` in View mode):
+
+- **View mode** (default for populated Codex entries) presents a clean,
+  wiki-like reference page: static type pill, display title, world breadcrumb,
+  resolved lead summary, only populated fields in **Details** (with formatted
+  dates, read-only pills, directly clickable references, and in-place
+  `View as of…` story-point resolution), read-only structured **Facts**,
+  **Distances**, **Knowledge** and **Other fields** cards without edit chrome,
+  and a clean read-only **Notes** card (omitted when empty, with spelling
+  squiggles hidden while preserving text copy and Codex links).
+- **Edit mode** (default for newly created or blank entries, and always used
+  for typed notes) opens the full structured form: type pill/selector, inline
+  editable title, framed `summary`, collapsible **Details** property table
+  with all schema controls, quick-add buttons for empty fact/knowledge/distance
+  sections, inline timed-change editors, and **Notes** with its inline
+  formatting toolbar (`B`, `I`, block quote).
+
+Fields a sheet has but its type doesn't are kept and shown read-only. In the inspector,
 **Referenced by** groups references by kind (POV, entry types, Facts,
 Findings). [Schemas](../ui/novel-settings.md#the-pages)
 edits types (whose IDs derive automatically from their names), and the binder

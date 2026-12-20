@@ -125,6 +125,8 @@ fn an_entity_edited_outside_reloads_its_clean_sheet_in_place(cx: &mut TestAppCon
 fn an_entity_edited_outside_with_unsaved_edits_is_a_conflict(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     open_mara(&workspace, cx);
+    cx.simulate_keystrokes("ctrl-alt-p");
+    cx.run_until_parked();
     set_cursor(&workspace, 0, cx);
     cx.simulate_input("Mine. ");
     cx.run_until_parked();

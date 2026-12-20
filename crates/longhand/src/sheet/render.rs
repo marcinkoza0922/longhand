@@ -11,7 +11,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::entity::Provenance;
 
-use super::{CONTEXT, EntitySheet, EntitySheetEvent, FIELDS_CONTEXT, card, tab_moves_focus};
+use super::{CONTEXT, EntitySheet, EntitySheetEvent, FIELDS_CONTEXT, VIEW_CONTEXT, card, tab_moves_focus};
 
 /// Who wrote a record, as sheets show it in their header: an unreviewed
 /// (`agent`) one stands out.
@@ -28,16 +28,56 @@ pub(crate) fn provenance_badge(provenance: Provenance, cx: &App) -> Div {
         .rounded(px(4.))
         .border_1()
         .border_color(border)
-        .text_xs()
+        .text_size(card::text_xs(cx))
         .text_color(fg)
         .when(provenance == Provenance::Agent, |this| this.bg(theme.warning.opacity(0.12)).font_semibold())
         .child(provenance.label())
 }
 
 impl EntitySheet {
+    pub(super) fn render_stale_banner(&self, cx: &mut Context<Self>) -> Option<Div> {
+        if self.stale.is_empty() {
+            return None;
+        }
+        let warning = cx.theme().warning;
+        let scenes: Vec<String> = (self.stale.iter())
+            .map(|s| if s.missing { format!("{} (deleted)", s.title) } else { s.title.clone() })
+            .collect();
+        let id = self.meta.id.clone();
+        Some(
+            h_flex()
+                .debug_selector(|| "sheet-stale".into())
+                .px_3()
+                .py_1p5()
+                .gap_2()
+                .items_center()
+                .rounded(px(5.))
+                .bg(warning.opacity(0.1))
+                .border_1()
+                .border_color(warning.opacity(0.35))
+                .text_size(card::text_xs(cx))
+                .text_color(warning)
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(format!("● Scenes changed since this was written: {}", scenes.join(", "))),
+                )
+                .child(
+                    Button::new("sheet-mark-up-to-date")
+                        .outline()
+                        .xsmall()
+                        .tab_stop(false)
+                        .label("Mark up to date")
+                        .tooltip("It has been checked against these scenes")
+                        .on_click(cx.listener(move |_, _, _, cx| cx.emit(EntitySheetEvent::MarkUpToDate(id.clone())))),
+                ),
+        )
+    }
+
     fn render_header(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
-        let (muted, muted_bg, hover, border, input_border, ring, page_bg, warning) = (
+        let (muted, muted_bg, hover, border, input_border, ring, page_bg) = (
             theme.muted_foreground,
             theme.muted,
             theme.list_hover,
@@ -45,7 +85,6 @@ impl EntitySheet {
             theme.input,
             theme.ring,
             theme.background,
-            theme.warning,
         );
         let type_name = match (&self.type_label, &self.ty) {
             (Some(label), Some(_)) => label.clone(),
@@ -59,7 +98,7 @@ impl EntitySheet {
         let type_pill = match &self.type_picker {
             Some(picker) => {
                 let chars = u16::try_from(type_name.chars().count()).unwrap_or(24).clamp(6, 28);
-                let width = px(f32::from(chars) * 6.8 + 28.);
+                let width = card::zpx(f32::from(chars) * 6.8 + 28., cx);
                 h_flex()
                     .items_center()
                     .gap_1()
@@ -78,9 +117,11 @@ impl EntitySheet {
                             .child(
                                 Select::new(picker)
                                     .xsmall()
+                                    .h_auto()
                                     .appearance(false)
                                     .px_1()
                                     .menu_width(px(220.))
+                                    .text_size(card::text_xs(cx))
                                     .text_color(theme.foreground),
                             ),
                     )
@@ -95,7 +136,7 @@ impl EntitySheet {
                 .bg(muted_bg)
                 .border_1()
                 .border_color(border.opacity(0.7))
-                .text_xs()
+                .text_size(card::text_xs(cx))
                 .font_medium()
                 .text_color(theme.foreground)
                 .child(type_icon)
@@ -117,7 +158,7 @@ impl EntitySheet {
                 .bg(muted_bg)
                 .border_1()
                 .border_color(border.opacity(0.7))
-                .text_xs()
+                .text_size(card::text_xs(cx))
                 .text_color(muted)
                 .child(
                     Icon::empty()
@@ -136,7 +177,7 @@ impl EntitySheet {
                 .child(
                     div()
                         .truncate()
-                        .text_size(px(24.))
+                        .text_size(card::text_title(cx))
                         .line_height(relative(1.3))
                         .font_weight(FontWeight::BOLD)
                         .child(self.meta.name.clone()),
@@ -148,39 +189,12 @@ impl EntitySheet {
         // Only unreviewed agent entries need a prominent badge on the dossier;
         // human/reviewed provenance and the raw ID live quietly in the inspector.
         let agent_badge = (self.meta.provenance == Provenance::Agent).then(|| provenance_badge(self.meta.provenance, cx));
-        let stale = (!self.stale.is_empty()).then(|| {
-            let scenes: Vec<String> = (self.stale.iter())
-                .map(|s| if s.missing { format!("{} (deleted)", s.title) } else { s.title.clone() })
-                .collect();
-            let id = self.meta.id.clone();
-            h_flex()
-                .debug_selector(|| "sheet-stale".into())
-                .px_3()
-                .py_1p5()
-                .gap_2()
-                .items_center()
-                .rounded(px(5.))
-                .bg(warning.opacity(0.1))
-                .border_1()
-                .border_color(warning.opacity(0.35))
-                .text_xs()
-                .text_color(warning)
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(format!("● Scenes changed since this was written: {}", scenes.join(", "))),
-                )
-                .child(
-                    Button::new("sheet-mark-up-to-date")
-                        .outline()
-                        .xsmall()
-                        .tab_stop(false)
-                        .label("Mark up to date")
-                        .tooltip("It has been checked against these scenes")
-                        .on_click(cx.listener(move |_, _, _, cx| cx.emit(EntitySheetEvent::MarkUpToDate(id.clone())))),
-                )
-        });
+        let top_right = h_flex()
+            .items_center()
+            .gap_2()
+            .children(agent_badge)
+            .children(self.render_mode_toggle(cx));
+        let stale = self.render_stale_banner(cx);
         let name_focused = self.name.read(cx).focus_handle(cx).is_focused(window);
         let name_tracked = self
             .knowledge
@@ -223,7 +237,7 @@ impl EntitySheet {
                     .bordered(false)
                     .p_0()
                     .h_auto()
-                    .text_size(px(24.))
+                    .text_size(card::text_title(cx))
                     .line_height(relative(1.3))
                     .font_weight(FontWeight::BOLD),
             );
@@ -240,7 +254,7 @@ impl EntitySheet {
                     .justify_between()
                     .gap_2()
                     .child(type_pill)
-                    .children(agent_badge),
+                    .child(top_right),
             )
             .child(
                 h_flex()
@@ -286,6 +300,62 @@ impl Render for EntitySheet {
                 .relative()
                 .child(crate::page::backdrop(width, cx))
                 .child(div().flex_1().min_h_0().child(self.body.clone()))
+                .into_any_element()
+        } else if self.is_view_mode() {
+            let header = div()
+                .debug_selector(|| "entity-sheet-header".into())
+                .w_full()
+                .child(self.render_view_header(cx));
+            let sections = self.render_view_sections(cx).map(|el| {
+                div()
+                    .debug_selector(|| "entity-sheet-view-sections".into())
+                    .w_full()
+                    .child(el)
+            });
+            let has_prose = !self.prose(cx).trim().is_empty();
+            let notes_card = has_prose.then(|| {
+                let notes_header = card::section_header("Notes", None, None, true, cx);
+                let notes_body = div().debug_selector(|| "sheet".into()).w_full().child(self.body.clone());
+                card::section_card(cx).child(notes_header).child(notes_body)
+            });
+            let has_summary = self.summary_index().is_some_and(|ix| {
+                let Some(field) = self.fields.get(ix) else { return false };
+                let (val, changed) = self.effective_value(&field.def.key);
+                val.as_ref().is_some_and(|v| !super::fields::scalar_text(v).trim().is_empty()) || changed
+            });
+            let empty_card = (sections.is_none() && notes_card.is_none() && !has_summary)
+                .then(|| self.render_view_empty(cx));
+
+            let content = v_flex()
+                .w_full()
+                .max_w(card::zpx(card::DOSSIER_MAX_WIDTH, cx))
+                .mx_auto()
+                .min_h_full()
+                .px_6()
+                .py_4()
+                .gap_3()
+                .child(header)
+                .children(sections)
+                .children(notes_card)
+                .children(empty_card);
+
+            div()
+                .id("entity-sheet-scroll")
+                .debug_selector(|| "entity-sheet-scroll".into())
+                .key_context(VIEW_CONTEXT)
+                .track_focus(&self.view_focus)
+                .on_action(cx.listener(Self::on_scroll_up))
+                .on_action(cx.listener(Self::on_scroll_down))
+                .on_action(cx.listener(Self::on_page_up))
+                .on_action(cx.listener(Self::on_page_down))
+                .flex_1()
+                .min_h_0()
+                .w_full()
+                .bg(cx.theme().background)
+                .overflow_y_scroll()
+                .track_scroll(&self.scroll)
+                .child(content)
+                .vertical_scrollbar(&self.scroll)
                 .into_any_element()
         } else {
             let summary_ix = self.summary_index();
@@ -357,7 +427,7 @@ impl Render for EntitySheet {
 
             let content = v_flex()
                 .w_full()
-                .max_w(px(card::DOSSIER_MAX_WIDTH))
+                .max_w(card::zpx(card::DOSSIER_MAX_WIDTH, cx))
                 .mx_auto()
                 .min_h_full()
                 .px_6()
@@ -387,6 +457,7 @@ impl Render for EntitySheet {
         v_flex()
             .size_full()
             .key_context(CONTEXT)
+            .on_action(cx.listener(Self::on_toggle_edit_mode))
             .on_action(cx.listener(Self::on_focus_fields))
             .on_action(cx.listener(Self::on_focus_prose))
             .on_action(cx.listener(Self::on_focus_previous_field))

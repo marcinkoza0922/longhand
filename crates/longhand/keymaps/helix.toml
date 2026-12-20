@@ -230,6 +230,18 @@ context = "EntitySheet > SceneEditor && (mode == normal || mode == select) > Inp
 "g f" = "entity_sheet::FocusFields"
 
 [[section]]
+# In a Codex entry's View mode: `e` or `i` switches to Edit mode, j/k scroll.
+context = "EntitySheetView"
+
+[section.bindings]
+"e" = "entity_sheet::ToggleEditMode"
+"i" = "entity_sheet::ToggleEditMode"
+"j" = "entity_sheet::ScrollDown"
+"k" = "entity_sheet::ScrollUp"
+"ctrl-d" = "entity_sheet::PageDown"
+"ctrl-u" = "entity_sheet::PageUp"
+
+[[section]]
 # The bottom panel: j and k move, h and l switch tabs, Enter opens the
 # selected row; in History `s` switches between the document and the
 # whole project, `d` switches the diff, `r` restores the selected version

@@ -326,6 +326,10 @@ impl EntitySheet {
     }
 
     pub(super) fn open_ref(&mut self, ix: usize, id: &str, cx: &mut Context<Self>) {
+        self.open_ref_to_side(ix, id, false, cx);
+    }
+
+    pub(super) fn open_ref_to_side(&mut self, ix: usize, id: &str, to_side: bool, cx: &mut Context<Self>) {
         use crate::binder::BinderRef;
         let Some(field) = self.fields.get(ix) else {
             return;
@@ -335,7 +339,7 @@ impl EntitySheet {
             FieldKind::Scene => cx.emit(EntitySheetEvent::OpenManuscript(BinderRef::Scene(target))),
             FieldKind::Section => cx.emit(EntitySheetEvent::OpenManuscript(BinderRef::Section(target))),
             FieldKind::Thread => cx.emit(EntitySheetEvent::OpenManuscript(BinderRef::Thread(target))),
-            FieldKind::Ref => self.open_entity(id, cx),
+            FieldKind::Ref => cx.emit(EntitySheetEvent::OpenEntity { id: target, to_side }),
             FieldKind::Enum
             | FieldKind::List
             | FieldKind::Text
@@ -352,6 +356,7 @@ impl EntitySheet {
         }
     }
 
+    #[cfg(test)]
     pub(super) fn open_entity(&mut self, id: &str, cx: &mut Context<Self>) {
         if let Ok(id) = Slug::new(id) {
             cx.emit(EntitySheetEvent::OpenEntity { id, to_side: false });
@@ -359,6 +364,9 @@ impl EntitySheet {
     }
 
     pub(super) fn on_focus_fields(&mut self, _: &FocusFields, window: &mut Window, cx: &mut Context<Self>) {
+        if self.is_view_mode() {
+            self.apply_mode(super::SheetMode::Edit, cx);
+        }
         self.form_open = true;
         self.fields_collapsed = false;
         self.body.update(cx, |body, _| body.set_inline_document(true));
@@ -368,6 +376,9 @@ impl EntitySheet {
     }
 
     pub(super) fn on_focus_prose(&mut self, _: &FocusProse, window: &mut Window, cx: &mut Context<Self>) {
+        if self.is_view_mode() {
+            self.apply_mode(super::SheetMode::Edit, cx);
+        }
         self.form_open = false;
         let focus_mode = self.body.read(cx).focus_mode();
         self.body.update(cx, |body, _| body.set_inline_document(!focus_mode));

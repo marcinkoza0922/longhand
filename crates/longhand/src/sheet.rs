@@ -10,9 +10,8 @@
 //! out of a multi-line field; `entity_sheet::FocusFields` and
 //! `entity_sheet::FocusProse` jump between the form and the prose.
 
-use gpui_kit::component::input::{IndentInline, InputEvent, InputState, OutdentInline, TextareaState};
+use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::component::select::{SelectEvent, SelectItem, SelectState};
-use gpui_kit::component::{ActiveTheme as _, h_flex};
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::entity::{
@@ -34,35 +33,48 @@ mod events;
 mod fields;
 mod knowledge;
 mod layout;
+mod mode;
 mod refs;
 mod render;
 mod schema;
 mod structured;
 mod travel;
+mod view;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use card::{form_row, form_row_required, tab_moves_focus};
 pub use events::EntitySheetEvent;
 pub use knowledge::SheetKnowledge;
+pub use mode::SheetMode;
 pub(crate) use render::provenance_badge;
 pub use travel::SheetTravel;
 
 pub const CONTEXT: &str = "EntitySheet";
 /// The form above the prose, for bindings that apply only there.
 pub const FIELDS_CONTEXT: &str = "EntitySheetFields";
-
-/// Width of the label column in forms.
-pub(crate) const LABEL_WIDTH: f32 = 128.;
+/// Read-only View mode on a Codex entry, for view shortcuts and scrolling.
+pub const VIEW_CONTEXT: &str = "EntitySheetView";
 
 actions!(
     entity_sheet,
     [
+        /// Switch a Codex entry between View mode and Edit mode.
+        ToggleEditMode,
         /// Move focus to the entity sheet's fields.
         FocusFields,
         /// Move focus to the entity sheet's prose.
         FocusProse,
         /// Move focus from the entity sheet's prose back to the previous field.
         FocusPreviousField,
+        /// Scroll up in a Codex entry's View mode.
+        ScrollUp,
+        /// Scroll down in a Codex entry's View mode.
+        ScrollDown,
+        /// Scroll up by a page in a Codex entry's View mode.
+        PageUp,
+        /// Scroll down by a page in a Codex entry's View mode.
+        PageDown,
     ]
 );
 
@@ -194,6 +206,10 @@ pub struct EntitySheet {
     /// For a note with fields, which isn't an entity: its template, as the
     /// file has it (`workspace/notes.rs`).
     note: Option<String>,
+    /// Whether this Codex entry is currently in View mode or Edit mode.
+    mode: SheetMode,
+    /// Focus handle for View mode (scrolling and view-mode shortcuts).
+    view_focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
     form_subscriptions: Vec<Subscription>,
 }
@@ -296,6 +312,8 @@ impl EntitySheet {
             fields_collapsed: false,
             calendars_dirty: false,
             note: None,
+            mode: SheetMode::Edit,
+            view_focus: cx.focus_handle(),
             _subscriptions: subscriptions,
         };
         this.build_form(window, cx);
@@ -306,6 +324,7 @@ impl EntitySheet {
     /// leaves out what only an entity has.
     pub fn show_as_note(&mut self, template: String) {
         self.note = Some(template);
+        self.mode = SheetMode::Edit;
     }
 
     /// After the note was renamed: its name is its file's.
@@ -340,6 +359,9 @@ impl EntitySheet {
     /// Enter or leave focus mode: only the prose shows (with its own full-height
     /// typewriter scroll). Outside focus mode, the entire sheet scrolls as one document.
     pub fn set_focus_mode(&mut self, on: bool, cx: &mut Context<Self>) {
+        if on && self.is_view_mode() {
+            self.apply_mode(SheetMode::Edit, cx);
+        }
         self.body.update(cx, |body, cx| {
             body.set_inline_document(!on);
             body.set_focus_mode(on, cx);
@@ -405,19 +427,29 @@ impl EntitySheet {
         &self.stale
     }
 
-    /// Focus the prose.
+    /// Focus the sheet: the view container in View mode, or the prose in Edit mode.
     pub fn focus(&self, window: &mut Window, cx: &mut Context<Self>) {
-        self.body.update(cx, |b, cx| b.focus(window, cx));
+        if self.is_view_mode() {
+            self.view_focus.focus(window, cx);
+        } else {
+            self.body.update(cx, |b, cx| b.focus(window, cx));
+        }
     }
 
-    /// Focus the name field, for a new entity.
-    pub fn focus_name(&self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Focus the name field (entering Edit mode first if needed).
+    pub fn focus_name(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.is_view_mode() {
+            self.apply_mode(SheetMode::Edit, cx);
+        }
         self.name.update(cx, |name, cx| name.focus(window, cx));
     }
 
     /// Focus the first visible field of the form (or the summary, or the name
     /// if the type has none that takes focus directly).
-    pub fn focus_fields(&self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn focus_fields(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.is_view_mode() {
+            self.apply_mode(SheetMode::Edit, cx);
+        }
         let handle_of = |field: &Field| match &field.control {
             Control::Line(input) => Some(input.read(cx).focus_handle(cx)),
             Control::Long(input) => Some(input.read(cx).focus_handle(cx)),
@@ -439,47 +471,4 @@ impl EntitySheet {
             None => self.focus_name(window, cx),
         }
     }
-}
-
-/// A form row: a label column, then whatever the caller adds.
-pub(crate) fn form_row(label: impl Into<SharedString>, cx: &App) -> Div {
-    h_flex().items_start().gap_3().child(
-        div()
-            .w(px(LABEL_WIDTH))
-            .flex_none()
-            .pt(px(5.))
-            .text_sm()
-            .text_color(cx.theme().muted_foreground)
-            .truncate()
-            .child(label.into()),
-    )
-}
-
-/// A form row for a required field, marking its label with an asterisk.
-pub(crate) fn form_row_required(label: impl Into<SharedString>, cx: &App) -> Div {
-    let theme = cx.theme();
-    h_flex().items_start().gap_3().child(
-        h_flex()
-            .w(px(LABEL_WIDTH))
-            .flex_none()
-            .pt(px(5.))
-            .gap_0p5()
-            .text_sm()
-            .child(div().text_color(theme.muted_foreground).truncate().child(label.into()))
-            .child(div().flex_none().text_color(theme.danger).child("*")),
-    )
-}
-
-/// Tab and Shift-Tab move focus within a form, also out of a multi-line
-/// field (which would otherwise indent).
-pub(crate) fn tab_moves_focus<E: InteractiveElement>(element: E) -> E {
-    element
-        .capture_action(|_: &IndentInline, window, cx| {
-            window.focus_next(cx);
-            cx.stop_propagation();
-        })
-        .capture_action(|_: &OutdentInline, window, cx| {
-            window.focus_prev(cx);
-            cx.stop_propagation();
-        })
 }

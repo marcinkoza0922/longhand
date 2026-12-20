@@ -8,7 +8,7 @@ use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::entity::{FieldDef, FieldKind};
 
-use super::EntitySheet;
+use super::{EntitySheet, card};
 
 impl EntitySheet {
     /// The name to show for a referenced id, and whether the entity exists.
@@ -57,13 +57,15 @@ impl EntitySheet {
                     .border_1()
                     .border_color(border)
                     .when(def.kind == FieldKind::Enum, |chip| {
-                        chip.child(div().text_sm().when(!found, |d| d.text_color(danger)).child(label.clone()))
+                        chip.child(div().text_size(card::text_sm(cx)).when(!found, |d| d.text_color(danger)).child(label.clone()))
                     })
                     .when(def.kind != FieldKind::Enum, |chip| {
                         chip.child(
                             Button::new(SharedString::from(format!("ref-{ix}-open-{n}")))
                                 .ghost()
                                 .xsmall()
+                                .h_auto()
+                                .text_size(card::text_xs(cx))
                                 .label(label)
                                 .when(!found, |this| this.text_color(danger))
                                 .tooltip("Open")
@@ -100,7 +102,7 @@ impl EntitySheet {
             let picker_box = h_flex()
                 .flex_1()
                 .min_w_0()
-                .h(px(28.))
+                .min_h(card::zpx(28., cx))
                 .rounded(px(4.))
                 .border_1()
                 .border_color(if is_none { border.opacity(0.8) } else { input_border })
@@ -111,9 +113,10 @@ impl EntitySheet {
                     Button::new(SharedString::from(format!("ref-{ix}")))
                         .ghost()
                         .small()
+                        .h_auto()
                         .w_full()
-                        .h_full()
                         .px_2()
+                        .py_1()
                         .tooltip("Choose…")
                         .on_click(pick)
                         .child(
@@ -126,7 +129,7 @@ impl EntitySheet {
                                     div()
                                         .flex_1()
                                         .min_w_0()
-                                        .text_sm()
+                                        .text_size(card::text_sm(cx))
                                         .truncate()
                                         .when(is_none, |d| d.text_color(muted).opacity(0.8))
                                         .when(!found, |d| d.text_color(danger))

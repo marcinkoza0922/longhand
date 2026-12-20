@@ -211,12 +211,25 @@ context = "SceneEditor > Input"
 "ctrl-[" = "prose::NoIndent"
 
 [[section]]
-# An entity sheet: its form (EntitySheetFields) above its prose.
+# An entity sheet: View mode by default for populated entries, Edit mode for
+# changing fields and notes.
 context = "EntitySheet"
 
 [section.bindings]
+"ctrl-e" = "entity_sheet::ToggleEditMode"
 "ctrl-alt-f" = "entity_sheet::FocusFields"
 "ctrl-alt-p" = "entity_sheet::FocusProse"
+
+[[section]]
+# In a Codex entry's View mode: `e` switches to Edit mode, arrows scroll.
+context = "EntitySheetView"
+
+[section.bindings]
+"e" = "entity_sheet::ToggleEditMode"
+"up" = "entity_sheet::ScrollUp"
+"down" = "entity_sheet::ScrollDown"
+"pageup" = "entity_sheet::PageUp"
+"pagedown" = "entity_sheet::PageDown"
 
 [[section]]
 # Shift+Tab from an entity sheet's prose returns to the fields above it.

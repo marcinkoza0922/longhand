@@ -47,9 +47,33 @@ impl Workspace {
         cx.set_global(zoom);
         // The page widens with its text, so lines break where they did and
         // the same text stays at the top.
+        let ratio = f64::from(zoom.percent()) / f64::from(before.percent());
         for editor in self.prose_editors(cx) {
-            let ratio = f64::from(zoom.percent()) / f64::from(before.percent());
             editor.update(cx, |editor, cx| editor.scale_scroll(ratio, cx));
+        }
+        for pane in self.panes() {
+            if let Some(open) = &pane.open {
+                match &open.doc {
+                    super::Doc::Entity(sheet)
+                    | super::Doc::Note(super::doc::NoteDoc::Fields { sheet, .. }) => {
+                        sheet.update(cx, |sheet, cx| sheet.scale_scroll(ratio, cx));
+                    }
+                    super::Doc::Scene(_)
+                    | super::Doc::Note(super::doc::NoteDoc::Text(_))
+                    | super::Doc::Research(_)
+                    | super::Doc::Editorial(_)
+                    | super::Doc::Timeline(_)
+                    | super::Doc::Knowledge(_)
+                    | super::Doc::Findings(_)
+                    | super::Doc::Record(_)
+                    | super::Doc::Calendar(_)
+                    | super::Doc::Manual(_)
+                    | super::Doc::Settings(_)
+                    | super::Doc::Progress(_)
+                    | super::Doc::Manuscript(_)
+                    | super::Doc::Import(_) => {}
+                }
+            }
         }
         self.persist_ui_state(cx);
         cx.refresh_windows();

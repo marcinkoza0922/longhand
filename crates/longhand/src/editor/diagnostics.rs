@@ -226,7 +226,7 @@ impl SceneEditor {
     }
 
     pub(super) fn sync_diagnostic_marks(&mut self, cx: &mut Context<Self>) {
-        let marks = if self.visibility.diagnostics() { self.diagnostics.marks() } else { Vec::new() };
+        let marks = if self.show_diagnostics() { self.diagnostics.marks() } else { Vec::new() };
         self.set_marks(MarkLayer::Diagnostics, marks, cx);
     }
 

@@ -249,7 +249,7 @@ impl SceneEditor {
     /// word), a name, then an annotation (often a phrase or more), then a
     /// finding's passage (often a sentence).
     pub(super) fn target_at(&self, offset: usize) -> Option<Target> {
-        self.visibility.diagnostics().then(|| self.diagnostic_target_at(offset)).flatten()
+        self.show_diagnostics().then(|| self.diagnostic_target_at(offset)).flatten()
             .or_else(|| self.links.as_ref().filter(|_| self.visibility.links()).and_then(|l| l.target_at(offset)))
             .or_else(|| self.annotation_target_at(offset))
             .or_else(|| self.finding_target_at(offset))

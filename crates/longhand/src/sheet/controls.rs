@@ -84,16 +84,18 @@ impl EntitySheet {
                 let cal_select = field.date_calendar.as_ref().map(|select| {
                     div()
                         .flex_none()
-                        .w(px(116.))
+                        .w(card::zpx(116., cx))
                         .border_l_1()
                         .border_color(border.opacity(0.75))
                         .debug_selector(move || cal_selector.clone())
                         .child(
                             Select::new(select)
                                 .xsmall()
+                                .h_auto()
                                 .appearance(false)
                                 .px_1p5()
                                 .menu_width(px(200.))
+                                .text_size(card::text_xs(cx))
                                 .text_color(muted)
                                 .accessibility_label(format!("{} calendar", field.def.label())),
                         )
@@ -111,6 +113,7 @@ impl EntitySheet {
                                     .small()
                                     .appearance(false)
                                     .bordered(false)
+                                    .text_size(card::text_sm(cx))
                                     .aria_label(field.def.label()),
                             ),
                     )
@@ -140,6 +143,7 @@ impl EntitySheet {
                     .small()
                     .appearance(false)
                     .bordered(false)
+                    .text_size(card::text_sm(cx))
                     .aria_label(field.def.label())
                     .into_any_element(),
                 true,
@@ -149,6 +153,7 @@ impl EntitySheet {
                     .small()
                     .appearance(false)
                     .bordered(false)
+                    .text_size(card::text_sm(cx))
                     .into_any_element(),
                 true,
             ),
@@ -157,9 +162,12 @@ impl EntitySheet {
                 shell(
                     Select::new(select)
                         .small()
+                        .h_auto()
+                        .min_h(card::zpx(28., cx))
                         .appearance(false)
                         .px_2()
                         .menu_width(px(220.))
+                        .text_size(card::text_sm(cx))
                         .when(is_empty, |s| s.text_color(muted))
                         .into_any_element(),
                     is_empty,
@@ -170,7 +178,7 @@ impl EntitySheet {
                 let key = field.def.key.clone();
                 let label = field.def.label();
                 h_flex()
-                    .min_h(px(28.))
+                    .min_h(card::zpx(28., cx))
                     .items_center()
                     .child(
                         Checkbox::new(SharedString::from(format!("sheet-bool-{key}")))
@@ -178,7 +186,7 @@ impl EntitySheet {
                             .checked(checked)
                             .accessibility_label(label)
                             .when(!field.def.help.is_empty(), |c| {
-                                c.label(field.def.help.clone()).text_xs().text_color(muted)
+                                c.label(field.def.help.clone()).text_size(card::text_xs(cx)).text_color(muted)
                             })
                             .on_click(cx.listener(move |this, on: &bool, _, cx| {
                                 this.set_bool(ix, *on, cx);
@@ -197,11 +205,11 @@ impl EntitySheet {
         let show_inline_help = focused && !field.def.help.is_empty();
         let label = div()
             .id(SharedString::from(format!("sheet-label-{}", field.def.key)))
-            .w(px(card::KEY_COL_WIDTH))
+            .w(card::zpx(card::KEY_COL_WIDTH, cx))
             .flex_none()
             .pr_3()
             .pt(px(5.))
-            .text_xs()
+            .text_size(card::text_xs(cx))
             .font_medium()
             .text_color(if has_value { muted } else { muted.opacity(0.75) })
             .truncate()
@@ -259,12 +267,12 @@ impl EntitySheet {
             )
             .children(self.render_field_preview_badge(&field.def.key, cx))
             .children(self.date_shown(field, cx).map(|shown| match shown {
-                Ok(date) => div().text_xs().text_color(muted).child(date),
-                Err(why) => div().text_xs().text_color(danger).child(why),
+                Ok(date) => div().text_size(card::text_xs(cx)).text_color(muted).child(date),
+                Err(why) => div().text_size(card::text_xs(cx)).text_color(danger).child(why),
             }))
-            .children(field.error.clone().map(|e| div().text_xs().text_color(danger).child(e)))
+            .children(field.error.clone().map(|e| div().text_size(card::text_xs(cx)).text_color(danger).child(e)))
             .when(show_inline_help, |this| {
-                this.child(div().text_xs().text_color(muted).child(field.def.help.clone()))
+                this.child(div().text_size(card::text_xs(cx)).text_color(muted).child(field.def.help.clone()))
             })
             .children(self.render_field_changes(&field.def.key, cx));
 
@@ -308,7 +316,7 @@ impl EntitySheet {
             let value = item.input.read(cx).value();
             let min_chars = if focused { 10 } else { 4 };
             let chars = u16::try_from(value.chars().count()).unwrap_or(12).clamp(min_chars, 36);
-            let input_width = px(f32::from(chars) * 7.6 + 18.);
+            let input_width = card::zpx(f32::from(chars) * 7.6 + 18., cx);
             let chip_group = SharedString::from(format!("list-chip-{ix}-{uid}"));
             h_flex()
                 .group(chip_group.clone())
@@ -319,11 +327,12 @@ impl EntitySheet {
                 .bg(if focused { page_bg } else { muted_bg })
                 .when(!focused, move |d| d.hover(move |s| s.border_color(input_border).bg(hover.opacity(0.65))))
                 .child(
-                    div().w(input_width).min_w(px(48.)).max_w(px(300.)).child(
+                    div().w(input_width).min_w(card::zpx(48., cx)).max_w(card::zpx(300., cx)).child(
                         Input::new(&item.input)
                             .small()
                             .appearance(false)
                             .bordered(false)
+                            .text_size(card::text_sm(cx))
                             .aria_label(label.clone()),
                     ),
                 )
@@ -380,7 +389,7 @@ impl EntitySheet {
         let header = card::section_header(
             "Other fields",
             Some(self.others.len()),
-            Some(div().text_xs().text_color(muted).child(note).into_any_element()),
+            Some(div().text_size(card::text_xs(cx)).text_color(muted).child(note).into_any_element()),
             !self.others.is_empty(),
             cx,
         );
@@ -393,17 +402,17 @@ impl EntitySheet {
                 .when(pos > 0, |el| el.border_t_1().border_color(card::row_divider(cx)))
                 .child(
                     div()
-                        .w(px(card::KEY_COL_WIDTH))
+                        .w(card::zpx(card::KEY_COL_WIDTH, cx))
                         .flex_none()
                         .pr_3()
                         .pt(px(2.))
-                        .text_xs()
+                        .text_size(card::text_xs(cx))
                         .font_medium()
                         .text_color(muted)
                         .truncate()
                         .child(label.clone()),
                 )
-                .child(div().flex_1().min_w_0().text_sm().child(text.clone()))
+                .child(div().flex_1().min_w_0().text_size(card::text_sm(cx)).child(text.clone()))
         });
         card::section_card(cx).child(header).child(v_flex().w_full().children(rows))
     }

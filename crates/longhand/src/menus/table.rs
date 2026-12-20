@@ -358,6 +358,7 @@ pub const MENUS: &[Menu] = &[
             cmd("New Calendar…", "workspace::NewCalendar"),
             SEP,
             cmd("Manage Schemas…", "workspace::ManageSchemas"),
+            cmd("Edit / View Entry", "entity_sheet::ToggleEditMode"),
             cmd("Edit Type", "workspace::EditEntityType"),
             cmd("Change Entry Type…", "workspace::MoveToGroup"),
             cmd("Review Mentions…", "workspace::ReviewMentions"),

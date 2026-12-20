@@ -348,8 +348,11 @@ fn vim_g_d_and_g_f_in_sheets(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(open_target(&workspace, cx), Some(BinderRef::Entity(slug("dockside"))));
 
-    // In the sheet's prose, `g f` goes to the form, and Escape comes back.
+    // A populated entry opens in View mode; `ctrl-alt-p` enters Edit mode in
+    // the prose, then `g f` goes to the form, and Escape comes back.
     workspace.update_in(cx, |ws, window, cx| ws.on_focus_editor(&super::super::FocusEditor, window, cx));
+    cx.simulate_keystrokes("ctrl-alt-p");
+    cx.run_until_parked();
     let in_prose = |workspace: &Entity<Workspace>, cx: &mut VisualTestContext| {
         workspace.update_in(cx, |ws, window, cx| {
             let editor = ws.prose_editor(cx).unwrap();

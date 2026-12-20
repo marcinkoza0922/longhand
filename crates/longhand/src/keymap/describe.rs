@@ -11,6 +11,7 @@ pub const PLACES: &[(&[&str], &str)] = &[
     (&["EntitySheet", "SceneEditor"], "in an entry's prose"),
     (&["SceneEditor"], "in the editor"),
     (&["EntitySheetFields"], "in an entry's fields"),
+    (&["EntitySheetView"], "in an entry's view mode"),
     (&["EntitySheet"], "in an entry"),
     (&["Binder", "Input"], "in the binder's filter"),
     (&["Binder"], "in the binder"),
