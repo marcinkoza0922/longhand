@@ -242,8 +242,8 @@ any of them back on with `enabled_rules`.
 ## Local rules and prose statistics
 <!-- keywords: word frequency, repetition limit, phrase count, preferred spelling, repeated neighbours, sentence length -->
 
-For a quick count, open **Editorial → Rules** in the binder or choose
-**Revise → Editorial → Rules and Prose Statistics**. Choose a scene,
+For a quick count, choose
+**Story › Editorial › Rules and Prose Statistics**. Choose a scene,
 section, book or the whole project and press **Run check**. Project
 includes all placed scenes. An unplaced scene can be checked on its own.
 Checks run on your device and work with unsaved prose.

@@ -12,6 +12,7 @@ fn draw(cx: &mut VisualTestContext) {
 #[gpui::test]
 fn the_title_edits_metadata_and_enter_goes_to_the_prose(cx: &mut TestAppContext) {
     let (_dir, root, ws, cx) = setup(cx);
+    cx.simulate_keystrokes("ctrl-alt-i");
     draw(cx);
     let title = cx.debug_bounds("scene-title").expect("a title on an empty scene");
     let first =

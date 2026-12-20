@@ -19,6 +19,7 @@ use longhand_core::entity::{
 };
 use serde_json::{Map, Value};
 
+use crate::choice_select::ChoiceDelegate;
 use crate::codex::Cards;
 use crate::editor::{SceneEditor, SceneEditorEvent, ProseKind};
 use crate::inspector::StaleScene;
@@ -139,8 +140,9 @@ enum Control {
     Bool,
     /// List of text values: one text box per item with add/remove controls.
     List(Vec<ListItem>),
-    /// References: buttons that open a picker. The ids are read from the
-    /// metadata when drawn.
+    /// Single-value reference fields: a searchable dropdown.
+    RefSelect(Entity<SelectState<ChoiceDelegate<String>>>),
+    /// Multi-value reference fields, appearance fields and other custom pickers.
     Ref,
 }
 
@@ -203,6 +205,8 @@ pub struct EntitySheet {
     fields_collapsed: bool,
     /// Project calendars changed since date fields built their dropdowns.
     calendars_dirty: bool,
+    /// Project cards, targets or values changed since reference dropdowns synced.
+    refs_dirty: bool,
     /// For a note with fields, which isn't an entity: its template, as the
     /// file has it (`workspace/notes.rs`).
     note: Option<String>,
@@ -311,6 +315,7 @@ impl EntitySheet {
             form_open: false,
             fields_collapsed: false,
             calendars_dirty: false,
+            refs_dirty: false,
             note: None,
             mode: SheetMode::Edit,
             view_focus: cx.focus_handle(),
@@ -403,6 +408,7 @@ impl EntitySheet {
             self.calendars_dirty = true;
         }
         self.cards = cards;
+        self.refs_dirty = true;
         cx.notify();
     }
 
@@ -454,6 +460,7 @@ impl EntitySheet {
             Control::Line(input) => Some(input.read(cx).focus_handle(cx)),
             Control::Long(input) => Some(input.read(cx).focus_handle(cx)),
             Control::Choice(select) => Some(select.read(cx).focus_handle(cx)),
+            Control::RefSelect(select) => Some(select.read(cx).focus_handle(cx)),
             Control::List(items) => items.first().map(|item| item.input.read(cx).focus_handle(cx)),
             Control::Bool | Control::Ref => None,
         };

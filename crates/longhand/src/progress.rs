@@ -25,6 +25,7 @@ mod text;
 use std::collections::HashMap;
 
 use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::select::{SelectEvent, SelectState};
 use gpui_kit::*;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
@@ -33,6 +34,7 @@ use longhand_core::manifest::{Goals, RevisionPass};
 use longhand_core::stats::{self, Session};
 use longhand_core::{Project, Slug};
 
+use crate::choice_select::{ChoiceDelegate, ChoiceValue};
 use crate::story::StoryEvent;
 
 pub const CONTEXT: &str = "Progress";
@@ -231,6 +233,11 @@ pub struct ProgressView {
     fields: Vec<(GoalField, Entity<InputState>)>,
     /// The goals changed: the fields follow on the next render.
     fields_stale: bool,
+    pass_select: Entity<SelectState<ChoiceDelegate<String>>>,
+    pass_delegate: ChoiceDelegate<String>,
+    scope_select: Entity<SelectState<ChoiceDelegate<Slug>>>,
+    scope_delegate: ChoiceDelegate<Slug>,
+    revision_stale: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -252,6 +259,46 @@ impl ProgressView {
             }));
             fields.push((field, input));
         }
+        let (pass_delegate, pass_value) = revision::pass_choices(data.revision.as_ref());
+        let pass_select = cx.new(|cx| {
+            let mut state = SelectState::new(pass_delegate.clone(), None, window, cx).searchable(true);
+            if let Some(value) = pass_value {
+                state.set_selected_value(&value, window, cx);
+            }
+            state
+        });
+        subscriptions.push(cx.subscribe_in(
+            &pass_select,
+            window,
+            |this, _, event: &SelectEvent<ChoiceDelegate<String>>, window, cx| {
+                let SelectEvent::Confirm(Some(choice)) = event else { return };
+                match choice.clone() {
+                    ChoiceValue::Item(id) => cx.emit(StoryEvent::SelectRevisionPass(id)),
+                    ChoiceValue::Create(name) => {
+                        this.sync_revision_selects(window, cx);
+                        cx.emit(StoryEvent::CreateRevisionPass(name));
+                    }
+                    ChoiceValue::None => {}
+                }
+            },
+        ));
+        let (scope_delegate, scope_value) = revision::scope_choices(data.revision.as_ref());
+        let scope_select = cx.new(|cx| {
+            let mut state = SelectState::new(scope_delegate.clone(), None, window, cx).searchable(true);
+            state.set_selected_value(&scope_value, window, cx);
+            state
+        });
+        subscriptions.push(cx.subscribe(
+            &scope_select,
+            |_, _, event: &SelectEvent<ChoiceDelegate<Slug>>, cx| {
+                let SelectEvent::Confirm(Some(choice)) = event else { return };
+                match choice.clone() {
+                    ChoiceValue::None => cx.emit(StoryEvent::SelectRevisionScope(None)),
+                    ChoiceValue::Item(book) => cx.emit(StoryEvent::SelectRevisionScope(Some(book))),
+                    ChoiceValue::Create(_) => {}
+                }
+            },
+        ));
         Self {
             focus: cx.focus_handle(),
             scroll: ScrollHandle::new(),
@@ -259,6 +306,11 @@ impl ProgressView {
             goals,
             fields,
             fields_stale: false,
+            pass_select,
+            pass_delegate,
+            scope_select,
+            scope_delegate,
+            revision_stale: false,
             _subscriptions: subscriptions,
         }
     }
@@ -283,8 +335,36 @@ impl ProgressView {
         self.data = data;
         // A local display toggle can happen before the goal autosave.
         self.fields_stale |= self.goals != goals;
+        self.revision_stale = true;
         self.goals = goals;
         cx.notify();
+    }
+
+    pub(super) fn sync_revision_selects(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.revision_stale = false;
+        let (pass_delegate, pass_value) = revision::pass_choices(self.data.revision.as_ref());
+        if !self.pass_select.read(cx).is_open() {
+            if !self.pass_delegate.same_source(&pass_delegate) {
+                self.pass_delegate = pass_delegate.clone();
+                self.pass_select.update(cx, |select, cx| select.set_items(pass_delegate, window, cx));
+            }
+            if self.pass_select.read(cx).selected_value() != pass_value.as_ref() {
+                self.pass_select.update(cx, |select, cx| match &pass_value {
+                    Some(value) => select.set_selected_value(value, window, cx),
+                    None => select.set_selected_index(None, window, cx),
+                });
+            }
+        }
+        let (scope_delegate, scope_value) = revision::scope_choices(self.data.revision.as_ref());
+        if !self.scope_select.read(cx).is_open() {
+            if !self.scope_delegate.same_source(&scope_delegate) {
+                self.scope_delegate = scope_delegate.clone();
+                self.scope_select.update(cx, |select, cx| select.set_items(scope_delegate, window, cx));
+            }
+            if self.scope_select.read(cx).selected_value() != Some(&scope_value) {
+                self.scope_select.update(cx, |select, cx| select.set_selected_value(&scope_value, window, cx));
+            }
+        }
     }
 
     /// Show the saved goals in the fields. A goal being typed keeps its

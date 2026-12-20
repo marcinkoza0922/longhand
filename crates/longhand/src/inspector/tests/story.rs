@@ -52,6 +52,7 @@ fn type_time(inspector: &Entity<Inspector>, text: &str, cx: &mut VisualTestConte
 #[gpui::test]
 fn the_time_field_reads_text_and_says_whats_wrong(cx: &mut TestAppContext) {
     let (inspector, cx, events) = setup(cx, Subject::Scene(scene("dockside", "Dockside")));
+    click(cx, "inspector-more");
     type_time(&inspector, "1182-01-14T18:00", cx);
     let time = last_meta(&events).time.unwrap();
     assert_eq!(time.at.unwrap().as_str(), "1182-01-14T18:00");
@@ -99,6 +100,7 @@ fn the_time_field_reads_text_and_says_whats_wrong(cx: &mut TestAppContext) {
 #[gpui::test]
 fn threads_are_added_and_removed(cx: &mut TestAppContext) {
     let (_inspector, cx, events) = setup(cx, Subject::Scene(scene("dockside", "Dockside")));
+    click(cx, "inspector-more");
     click(cx, "scene-thread-remove-0");
     assert_eq!(last_meta(&events).threads, Vec::<Slug>::new());
 

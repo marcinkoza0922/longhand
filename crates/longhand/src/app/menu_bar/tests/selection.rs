@@ -31,14 +31,14 @@ fn dialog(cx: &mut VisualTestContext) -> bool {
 
 fn check_menus(app: &Entity<LonghandApp>, active: bool, cx: &mut VisualTestContext) {
     for (key, label) in [
-        ("alt-o", "Comment…"),
+        ("alt-s", "Comment…"),
         ("alt-e", "Send Selection to Notes"),
-        ("alt-r", "Move Selection to Cuts"),
+        ("alt-e", "Move Selection to Cuts"),
     ] {
         cx.simulate_keystrokes(key);
         let items = open_menu(app, cx).unwrap();
         assert_eq!(enabled(&items, label), active, "{label}");
-        if key == "alt-o" {
+        if key == "alt-s" {
             assert_eq!(enabled(&items, "Suggestion…"), active);
         }
         cx.simulate_keystrokes("escape");
@@ -51,11 +51,13 @@ fn only_highlighted_scene_prose_enables_the_menu_and_inspector(cx: &mut TestAppC
     let dir = tempfile::tempdir().unwrap();
     let (app, cx) = open(Preset::Standard, Some(&novel(dir.path())), cx);
     cx.simulate_resize(size(px(1280.), px(960.)));
+    cx.simulate_keystrokes("ctrl-alt-i");
+    cx.run_until_parked();
     let editor = editor(&app, cx);
     cx.simulate_input("Blue water.");
     select(&editor, 2..2, cx);
     check_menus(&app, false, cx);
-    click("inspector-tab-notes", cx);
+    click("inspector-tab-review", cx);
     click("empty-scene_editor::AddComment", cx);
     assert!(!dialog(cx));
     cx.simulate_keystrokes("ctrl-2");
@@ -77,7 +79,7 @@ fn only_highlighted_scene_prose_enables_the_menu_and_inspector(cx: &mut TestAppC
 
     cx.simulate_keystrokes("ctrl-2");
     select(&editor, 0..4, cx);
-    click("app-menu-Format", cx);
+    click("app-menu-Story", cx);
     click("menu-item-Comment…", cx);
     assert!(dialog(cx));
     cx.simulate_input("Check color.");

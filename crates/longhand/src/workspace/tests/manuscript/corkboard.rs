@@ -319,3 +319,28 @@ fn collapsed_sections_show_hint_of_hidden_items_and_click_to_reveal(cx: &mut Tes
     assert!(!novel.drawn(part_hint), "clicking chapter chip expands Part");
     assert_eq!(novel.selected(), Some(BinderRef::Section(ch1)));
 }
+
+#[gpui::test]
+fn display_and_columns_menus_host_thread_legend_and_card_details(cx: &mut TestAppContext) {
+    let mut novel = board_novel(cx);
+    novel.keys("ctrl-alt-v c");
+    assert!(!novel.drawn("thread-legend"));
+    novel.click("corkboard-display");
+    novel.type_text("legend");
+    novel.click("planning-choice-Show thread legend");
+    novel.keys("escape");
+    assert!(novel.drawn("thread-legend"));
+    novel.click("corkboard-display");
+    novel.type_text("details");
+    novel.click("planning-choice-Card details…");
+    assert!(novel.drawn("planning-choice-Open project settings"));
+    novel.keys("escape");
+
+    novel.keys("ctrl-alt-v o");
+    assert!(!novel.drawn("thread-legend"));
+    novel.click("columns");
+    novel.type_text("legend");
+    novel.click("planning-choice-Show thread legend");
+    novel.keys("escape");
+    assert!(novel.drawn("thread-legend"));
+}

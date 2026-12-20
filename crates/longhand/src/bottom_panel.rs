@@ -1,15 +1,12 @@
-//! The bottom panel, under the editor (`docs/design/ui/README.md#layout`): four
-//! tabs, **Review**, **Diagnostics**, **History** and **Search**.
+//! The bottom panel, under the editor (`docs/design/ui/README.md#layout`):
+//! three tabs — **Review**, **History** and **Search**.
 //!
-//! Review lists open proposals, with the selected one's diff beside the
-//! list, then open comments and suggestions not written by the writer,
-//! grouped by scene in reading order, then stale records (derived from
-//! scenes that changed since). The workspace builds the items
-//! ([`ReviewItem`]) and acts on them ([`BottomPanelEvent`]). Diagnostics
-//! lists the open document's spelling and grammar issues, read live from its
-//! prose editor. History lists commits, of the open document or of the
-//! whole project (`history`). Search is Find and Replace in Project, a view
-//! of its own (`crate::search_panel`) with its own key contexts.
+//! Review unifies open proposals (with diff beside the list), open story
+//! findings, open comments and suggestions not written by the writer (grouped
+//! by scene in reading order), live spelling and grammar issues for the open
+//! document, and stale records. History lists commits of the open document or
+//! the whole project (`history`). Search is Find and Replace in Project, a
+//! view of its own (`crate::search_panel`) with its own key contexts.
 //!
 //! Keyboard: the panel is one focus stop with a selected row. Up and Down
 //! (`j`/`k` in the modal keymaps) move, Enter activates, Left and Right
@@ -29,7 +26,7 @@ mod review;
 
 pub use history::{DiffKind, HistoryDoc, HistoryScope};
 pub(crate) use history_view::full_time;
-pub use items::{BottomPanelEvent, NoteItem, ProposalItem, ReviewItem, StaleItem};
+pub use items::{BottomPanelEvent, DiagnosticItem, FindingItem, NoteItem, ProposalItem, ReviewItem, StaleItem};
 use render::{Colors, empty, group_header, list_row};
 
 pub const CONTEXT: &str = "BottomPanel";
@@ -58,30 +55,35 @@ actions!(
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tab {
     Review,
-    Diagnostics,
     History,
     Search,
 }
 
 impl Tab {
-    const ALL: [Self; 4] = [Self::Review, Self::Diagnostics, Self::History, Self::Search];
-
     pub fn key(self) -> &'static str {
         match self {
             Self::Review => "review",
-            Self::Diagnostics => "diagnostics",
             Self::History => "history",
             Self::Search => "search",
         }
     }
 
     pub fn from_key(key: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|t| t.key() == key)
+        match key {
+            "review" | "diagnostics" => Some(Self::Review),
+            "history" => Some(Self::History),
+            "search" => Some(Self::Search),
+            _ => None,
+        }
     }
 }
 
 pub struct BottomPanel {
     tab: Tab,
+    /// Project-level review items (proposals, findings, notes, stale) before
+    /// merging the open editor's live spelling and grammar diagnostics.
+    project_review: Vec<ReviewItem>,
+    /// Merged list shown in the Review tab.
     review: Vec<ReviewItem>,
     /// Proposal files that couldn't be read, as messages.
     problems: Vec<String>,
@@ -89,9 +91,8 @@ pub struct BottomPanel {
     /// The writer has moved through Review (so "next" moves on from the
     /// selected row rather than to it).
     stepped: bool,
-    /// The prose editor whose diagnostics the Diagnostics tab lists.
+    /// The prose editor whose live spelling and grammar issues are folded into Review.
     editor: Option<Entity<SceneEditor>>,
-    diagnostics_selected: usize,
     history: history::History,
     /// The Search tab, once the workspace has made it.
     search: Option<Entity<crate::search_panel::SearchPanel>>,
@@ -117,12 +118,12 @@ impl BottomPanel {
     pub fn new(tab: Tab, history_scope: HistoryScope, cx: &mut Context<Self>) -> Self {
         Self {
             tab,
+            project_review: Vec::new(),
             review: Vec::new(),
             problems: Vec::new(),
             review_selected: 0,
             stepped: false,
             editor: None,
-            diagnostics_selected: 0,
             history: history::History::new(history_scope),
             search: None,
             focus: cx.focus_handle(),
@@ -172,20 +173,33 @@ impl BottomPanel {
         self.search = Some(search);
     }
 
-    /// Show these Review items, keeping the selected one selected if it's
-    /// still there (or the row at its place, if not).
+    /// Show these project-level Review items (merged with the open editor's
+    /// live diagnostics), keeping the selected item selected if it's still there.
     pub fn set_review(&mut self, items: Vec<ReviewItem>, problems: Vec<String>, cx: &mut Context<Self>) {
+        self.project_review = items;
+        self.problems = problems;
+        self.rebuild_review(cx);
+    }
+
+    /// Re-merge `project_review` with live diagnostics from the open editor.
+    fn rebuild_review(&mut self, cx: &mut Context<Self>) {
         let selected = self.review.get(self.review_selected).map(|item| {
             let (a, b) = item.key();
             (a.to_owned(), b.to_owned())
         });
-        let kept = selected.and_then(|(a, b)| items.iter().position(|item| item.key() == (a.as_str(), b.as_str())));
+        let diags = diagnostics::items(&self.editor, cx);
+        let mut merged = Vec::with_capacity(self.project_review.len() + diags.len());
+        let split = self.project_review.iter().position(|item| matches!(item, ReviewItem::Stale(_))).unwrap_or(self.project_review.len());
+        merged.extend(self.project_review.iter().take(split).cloned());
+        merged.extend(diags.into_iter().map(ReviewItem::Diagnostic));
+        merged.extend(self.project_review.iter().skip(split).cloned());
+
+        let kept = selected.and_then(|(a, b)| merged.iter().position(|item| item.key() == (a.as_str(), b.as_str())));
         if kept != Some(self.review_selected) {
             self.detail_scroll.set_offset(point(px(0.), px(0.)));
         }
-        self.review_selected = kept.unwrap_or(self.review_selected).min(items.len().saturating_sub(1));
-        self.review = items;
-        self.problems = problems;
+        self.review_selected = kept.unwrap_or(self.review_selected).min(merged.len().saturating_sub(1));
+        self.review = merged;
         cx.notify();
     }
 
@@ -216,42 +230,56 @@ impl BottomPanel {
         }
     }
 
-    /// Move the Review selection by one, wrapping around; returns the item
-    /// now selected.
+    /// Jump selection in Review to the first spelling or grammar diagnostic, if any.
+    pub fn select_first_diagnostic(&mut self, cx: &mut Context<Self>) {
+        self.rebuild_review(cx);
+        if let Some(ix) = self.review.iter().position(|item| matches!(item, ReviewItem::Diagnostic(_))) {
+            self.select_review(ix, cx);
+        }
+    }
+
+    /// Move the Review selection by one across proposals, findings, notes and
+    /// stale records (skipping live spelling diagnostics when other items exist,
+    /// since F8 steps diagnostics directly); wraps around.
     pub fn step_review(&mut self, forward: bool, cx: &mut Context<Self>) -> Option<ReviewItem> {
         self.browsing = false;
-        let len = self.review.len();
+        let indices: Vec<usize> = self
+            .review
+            .iter()
+            .enumerate()
+            .filter_map(|(ix, item)| (!matches!(item, ReviewItem::Diagnostic(_))).then_some(ix))
+            .collect();
+        let candidates: Vec<usize> = if indices.is_empty() { (0..self.review.len()).collect() } else { indices };
+        let len = candidates.len();
         if len == 0 {
             return None;
         }
-        let at = self.review_selected.min(len - 1);
-        let next = match (self.stepped, forward) {
-            (false, _) => at,
-            (true, true) => (at + 1) % len,
-            (true, false) => (at + len - 1) % len,
+        let pos = candidates.iter().position(|&ix| ix == self.review_selected);
+        let next_pos = match (self.stepped, pos, forward) {
+            (false, Some(p), _) => p,
+            (false, None, _) => 0,
+            (true, Some(p), true) => (p + 1) % len,
+            (true, Some(p), false) => (p + len - 1) % len,
+            (true, None, true) => 0,
+            (true, None, false) => len - 1,
         };
+        let next = *candidates.get(next_pos)?;
         self.select_review(next, cx);
         self.selected_review().cloned()
     }
 
-    /// The prose editor (a scene's, or an entity sheet's body) whose
-    /// diagnostics to list.
+    /// The prose editor whose live diagnostics are folded into Review.
     pub fn set_editor(&mut self, editor: Option<Entity<SceneEditor>>, cx: &mut Context<Self>) {
         if self.editor.as_ref().map(Entity::entity_id) == editor.as_ref().map(Entity::entity_id) {
             return;
         }
-        self.diagnostics_selected = 0;
         self._editor_subscription = editor.as_ref().map(|editor| {
-            // Diagnostics arrive from a background check; follow them while
-            // they're shown.
             cx.observe(editor, |this: &mut Self, _, cx| {
-                if this.tab == Tab::Diagnostics {
-                    cx.notify();
-                }
+                this.rebuild_review(cx);
             })
         });
         self.editor = editor;
-        cx.notify();
+        self.rebuild_review(cx);
     }
 
     // ---- Actions ----------------------------------------------------------
@@ -275,14 +303,6 @@ impl BottomPanel {
     fn move_selection(&mut self, to: impl Fn(usize, usize) -> usize, cx: &mut Context<Self>) {
         match self.tab {
             Tab::Review => self.select_review(to(self.review_selected, self.review.len()), cx),
-            Tab::Diagnostics => {
-                let len = self.editor.as_ref().map_or(0, |e| e.read(cx).diagnostics().len());
-                if len > 0 {
-                    self.diagnostics_selected = to(self.diagnostics_selected.min(len - 1), len);
-                    self.list_scroll.scroll_to_item(self.diagnostics_selected);
-                    cx.notify();
-                }
-            }
             Tab::History => {
                 let len = self.history.commits().len();
                 if len > 0 {
@@ -305,21 +325,20 @@ impl BottomPanel {
 
     fn activate(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match self.tab {
-            Tab::Review => {
-                if let Some(item) = self.selected_review().cloned() {
-                    cx.emit(BottomPanelEvent::Activate(Box::new(item)));
+            Tab::Review => match self.selected_review().cloned() {
+                Some(ReviewItem::Diagnostic(d)) => {
+                    let Some(editor) = self.editor.clone() else { return };
+                    let index = d.index;
+                    editor.update(cx, |editor, cx| {
+                        if index < editor.diagnostics().len() {
+                            editor.focus(window, cx);
+                            editor.reveal_diagnostic(index, window, cx);
+                        }
+                    });
                 }
-            }
-            Tab::Diagnostics => {
-                let Some(editor) = self.editor.clone() else { return };
-                let index = self.diagnostics_selected;
-                editor.update(cx, |editor, cx| {
-                    if index < editor.diagnostics().len() {
-                        editor.focus(window, cx);
-                        editor.reveal_diagnostic(index, window, cx);
-                    }
-                });
-            }
+                Some(item) => cx.emit(BottomPanelEvent::Activate(Box::new(item))),
+                None => {}
+            },
             // In This document the diff is the point: switch what it
             // compares. In Whole project, open what the commit changed.
             Tab::History => match self.history.scope {
@@ -347,10 +366,9 @@ impl BottomPanel {
 
     fn switch_tab(&mut self, forward: bool, cx: &mut Context<Self>) {
         let tab = match (self.tab, forward) {
-            (Tab::Review, true) | (Tab::History, false) => Tab::Diagnostics,
-            (Tab::Diagnostics, true) | (Tab::Search, false) => Tab::History,
+            (Tab::Review, true) | (Tab::Search, false) => Tab::History,
             (Tab::History, true) | (Tab::Review, false) => Tab::Search,
-            (Tab::Search, true) | (Tab::Diagnostics, false) => Tab::Review,
+            (Tab::Search, true) | (Tab::History, false) => Tab::Review,
         };
         self.set_tab(tab, cx);
     }

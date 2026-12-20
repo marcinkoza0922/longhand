@@ -6,6 +6,7 @@
 //! problems ([`Workspace::open_problems`]).
 
 use std::collections::HashMap;
+#[cfg(test)]
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -179,18 +180,18 @@ impl Workspace {
                 }),
             manuscript,
             label,
+            #[cfg(test)]
             by_item: Rc::new(by_item),
         }
     }
 
     pub(super) fn render_status_bar(&self, counts: &WordCounts, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
-        let title = self.pane.open.as_ref().and_then(|open| self.title_of(&open.target));
-        let (save_label, save_color) = match &self.pane.save_state {
-            SaveState::Saved => (SharedString::from("Saved"), theme.muted_foreground),
-            SaveState::Pending => ("Unsaved changes".into(), theme.muted_foreground),
-            SaveState::Conflict => ("Changed on disk".into(), theme.warning),
-            SaveState::Failed(e) => (format!("Error: {e}").into(), theme.danger),
+        let save_status = match &self.pane.save_state {
+            SaveState::Saved => None,
+            SaveState::Pending => Some((SharedString::from("Unsaved changes"), theme.muted_foreground)),
+            SaveState::Conflict => Some((SharedString::from("Changed on disk"), theme.warning)),
+            SaveState::Failed(e) => Some((SharedString::from(format!("Error: {e}")), theme.danger)),
         };
         let commit = match &self.commit_state {
             CommitState::Idle => None,
@@ -218,18 +219,6 @@ impl Workspace {
             .text_xs()
             .text_color(theme.muted_foreground)
             .children(mode.map(|m| div().min_w(px(64.)).font_semibold().text_color(theme.foreground).child(m)))
-            .children(title.map(|t| div().min_w_0().truncate().text_color(theme.foreground).child(t)))
-            .when(self.marks.clean_page, |bar| {
-                let action = super::marks::ToggleCleanPage;
-                bar.child(
-                    div().debug_selector(|| "marks-hidden".into()).flex_none().child(
-                        Button::new("marks-hidden").ghost().xsmall()
-                            .label("Marks hidden")
-                            .tooltip(crate::keys::tooltip("Show marks in the prose", &action, cx))
-                            .on_click(move |_, window, cx| window.dispatch_action(action.boxed_clone(), cx)),
-                    ),
-                )
-            })
             .child(Self::render_word_counts(counts, cx))
             .children(self.render_session_status(cx))
             .children(self.rule_status(cx).map(|button| div().debug_selector(|| "rule-status".into()).child(button)))
@@ -305,7 +294,6 @@ impl Workspace {
                 .map(|(label, color)| div().max_w(px(320.)).truncate().text_color(color).child(label)))
             .children(self.render_push_status(cx))
             .children(self.render_zoom(cx))
-            .child(self.render_layout(cx))
             .child(self.render_bottom_panel_toggle(cx))
             .when(matches!(self.pane.save_state, SaveState::Conflict), |this| {
                 this.child(
@@ -325,7 +313,7 @@ impl Workspace {
                         .on_click(cx.listener(|this, _, _, cx| this.keep_open(cx))),
                 )
             })
-            .child(div().text_color(save_color).child(save_label))
+            .children(save_status.map(|(label, color)| div().text_color(color).child(label)))
     }
 }
 
@@ -348,16 +336,24 @@ impl Workspace {
         )
     }
 
-    /// The selection's, scene's, chapter's and manuscript's words; a click
-    /// opens Progress.
+    /// Current document word count (with selection when highlighted);
+    /// full breakdown and reading time live in the tooltip, and clicking opens Progress.
     fn render_word_counts(counts: &WordCounts, cx: &App) -> impl IntoElement + use<> {
         let hover = cx.theme().accent;
         let mut tip_parts = Vec::new();
         if let Some(scene_words) = counts.scene {
-            tip_parts.push(format!("Scene: {}", format_reading_time(scene_words)));
+            tip_parts.push(format!("Scene: {} ({})", format_count(scene_words), format_reading_time(scene_words)));
+        }
+        if let Some((level, words)) = &counts.chapter {
+            tip_parts.push(format!("{level}: {}", format_count(*words)));
         }
         if counts.manuscript > 0 {
-            tip_parts.push(format!("{}: {}", counts.label, format_reading_time(counts.manuscript)));
+            tip_parts.push(format!(
+                "{}: {} ({})",
+                counts.label,
+                format_count(counts.manuscript),
+                format_reading_time(counts.manuscript)
+            ));
         }
         let open_tip = crate::keys::tooltip("Open progress: goals and words written", &OpenProgress, cx);
         let tooltip: SharedString = if tip_parts.is_empty() {
@@ -365,20 +361,21 @@ impl Workspace {
         } else {
             format!("{} — {open_tip}", tip_parts.join(" · ")).into()
         };
+        let shown = counts.scene.unwrap_or(counts.manuscript);
+        let unit = if shown == 1 { "word" } else { "words" };
+        let label = if counts.selection > 0 {
+            format!("{} selected · {} {unit}", format_count(counts.selection), format_count(shown))
+        } else {
+            format!("{} {unit}", format_count(shown))
+        };
         h_flex()
             .id("word-counts")
             .debug_selector(|| "word-counts".into())
-            .gap_4()
             .px_1p5()
             .rounded_sm()
             .cursor_pointer()
             .hover(move |s| s.bg(hover))
-            .when(counts.selection > 0, |this| this.child(format!("Selection: {}", format_count(counts.selection))))
-            .children(counts.scene.map(|w| format!("Scene: {}", format_count(w))))
-            .children(counts.chapter.as_ref().map(|(level, words)| format!("{level}: {}", format_count(*words))))
-            .child(h_flex().gap_1()
-                .child(div().max_w(px(146.)).truncate().child(format!("{}:", counts.label)))
-                .child(format!("{} words", format_count(counts.manuscript))))
+            .child(label)
             .tooltip(crate::keys::tip(tooltip))
             .on_click(|_, window, cx| window.dispatch_action(OpenProgress.boxed_clone(), cx))
     }
@@ -411,6 +408,7 @@ pub(super) struct WordCounts {
     pub(super) manuscript: usize,
     label: String,
     /// By binder item id.
+    #[cfg(test)]
     pub(super) by_item: Rc<HashMap<SharedString, usize>>,
 }
 

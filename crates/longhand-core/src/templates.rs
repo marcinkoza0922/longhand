@@ -278,7 +278,12 @@ impl Project {
     }
 
     pub fn pov_name(&self, pov: Option<&Slug>) -> &str {
-        pov.and_then(|id| self.entity(id)).map_or("", |e| &e.meta().name)
+        pov.map_or("", |id| {
+            self.entity(id).map_or_else(
+                || if id.as_str() == crate::scene::NARRATOR_ID { crate::scene::NARRATOR_NAME } else { "" },
+                |e| e.meta().name.as_str(),
+            )
+        })
     }
 
     pub fn project_marker(&self) -> &str {

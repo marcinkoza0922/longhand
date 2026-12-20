@@ -26,15 +26,19 @@ binder.
 
 ## The binder
 
-- **Order**: Project, Unplaced scenes (if any), Codex, Story Tools, Notes,
-  then [Research](../improvements/research-and-history.md) when it has files.
-  A [line](notes.md#in-the-binder) sets Notes apart from the rest.
-  [Story Tools](../ui/views/story-switcher.md) groups events, facts,
-  threads and findings. Calendars live in the Codex.
+- **Three tabs**: **Manuscript** (the Manuscript tree and any Unplaced
+  scenes), **Codex** (entity types, then World: Timeline, Knowledge Matrix
+  and Calendars), and **Notes** (Notes and, when it has files, Research).
+  Only the active tab is shown at rest; typing in the filter searches across
+  all three. Opening an item from another domain switches to its tab.
+  Editorial documents and Findings are reached through menus and pickers
+  rather than the sidebar tree.
+- **Calm rows**: tree rows omit per-row word counts and inline stale text
+  so titles do not truncate.
 - **Icons**: each section's row has its own icon: an open book for
-  Project, a library for the Codex, a notebook for Notes; Story Tools has a
-  route. Entity types show the `icon` their file names: any Lucide icon, or
-  a plain set of shapes when it isn't one.
+  Manuscript, a library for the Codex, a notebook for Notes. Entity types
+  show the `icon` their file names: any Lucide icon, or a plain set of
+  shapes when it isn't one.
 - **Colors**: the Project and Codex rows have a text color each,
   so they stand apart from Notes, which has the binder's ordinary one. The
   color is on the two section headings and their icons, including icons

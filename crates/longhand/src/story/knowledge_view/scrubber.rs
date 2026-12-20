@@ -1,5 +1,5 @@
-//! The knowledge matrix's header, with its scrubber: the view dropdown, the
-//! order, the step arrows, the current scene or event, and a tick per step.
+//! The knowledge matrix's header, with its scrubber: fact/character actions,
+//! the order, the step arrows, the current scene or event, and a tick per step.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::tooltip::Tooltip;
@@ -11,9 +11,7 @@ use longhand_core::story::knowledge::Order;
 use super::model::{self, StepKind};
 use super::view_state::order_key;
 use super::{Colors, KnowledgeView, StepBack, StepForward, StoryEvent, SwitchOrder};
-use crate::binder::StoryView;
 use crate::story::toolbar::{Controls, header};
-use crate::view_switcher::view_title;
 
 impl KnowledgeView {
     pub(super) fn render_scrubber(&self, c: Colors, cx: &mut Context<Self>) -> AnyElement {
@@ -97,7 +95,6 @@ impl KnowledgeView {
         let line = header(cx)
             .gap_2()
             .border_b_0()
-            .child(view_title(StoryView::Knowledge))
             .child(
                 Button::new("knowledge-select-fact")
                     .debug_selector(|| "knowledge-select-fact".into())

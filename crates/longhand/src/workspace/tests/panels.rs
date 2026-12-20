@@ -72,6 +72,7 @@ fn x(x: Pixels) -> Point<Pixels> {
 #[gpui::test]
 fn buttons_hide_the_panels_and_rails_bring_them_back(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
+    keys(cx, "ctrl-alt-i");
     let (binder, inspector) = (binder_edge(cx), inspector_edge(cx));
     assert!(!is_drawn(cx, "binder-rail") && !is_drawn(cx, "inspector-rail"));
 
@@ -115,7 +116,7 @@ fn the_keyboard_leaves_a_panel_that_is_hidden(cx: &mut TestAppContext) {
 #[gpui::test]
 fn focus_mode_has_no_rails(cx: &mut TestAppContext) {
     let (_dir, _root, _workspace, cx) = setup(cx);
-    keys(cx, "ctrl-alt-b");
+    keys(cx, "ctrl-alt-i ctrl-alt-b");
     assert!(is_drawn(cx, "binder-rail"));
     keys(cx, "ctrl-alt-z");
     assert!(!is_drawn(cx, "binder-rail") && !is_drawn(cx, "inspector-rail"));
@@ -130,6 +131,7 @@ fn focus_mode_has_no_rails(cx: &mut TestAppContext) {
 #[gpui::test]
 fn dragging_past_the_threshold_collapses_on_release(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
+    keys(cx, "ctrl-alt-i");
     let edge = binder_edge(cx);
     assert_eq!(edge, px(260.));
     drag(cx, x(edge), &[x(px(200.)), x(px(100.))]);
@@ -214,34 +216,17 @@ fn the_first_pages_rail_remembers_the_writers_choice(cx: &mut TestAppContext) {
             Workspace::initialize(project, store.clone(), crate::workspace::Start::Writing, window, cx)
         });
         draw(cx);
-        assert!(ws.read_with(cx, |ws, _| ws.layout == crate::ui_state::Layout::Writing && ws.marks.clean_page));
+        assert!(ws.read_with(cx, |ws, _| !ws.show_inspector && ws.marks.clean_page));
         ws.update(cx, |ws, cx| ws.shutdown(cx));
-        assert!(store.load().current.hide_inspector);
+        assert!(store.load().hide_inspector);
     }
     {
         let (_ws, cx) = open(cx, &root, store.clone());
         click(cx, "inspector-rail");
-        assert!(!store.load().current.hide_inspector);
+        assert!(!store.load().hide_inspector);
     }
     let (_ws, cx) = open(cx, &root, store);
     assert!(is_drawn(cx, "inspector-hide"));
-}
-
-#[gpui::test]
-fn layouts_restore_dragged_sizes_even_when_both_show_the_binder(cx: &mut TestAppContext) {
-    let (_dir, _root, _ws, cx) = setup(cx);
-    let edge = binder_edge(cx);
-    drag(cx, x(edge), &[x(px(300.)), x(px(330.))]);
-    release(cx, x(px(330.)));
-    assert_eq!(binder_edge(cx), px(330.));
-    keys(cx, "ctrl-k l");
-    assert_eq!(binder_edge(cx), edge);
-    drag(cx, x(edge), &[x(px(220.)), x(px(200.))]);
-    release(cx, x(px(200.)));
-    keys(cx, "ctrl-k l");
-    assert_eq!(binder_edge(cx), px(330.));
-    keys(cx, "ctrl-k l");
-    assert_eq!(binder_edge(cx), px(200.));
 }
 
 #[gpui::test]
@@ -252,11 +237,12 @@ fn sizes_are_kept_between_runs(cx: &mut TestAppContext) {
     let store = UiStateStore::at(dir.path().join("ui.toml"));
     let inspector = {
         let (_workspace, cx) = open(cx, &root, store.clone());
+        keys(cx, "ctrl-alt-i");
         keys(cx, "ctrl-alt-j");
         let edge = binder_edge(cx);
         drag(cx, x(edge), &[x(px(300.)), x(px(340.))]);
         release(cx, x(px(340.)));
-        let state = store.load().current;
+        let state = store.load();
         assert_eq!((state.binder_width, state.inspector_width, state.bottom_height), (Some(340.), None, None));
         let edge = inspector_edge(cx);
         drag(cx, x(edge), &[x(edge - px(50.))]);
@@ -264,7 +250,7 @@ fn sizes_are_kept_between_runs(cx: &mut TestAppContext) {
         let bottom = bounds(cx, "desk-left").bottom();
         drag(cx, point(px(800.), bottom), &[point(px(800.), bottom - px(60.))]);
         release(cx, point(px(800.), bottom - px(60.)));
-        let state = store.load().current;
+        let state = store.load();
         assert_eq!(
             (state.binder_width, state.inspector_width, state.bottom_height),
             (Some(340.), Some(350.), Some(360.))
@@ -287,11 +273,9 @@ fn a_small_window_still_has_room_for_the_editor(cx: &mut TestAppContext) {
     let root = Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
     let store = UiStateStore::at(dir.path().join("ui.toml"));
     store.save(&crate::ui_state::UiState {
-        current: crate::ui_state::LayoutState {
-            binder_width: Some(500.),
-            inspector_width: Some(540.),
-            ..Default::default()
-        },
+        hide_inspector: false,
+        binder_width: Some(500.),
+        inspector_width: Some(540.),
         ..Default::default()
     });
     let (_workspace, cx) = open(cx, &root, store.clone());
@@ -301,7 +285,7 @@ fn a_small_window_still_has_room_for_the_editor(cx: &mut TestAppContext) {
     assert!(is_drawn(cx, "inspector-hide"));
     cx.simulate_resize(gpui::size(px(1600.), px(900.)));
     assert_eq!(binder_edge(cx), px(500.), "the width chosen, once there is room");
-    assert_eq!(store.load().current.binder_width, Some(500.));
+    assert_eq!(store.load().binder_width, Some(500.));
 }
 
 #[gpui::test]

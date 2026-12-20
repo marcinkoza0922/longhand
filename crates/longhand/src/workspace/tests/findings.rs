@@ -293,10 +293,11 @@ fn hiding_findings_is_remembered(cx: &mut TestAppContext) {
     let marks = |workspace: &Entity<Workspace>, cx: &mut VisualTestContext| {
         workspace.read_with(cx, |ws, cx| ws.annotated_editor().unwrap().read(cx).marks().len())
     };
+    act(cx, crate::workspace::marks::ToggleCleanPage);
     assert_eq!(marks(&workspace, cx), 1);
     act(cx, findings::ToggleFindingMarks);
     assert_eq!(marks(&workspace, cx), 0);
-    assert!(store.load().current.marks.hide_findings);
+    assert!(store.load().marks.hide_findings);
     act(cx, findings::ToggleFindingMarks);
     assert_eq!(marks(&workspace, cx), 1);
 }
@@ -319,8 +320,7 @@ fn the_view_follows_decisions_and_the_binder_the_view(cx: &mut TestAppContext) {
         })
     };
     let finding = |id: &Slug| Some(BinderRef::Finding(id.clone()));
-    let findings_row = Some(BinderRef::View(StoryView::Findings));
-    assert_eq!(shown(&workspace, cx), (finding(&id), findings_row.clone()));
+    assert_eq!(shown(&workspace, cx), (finding(&id), None), "Findings lives outside the binder tree");
     act(cx, ResolveFinding);
-    assert_eq!(shown(&workspace, cx), (finding(&second), findings_row), "on to the next finding");
+    assert_eq!(shown(&workspace, cx), (finding(&second), None), "on to the next finding");
 }

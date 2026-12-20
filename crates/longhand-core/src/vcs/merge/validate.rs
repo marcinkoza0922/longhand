@@ -104,13 +104,17 @@ impl Check<'_> {
             {
                 return Err(vcs(format!("Missing heading style {id} in {}", t.name)));
             }
-            if let Some(id) = &t.pov {
+            if let Some(id) = &t.pov
+                && id.as_str() != crate::scene::NARRATOR_ID
+            {
                 self.reference(&t.id, RecordRef::Entity(id.clone()))?;
             }
         }
         for (id, scene) in p.scenes() {
             let meta = scene.meta();
-            if let Some(pov) = &meta.pov {
+            if let Some(pov) = &meta.pov
+                && pov.as_str() != crate::scene::NARRATOR_ID
+            {
                 self.reference(id, RecordRef::Entity(pov.clone()))?;
             }
             if let Some(time) = &meta.time {

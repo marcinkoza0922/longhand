@@ -65,8 +65,7 @@ See [Themes](appearance.md#themes).
 | `measure` | Auto (key omitted) | Line length in characters. Auto aims for 70 to 140 characters per line, depending on window width. | Settings › Appearance › Line length |
 | `paragraph_spacing` | `0.5` | Space between paragraphs, in lines. | Settings › Appearance › Paragraph spacing |
 
-For one novel, [Writing and Reviewing](appearance.md#writing-and-reviewing-layouts)
-can each override the last three values. See [Prose typography](appearance.md#prose-typography).
+See [Prose typography](appearance.md#prose-typography).
 
 <!-- m7: check against implementation -->
 ### [editor]
@@ -396,7 +395,7 @@ See [Goals and progress](goals.md#project-goals).
 <!-- keywords: track changes -->
 
 Revision passes, one `[[revision.passes]]` table each. They aren't in
-Project settings: the Revise menu's commands start, rename and delete them.
+Project settings: the **Story › Revision Pass** commands start, rename and delete them.
 
 | Key | Meaning |
 |---|---|

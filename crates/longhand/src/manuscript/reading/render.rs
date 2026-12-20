@@ -170,14 +170,14 @@ fn combine(styles: Vec<(std::ops::Range<usize>, HighlightStyle)>) -> Vec<(std::o
 
 impl Render for ReadingView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let spacing = crate::ui_state::Spacing::get(cx);
+        let (size, line_height) = prose_size(cx);
+        let prose_metrics = (line_height, paragraph_spacing(cx));
         let column = prose_column_width(self.focus_mode, window, cx);
-        if self.spacing != spacing || self.column != column {
-            self.spacing = spacing;
+        if self.prose_metrics != prose_metrics || self.column != column {
+            self.prose_metrics = prose_metrics;
             self.column = column;
             self.list.remeasure();
         }
-        let (size, line_height) = prose_size(cx);
         let (empty, muted) = (self.scenes.is_empty(), cx.theme().muted_foreground);
         let page = div()
             .id("reading")

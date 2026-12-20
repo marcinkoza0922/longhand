@@ -105,6 +105,11 @@ pub enum StoryEvent {
         fact: Slug,
         anchor: Option<longhand_core::story::records::Anchor>,
     },
+    /// Select an existing revision pass or create a new one from Progress.
+    SelectRevisionPass(String),
+    CreateRevisionPass(String),
+    /// Choose the revision scope (`None` = whole project) from Progress.
+    SelectRevisionScope(Option<Slug>),
     /// The view changed a mode worth remembering (order, lanes, scrubber
     /// position): persist the UI state.
     StateChanged,

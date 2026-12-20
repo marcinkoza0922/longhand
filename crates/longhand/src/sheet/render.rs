@@ -278,6 +278,9 @@ impl Render for EntitySheet {
         if std::mem::take(&mut self.calendars_dirty) {
             self.refresh_date_calendars(window, cx);
         }
+        if std::mem::take(&mut self.refs_dirty) {
+            self.refresh_ref_selects(window, cx);
+        }
         let focus_mode = self.body.read(cx).focus_mode();
         let show_form = !focus_mode || self.form_open;
 

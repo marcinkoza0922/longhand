@@ -152,13 +152,6 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Apply focus mode over the new layout without toggling fullscreen.
-    pub(super) fn refocus_layout(&mut self, cx: &App) {
-        if let Some(before) = &self.focus_mode {
-            self.hide_for_focus(before.fullscreen, cx);
-        }
-    }
-
     fn hide_for_focus(&mut self, fullscreen: bool, cx: &App) {
         self.focus_mode = Some(FocusMode {
             binder: std::mem::take(&mut self.show_binder),

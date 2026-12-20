@@ -8,7 +8,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{BottomPanel, CONTEXT, Tab};
-use crate::workspace::{FindInProject, ShowDiagnostics, ShowHistory, ShowReview, ToggleBottomPanel};
+use crate::workspace::{FindInProject, ShowHistory, ShowReview, ToggleBottomPanel};
 
 /// Theme colors used while rendering, copied out so `cx` stays free.
 #[derive(Clone, Copy)]
@@ -106,14 +106,16 @@ impl BottomPanel {
         v_flex().size_full().child(bar).child(div().flex_1().min_h_0().child(content)).into_any_element()
     }
 
-    fn render_tabs(&self, diagnostics: usize, c: Colors, cx: &mut Context<Self>) -> AnyElement {
-        let proposals = self.proposal_count();
-        let notes = self.review.len() - proposals;
+    fn render_tabs(&self, c: Colors, cx: &mut Context<Self>) -> AnyElement {
+        let review_count = self.review.len();
         let tab = |tab: Tab, label: &'static str, count: usize, cx: &mut Context<Self>| {
             let active = self.tab == tab;
             let tooltip = match tab {
-                Tab::Review => crate::keys::tooltip("Proposals, comments, suggestions and stale items", &ShowReview, cx),
-                Tab::Diagnostics => crate::keys::tooltip("Spelling and grammar in the open scene", &ShowDiagnostics, cx),
+                Tab::Review => crate::keys::tooltip(
+                    "Proposals, findings, comments, suggestions, spelling & grammar, and stale items",
+                    &ShowReview,
+                    cx,
+                ),
                 Tab::History => crate::keys::tooltip("Commits of the open document or the whole project", &ShowHistory, cx),
                 Tab::Search => crate::keys::tooltip("Find and replace in the whole novel", &FindInProject, cx),
             };
@@ -123,13 +125,15 @@ impl BottomPanel {
                 .h_full()
                 .px_2()
                 .gap_1p5()
+                .items_center()
                 .border_b_2()
                 .border_color(if active { c.selected_border } else { transparent_black() })
-                .text_color(if active { c.fg } else { c.muted })
+                .when(active, |s| s.font_semibold().text_color(c.fg))
+                .when(!active, |s| s.text_color(c.muted))
                 .cursor_pointer()
                 .hover(|s| s.text_color(c.fg))
                 .child(label)
-                .when(count > 0, |this| this.child(div().text_color(c.muted).child(count.to_string())))
+                .when(count > 0, |this| this.child(div().font_normal().text_color(c.muted).child(count.to_string())))
                 .tooltip(crate::keys::tip(tooltip))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.set_tab(tab, cx);
@@ -138,17 +142,17 @@ impl BottomPanel {
         };
         h_flex()
             .flex_none()
-            .h(px(28.))
+            .h(px(30.))
             .pl_1()
             .pr_1()
             .gap_1()
+            .items_center()
             .text_xs()
             .border_b_1()
             .border_color(c.border)
-            .child(tab(Tab::Review, "REVIEW", proposals + notes, cx))
-            .child(tab(Tab::Diagnostics, if self.compact { "SPELLING" } else { "SPELLING AND GRAMMAR" }, diagnostics, cx))
-            .child(tab(Tab::History, "HISTORY", 0, cx))
-            .child(tab(Tab::Search, "SEARCH", self.search.as_ref().map_or(0, |s| s.read(cx).results().total), cx))
+            .child(tab(Tab::Review, "Review", review_count, cx))
+            .child(tab(Tab::History, "History", 0, cx))
+            .child(tab(Tab::Search, "Search", self.search.as_ref().map_or(0, |s| s.read(cx).results().total), cx))
             .child(div().flex_1())
             .child(
                 Button::new("bottom-panel-close")
@@ -202,11 +206,9 @@ impl Render for BottomPanel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = Colors::new(cx);
         let focused = self.focus.contains_focused(window, cx);
-        let diagnostics = self.diagnostic_rows(cx);
-        let tabs = self.render_tabs(diagnostics.len(), c, cx);
+        let tabs = self.render_tabs(c, cx);
         let body = match self.tab {
             Tab::Review => self.render_review(focused, c, cx),
-            Tab::Diagnostics => self.render_diagnostics(diagnostics, focused, c, cx),
             Tab::History => self.render_history(focused, c, cx),
             Tab::Search => match &self.search {
                 Some(search) => search.clone().into_any_element(),

@@ -5,10 +5,16 @@ use longhand_core::annotation::Kind;
 
 use super::SceneEditor;
 
-/// Per-layout switches. The master switch leaves the individual choices intact.
+fn default_true() -> bool {
+    true
+}
+
+/// Which marks are drawn over the prose. Clean page hides all marks while
+/// keeping individual switches intact; new projects start with a clean page.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(default)]
 pub struct MarkSettings {
+    #[serde(default = "default_true")]
     pub clean_page: bool,
     pub hide_links: bool,
     pub hide_comments: bool,
@@ -21,6 +27,10 @@ pub struct MarkSettings {
 impl Global for MarkSettings {}
 
 impl MarkSettings {
+    /// Default for a new project: a quiet page with marks hidden until asked for.
+    pub fn quiet() -> Self {
+        Self { clean_page: true, ..Default::default() }
+    }
     pub fn revisions(self) -> bool {
         !self.clean_page && !self.hide_revision_marks
     }

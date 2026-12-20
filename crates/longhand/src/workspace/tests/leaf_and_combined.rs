@@ -177,6 +177,12 @@ fn binder_context_menus_scope_new_items_and_omit_change_id(cx: &mut TestAppConte
     cx.run_until_parked();
 
     // Codex type & subtype rows: scoped "New <type>…", no Change ID, no "New type…".
+    let tab = cx.debug_bounds("binder-tab-codex").unwrap().center();
+    cx.simulate_mouse_down(tab, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_up(tab, MouseButton::Left, Modifiers::none());
+    cx.run_until_parked();
+    ws.update(cx, |ws, cx| ws.binder.update(cx, |tree, cx| tree.expand(&"type:character".into(), cx)));
+    cx.run_until_parked();
     right_click_row(cx, "binder-row-type:character");
     assert!(cx.debug_bounds("menu-item-New character…").is_some());
     assert!(cx.debug_bounds("menu-item-New type…").is_none());

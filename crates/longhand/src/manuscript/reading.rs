@@ -82,9 +82,9 @@ pub struct ReadingView {
     rows: Vec<Row>,
     list: ListState,
     focus_mode: bool,
-    /// A layout or focus change can rewrap paragraphs without resizing the pane.
+    /// A focus or config change can rewrap paragraphs without resizing the pane.
     column: Pixels,
-    spacing: crate::ui_state::Spacing,
+    prose_metrics: (f32, f32),
 }
 
 impl EventEmitter<StoryEvent> for ReadingView {}
@@ -106,7 +106,7 @@ impl ReadingView {
             list: ListState::new(0, ListAlignment::Top, px(800.)),
             focus_mode: false,
             column: px(0.),
-            spacing: crate::ui_state::Spacing::get(cx),
+            prose_metrics: (0., 0.),
         };
         this.load(project);
         this

@@ -6,6 +6,7 @@
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, h_flex, v_flex};
@@ -18,7 +19,6 @@ use crate::config::Preset;
 use crate::keymap::describe::describe;
 use crate::keymap::layers::Origin;
 use crate::keymap::table::{Conflict, Shown, State};
-use crate::picker::{Picker, PickerItem};
 use crate::{commands, fuzzy, keys};
 
 /// The width of the rows' column.
@@ -55,29 +55,6 @@ fn conflict_text(conflict: &Conflict, keys: &str) -> String {
 }
 
 impl KeyBindingsView {
-    fn open_presets(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let active = super::active_preset(cx);
-        let presets = [Preset::Standard, Preset::Helix, Preset::Vim];
-        let items = presets
-            .iter()
-            .map(|p| {
-                let item = PickerItem::new(format!("{} keymap", preset_name(*p)));
-                if *p == active { item.detail("In use") } else { item }
-            })
-            .collect();
-        let this = cx.entity().downgrade();
-        Picker::open(
-            "Edit the keys of…",
-            items,
-            move |ix, _, cx| {
-                let Some(preset) = presets.get(ix).copied() else { return };
-                this.update(cx, |view, cx| view.set_preset(preset, cx)).ok();
-            },
-            window,
-            cx,
-        );
-    }
-
     fn render_header(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let active = super::active_preset(cx);
@@ -139,15 +116,34 @@ impl KeyBindingsView {
             .child(
                 h_flex()
                     .gap_2()
-                    .child(
+                    .child({
+                        let current_preset = self.preset;
+                        let view = cx.entity().downgrade();
                         Button::new("bindings-preset")
                             .outline()
                             .small()
                             .label(preset_label)
                             .dropdown_caret(true)
                             .tooltip("Choose a keymap to edit")
-                            .on_click(cx.listener(|this, _, window, cx| this.open_presets(window, cx))),
-                    )
+                            .dropdown_menu(move |mut menu: PopupMenu, _, _| {
+                                for preset in [Preset::Standard, Preset::Helix, Preset::Vim] {
+                                    let v = view.clone();
+                                    let label = if preset == active {
+                                        format!("{} keymap (in use)", preset_name(preset))
+                                    } else {
+                                        format!("{} keymap", preset_name(preset))
+                                    };
+                                    menu = menu.item(
+                                        PopupMenuItem::new(label)
+                                            .checked(preset == current_preset)
+                                            .on_click(move |_, _, cx| {
+                                                v.update(cx, |view, cx| view.set_preset(preset, cx)).ok();
+                                            }),
+                                    );
+                                }
+                                menu
+                            })
+                    })
                     .child(div().flex_1().key_context(FILTER_CONTEXT).child(Input::new(&self.filter).small().cleanable(true)))
                     .child(
                         div()
@@ -306,7 +302,7 @@ impl KeyBindingsView {
                             .label(describe(review.context.as_deref()))
                             .dropdown_caret(true)
                             .tooltip(review.context.clone().unwrap_or_else(|| "Everywhere".into()))
-                            .on_click(cx.listener(|this, _, window, cx| this.choose_context(window, cx))),
+                            .dropdown_menu(self.context_menu(review.context.clone(), cx)),
                     )
                     .child(div().flex_1())
                     .child(

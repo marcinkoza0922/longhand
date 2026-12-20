@@ -27,15 +27,14 @@ are marked "● stale".
 ## Switching views
 <!-- keywords: views, switch view, dashboard -->
 
-Open views from the binder, the **Project**, **Codex**, **View** and **Revise**
-menus, or with their keys:
+Open views from the binder, the **View** menu, or with their keys:
 
 | View | Where | Key |
 |---|---|---|
-| [Timeline](#the-timeline) | **Codex › Timeline** (or **Codex** menu) | {workspace::OpenTimeline} |
-| [Knowledge Matrix](#the-knowledge-matrix) | **Codex › Knowledge Matrix** (or **Codex** menu) | {workspace::OpenKnowledge} |
-| [Threads](#the-thread-graph) | Project header (**Threads**) or **Project** menu | {workspace::OpenThreads} |
-| [Findings](#findings) | **Editorial › Findings** (or **Revise** menu) | {workspace::OpenFindings} |
+| [Timeline](#the-timeline) | **Codex** tab › **Timeline** (or **View** menu) | {workspace::OpenTimeline} |
+| [Knowledge Matrix](#the-knowledge-matrix) | **Codex** tab › **Knowledge Matrix** (or **View** menu) | {workspace::OpenKnowledge} |
+| [Threads](#the-thread-graph) | Manuscript header (**Threads**) or **View** menu | {workspace::OpenThreads} |
+| [Findings](#findings) | **View › Findings** | {workspace::OpenFindings} |
 | [Progress](goals.md#the-progress-view) | **View › Progress** | {workspace::OpenProgress} |
 | **Choose view…** opens a quick view picker. | | {workspace::OpenStoryView} |
 
@@ -563,7 +562,7 @@ click one to go to it.
 
 ### What to do about one
 
-In the inspector, on the card in the text, under **Revise › Findings Actions**
+In the inspector, on the card in the text, under **Story › Findings**
 or in the Findings view:
 
 - **Dismiss…**: it isn't a problem. You can say why; agents read the
@@ -577,7 +576,7 @@ or in the Findings view:
 ### Noting your own
 
 Select the text in a scene and choose **New finding from selection…** (in
-the context menu, or **Revise › Findings Actions**), pick the kind, and write what is
+the context menu, or **Story › Findings**), pick the kind, and write what is
 wrong. **Add selection to finding…** adds the selected text to an open
 finding as another passage. **New…** at the top of the Findings view asks
 which scene the finding is about first, and opens it for you to select the

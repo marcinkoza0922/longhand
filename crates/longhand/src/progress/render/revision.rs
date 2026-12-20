@@ -1,6 +1,7 @@
 //! Revision progress in the same scrolling column as the word goals.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::select::Select;
 use gpui_kit::component::{IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -10,13 +11,13 @@ use longhand_core::stats::revision::{ReviewState, Words};
 use super::{Colors, ProgressView, meter, section, tile};
 use crate::binder::BinderRef;
 use crate::progress::revision::{
-    ChooseRevisionScope, Metric, NextSceneReview, Revision, SetRevisionGoal, ToggleFinishProjection,
-    ToggleProgressStreak, ToggleRevisionProgress,
+    Metric, NextSceneReview, Revision, SetRevisionGoal, ToggleFinishProjection, ToggleProgressStreak,
+    ToggleRevisionProgress,
 };
 use crate::progress::text::{format_u64, short_date, signed};
 use crate::story::StoryEvent;
 use crate::story::toolbar::{ChipColors, chip};
-use crate::workspace::{format_count, revision::StartRevisionPass};
+use crate::workspace::format_count;
 
 impl ProgressView {
     pub(super) fn progress_controls(&self, cx: &App) -> Div {
@@ -78,16 +79,28 @@ impl ProgressView {
         let settings = &self.data.settings;
         let metric = settings.metric;
         let count = metric.count(today.counts);
-        let pass = revision.pass.as_ref().map_or_else(|| "Start revision pass…".into(), |name| format!("{name} ▾"));
         let goal = match settings.daily {
             Some(n) => format!("{} · {} / {} today", metric.label(), format_count(count), format_count(n)),
             None => format!("{} · {} today", metric.label(), format_count(count)),
         };
-        let controls = h_flex().flex_wrap().gap_2()
-            .child(self.revision_button("progress-pass", pass, StartRevisionPass))
-            .when(!self.data.books.is_empty(), |row| row.child(
-                self.revision_button("progress-scope", format!("{} ▾", revision.scope), ChooseRevisionScope),
-            ))
+        let pass_control = div().debug_selector(|| "progress-pass".into()).min_w(px(170.)).child(
+            Select::new(&self.pass_select)
+                .small()
+                .menu_width(px(240.))
+                .placeholder("Start revision pass…")
+                .accessibility_label("Revision pass")
+                .search_placeholder("Search or type a new pass…"),
+        );
+        let scope_control = div().debug_selector(|| "progress-scope".into()).min_w(px(150.)).child(
+            Select::new(&self.scope_select)
+                .small()
+                .menu_width(px(220.))
+                .accessibility_label("Revision scope")
+                .search_placeholder("Search books…"),
+        );
+        let controls = h_flex().flex_wrap().items_center().gap_2()
+            .child(pass_control)
+            .when(!self.data.books.is_empty(), |row| row.child(scope_control))
             .child(self.revision_button("progress-goal", "Daily goal…".into(), SetRevisionGoal));
         let note = if revision.pass.is_some() {
             "This pass also marks your edits. Use Revise → Finish Scene Review when you’ve checked a scene."

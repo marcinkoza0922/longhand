@@ -62,7 +62,7 @@ fn every_view_has_its_key(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn events_timeline_and_knowledge_live_under_codex_and_findings_under_editorial(cx: &mut TestAppContext) {
+fn events_timeline_and_knowledge_live_under_codex_and_editorial_lives_outside_binder(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
     workspace.read_with(cx, |ws, _| {
         let roots = binder::items(&ws.project, "", &Default::default(), false);
@@ -80,10 +80,9 @@ fn events_timeline_and_knowledge_live_under_codex_and_findings_under_editorial(c
             codex.children.iter().any(|c| c.id == BinderRef::View(StoryView::Knowledge).id()),
             "Knowledge Matrix always shown under Codex"
         );
-        let editorial = roots.iter().find(|r| r.id == binder::EDITORIAL.id()).expect("Editorial row");
         assert!(
-            editorial.children.iter().any(|c| c.id == BinderRef::View(StoryView::Findings).id()),
-            "Findings lives under Editorial"
+            roots.iter().all(|r| r.id != binder::EDITORIAL.id()),
+            "Editorial lives in menus rather than the sidebar tree"
         );
     });
 }

@@ -102,7 +102,9 @@ fn rows(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Vec<String
             .iter()
             .map(|item| match item {
                 ReviewItem::Proposal(p) => format!("proposal:{}", p.id),
+                ReviewItem::Finding(f) => format!("finding:{}", f.id),
                 ReviewItem::Note(n) => format!("{}:{}", n.scene, n.id),
+                ReviewItem::Diagnostic(d) => format!("diagnostic:{}", d.index),
                 ReviewItem::Stale(s) => format!("stale:{}", s.key),
             })
             .collect()
@@ -145,6 +147,7 @@ fn a_narrow_review_keeps_the_diff_and_both_decisions_visible(cx: &mut TestAppCon
     use gpui::{px, size};
 
     let (_dir, _root, _workspace, cx) = setup(cx);
+    run(cx, "ctrl-alt-i");
     cx.simulate_resize(size(px(940.), px(640.)));
     run(cx, "ctrl-shift-r");
     let comparison = cx.debug_bounds("comparison").unwrap();
@@ -383,11 +386,11 @@ fn vim_keys_in_review(cx: &mut TestAppContext) {
     run(cx, "g g x");
     assert!(!root.join(Proposal::file_path("p-1a2b")).exists(), "x rejects");
     run(cx, "l");
-    workspace.read_with(cx, |ws, cx| assert_eq!(ws.bottom_panel.read(cx).tab(), Tab::Diagnostics));
+    workspace.read_with(cx, |ws, cx| assert_eq!(ws.bottom_panel.read(cx).tab(), Tab::History));
 }
 
 #[gpui::test]
-fn diagnostics_tab_lists_issues_and_goes_to_them(cx: &mut TestAppContext) {
+fn review_tab_lists_spelling_issues_and_goes_to_them(cx: &mut TestAppContext) {
     init(cx);
     let dir = tempfile::tempdir().unwrap();
     let root = Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
@@ -404,7 +407,7 @@ fn diagnostics_tab_lists_issues_and_goes_to_them(cx: &mut TestAppContext) {
 
     select(&workspace, 0..0, cx);
     run(cx, "ctrl-shift-d");
-    workspace.read_with(cx, |ws, cx| assert_eq!(ws.bottom_panel.read(cx).tab(), Tab::Diagnostics));
+    workspace.read_with(cx, |ws, cx| assert_eq!(ws.bottom_panel.read(cx).tab(), Tab::Review));
     redraw(cx);
     let index = found.iter().position(|start| *start == at).unwrap();
     assert!(cx.debug_bounds(Box::leak(format!("diagnostic-row-{index}").into_boxed_str())).is_some());
@@ -423,15 +426,15 @@ fn the_panel_and_its_tab_are_remembered(cx: &mut TestAppContext) {
     let state = dir.path().join("ui.toml");
     {
         let (_, cx) = open(cx, &root, UiStateStore::at(state.clone()));
-        run(cx, "ctrl-shift-d");
+        run(cx, "ctrl-shift-h");
     }
-    let restored = UiStateStore::at(state.clone()).load().current;
+    let restored = UiStateStore::at(state.clone()).load();
     assert!(restored.show_bottom_panel);
-    assert_eq!(restored.bottom_tab.as_deref(), Some("diagnostics"));
+    assert_eq!(restored.bottom_tab.as_deref(), Some("history"));
     let (workspace, cx) = open(cx, &root, UiStateStore::at(state));
     workspace.read_with(cx, |ws, cx| {
         assert!(ws.show_bottom_panel);
-        assert_eq!(ws.bottom_panel.read(cx).tab(), Tab::Diagnostics);
+        assert_eq!(ws.bottom_panel.read(cx).tab(), Tab::History);
     });
 }
 

@@ -68,6 +68,7 @@ fn follows_the_selection_and_opens_evidence_and_fact(cx: &mut TestAppContext) {
 #[gpui::test]
 fn preview_cancels_then_confirms_one_undoable_move(cx: &mut TestAppContext) {
     let mut book = novel(cx);
+    book.keys("ctrl-alt-i");
     let old = book.order();
     book.keys("ctrl-alt-v c right alt-up");
     assert!(book.drawn("continuity-preview"));

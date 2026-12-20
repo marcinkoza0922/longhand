@@ -13,7 +13,7 @@ fn a_group_or_empty_filter_cannot_delete_the_open_scene(cx: &mut TestAppContext)
 
     let (_dir, root, workspace, cx) = setup(cx);
     let before = std::fs::read(root.join("manuscript/structure.toml")).unwrap();
-    for keys in ["ctrl-1 home delete", "end up delete", "ctrl-f z z z z z z z z enter delete"] {
+    for keys in ["ctrl-1 home delete", "ctrl-f z z z z z z z z enter delete"] {
         cx.simulate_keystrokes(keys);
         cx.run_until_parked();
         workspace.update_in(cx, |ws, window, cx| {
@@ -93,7 +93,7 @@ fn binder_filter_narrows_the_tree(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("ctrl-1 ctrl-f");
     cx.simulate_input("dock");
     cx.run_until_parked();
-    assert_eq!(visible(&workspace, cx), ["Project", "Chapter 1", "Dockside"]);
+    assert_eq!(visible(&workspace, cx), ["Manuscript", "Chapter 1", "Dockside"]);
 
     // Enter goes to the results, and Enter again opens the scene.
     cx.simulate_keystrokes("enter enter");
@@ -136,18 +136,16 @@ fn vim_keys_move_in_the_binder(cx: &mut TestAppContext) {
         let tree = ws.binder.read(cx);
         (0..).map_while(|ix| tree.entry(ix).map(|e| e.item().id.to_string())).last()
     });
-    assert_eq!(last.as_deref(), Some("group:notes"), "Notes comes last");
+    assert_eq!(last.as_deref(), Some("scene:untitled-scene"), "the last scene in the Manuscript tab");
     assert_eq!(selected(&workspace, cx), last);
-    // Typing letters in the binder doesn't leak anywhere: k moves back up.
-    // It steps over the line above Notes, and so does j on the way back.
+    // Typing letters in the binder doesn't leak anywhere: k moves back up, j back down.
     cx.simulate_keystrokes("k");
     cx.run_until_parked();
-    assert_eq!(selected(&workspace, cx).as_deref(), Some("group:editorial"));
+    assert_eq!(selected(&workspace, cx).as_deref(), Some("section:chapter-1"));
     cx.simulate_keystrokes("k");
     cx.run_until_parked();
-    assert_eq!(selected(&workspace, cx).as_deref(), Some("view:knowledge"));
-    cx.simulate_keystrokes("j");
-    cx.simulate_keystrokes("j");
+    assert_eq!(selected(&workspace, cx).as_deref(), Some("group:manuscript"));
+    cx.simulate_keystrokes("j j");
     cx.run_until_parked();
     assert_eq!(selected(&workspace, cx), last);
 }

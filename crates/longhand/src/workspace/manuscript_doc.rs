@@ -260,7 +260,7 @@ impl Workspace {
     pub(super) fn select_open_in_binder(&self, cx: &mut Context<Self>) {
         let Some(target) = self.pane.target() else { return };
         let scene = if self.manuscript().is_some() { self.pane.story_selection.as_ref() } else { None };
-        self.select_in_binder(scene.unwrap_or(target), cx);
+        self.select_in_current_tab(scene.unwrap_or(target), cx);
     }
 
     /// Whether this is the scene selected in the Manuscript document, which

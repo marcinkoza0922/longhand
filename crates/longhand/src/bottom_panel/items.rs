@@ -1,6 +1,7 @@
-//! What the Review tab lists ([`ReviewItem`]: proposals, notes, stale
-//! records), as the workspace builds them, and what the panel asks the
-//! workspace to do with them ([`BottomPanelEvent`]).
+//! What the Review tab lists ([`ReviewItem`]: proposals, findings, notes,
+//! spelling & grammar issues, and stale records), as the workspace and editor
+//! build them, and what the panel asks the workspace to do with them
+//! ([`BottomPanelEvent`]).
 
 use std::rc::Rc;
 
@@ -36,6 +37,18 @@ pub struct ProposalItem {
     pub diff: Rc<Diff>,
 }
 
+/// An open story finding listed in Review.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FindingItem {
+    pub id: Slug,
+    pub kind: String,
+    pub summary: String,
+    pub author: String,
+    pub scenes: String,
+    pub changed: bool,
+    pub passages: Vec<(String, String)>,
+}
+
 /// An open comment or suggestion by someone other than the writer.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NoteItem {
@@ -66,6 +79,20 @@ impl NoteItem {
     }
 }
 
+/// A spelling or grammar diagnostic in the open document.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DiagnosticItem {
+    /// Stable selection key across refreshes.
+    pub key: String,
+    /// Its index among the editor's diagnostics.
+    pub index: usize,
+    /// 1-based line in the document's prose.
+    pub line: usize,
+    pub kind: String,
+    pub message: String,
+    pub flagged: String,
+}
+
 /// A stale record: derived from scenes that changed (or were deleted) since.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StaleItem {
@@ -82,7 +109,9 @@ pub struct StaleItem {
 #[derive(Debug, Clone, PartialEq)]
 pub enum ReviewItem {
     Proposal(ProposalItem),
+    Finding(FindingItem),
     Note(NoteItem),
+    Diagnostic(DiagnosticItem),
     Stale(StaleItem),
 }
 
@@ -91,17 +120,21 @@ impl ReviewItem {
     pub(super) fn key(&self) -> (&str, &str) {
         match self {
             Self::Proposal(p) => ("proposal", &p.id),
+            Self::Finding(f) => ("@finding", f.id.as_str()),
             Self::Note(n) => (n.scene.as_str(), &n.id),
+            Self::Diagnostic(d) => ("@diagnostic", &d.key),
             Self::Stale(s) => ("@stale", &s.key),
         }
     }
 
-    /// Rows are grouped under a header per group: proposals, each scene's
-    /// notes, stale records.
+    /// Rows are grouped under a header per group: proposals, findings, each
+    /// scene's notes, spelling & grammar, stale records.
     pub(super) fn group(&self) -> &str {
         match self {
             Self::Proposal(_) => "",
+            Self::Finding(_) => "@finding",
             Self::Note(n) => n.scene.as_str(),
+            Self::Diagnostic(_) => "@diagnostic",
             Self::Stale(_) => "@stale",
         }
     }
@@ -111,7 +144,7 @@ impl ReviewItem {
 #[derive(Debug, Clone, PartialEq)]
 pub enum BottomPanelEvent {
     /// Open what a Review row is about: a note's scene at the note, a
-    /// proposal's record.
+    /// finding, or a proposal's record.
     Activate(Box<ReviewItem>),
     SelectPlans(String),
     Accept(String),

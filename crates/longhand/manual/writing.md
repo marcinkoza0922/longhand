@@ -57,16 +57,14 @@ quotes and scene breaks. Plain text notes keep all punctuation visible.
 <!-- keywords: marks hidden, hide annotations, underlines, gutter, ruler -->
 
 Press {workspace::ToggleCleanPage} or choose **View › Marks › Clean Page**
-to hide entry links, comments, suggestions, findings, revision marks and
-spelling and grammar marks in both panes. The icons beside the text and the
-ticks on the scrollbar disappear too. Marks still follow your edits, and
-an active revision pass keeps marking them.
+to hide or show entry links, comments, suggestions, findings, revision marks
+and spelling and grammar marks in both panes. New projects start with Clean
+page on so you can write without distraction. The icons beside the text and
+the ticks on the scrollbar disappear while it is on; marks still follow your
+edits, and an active revision pass keeps marking them.
 
-Click **Marks hidden** in the status bar or press the key again to restore
-the marks you had visible. **View › Marks** also has a switch for each kind.
-Choosing a kind on a clean page shows it and leaves Clean page. The
-[Writing and Reviewing layouts](appearance.md#writing-and-reviewing-layouts)
-remember your choices separately. Writing starts with Clean page on.
+**View › Marks** also has a switch for each kind. Choosing a kind on a clean
+page shows it and leaves Clean page.
 
 ## Markdown in scenes
 <!-- keywords: markup, syntax, rich text, underline, emphasis -->
@@ -220,7 +218,7 @@ Choose **Settings › Editor › Caret blink** (or `caret_blink` under `[editor]
 
 The blank line between two paragraphs is drawn shorter than a full line, so paragraphs are set apart the way a printed page sets them. It is still a real blank line: the cursor can stand on it and you can type there.
 
-The default is half a line. Change it in **Settings › Appearance** for all novels or **View › Layout › Line Length and Spacing…** for [one layout](appearance.md#writing-and-reviewing-layouts). See [prose typography](appearance.md#prose-typography).
+The default is half a line. Change it in **Settings › Appearance**. See [prose typography](appearance.md#prose-typography).
 
 <!-- m7: check against implementation -->
 ## Typewriter scrolling

@@ -28,6 +28,7 @@ enum Choice {
     Toggle(Column),
     Compact,
     All,
+    Legend,
     Move(Column, isize),
     Resize(Column, i16),
     Wrap(Column),
@@ -69,6 +70,9 @@ impl OutlineView {
         compact.separator = true;
         rows.push(compact);
         rows.push(Row::new("Show all columns", Choice::All));
+        let mut legend = Row::new("Show thread legend", Choice::Legend).checked(self.legend);
+        legend.separator = true;
+        rows.push(legend);
         menu.render(None, rows, Self::apply_choice, cx)
     }
 
@@ -112,6 +116,9 @@ impl OutlineView {
                 self.hidden = self.order.iter().copied().filter(|c| !keep.contains(c)).collect();
             }
             Choice::All => self.hidden.clear(),
+            Choice::Legend => {
+                self.legend = !self.legend;
+            }
             Choice::Move(column, delta) => {
                 let index = |col| self.order.iter().position(|c| *c == col);
                 if let Some(other) = self.neighbor(column, delta)

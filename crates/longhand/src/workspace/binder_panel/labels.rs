@@ -5,12 +5,14 @@ use std::collections::HashMap;
 
 use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, h_flex};
+use gpui_kit::component::{ActiveTheme as _, IconName, Selectable as _, Sizable as _, StyledExt as _, h_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::super::{OpenNovelSettings, ToggleBinder, Workspace};
 use crate::assets::type_icon;
 use crate::binder::{self, BinderRef};
+use crate::ui_state::BinderTab;
 
 impl Workspace {
     /// The icons of the sections' rows, manuscripts and the entity types', by row id.
@@ -70,10 +72,12 @@ impl Workspace {
     pub(super) fn render_binder_title(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let tooltip = crate::keys::tooltip("Project settings", &OpenNovelSettings, cx);
         h_flex()
+            .flex_none()
+            .h(px(36.))
             .pl_3()
             .pr_1()
-            .py_1()
             .gap_1()
+            .items_center()
             .child(
                 div()
                     .id("binder-title")
@@ -113,6 +117,41 @@ impl Workspace {
             )
     }
 
+    /// Segmented switcher at the top of the binder: Manuscript, Codex, Notes.
+    pub(super) fn render_binder_tabs(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        let (border, active_bg, fg, muted) =
+            (theme.border, theme.list_active, theme.foreground, theme.muted_foreground);
+        h_flex().px_2().pb_1p5().child(
+            h_flex()
+                .w_full()
+                .p(px(2.))
+                .gap(px(2.))
+                .rounded_md()
+                .border_1()
+                .border_color(border)
+                .children(BinderTab::ALL.into_iter().enumerate().map(|(ix, tab)| {
+                    let active = self.binder_tab == tab;
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .debug_selector(move || format!("binder-tab-{}", tab.key()))
+                        .child(
+                            Button::new(("binder-tab", ix))
+                                .w_full()
+                                .ghost()
+                                .xsmall()
+                                .label(tab.label())
+                                .selected(active)
+                                .toggled(active)
+                                .when(active, |b| b.bg(active_bg).text_color(fg).font_semibold())
+                                .when(!active, |b| b.text_color(muted))
+                                .on_click(cx.listener(move |this, _, _, cx| this.set_binder_tab(tab, cx))),
+                        )
+                })),
+        )
+    }
+
     /// Why each section that the novel's levels don't allow where it is isn't
     /// allowed there, by row id.
     pub(in crate::workspace) fn misplaced_sections(&self) -> HashMap<SharedString, SharedString> {
@@ -140,17 +179,35 @@ impl Workspace {
         }
         labels
     }
+}
 
-    /// What the binder says beside Editorial › Findings (how many are open),
-    /// bubbled up onto Editorial so open findings aren't hidden when collapsed.
-    pub(super) fn finding_notes(&self) -> HashMap<SharedString, SharedString> {
-        let mut notes = HashMap::new();
-        let open = self.project.open_findings();
-        if open > 0 {
-            let label: SharedString = format!("{open} open").into();
-            notes.insert(BinderRef::View(binder::StoryView::Findings).id(), label.clone());
-            notes.insert(binder::EDITORIAL.id(), label);
-        }
-        notes
+/// Which sidebar tab owns `item`, or `None` for items that live outside the
+/// sidebar tree (Editorial, Findings, Progress, Manual, Settings).
+pub(super) fn tab_for(item: &BinderRef) -> Option<BinderTab> {
+    match item {
+        BinderRef::Group("manuscript" | "unplaced")
+        | BinderRef::Section(_)
+        | BinderRef::Scene(_)
+        | BinderRef::Manuscript(_) => Some(BinderTab::Manuscript),
+        BinderRef::Group("codex" | "calendars")
+        | BinderRef::EntityType(_)
+        | BinderRef::Entity(_)
+        | BinderRef::Calendar(_)
+        | BinderRef::Event(_)
+        | BinderRef::Fact(_)
+        | BinderRef::Thread(_)
+        | BinderRef::View(binder::StoryView::Timeline | binder::StoryView::Knowledge) => Some(BinderTab::Codex),
+        BinderRef::Group("notes" | "research")
+        | BinderRef::Note(_)
+        | BinderRef::NoteFolder(_)
+        | BinderRef::Research(_)
+        | BinderRef::ResearchFolder(_) => Some(BinderTab::Notes),
+        BinderRef::Group(_)
+        | BinderRef::Editorial(_)
+        | BinderRef::View(binder::StoryView::Findings | binder::StoryView::Progress)
+        | BinderRef::Finding(_)
+        | BinderRef::Manual
+        | BinderRef::Settings
+        | BinderRef::Import => None,
     }
 }

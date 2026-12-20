@@ -3,7 +3,7 @@
 //!
 //! For a scene, three tabs separate its tasks: **Details** (its metadata form
 //! and custom fields), **Story** (continuity, Codex mentions, ambiguous names,
-//! events shown and records derived from it), and **Notes** (orphaned notes,
+//! events shown and records derived from it), and **Review** (orphaned notes,
 //! findings, open comments and suggestions, revision marks and closed notes).
 //! For an entity: whether it's stale, the scenes that mention it and what
 //! refers to it. For an event, fact or thread: a summary, whether it's stale
@@ -27,6 +27,7 @@ use longhand_core::scene::{SceneMeta, SceneStatus};
 use longhand_core::story::Calendars;
 
 use crate::binder::BinderRef;
+use crate::choice_select::ChoiceDelegate;
 use crate::codex::Cards;
 use crate::create::Create;
 
@@ -47,7 +48,6 @@ mod time;
 pub use annotations::{AnnotationList, AnnotationRequest, AnnotationRow};
 pub(crate) use editing::parse_goal;
 pub use finding::{FindingAction, FindingInfo, PassagePlace, PassageRow, ScenePassageRow};
-pub use form::MoreFields;
 pub(crate) use render::thousands;
 use render::{empty_note, field};
 pub use section_threads::SectionInfo;
@@ -92,8 +92,9 @@ impl Subject {
 pub struct SceneInfo {
     pub meta: SceneMeta,
     pub words: usize,
-    /// The fields behind More that some scene of the novel uses.
-    pub used: MoreFields,
+    /// Show an editable Title field in the inspector (omitted when the scene
+    /// editor itself is open, since its title is already editable on the page).
+    pub show_title: bool,
     /// Entities mentioned in the scene's prose (as saved), most mentioned first.
     pub mentions: Vec<(Slug, usize)>,
     /// Names in the prose that more than one entity uses: the name, the
@@ -241,7 +242,8 @@ pub struct Inspector {
     focus: FocusHandle,
     title: Entity<InputState>,
     status: Entity<SelectState<Vec<StatusItem>>>,
-    pov_focus: FocusHandle,
+    pov: Entity<SelectState<ChoiceDelegate<Slug>>>,
+    pov_delegate: ChoiceDelegate<Slug>,
     /// Its own, not one of `stops`: those move along when fields appear.
     more_focus: FocusHandle,
     synopsis: Entity<TextareaState>,
@@ -256,10 +258,8 @@ pub struct Inspector {
     goal_error: Option<SharedString>,
     /// A valid edit that hasn't been accepted or cancelled yet.
     draft: Option<editing::Draft>,
-    /// More is open: the form shows every field.
+    /// More is open: the form shows goal, time and threads.
     more: bool,
-    /// The fields shown without it.
-    needed: MoreFields,
     /// The open scene's annotations, when a scene is shown.
     annotations: Option<AnnotationList>,
     /// Focus handles for section headers and rows, in the order they're
@@ -283,6 +283,8 @@ impl Inspector {
     ) -> Self {
         let title = cx.new(|cx| InputState::new(window, cx).placeholder("Title"));
         let status = cx.new(|cx| SelectState::new(STATUSES.map(StatusItem).to_vec(), None, window, cx));
+        let pov_delegate = editing::pov_delegate(&cards, None);
+        let pov = cx.new(|cx| SelectState::new(pov_delegate.clone(), None, window, cx).searchable(true));
         let synopsis = cx.new(|cx| TextareaState::new(window, cx).auto_grow(2, 5).placeholder("What happens"));
         let goal = cx.new(|cx| InputState::new(window, cx).placeholder("None"));
         let time = cx.new(|cx| InputState::new(window, cx).placeholder("Date, range or relative time"));
@@ -290,6 +292,7 @@ impl Inspector {
         let subscriptions = vec![
             cx.subscribe_in(&title, window, Self::on_title_event),
             cx.subscribe_in(&status, window, Self::on_status_event),
+            cx.subscribe_in(&pov, window, Self::on_pov_event),
             cx.subscribe_in(&synopsis, window, Self::on_synopsis_event),
             cx.subscribe_in(&goal, window, Self::on_goal_event),
             cx.subscribe_in(&time, window, Self::on_time_event),
@@ -311,7 +314,8 @@ impl Inspector {
             focus: cx.focus_handle(),
             title,
             status,
-            pov_focus: cx.focus_handle(),
+            pov,
+            pov_delegate,
             more_focus: cx.focus_handle().tab_stop(true),
             synopsis,
             goal,
@@ -321,7 +325,6 @@ impl Inspector {
             goal_error: None,
             draft: None,
             more,
-            needed: MoreFields::default(),
             annotations: None,
             stops: vec![cx.focus_handle().tab_stop(true)],
             next_stop: 0,
@@ -333,6 +336,7 @@ impl Inspector {
     /// for the same scene, inputs the writer is editing keep their text.
     pub fn set_subject(&mut self, subject: Subject, cards: Cards, window: &mut Window, cx: &mut Context<Self>) {
         let same = self.subject.same_identity(&subject);
+        self.cards = cards;
         if let Subject::Scene(info) = &subject {
             self.load_scene(&info.meta, !same, window, cx);
             self.load_time(info, !same, window, cx);
@@ -352,8 +356,6 @@ impl Inspector {
             }
         }
         self.subject = subject;
-        self.update_needed_fields(!same);
-        self.cards = cards;
         cx.notify();
     }
 
@@ -366,12 +368,16 @@ impl Inspector {
         self.synopsis.read(cx).focus_handle(cx).is_focused(window)
     }
 
-    /// Focus the first control: the scene's title on Details, or the first
-    /// interactive row/section header on other tabs and subjects.
+    /// Focus the first control: the scene's first visible field on Details,
+    /// or the first interactive row/section header on other tabs and subjects.
     pub fn focus(&self, window: &mut Window, cx: &mut Context<Self>) {
         match &self.subject {
-            Subject::Scene(_) if self.tab == InspectorTab::Details => {
-                self.title.update(cx, |input, cx| input.focus(window, cx));
+            Subject::Scene(info) if self.tab == InspectorTab::Details => {
+                if info.show_title {
+                    self.title.update(cx, |input, cx| input.focus(window, cx));
+                } else {
+                    self.status.focus_handle(cx).focus(window, cx);
+                }
             }
             Subject::Scene(_) | Subject::Section(_) | Subject::Entity(_) | Subject::Record(_) | Subject::Finding(_) => {
                 if self.next_stop > 0
@@ -389,6 +395,11 @@ impl Inspector {
     #[cfg(test)]
     pub fn subject(&self) -> &Subject {
         &self.subject
+    }
+
+    #[cfg(test)]
+    pub fn pov_open(&self, cx: &App) -> bool {
+        self.pov.read(cx).is_open()
     }
 
     /// The scene's metadata as last applied, if a scene is shown.
@@ -417,6 +428,8 @@ impl Inspector {
             let status = meta.status;
             self.status.update(cx, |select, cx| select.set_selected_value(&status, window, cx));
         }
+
+        self.sync_pov(meta.pov.as_ref(), reset, window, cx);
 
         let (focused, text) = textarea_state(&self.synopsis, window, cx);
         if !keeps(focused, text.trim() == meta.synopsis) {

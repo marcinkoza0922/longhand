@@ -16,11 +16,11 @@ A few ideas run through the whole app:
 When Longhand starts without a project, the welcome screen offers four ways to start a **New project**.
 
 - **New project…** (**File › New Project…**, {longhand::NewProject}) walks you through structure (including single book, series, anthology or short story), optional front/back matter, genre and real-world vs. another-world setting, and a customizable starter Codex schema — with **Create project** available on any step.
-- **Quick start** ({longhand::QuickStartProject}) creates a blank novel immediately and puts the cursor in the first scene in the [Writing layout](appearance.md#writing-and-reviewing-layouts).
+- **Quick start** ({longhand::QuickStartProject}) creates a blank novel immediately and puts the cursor in the first scene on a quiet page.
 - **Import a manuscript…** ({workspace::ImportManuscript}) lets you [preview a draft](export.md#importing-a-manuscript) from Word, OpenDocument, Markdown or plain text and create a project with just those chapters.
 - **Import from Scrivener…** ({longhand::ImportScrivener}) makes a new project from a Scrivener project (see [Importing a Scrivener project](export.md#importing-a-scrivener-project)).
 
-Inside the project, start typing, or switch between **Corkboard**, **Outline**, **Threads**, and **Read** from the prominent view buttons at the top of the pane. To add details, click the strip on the right or press {workspace::FocusInspector}. To see comments, links and spelling marks, switch to Reviewing with {workspace::SwitchLayout}. You can edit your Codex types and fields at any time in **Project settings › Schemas**.
+Inside the project, start typing. Click **Manuscript** in the binder to open **Corkboard**, **Outline**, **Threads** or **Read**. To add details, click the strip on the right or press {workspace::FocusInspector}. To see comments, links and spelling marks, toggle [Clean page](writing.md#clean-page) with {workspace::ToggleCleanPage}. You can edit your Codex types and fields at any time in **Project settings › Schemas**.
 
 Under **Open** you can return to an existing novel or try the sample.
 
@@ -54,10 +54,10 @@ Try commands and edit the sample freely. Longhand keeps your changes between vis
 
 The project window has five parts:
 
-- **The binder**, on the left: the manuscript's chapters and scenes, the Codex grouped by type (including **Events**) with **Timeline**, **Knowledge Matrix** and **Calendars** below them, **Editorial** (including **Findings**), and your [notes](notes.md). Add to it with the **+** on a row, and drag rows to rearrange them. See [the binder](structure.md#the-binder).
+- **The binder**, on the left, switched between three tabs: **Manuscript** (your parts, chapters and scenes), **Codex** (entries grouped by type, plus **Timeline**, **Knowledge Matrix** and **Calendars**), and **Notes** (your [notes](notes.md) and research). Typing in **Filter** searches across all three. Add to it with the **+** on a row, and drag rows to rearrange them. See [the binder](structure.md#the-binder).
 - **The editor area**, in the middle: the open scene, Codex entry, story view, event, fact or thread. What you write is on [a page](appearance.md#the-page), with the desk around it. See [Writing](writing.md).
-- **The inspector**, on the right: details of what is open, such as a scene's title, status and point of view, the characters it mentions and its comments. See [the inspector](structure.md#the-inspector).
-- **The bottom panel**, under the editor, hidden at first: **Review** (agents' proposals and notes), **Spelling and grammar**, **History** and **Search**. See [Review](agents.md#review) and [spelling and grammar](annotations.md#spelling-and-grammar).
+- **The inspector**, on the right, hidden at first: details of what is open, such as a scene's title, status and point of view, the characters it mentions and its comments. See [the inspector](structure.md#the-inspector).
+- **The bottom panel**, under the editor, hidden at first: **Review** (proposals, open findings, comments and suggestions, spelling and grammar, and stale items), **History** and **Search**. See [Review](agents.md#review) and [spelling and grammar](annotations.md#spelling-and-grammar).
 - **The status bar**, along the bottom.
 
 Each panel can be shown, hidden and focused from the keyboard:
@@ -98,7 +98,7 @@ Only places you have been in count: those where you typed, clicked or moved the 
 
 ### The menu bar
 
-Along the top of the window are the menus: **File**, **Edit**, **Format**, **View**, **Go**, **Project**, **Codex**, **Revise** and **Help** (on the welcome screen, only File, View and Help). Every item is a command you can also run from the [command palette](keyboard.md#the-command-palette), and each shows its key in your keymap, so the menus are a way to learn the keys too.
+Along the top of the window are the menus: **File**, **Edit**, **Format**, **View**, **Go**, **Story** and **Help** (on the welcome screen, only File, View and Help). Every item is a command you can also run from the [command palette](keyboard.md#the-command-palette), and each shows its key in your keymap, so the menus are a way to learn the keys too.
 
 An item is greyed out when it can't apply where you were before you opened the menu: **Bold** with no scene open, **Undo** when no text has the keyboard. The item runs there, as its key would.
 
@@ -114,8 +114,7 @@ From the keyboard:
 From left to right, the status bar shows:
 
 - in the Helix and Vim keymaps, the editing mode (`NORMAL`, `INSERT`, `SELECT` or `VISUAL`) and any count or command you are typing;
-- the title of what is open;
-- word counts: the selection (when there is one), the scene, its chapter and the whole manuscript (click to open [Progress](goals.md#the-progress-view));
+- the word count of the current scene or manuscript (with selection count when highlighted; hover for the breakdown and reading time, click to open [Progress](goals.md#the-progress-view));
 - today's words against your [daily goal](goals.md#writing-sessions) or the session count, and the revision pass your edits are marked as (click to change it);
 - messages, such as why a command couldn't run;
 - warnings: files in the project Longhand couldn't read, mistakes in `config.toml` or your keymap, and large files it didn't commit (click one for the list);

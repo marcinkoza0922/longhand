@@ -1,14 +1,16 @@
-//! The inspector's scene tabs (**Details**, **Story**, **Notes**) and
-//! collapsible sections: their defaults, saved overrides and tab bar.
+//! The inspector's scene tabs (**Details**, **Story**, **Review**) and
+//! collapsible sections: their defaults, saved overrides and merged header bar.
 
 use std::collections::HashMap;
 
-use gpui_kit::component::{ActiveTheme as _, StyledExt as _, h_flex};
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, StyledExt as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::story::continuity::Answer;
 
 use super::{Colors, Inspector, InspectorEvent, SceneInfo, TimeShown};
+use crate::workspace::ToggleInspector;
 
 /// Tabs for a scene in the inspector.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -16,17 +18,17 @@ pub enum InspectorTab {
     #[default]
     Details,
     Story,
-    Notes,
+    Review,
 }
 
 impl InspectorTab {
-    pub const ALL: [Self; 3] = [Self::Details, Self::Story, Self::Notes];
+    pub const ALL: [Self; 3] = [Self::Details, Self::Story, Self::Review];
 
     pub fn key(self) -> &'static str {
         match self {
             Self::Details => "details",
             Self::Story => "story",
-            Self::Notes => "notes",
+            Self::Review => "review",
         }
     }
 
@@ -34,27 +36,32 @@ impl InspectorTab {
         match self {
             Self::Details => "Details",
             Self::Story => "Story",
-            Self::Notes => "Notes",
+            Self::Review => "Review",
         }
     }
 
     pub fn from_key(key: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|t| t.key() == key)
+        match key {
+            "details" => Some(Self::Details),
+            "story" => Some(Self::Story),
+            "review" | "notes" => Some(Self::Review),
+            _ => None,
+        }
     }
 
     pub fn next(self) -> Self {
         match self {
             Self::Details => Self::Story,
-            Self::Story => Self::Notes,
-            Self::Notes => Self::Details,
+            Self::Story => Self::Review,
+            Self::Review => Self::Details,
         }
     }
 
     pub fn previous(self) -> Self {
         match self {
-            Self::Details => Self::Notes,
+            Self::Details => Self::Review,
             Self::Story => Self::Details,
-            Self::Notes => Self::Story,
+            Self::Review => Self::Story,
         }
     }
 }
@@ -207,13 +214,6 @@ impl Inspector {
         self.tab
     }
 
-    pub fn set_tab(&mut self, tab: InspectorTab, cx: &mut Context<Self>) {
-        if self.tab != tab {
-            self.tab = tab;
-            cx.notify();
-        }
-    }
-
     pub fn collapsed_overrides(&self) -> Vec<String> {
         serialize_overrides(&self.section_overrides)
     }
@@ -250,8 +250,8 @@ impl Inspector {
         }
     }
 
-    /// Compact tab strip for scene inspection: Details, Story, Notes.
-    pub(super) fn render_scene_tabs(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
+    /// Single 36px header bar for scene inspection: Details, Story, Review + hide button.
+    pub(super) fn render_scene_header(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         let details_alert = self.goal_error.is_some()
             || self.time_error.is_some()
             || matches!(info.time, TimeShown::Wrong(_))
@@ -268,32 +268,26 @@ impl Inspector {
             .annotations
             .as_ref()
             .map_or((0, 0), |list| (list.open.len(), list.orphaned.len()));
-        let notes_count = open_notes + info.findings.len() + orphaned;
-        let notes_alert = !info.findings.is_empty() || orphaned > 0;
+        let review_count = open_notes + info.findings.len() + orphaned;
+        let review_alert = !info.findings.is_empty() || orphaned > 0;
 
         let active_border = cx.theme().list_active_border;
-        let mut bar = h_flex()
-            .flex_none()
-            .h(px(28.))
-            .px_2()
-            .gap_1()
-            .border_b_1()
-            .border_color(c.border);
+        let mut tabs = h_flex().flex_1().min_w_0().h_full().gap_1();
 
         for tab in InspectorTab::ALL {
             let active = self.tab == tab;
             let (count, alert_color) = match tab {
                 InspectorTab::Details => (0, details_alert.then_some(c.danger)),
                 InspectorTab::Story => (0, story_alert.then_some(c.warning)),
-                InspectorTab::Notes => (notes_count, notes_alert.then_some(c.warning)),
+                InspectorTab::Review => (review_count, review_alert.then_some(c.warning)),
             };
             let tip = match tab {
                 InspectorTab::Details if details_alert => "Scene metadata and fields — check validation errors",
                 InspectorTab::Details => "Scene metadata and fields",
                 InspectorTab::Story if story_alert => "Continuity, mentions and derived entries — warnings or stale items need attention",
                 InspectorTab::Story => "Continuity, Codex mentions, events and derived entries",
-                InspectorTab::Notes if notes_alert => "Findings, comments and revision marks — findings or orphaned notes need attention",
-                InspectorTab::Notes => "Findings, comments, suggestions and revision marks",
+                InspectorTab::Review if review_alert => "Findings, comments and revision marks — findings or orphaned items need attention",
+                InspectorTab::Review => "Findings, comments, suggestions and revision marks",
             };
             let btn = h_flex()
                 .id((ElementId::from("inspector-tab"), tab.key()))
@@ -318,8 +312,29 @@ impl Inspector {
                     s.child(div().flex_none().size(px(6.)).rounded_full().bg(color))
                 })
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.switch_tab(tab, cx)));
-            bar = bar.child(btn);
+            tabs = tabs.child(btn);
         }
-        bar.into_any_element()
+
+        h_flex()
+            .flex_none()
+            .h(px(36.))
+            .pl_2()
+            .pr_1()
+            .gap_1()
+            .items_center()
+            .border_b_1()
+            .border_color(c.border)
+            .child(tabs)
+            .child(
+                div().debug_selector(|| "inspector-hide".into()).flex_none().child(
+                    Button::new("inspector-hide")
+                        .ghost()
+                        .xsmall()
+                        .icon(IconName::PanelRightClose)
+                        .tooltip(crate::keys::tooltip("Hide inspector", &ToggleInspector, cx))
+                        .on_click(|_, window, cx| window.dispatch_action(ToggleInspector.boxed_clone(), cx)),
+                ),
+            )
+            .into_any_element()
     }
 }

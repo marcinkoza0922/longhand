@@ -9,6 +9,8 @@ use longhand_core::note::NotePath;
 use longhand_core::story::time::TimeRef;
 use longhand_core::{Project, Slug};
 
+use crate::ui_state::BinderTab;
+
 mod refs;
 
 pub use refs::{BinderRef, Editorial, ManuscriptView, StoryView};
@@ -57,12 +59,31 @@ impl Section {
     }
 }
 
-/// Build the binder tree for `project`. With a `filter`, only items whose
-/// title (or an entity's alias) fuzzy-matches it are shown, with the groups
-/// they're in, all expanded; a matching section or entity type shows all of
-/// its items. `expanded`: which rows of Notes the writer expanded or
-/// collapsed, by id. `empty_types`: list what a new novel's Codex leaves out
-/// ([`listed_when_empty`]).
+/// Build the binder tree for the active sidebar `tab`, or across all three
+/// sections when `filter` is non-empty.
+pub fn items_for_tab(
+    project: &Project,
+    tab: BinderTab,
+    filter: &str,
+    expanded: &HashMap<SharedString, bool>,
+    empty_types: bool,
+) -> Vec<TreeItem> {
+    let filter = filter.trim();
+    if !filter.is_empty() {
+        return items(project, filter, expanded, empty_types);
+    }
+    let hit = |_: &str| false;
+    match tab {
+        BinderTab::Manuscript => manuscript_roots(project, false, &hit),
+        BinderTab::Codex => codex_item(project, false, &hit, expanded, empty_types).into_iter().collect(),
+        BinderTab::Notes => notes_and_research_roots(project, false, &hit, expanded, false),
+    }
+}
+
+/// Build the full binder tree for `project` (used when filtering across all
+/// sections, and in tests). With a `filter`, only items whose title (or an
+/// entity's alias) fuzzy-matches it are shown, with the groups they're in,
+/// all expanded; a matching section or entity type shows all of its items.
 pub fn items(
     project: &Project,
     filter: &str,
@@ -72,6 +93,14 @@ pub fn items(
     let filter = filter.trim();
     let filtering = !filter.is_empty();
     let hit = |text: &str| filtering && crate::fuzzy::matches(filter, text);
+    let mut roots = manuscript_roots(project, filtering, &hit);
+    roots.extend(codex_item(project, filtering, &hit, expanded, empty_types));
+    let has_above = !roots.is_empty();
+    roots.extend(notes_and_research_roots(project, filtering, &hit, expanded, has_above));
+    roots
+}
+
+fn manuscript_roots(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool) -> Vec<TreeItem> {
     let mut sections = Vec::new();
     if filtering {
         for view in ManuscriptView::ALL {
@@ -80,10 +109,10 @@ pub fn items(
             }
         }
     }
-    sections.extend(section_items(project, filtering, &hit));
+    sections.extend(section_items(project, filtering, hit));
     let mut roots = Vec::new();
     if !filtering || !sections.is_empty() {
-        roots.push(TreeItem::new(MANUSCRIPT.id(), "Project").expanded(true).children(sections));
+        roots.push(TreeItem::new(MANUSCRIPT.id(), "Manuscript").expanded(true).children(sections));
     }
 
     let unplaced: Vec<_> = project
@@ -95,37 +124,31 @@ pub fn items(
     if !unplaced.is_empty() {
         roots.push(TreeItem::new(UNPLACED.id(), "Unplaced scenes").expanded(true).children(unplaced));
     }
+    roots
+}
 
-    roots.extend(codex_item(project, filtering, &hit, expanded, empty_types));
-    roots.extend(editorial_item(project, filtering, &hit));
-
-    let notes = notes_item(project, filtering, &hit, expanded);
-    let research = research_item(project, filtering, &hit, expanded);
+fn notes_and_research_roots(
+    project: &Project,
+    filtering: bool,
+    hit: &dyn Fn(&str) -> bool,
+    expanded: &HashMap<SharedString, bool>,
+    divide_before_notes: bool,
+) -> Vec<TreeItem> {
+    let notes = notes_item(project, filtering, hit, expanded);
+    let research = research_item(project, filtering, hit, expanded);
+    let mut roots = Vec::new();
     if notes.is_some() || research.is_some() {
-        if !roots.is_empty() {
+        if divide_before_notes {
             // Nothing to select, open or right-click.
             roots.push(TreeItem::new(NOTES_DIVIDER, "").disabled(true));
         }
         roots.extend(notes);
+        if !divide_before_notes && !roots.is_empty() && research.is_some() {
+            roots.push(TreeItem::new(NOTES_DIVIDER, "").disabled(true));
+        }
         roots.extend(research);
     }
     roots
-}
-
-fn editorial_item(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool) -> Option<TreeItem> {
-    let whole = !filtering || hit("Editorial");
-    let mut children: Vec<TreeItem> = Editorial::ALL
-        .into_iter()
-        .filter(|view| whole || hit(view.label()))
-        .map(|view| TreeItem::new(BinderRef::Editorial(view).id(), view.label()))
-        .collect();
-    let findings_hit = whole
-        || hit("Findings")
-        || project.findings().iter().any(|f| hit(&f.finding().summary));
-    if findings_hit {
-        children.push(TreeItem::new(BinderRef::View(StoryView::Findings).id(), "Findings"));
-    }
-    (!children.is_empty()).then(|| TreeItem::new(EDITORIAL.id(), "Editorial").expanded(filtering).children(children))
 }
 
 fn scene_title(project: &Project, id: &Slug) -> String {

@@ -25,7 +25,7 @@ fn fullscreen(cx: &mut VisualTestContext) -> bool {
 #[gpui::test]
 fn focus_mode_hides_the_panels_and_leaving_restores_them(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
-    keys(cx, "ctrl-alt-j");
+    keys(cx, "ctrl-alt-i ctrl-alt-j");
     assert_eq!(panels(&workspace, cx), (true, true, true));
     assert!(!fullscreen(cx));
 
@@ -82,12 +82,13 @@ fn focus_mode_is_not_remembered(cx: &mut TestAppContext) {
     let root = Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
     let state = dir.path().join("ui.toml");
     let (workspace, vcx) = open(cx, &root, UiStateStore::at(state.clone()));
+    keys(vcx, "ctrl-alt-i");
     keys(vcx, "ctrl-alt-z");
     // Saved while in focus mode (a panel toggle, quitting): the panels as
     // leaving it would restore them.
     keys(vcx, "ctrl-alt-j");
     workspace.update(vcx, |ws, cx| ws.shutdown(cx));
-    let saved = UiStateStore::at(state.clone()).load().current;
+    let saved = UiStateStore::at(state.clone()).load();
     assert!(!saved.hide_binder && !saved.hide_inspector && !saved.show_bottom_panel, "{saved:?}");
 
     let (workspace, vcx) = open(cx, &root, UiStateStore::at(state));
@@ -130,9 +131,13 @@ fn an_entity_sheet_shows_only_its_prose_until_the_form_is_asked_for(cx: &mut Tes
 }
 
 #[gpui::test]
-fn clean_page_is_temporary_in_focus_mode_and_can_be_reopened_from_status(cx: &mut TestAppContext) {
+fn clean_page_is_temporary_in_focus_mode(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
     let clean = |cx: &mut VisualTestContext| workspace.read_with(cx, |ws, _| ws.marks.clean_page);
+    // Quiet default starts with clean page on; turn marks on to test focus mode hiding them temporarily.
+    assert!(clean(cx));
+    keys(cx, "ctrl-alt-h");
+    assert!(!clean(cx));
     keys(cx, "ctrl-alt-z");
     assert!(clean(cx));
     workspace.read_with(cx, |ws, _| assert!(!ws.chosen_marks().clean_page));
@@ -145,9 +150,6 @@ fn clean_page_is_temporary_in_focus_mode_and_can_be_reopened_from_status(cx: &mu
     assert!(clean(cx));
     keys(cx, "ctrl-alt-z ctrl-alt-z");
     assert!(clean(cx));
-    cx.update(|window, cx| window.draw(cx).clear(cx));
-    let status = cx.debug_bounds("marks-hidden").unwrap();
-    cx.simulate_click(status.center(), gpui::Modifiers::none());
-    cx.run_until_parked();
+    keys(cx, "ctrl-alt-h");
     assert!(!clean(cx));
 }

@@ -143,7 +143,9 @@ fn review_rows(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Vec
         (ws.bottom_panel.read(cx).review().iter())
             .map(|item| match item {
                 ReviewItem::Proposal(p) => format!("proposal:{}", p.id),
+                ReviewItem::Finding(f) => format!("finding:{}", f.id),
                 ReviewItem::Note(n) => format!("{}:{}", n.scene, n.id),
+                ReviewItem::Diagnostic(d) => format!("diagnostic:{}", d.index),
                 ReviewItem::Stale(s) => format!("stale:{}", s.key),
             })
             .collect()
@@ -481,6 +483,7 @@ fn long_detail_values_wrap_inside_the_inspector(cx: &mut TestAppContext) {
     let text = fs::read_to_string(root.join(MARA)).unwrap().replace("name: Mara Voss", long);
     fs::write(root.join(MARA), text).unwrap();
     let (workspace, cx) = open_with_root(cx, &root, UiStateStore::none());
+    run(cx, "ctrl-alt-i");
     open(&workspace, BinderRef::Fact(slug("owes")), cx);
     cx.update(|window, cx| window.draw(cx).clear(cx));
     let link = cx.debug_bounds("detail-1-0").expect("the character is drawn");

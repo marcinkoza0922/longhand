@@ -8,10 +8,9 @@ use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::status_bar::WordCounts;
 use super::{Doc, FocusEditor, ToggleBinder, ToggleInspector, Workspace};
 use crate::binder::BinderRef;
-use crate::ui_state::{LayoutState, UiState};
+use crate::ui_state::UiState;
 
 /// The width of the strip left where a panel is hidden.
 const RAIL: Pixels = px(28.);
@@ -83,24 +82,13 @@ impl Panels {
             pane_split: restored.pane_split.filter(|split| split.is_finite()),
             both_fit: true,
             prefer_panes: false,
-            binder_width: restored.current.binder_width,
-            inspector_width: restored.current.inspector_width,
-            bottom_height: restored.current.bottom_height,
+            binder_width: restored.binder_width,
+            inspector_width: restored.inspector_width,
+            bottom_height: restored.bottom_height,
         }
     }
 
-    /// Forget the resizable groups' last drag preferences so that the new
-    /// layout's sizes take effect even if both layouts show the same panels.
-    pub(super) fn restore(&mut self, state: &LayoutState, cx: &mut App) {
-        self.prefer_panes = false;
-        self.binder_width = state.binder_width;
-        self.inspector_width = state.inspector_width;
-        self.bottom_height = state.bottom_height;
-        self.columns.update(cx, |group, _| *group = ResizableState::default());
-        self.rows.update(cx, |group, _| *group = ResizableState::default());
-    }
-
-    pub(super) fn save_to(&self, state: &mut LayoutState) {
+    pub(super) fn save_to(&self, state: &mut UiState) {
         state.binder_width = self.binder_width;
         state.inspector_width = self.inspector_width;
         state.bottom_height = self.bottom_height;
@@ -291,7 +279,6 @@ impl Workspace {
     /// of the two that is hidden.
     pub(super) fn render_columns(
         &mut self,
-        counts: &WordCounts,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -323,7 +310,7 @@ impl Workspace {
         if collapsing == Some(BINDER_IX) {
             binder = binder.when(has_rails, |this| this.child(self.render_rail(Side::Left, cx)));
         } else if show_binder {
-            binder = binder.child(self.render_binder(counts, cx));
+            binder = binder.child(self.render_binder(cx));
         }
         let mut inspector = panel(&INSPECTOR, show_inspector, inspector_width);
         if collapsing == Some(INSPECTOR_IX) {

@@ -126,8 +126,9 @@ fn a_comment_follows_edits_and_is_anchored_after_reopening(cx: &mut TestAppConte
     let comment = all.iter().find(|a| a.0 == id).expect("loaded");
     assert_eq!(comment.3, Some(20..28));
     assert_eq!(&text(&workspace, cx)[20..28], "Dockside");
+    run(cx, "ctrl-alt-h");
     let marks = workspace.read_with(cx, |ws, cx| ws.annotated_editor().unwrap().read(cx).marks());
-    assert_eq!(marks.len(), 1, "its mark is set on opening");
+    assert_eq!(marks.len(), 1, "its mark is set once marks are shown");
 }
 
 #[gpui::test]

@@ -6,80 +6,41 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-/// Older UI state describes the Reviewing layout and keeps its original keys.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Layout {
-    Writing,
-    #[default]
-    Reviewing,
+fn default_true() -> bool {
+    true
 }
 
-impl gpui_kit::Global for Layout {}
+/// Which section the left sidebar (binder) is showing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum BinderTab {
+    #[default]
+    Manuscript,
+    Codex,
+    Notes,
+}
 
-impl Layout {
-    pub fn other(self) -> Self {
+impl BinderTab {
+    pub const ALL: [Self; 3] = [Self::Manuscript, Self::Codex, Self::Notes];
+
+    pub fn key(self) -> &'static str {
         match self {
-            Self::Writing => Self::Reviewing,
-            Self::Reviewing => Self::Writing,
+            Self::Manuscript => "manuscript",
+            Self::Codex => "codex",
+            Self::Notes => "notes",
         }
     }
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Writing => "Writing",
-            Self::Reviewing => "Reviewing",
-        }
-    }
-
-    pub fn initial(self) -> LayoutState {
-        match self {
-            Self::Writing => LayoutState {
-                hide_inspector: true,
-                marks: crate::editor::MarkSettings { clean_page: true, ..Default::default() },
-                ..Default::default()
-            },
-            Self::Reviewing => LayoutState::default(),
+            Self::Manuscript => "Manuscript",
+            Self::Codex => "Codex",
+            Self::Notes => "Notes",
         }
     }
 }
 
-/// Empty values follow the writer's Appearance settings, including later changes.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Spacing {
-    pub measure: Option<f32>,
-    pub line_height: Option<f32>,
-    pub paragraph_spacing: Option<f32>,
-}
-
-impl gpui_kit::Global for Spacing {}
-
-impl Spacing {
-    pub fn get(cx: &gpui_kit::App) -> Self {
-        cx.try_global::<Self>().copied().unwrap_or_default()
-    }
-}
-
-/// What changes with the layout. Documents and the split between them stay.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct LayoutState {
-    pub hide_binder: bool,
-    pub hide_inspector: bool,
-    pub show_bottom_panel: bool,
-    pub binder_width: Option<f32>,
-    pub inspector_width: Option<f32>,
-    pub bottom_height: Option<f32>,
-    pub bottom_tab: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub inspector_tab: Option<String>,
-    #[serde(flatten)]
-    pub marks: crate::editor::MarkSettings,
-    pub spacing: Spacing,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct UiState {
     /// The scene that was open. Kept for UI state written before `item`.
@@ -104,10 +65,20 @@ pub struct UiState {
     /// binder id; documents at the top aren't listed.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub scrolls: std::collections::BTreeMap<String, f32>,
-    pub layout: Layout,
+    /// Which section of the left sidebar is open.
+    pub binder_tab: BinderTab,
+    pub hide_binder: bool,
+    #[serde(default = "default_true")]
+    pub hide_inspector: bool,
+    pub show_bottom_panel: bool,
+    pub binder_width: Option<f32>,
+    pub inspector_width: Option<f32>,
+    pub bottom_height: Option<f32>,
+    pub bottom_tab: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub inspector_tab: Option<String>,
     #[serde(flatten)]
-    pub current: LayoutState,
-    pub other_layout: Option<LayoutState>,
+    pub marks: crate::editor::MarkSettings,
     /// The binder lists the Codex's empty types too.
     pub show_empty_types: bool,
     /// More is open in the inspector's scene form.
@@ -147,6 +118,64 @@ pub struct UiState {
     /// Find in Project's options and scope.
     #[serde(skip_serializing_if = "SearchUiState::is_default")]
     pub search: SearchUiState,
+}
+
+impl Default for UiState {
+    fn default() -> Self {
+        Self {
+            scene: None,
+            item: None,
+            beside: None,
+            lead_right: false,
+            pane_split: None,
+            cursor: 0,
+            cursors: Default::default(),
+            scrolls: Default::default(),
+            binder_tab: BinderTab::Manuscript,
+            hide_binder: false,
+            hide_inspector: true,
+            show_bottom_panel: false,
+            binder_width: None,
+            inspector_width: None,
+            bottom_height: None,
+            bottom_tab: None,
+            inspector_tab: None,
+            marks: crate::editor::MarkSettings::quiet(),
+            show_empty_types: false,
+            show_more_fields: false,
+            inspector_collapsed: Vec::new(),
+            zoom: None,
+            draft: Default::default(),
+            history_scope: None,
+            recent_commands: Vec::new(),
+            last_type: None,
+            recent: Vec::new(),
+            views: Default::default(),
+            story_view: None,
+            manuscript_view: None,
+            revision_pass: None,
+            progress: Default::default(),
+            session: None,
+            export: Default::default(),
+            search: Default::default(),
+        }
+    }
+}
+
+impl UiState {
+    pub fn bottom_tab_or_default(&self) -> crate::bottom_panel::Tab {
+        self.bottom_tab
+            .as_deref()
+            .and_then(crate::bottom_panel::Tab::from_key)
+            .unwrap_or(crate::bottom_panel::Tab::Review)
+    }
+
+    pub fn inspector_tab_or_default(&self) -> crate::inspector::InspectorTab {
+        self.inspector_tab
+            .as_deref()
+            .and_then(crate::inspector::InspectorTab::from_key)
+            .unwrap_or_default()
+    }
 }
 
 /// Find in Project's options and scope, kept between sessions

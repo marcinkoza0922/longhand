@@ -201,6 +201,11 @@ impl FindingsView {
         self.filtered(cx);
     }
 
+    pub(super) fn set_check(&mut self, check: Option<Slug>, cx: &mut Context<Self>) {
+        self.filter.check = check;
+        self.filtered(cx);
+    }
+
     fn toggle_in_scene(&mut self, cx: &mut Context<Self>) {
         self.filter.scene = match self.filter.scene {
             Some(_) => None,

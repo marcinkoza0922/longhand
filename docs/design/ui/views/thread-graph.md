@@ -96,7 +96,7 @@ layout above stays the default.
   years across the view, if that is less) down to an hour across 400 px,
   and stops before the graph would be wider than 4,000,000 px (pixel
   positions are `f32`). In By order, the zoom keys do nothing and the
-  buttons are disabled.
+  zoom controls are hidden.
 - **The axis** labels whole units of the default calendar: years (every
   1, 2, 5, 10, 20, 50, … years), months, days or hours, the finest whose
   labels are at least 96 px apart, each with a tick line down through the

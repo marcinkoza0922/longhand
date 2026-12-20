@@ -248,19 +248,19 @@ Press `Enter` to reach the results and again to open one, or press `Ctrl+Enter` 
 
 The inspector shows the details of what is open. With a story view, the corkboard or the outline open, it shows what is selected there. Its sections can be collapsed by clicking their headers, and your choices are remembered.
 
-**For a scene**, three tabs keep the panel tidy ({inspector::PreviousTab} and {inspector::NextTab} switch between them, and each [layout](appearance.md#writing-and-reviewing-layouts) remembers its tab):
+**For a scene**, three tabs keep the panel tidy ({inspector::PreviousTab} and {inspector::NextTab} switch between them, and Longhand remembers your active tab):
 
-- **Details** shows the scene's **Title**, **Status**, **POV** (choose from the Codex, [make a character](keyboard.md#making-what-isnt-listed), or open the one it has) and **Synopsis**, and under **More** its **Goal**, **Time** and **Threads**, followed by any custom [planning fields](#planning-fields) under **Fields**. Press `Enter`, choose **Save** or leave Goal or Time to apply a valid value. `Escape` cancels the edit. If the value is invalid when you leave, Longhand keeps the previous one.
+- **Details** shows the scene's **Status**, **POV** (choose from the Codex, [make a character](keyboard.md#making-what-isnt-listed), or open the one it has) and **Synopsis** (plus **Title** when inspecting a scene from Corkboard, Outline or Timeline; in the scene editor the title is editable directly on the page), followed by a compact **More** row holding **Goal**, **Time** and **Threads**, and any custom [planning fields](#planning-fields) under **Fields**. When **More** is collapsed, any filled-in goal, time or thread count is summarized on the row. Press `Enter`, choose **Save** or leave Goal or Time to apply a valid value. `Escape` cancels the edit. If the value is invalid when you leave, Longhand keeps the previous one.
   - The **Goal** is how many words the scene should have, or empty for none; the words it has are shown against it.
   - **Time** is written as text, such as `14 March 1182` or `after the-wedding + 2d`, or [chosen in a panel](story.md#choosing-a-date) with the button beside it. The date it means is shown under the field; see [Times](story.md#times).
   - **Threads** are chips: click one to open the thread, × to take the scene out of it, **Add…** to pick another or make one.
-  - A field that some scene of the novel uses is always shown, in every scene, so once you set one goal you never have to look for it. **More** stays open until you choose **Less**.
+  - **More** stays open until you choose **Less**.
 - **Story** groups story context for the scene, with a dot on the tab when a conflict, timed-name warning, ambiguous name or stale item needs attention:
   - [**Continuity**](story.md#continuity-in-a-scene) compares what the POV character and reader know, filtering to facts relevant to this scene first, with links to where they learned it.
   - **Mentioned in this scene**: the Codex entries the prose names, grouped by top-level type, with how often. Long lists show the top entries first with **Show all**. Click one to open it.
   - **Ambiguous names**: names that more than one entry uses, which aren't linked automatically. See [The Codex](codex.md).
   - **Events shown** and **Based on this scene** list the events the scene depicts and what uses it as a source. **Based on this scene** stays collapsed until you open it or an item becomes stale.
-- **Notes** surfaces editorial items for the scene, with a count of open items on the tab:
+- **Review** surfaces editorial items for the scene, with a count of open items on the tab:
   - **Orphaned** and **Findings** appear first when present, so problems stay at the top. Click a finding passage to go to its text; one whose text is gone has **Place at selection**.
   - **Comments & suggestions**, **Revision marks** and **Closed** list the scene's annotations (**Revision marks** and **Closed** start collapsed). See [comments and suggestions](annotations.md#comments-and-suggestions).
 

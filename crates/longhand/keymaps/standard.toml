@@ -88,7 +88,6 @@ context = "Workspace"
 # Focus mode: only the text, dimmed away from the cursor.
 "ctrl-alt-z" = "workspace::ToggleFocusMode"
 "ctrl-alt-h" = "workspace::ToggleCleanPage"
-"ctrl-k l" = "workspace::SwitchLayout"
 # Zoom: the text's size on screen, leaving its size in Settings as it is.
 # Ctrl+Plus is Ctrl+Shift+= on many keyboards.
 "ctrl-+" = "workspace::ZoomIn"

@@ -12,6 +12,7 @@ impl EntitySheet {
                 && self.meta.extra.get(key) != Some(value)
             {
                 self.meta.extra.insert(key.clone(), value.clone());
+                self.refs_dirty = true;
                 cx.notify();
             }
         }
@@ -62,6 +63,7 @@ impl EntitySheet {
                 }
                 if f.targets != choices {
                     f.targets = choices;
+                    self.refs_dirty = true;
                     cx.notify();
                 }
             }
@@ -350,6 +352,11 @@ impl EntitySheet {
                     },
                 );
                 (Control::Choice(select), vec![subscription])
+            }
+            FieldKind::Ref | FieldKind::Scene | FieldKind::Section | FieldKind::Thread if !def.multiple => {
+                let current = value.as_ref().map(fields::scalar_text).filter(|s| !s.is_empty());
+                let (select, subscription) = self.build_ref_select(ix, &def, &[], current.as_deref(), window, cx);
+                (Control::RefSelect(select), vec![subscription])
             }
             FieldKind::Ref
             | FieldKind::Scene

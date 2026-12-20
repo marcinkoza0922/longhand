@@ -1,15 +1,13 @@
-//! The scene's form: what is behind More, and the goal's progress.
+//! The scene's form: what is behind More, its compact summary, and the goal's progress.
 
 use gpui::TestAppContext;
 use longhand_core::scene::SceneMeta;
 
 use super::*;
 
-/// A scene with nothing filled in, in a novel that uses none of the fields
-/// behind More.
 fn bare(id: &str) -> SceneInfo {
     let meta = SceneMeta::new(slug(id), "Untitled scene");
-    SceneInfo { meta, used: MoreFields::default(), ..scene(id, "") }
+    SceneInfo { meta, show_title: true, ..scene(id, "") }
 }
 
 /// Which of the goal, the time and the threads are drawn.
@@ -18,15 +16,14 @@ fn drawn(cx: &mut VisualTestContext) -> [bool; 3] {
     ["inspector-goal", "inspector-time", "inspector-threads"].map(|field| cx.debug_bounds(field).is_some())
 }
 
-fn more(cx: &mut VisualTestContext) -> bool {
-    redraw(cx);
-    cx.debug_bounds("inspector-more").is_some()
-}
-
 #[gpui::test]
-fn the_fields_no_scene_uses_are_behind_more(cx: &mut TestAppContext) {
-    let (inspector, cx, events) = setup(cx, Subject::Scene(bare("one")));
-    assert_eq!(drawn(cx), [false, false, false]);
+fn goal_time_and_threads_stay_behind_more_by_default(cx: &mut TestAppContext) {
+    let mut info = bare("one");
+    info.meta.goal_words = Some(1500);
+    info.time = TimeShown::Own("14 Thaw 1182 AC".into());
+    info.meta.threads = vec![slug("smuggling")];
+    let (inspector, cx, events) = setup(cx, Subject::Scene(info));
+    assert_eq!(drawn(cx), [false, false, false], "collapsed by default even when fields are set");
 
     click(cx, "inspector-more");
     assert_eq!(drawn(cx), [true, true, true]);
@@ -61,60 +58,18 @@ fn more_works_from_the_keyboard(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_field_some_scene_uses_is_always_shown(cx: &mut TestAppContext) {
-    let used = MoreFields { goal: true, ..MoreFields::default() };
-    let (inspector, cx, _) = setup(cx, Subject::Scene(SceneInfo { used, ..bare("one") }));
-    assert_eq!(drawn(cx), [true, false, false]);
-
-    // This scene's own, and the threads its events are in.
-    let mut own = bare("two");
-    own.meta.threads = vec![slug("smuggling")];
-    show(&inspector, Subject::Scene(own), cx);
-    assert_eq!(drawn(cx), [false, false, true]);
-    let event_threads = vec![slug("smuggling")];
-    show(&inspector, Subject::Scene(SceneInfo { event_threads, ..bare("three") }), cx);
-    assert_eq!(drawn(cx), [false, false, true]);
-
-    // With every field in use there is nothing to show more of.
-    let used = MoreFields { goal: true, time: true, threads: true };
-    show(&inspector, Subject::Scene(SceneInfo { used, ..bare("four") }), cx);
-    assert_eq!(drawn(cx), [true, true, true]);
-    assert!(!more(cx));
-}
-
-#[gpui::test]
-fn emptying_a_field_doesnt_take_it_away(cx: &mut TestAppContext) {
+fn invalid_time_surfaces_even_while_more_is_collapsed(cx: &mut TestAppContext) {
     let mut info = bare("one");
-    info.meta.goal_words = Some(2500);
-    let (inspector, cx, events) = setup(cx, Subject::Scene(info));
-    assert_eq!(drawn(cx), [true, false, false]);
-    let goal = inspector.read_with(cx, |i, _| i.goal.clone());
-    cx.update(|window, cx| goal.update(cx, |s, cx| s.focus(window, cx)));
-    cx.run_until_parked();
-    cx.simulate_keystrokes("ctrl-a backspace");
-    assert!(events.borrow().is_empty(), "clearing the input is still a draft");
-    press(cx, "enter");
-    assert_eq!(last_meta(&events).goal_words, None);
-
-    // The workspace shows the scene again after each change.
-    let mut info = bare("one");
-    show(&inspector, Subject::Scene(info.clone()), cx);
-    assert_eq!(drawn(cx), [true, false, false]);
-    cx.simulate_input("1800");
-    press(cx, "enter");
-    info.meta = last_meta(&events);
-    assert_eq!(info.meta.goal_words, Some(1800), "the keyboard never left the field");
-
-    // Another scene, and the novel has no goals: it goes.
-    show(&inspector, Subject::Scene(bare("two")), cx);
-    assert_eq!(drawn(cx), [false, false, false]);
+    info.time = TimeShown::Wrong("Unknown date".into());
+    let (_inspector, cx, _) = setup(cx, Subject::Scene(info));
+    assert_eq!(drawn(cx), [false, true, false]);
 }
 
 #[gpui::test]
 fn the_words_against_the_goal_are_under_it(cx: &mut TestAppContext) {
-    let used = MoreFields { goal: true, ..MoreFields::default() };
-    let mut info = SceneInfo { used, ..bare("one") };
+    let mut info = bare("one");
     let (inspector, cx, _) = setup(cx, Subject::Scene(info.clone()));
+    click(cx, "inspector-more");
     redraw(cx);
     assert!(cx.debug_bounds("scene-goal-progress").is_none(), "no goal, no progress");
 
@@ -128,9 +83,7 @@ fn the_words_against_the_goal_are_under_it(cx: &mut TestAppContext) {
 
 #[test]
 fn progress_in_words() {
-    use super::super::form::progress_text;
-    assert_eq!(progress_text(1200, 2500), "1,200 of 2,500 (48%)");
-    assert_eq!(progress_text(0, 2500), "0 of 2,500 (0%)");
-    assert_eq!(progress_text(2499, 2500), "2,499 of 2,500 (99%)");
-    assert_eq!(progress_text(2500, 2500), "2,500 of 2,500 — goal reached");
+    assert_eq!(super::super::form::progress_text(1200, 2500), "1,200 of 2,500 (48%)");
+    assert_eq!(super::super::form::progress_text(2500, 2500), "2,500 of 2,500 — goal reached");
+    assert_eq!(super::super::form::progress_text(3100, 2500), "3,100 of 2,500 — goal reached");
 }
