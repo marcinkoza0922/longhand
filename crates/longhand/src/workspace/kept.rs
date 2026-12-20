@@ -297,16 +297,16 @@ impl Workspace {
         } else {
             self.links(None)
         };
-        let annotations = if let BinderRef::Scene(id) = item { Some(self.project.annotations(id)) } else { None };
         editor.update(cx, |editor, cx| {
             editor.set_styles(&self.project.manifest.styles, cx);
             editor.set_links(Some(links), cx);
-            if let Some(annotations) = annotations
-                && !(annotations.is_empty() && editor.annotations().is_empty())
+            if let BinderRef::Scene(id) = item
+                && !self.project.annotations_match(id, editor.annotations())
             {
+                let annotations = self.project.saved_annotations(id);
                 let text = editor.text_str();
                 if annotations.to_jsonl(text) != editor.annotations().to_jsonl(text) {
-                    editor.set_annotations(annotations, cx);
+                    editor.set_annotations(annotations.clone(), cx);
                 }
             }
         });

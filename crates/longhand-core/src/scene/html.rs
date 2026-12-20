@@ -2,6 +2,7 @@
 //! only copy of the prose. The editor, anchors and MCP share a reversible
 //! text projection, so none of their offsets are offsets into HTML.
 
+use std::borrow::Cow;
 use std::path::Path;
 
 use super::SceneMeta;
@@ -33,7 +34,12 @@ impl SceneFile {
     }
 
     pub fn parse(path: &Path, text: &str, fallback: impl FnOnce() -> SceneMeta) -> Result<Self> {
-        let (header, prose) = read::decode(text).map_err(|e| Error::parse(path, e))?;
+        Self::parse_owned(path, text.to_owned(), fallback)
+    }
+
+    /// Keep the file buffer itself for exact conflict checks on later saves.
+    pub(crate) fn parse_owned(path: &Path, text: String, fallback: impl FnOnce() -> SceneMeta) -> Result<Self> {
+        let (header, prose) = read::decode(&text).map_err(|e| Error::parse(path, e))?;
         let (meta, yaml) = match header {
             Some(yaml) => (serde_saphyr::from_str(&yaml).map_err(|e| Error::parse(path, e))?, yaml),
             None => {
@@ -46,7 +52,7 @@ impl SceneFile {
             meta,
             yaml,
             prose,
-            source: Some(text.to_owned()),
+            source: Some(text),
         })
     }
 
@@ -75,7 +81,14 @@ impl SceneFile {
     }
 
     pub fn to_text(&self) -> String {
-        self.source.clone().unwrap_or_else(|| write::encode(&self.yaml, &self.prose))
+        self.file_text().into_owned()
+    }
+
+    pub(crate) fn file_text(&self) -> Cow<'_, str> {
+        match &self.source {
+            Some(text) => Cow::Borrowed(text),
+            None => Cow::Owned(write::encode(&self.yaml, &self.prose)),
+        }
     }
 
     pub(crate) fn parts(text: &str) -> Option<(Option<String>, String)> {

@@ -175,7 +175,7 @@ fn fast_wrap(
         valid_widths.fits(line_width, width, px(0.));
         return MeasuredWrap::unbroken(valid_widths);
     }
-    measured_wrap_ranges(text, width, wrapping_indent, scratch, |range| {
+    measured_wrap_ranges(text, width, wrapping_indent, scratch, None, |range| {
         widths.width(range)
     })
 }
@@ -188,7 +188,7 @@ fn measured_wrap(
     scratch: &mut WrapScratch,
     mut measure: impl FnMut(&str) -> Pixels,
 ) -> MeasuredWrap {
-    measured_wrap_ranges(text, width, wrapping_indent, scratch, |range| {
+    measured_wrap_ranges(text, width, wrapping_indent, scratch, None, |range| {
         measure(&text[range])
     })
 }
@@ -199,6 +199,7 @@ fn measured_wrap_ranges(
     width: Pixels,
     wrapping_indent: WrappingIndent,
     scratch: &mut WrapScratch,
+    hint: Option<&dyn Fn(usize, Pixels) -> usize>,
     mut measure: impl FnMut(Range<usize>) -> Pixels,
 ) -> MeasuredWrap {
     #[cfg(test)]
@@ -257,8 +258,25 @@ fn measured_wrap_ranges(
         let first_word =
             opportunities.partition_point(|&ix| ix <= start || (start == 0 && ix <= indent));
         let words = &opportunities[first_word..];
-        let end = if let Some(word_count) =
-            fitting_count(words.len(), |ix| fits(words[ix], Some(word_probe_end)))
+        // longhand: a paragraph's glyph positions predict a break, but
+        // ligatures and kerning can differ in a substring. Check both sides
+        // with the exact same shaper and width constraints as the search.
+        let predicted = hint.and_then(|hint| {
+            let limit = hint(start, available).min(word_probe_end);
+            let count = words.partition_point(|&end| end <= limit);
+            let last = count.checked_sub(1)?;
+            if !fits(words[last], Some(word_probe_end))? {
+                return None;
+            }
+            if let Some(&next) = words.get(count)
+                && fits(next, Some(word_probe_end))?
+            {
+                return None;
+            }
+            Some(count)
+        });
+        let end = if let Some(word_count) = predicted
+            .or_else(|| fitting_count(words.len(), |ix| fits(words[ix], Some(word_probe_end))))
             && word_count > 0
         {
             words[word_count - 1]
@@ -982,6 +1000,7 @@ impl TextWrapper {
                         wrap_width,
                         wrapping_indent,
                         &mut scratch,
+                        None,
                         |range| {
                             // The text between two inlays is drawn as its own piece, with
                             // its own tab stops. An inlay at a wrap boundary starts the next
@@ -1043,6 +1062,33 @@ impl TextWrapper {
                     )
                 {
                     return fast_wrap(line_str, wrap_width, wrapping_indent, &mut scratch, &widths);
+                }
+                // longhand: shape ordinary proportional paragraphs once to
+                // guide the first wrap. Bound linear glyph lookups and keep
+                // resize passes on the existing cached substring path.
+                if reuse == Reuse::Nothing
+                    && monospace.is_none()
+                    && (1..=4096).contains(&line_str.len())
+                    && !line_str.contains('\t')
+                {
+                    let line = layout(line_str);
+                    if line.width <= wrap_width {
+                        let mut widths = WidthRange::all();
+                        widths.fits(line.width, wrap_width, px(0.));
+                        return MeasuredWrap::unbroken(widths);
+                    }
+                    let hint = |start, available| {
+                        line.index_for_x(line.x_for_index(start) + available)
+                            .unwrap_or(line_str.len())
+                    };
+                    return measured_wrap_ranges(
+                        line_str,
+                        wrap_width,
+                        wrapping_indent,
+                        &mut scratch,
+                        Some(&hint),
+                        |range| cached(&line_str[range]),
+                    );
                 }
                 return measured_wrap(line_str, wrap_width, wrapping_indent, &mut scratch, cached);
             }

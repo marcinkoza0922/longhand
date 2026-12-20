@@ -7338,6 +7338,7 @@ dependencies = [
  "jiff 1.1.1",
  "pulldown-cmark",
  "quick-xml 0.41.0",
+ "rayon",
  "regex",
  "resvg 0.49.0",
  "roxmltree",

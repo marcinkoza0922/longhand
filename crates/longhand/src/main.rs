@@ -85,6 +85,7 @@ fn main() {
         init(cx);
         app::init(cx);
 
+        let startup = app::Startup::begin(path, cx);
         let options = WindowOptions {
             window_bounds: Some(window_state::initial_bounds(cx)),
             titlebar: Some(TitlebarOptions { title: Some("Longhand".into()), ..Default::default() }),
@@ -93,7 +94,7 @@ fn main() {
             ..Default::default()
         };
         open_window(options, cx, move |window, cx| {
-            cx.new(|cx| app::LonghandApp::new(path, window, cx))
+            cx.new(|cx| app::LonghandApp::start(startup, window, cx))
         })
         .detach();
     });

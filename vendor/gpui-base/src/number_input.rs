@@ -504,7 +504,8 @@ mod tests {
                 }
             })
         });
-        let window = cx.executor().block_test(window).unwrap();
+        // longhand: GPUI drives test windows on the foreground executor.
+        let window = cx.foreground_executor().block_test(window).unwrap();
         let created = created_slot.take();
         let state = created.unwrap();
         let cx = &mut VisualTestContext::from_window(window.into(), cx);

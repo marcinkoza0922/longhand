@@ -120,7 +120,7 @@ impl Workspace {
         };
         if !reused {
             let linker = self.project.linker();
-            let overrides = self.project.annotations(id).link_overrides();
+            let overrides = self.project.saved_annotations(id).link_overrides();
             let found = linker.find_ambiguous_with(scene.prose(), &overrides);
             push_ambiguous(linker.ambiguous(), &found);
         }

@@ -51,9 +51,6 @@ pub fn correct(text: &str, cursor: usize) -> Option<Correction> {
     let typed = upto.chars().next_back()?;
     let at = cursor - typed.len_utf8();
     let before = text.get(..at)?;
-    if !is_prose(text, at) || escaped(before) {
-        return None;
-    }
 
     // Replacements, in order, each a range of `text` and its new text.
     let mut edits: Vec<(Range<usize>, &str)> = Vec::new();
@@ -75,6 +72,11 @@ pub fn correct(text: &str, cursor: usize) -> Option<Correction> {
         _ => {}
     }
     let start = edits.first()?.0.start;
+    // Check the surrounding Markdown only for an actual correction. Finding
+    // open comments and code fences can scan the entire scene up to the key.
+    if escaped(before) || !is_prose(text, at) {
+        return None;
+    }
     let mut out = String::new();
     let mut pos = start;
     for (range, new) in edits {

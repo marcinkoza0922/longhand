@@ -373,11 +373,11 @@ use super::weir_rules;
 use crate::{
     linting::{
         dashes::Dashes,
-        expr_linter::{Chunk, Sentence, run_on_chunk},
+        expr_linter::{Chunk, DocumentIterator, Sentence, run_on_chunk},
         {ExprLinter, HtmlDescriptionLinter, Lint, Linter},
     },
     spell::Dictionary,
-    {Dialect, Document, Span, TokenStringExt},
+    {Dialect, Document, TokenStringExt},
 };
 
 pub use flat_config::FlatConfig;
@@ -1073,88 +1073,75 @@ impl LintGroup {
             }
         }
 
-        let mut insert_items_to_results =
-            |items: &BTreeMap<String, Vec<Lint>>, chunk_span: Span<char>| {
-                for (key, vec) in items.iter() {
-                    results
-                        .entry(key.to_owned())
-                        .or_default()
-                        .extend(vec.iter().cloned().map(|mut lint| {
-                            // Bring the spans back into document-space
-                            lint.span.push_by(chunk_span.start);
-                            lint
-                        }));
-                }
-            };
-
-        // Expr linters
-        for chunk in document.iter_chunks() {
-            let Some(chunk_span) = chunk.span() else {
-                continue;
-            };
-
-            let chunk_chars = document.get_span_content(&chunk_span);
-            let config_hash = self.hasher_builder.hash_one(&self.config);
-            let char_hash = self.hasher_builder.hash_one(chunk_chars);
-            let cache_key = (char_hash, config_hash);
-
-            if let Some(hit) = self.chunk_expr_cache.get(&cache_key) {
-                insert_items_to_results(hit, chunk_span);
-            } else {
-                let mut pattern_lints = BTreeMap::new();
-
-                for (key, linter) in &mut self.chunk_expr_linters {
-                    if self.config.is_rule_enabled(key) {
-                        let lints =
-                            run_on_chunk(linter, chunk, document.get_source()).map(|mut l| {
-                                l.span.pull_by(chunk_span.start);
-                                l
-                            });
-
-                        pattern_lints.insert(key.clone(), lints.collect());
-                    }
-                }
-
-                self.chunk_expr_cache.put(cache_key, pattern_lints.clone());
-                insert_items_to_results(&pattern_lints, chunk_span);
-            }
-        }
-
-        // Sentence Expr linters
-        for sentence in document.iter_sentences() {
-            let Some(sentence_span) = sentence.span() else {
-                continue;
-            };
-
-            let sentence_chars = document.get_span_content(&sentence_span);
-            let config_hash = self.hasher_builder.hash_one(&self.config);
-            let char_hash = self.hasher_builder.hash_one(sentence_chars);
-            let cache_key = (char_hash, config_hash);
-
-            if let Some(hit) = self.sentence_expr_cache.get(&cache_key) {
-                insert_items_to_results(hit, sentence_span);
-            } else {
-                let mut pattern_lints = BTreeMap::new();
-
-                for (key, linter) in &mut self.sentence_expr_linters {
-                    if self.config.is_rule_enabled(key) {
-                        let lints =
-                            run_on_chunk(linter, sentence, document.get_source()).map(|mut l| {
-                                l.span.pull_by(sentence_span.start);
-                                l
-                            });
-
-                        pattern_lints.insert(key.clone(), lints.collect());
-                    }
-                }
-
-                self.sentence_expr_cache
-                    .put(cache_key, pattern_lints.clone());
-                insert_items_to_results(&pattern_lints, sentence_span);
-            }
-        }
+        // longhand: the enabled rules and their configuration are constant
+        // for this document. Cache only matches, not a copy of every rule
+        // name and an empty Vec for every chunk and sentence.
+        let config_hash = self.hasher_builder.hash_one(&self.config);
+        lint_units(
+            document,
+            &self.chunk_expr_linters,
+            &mut self.chunk_expr_cache,
+            &self.config,
+            &self.hasher_builder,
+            config_hash,
+            &mut results,
+        );
+        lint_units(
+            document,
+            &self.sentence_expr_linters,
+            &mut self.sentence_expr_cache,
+            &self.config,
+            &self.hasher_builder,
+            config_hash,
+            &mut results,
+        );
 
         results
+    }
+}
+
+// longhand: keep the public result dense (including enabled rules with
+// no matches) while sharing the sparse cache path for both units.
+fn lint_units<U: DocumentIterator + 'static>(
+    document: &Document,
+    rules: &BTreeMap<String, Box<dyn ExprLinter<Unit = U>>>,
+    cache: &mut LruCache<(u64, u64), BTreeMap<String, Vec<Lint>>>,
+    config: &FlatConfig,
+    hasher: &RandomState,
+    config_hash: u64,
+    results: &mut BTreeMap<String, Vec<Lint>>,
+) {
+    let mut units = U::iter_units(document)
+        .filter_map(|unit| Some((unit, unit.span()?)))
+        .peekable();
+    if units.peek().is_none() {
+        return;
+    }
+    let enabled: Vec<_> = rules
+        .iter()
+        .filter(|(key, _)| config.is_rule_enabled(key))
+        .collect();
+    for (key, _) in &enabled {
+        results.entry((*key).clone()).or_default();
+    }
+    for (unit, span) in units {
+        let hash = hasher.hash_one(document.get_span_content(&span));
+        let matches = cache.get_or_insert((hash, config_hash), || {
+            let mut matches = BTreeMap::new();
+            for &(key, rule) in &enabled {
+                for mut lint in run_on_chunk(rule, unit, document.get_source()) {
+                    lint.span.pull_by(span.start);
+                    matches.entry(key.clone()).or_insert_with(Vec::new).push(lint);
+                }
+            }
+            matches
+        });
+        for (key, lints) in matches {
+            results.entry(key.clone()).or_default().extend(lints.iter().cloned().map(|mut lint| {
+                lint.span.push_by(span.start);
+                lint
+            }));
+        }
     }
 }
 

@@ -27,6 +27,7 @@ mod renaming;
 mod results;
 
 pub(super) use dragging::Dragging;
+pub(super) use labels::RowData;
 pub(super) use landing::Landing;
 pub(super) use renaming::Renaming;
 use renaming::{attach_row_clicks, opens_on_click};
@@ -71,6 +72,7 @@ impl Workspace {
     }
 
     pub(super) fn refresh_binder(&mut self, cx: &mut Context<Self>) {
+        self.binder_rows.take();
         self.clear_story_cache();
         crate::commands::LowestLevel::set(&self.project.levels().chapter_level().name, cx);
         self.prune_kept();
@@ -280,31 +282,16 @@ impl Workspace {
     pub(super) fn render_binder(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let drag = self.drag_marks(cx);
         let theme = cx.theme();
-        let manuscript_rows: std::collections::HashSet<_> = self
-            .project
-            .manuscripts()
-            .map(|s| {
-                if self.project.levels().is_leaf(&s.level)
-                    && let [scene_id] = s.scenes.as_slice()
-                {
-                    BinderRef::Scene(scene_id.clone()).id()
-                } else {
-                    BinderRef::Section(s.id.clone()).id()
-                }
-            })
-            .collect();
+        let rows = self.binder_rows.get_or_init(|| RowData::new(self)).clone();
         let beside_id = self.beside.as_ref().and_then(|pane| pane.target()).map(BinderRef::id);
         let (muted, warning, border, primary) =
             (theme.muted_foreground, theme.warning, theme.sidebar_border, theme.primary);
         let menu_target = cx.entity().downgrade();
         let split = self.split_label();
         let levels = self.project.levels().clone();
-        let mistakes = self.misplaced_sections();
         let notes = self.research_labels();
-        let icons = self.binder_icons();
         let [manuscript, codex] = crate::theme::section_colors(cx);
         let book_color = crate::theme::manuscript_color(cx);
-        let adding = self.adding();
         let renaming = self.renaming.as_ref().and_then(|r| r.clone_target_id().map(|id| (id, r.input().clone())));
         let empty_types = self.show_empty_types;
         let this = cx.entity().downgrade();
@@ -347,7 +334,7 @@ impl Workspace {
                         div().w_3().into_any_element()
                     };
                     // A section the novel's levels don't allow where it is.
-                    let misplaced = mistakes.get(&item.id).cloned().map(|message| {
+                    let misplaced = rows.mistakes.get(&item.id).cloned().map(|message| {
                         h_flex()
                             .id(("binder-misplaced", ix))
                             .flex_none()
@@ -367,7 +354,7 @@ impl Workspace {
                     // open from anywhere on the row.
                     let name = div().id(("binder-name", ix)).flex_1().min_w_0().pr_2().text_sm().truncate().child(item.label.clone());
                     let opens = BinderRef::of_row(&item.id).filter(opens_on_click);
-                    let add_button = adding.button(ix, &item.id, selected);
+                    let add_button = rows.adding.button(ix, &item.id, selected);
                     let click_whole_row = !entry.is_folder() && add_button.is_none() && rename_input.is_none();
                     let name = match &opens {
                         Some(target) if rename_input.is_none() => {
@@ -387,7 +374,7 @@ impl Workspace {
                         },
                         _ => name,
                     };
-                    let is_book = manuscript_rows.contains(&item.id);
+                    let is_book = rows.manuscripts.contains(&item.id);
                     let color = if is_book {
                         Some(book_color)
                     } else {
@@ -396,7 +383,7 @@ impl Workspace {
                             Section::Codex => codex,
                         })
                     };
-                    let icon = icons.get(&item.id).map(|path| {
+                    let icon = rows.icons.get(&item.id).map(|path| {
                         Icon::empty().path(path.clone()).small().when_some(color, |icon, color| icon.text_color(color))
                     });
                     let name = name.when_some(color, |name, color| {

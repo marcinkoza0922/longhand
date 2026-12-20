@@ -41,7 +41,7 @@ pub(super) fn decode(text: &str) -> Parsed<(Option<String>, String)> {
     }
     let body = body.ok_or("missing scene body")?;
     check(body, &["data-final-newline"])?;
-    let mut prose = String::new();
+    let mut prose = String::with_capacity(body.range().len());
     for (i, node) in elements(body)?.into_iter().enumerate() {
         if i != 0 {
             prose.push_str("\n\n");
@@ -157,6 +157,13 @@ fn block(node: Node<'_, '_>, out: &mut String) -> Parsed<()> {
 }
 
 fn inlines(node: Node<'_, '_>, out: &mut String) -> Parsed<()> {
+    // Most paragraphs consist of a single text node.
+    if let Some(child) = node.first_child()
+        && child.is_text() && child.next_sibling().is_none()
+    {
+        out.push_str(child.text().unwrap_or_default());
+        return Ok(());
+    }
     // Walk edges iteratively, including deeply nested input.
     let mut stack: Vec<_> = node.children().rev().map(|n| (n, true)).collect();
     while let Some((n, opening)) = stack.pop() {

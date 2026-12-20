@@ -60,9 +60,9 @@ impl SceneEditor {
         if !selection.is_empty() || state.selections().len() > 1 {
             return;
         }
-        let text = state.text().to_string();
-        let Some(fix) = autocorrect::correct(&text, selection.end) else { return };
-        let Some(typed) = text.get(fix.range.clone()).map(str::to_owned) else { return };
+        // InputEvent::Change already copied this edit out of the rope.
+        let Some(fix) = autocorrect::correct(&self.text, selection.end) else { return };
+        let Some(typed) = self.text.get(fix.range.clone()).map(str::to_owned) else { return };
         let end = fix.range.start + fix.text.len();
         let range = fix.range.start..end;
         self.apply_correction(Edit { range: fix.range, text: fix.text, selection: end..end }, window, cx);

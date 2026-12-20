@@ -259,6 +259,19 @@ fn cache_follows_edits() {
 }
 
 #[test]
+fn cached_sentences_keep_their_ranges_inside_changed_paragraphs() {
+    let checker = plain();
+    let original = "A quiet morning. I saw an dog. He recieved a letter.";
+    let edited = "Élodie nodded. I saw an dog. He recieved a letter. I saw an dog.";
+    let before = checker.check(original);
+    assert!(!before.is_empty());
+    let after = checker.check(edited);
+    assert_eq!(after, plain().check(edited));
+    assert_eq!(after.iter().filter(|d| &edited[d.range.clone()] == "an").count(), 2);
+    assert_eq!(checker.check(original), before);
+}
+
+#[test]
 fn diagnostics_are_sorted() {
     let checker = plain();
     let scene = generated_scene(1500) + "Its a mistaek. I saw an dog.\n";

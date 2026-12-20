@@ -67,24 +67,9 @@ impl Project {
             }
         };
 
-        let threads = std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get).min(8);
-        let results: Vec<Result<(Slug, PathBuf, EntityFile), Problem>> = if pending.len() < 16 || threads <= 1 {
-            pending.iter().map(|(k, pl, id, path)| parse_one(k, pl, id, path)).collect()
-        } else {
-            let chunk_size = pending.len().div_ceil(threads);
-            let chunks: Vec<_> = std::thread::scope(|scope| {
-                let handles: Vec<_> = pending
-                    .chunks(chunk_size)
-                    .map(|chunk| {
-                        scope.spawn(move || {
-                            chunk.iter().map(|(k, pl, id, path)| parse_one(k, pl, id, path)).collect::<Vec<_>>()
-                        })
-                    })
-                    .collect();
-                handles.into_iter().filter_map(|h| h.join().ok()).collect()
-            });
-            chunks.into_iter().flatten().collect()
-        };
+        let results = super::super::map_batch(pending, |(kind, plural, id, path)| {
+            parse_one(&kind, &plural, &id, &path)
+        });
 
         for result in results {
             match result {

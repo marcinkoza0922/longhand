@@ -24,6 +24,31 @@ fn archives_are_longhand_files() {
 }
 
 #[gpui::test]
+fn launch_reads_the_last_project_but_an_explicit_path_takes_priority(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let project = longhand_core::Project::create(dir.path().join("novel"), "The Harbour").unwrap();
+    let startup = cx.update(|cx| {
+        gpui_kit::init(cx);
+        let mut config = crate::config::Config::default();
+        config.startup.launch = crate::config::Launch::LastProject;
+        crate::app::init_with(config, None, cx);
+        crate::recent_projects::opened(&project, cx);
+        super::Startup::begin(None, cx)
+    });
+    let super::Startup::Opening(worker) = startup else { panic!("expected a background open") };
+    assert_eq!(worker.join().unwrap().unwrap().manifest.id, project.manifest.id);
+
+    let missing = dir.path().join("missing");
+    let startup = cx.update(|cx| super::Startup::begin(Some(missing), cx));
+    let (app, cx) = cx.add_window_view(move |window, cx| LonghandApp::start(startup, window, cx));
+    cx.run_until_parked();
+    app.read_with(cx, |app, _| {
+        assert!(matches!(app.screen, Screen::Welcome));
+        assert!(app.error.as_deref().is_some_and(|e| e.contains("missing")));
+    });
+}
+
+#[gpui::test]
 fn opening_an_archive_asks_where_to_unpack_it(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);

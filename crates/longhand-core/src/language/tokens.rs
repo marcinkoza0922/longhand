@@ -136,7 +136,7 @@ impl Parser for Tokens {
 }
 
 impl ParagraphKey {
-    pub(super) fn new(text: &[char], tokens: &[Token], start: usize) -> Self {
+    pub(super) fn new(text: &str, tokens: &[Token], start: usize) -> Self {
         let tokens = tokens
             .iter()
             .map(|t| {

@@ -34,16 +34,19 @@ impl Project {
 
     /// A scene's annotations, attached to its prose as last loaded or saved.
     pub fn annotations(&self, scene: &Slug) -> SceneAnnotations {
-        self.annotations.get(scene).cloned().unwrap_or_default()
+        self.saved_annotations(scene).clone()
+    }
+
+    /// Borrow the saved annotations for display without copying the anchors and bodies.
+    pub fn saved_annotations(&self, scene: &Slug) -> &SceneAnnotations {
+        static EMPTY: std::sync::LazyLock<SceneAnnotations> = std::sync::LazyLock::new(SceneAnnotations::default);
+        self.annotations.get(scene).unwrap_or(&EMPTY)
     }
 
     /// Whether `other` equals the scene's annotations as last loaded or saved,
     /// without cloning.
     pub fn annotations_match(&self, scene: &Slug, other: &SceneAnnotations) -> bool {
-        match self.annotations.get(scene) {
-            Some(saved) => saved == other,
-            None => other.is_empty(),
-        }
+        self.saved_annotations(scene) == other
     }
 
     /// Replace a scene's annotations and write them. Their ranges must
@@ -114,9 +117,17 @@ impl Project {
     /// Load every scene's annotations file and attach it to the prose. A
     /// file for a scene that doesn't exist is reported, and left alone.
     pub(super) fn load_annotations(&mut self, problems: &mut Vec<Problem>) {
-        let ids: Vec<Slug> = self.scenes.keys().cloned().collect();
-        for id in &ids {
-            self.load_scene_annotations(id, problems);
+        let loaded = super::map_batch(self.scenes.keys().cloned().collect(), |id| {
+            let mut issues = Vec::new();
+            let file = self.read_scene_annotations(&id, &mut issues);
+            (id, file, issues)
+        });
+        for (id, file, issues) in loaded {
+            problems.extend(issues);
+            if let Some((annotations, text)) = file {
+                self.annotations.insert(id.clone(), annotations);
+                self.annotation_files.insert(id, text);
+            }
         }
         for (id, path) in files_with_extension(&self.root.join(ANNOTATIONS_DIR), "jsonl", problems) {
             if !self.scenes.contains_key(&id) {
@@ -134,14 +145,21 @@ impl Project {
     pub(super) fn load_scene_annotations(&mut self, id: &Slug, problems: &mut Vec<Problem>) {
         self.annotations.remove(id);
         self.annotation_files.remove(id);
-        let Some(scene) = self.scenes.get(id) else { return };
+        if let Some((annotations, text)) = self.read_scene_annotations(id, problems) {
+            self.annotations.insert(id.clone(), annotations);
+            self.annotation_files.insert(id.clone(), text);
+        }
+    }
+
+    fn read_scene_annotations(&self, id: &Slug, problems: &mut Vec<Problem>) -> Option<(SceneAnnotations, String)> {
+        let scene = self.scenes.get(id)?;
         let path = self.annotations_path(id);
         let text = match fs::read_to_string(&path) {
             Ok(text) => text,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return None,
             Err(e) => {
                 problems.push(Problem { path, message: format!("can't read annotations: {e}") });
-                return;
+                return None;
             }
         };
         let (mut annotations, bad) = SceneAnnotations::parse(&text);
@@ -149,9 +167,6 @@ impl Project {
             problems.push(Problem { path: path.clone(), message: format!("line {}: {}", b.line, b.message) });
         }
         annotations.attach(scene.prose());
-        if !annotations.is_empty() {
-            self.annotations.insert(id.clone(), annotations);
-            self.annotation_files.insert(id.clone(), text);
-        }
+        (!annotations.is_empty()).then_some((annotations, text))
     }
 }

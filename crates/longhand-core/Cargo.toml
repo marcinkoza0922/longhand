@@ -21,6 +21,7 @@ uuid.workspace = true
 gix.workspace = true
 aho-corasick.workspace = true
 regex.workspace = true
+rayon = "1.12"
 harper-core.workspace = true
 jiff.workspace = true
 image.workspace = true

@@ -1,7 +1,6 @@
 use std::{
     borrow::Cow,
-    cell::RefCell,
-    sync::{Arc, LazyLock},
+    sync::{Arc, LazyLock, OnceLock},
 };
 
 use fst::{IntoStreamer, Map as FstMap, Streamer, map::StreamWithState};
@@ -22,24 +21,12 @@ pub struct FstDictionary {
     word_map: FstMap<Vec<u8>>,
 }
 
-const EXPECTED_DISTANCE: u8 = 3;
 const TRANSPOSITION_COST_ONE: bool = true;
 
 // longhand: share `MutableDictionary::curated()`'s `Arc` directly instead of
 // deep-cloning the entire curated `WordMap` (~65 MB) into a second copy.
 static DICT: LazyLock<Arc<FstDictionary>> =
     LazyLock::new(|| Arc::new(FstDictionary::from_mutable(MutableDictionary::curated())));
-
-thread_local! {
-    // Builders are computationally expensive and do not depend on the word, so we store a
-    // collection of builders and the associated edit distance here.
-    // Currently, the edit distance we use is three, but a value that does not exist in this
-    // collection will create a new builder of that distance and push it to the collection.
-    static AUTOMATON_BUILDERS: RefCell<Vec<(u8, LevenshteinAutomatonBuilder)>> = RefCell::new(vec![(
-        EXPECTED_DISTANCE,
-        LevenshteinAutomatonBuilder::new(EXPECTED_DISTANCE, TRANSPOSITION_COST_ONE),
-    )]);
-}
 
 impl PartialEq for FstDictionary {
     fn eq(&self, other: &Self) -> bool {
@@ -121,24 +108,16 @@ impl FstDictionary {
     }
 }
 
+// longhand: the immutable builder depends only on edit distance. Share it
+// across background workers, and initialize only distances actually used.
 fn build_dfa(max_distance: u8, query: &str) -> DFA {
-    // Insert if it does not exist
-    AUTOMATON_BUILDERS.with_borrow_mut(|v| {
-        if !v.iter().any(|t| t.0 == max_distance) {
-            v.push((
-                max_distance,
-                LevenshteinAutomatonBuilder::new(max_distance, TRANSPOSITION_COST_ONE),
-            ));
-        }
-    });
-
-    AUTOMATON_BUILDERS.with_borrow(|v| {
-        v.iter()
-            .find(|a| a.0 == max_distance)
-            .unwrap()
-            .1
-            .build_dfa(query)
-    })
+    static BUILDERS: [OnceLock<LevenshteinAutomatonBuilder>; 256] =
+        [const { OnceLock::new() }; 256];
+    BUILDERS
+        .get(usize::from(max_distance))
+        .expect("one builder slot for every u8 edit distance")
+        .get_or_init(|| LevenshteinAutomatonBuilder::new(max_distance, TRANSPOSITION_COST_ONE))
+        .build_dfa(query)
 }
 
 /// Consumes a DFA stream and emits the WordID-edit distance pairs it produces.
@@ -207,6 +186,8 @@ impl Dictionary for FstDictionary {
         let dfa = build_dfa(max_distance, &misspelled_word_string);
         let mut word_ids_stream = self.word_map.search_with_state(&dfa).into_stream();
         let upper_dists = stream_distances_vec(&mut word_ids_stream, &dfa);
+        // longhand: release the transition table before building another one.
+        drop(dfa);
 
         // Merge the two results, keeping the smallest distance when both DFAs match.
         // The uppercase and lowercase searches can return different result counts, so

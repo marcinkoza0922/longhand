@@ -204,6 +204,7 @@ fn the_name_field_renames_its_level(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_section_where_the_levels_dont_allow_it_is_marked(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup_with_root(cx);
+    let before = workspace.read_with(cx, |ws, _| ws.binder_rows.get().cloned().expect("drawn binder"));
     write_structure(
         &root,
         "[[section]]\nlevel = \"chapter\"\nid = \"chapter-1\"\ntitle = \"C\"\nscenes = [\"untitled-scene\"]\n\n\
@@ -211,6 +212,8 @@ fn a_section_where_the_levels_dont_allow_it_is_marked(cx: &mut TestAppContext) {
     );
     workspace.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
     workspace.read_with(cx, |ws, _| {
+        let after = ws.binder_rows.get().expect("redrawn binder");
+        assert!(!std::rc::Rc::ptr_eq(&before, after), "refresh must discard stale row labels");
         let marked: Vec<SharedString> = ws.misplaced_sections().into_keys().collect();
         assert_eq!(marked, ["section:one"]);
     });

@@ -120,10 +120,10 @@ impl Project {
                 continue;
             }
             let Some(text) = self.read_or_report(&path) else { continue };
-            if self.scenes.get(&id).is_some_and(|scene| scene.to_text() == text) {
+            if self.scenes.get(&id).is_some_and(|scene| scene.file_text() == text) {
                 continue;
             }
-            let (scene, wrong_id) = match parse_scene(&id, &path, &text) {
+            let (scene, wrong_id) = match parse_scene(&id, &path, text) {
                 Ok(parsed) => parsed,
                 Err(e) => {
                     self.report(&path, e.to_string());

@@ -243,6 +243,19 @@ Each is marked with a `// longhand:` comment.
     setters cancel any in-flight animation immediately. File:
     `src/input/base/state.rs`.
 
+24. **Use glyph positions to guide proportional wrapping.** For a fresh
+    layout of an ordinary paragraph up to 4096 bytes, shape the paragraph
+    once and estimate each line's last legal word break. Measure that
+    break and its successor exactly. If either check fails, use the
+    existing search. Resizes still use the measured width ranges.
+    Files: `src/input/editor/display_map/text_wrapper.rs` and its
+    `wrap_width/tests.rs`.
+
+25. **Run the layout tests against GPUI 0.3.16.** The test shapers use
+    `ShapedGlyphs`, and the test windows wait on the foreground executor.
+    Files: `src/input/base/tab_stops.rs`, `src/text/inline.rs`,
+    `src/input/base/state.rs` and `src/number_input.rs`.
+
 ## Upstream
 
 Not yet proposed upstream. A cursor-shape option would help any modal
