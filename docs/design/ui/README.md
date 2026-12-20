@@ -17,78 +17,58 @@
 An IDE-style dock layout (using GPUI Kit docks). Every panel can be toggled
 from the keyboard. The writing area is a sheet on a desk, and the panels
 have collapse buttons and rails ([Page and
-panels](page-and-panels.md)). The [Writing and Reviewing layouts](../improvements/layouts.md)
-remember different panels, marks, line length and spacing for each novel.
+panels](page-and-panels.md)). New projects start quiet: the inspector and
+bottom panel closed, and Clean page on.
 
-- **Left: Binder.** The structure tree (parts, chapters, scenes), the Codex
-  grouped by type, notes and research. Filter-as-you-type. Rows have a
-  "+" and can be [dragged](binder.md).
+- **Left: Binder.** Switched between three tabs (**Manuscript**, **Codex**,
+  **Notes**) so only one domain is shown at a time; typing in **Filter**
+  searches across all three. Rows stay free of per-row word counts and
+  stale text; they have a "+" and can be [dragged](binder.md). Editorial
+  documents and Findings live in the **Story** / **View** menus rather than
+  the sidebar tree.
 - **Center: The editor area.** Scenes, entity sheets, the
   [manuscript](views/manuscript.md) as a whole, and the timeline, knowledge
   and thread views, one at a time or [two side by
-  side](side-by-side.md).
+  side](side-by-side.md). The Corkboard / Outline / Threads / Read switcher
+  appears in the pane header only when viewing the Manuscript.
 - **Right: Inspector.** Context for the current item, toggled with
   `Ctrl+Alt+I`, focused with `Ctrl+3`, and [out of the
   way](page-and-panels.md#where-there-is-nothing-to-inspect) where there is
-  nothing to inspect. For a scene, three tabs separate its tasks (switched
-  with `Ctrl+PageUp`/`Ctrl+PageDown` and remembered per layout): **Details**
-  ([its form](#the-scenes-form) and collapsible custom **Fields**), **Story**
-  (relevance-filtered Continuity, entities mentioned grouped by top-level
-  type, ambiguous names, events shown, and derived items collapsed unless
-  stale), and **Notes** (orphaned annotations, findings, comments and
-  suggestions, revision marks and closed notes). For an entity or story
-  record: whether it is stale, the scenes that mention it in reading order,
-  and what refers to it, capped per section/group with an inline filter when
-  long. Section collapse choices are kept in `ui.toml`.
-- **Bottom: Review, Spelling and grammar, History and Search.** Proposals,
-  suggestions, Harper diagnostics, agent activity, git history and Find in
-  Project.
-  In milestone 5 the bottom panel has two tabs. **Review** lists open
-  proposals (author, record, note; the diff below the selected one; Accept,
-  Reject), then open suggestions and comments not written by the writer,
-  across all scenes in reading order. Opening the passage offers Reply and
-  Resolve for comments, Apply and Reject for suggestions. **Spelling and
-  grammar** lists the open scene's diagnostics; activating one moves the cursor
-  there. The status bar counts open proposals. Milestone 9 adds a third
-  tab, **History** ([Version control in the app](../version-control/milestone-9.md#history)),
-  and milestone 11 a fourth, **Search** ([Find and replace](../editor/find-replace.md)).
-  - The panel sits under the editor (between binder and inspector),
-    resizable, hidden at first; whether it's shown and its tab are kept
-    in UI state. A proposal row shows the record, its type, the author
-    and note, and "changed since" or "deleted"; the selected one's
-    details and diff are beside the list, with Accept and Reject. Notes
-    include Harper's suggestions. Activating a proposal opens its record
-    and keeps the keyboard in the panel.
-  - Accepting saves the record first if it's open with unsaved edits (and
-    refuses, saying why, if it can't be saved), then asks if the record
-    differs from the proposal's base. The open sheet or type is reloaded.
-  - The diff (`longhand_core::diff`): fields in the new file's order (the
-    removed ones last), values written on one line (lists as `a, b`),
-    compared as values, so reformatting isn't a change; `provenance` is
-    left out, since accepting keeps it. Lines with two of context, the
-    rest counted ("7 unchanged lines"); words inside a changed line are
-    marked when the old and new line share at least 30% of their words.
-    Removed and added text have red and green backgrounds and `−`/`+`/`~`
-    markers; changed words are underlined too.
-  - Keys: `Ctrl+Alt+J` toggles the panel, `Ctrl+4` focuses it,
-    `Ctrl+Shift+R` opens Review and `Ctrl+Shift+D` Spelling and grammar (`leader r`
-    and `leader d` in Helix and Vim), `F7`/`Shift+F7` (`]r`/`[r`) go to the
-    next and previous item to review (a note opens in its scene; a
-    proposal is selected in the panel). In the panel: Up/Down (`j`/`k`),
+  nothing to inspect. For a scene, a single 36 px header combines the hide
+  button and three tabs (switched with `Ctrl+PageUp`/`Ctrl+PageDown`):
+  **Details** ([its form](#the-scenes-form) and collapsible custom
+  **Fields**), **Story** (relevance-filtered Continuity, entities mentioned
+  grouped by top-level type, ambiguous names, events shown, and derived
+  items collapsed unless stale), and **Review** (orphaned annotations,
+  findings, comments and suggestions, revision marks and closed notes). For
+  an entity or story record: whether it is stale, the scenes that mention it
+  in reading order, and what refers to it, capped per section/group with an
+  inline filter when long. Section collapse choices are kept in `ui.toml`.
+- **Bottom: Review, History and Search.** Three sentence-case tabs under the
+  editor (hidden at first). **Review** unifies open proposals (with diff,
+  Accept and Reject), open story findings, open comments and suggestions not
+  written by the writer, live spelling and grammar issues for the open
+  document, and stale records. **History** shows document and whole-project
+  git history ([Version control in the app](../version-control/milestone-9.md#history)),
+  and **Search** provides Find and Replace in Project ([Find and replace](../editor/find-replace.md)).
+  - `Ctrl+Alt+J` toggles the panel, `Ctrl+4` focuses it, `Ctrl+Shift+R` opens
+    Review and `Ctrl+Shift+D` opens Review at the first spelling/grammar
+    issue (`leader r` and `leader d` in Helix and Vim), `F7`/`Shift+F7`
+    (`]r`/`[r`) step through review items. In the panel: Up/Down (`j`/`k`),
     Enter, Left/Right (`h`/`l`) switch tabs, Escape back to the editor;
-    Accept and Reject are `Ctrl+Alt+A`/`Ctrl+Alt+X` (as Apply and Reject
-    for a suggestion), `a`/`x` in Helix and Vim.
+    Accept and Reject are `Ctrl+Alt+A`/`Ctrl+Alt+X` (`a`/`x` in Helix and
+    Vim).
 
 ## The scene's form
 
-Title, Status, POV and Synopsis are always shown. Goal, Time and Threads are
-behind **More** (milestone 19).
+Status, POV and Synopsis are always shown (plus Title when inspecting a
+scene from a planning or story view; in the scene editor the title is edited
+directly on the page). Goal, Time and Threads stay behind a compact **More**
+summary row by default.
 
-- **Each is shown without More once any scene of the novel uses it**, so a
-  writer who dates their scenes has Time on the new ones too. A scene also
-  uses Time and Threads through the events it shows. With all three in use
-  there is no More.
-- A field that is shown stays while its scene does, even when emptied.
+- When **More** is collapsed, any filled-in goal, time or thread count is
+  summarized inline on the **More** row. A field with a validation error
+  surfaces automatically.
 - Goal and Time validate while typing. Enter, Save and leaving the
   field apply a valid value to the scene being edited. Background saves
   leave the draft alone. Escape cancels. Leaving an invalid field

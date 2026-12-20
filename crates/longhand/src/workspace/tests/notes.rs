@@ -116,26 +116,25 @@ fn has_fields(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> bool
 }
 
 #[gpui::test]
-fn the_section_is_last_under_a_divider(cx: &mut TestAppContext) {
+fn the_notes_tab_shows_notes_and_filters_across_sections(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(&[], cx);
-    assert_eq!(rows(&workspace, cx), [NOTES_DIVIDER, "group:notes"], "shown even when empty");
-    let divider = cx.debug_bounds("binder-notes-divider").expect("drawn");
-    let knowledge = cx.debug_bounds("binder-view:knowledge").unwrap();
-    assert!(divider.top() >= knowledge.bottom() && divider.size.width > gpui::px(100.), "{divider:?}");
+    workspace.update(cx, |ws, cx| ws.set_binder_tab(crate::ui_state::BinderTab::Notes, cx));
+    cx.run_until_parked();
+    assert_eq!(rows(&workspace, cx), ["group:notes"], "shown even when empty");
 
     write(&root, "b.md", "");
     write(&root, "Act two/Sea.md", "");
     write(&root, "Act two/Deep/Ship.md", "");
     workspace.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
     cx.run_until_parked();
-    assert_eq!(rows(&workspace, cx), [NOTES_DIVIDER, "group:notes", "note-folder:Act two", "note:b.md"]);
+    assert_eq!(rows(&workspace, cx), ["group:notes", "note-folder:Act two", "note:b.md"]);
 
     // What the writer expands stays so when the rows are made again.
     select(&workspace, &BinderRef::NoteFolder(path("Act two")), cx);
     cx.simulate_keystrokes("ctrl-1 right");
     cx.run_until_parked();
     let expanded = rows(&workspace, cx);
-    assert_eq!(expanded[2..], ["note-folder:Act two", "note-folder:Act two/Deep", "note:Act two/Sea.md", "note:b.md"]);
+    assert_eq!(expanded[1..], ["note-folder:Act two", "note-folder:Act two/Deep", "note:Act two/Sea.md", "note:b.md"]);
     workspace.update(cx, |ws, cx| ws.refresh_binder(cx));
     assert_eq!(rows(&workspace, cx), expanded);
 
@@ -155,7 +154,7 @@ fn the_section_is_last_under_a_divider(cx: &mut TestAppContext) {
     select(&workspace, &note("b.md"), cx);
     cx.simulate_keystrokes("ctrl-1 ctrl-f escape");
     cx.run_until_parked();
-    assert_eq!(rows(&workspace, cx).first().map(String::as_str), Some(NOTES_DIVIDER));
+    assert_eq!(rows(&workspace, cx).first().map(String::as_str), Some("group:notes"));
 }
 
 #[gpui::test]

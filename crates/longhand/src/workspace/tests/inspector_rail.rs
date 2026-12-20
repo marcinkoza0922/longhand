@@ -40,6 +40,7 @@ fn scene() -> BinderRef {
 #[gpui::test]
 fn it_hides_where_there_is_nothing_to_inspect(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
+    keys(cx, "ctrl-alt-i");
     assert!(shown(&workspace, cx));
     for page in [BinderRef::Settings, BinderRef::Manual] {
         go(&workspace, page.clone(), cx);
@@ -58,6 +59,7 @@ fn it_hides_where_there_is_nothing_to_inspect(cx: &mut TestAppContext) {
 #[gpui::test]
 fn opened_anyway_it_stays_until_the_page_is_left(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
+    keys(cx, "ctrl-alt-i");
     go(&workspace, BinderRef::Manual, cx);
     keys(cx, "ctrl-alt-i");
     assert!(shown(&workspace, cx));
@@ -81,11 +83,12 @@ fn the_writers_choice_is_not_touched(cx: &mut TestAppContext) {
     let state = dir.path().join("ui.toml");
     let (workspace, vcx) = open(cx, &root, UiStateStore::at(state.clone()));
     go(&workspace, scene(), vcx);
+    keys(vcx, "ctrl-alt-i");
     go(&workspace, BinderRef::Manual, vcx);
     keys(vcx, "ctrl-alt-i ctrl-alt-i");
     assert!(!shown(&workspace, vcx));
     workspace.update(vcx, |ws, cx| ws.shutdown(cx));
-    assert!(!UiStateStore::at(state.clone()).load().current.hide_inspector);
+    assert!(!UiStateStore::at(state.clone()).load().hide_inspector);
 
     // Hidden by the writer, it stays hidden where there is something to
     // inspect, and opening it on a page without is for that page.
@@ -97,7 +100,7 @@ fn the_writers_choice_is_not_touched(cx: &mut TestAppContext) {
     go(&workspace, scene(), vcx);
     assert!(!shown(&workspace, vcx));
     workspace.update(vcx, |ws, cx| ws.shutdown(cx));
-    assert!(UiStateStore::at(state).load().current.hide_inspector);
+    assert!(UiStateStore::at(state).load().hide_inspector);
 }
 
 #[gpui::test]

@@ -45,83 +45,69 @@ that require highlighted prose.
 
 ## The menus
 
-Keys shown are Standard's. *(new)* marks a command this milestone adds.
+Seven top-level menus (`File`, `Edit`, `Format`, `View`, `Go`, `Story`, `Help`)
+with no duplicate commands across menus. View-specific micro-toggles live in
+their views and the command palette rather than the global menu bar. Keys
+shown are Standard's.
 
 **File.** New Project (`Ctrl+Shift+N`), Open Project… (`Ctrl+O`), Open
-Recent ▸ *(new)*, Open Archive…, Close Project *(new)* · New Scene
-(`Ctrl+N`), New Chapter (`Ctrl+Alt+N`; named after the
-novel's lowest level), New Section…, New in Notes ▸ Note…, Note from
-Template…, Folder… · Save (`Ctrl+S`), Version Control ▸ Checkpoint…
-(`Ctrl+Alt+S`), History (`Ctrl+Shift+H`), Restore Version…, Push, Large
-Files… · Import ▸ Manuscript…, Compare Returned Draft…, Scrivener Project…, Theme… · Add
-Research… · Export ▸ Manuscript… (`Ctrl+Shift+X`), Project Archive… ·
-Settings… (`Ctrl+,`), Project Settings… (`Ctrl+K ,`), Edit Structure…,
-Manage Schemas… · Quit
-(`Ctrl+Q`).
+Recent ▸, Open Archive…, Close Project · New Scene (`Ctrl+N`), New Chapter
+(`Ctrl+Alt+N`; named after the novel's lowest level), New Section…, New in
+Notes ▸ Note…, Note from Template…, Folder… · Save (`Ctrl+S`), Version
+Control ▸ Checkpoint… (`Ctrl+Alt+S`), History (`Ctrl+Shift+H`), Save
+Snapshot…, Snapshots and Backups…, Restore Version…, Check for Changes,
+Push, Large Files… · Import ▸ Manuscript…, Compare Returned Draft…,
+Scrivener Project…, Theme… · Add Research… · Export ▸ Manuscript…
+(`Ctrl+Shift+X`), Project Archive… · Settings… (`Ctrl+,`), Project
+Settings… (`Ctrl+K ,`), Quit (`Ctrl+Q`).
 
-**Edit.** Undo, Redo, Undo Binder Change (`Ctrl+Z` in the tree, corkboard or outline), Cut, Copy,
-Paste, Select All, Quick Note… (`Ctrl+Shift+J`), Next Time ▸ Leave a
-Reminder… (`Ctrl+K J`), Jump to Reminder, Dismiss Reminder · Send Selection to Notes ·
-Find (`Ctrl+F`), Find in Project (`Ctrl+Shift+F`) *(new)*,
-Replace in Project *(new)* · Rename (`F2`),
-Change ID (`Shift+F2`), Change Template…, Edit Schema…, Move to… (`Ctrl+Shift+M`), Split Scene Here, Merge
-with Next Scene…, Note
-Template…, Move Note to Codex…, Move Entry to Notes…, Delete…
+**Edit.** Undo, Redo, Undo Binder Change, Cut, Copy, Paste, Select All ·
+Find (`Ctrl+F`), Find in Project (`Ctrl+Shift+F`), Replace in Project ·
+Quick Note… (`Ctrl+Shift+J`), Next Time ▸ Leave a Reminder… (`Ctrl+K J`),
+Jump to Reminder, Dismiss Reminder · Send Selection to Notes · Split Scene
+Here, Merge with Next Scene…, Move Selection to Cuts, Scene Cuts…
+(`Ctrl+K C`) · Rename (`F2`), Move to… (`Ctrl+Shift+M`), Delete….
 
-**Format.** Bold (`Ctrl+B`), Italic (`Ctrl+I`), Quote (`Ctrl+Alt+Q`), Scene
-Break (`Ctrl+Shift+Enter`) · Comment (`Ctrl+Alt+M`), Suggestion
-(`Ctrl+Alt+Shift+M`), Link to Entry… (`Ctrl+Alt+K`), Don't Link Here
-(`Ctrl+Alt+Shift+K`).
+**Format.** Text formatting only: Bold (`Ctrl+B`), Italic (`Ctrl+I`),
+Underline, Strikethrough, Small caps, Style…, Characters ▸, Paragraph ▸,
+Clear formatting, Paste as plain text · Quote (`Ctrl+Alt+Q`), Scene Break
+(`Ctrl+Shift+Enter`).
 
 **View.** Binder (`Ctrl+Alt+B`), Inspector (`Ctrl+Alt+I`), Bottom Panel
-(`Ctrl+Alt+J`), [Layout](../improvements/layouts.md) ▸ Writing, Reviewing,
-Switch Layout (`Ctrl+K L`), Line Length and Spacing… · Split Pane…,
-Open Selection in Other Pane,
-Close Pane (`Ctrl+W`) · Corkboard
-(`Ctrl+Alt+V C`), Outline (`Ctrl+Alt+V O`),
-[Planning](views/manuscript.md#filtering-scenes) ▸ Filter Scenes, Clear Scene Filters,
-Thread Legend, Compact Cards, Outline Columns…, Column Settings… · Read the Manuscript (`Ctrl+Alt+V R`),
-Continue Reading (`Ctrl+K R`), Edit Previous and Next Scene in Read
-(`Ctrl+K [`, `Ctrl+K ]`) · Zoom ▸ Zoom In
-(`Ctrl+=`), Zoom Out (`Ctrl+-`), Reset Zoom (`Ctrl+0`), Focus Mode (`Ctrl+Alt+Z`),
-Typewriter Scrolling, Marks ▸ Clean Page (`Ctrl+Alt+H`), Entry Links,
-Comments, Suggestions, Findings, Revision Marks, Spelling and Grammar
-· Color Theme… (`Ctrl+K Ctrl+T`),
-Keymap ▸ Standard, Helix, Vim (checked: the active one).
+(`Ctrl+Alt+J`) · Split Pane…, Open Selection in Other Pane, Close Pane
+(`Ctrl+W`) · Corkboard (`Ctrl+Alt+V C`), Outline (`Ctrl+Alt+V O`), Threads
+(`Ctrl+Alt+V G`), Read the Manuscript (`Ctrl+Alt+V R`) · Timeline
+(`Ctrl+Alt+V T`), Knowledge Matrix (`Ctrl+Alt+V K`), Findings
+(`Ctrl+Alt+V F`), Progress (`Ctrl+Alt+V P`) · Focus Mode (`Ctrl+Alt+Z`),
+Reader Mode, Typewriter Scrolling, Marks ▸ Clean Page (`Ctrl+Alt+H`),
+Entry Links, Comments, Suggestions, Findings, Revision Marks, Spelling and
+Grammar, Zoom ▸ Zoom In (`Ctrl+=`), Zoom Out (`Ctrl+-`), Reset Zoom
+(`Ctrl+0`) · Color Theme… (`Ctrl+K Ctrl+T`), Keymap ▸ Standard, Helix, Vim
+(checked: the active one).
 
-**Go.** Back (`Alt+Left`), Forward (`Alt+Right`) · Command Palette (`Ctrl+Shift+P`), Scene… (`Ctrl+P`), Entry…
+**Go.** Back (`Alt+Left`), Forward (`Alt+Right`), Previous Scene, Next Scene
+· Command Palette (`Ctrl+Shift+P`), Scene… (`Ctrl+P`), Entry…
 (`Ctrl+Shift+E`), Anything… (`Ctrl+T`), Recent (`Ctrl+R`), Annotations…
 (`Ctrl+Shift+O`) · Go to Entry (`F12`), Next and Previous Review Item
 (`F7`, `Shift+F7`), Next and Previous Spelling or Grammar Issue (`F8`,
-`Shift+F8`), Next and Previous Finding Passage · Focus
-Binder, Editor, Inspector, Bottom Panel (`Ctrl+1`–`Ctrl+4`), Other Pane
-(`F6`).
+`Shift+F8`) · Focus Binder, Editor, Other Pane (`F6`), Inspector, Bottom
+Panel (`Ctrl+1`–`Ctrl+4`).
 
-**Project.** Corkboard (`Ctrl+Alt+V C`), Outline (`Ctrl+Alt+V O`), Threads
-(`Ctrl+Alt+V G`), Read (`Ctrl+Alt+V R`) · New Thread… · Explore Manuscript
-Datasets…, New View…, Custom Views… · Project Settings… (`Ctrl+K ,`), Edit
-Structure…, Manage Schemas….
-
-**Codex.** New Entry (`Ctrl+Alt+E`), New Type, New Event, New Fact, New Fact
-Group…, New Calendar · Edit Type, Change Entry Type…, Mark Reviewed
-(`Ctrl+Alt+Enter`), Mark Up to Date, Review Mentions… · Timeline
-(`Ctrl+Alt+V T`), Knowledge (`Ctrl+Alt+V K`).
-
-**Revise.** Move Selection to Cuts, Save Scene Version…, Scene Cuts…
-(`Ctrl+K C`) · Start Revision Pass (`Ctrl+K P`), Stop Revision Pass, Finish
-Scene Review, Reopen Scene Review, Next Scene to Review, Manage
-Passes ▸ Accept All Marks in a Pass…, Rename Pass…, Recolor Pass…, Delete
-Pass… · Review (`Ctrl+Shift+R`), Spelling and Grammar (`Ctrl+Shift+D`),
-Findings (`Ctrl+Alt+V F`), Findings Actions ▸ New Finding from Selection…, Add
-Selection to Finding…, Dismiss…, Resolve, Reopen, Delete…, Editorial ▸ …,
-Proposals ▸ Accept (`Ctrl+Alt+A`), Reject (`Ctrl+Alt+X`), Undo Agent Task….
-
-Progress (`Ctrl+Alt+V P`), Set Session Goal…, and Progress Options ▸ live under
-**View**.
+**Story.** Replaces the former Project, Codex and Revise menus: New Entry
+(`Ctrl+Alt+E`), New Type, New Event, New Fact, New Thread, New Calendar ·
+Link to Entry… (`Ctrl+Alt+K`), Don't Link Here (`Ctrl+Alt+Shift+K`), Review
+Mentions…, Mark Reviewed (`Ctrl+Alt+Enter`), Mark Up to Date · Comment
+(`Ctrl+Alt+M`), Suggestion (`Ctrl+Alt+Shift+M`), Review (`Ctrl+Shift+R`),
+Spelling and Grammar (`Ctrl+Shift+D`), Revision Pass ▸ (Start, Stop,
+Finish/Reopen/Next Scene Review, Accept All/Rename/Recolor/Delete Pass),
+Findings ▸ (New/Add from selection, Resolve, Dismiss, Reopen, Delete),
+Proposals ▸ (Accept `Ctrl+Alt+A`, Reject `Ctrl+Alt+X`, Undo Agent Task…),
+Editorial ▸ (Style Sheet, Standing Instructions, Agent Instructions, Checks
+and Review Brief, Rules and Prose Statistics) · Edit Structure…, Manage
+Schemas…, Explore Manuscript Datasets….
 
 **Help.** Manual (`F1`), Search the Manual (`Shift+F1`), Keyboard Reference
-(the manual's Keyboard chapter) · Open the Sample Novel · About Longhand
-*(new)*.
+(the manual's Keyboard chapter) · Open the Sample Novel · About Longhand.
 
 Replace in Project opens the same Search tab as Find in Project, with the
 replace field focused. It has no key of its own in Standard (`Ctrl+Shift+H`,

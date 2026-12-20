@@ -22,6 +22,7 @@ impl EntitySheet {
                 Control::Line(input) => input.read(cx).focus_handle(cx).is_focused(window),
                 Control::Long(input) => input.read(cx).focus_handle(cx).is_focused(window),
                 Control::Choice(select) => select.read(cx).focus_handle(cx).is_focused(window),
+                Control::RefSelect(select) => select.read(cx).focus_handle(cx).is_focused(window),
                 Control::List(items) => items.iter().any(|item| item.input.read(cx).focus_handle(cx).is_focused(window)),
                 Control::Bool | Control::Ref => false,
             }
@@ -195,6 +196,7 @@ impl EntitySheet {
                     .into_any_element()
             }
             Control::List(items) => self.render_list(ix, &field.def, items, window, cx).into_any_element(),
+            Control::RefSelect(select) => self.render_ref_select(ix, select, &field.def, cx),
             Control::Ref if field.def.kind == FieldKind::Appearance => self.render_appearance_field(ix, &field.def, cx),
             Control::Ref if field.def.kind == FieldKind::AppearanceTable => {
                 self.render_appearance_table_field(ix, &field.def, cx)

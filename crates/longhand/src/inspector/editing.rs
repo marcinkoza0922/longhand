@@ -10,6 +10,8 @@ use longhand_core::scene::SceneMeta;
 use longhand_core::story::TimeSpec;
 
 use super::{Inspector, InspectorEvent, StatusItem, Subject};
+use crate::choice_select::{ChoiceDelegate, ChoiceItem, ChoiceValue};
+use crate::codex::Cards;
 use crate::create::{Create, What};
 use crate::picker::{Picked, Picker, PickerItem};
 
@@ -38,7 +40,6 @@ impl Inspector {
         edit(&mut meta);
         if meta != info.meta {
             info.meta = meta.clone();
-            self.update_needed_fields(false);
             cx.emit(InspectorEvent::SceneMetaChanged(meta));
         }
         cx.notify();
@@ -61,6 +62,44 @@ impl Inspector {
         let SelectEvent::Confirm(Some(status)) = event else { return };
         let status = *status;
         self.apply(|meta| meta.status = status, cx);
+    }
+
+    pub(super) fn on_pov_event(
+        &mut self,
+        _: &Entity<SelectState<ChoiceDelegate<Slug>>>,
+        event: &SelectEvent<ChoiceDelegate<Slug>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let SelectEvent::Confirm(Some(choice)) = event else { return };
+        match choice.clone() {
+            ChoiceValue::None => self.apply(|meta| meta.pov = None, cx),
+            ChoiceValue::Item(id) => self.apply(|meta| meta.pov = Some(id), cx),
+            ChoiceValue::Create(name) => {
+                let (what, _) = self.cards.types.new_entry(Some("character"));
+                let current = self.scene_meta().and_then(|meta| meta.pov.clone());
+                self.sync_pov(current.as_ref(), true, window, cx);
+                self.create(what, name, |form, id, cx| form.apply(|meta| meta.pov = Some(id), cx), cx);
+            }
+        }
+    }
+
+    pub(super) fn sync_pov(&mut self, current: Option<&Slug>, force: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if !force && self.pov.read(cx).is_open() {
+            return;
+        }
+        let delegate = pov_delegate(&self.cards, current);
+        if !self.pov_delegate.same_source(&delegate) {
+            self.pov_delegate = delegate.clone();
+            self.pov.update(cx, |select, cx| select.set_items(delegate, window, cx));
+        }
+        let target = match current {
+            Some(id) => ChoiceValue::Item(id.clone()),
+            None => ChoiceValue::None,
+        };
+        if self.pov.read(cx).selected_value() != Some(&target) {
+            self.pov.update(cx, |select, cx| select.set_selected_value(&target, window, cx));
+        }
     }
 
     pub(super) fn on_synopsis_event(&mut self, _: &Entity<TextareaState>, event: &InputEvent, _: &mut Window, cx: &mut Context<Self>) {
@@ -146,23 +185,38 @@ impl Inspector {
         })));
     }
 
-    /// Ask for the point-of-view character: characters first, then every
-    /// other entry, then "None".
+    /// Ask for the point-of-view character: characters (including subtypes),
+    /// the built-in narrator (unless a character fills that role), and "None".
     pub(crate) fn pick_pov(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Subject::Scene(info) = &self.subject else { return };
         let current = info.meta.pov.clone();
-        let mut cards: Vec<_> = self.cards.values().collect();
-        cards.sort_by_cached_key(|c| (c.type_id.as_str() != "character", c.name.to_lowercase()));
-        let mut targets: Vec<Option<Slug>> = cards.iter().map(|c| Some(c.id.clone())).collect();
-        let mut items: Vec<PickerItem> = cards
-            .iter()
-            .map(|c| {
-                let detail = if current.as_ref() == Some(&c.id) {
-                    format!("{} · current", c.type_name)
+        let character = Slug::new("character").ok();
+        let mut choices: Vec<(Slug, String, String)> = self
+            .cards
+            .values()
+            .filter(|c| character.as_ref().is_some_and(|ch| c.matches_type(ch)))
+            .map(|c| (c.id.clone(), c.name.clone(), c.type_name.clone()))
+            .collect();
+        if longhand_core::scene::should_include_narrator(
+            choices.iter().map(|(id, name, _)| (id.as_str(), name.as_str())),
+        ) {
+            choices.push((
+                longhand_core::scene::narrator_slug(),
+                longhand_core::scene::NARRATOR_NAME.to_owned(),
+                "not a character".to_owned(),
+            ));
+        }
+        choices.sort_by_cached_key(|(_, name, _)| name.to_lowercase());
+        let mut targets: Vec<Option<Slug>> = choices.iter().map(|(id, _, _)| Some(id.clone())).collect();
+        let mut items: Vec<PickerItem> = choices
+            .into_iter()
+            .map(|(id, name, type_name)| {
+                let detail = if current.as_ref() == Some(&id) {
+                    format!("{type_name} · current")
                 } else {
-                    c.type_name.clone()
+                    type_name
                 };
-                PickerItem::new(c.name.clone()).detail(detail)
+                PickerItem::new(name).detail(detail)
             })
             .collect();
         targets.push(None);
@@ -188,6 +242,49 @@ impl Inspector {
             cx,
         );
     }
+}
+
+/// The POV dropdown's choices: characters (including subtypes), the built-in
+/// narrator (unless a character fills that role), then "None".
+pub(super) fn pov_delegate(cards: &Cards, current: Option<&Slug>) -> ChoiceDelegate<Slug> {
+    let character = Slug::new("character").ok();
+    let entries: Vec<_> = cards
+        .values()
+        .filter(|c| character.as_ref().is_some_and(|ch| c.matches_type(ch)))
+        .collect();
+    let mut items: Vec<ChoiceItem<Slug>> = entries
+        .iter()
+        .map(|c| {
+            let detail = (c.type_id.as_str() != "character").then(|| c.type_name.clone().into());
+            ChoiceItem::item(c.name.clone(), detail, c.id.clone())
+        })
+        .collect();
+    if longhand_core::scene::should_include_narrator(entries.iter().map(|c| (c.id.as_str(), c.name.as_str()))) {
+        items.push(ChoiceItem::item(
+            longhand_core::scene::NARRATOR_NAME,
+            Some("Not a character".into()),
+            longhand_core::scene::narrator_slug(),
+        ));
+    }
+    items.sort_by_cached_key(|item| item.label.to_lowercase());
+    if let Some(id) = current
+        && !items.iter().any(|item| item.value == ChoiceValue::Item(id.clone()))
+    {
+        let label = cards.get(id).map_or_else(
+            || {
+                if id.as_str() == longhand_core::scene::NARRATOR_ID {
+                    longhand_core::scene::NARRATOR_NAME.to_owned()
+                } else {
+                    id.to_string()
+                }
+            },
+            |c| c.name.clone(),
+        );
+        items.push(ChoiceItem::item(label, None, id.clone()));
+    }
+    items.push(ChoiceItem::none("None", Some("No point-of-view character".into())));
+    let (_, create) = cards.types.new_entry(Some("character"));
+    ChoiceDelegate::new(items, Some(create.into()))
 }
 
 /// A word goal as typed: empty for none, else a positive whole number

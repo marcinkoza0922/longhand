@@ -6,7 +6,7 @@ use gpui::{Modifiers, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContex
 use super::{open, setup};
 use crate::config::Config;
 use crate::editor::{prose_column_width, prose_size};
-use crate::ui_state::{Spacing, UiStateStore};
+use crate::ui_state::UiStateStore;
 use crate::zoom::Zoom;
 
 fn keys(cx: &mut VisualTestContext, keys: &str) {
@@ -162,9 +162,9 @@ fn explicit_line_lengths_still_control_window_resizes_and_focus(cx: &mut TestApp
     assert!(focus > fixed);
     cx.simulate_resize(size(px(2600.), px(1000.)));
     assert_eq!(sheet(cx), focus);
-    cx.update(|_, cx| cx.set_global(Spacing { measure: Some(130.), ..Spacing::default() }));
+    cx.update(|_, cx| cx.global_mut::<Config>().prose.measure = Some(130.));
     let longer = sheet(cx);
-    assert!(longer > focus, "the layout sets a lower bound");
+    assert!(longer > focus, "the prose measure sets a lower bound");
     keys(cx, "ctrl-alt-z");
     assert_eq!(sheet(cx), longer);
 }

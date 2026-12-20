@@ -263,7 +263,19 @@ impl Render for TemplateEditor {
                     )),
             );
         } else {
-            let mut people: Vec<_> = p.entities().map(|(id, e)| (id.clone(), e.meta().name.clone())).collect();
+            let character = Slug::new("character").ok();
+            let mut people: Vec<_> = p
+                .entities()
+                .filter(|(_, e)| {
+                    character.as_ref().is_some_and(|ch| p.entity_type_is_or_subtype_of(&e.meta().kind, ch))
+                })
+                .map(|(id, e)| (id.clone(), e.meta().name.clone()))
+                .collect();
+            if longhand_core::scene::should_include_narrator(
+                people.iter().map(|(id, name)| (id.as_str(), name.as_str())),
+            ) {
+                people.push((longhand_core::scene::narrator_slug(), longhand_core::scene::NARRATOR_NAME.to_owned()));
+            }
             people.sort_by_cached_key(|(_, name)| name.to_lowercase());
             form = form.child(self.choose("Initial POV", "None", t.pov.as_ref(), people, |t, v| t.pov = v, cx));
         }

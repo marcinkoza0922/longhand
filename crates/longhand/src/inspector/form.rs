@@ -1,7 +1,6 @@
-//! The scene's form: its title, status, point of view and synopsis, always
-//! there, and the fields behind More: its word goal (with the words against
-//! it), time and threads. Each of those is shown without More once a scene
-//! of the novel uses it (`docs/design/ui/README.md#the-scenes-form`).
+//! The scene's form: Status, POV and Synopsis (plus Title when inspecting a
+//! scene from a planning or story view), and Goal, Time and Threads tucked
+//! behind a compact **More** summary row by default.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, Textarea};
@@ -12,30 +11,8 @@ use gpui_kit::*;
 use longhand_core::num::LossyFrom;
 use longhand_core::scene::SceneMeta;
 
-use super::{Colors, Inspector, InspectorEvent, SceneInfo, Subject, TimeShown, field, thousands};
+use super::{Colors, Inspector, InspectorEvent, SceneInfo, TimeShown, field, thousands};
 use crate::binder::BinderRef;
-
-/// Some of the fields that are behind More until a scene uses them.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct MoreFields {
-    pub goal: bool,
-    pub time: bool,
-    pub threads: bool,
-}
-
-impl MoreFields {
-    const ALL: Self = Self { goal: true, time: true, threads: true };
-
-    /// Those filled in for a scene.
-    pub fn used_in(meta: &SceneMeta) -> Self {
-        Self { goal: meta.goal_words.is_some(), time: meta.time.is_some(), threads: !meta.threads.is_empty() }
-    }
-
-    /// These and those.
-    pub fn and(self, other: Self) -> Self {
-        Self { goal: self.goal || other.goal, time: self.time || other.time, threads: self.threads || other.threads }
-    }
-}
 
 impl Inspector {
     /// Whether More is open, for the UI state.
@@ -43,77 +20,63 @@ impl Inspector {
         self.more
     }
 
-    /// The fields with something to show without More: those some scene of
-    /// the novel uses, those this scene's events fill in, and one with a
-    /// mistake in it.
-    fn needed_fields(&self, info: &SceneInfo) -> MoreFields {
-        let shows_something = MoreFields {
-            goal: self.goal_error.is_some(),
-            time: self.time_error.is_some() || info.time != TimeShown::Undated,
-            threads: !info.event_threads.is_empty(),
-        };
-        info.used.and(MoreFields::used_in(&info.meta)).and(shows_something)
-    }
-
-    /// Work out which fields are shown without More. A field that is shown
-    /// stays while its scene does, or emptying it to type another value
-    /// would take it away; `reset` starts again.
-    pub(super) fn update_needed_fields(&mut self, reset: bool) {
-        let Subject::Scene(info) = &self.subject else { return };
-        let needed = self.needed_fields(info);
-        self.needed = if reset { needed } else { self.needed.and(needed) };
-    }
-
     fn toggle_more(&mut self, cx: &mut Context<Self>) {
         self.more = !self.more;
-        self.update_needed_fields(true);
         cx.emit(InspectorEvent::MoreToggled);
         cx.notify();
     }
 
     pub(super) fn render_form(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
-        let shown = if self.more { MoreFields::ALL } else { self.needed };
+        let show_goal = self.more || self.goal_error.is_some();
+        let show_time = self.more || self.time_error.is_some() || matches!(info.time, TimeShown::Wrong(_));
+        let show_threads = self.more;
         v_flex()
             .on_action(cx.listener(Self::cancel_field))
             .gap_2()
             .px_1()
-            .child(field("Title", Input::new(&self.title).small().aria_label("Title"), None, c))
+            .when(info.show_title, |this| {
+                this.child(field("Title", Input::new(&self.title).small().aria_label("Title"), None, c))
+            })
             .child(field("Status", Select::new(&self.status).small().accessibility_label("Status"), None, c))
             .child(field("POV", self.render_pov(&info.meta, cx), None, c))
-            .child(field("Synopsis", Textarea::new(&self.synopsis).small().aria_label("Synopsis"), None, c)
-                .debug_selector(|| "inspector-synopsis".into()))
-            .when(shown.goal, |this| {
-                this.child(self.render_goal_field(info, c).key_context("InspectorValue").debug_selector(|| "inspector-goal".into()))
+            .child(
+                field("Synopsis", Textarea::new(&self.synopsis).small().aria_label("Synopsis"), None, c)
+                    .debug_selector(|| "inspector-synopsis".into()),
+            )
+            .when(show_goal, |this| {
+                this.child(
+                    self.render_goal_field(info, c)
+                        .key_context("InspectorValue")
+                        .debug_selector(|| "inspector-goal".into()),
+                )
             })
-            .when(shown.time, |this| {
-                this.child(self.render_time_field(info, c, cx).key_context("InspectorValue").debug_selector(|| "inspector-time".into()))
+            .when(show_time, |this| {
+                this.child(
+                    self.render_time_field(info, c, cx)
+                        .key_context("InspectorValue")
+                        .debug_selector(|| "inspector-time".into()),
+                )
             })
-            .when(shown.threads, |this| {
+            .when(show_threads, |this| {
                 this.child(self.render_threads_field(info, c, cx).debug_selector(|| "inspector-threads".into()))
             })
-            // With every field in use, there is nothing to show or hide.
-            .when(self.needed != MoreFields::ALL, |this| this.child(self.render_more(c, cx)))
+            .child(self.render_more(info, c, cx))
             .into_any_element()
     }
 
     fn render_pov(&self, meta: &SceneMeta, cx: &mut Context<Self>) -> Div {
-        let label = meta.pov.as_ref().map(|id| self.card_name(id)).unwrap_or_else(|| "None".into());
         h_flex()
             .gap_1()
             .child(
                 div().debug_selector(|| "scene-pov".into()).flex_1().min_w_0().child(
-                    Button::new("inspector-pov")
-                        .track_focus(&self.pov_focus)
+                    Select::new(&self.pov)
                         .small()
-                        .outline()
-                        .w_full()
-                        .dropdown_caret(true)
-                        .label(label)
-                        .tooltip("Choose the point-of-view character")
-                        .on_click(cx.listener(|this, _, window, cx| this.pick_pov(window, cx))),
+                        .menu_width(px(240.))
+                        .accessibility_label("POV")
+                        .search_placeholder("Search or type a new name…"),
                 ),
             )
-            .when_some(meta.pov.clone(), |row, id| {
+            .when_some(meta.pov.as_ref().filter(|id| self.cards.get(id).is_some()).cloned(), |row, id| {
                 row.child(
                     Button::new("inspector-open-pov")
                         .small()
@@ -139,19 +102,41 @@ impl Inspector {
         field("Goal", v_flex().gap_1().child(input).children(progress), note, c)
     }
 
-    /// More, which shows every field, or Less, which shows those needed.
-    fn render_more(&self, c: Colors, cx: &mut Context<Self>) -> AnyElement {
-        let (label, icon, tip) = match self.more {
-            true => ("Less", IconName::ChevronUp, "Hide the fields no scene uses"),
-            false => ("More", IconName::ChevronDown, "Show every field: goal, time and threads"),
+    /// Compact summary of Goal, Time and Threads shown on the collapsed More row.
+    fn more_summary(info: &SceneInfo) -> Option<String> {
+        let mut parts = Vec::new();
+        if let Some(goal) = info.meta.goal_words {
+            let goal = usize::lossy_from(goal);
+            let pct = u32::lossy_from((fraction(info.words, goal) * 100.).floor());
+            parts.push(format!("{pct}% of {}", thousands(goal)));
+        }
+        match &info.time {
+            TimeShown::Own(date) | TimeShown::FromEvents(date) => parts.push(date.clone()),
+            TimeShown::Undated | TimeShown::Wrong(_) => {}
+        }
+        let threads = info.meta.threads.len() + info.inherited_threads.len() + info.event_threads.len();
+        if threads > 0 {
+            let unit = if threads == 1 { "thread" } else { "threads" };
+            parts.push(format!("{threads} {unit}"));
+        }
+        (!parts.is_empty()).then(|| parts.join(" · "))
+    }
+
+    /// More (with a compact summary when collapsed), or Less when expanded.
+    fn render_more(&self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
+        let summary = (!self.more).then(|| Self::more_summary(info)).flatten();
+        let (label, icon, tip) = match (self.more, &summary) {
+            (true, _) => ("Less", IconName::ChevronUp, "Hide goal, time and threads".to_owned()),
+            (false, Some(s)) => ("More", IconName::ChevronDown, format!("Show goal, time and threads · {s}")),
+            (false, None) => ("More", IconName::ChevronDown, "Show goal, time and threads".to_owned()),
         };
         h_flex()
             .id("inspector-more")
             .debug_selector(|| "inspector-more".into())
             .tooltip(crate::keys::tip(tip))
             .track_focus(&self.more_focus)
+            .w_full()
             .gap_1()
-            // In line with the sections' headers, which aren't in the form.
             .mx(px(-4.))
             .px_1()
             .py_0p5()
@@ -164,7 +149,8 @@ impl Inspector {
             .hover(|s| s.bg(c.hover))
             .focus(|s| s.border_color(c.ring))
             .child(Icon::new(icon).xsmall())
-            .child(label)
+            .child(div().flex_none().child(label))
+            .children(summary.map(|s| div().flex_1().min_w_0().truncate().opacity(0.85).child(format!("· {s}"))))
             .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.toggle_more(cx)))
             .into_any_element()
     }

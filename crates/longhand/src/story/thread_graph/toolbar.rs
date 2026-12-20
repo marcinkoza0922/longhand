@@ -1,17 +1,16 @@
 //! The thread graph's header: Events vs. Scenes mode switch, spacing chips
-//! (by order, to scale) and zoom buttons for Events mode, `+ New thread`,
-//! and thread/item counts.
+//! (by order, to scale) and zoom buttons (shown in To scale mode),
+//! `+ New thread`, and thread/item counts.
 
-use gpui_kit::component::kbd::Kbd;
-use gpui_kit::component::{IconName, StyledExt as _, h_flex};
+use gpui_kit::component::{IconName, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::{CONTEXT, Colors, ThreadGraph, ThreadMode, ToggleSpacing, ZoomFit, ZoomIn, ZoomOut};
+use super::{Colors, ThreadGraph, ThreadMode, ToggleSpacing, ZoomFit, ZoomIn, ZoomOut};
 use crate::story::toolbar::{ChipColors, Controls, chip, header, new_threads_button};
 
 impl ThreadGraph {
-    pub(super) fn render_toolbar(&self, c: Colors, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_toolbar(&self, c: Colors, _window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let chips = ChipColors::of(cx);
         let mode = self.mode;
         let mode_chips: Vec<AnyElement> = [
@@ -75,19 +74,18 @@ impl ThreadGraph {
                     .on_click(cx.listener(|this, _, _, cx| this.zoom_fit(cx))),
             );
 
-        let mut controls = Controls::default().segmented("Show", None, mode_chips, chips);
+        let mut controls = Controls::default().segmented("Show", mode_chips, chips);
         if events_mode {
-            controls = controls
-                .segmented("Spacing", Kbd::binding_for_action(&ToggleSpacing, Some(CONTEXT), window), spacing, chips)
-                .label(div().text_xs().text_color(c.muted).child("Zoom"))
-                .control(zoom);
+            controls = controls.segmented("Spacing", spacing, chips);
+            if to_scale {
+                controls = controls.label(div().text_xs().text_color(c.muted).child("Zoom")).control(zoom);
+            }
         }
         let controls = controls.summary(self.summary(), c.muted, IconName::Info);
 
         header(cx)
-            .child(div().flex_none().text_sm().font_semibold().child("Threads"))
             .when_some(self.model.scope_title.clone(), |el, title| {
-                el.child(div().flex_none().text_xs().text_color(c.muted).child(format!("· {title}")))
+                el.child(div().flex_none().text_xs().text_color(c.muted).child(title))
             })
             .child(new_threads_button(&self.focus, cx))
             .child(controls)

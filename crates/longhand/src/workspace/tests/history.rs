@@ -31,6 +31,8 @@ fn narrow_history_shows_a_full_width_comparison(cx: &mut TestAppContext) {
     use gpui::{Modifiers, px, size};
 
     let (_dir, _root, workspace, cx) = setup(cx);
+    cx.simulate_keystrokes("ctrl-alt-i");
+    cx.run_until_parked();
     type_and_commit("Harbour.", &workspace, cx);
     cx.simulate_resize(size(px(1024.), px(690.)));
     cx.dispatch_action(ShowHistory);

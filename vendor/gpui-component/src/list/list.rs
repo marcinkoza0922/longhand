@@ -403,8 +403,14 @@ where
         self.set_searching(true, window, cx);
         let search = self.delegate.perform_search(&query, window, cx);
 
-        if highlight_first && self.rows_cache.len() > 0 {
-            self._set_selected_index(Some(IndexPath::default()), window, cx);
+        // longhand: check the delegate's live counts right after `perform_search`
+        // rather than the stale `rows_cache`, so synchronous search delegates
+        // highlight the first matching (or newly added) row before the next render.
+        let first = (0..self.delegate.sections_count(cx))
+            .find(|&section| self.delegate.items_count(section, cx) > 0)
+            .map(|section| IndexPath::new(0).section(section));
+        if highlight_first {
+            self._set_selected_index(first, window, cx);
         } else {
             self._set_selected_index(None, window, cx);
         }

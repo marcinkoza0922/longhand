@@ -320,15 +320,20 @@ impl Workspace {
             (open, _) => open.as_ref().map(|open| open.target.id().to_string()),
         };
         let cursor = self.prose_editor(cx).map_or(0, |editor| editor.read(cx).cursor(cx));
+        let (binder, inspector, show_bottom_panel) = self.chosen_panels();
         let mut state = UiState {
             scene: self.open_scene_id().map(|id| id.to_string()),
             item,
             cursor,
             cursors: self.kept_cursors(cx),
             scrolls: self.kept_scrolls(cx),
-            layout: self.layout,
-            current: self.current_layout(cx),
-            other_layout: Some(self.other_layout.clone()),
+            binder_tab: self.binder_tab,
+            hide_binder: !binder,
+            hide_inspector: !inspector,
+            show_bottom_panel,
+            bottom_tab: Some(self.bottom_panel.read(cx).tab().key().to_owned()),
+            inspector_tab: Some(self.inspector.read(cx).tab().key().to_owned()),
+            marks: self.chosen_marks(),
             pane_split: self.panels.saved_split(),
             show_empty_types: self.show_empty_types,
             show_more_fields: self.inspector.read(cx).shows_more(),
@@ -349,6 +354,7 @@ impl Workspace {
             zoom: Some(Zoom::get(cx)).filter(|zoom| *zoom != Zoom::default()).map(Zoom::percent),
             ..UiState::default()
         };
+        self.panels.save_to(&mut state);
         self.save_panes_to(&mut state);
         self.ui_state.save(&state);
     }

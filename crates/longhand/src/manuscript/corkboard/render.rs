@@ -181,7 +181,8 @@ impl Corkboard {
         let active = self.color_by != ColorBy::None
             || self.group_by != GroupBy::Structure
             || self.layout != LayoutMode::Grid
-            || self.size == CardSize::Large;
+            || self.size != CardSize::Medium
+            || self.legend;
         let label = match (self.group_by, self.layout) {
             (GroupBy::Structure, LayoutMode::Grid) => "Display".to_owned(),
             (GroupBy::Structure, LayoutMode::Columns) => "Columns".to_owned(),
@@ -199,9 +200,9 @@ impl Corkboard {
                     .icon(IconName::SlidersHorizontal)
                     .label(label)
                     .dropdown_caret(true)
-                    .tooltip("Card size, color stripe, grouping and layout")
+                    .tooltip("Card size, details, color stripe, grouping, layout and legend")
                     .on_click(cx.listener(|this, _, window, cx| {
-                        if this.dropdown.as_ref().is_some_and(|d| d.kind == Kind::Options) {
+                        if this.dropdown.as_ref().is_some_and(|d| matches!(d.kind, Kind::Options | Kind::Details)) {
                             this.dismiss(window, cx);
                         } else {
                             this.show(Kind::Options, window, cx);
@@ -329,7 +330,7 @@ impl Render for Corkboard {
         let any_expanded = has_sections && foldable.iter().any(|id| !self.collapsed.contains(id));
         let header = controls::Header {
             width: self.width.get(),
-            compact: Some(self.size.is_compact()),
+            has_columns: false,
             legend: self.legend,
             has_sections,
             any_collapsed,

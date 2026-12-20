@@ -28,9 +28,9 @@ fn scene_tabs_switch_by_click_and_actions(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("section-mentions").is_some(), "Story tab shows mentions");
     assert!(cx.debug_bounds("inspector-synopsis").is_none());
 
-    click(cx, "inspector-tab-notes");
-    assert_eq!(inspector.read_with(cx, |i, _| i.tab()), InspectorTab::Notes);
-    assert_eq!(last_event(&events), InspectorEvent::TabChanged(InspectorTab::Notes));
+    click(cx, "inspector-tab-review");
+    assert_eq!(inspector.read_with(cx, |i, _| i.tab()), InspectorTab::Review);
+    assert_eq!(last_event(&events), InspectorEvent::TabChanged(InspectorTab::Review));
 
     // Keyboard tab-switching actions cycle cleanly even across unmounted inputs.
     cx.update(|window, cx| inspector.update(cx, |i, cx| i.focus(window, cx)));
@@ -47,7 +47,7 @@ fn scene_tabs_switch_by_click_and_actions(cx: &mut TestAppContext) {
     assert_eq!(inspector.read_with(cx, |i, _| i.tab()), InspectorTab::Story);
     cx.dispatch_action(NextTab);
     cx.run_until_parked();
-    assert_eq!(inspector.read_with(cx, |i, _| i.tab()), InspectorTab::Notes);
+    assert_eq!(inspector.read_with(cx, |i, _| i.tab()), InspectorTab::Review);
 
     cx.dispatch_action(PreviousTab);
     cx.run_until_parked();

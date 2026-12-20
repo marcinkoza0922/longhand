@@ -61,12 +61,16 @@ const SCENE: &str = "scene:untitled-scene";
 #[gpui::test]
 fn the_scene_form_makes_its_point_of_view_and_threads(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    cx.simulate_keystrokes("ctrl-alt-i");
+    cx.run_until_parked();
     press("scene-pov", cx);
+    assert!(testing::rows(cx).is_empty(), "POV opens a dropdown menu, not a modal picker");
+    assert!(workspace.read_with(cx, |ws, cx| ws.inspector.read(cx).pov_open(cx)), "POV dropdown is open");
     cx.simulate_input("Lira Hale");
     cx.run_until_parked();
-    assert_eq!(testing::rows(cx), ["New character “Lira Hale”"]);
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
+    assert!(!workspace.read_with(cx, |ws, cx| ws.inspector.read(cx).pov_open(cx)), "POV dropdown closed after pick");
     assert_eq!(entry(&workspace, "lira-hale", cx).kind.as_str(), "character");
     assert_eq!(scene(&workspace, cx).pov, Some(slug("lira-hale")));
     assert_eq!(open_id(&workspace, cx), SCENE, "the scene stays open");

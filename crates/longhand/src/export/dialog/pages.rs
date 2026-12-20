@@ -1,6 +1,7 @@
 //! Inspect the compiled pages of a PDF. The old images can outlive
 //! their proof for comparison, but can never supply bytes to Export.
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
@@ -15,7 +16,6 @@ pub(super) struct PageView {
     pub(super) index: usize,
     spread: bool,
     print_size: bool,
-    jump: bool,
     images: Vec<Sheet>,
     task: Option<Task<()>>,
 }
@@ -78,7 +78,6 @@ fn range(index: usize, count: usize, spread: bool) -> std::ops::Range<usize> {
 impl PageView {
     pub(super) fn cancel(&mut self) {
         self.task = None;
-        self.jump = false;
     }
 
     pub(super) fn pending(&self) -> bool {
@@ -91,7 +90,6 @@ impl ExportDialog {
         let Some(pdf) = self.pdf().cloned() else { return };
         let view = &mut self.page_view;
         view.index = index.min(pdf.count().saturating_sub(1));
-        view.jump = false;
         let visible = range(view.index, pdf.count(), view.spread);
         // SVG conversion also runs off the UI thread. Replacing this task
         // cancels its delivery if another jump or layout supersedes it.
@@ -136,6 +134,21 @@ impl ExportDialog {
             .child(page)
             .child(button("›", visible.end.min(last)))
             .child(button("Last", last));
+        let chapters: Vec<(usize, String)> = self
+            .preview_state
+            .proof
+            .as_ref()
+            .map(|p| {
+                pdf.chapters
+                    .iter()
+                    .copied()
+                    .zip(&p.sample.chapters)
+                    .map(|(index, c)| (index, format!("{} · {}  —  p. {}", c.number, c.title, index + 1)))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let dialog = cx.entity().downgrade();
+        let current_pages = visible.clone();
         let modes = h_flex()
             .gap_1()
             .flex_wrap()
@@ -145,12 +158,21 @@ impl ExportDialog {
                     .small()
                     .dropdown_caret(true)
                     .label("Chapters")
-                    .selected(view.jump)
-                    .disabled(pdf.chapters.is_empty())
-                    .on_click(cx.listener(|d, _, _, cx| {
-                        d.page_view.jump = !d.page_view.jump;
-                        cx.notify();
-                    })),
+                    .disabled(chapters.is_empty())
+                    .dropdown_menu(move |mut menu: PopupMenu, _, _| {
+                        for (index, label) in &chapters {
+                            let d = dialog.clone();
+                            let index = *index;
+                            menu = menu.item(
+                                PopupMenuItem::new(label.clone())
+                                    .checked(current_pages.contains(&index))
+                                    .on_click(move |_, _, cx| {
+                                        d.update(cx, |d, cx| d.set_page(index, cx)).ok();
+                                    }),
+                            );
+                        }
+                        menu
+                    }),
             )
             .child(Button::new("pdf-pair").compact().small().label("Facing").selected(view.spread).on_click(
                 cx.listener(|d, _, _, cx| {
@@ -165,20 +187,6 @@ impl ExportDialog {
                 }),
             ));
         let mut pane = v_flex().gap_1().child(movement).child(modes);
-        if view.jump
-            && let Some(sample) = self.preview_state.proof.as_ref().map(|p| &p.sample)
-        {
-            let links = pdf.chapters.iter().copied().zip(&sample.chapters).map(|(index, c)| {
-                Button::new(("go-chapter", index))
-                    .small()
-                    .ghost()
-                    .label(format!("{} · {}  —  p. {}", c.number, c.title, index + 1))
-                    .on_click(cx.listener(move |d, _, _, cx| d.set_page(index, cx)))
-            });
-            pane = pane.child(
-                v_flex().max_h(px(165.)).pr_3().children(links).overflow_y_scrollbar().id("jump-to"),
-            );
-        }
         for face in &pdf.substitutions {
             pane = pane.child(
                 div().text_color(cx.theme().warning).child(format!("Missing font “{face}” · using Libertinus Serif")),

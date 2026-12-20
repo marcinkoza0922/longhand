@@ -34,6 +34,8 @@ fn cancel_keeps_format_then_save_defines_a_scene_field(cx: &mut TestAppContext) 
     assert_eq!(p.manifest.manuscript.fields[0].key, "turning_point");
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
+    cx.simulate_keystrokes("ctrl-alt-i");
+    cx.run_until_parked();
     click(cx, "field-turning_point");
     cx.simulate_input("Arrival");
     cx.simulate_keystrokes("enter");
@@ -50,6 +52,7 @@ fn a_chapter_answer_belongs_to_the_section(cx: &mut TestAppContext) {
         ws.project.set_fields(vec![Field::new("level:chapter", "clue", "Clue", FieldKind::Bool)]).unwrap();
         ws.open_section(chapter.clone(), true, w, cx);
     });
+    cx.simulate_keystrokes("ctrl-alt-i");
     cx.run_until_parked();
     // Clicking the boolean checkbox once sets true, clicking again sets false.
     click(cx, "field-clue");
@@ -192,13 +195,14 @@ fn binder_menus_open_the_clicked_schema_without_navigating(cx: &mut TestAppConte
     let (_dir, _root, ws, cx) = setup_with_root(cx);
     cx.simulate_resize(size(px(1400.), px(1000.)));
     cx.run_until_parked();
-    for (row, action, result) in [
-        ("binder-row-group:manuscript", "menu-item-Edit structure…", "project-add-level"),
-        ("binder-row-section:chapter-1", "menu-item-Edit chapter schema…", "add-field-level:chapter"),
-        ("binder-row-scene:untitled-scene", "menu-item-Edit scene schema…", "add-field-level:scene"),
-        ("binder-row-type:location", "menu-item-Edit location schema…", "add-field-codex:location"),
-        ("binder-row-group:codex", "menu-item-Manage schemas…", "schema-new"),
+    for (tab, row, action, result) in [
+        ("binder-tab-manuscript", "binder-row-group:manuscript", "menu-item-Edit structure…", "project-add-level"),
+        ("binder-tab-manuscript", "binder-row-section:chapter-1", "menu-item-Edit chapter schema…", "add-field-level:chapter"),
+        ("binder-tab-manuscript", "binder-row-scene:untitled-scene", "menu-item-Edit scene schema…", "add-field-level:scene"),
+        ("binder-tab-codex", "binder-row-type:location", "menu-item-Edit location schema…", "add-field-codex:location"),
+        ("binder-tab-codex", "binder-row-group:codex", "menu-item-Manage schemas…", "schema-new"),
     ] {
+        click(cx, tab);
         let bounds = cx.debug_bounds(row).unwrap_or_else(|| panic!("{row}"));
         let at = gpui::point(bounds.left() + px(60.), bounds.center().y);
         cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::none());

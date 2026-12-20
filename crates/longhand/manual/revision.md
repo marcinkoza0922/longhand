@@ -23,11 +23,11 @@ snapshots in [Version control](files.md#version-control).
 <!-- keywords: alternative ending, outtakes, restore, compare, save version, discarded passages -->
 
 Select a passage and choose **Move selection to cuts** from the right-click
-menu or **Revise**. Undo brings the passage back. To try another ending,
-choose **Revise → Save Scene Version…** and name the current version before
+menu or **Edit**. Undo brings the passage back. To try another ending,
+run **Save scene version…** from the command palette and name the current version before
 you start rewriting. This keeps a copy of the whole scene's prose.
 
-Click **Cuts** below the scene or choose **Revise → Scene Cuts…**
+Click **Cuts** below the scene or choose **Edit › Scene Cuts…**
 ({workspace::ShowCuts}). Pick a passage or version to see the saved text
 and what restoring it would change. Minus lines show the current draft
 and plus lines show the result.
@@ -71,13 +71,13 @@ Starting another pass switches to it. The active pass is yours alone: it
 isn't stored in the project, so it doesn't follow the project to another
 computer.
 
-Passes are renamed, recolored and deleted under **Revise › Manage Passes**,
+Passes are renamed, recolored and deleted under **Story › Revision Pass**,
 or from the command palette. Deleting a pass accepts all of its marks.
 
 ### Reviewing a scene
 <!-- keywords: finish scene review, reopen, reviewed, next scene to review, changed -->
 
-With a pass active, choose **Revise → Finish Scene Review**
+With a pass active, choose **Story › Revision Pass › Finish Scene Review**
 ({workspace::FinishSceneReview}) in the open scene. Longhand saves the
 scene and the date, even if it needed no edits. Accepting marks
 leaves the decision alone. **Reopen Scene Review**

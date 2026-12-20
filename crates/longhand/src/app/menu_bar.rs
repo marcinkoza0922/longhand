@@ -29,7 +29,6 @@ impl LonghandApp {
             cx.observe_global::<crate::keymap::Keymaps>(|this, cx| this.rebuild_menus(cx)),
             cx.observe_global::<crate::editor::MarkSettings>(|this, cx| this.rebuild_menus(cx)),
             cx.observe_global::<crate::editor::ProseSelection>(|this, cx| this.rebuild_menus(cx)),
-            cx.observe_global::<crate::ui_state::Layout>(|this, cx| this.rebuild_menus(cx)),
             cx.observe_global::<crate::commands::LowestLevel>(|this, cx| this.rebuild_menus(cx)),
             cx.observe_global::<crate::recent_projects::RecentProjects>(|this, cx| this.rebuild_menus(cx)),
         ]

@@ -15,7 +15,7 @@ use crate::codex::{self as codex_data, Cards};
 use crate::{binder, inspector::Inspector};
 use crate::bottom_panel::{self, BottomPanel};
 use crate::editor::SceneEditor;
-use crate::ui_state::{Layout, LayoutState, UiStateStore};
+use crate::ui_state::{BinderTab, UiStateStore};
 use crate::zoom::Zoom;
 use commit::CommitState;
 use doc::{Doc, OpenDoc};
@@ -79,8 +79,7 @@ pub struct Workspace {
     /// Something is being done to the pane that doesn't lead, in the lead's
     /// place ([`Self::in_other_pane`]).
     aside: bool,
-    layout: Layout,
-    other_layout: LayoutState,
+    binder_tab: BinderTab,
     show_binder: bool,
     show_inspector: bool,
     inspector: Entity<Inspector>,
@@ -204,19 +203,14 @@ impl Workspace {
         for problem in &project.problems {
             eprintln!("longhand: {}: {}", problem.path.display(), problem.message);
         }
-        let mut restored = ui_state.load();
-        if start == Start::Writing {
-            restored.layout = Layout::Writing;
-            restored.current = Layout::Writing.initial();
-        }
-        let current = &restored.current;
-        let rows = binder::items(&project, "", &HashMap::new(), restored.show_empty_types);
+        let restored = ui_state.load();
+        let rows = binder::items_for_tab(&project, restored.binder_tab, "", &HashMap::new(), restored.show_empty_types);
         let binder = cx.new(|cx| TreeState::new(cx).items(rows));
         let binder_filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter"));
         let cards = codex_data::cards(&project);
-        let (tab_in, collapsed) = (current.inspector_tab(), &restored.inspector_collapsed);
+        let (tab_in, collapsed) = (restored.inspector_tab_or_default(), &restored.inspector_collapsed);
         let inspector = cx.new(|cx| Inspector::new(cards.clone(), restored.show_more_fields, tab_in, collapsed, window, cx));
-        let tab = current.tab();
+        let tab = restored.bottom_tab_or_default();
         let scope = restored
             .history_scope
             .as_deref()
@@ -247,9 +241,7 @@ impl Workspace {
         cx.set_global(restored.draft.clone());
         cx.set_global(restored.zoom.map(Zoom::from_percent).unwrap_or_default());
         let story_doc = story_doc::StoryDoc::new(restored.story_view.as_deref());
-        cx.set_global(restored.layout);
-        cx.set_global(current.spacing);
-        cx.set_global(current.marks);
+        cx.set_global(restored.marks);
         let mut this = Self {
             project,
             binder,
@@ -266,14 +258,13 @@ impl Workspace {
             lead_right: false,
             beside_dirty: false,
             aside: false,
-            layout: restored.layout,
-            other_layout: restored.other_layout.clone().unwrap_or_else(|| restored.layout.other().initial()),
-            show_binder: !current.hide_binder,
-            show_inspector: !current.hide_inspector,
+            binder_tab: restored.binder_tab,
+            show_binder: !restored.hide_binder,
+            show_inspector: !restored.hide_inspector,
             inspector,
             inspector_dirty: true,
             bottom_panel,
-            show_bottom_panel: current.show_bottom_panel,
+            show_bottom_panel: restored.show_bottom_panel,
             panels: panels::Panels::new(&restored, cx),
             review_dirty: true,
             linker,
@@ -320,7 +311,7 @@ impl Workspace {
             stale_ids: Rc::default(),
             writing: writing::Writing::new(restored.progress.clone()),
             revision_pass: restored.revision_pass.clone(),
-            marks: current.marks,
+            marks: restored.marks,
             focus_mode: None,
             zoom_scrolled: Rc::default(),
             search: search::SearchState::new(&restored.search, window, cx),
@@ -431,7 +422,6 @@ mod import;
 mod inspector;
 mod fields;
 mod kept;
-mod layout;
 mod leave;
 mod manual;
 mod marks;
@@ -485,7 +475,7 @@ pub use novel_settings::OpenNovelSettings;
 pub use pane::{ClosePane, OpenToSide};
 pub use places::{Back, Forward};
 pub use research::LargeFiles;
-pub use review::{AcceptProposal, RejectProposal, ShowDiagnostics, ShowReview, ToggleBottomPanel};
+pub use review::{AcceptProposal, RejectProposal, ShowReview, ToggleBottomPanel};
 pub use search::FindInProject;
 pub use snapshots::{SaveSnapshot, ShowSnapshots};
 pub use split_merge::{MergeWithNextScene, SplitScene};

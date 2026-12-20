@@ -1,8 +1,7 @@
-//! Lay out the controls at their natural widths. Lose key hints first,
-//! then labels, then put the whole summary behind an information icon.
-//! A very narrow split pane can scroll the remaining controls horizontally.
+//! Lay out the controls at their natural widths. Lose labels first, then
+//! put the whole summary behind an information icon. A very narrow split
+//! pane can scroll the remaining controls horizontally.
 
-use gpui_kit::component::kbd::Kbd;
 use gpui_kit::component::{Icon, IconName, Sizable as _, h_flex};
 use gpui_kit::*;
 
@@ -11,7 +10,6 @@ use super::ChipColors;
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Part {
     Control,
-    Key,
     Label,
     Step,
     Summary,
@@ -21,7 +19,6 @@ enum Part {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Room {
     Full,
-    NoKeys,
     NoLabels,
     StepAndTooltip,
     Tooltip,
@@ -31,8 +28,7 @@ impl Room {
     fn shows(self, part: Part) -> bool {
         match part {
             Part::Control => true,
-            Part::Key => self == Self::Full,
-            Part::Label => matches!(self, Self::Full | Self::NoKeys),
+            Part::Label => self == Self::Full,
             Part::Step => self != Self::Tooltip,
             Part::Summary => !matches!(self, Self::StepAndTooltip | Self::Tooltip),
             Part::Info => matches!(self, Self::StepAndTooltip | Self::Tooltip),
@@ -62,17 +58,11 @@ impl Controls {
     pub fn segmented(
         self,
         label: &'static str,
-        key: Option<Kbd>,
         chips: impl IntoIterator<Item = AnyElement>,
         c: ChipColors,
     ) -> Self {
-        let controls = self
-            .label(div().text_xs().text_color(c.muted).child(label))
-            .control(h_flex().p(px(2.)).gap(px(2.)).rounded_md().border_1().border_color(c.border).children(chips));
-        match key {
-            Some(key) => controls.part(Part::Key, key.outline()),
-            None => controls,
-        }
+        self.label(div().text_xs().text_color(c.muted).child(label))
+            .control(h_flex().p(px(2.)).gap(px(2.)).rounded_md().border_1().border_color(c.border).children(chips))
     }
 
     pub fn step(self, title: String, details: String, color: Hsla) -> Self {
@@ -166,7 +156,7 @@ impl Element for Controls {
         window: &mut Window,
         cx: &mut App,
     ) -> Room {
-        let room = [Room::Full, Room::NoKeys, Room::NoLabels, Room::StepAndTooltip]
+        let room = [Room::Full, Room::NoLabels, Room::StepAndTooltip]
             .into_iter()
             .find(|room| self.width(*room, sizes) <= bounds.size.width)
             .unwrap_or(Room::Tooltip);
@@ -215,7 +205,6 @@ mod tests {
             for (kind, selector) in [
                 (Part::Control, "control"),
                 (Part::Label, "label"),
-                (Part::Key, "key"),
                 (Part::Summary, "summary"),
                 (Part::Info, "info"),
             ] {
@@ -227,18 +216,15 @@ mod tests {
     }
 
     #[gpui::test]
-    fn the_header_yields_keys_then_labels_then_the_summary(cx: &mut TestAppContext) {
-        let (row, cx) = cx.add_window_view(|_, _| Row(200.));
-        for (width, keys, labels, summary) in
-            [(200., true, true, true), (140., false, true, true), (100., false, false, true), (60., false, false, false)]
-        {
+    fn the_header_yields_labels_then_the_summary(cx: &mut TestAppContext) {
+        let (row, cx) = cx.add_window_view(|_, _| Row(160.));
+        for (width, labels, summary) in [(160., true, true), (100., false, true), (60., false, false)] {
             row.update(cx, |row, cx| {
                 row.0 = width;
                 cx.notify();
             });
             cx.update(|window, cx: &mut App| window.draw(cx).clear(cx));
             assert!(cx.debug_bounds("control").is_some());
-            assert_eq!(cx.debug_bounds("key").is_some(), keys);
             assert_eq!(cx.debug_bounds("label").is_some(), labels);
             assert_eq!(cx.debug_bounds("summary").is_some(), summary);
             assert_eq!(cx.debug_bounds("info").is_some(), !summary);

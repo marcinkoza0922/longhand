@@ -12,8 +12,7 @@ use longhand_core::scene::{SceneMeta, SceneStatus};
 // Not `use super::*`: that would import GPUI's `test` attribute through
 // `gpui_kit::*`, and `#[gpui::test]` expands to a plain `#[test]`.
 use super::{
-    EntityInfo, Inspector, InspectorEvent, InspectorTab, MoreFields, SceneInfo, Subject, TimeShown, parse_goal,
-    thousands,
+    EntityInfo, Inspector, InspectorEvent, InspectorTab, SceneInfo, Subject, TimeShown, parse_goal, thousands,
 };
 use crate::codex::{Cards, EntityCard};
 use crate::binder::BinderRef;
@@ -55,7 +54,7 @@ fn scene(id: &str, title: &str) -> SceneInfo {
     SceneInfo {
         meta,
         words: 1200,
-        used: MoreFields { goal: true, time: true, threads: true },
+        show_title: true,
         mentions: vec![(slug("mara-voss"), 3), (slug("brass-key"), 1)],
         ambiguous: vec![("Hale".into(), vec![slug("tom-hale"), slug("hale-and-sons")], 2)],
         time: TimeShown::Undated,
@@ -202,6 +201,7 @@ fn editing_fields_emits_the_whole_meta(cx: &mut TestAppContext) {
     assert_eq!(meta.extra["mood"], serde_json::json!("grim"));
 
     // Synopsis.
+    click(cx, "inspector-more");
     let synopsis = inspector.read_with(cx, |i, _| i.synopsis.clone());
     cx.update(|window, cx| synopsis.update(cx, |s, cx| s.focus(window, cx)));
     cx.run_until_parked();
@@ -339,6 +339,96 @@ fn entity_rows_are_reachable_from_the_keyboard(cx: &mut TestAppContext) {
     redraw(cx);
     assert!(cx.debug_bounds("scene-dockside").is_none(), "collapsed");
     assert!(cx.debug_bounds("reference-0").is_some());
+}
+
+#[gpui::test]
+fn pov_control_opens_a_dropdown_menu_and_supports_search_clear_and_escape(cx: &mut TestAppContext) {
+    let (inspector, cx, events) = setup(cx, Subject::Scene(scene("dockside", "Dockside")));
+
+    // Clicking the POV control opens an anchored dropdown menu, not a modal picker.
+    click(cx, "scene-pov");
+    assert!(crate::picker::testing::rows(cx).is_empty(), "POV must not open a modal picker");
+    assert!(inspector.read_with(cx, |i, cx| i.pov_open(cx)), "POV dropdown should be open");
+
+    // Escape closes the dropdown without changing the POV.
+    press(cx, "escape");
+    assert!(!inspector.read_with(cx, |i, cx| i.pov_open(cx)));
+    assert!(events.borrow().is_empty());
+
+    // Search and select another character.
+    click(cx, "scene-pov");
+    cx.simulate_input("Tom");
+    cx.run_until_parked();
+    press(cx, "enter");
+    assert!(!inspector.read_with(cx, |i, cx| i.pov_open(cx)));
+    assert_eq!(last_meta(&events).pov, Some(slug("tom-hale")));
+
+    // Selecting "None" clears the POV.
+    click(cx, "scene-pov");
+    cx.simulate_input("None");
+    cx.run_until_parked();
+    press(cx, "enter");
+    assert_eq!(last_meta(&events).pov, None);
+}
+
+#[test]
+fn pov_list_only_includes_characters() {
+    use gpui_kit::component::select::{SelectDelegate as _, SelectItem as _};
+    use gpui_kit::component::IndexPath;
+
+    let mut map = (*cards()).clone();
+    map.insert(
+        slug("admiral-hale"),
+        EntityCard {
+            id: slug("admiral-hale"),
+            name: "Admiral Hale".into(),
+            type_id: slug("main"),
+            ancestor_types: vec![slug("character")],
+            type_name: "Character › Main".into(),
+            aliases: Vec::new(),
+            summary: String::new(),
+            time_note: None,
+        },
+    );
+    let cards = Cards::new(map, [(slug("character"), "Character".into())].into_iter().collect());
+    let delegate = super::editing::pov_delegate(&cards, None);
+    let labels: Vec<String> = (0..delegate.items_count(0))
+        .filter_map(|row| delegate.item(IndexPath::new(row)).map(|item| item.title().to_string()))
+        .collect();
+    assert_eq!(labels, ["Admiral Hale", "Mara Voss", "Narrator", "Tom Hale", "None"]);
+}
+
+#[test]
+fn pov_list_omits_builtin_narrator_when_a_character_fills_that_role() {
+    use gpui_kit::component::select::{SelectDelegate as _, SelectItem as _};
+    use gpui_kit::component::IndexPath;
+
+    let labels_for = |id: &str, name: &str| {
+        let mut map = (*cards()).clone();
+        map.insert(
+            slug(id),
+            EntityCard {
+                id: slug(id),
+                name: name.into(),
+                type_id: slug("character"),
+                ancestor_types: Vec::new(),
+                type_name: "Character".into(),
+                aliases: Vec::new(),
+                summary: String::new(),
+                time_note: None,
+            },
+        );
+        let cards = Cards::new(map, [(slug("character"), "Character".into())].into_iter().collect());
+        let delegate = super::editing::pov_delegate(&cards, None);
+        (0..delegate.items_count(0))
+            .filter_map(|row| delegate.item(IndexPath::new(row)).map(|item| item.title().to_string()))
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(labels_for("narrator", "Narrator"), ["Mara Voss", "Narrator", "Tom Hale", "None"]);
+    assert_eq!(labels_for("the-narrator", "The Narrator"), ["Mara Voss", "The Narrator", "Tom Hale", "None"]);
+    assert_eq!(labels_for("omniscient", "Omniscient Narrator"), ["Mara Voss", "Omniscient Narrator", "Tom Hale", "None"]);
+    assert_eq!(labels_for("storyteller", "Storyteller"), ["Mara Voss", "Storyteller", "Tom Hale", "None"]);
 }
 
 #[test]

@@ -136,13 +136,13 @@ impl Render for Workspace {
         self.sync_bottom_panel(cx);
         self.sync_selection(window, cx);
         let counts = self.word_counts(cx);
-        let main = self.render_columns(&counts, window, cx);
+        let main = self.render_columns(window, cx);
         let root = Self::finding_actions(Self::story_doc_actions(v_flex().id("workspace"), cx), cx);
         let root = Self::note_actions(self.zoom_actions(root, cx), cx);
         let root = Self::cut_actions(Self::reminder_actions(Self::reading_actions(root, cx), cx), cx);
         let root = Self::editorial_actions(root, cx);
         let root = Self::split_merge_actions(Self::manuscript_doc_actions(Self::pane_actions(root, cx), cx), cx);
-        let root = Self::layout_actions(Self::mark_actions(root, cx), cx);
+        let root = Self::mark_actions(root, cx);
         Self::search_actions(Self::revision_actions(root, cx), cx)
             .key_context(CONTEXT)
             .track_focus(&self.focus)

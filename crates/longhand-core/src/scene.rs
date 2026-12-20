@@ -21,6 +21,30 @@ pub const SCENES_DIR: &str = "manuscript/scenes";
 /// The format 4 placeholder for a scene the writer hasn't named.
 pub const UNTITLED: &str = "Untitled scene";
 
+/// The reserved slug for the built-in narrator POV (not a codex character).
+pub const NARRATOR_ID: &str = "narrator";
+
+/// The display label for the built-in narrator POV.
+pub const NARRATOR_NAME: &str = "Narrator";
+
+/// Returns the reserved [`Slug`] for the built-in narrator POV.
+pub fn narrator_slug() -> Slug {
+    Slug::new(NARRATOR_ID).expect("narrator is a valid slug")
+}
+
+/// Whether `name` is "Narrator" or a common equivalent.
+pub fn is_narrator_name(name: &str) -> bool {
+    let normalized = name.trim().to_ascii_lowercase();
+    let base = normalized.strip_prefix("the ").unwrap_or(&normalized);
+    matches!(base, "narrator" | "omniscient" | "omniscient narrator" | "storyteller")
+}
+
+/// Whether the built-in narrator option should be included alongside the given
+/// `(id, name)` character entries.
+pub fn should_include_narrator(characters: impl IntoIterator<Item = (impl AsRef<str>, impl AsRef<str>)>) -> bool {
+    !characters.into_iter().any(|(id, name)| id.as_ref() == NARRATOR_ID || is_narrator_name(name.as_ref()))
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SceneMeta {
     pub id: Slug,

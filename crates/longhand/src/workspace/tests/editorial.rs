@@ -36,12 +36,12 @@ fn write_preview_and_save_style_sheet(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn editorial_filter_opens_with_enter(cx: &mut TestAppContext) {
+fn editorial_opens_from_go_to_anything(cx: &mut TestAppContext) {
     let (_dir, root, _workspace, cx) = setup_with_root(cx);
-    cx.simulate_keystrokes("ctrl-1 ctrl-f");
+    cx.simulate_keystrokes("ctrl-t");
     cx.simulate_input("standing instructions");
     cx.run_until_parked();
-    cx.simulate_keystrokes("enter enter");
+    cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     cx.simulate_input("Mara is reliable.");
     press("guide-save", cx);

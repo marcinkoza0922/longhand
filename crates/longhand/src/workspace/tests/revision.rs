@@ -129,6 +129,7 @@ fn a_pass_started_by_name_marks_edits_and_is_remembered(cx: &mut TestAppContext)
         assert_eq!(list.revisions.len(), 1);
         assert_eq!((list.revisions[0].name.as_str(), list.revisions[0].rows.len()), ("Pass 2 – dialogue", 1));
         set_cursor(&workspace, 0, cx);
+        run(cx, "ctrl-alt-h");
         run(cx, "ctrl-shift-o");
         cx.simulate_input("Not yet");
         run(cx, "enter");

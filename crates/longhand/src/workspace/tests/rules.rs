@@ -85,6 +85,8 @@ fn style_selection_and_exceptions_save_only_after_request(cx: &mut TestAppContex
 #[gpui::test]
 fn stats_work_without_rules_and_the_optional_scene_check_obeys_clean_page(cx: &mut TestAppContext) {
     let (_dir, root, ws, cx) = setup_with_root(cx);
+    cx.dispatch_action(crate::workspace::marks::ToggleCleanPage);
+    cx.run_until_parked();
     cx.simulate_input("A long long night. Daylight.");
     cx.run_until_parked();
     cx.dispatch_action(OpenRules);

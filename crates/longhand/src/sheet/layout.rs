@@ -157,7 +157,7 @@ impl EntitySheet {
                 .text_size(card::text_sm(cx))
                 .aria_label(field.def.label())
                 .into_any_element(),
-            Control::Choice(_) | Control::Bool | Control::List(_) | Control::Ref => return None,
+            Control::Choice(_) | Control::RefSelect(_) | Control::Bool | Control::List(_) | Control::Ref => return None,
         };
         let show_time = focused || !changes.is_empty() || editing_change;
         let row_group: SharedString = "sheet-summary-row".into();

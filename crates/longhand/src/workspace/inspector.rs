@@ -8,7 +8,7 @@ use longhand_core::entity::Reference;
 
 use super::{Doc, SaveState, Workspace};
 use crate::binder::BinderRef;
-use crate::inspector::{EntityInfo, InspectorEvent, MoreFields, SceneInfo, SectionInfo, Subject};
+use crate::inspector::{EntityInfo, InspectorEvent, SceneInfo, SectionInfo, Subject};
 
 impl Workspace {
     /// Accept a valid goal or time before replacing the inspector, or on an
@@ -124,10 +124,14 @@ impl Workspace {
             let found = linker.find_ambiguous_with(scene.prose(), &overrides);
             push_ambiguous(linker.ambiguous(), &found);
         }
+        let show_title = !matches!(
+            self.pane.open.as_ref().map(|open| (&open.target, &open.doc)),
+            Some((BinderRef::Scene(open), Doc::Scene(_))) if open == id
+        );
         Some(SceneInfo {
             meta,
             words,
-            used: self.used_scene_fields(),
+            show_title,
             mentions: self.project.mentions().entities_in(id),
             ambiguous,
             time: story.time,
@@ -141,13 +145,6 @@ impl Workspace {
             scenes: story.scenes,
             calendars: self.cards.calendars.clone(),
         })
-    }
-
-    /// The fields of the scene form that some scene uses, edits not written
-    /// yet included.
-    fn used_scene_fields(&self) -> MoreFields {
-        let metas = self.project.scenes().map(|(id, scene)| self.pending_meta.get(id).unwrap_or(scene.meta()));
-        metas.map(MoreFields::used_in).fold(MoreFields::default(), MoreFields::and)
     }
 
     pub(super) fn entity_info(&self, id: &Slug) -> EntityInfo {

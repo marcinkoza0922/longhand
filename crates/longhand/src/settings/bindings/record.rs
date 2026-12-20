@@ -9,13 +9,13 @@
 
 use std::time::Duration;
 
+use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::*;
 
 use super::{Cancel, Confirm, KeyBindingsView};
 use crate::keymap::describe::describe;
 use crate::keymap::edit;
 use crate::keymap::table::Conflict;
-use crate::picker::{Picker, PickerItem};
 
 /// How long after the last key recording ends by itself.
 const PAUSE: Duration = Duration::from_millis(1500);
@@ -154,40 +154,23 @@ impl KeyBindingsView {
         cx.notify();
     }
 
-    /// Choose the context of the binding being made, in a picker.
-    pub(super) fn choose_context(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(current) = self.recording.as_ref().and_then(|r| r.review.as_ref()).map(|r| r.context.clone()) else {
-            return;
-        };
+    /// Build the context dropdown menu for the binding being reviewed.
+    pub(super) fn context_menu(&self, current: Option<String>, cx: &Context<Self>) -> impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static {
         let contexts = self.table.contexts();
-        let items = contexts
-            .iter()
-            .map(|context| {
-                let current = edit::same_context(context.as_deref(), current.as_deref());
-                let detail = match (context, current) {
-                    (Some(raw), true) => Some(format!("Current · {raw}")),
-                    (Some(raw), false) => Some(raw.clone()),
-                    (None, true) => Some("Current".to_owned()),
-                    (None, false) => None,
-                };
-                let item = PickerItem::new(describe(context.as_deref()));
-                match detail {
-                    Some(detail) => item.detail(detail),
-                    None => item,
-                }
-            })
-            .collect();
-        let this = cx.entity().downgrade();
-        Picker::open(
-            "Where the keys work…",
-            items,
-            move |ix, window, cx| {
-                let Some(context) = contexts.get(ix).cloned() else { return };
-                this.update(cx, |view, cx| view.set_context(context, window, cx)).ok();
-            },
-            window,
-            cx,
-        );
+        let view = cx.entity().downgrade();
+        move |mut menu: PopupMenu, _, _| {
+            for context in &contexts {
+                let v = view.clone();
+                let choice = context.clone();
+                let checked = edit::same_context(context.as_deref(), current.as_deref());
+                menu = menu.item(
+                    PopupMenuItem::new(describe(context.as_deref())).checked(checked).on_click(move |_, window, cx| {
+                        v.update(cx, |view, cx| view.set_context(choice.clone(), window, cx)).ok();
+                    }),
+                );
+            }
+            menu
+        }
     }
 
     /// Save the binding being made.

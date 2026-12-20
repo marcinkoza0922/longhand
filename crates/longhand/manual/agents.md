@@ -54,7 +54,7 @@ stay too.
 ## Editorial guidelines
 <!-- keywords: style sheet, editorial, standing instructions, conventions, AGENTS.md -->
 
-Expand **Editorial** in the binder or open **Revise › Editorial**.
+Open **Story › Editorial**.
 Each item opens in a pane. To see a convention alongside your prose,
 choose **Split pane › Style sheet**. You can also find these documents
 by name in Go to anything or return to them with Back and Forward.
@@ -89,8 +89,7 @@ version. You can use these documents without connecting an agent.
 ## Editorial checks
 <!-- keywords: review brief, evidence, questions, read_editorial_check -->
 
-Open **Editorial › Checks** in the binder or **Revise › Editorial ›
-Checks and Review Brief**. Each check asks a question of a reader. Use
+Open **Story › Editorial › Checks and Review Brief**. Each check asks a question of a reader. Use
 **New check** or choose an example, then write your instructions,
 examples and exceptions together. Saving a new enabled check selects it
 for the brief. **Edit** lets you change its name, disable it or delete
@@ -118,7 +117,7 @@ Use `scene:` or `section:` to disambiguate a shared ID. Only `all`
 explicitly asks for the whole project. The agent can read the full
 questions with `read_editorial_check`. Listing checks starts no review.
 
-In **Editorial › Findings** (or **Revise › Findings**), filter by check. The inspector shows the
+In **View › Findings**, filter by check. The inspector shows the
 question, evidence references and any uncertainty. A change to the
 check is marked separately from a change in its supporting passages.
 Two checks can flag the same line independently. Dismissing one saves
@@ -216,13 +215,16 @@ It lists, in order:
    note. The selected proposal's changes are shown beside the list: fields
    one per row, prose line by line, with removed text in red with `−`, added
    text in green with `+`, and changed words underlined.
-2. **Notes**: open comments and suggestions on your scenes that someone
-   else wrote (a [reader](export.md#comparing-a-returned-draft), an agent
-   or the spelling and grammar checker), by scene in
-   reading order. Open the passage to **Reply** to or **Resolve** a
-   comment, or **Apply** or **Reject** a suggestion. See
-   [Annotations](annotations.md#comments-and-suggestions).
-3. **Stale** lists items whose source scenes changed or were deleted.
+2. **Findings**: open story findings (plot holes, loose ends, contradictions
+   and editorial checks) across the project.
+3. **Comments & suggestions**: open comments and suggestions on your scenes
+   that someone else wrote (a [reader](export.md#comparing-a-returned-draft),
+   an agent or the spelling and grammar checker), by scene in reading order.
+   Open the passage to **Reply** to or **Resolve** a comment, or **Apply**
+   or **Reject** a suggestion. See [Annotations](annotations.md#comments-and-suggestions).
+4. **Spelling & grammar**: live issues in the open document; pressing
+   {workspace::ShowDiagnostics} opens **Review** directly at the first issue.
+5. **Stale** lists items whose source scenes changed or were deleted.
    Open an item to [check it against its sources](#when-something-is-stale).
 
 In the panel, `Up` and `Down` (`j` and `k` in Helix and Vim) move through
@@ -235,7 +237,7 @@ details at full width, then **Open** to visit the item.
 
 To accept the selected proposal, press {workspace::AcceptProposal} or click
 **Accept**; to reject it, {workspace::RejectProposal} or **Reject**. Both
-are also under **Revise › Proposals**.
+are also under **Story › Proposals**.
 
 - **Accept** replaces the current version with the proposed one and keeps
   its provenance. If it is open with unsaved edits, they are saved first.

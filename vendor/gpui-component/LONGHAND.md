@@ -105,6 +105,11 @@ Each is marked with a `// longhand:` comment.
     which stretched footer buttons across the full width of the dialog and
     defeated `DialogFooter`'s `.justify_flex_end()`. Both now wrap with
     `div().flex_none()`. File: `src/dialog/footer.rs`.
+12. **Live highlight after synchronous search.** `ListState::search` checked
+    the previous frame's `rows_cache` to decide whether to highlight the first
+    row after `perform_search`, leaving nothing selected when a synchronous
+    delegate went from empty (or unrendered) to non-empty. It now checks the
+    delegate's live section/item counts. File: `src/list/list.rs`.
 
 The crate's own tests were not run here (its dev-dependencies build a second
 GPUI); the test-only `AppMenuBar` literal was given the new field so it

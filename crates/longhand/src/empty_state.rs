@@ -30,8 +30,6 @@ pub enum Empty {
     Findings,
     Sessions,
     Review,
-    /// Spelling and grammar, with nothing open that has prose.
-    Issues,
     /// History of a document, with none open.
     History,
     Commits,
@@ -72,7 +70,7 @@ const GO_TO_SCENE: (&str, &str) = ("Go to scene…", "picker::Scenes");
 
 impl Empty {
     #[cfg(test)]
-    const ALL: [Self; 17] = [
+    const ALL: [Self; 16] = [
         Self::Editor,
         Self::Timeline,
         Self::NothingDated,
@@ -82,7 +80,6 @@ impl Empty {
         Self::Findings,
         Self::Sessions,
         Self::Review,
-        Self::Issues,
         Self::History,
         Self::Commits,
         Self::Search,
@@ -136,14 +133,9 @@ impl Empty {
                 manual: "goals.md",
             },
             Self::Review => Content {
-                text: "No comments, suggestions, proposals or stale items to review.",
+                text: "No proposals, findings, comments, suggestions, spelling issues or stale items to review.",
                 buttons: &[],
                 manual: "agents.md#review",
-            },
-            Self::Issues => Content {
-                text: "Open a scene, entry or note to check spelling and grammar.",
-                buttons: &[GO_TO_SCENE],
-                manual: "annotations.md#spelling-and-grammar",
             },
             Self::History => Content {
                 text: "Open a document to compare or restore earlier versions.",

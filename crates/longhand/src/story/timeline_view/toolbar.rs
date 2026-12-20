@@ -1,18 +1,16 @@
-//! The timeline's header: the view dropdown, the order and lanes as chips, with the keys
-//! that cycle them, and how many events and scenes there are.
+//! The timeline's header: `+ New`, the order and lanes as chips, and how
+//! many events and scenes there are.
 
-use gpui_kit::component::kbd::Kbd;
 use gpui_kit::component::IconName;
 use gpui_kit::*;
 
 use super::model::{Lanes, Order};
-use super::{CONTEXT, Colors, CycleLanes, CycleOrder, TimelineView};
+use super::{Colors, CycleLanes, CycleOrder, TimelineView};
 use crate::binder::StoryView;
-use crate::view_switcher::view_title;
-use crate::story::toolbar::{ChipColors, chip, header, new_button, Controls};
+use crate::story::toolbar::{ChipColors, Controls, chip, header, new_button};
 
 impl TimelineView {
-    pub(super) fn render_toolbar(&self, c: Colors, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_toolbar(&self, c: Colors, _window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let entries = &self.data.entries;
         let events = entries.iter().filter(|e| !e.is_scene()).count();
         let scenes = entries.len() - events;
@@ -57,11 +55,10 @@ impl TimelineView {
             (c.muted, IconName::Info)
         };
         let controls = Controls::default()
-            .segmented("Order", Kbd::binding_for_action(&CycleOrder, Some(CONTEXT), window), order_chips, chips)
-            .segmented("Lanes", Kbd::binding_for_action(&CycleLanes, Some(CONTEXT), window), lane_chips, chips)
+            .segmented("Order", order_chips, chips)
+            .segmented("Lanes", lane_chips, chips)
             .summary(summary.join(" · "), color, icon);
         header(cx)
-            .child(view_title(StoryView::Timeline))
             .child(new_button(StoryView::Timeline, &self.focus, cx))
             .child(controls)
             .into_any_element()

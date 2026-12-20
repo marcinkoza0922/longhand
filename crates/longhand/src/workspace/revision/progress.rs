@@ -33,7 +33,7 @@ impl Workspace {
             }))
     }
 
-    fn progress_settings_changed(&mut self, cx: &mut Context<Self>) {
+    pub(in crate::workspace) fn progress_settings_changed(&mut self, cx: &mut Context<Self>) {
         self.persist_ui_state(cx);
         self.refresh_progress(cx);
         cx.notify();

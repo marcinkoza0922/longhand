@@ -90,25 +90,32 @@ pub(super) fn opening_excerpt(prose: &str) -> String {
     }
 }
 
-/// Characters (or all entities if there is no `character` type), plus any POV
-/// already in use, sorted by display name.
+/// Characters (including subtypes), the built-in narrator (unless a character
+/// fills that role), plus any POV already in use, sorted by display name.
 pub(super) fn pov_choices(project: &Project) -> Vec<(Slug, String)> {
     let mut map: BTreeMap<Slug, String> = BTreeMap::new();
-    let char_slug = Slug::new("character").ok();
-    let has_characters = char_slug.as_ref().is_some_and(|s| project.entity_type(s).is_some());
-    if let Some(kind) = char_slug.filter(|_| has_characters) {
-        for entity in project.entities_of(&kind) {
-            let meta = entity.meta();
-            map.insert(meta.id.clone(), meta.name.clone());
-        }
-    } else {
+    if let Ok(kind) = Slug::new("character") {
         for (id, entity) in project.entities() {
-            map.insert(id.clone(), entity.meta().name.clone());
+            if project.entity_type_is_or_subtype_of(&entity.meta().kind, &kind) {
+                map.insert(id.clone(), entity.meta().name.clone());
+            }
         }
+    }
+    if longhand_core::scene::should_include_narrator(map.iter().map(|(id, name)| (id.as_str(), name.as_str()))) {
+        map.insert(longhand_core::scene::narrator_slug(), longhand_core::scene::NARRATOR_NAME.to_owned());
     }
     for scene in project.structure.scenes() {
         if let Some(pov) = project.scene(scene).and_then(|s| s.meta().pov.as_ref()) {
-            let name = project.entity(pov).map_or_else(|| pov.to_string(), |e| e.meta().name.clone());
+            let name = project.entity(pov).map_or_else(
+                || {
+                    if pov.as_str() == longhand_core::scene::NARRATOR_ID {
+                        longhand_core::scene::NARRATOR_NAME.to_owned()
+                    } else {
+                        pov.to_string()
+                    }
+                },
+                |e| e.meta().name.clone(),
+            );
             map.entry(pov.clone()).or_insert(name);
         }
     }
@@ -209,10 +216,18 @@ impl<'a> Reader<'a> {
         let saved = scene.meta();
         let meta = self.pending.get(id).unwrap_or(saved).clone();
         let events = self.shown.get(id).map(Vec::as_slice).unwrap_or_default();
-        let pov = meta
-            .pov
-            .as_ref()
-            .map(|id| self.project.entity(id).map_or_else(|| id.to_string(), |entity| entity.meta().name.clone()));
+        let pov = meta.pov.as_ref().map(|id| {
+            self.project.entity(id).map_or_else(
+                || {
+                    if id.as_str() == longhand_core::scene::NARRATOR_ID {
+                        longhand_core::scene::NARRATOR_NAME.to_owned()
+                    } else {
+                        id.to_string()
+                    }
+                },
+                |entity| entity.meta().name.clone(),
+            )
+        });
         let pov_index = meta.pov.as_ref().and_then(|id| self.pov_order.get(id).copied());
         Some(SceneRow {
             label: crate::scene_title::display(&meta.title, scene.prose()),

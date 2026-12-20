@@ -1,4 +1,4 @@
-//! A scene's tabs (Details, Story, Notes) and an entity's sections in the
+//! A scene's tabs (Details, Story, Review) and an entity's sections in the
 //! inspector: mentions, ambiguous names, and filterable/capped references.
 
 use std::collections::BTreeMap;
@@ -26,7 +26,7 @@ impl Inspector {
         match self.tab {
             InspectorTab::Details => self.render_scene_details(info, c, cx),
             InspectorTab::Story => self.render_scene_story_tab(info, c, cx),
-            InspectorTab::Notes => self.render_scene_notes_tab(info, c, cx),
+            InspectorTab::Review => self.render_scene_review_tab(info, c, cx),
         }
     }
 
@@ -72,7 +72,7 @@ impl Inspector {
         section_stack(sections, c)
     }
 
-    fn render_scene_notes_tab(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
+    fn render_scene_review_tab(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         let mut sections = Vec::new();
         if let Some(orphaned) = self.render_orphaned_annotations(c, cx) {
             sections.push(orphaned);

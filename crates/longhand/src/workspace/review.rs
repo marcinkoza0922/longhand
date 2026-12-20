@@ -74,6 +74,7 @@ impl Workspace {
         self.review_dirty = false;
         let (proposals, problems) = self.project.proposals();
         let mut items: Vec<ReviewItem> = proposals.iter().map(|p| ReviewItem::Proposal(self.proposal_item(p))).collect();
+        items.extend(self.review_finding_items().into_iter().map(ReviewItem::Finding));
         items.extend(self.note_items(cx).into_iter().map(ReviewItem::Note));
         items.extend(self.stale_items().into_iter().map(ReviewItem::Stale));
         let root = self.project.root().to_path_buf();
@@ -211,6 +212,9 @@ impl Workspace {
     /// undo). A proposal: open its record, keeping the keyboard in Review.
     fn activate_review_item(&mut self, item: &ReviewItem, window: &mut Window, cx: &mut Context<Self>) {
         match item {
+            ReviewItem::Finding(finding) => {
+                self.open_item(BinderRef::Finding(finding.id.clone()), true, window, cx);
+            }
             ReviewItem::Note(note) => {
                 if self.project.scene(&note.scene).is_none() {
                     return self.review_changed(cx);
@@ -229,6 +233,17 @@ impl Workspace {
                 Some(target) => self.open_item(target.clone(), false, window, cx),
                 None => self.report("The original was deleted.".into(), cx),
             },
+            ReviewItem::Diagnostic(d) => {
+                if let Some(editor) = self.prose_editor(cx) {
+                    let index = d.index;
+                    editor.update(cx, |editor, cx| {
+                        if index < editor.diagnostics().len() {
+                            editor.focus(window, cx);
+                            editor.reveal_diagnostic(index, window, cx);
+                        }
+                    });
+                }
+            }
             // Like a proposal: the keyboard stays in Review, to step on.
             ReviewItem::Stale(stale) => match &stale.target {
                 Some(target) => self.open_item(target.clone(), false, window, cx),
@@ -380,7 +395,8 @@ impl Workspace {
     }
 
     pub(super) fn on_show_diagnostics(&mut self, _: &ShowDiagnostics, window: &mut Window, cx: &mut Context<Self>) {
-        self.show_bottom_panel_at(Tab::Diagnostics, window, cx);
+        self.show_bottom_panel_at(Tab::Review, window, cx);
+        self.bottom_panel.update(cx, |panel, cx| panel.select_first_diagnostic(cx));
     }
 
     /// Show the panel at a tab, with the keyboard in it.
@@ -415,7 +431,9 @@ impl Workspace {
         match item {
             None => self.report("Nothing to review.".into(), cx),
             Some(ReviewItem::Proposal(_)) => self.show_bottom_panel_at(Tab::Review, window, cx),
-            Some(item @ ReviewItem::Note(_)) => self.activate_review_item(&item, window, cx),
+            Some(item @ (ReviewItem::Finding(_) | ReviewItem::Note(_) | ReviewItem::Diagnostic(_))) => {
+                self.activate_review_item(&item, window, cx);
+            }
             // Opened with the keyboard in it, as a note's scene is.
             Some(ReviewItem::Stale(stale)) => match stale.target {
                 Some(target) => self.open_item(target, true, window, cx),

@@ -233,9 +233,40 @@ impl Render for Inspector {
         self.next_stop = 0;
         let c = Colors::new(cx);
         let subject = self.subject.clone();
-        let tabs = match &subject {
-            Subject::Scene(info) => Some(self.render_scene_tabs(info, c, cx)),
-            Subject::None | Subject::Section(_) | Subject::Entity(_) | Subject::Record(_) | Subject::Finding(_) => None,
+        let header = match &subject {
+            Subject::Scene(info) => self.render_scene_header(info, c, cx),
+            Subject::None | Subject::Section(_) | Subject::Entity(_) | Subject::Record(_) | Subject::Finding(_) => {
+                let label = match &subject {
+                    Subject::Section(info) => info.level.as_str(),
+                    Subject::Entity(_) => "Entry",
+                    Subject::Record(info) => info.kind,
+                    Subject::Finding(_) => "Finding",
+                    Subject::None | Subject::Scene(_) => "Inspector",
+                };
+                h_flex()
+                    .flex_none()
+                    .h(px(36.))
+                    .pl_3()
+                    .pr_1()
+                    .items_center()
+                    .border_b_1()
+                    .border_color(c.border)
+                    .text_xs()
+                    .font_medium()
+                    .text_color(c.muted)
+                    .child(div().flex_1().min_w_0().truncate().child(label.to_owned()))
+                    .child(
+                        div().debug_selector(|| "inspector-hide".into()).flex_none().child(
+                            Button::new("inspector-hide")
+                                .ghost()
+                                .xsmall()
+                                .icon(IconName::PanelRightClose)
+                                .tooltip(crate::keys::tooltip("Hide inspector", &ToggleInspector, cx))
+                                .on_click(|_, window, cx| window.dispatch_action(ToggleInspector.boxed_clone(), cx)),
+                        ),
+                    )
+                    .into_any_element()
+            }
         };
         let body = match &subject {
             Subject::Section(info) => {
@@ -290,27 +321,7 @@ impl Render for Inspector {
             .size_full()
             .bg(theme.sidebar)
             .text_color(theme.sidebar_foreground)
-            .child(
-                h_flex()
-                    .flex_none()
-                    .pl_3()
-                    .pr_1()
-                    .py_1()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(div().flex_1().py_1().child("INSPECTOR"))
-                    .child(
-                        div().debug_selector(|| "inspector-hide".into()).child(
-                            Button::new("inspector-hide")
-                                .ghost()
-                                .xsmall()
-                                .icon(IconName::PanelRightClose)
-                                .tooltip(crate::keys::tooltip("Hide inspector", &ToggleInspector, cx))
-                                .on_click(|_, window, cx| window.dispatch_action(ToggleInspector.boxed_clone(), cx)),
-                        ),
-                    ),
-            )
-            .children(tabs)
+            .child(header)
             .child(
                 div().flex_1().min_h_0().child(
                     v_flex().size_full().px_2().pt_2().pb_3().text_color(c.fg).child(body).overflow_y_scrollbar(),

@@ -324,7 +324,7 @@ impl Render for OutlineView {
         let any_expanded = has_sections && self.manuscript.sections.iter().any(|s| !self.collapsed.contains(&s.id));
         let header = controls::Header {
             width: self.viewport,
-            compact: None,
+            has_columns: true,
             legend: self.legend,
             has_sections,
             any_collapsed,

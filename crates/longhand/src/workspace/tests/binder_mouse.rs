@@ -121,6 +121,8 @@ fn deleting_from_a_row_menu_confirms_the_clicked_scene(cx: &mut TestAppContext) 
 fn leaving_an_inspector_draft_with_the_mouse_targets_the_original_scene(cx: &mut TestAppContext) {
     let (_dir, root, _ws, cx) = setup(cx);
     cx.update(|window, _| window.activate_window());
+    cx.simulate_keystrokes("ctrl-alt-i");
+    cx.run_until_parked();
     for field in ["inspector-more", "inspector-goal-input"] {
         let at = cx.debug_bounds(field).unwrap().center();
         cx.simulate_click(at, Modifiers::none());
@@ -238,7 +240,6 @@ fn nothing_shows_where_nothing_would_happen(cx: &mut TestAppContext) {
         ("scene:a1", "scene:a1", 0.5),          // itself
         ("scene:a1", "scene:a2", 0.2),          // where it is
         ("scene:a1", "section:one", 0.5),       // a part holds no scenes
-        ("scene:a1", "group:codex", 0.5),       // elsewhere
         ("section:one", "section:alpha", 0.5),  // inside itself
         ("section:gamma", "section:two", 0.5),  // the last in it already
         ("section:alpha", "section:beta", 0.2), // where it is
@@ -299,6 +300,7 @@ fn with_a_filter_rows_are_only_dropped_into_others(cx: &mut TestAppContext) {
 #[gpui::test]
 fn entries_and_notes_are_dragged_into_types_and_folders(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
+    click("binder-tab-codex", cx);
     expand(&workspace, "type:character", cx);
     let kind = |workspace: &Entity<Workspace>, cx: &mut VisualTestContext| {
         workspace.read_with(cx, |ws, _| ws.project.entity(&slug("mara")).unwrap().meta().kind.clone())
@@ -313,6 +315,7 @@ fn entries_and_notes_are_dragged_into_types_and_folders(cx: &mut TestAppContext)
     drag_and_drop("entity:mara", "type:location", 0.5, cx);
     assert_eq!(kind(&workspace, cx), slug("location"));
 
+    click("binder-tab-notes", cx);
     drag_and_drop("note:Ideas.md", "note-folder:Act two", 0.5, cx);
     assert!(root.join("notes/Act two/Ideas.md").is_file());
     expand(&workspace, "note-folder:Act two", cx);
@@ -323,6 +326,7 @@ fn entries_and_notes_are_dragged_into_types_and_folders(cx: &mut TestAppContext)
 #[gpui::test]
 fn resting_on_a_folded_row_opens_it(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
+    click("binder-tab-notes", cx);
     let shown = |workspace: &Entity<Workspace>, cx: &mut VisualTestContext| {
         let row = BinderRef::Note(NotePath::new("Act two/Flood.md").unwrap()).id();
         workspace.read_with(cx, |ws, cx| ws.binder.read(cx).index_of(&row).is_some())
@@ -337,7 +341,7 @@ fn resting_on_a_folded_row_opens_it(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_list_scrolls_near_its_edges(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
-    cx.simulate_resize(gpui::size(px(1280.), px(400.)));
+    cx.simulate_resize(gpui::size(px(1280.), px(260.)));
     cx.run_until_parked();
     let scrolled = |workspace: &Entity<Workspace>, cx: &mut VisualTestContext| {
         workspace.read_with(cx, |ws, cx| ws.binder.read(cx).scroll_handle().0.borrow().base_handle.offset().y)
@@ -376,22 +380,19 @@ fn the_plus_of_a_row_adds_to_that_row(cx: &mut TestAppContext) {
     assert_eq!(manuscript(&workspace, cx), made);
 
     // A subtype of a type: an entry in it.
+    click("binder-tab-codex", cx);
     expand(&workspace, "type:character", cx);
     add_to("type:character-minor", cx);
-    cx.simulate_input("Hale");
-    cx.simulate_keystrokes("enter");
-    cx.run_until_parked();
+    answer("Hale", cx);
     workspace.read_with(cx, |ws, _| {
         assert_eq!(ws.project.entity(&slug("hale")).unwrap().meta().kind, slug("character-minor"));
     });
 
     // A folder: a menu, since there is a choice.
+    click("binder-tab-notes", cx);
     add_to("note-folder:Act two", cx);
-    cx.simulate_keystrokes("down enter");
-    cx.run_until_parked();
-    cx.simulate_input("Storm");
-    cx.simulate_keystrokes("enter");
-    cx.run_until_parked();
+    cx.simulate_keystrokes("down enter"); cx.run_until_parked();
+    answer("Storm", cx);
     assert!(root.join("notes/Act two/Storm.md").is_file());
 }
 
@@ -408,15 +409,12 @@ fn rows_that_hold_nothing_have_no_plus(cx: &mut TestAppContext) {
 }
 
 fn answer(text: &str, cx: &mut VisualTestContext) {
-    cx.simulate_input(text);
-    cx.simulate_keystrokes("enter");
-    cx.run_until_parked();
+    cx.simulate_input(text); cx.simulate_keystrokes("enter"); cx.run_until_parked();
 }
 
 fn click(selector: &'static str, cx: &mut VisualTestContext) {
     let at = cx.debug_bounds(selector).unwrap_or_else(|| panic!("no {selector}")).center();
-    cx.simulate_click(at, Modifiers::none());
-    cx.run_until_parked();
+    cx.simulate_click(at, Modifiers::none()); cx.run_until_parked();
 }
 
 fn check_entry(ws: &Entity<Workspace>, id: &str, kind: &str, cx: &mut VisualTestContext) {
@@ -432,6 +430,7 @@ fn check_entry(ws: &Entity<Workspace>, id: &str, kind: &str, cx: &mut VisualTest
 #[gpui::test]
 fn codex_plus_offers_all_types_and_calendar_whatever_is_open(cx: &mut TestAppContext) {
     let (_dir, root, ws, cx) = setup(cx);
+    click("binder-tab-codex", cx);
     expand(&ws, "type:character", cx);
     add_to("type:character-minor", cx);
     answer("Fox", cx);
@@ -479,6 +478,7 @@ fn codex_plus_offers_all_types_and_calendar_whatever_is_open(cx: &mut TestAppCon
 #[gpui::test]
 fn codex_context_menu_starts_the_same_picker_in_a_blank_novel(cx: &mut TestAppContext) {
     let (_dir, _root, ws, cx) = super::setup_with_root(cx);
+    click("binder-tab-codex", cx);
     let at = in_row("group:codex", 0.5, cx);
     cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::none());
     cx.simulate_mouse_up(at, MouseButton::Right, Modifiers::none());

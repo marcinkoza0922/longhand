@@ -343,7 +343,7 @@ fn button(
         .xsmall()
         .outline()
         .selected(selected)
-        .dropdown_caret(matches!(id, "filter-scenes" | "columns" | "card-details"))
+        .dropdown_caret(matches!(id, "filter-scenes" | "columns"))
         .label(label)
         .tooltip(crate::keys::tooltip(tip, &action, cx))
         .on_click(move |_, window, cx| {

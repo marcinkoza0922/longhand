@@ -64,6 +64,7 @@ fn outline_drills_down_steps_up_expands_and_edits_section_synopsis(cx: &mut Test
     assert!(novel.drawn("outline-untitled-scene"));
 
     // Edit Chapter 1's synopsis directly in the inspector after selecting its row.
+    novel.keys("ctrl-alt-i");
     novel.click("outline-section-chapter-1");
     assert_eq!(novel.selected(), Some(BinderRef::Section(slug("chapter-1"))));
     novel.click("inspector-section-synopsis");

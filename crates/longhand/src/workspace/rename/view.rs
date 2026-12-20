@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex,
@@ -225,21 +226,70 @@ impl Preview {
         cx.notify();
     }
 
-    fn row(&self, row: &Row, cx: &App) -> Div {
+    fn row(&self, row: &Row, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
         let check = |yes| if yes { "☑" } else { "☐" };
-        let line = h_flex().gap_2().w_full().min_w_0();
+        let line = h_flex().gap_2().w_full().min_w_0().items_center();
         match row {
             Row::Mapping(i) => {
-                let old = self.review.old.spellings().get(*i).cloned().unwrap_or_default();
-                let new = self
-                    .mapping
-                    .get(i)
-                    .and_then(|j| self.review.new.spellings().get(*j))
-                    .map_or("Leave unchanged", String::as_str);
-                let alias = if *i == 0 { "Name" } else { "Alias" };
+                let source = *i;
+                let old = self.review.old.spellings().get(source).cloned().unwrap_or_default();
+                let current = self.mapping.get(&source).copied();
+                let new = current
+                    .and_then(|j| self.review.new.spellings().get(j))
+                    .map_or("Leave unchanged", String::as_str)
+                    .to_owned();
+                let spellings: Vec<String> = self.review.new.spellings().to_vec();
+                let alias = if source == 0 { "Name" } else { "Alias" };
+                let view = cx.entity().downgrade();
                 line.child(div().w(px(52.)).text_xs().text_color(muted).child(alias))
-                    .child(div().truncate().font_medium().child(format!("{old}  →  {new}  ▾")))
+                    .child(div().truncate().font_medium().child(format!("{old}  →")))
+                    .child(
+                        div()
+                            .flex_none()
+                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                            .child(
+                                Button::new(("rename-map", source))
+                                    .outline()
+                                    .xsmall()
+                                    .dropdown_caret(true)
+                                    .label(new)
+                                    .dropdown_menu(move |mut menu: PopupMenu, _, _| {
+                                        let v = view.clone();
+                                        menu = menu.item(
+                                            PopupMenuItem::new("Leave unchanged")
+                                                .checked(current.is_none())
+                                                .on_click(move |_, _, cx| {
+                                                    v.update(cx, |this, cx| {
+                                                        this.mapping.remove(&source);
+                                                        this.rebuild(source);
+                                                        cx.notify();
+                                                    })
+                                                    .ok();
+                                                }),
+                                        );
+                                        if !spellings.is_empty() {
+                                            menu = menu.separator();
+                                        }
+                                        for (target, spelling) in spellings.iter().enumerate() {
+                                            let v = view.clone();
+                                            menu = menu.item(
+                                                PopupMenuItem::new(spelling.clone())
+                                                    .checked(current == Some(target))
+                                                    .on_click(move |_, _, cx| {
+                                                        v.update(cx, |this, cx| {
+                                                            this.mapping.insert(source, target);
+                                                            this.rebuild(source);
+                                                            cx.notify();
+                                                        })
+                                                        .ok();
+                                                    }),
+                                            );
+                                        }
+                                        menu
+                                    }),
+                            ),
+                    )
             }
             Row::Group { title, range, count, book } => {
                 let selected = self.choices.range(range.clone()).count();

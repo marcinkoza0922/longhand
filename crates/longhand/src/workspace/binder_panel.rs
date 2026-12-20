@@ -11,12 +11,12 @@ use gpui_kit::*;
 use longhand_core::num::LossyFrom;
 
 use super::notes::divider;
-use super::status_bar::WordCounts;
 use super::{
     BINDER_CONTEXT, ClearBinderFilter, FilterBinder, FocusEditor, OpenItem,
-    ToggleEmptyTypes, Workspace, format_count,
+    ToggleEmptyTypes, Workspace,
 };
 use crate::binder::{self, BinderRef, Section};
+use crate::ui_state::BinderTab;
 
 mod adding;
 mod dragging;
@@ -58,6 +58,15 @@ impl Workspace {
         }
     }
 
+    pub(super) fn set_binder_tab(&mut self, tab: BinderTab, cx: &mut Context<Self>) {
+        if self.binder_tab == tab {
+            return;
+        }
+        self.binder_tab = tab;
+        self.refresh_binder(cx);
+        self.persist_ui_state(cx);
+    }
+
     pub(super) fn refresh_binder(&mut self, cx: &mut Context<Self>) {
         self.clear_story_cache();
         crate::commands::LowestLevel::set(&self.project.levels().chapter_level().name, cx);
@@ -66,7 +75,13 @@ impl Workspace {
         let selected = self.binder.read(cx).selected_item().map(|item| item.id.clone());
         let filter = self.binder_filter.read(cx).value();
         self.keep_expanded_notes(&filter, cx);
-        let items = binder::items(&self.project, &filter, &self.expanded_notes.rows, self.show_empty_types);
+        let items = binder::items_for_tab(
+            &self.project,
+            self.binder_tab,
+            &filter,
+            &self.expanded_notes.rows,
+            self.show_empty_types,
+        );
         self.binder.update(cx, |tree, cx| tree.set_items(items, cx));
         if let Some(id) = selected {
             self.select_row(&id, cx);
@@ -174,20 +189,53 @@ impl Workspace {
         });
     }
 
-    pub(super) fn select_in_binder(&self, item: &BinderRef, cx: &mut Context<Self>) {
+    pub(super) fn select_in_binder(&mut self, item: &BinderRef, cx: &mut Context<Self>) {
+        if let Some(tab) = labels::tab_for(item)
+            && tab != self.binder_tab
+            && self.binder_filter.read(cx).value().trim().is_empty()
+        {
+            self.binder_tab = tab;
+            let items = binder::items_for_tab(
+                &self.project,
+                self.binder_tab,
+                "",
+                &self.expanded_notes.rows,
+                self.show_empty_types,
+            );
+            self.binder.update(cx, |tree, cx| tree.set_items(items, cx));
+            self.persist_ui_state(cx);
+        }
+        self.select_in_current_tab(item, cx);
+    }
+
+    /// Highlight `item` if it belongs to the currently visible sidebar tree,
+    /// without switching the tab the writer chose.
+    pub(super) fn select_in_current_tab(&self, item: &BinderRef, cx: &mut Context<Self>) {
         let id = match item {
-            BinderRef::View(binder::StoryView::Progress) => {
+            BinderRef::View(binder::StoryView::Progress | binder::StoryView::Findings)
+            | BinderRef::Editorial(_)
+            | BinderRef::Finding(_)
+            | BinderRef::Manual
+            | BinderRef::Settings
+            | BinderRef::Import => {
                 self.binder.update(cx, |tree, cx| tree.set_selected_index(None, cx));
                 return;
             }
             BinderRef::Event(id) => BinderRef::Entity(id.clone()).id(),
             BinderRef::Manuscript(_) if self.binder.read(cx).index_of(&item.id()).is_none() => binder::MANUSCRIPT.id(),
-            BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::Scene(_) | BinderRef::EntityType(_)
+            BinderRef::Group(_)
+            | BinderRef::Section(_)
+            | BinderRef::Scene(_)
+            | BinderRef::EntityType(_)
             | BinderRef::Entity(_)
-            | BinderRef::View(binder::StoryView::Timeline | binder::StoryView::Knowledge | binder::StoryView::Findings)
-            | BinderRef::Manuscript(_) | BinderRef::Editorial(_) | BinderRef::Calendar(_) | BinderRef::Fact(_)
-            | BinderRef::Thread(_) | BinderRef::Finding(_) | BinderRef::Manual | BinderRef::Settings
-            | BinderRef::Import | BinderRef::Note(_) | BinderRef::NoteFolder(_) | BinderRef::Research(_)
+            | BinderRef::View(binder::StoryView::Timeline | binder::StoryView::Knowledge)
+            | BinderRef::Manuscript(_)
+            | BinderRef::Calendar(_)
+            | BinderRef::Fact(_)
+            | BinderRef::Thread(_)
+            | BinderRef::Note(_)
+            | BinderRef::NoteFolder(_)
+            | BinderRef::Research(_)
             | BinderRef::ResearchFolder(_) => item.id(),
         };
         self.select_row(&id, cx);
@@ -226,10 +274,9 @@ impl Workspace {
         self.pane.target().cloned()
     }
 
-    pub(super) fn render_binder(&self, counts: &WordCounts, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn render_binder(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let drag = self.drag_marks(cx);
         let theme = cx.theme();
-        let counts = counts.by_item.clone();
         let manuscript_rows: std::collections::HashSet<_> = self
             .project
             .manuscripts()
@@ -243,9 +290,6 @@ impl Workspace {
                 }
             })
             .collect();
-        let books: std::collections::HashSet<_> =
-            manuscript_rows.iter().cloned().chain([binder::MANUSCRIPT.id()]).collect();
-        let stale = self.stale_ids.clone();
         let beside_id = self.beside.as_ref().and_then(|pane| pane.target()).map(BinderRef::id);
         let (muted, warning, border, primary) =
             (theme.muted_foreground, theme.warning, theme.sidebar_border, theme.primary);
@@ -253,8 +297,7 @@ impl Workspace {
         let split = self.split_label();
         let levels = self.project.levels().clone();
         let mistakes = self.misplaced_sections();
-        let mut notes = self.finding_notes();
-        notes.extend(self.research_labels());
+        let notes = self.research_labels();
         let icons = self.binder_icons();
         let [manuscript, codex] = crate::theme::section_colors(cx);
         let book_color = crate::theme::manuscript_color(cx);
@@ -269,6 +312,7 @@ impl Workspace {
             .border_r_1()
             .border_color(theme.sidebar_border)
             .child(self.render_binder_title(cx))
+            .child(self.render_binder_tabs(cx))
             .on_action(cx.listener(Self::on_binder_first))
             .on_action(cx.listener(Self::on_binder_last))
             .child(div().px_2().pb_2().child(Input::new(&self.binder_filter).small()))
@@ -276,8 +320,7 @@ impl Workspace {
             .child(self.drag_area(
                 tree(&self.binder, move |ix, entry, selected, _, cx| {
                     let item = entry.item();
-                    // The line that sets Notes apart from the rest: what is
-                    // under it belongs nowhere else.
+                    // The line that sets Notes/Research apart.
                     if item.id == binder::NOTES_DIVIDER {
                         return divider(ix, border);
                     }
@@ -299,17 +342,6 @@ impl Workspace {
                     } else {
                         div().w_3().into_any_element()
                     };
-                    let words = counts.get(&item.id).filter(|w| **w > 0 || books.contains(&item.id)).map(|w| format_count(*w));
-                    // A stale record: a dot, and the word, so color isn't the
-                    // only sign; a collapsed group, how many it holds.
-                    let stale = match stale.get(&item.id) {
-                        Some(_) if !entry.is_folder() => Some("stale".to_owned()),
-                        Some(n) if !entry.is_expanded() => Some(format!("{n} stale")),
-                        _ => None,
-                    }
-                    .map(|label| {
-                        h_flex().flex_none().pr_2().gap_1().text_xs().text_color(warning).child("●").child(label)
-                    });
                     // A section the novel's levels don't allow where it is.
                     let misplaced = mistakes.get(&item.id).cloned().map(|message| {
                         h_flex()
@@ -366,7 +398,6 @@ impl Workspace {
                             name.font_weight(FontWeight::MEDIUM)
                         }
                     });
-                    // The same room in every row, so that the counts line up.
                     let add = h_flex().flex_none().w_5().justify_end().children(add_button);
                     let is_beside = beside_id.as_ref() == Some(&item.id);
                     let row = h_flex()
@@ -404,10 +435,8 @@ impl Workspace {
                                     .child(name),
                             )
                             .children(beside_mark)
-                            .children(stale)
                             .children(misplaced)
                             .children(note.map(|note| div().flex_none().pr_2().text_xs().text_color(muted).child(note)))
-                            .children(words.map(|w| div().flex_none().text_xs().text_color(muted).child(w)))
                             .child(add),
                     )
                 })

@@ -112,15 +112,6 @@ impl StoryView {
         Self::ALL.into_iter().find(|v| v.key() == key)
     }
 
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Timeline => "Timeline",
-            Self::Knowledge => "Knowledge Matrix",
-            Self::Findings => "Findings",
-            Self::Progress => "Progress",
-        }
-    }
-
     /// Where the view lives in pickers and recent items: "Codex › Timeline",
     /// "Editorial › Findings", "View › Progress".
     pub fn path(self) -> String {
@@ -169,9 +160,9 @@ impl ManuscriptView {
         }
     }
 
-    /// "Project › Outline".
+    /// "Manuscript › Outline".
     pub fn path(self) -> String {
-        format!("Project › {}", self.label())
+        format!("Manuscript › {}", self.label())
     }
 
     pub fn icon(self) -> gpui_kit::assets::IconName {

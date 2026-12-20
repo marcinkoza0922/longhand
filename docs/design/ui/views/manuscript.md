@@ -105,10 +105,10 @@ scene** ghost card.
 - **Card level, sizes and Display**: pick **Parts**, **Chapters** or
   **Scenes** in the toolbar (or **Display**), press `C` for **Compact**, `=`
   and `-` to step **Compact / Medium / Large**, and open **Display** for
-  **Color cards by** (`S`: None, Status, POV, Thread — a 3 px left stripe),
-  **Group by** (Structure, Status, POV, Thread), **Layout** (`M`: Rows or
-  swimlane Columns), opening-prose fallback and scene numbers (all saved in
-  UI state).
+  card size, **Color cards by** (`S`: None, Status, POV, Thread — a 3 px left
+  stripe), **Group by** (Structure, Status, POV, Thread), **Layout** (`M`:
+  Rows or swimlane Columns), opening-prose fallback, scene numbers,
+  **Show thread legend**, and **Card details…** (all saved in UI state).
 - **Inline editing and menus**: click a selected title or press `E` to rename
   inline (`Tab` moves into the synopsis); each card and section heading frames
   its synopsis in a subtle bordered field with a pencil icon (dashed when
@@ -127,9 +127,9 @@ scene** ghost card.
   headings, `Backspace` steps up, and `Alt+Up`/`Alt+Down` or
   `Ctrl+Shift+Left`/`Right` reorder.
 
-**Card details** (`D`) shows checked fields, their order and move controls
-for the current card size. **More** holds controls that would overflow a
-narrow pane. Point for the full value and click to edit. Both the corkboard
+**Display › Card details…** (`D`) shows checked fields, their order and move
+controls for the current card size. **More** holds collapse/new controls when
+a pane is narrow. Point for the full value and click to edit. Both the corkboard
 and outline show section fields below their row or heading. A click edits
 the field.
 
@@ -149,7 +149,8 @@ POV, Synopsis, Goal, Words, Time and Threads.
   updates the table and leaves the list open. Type to search or use arrows
   and Space. Escape or a click outside dismisses it. **Compact
   outline** keeps Scene, Status, POV, Words and Threads. **Show all columns**
-  restores the full table. The arrow keys skip hidden columns. Hiding the
+  restores the full table, and **Show thread legend** toggles the thread key
+  below the header. The arrow keys skip hidden columns. Hiding the
   sorted column restores manuscript order. Scene fields start hidden.
   The heading arrow (`Shift+C`) opens move, resize and wrap commands.
   The Scene column stays pinned when scrolling horizontally. The table

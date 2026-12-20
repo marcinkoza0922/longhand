@@ -127,9 +127,9 @@ to check three scenes a day for dialogue, follow these steps.
 3. Click **Daily goal…** or press {progress::FocusGoals}. Choose
    **Scenes reviewed**, enter `3` and confirm. Leave the number blank
    to show a count without a target.
-4. Choose **Next scene to review**. After reading, choose **Revise →
-   Finish Scene Review** ({workspace::FinishSceneReview}), even if you
-   didn’t change a word. Use **Revise → Next Scene to Review** to continue.
+4. Choose **Next scene to review**. After reading, choose **Story ›
+   Revision Pass › Finish Scene Review** ({workspace::FinishSceneReview}), even if you
+   didn’t change a word. Use **Next Scene to Review** to continue.
 
 The status bar follows your daily revision goal. Click it to return to
 Progress. The list puts scenes still to check first. Click any scene to

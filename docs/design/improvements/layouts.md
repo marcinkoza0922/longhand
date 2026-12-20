@@ -1,4 +1,11 @@
-# Writing and Reviewing layouts (milestone 29, done)
+# Writing and Reviewing layouts (milestone 29, superseded)
+
+> **Superseded (UI simplification, Phase 1):** The dual Writing / Reviewing
+> layout switcher and per-layout spacing overrides were removed to reduce
+> mode complexity. New projects now start quiet by default (inspector closed,
+> bottom panel closed, [Clean page](../editor/README.md#clean-page) on), and
+> writers toggle panels and marks directly. Prose line length and spacing are
+> configured in [Settings › Appearance](../ui/settings.md#the-pages).
 
 In *Harbour*, open *Arrival*. Select a sentence by a comment, press
 `Ctrl+K L` and keep writing. The binder stays and the marks disappear.

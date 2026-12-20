@@ -99,7 +99,7 @@ impl Workspace {
             Some(BinderRef::Scene(id)) => self.scene_label(id),
             Some(BinderRef::Manuscript(view)) => view.label().to_owned(),
             Some(target) => self.title_of(target).unwrap_or_default(),
-            None => "Project".into(),
+            None => "Manuscript".into(),
         }
     }
 
@@ -193,7 +193,7 @@ impl Workspace {
             Some(doc.view())
         });
         let title = if matches!(pane.target(), Some(BinderRef::Manuscript(_))) {
-            "Project".to_owned()
+            "Manuscript".to_owned()
         } else {
             self.pane_title(pane)
         };
@@ -234,11 +234,15 @@ impl Workspace {
                         .child("● Not saved"),
                 )
             })
-            .child(self.planning_buttons(pane, view, compact, cx));
+            .when_some(view, |this, current| {
+                this.child(self.planning_buttons(pane, current, compact, cx))
+            });
         if self.beside.is_none() {
             return header.when(pane.open.is_some(), |this| {
-                this.child(div().flex_none().w(px(1.)).h(px(16.)).bg(divider_color))
-                    .child(self.split_button(cx))
+                this.when(view.is_some(), |this| {
+                    this.child(div().flex_none().w(px(1.)).h(px(16.)).bg(divider_color))
+                })
+                .child(self.split_button(cx))
             });
         }
         header.child(
@@ -282,18 +286,17 @@ impl Workspace {
     fn planning_buttons(
         &self,
         pane: &Pane,
-        current: Option<ManuscriptView>,
+        current: ManuscriptView,
         compact: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         if compact {
             let focus = pane.focus.clone();
-            let icon = current.map_or(IconName::LayoutGrid, ManuscriptView::icon);
             return Button::new("pane-views")
                 .outline()
                 .small()
-                .icon(icon)
-                .label(current.map_or("Views", ManuscriptView::label))
+                .icon(current.icon())
+                .label(current.label())
                 .dropdown_caret(true)
                 .dropdown_menu(move |menu, _, _| {
                     ManuscriptView::ALL.into_iter().fold(
@@ -302,7 +305,7 @@ impl Workspace {
                             menu.item(
                                 PopupMenuItem::new(view.label())
                                     .icon(view.icon())
-                                    .checked(current == Some(view))
+                                    .checked(current == view)
                                     .action(view.open()),
                             )
                         },
@@ -323,7 +326,7 @@ impl Workspace {
             .border_color(border)
             .children(ManuscriptView::ALL.map(|view| {
                 let tip = crate::keys::tooltip(view.label(), view.open().as_ref(), cx);
-                let active = current == Some(view);
+                let active = current == view;
                 let button = Button::new(view.key())
                     .xsmall()
                     .ghost()
@@ -368,7 +371,7 @@ impl Workspace {
             .xsmall()
             .ghost()
             .icon(IconName::Columns2)
-            .label("Split pane")
+            .tooltip("Split pane")
             .dropdown_caret(true)
             .dropdown_menu_with_anchor(Anchor::TopRight, move |mut menu, _, _| {
                 menu = menu.label("Open in right pane");

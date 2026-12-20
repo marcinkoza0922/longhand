@@ -15,18 +15,18 @@ use crate::binder::BinderRef;
 use crate::manuscript::cards::new_scene_button;
 use crate::manuscript::dropdown::Kind;
 use crate::manuscript::model::{ChildLevel, Manuscript, SectionRow};
-use crate::manuscript::{CollapseAll, ExpandAll, FilterScenes, GoToParent, ToggleThreadLegend};
+use crate::manuscript::{CollapseAll, ExpandAll, FilterScenes, GoToParent};
 use crate::story::StoryEvent;
 
 pub(in crate::manuscript) struct Header {
     pub width: Pixels,
-    pub compact: Option<bool>,
+    pub has_columns: bool,
     pub legend: bool,
     pub has_sections: bool,
     pub any_collapsed: bool,
     pub any_expanded: bool,
     pub popup: Option<(Kind, AnyElement)>,
-    /// Optional corkboard "View" dropdown trigger rendered in the right cluster.
+    /// Optional corkboard "Display" dropdown trigger rendered in the right cluster.
     pub view_options: Option<AnyElement>,
     /// Optional corkboard card-level segmented switcher (e.g. Parts | Chapters | Scenes).
     pub level_switcher: Option<AnyElement>,
@@ -41,7 +41,7 @@ impl Header {
     ) -> Div {
         let Self {
             width,
-            compact,
+            has_columns,
             legend,
             has_sections,
             any_collapsed,
@@ -50,24 +50,22 @@ impl Header {
             view_options,
             level_switcher,
         } = self;
-        let details = compact.is_some();
-        let narrow = width < px(if details { 540. } else { 420. });
-        let small = width < px(345.);
-        let mut attach = |button: AnyElement, kind: Kind| {
-            let menu = popup.take_if(|(k, _)| *k == kind);
+        let narrow = width < px(if has_columns { 360. } else { 460. });
+        let small = width < px(320.);
+        let mut attach = |button: AnyElement, kinds: &[Kind]| {
+            let menu = popup.take_if(|(k, _)| kinds.contains(k));
             div().relative().flex_none().child(button).children(menu.map(|(_, menu)| menu)).into_any_element()
         };
         let filter = attach(
             button("filter-scenes", "Filter", "Filter scenes", FilterScenes, book.planning.filters.active(), focus, cx),
-            Kind::Filters,
+            &[Kind::Filters],
         );
-        let layout = match compact {
-            Some(on) => button("compact", "Compact", "Toggle compact cards", crate::manuscript::ToggleCompactCards, on, focus, cx),
-            None => attach(
+        let columns = has_columns.then(|| {
+            attach(
                 button("columns", "Columns", "Outline columns", crate::manuscript::ChooseColumns, false, focus, cx),
-                Kind::Columns,
-            ),
-        };
+                &[Kind::Columns],
+            )
+        });
         let expand_controls = has_sections.then(|| {
             h_flex()
                 .flex_none()
@@ -79,56 +77,23 @@ impl Header {
                     row.child(button("collapse-all", "Collapse", "Collapse lower levels", CollapseAll, false, focus, cx))
                 })
         });
-        let view_menu = view_options.map(|trigger| attach(trigger, Kind::Options));
+        let view_menu = view_options.map(|trigger| attach(trigger, &[Kind::Options, Kind::Details]));
+        let has_more = small || (has_sections && (any_collapsed || any_expanded));
         let extras = if narrow {
             let context = focus.clone();
-            let more =
+            let more = has_more.then(|| {
                 Button::new("planning-more").xsmall().outline().label("More").dropdown_caret(true).dropdown_menu(
                     move |menu: PopupMenu, _, _| {
                         menu.action_context(context.clone())
                             .when(small, |m| m.menu("New scene", Box::new(crate::workspace::NewScene)))
                             .when(has_sections && any_collapsed, |m| m.menu("Expand all", Box::new(ExpandAll)))
                             .when(has_sections && any_expanded, |m| m.menu("Collapse lower levels", Box::new(CollapseAll)))
-                            .when(details, |m| m.menu("Card details", Box::new(crate::manuscript::ChooseCardDetails)))
-                            .menu_with_check("Thread legend", legend, Box::new(ToggleThreadLegend))
                     },
-                );
-            h_flex()
-                .flex_none()
-                .gap_1p5()
-                .children(view_menu)
-                .child(attach(more.into_any_element(), Kind::Details))
-                .into_any_element()
+                )
+            });
+            h_flex().flex_none().gap_1p5().children(view_menu).children(more).into_any_element()
         } else {
-            h_flex()
-                .flex_none()
-                .gap_1p5()
-                .children(expand_controls)
-                .when(details, |this| {
-                    this.child(attach(
-                        button(
-                            "card-details",
-                            "Card details",
-                            "Choose fields on cards",
-                            crate::manuscript::ChooseCardDetails,
-                            false,
-                            focus,
-                            cx,
-                        ),
-                        Kind::Details,
-                    ))
-                })
-                .child(button(
-                    "toggle-legend",
-                    "Legend",
-                    "Show thread names and colors",
-                    ToggleThreadLegend,
-                    legend,
-                    focus,
-                    cx,
-                ))
-                .children(view_menu)
-                .into_any_element()
+            h_flex().flex_none().gap_1p5().children(expand_controls).children(view_menu).into_any_element()
         };
         let add_control = (!small).then(|| render_add_button(book, focus, cx));
         v_flex()
@@ -155,7 +120,7 @@ impl Header {
                     .children(add_control)
                     .children(level_switcher)
                     .child(filter)
-                    .child(layout)
+                    .children(columns)
                     .child(extras),
             )
             .children(book.filter_bar(focus, cx))

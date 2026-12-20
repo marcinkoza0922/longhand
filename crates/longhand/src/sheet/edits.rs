@@ -46,7 +46,7 @@ impl EntitySheet {
         let text = match &field.control {
             Control::Line(input) => input.read(cx).value().to_string(),
             Control::Long(input) => input.read(cx).value().to_string(),
-            Control::Choice(_) | Control::Bool | Control::List(_) | Control::Ref => return,
+            Control::Choice(_) | Control::RefSelect(_) | Control::Bool | Control::List(_) | Control::Ref => return,
         };
         let (kind, key) = (field.def.kind, field.def.key.clone());
         let value = match kind {
@@ -186,6 +186,14 @@ impl EntitySheet {
     /// Ask which entity a reference field should point to. For a list of
     /// references the pick is added; for one it replaces, and "None" clears it.
     pub(super) fn pick_ref(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(Control::RefSelect(select)) = self.fields.get(ix).map(|f| &f.control) {
+            let select = select.clone();
+            if std::mem::take(&mut self.refs_dirty) {
+                self.refresh_ref_selects(window, cx);
+            }
+            select.update(cx, |state, cx| state.open(window, cx));
+            return;
+        }
         let Some(field) = self.fields.get(ix) else {
             return;
         };
@@ -307,7 +315,7 @@ impl EntitySheet {
 
     /// Point a reference field to an entry: add it to a list, else replace
     /// what is there (`None` clears it).
-    fn put_ref(&mut self, ix: usize, target: Option<String>, multiple: bool, cx: &mut Context<Self>) {
+    pub(super) fn put_ref(&mut self, ix: usize, target: Option<String>, multiple: bool, cx: &mut Context<Self>) {
         let mut ids = if multiple { self.ref_ids(ix) } else { Vec::new() };
         ids.extend(target);
         self.set_refs(ix, ids, cx);

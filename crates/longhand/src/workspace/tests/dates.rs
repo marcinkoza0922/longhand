@@ -41,6 +41,7 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspa
         fs::write(root.join(path), text).unwrap();
     }
     let (workspace, cx) = open_with_root(cx, &root, UiStateStore::none());
+    keys(cx, "ctrl-alt-i");
     (dir, root, workspace, cx)
 }
 
@@ -75,6 +76,9 @@ fn saved(root: &std::path::Path, path: &str, cx: &mut VisualTestContext) -> Stri
 fn a_scenes_time(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     open(&workspace, BinderRef::Scene(slug("untitled-scene")), cx);
+    let more = cx.debug_bounds("inspector-more").expect("no inspector-more");
+    cx.simulate_click(more.center(), Modifiers::default());
+    cx.run_until_parked();
     press(&workspace, "scene-time-choose", cx);
     // The year has the keyboard.
     keys(cx, "ctrl-a 1 1 9 0 enter");

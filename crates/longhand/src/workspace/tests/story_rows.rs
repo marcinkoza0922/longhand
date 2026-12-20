@@ -7,7 +7,7 @@ use longhand_core::story::{Event, Fact};
 use longhand_core::{Project, Slug};
 
 use super::{init, open};
-use crate::binder::{self, BinderRef, StoryView};
+use crate::binder::{BinderRef, StoryView};
 use crate::ui_state::UiStateStore;
 use crate::workspace::Workspace;
 
@@ -31,10 +31,10 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, Entity<Workspace>, &mut
     drop(project);
     let (workspace, cx) = open(cx, &root, UiStateStore::none());
     workspace.update(cx, |ws, cx| {
-        for row in [event("one"), BinderRef::View(StoryView::Knowledge), BinderRef::View(StoryView::Findings)] {
+        ws.set_binder_tab(crate::ui_state::BinderTab::Codex, cx);
+        for row in [event("one"), BinderRef::View(StoryView::Knowledge)] {
             ws.select_in_binder(&row, cx);
         }
-        ws.select_in_binder(&binder::MANUSCRIPT, cx);
     });
     cx.simulate_resize(gpui::size(gpui::px(1400.), gpui::px(1200.)));
     cx.run_until_parked();
@@ -75,7 +75,6 @@ fn a_group_opens_its_view(cx: &mut TestAppContext) {
     for (row, view) in [
         (BinderRef::View(StoryView::Timeline), StoryView::Timeline),
         (BinderRef::View(StoryView::Knowledge), StoryView::Knowledge),
-        (BinderRef::View(StoryView::Findings), StoryView::Findings),
     ] {
         click(&row, 1, cx);
         assert_eq!(open_target(&workspace, cx), Some(BinderRef::View(view)), "{row:?}");

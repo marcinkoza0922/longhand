@@ -9,8 +9,8 @@ use gpui_kit::*;
 use longhand_core::proposal::ProposalState;
 
 use super::{
-    BottomPanel, BottomPanelEvent, Colors, NoteItem, ProposalItem, ReviewItem, StaleItem, diff_view, empty, group_header,
-    list_row,
+    BottomPanel, BottomPanelEvent, Colors, FindingItem, NoteItem, ProposalItem, ReviewItem, StaleItem, diagnostics,
+    diff_view, empty, group_header, list_row,
 };
 use crate::empty_state::{Empty, Room};
 use crate::workspace::{AcceptProposal, RejectProposal};
@@ -23,16 +23,20 @@ impl BottomPanel {
         let mut rows: Vec<AnyElement> = Vec::new();
         let mut last_group: Option<String> = None;
         let proposals = self.proposal_count();
+        let findings = self.review.iter().filter(|i| matches!(i, ReviewItem::Finding(_))).count();
+        let diags = self.review.iter().filter(|i| matches!(i, ReviewItem::Diagnostic(_))).count();
         let stale = self.review.iter().filter(|i| matches!(i, ReviewItem::Stale(_))).count();
         for (ix, item) in self.review.iter().enumerate() {
             let group = item.group().to_owned();
             if last_group.as_ref() != Some(&group) {
                 let title = match item {
                     ReviewItem::Proposal(_) => format!("Proposals · {proposals}"),
+                    ReviewItem::Finding(_) => format!("Findings · {findings}"),
                     ReviewItem::Note(n) => {
                         let count = self.review.iter().filter(|i| matches!(i, ReviewItem::Note(m) if m.scene == n.scene)).count();
                         format!("{} · {count}", n.scene_title)
                     }
+                    ReviewItem::Diagnostic(_) => format!("Spelling & grammar · {diags}"),
                     ReviewItem::Stale(_) => format!("Stale · {stale}"),
                 };
                 rows.push(group_header(title, c));
@@ -41,20 +45,28 @@ impl BottomPanel {
             let selected = ix == self.review_selected;
             let row = match item {
                 ReviewItem::Proposal(p) => proposal_row(p, c),
+                ReviewItem::Finding(f) => finding_row(f, c),
                 ReviewItem::Note(n) => note_row(n, c),
+                ReviewItem::Diagnostic(d) => diagnostics::row(d, c),
                 ReviewItem::Stale(s) => stale_row(s, c),
+            };
+            let selector = match item {
+                ReviewItem::Diagnostic(d) => format!("diagnostic-row-{}", d.index),
+                ReviewItem::Proposal(_) | ReviewItem::Finding(_) | ReviewItem::Note(_) | ReviewItem::Stale(_) => {
+                    format!("review-row-{ix}")
+                }
             };
             let click_item = item.clone();
             rows.push(
                 list_row(("review-row", ix), selected, focused, c)
-                    .debug_selector(move || format!("review-row-{ix}"))
+                    .debug_selector(move || selector)
                     .child(row)
                     .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                         this.focus(window, cx);
                         this.select_review(ix, cx);
                         this.browsing = false;
-                        // A note or a stale record opens at once; a proposal
-                        // is read here first.
+                        // Notes, findings, diagnostics and stale items open at once;
+                        // proposals are read here first.
                         if !this.compact && !matches!(click_item, ReviewItem::Proposal(_)) {
                             this.activate(window, cx);
                         }
@@ -84,7 +96,9 @@ impl BottomPanel {
             .vertical_scrollbar(&self.list_scroll);
         let detail = match self.selected_review().cloned() {
             Some(ReviewItem::Proposal(p)) => self.render_proposal(&p, c, cx),
+            Some(ReviewItem::Finding(f)) => render_finding(&f, c),
             Some(ReviewItem::Note(n)) => self.render_note(&n, c, cx),
+            Some(ReviewItem::Diagnostic(d)) => diagnostics::detail(&d, c),
             Some(ReviewItem::Stale(s)) => render_stale(&s, c),
             None => empty("", c),
         };
@@ -288,6 +302,48 @@ fn render_stale(s: &StaleItem, c: Colors) -> AnyElement {
         .child(div().text_xs().text_color(c.muted).child(
             "Press Enter to review the item. After checking the sources, choose Mark up to date.",
         ))
+        .into_any_element()
+}
+
+fn finding_row(f: &FindingItem, c: Colors) -> AnyElement {
+    let meta = if f.scenes.is_empty() { f.author.clone() } else { format!("{} · {}", f.scenes, f.author) };
+    v_flex()
+        .w_full()
+        .child(
+            h_flex()
+                .w_full()
+                .gap_1p5()
+                .text_sm()
+                .child(div().flex_1().min_w_0().truncate().font_medium().child(f.summary.clone()))
+                .child(div().flex_none().text_xs().text_color(c.muted).child(f.kind.clone()))
+                .when(f.changed, |this| {
+                    this.child(div().flex_none().text_xs().text_color(c.warning).child("changed"))
+                }),
+        )
+        .child(div().w_full().text_xs().text_color(c.muted).truncate().child(meta))
+        .into_any_element()
+}
+
+fn render_finding(f: &FindingItem, c: Colors) -> AnyElement {
+    let byline = if f.scenes.is_empty() {
+        format!("{} · found by {}", f.kind, f.author)
+    } else {
+        format!("{} · {} · found by {}", f.kind, f.scenes, f.author)
+    };
+    let passages = f.passages.iter().map(|(scene, quote)| {
+        v_flex()
+            .gap_0p5()
+            .child(div().text_xs().font_medium().text_color(c.muted).child(scene.clone()))
+            .when(!quote.is_empty(), |this| this.child(div().text_sm().italic().child(format!("“{quote}”"))))
+    });
+    v_flex()
+        .px_3()
+        .py_2()
+        .gap_2()
+        .child(div().text_xs().text_color(c.muted).child(byline))
+        .child(div().text_sm().font_medium().child(f.summary.clone()))
+        .when(!f.passages.is_empty(), |this| this.child(v_flex().gap_1p5().children(passages)))
+        .child(div().text_xs().text_color(c.muted).child("Press Enter to open this finding."))
         .into_any_element()
 }
 

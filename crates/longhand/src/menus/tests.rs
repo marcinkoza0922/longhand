@@ -95,7 +95,7 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
     cx.update(|cx: &mut App| {
         let menus = build(Options { project: true, mnemonics: false }, cx);
         let names: Vec<&str> = menus.iter().map(|m| m.name.as_ref()).collect();
-        assert_eq!(names, ["File", "Edit", "Format", "View", "Go", "Project", "Codex", "Revise", "Help"]);
+        assert_eq!(names, ["File", "Edit", "Format", "View", "Go", "Story", "Help"]);
         let file = labels(find(&menus, "File"));
         assert_eq!(
             &file[..6],
@@ -108,50 +108,38 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
             labels(submenu(find(&menus, "File"), "Version Control")),
             ["Checkpoint…", "History", "Save Snapshot…", "Snapshots and Backups…", "Restore Version…", "-", "Check for Changes", "Push", "Large Files…"]
         );
-        let revise = find(&menus, "Revise");
         assert_eq!(
             labels(submenu(find(&menus, "Edit"), "Next Time")),
             ["Leave a Reminder…", "Jump to Reminder", "Dismiss Reminder"]
         );
+        let story = find(&menus, "Story");
         assert_eq!(
-            labels(revise),
+            labels(submenu(story, "Revision Pass")),
             [
-                "Move Selection to Cuts",
-                "Save Scene Version…",
-                "Scene Cuts…",
-                "-",
                 "Start Revision Pass…",
                 "Stop Revision Pass",
                 "Finish Scene Review",
                 "Reopen Scene Review",
                 "Next Scene to Review",
-                "Manage Passes >",
                 "-",
-                "Review",
-                "Spelling and Grammar",
-                "Findings",
-                "Findings >",
-                "Editorial >",
-                "Proposals >"
+                "Accept All Marks in a Pass…",
+                "Rename Pass…",
+                "Recolor Pass…",
+                "Delete Pass…"
             ]
         );
         assert_eq!(
-            labels(submenu(revise, "Manage Passes")),
-            ["Accept All Marks in a Pass…", "Rename Pass…", "Recolor Pass…", "Delete Pass…"]
-        );
-        assert_eq!(
-            labels(submenu(revise, "Proposals")),
+            labels(submenu(story, "Proposals")),
             ["Accept Proposal", "Reject Proposal", "Undo Agent Task…"]
         );
         assert_eq!(
-            labels(submenu(revise, "Findings")).len(),
+            labels(submenu(story, "Findings")).len(),
             7,
             "the six commands on findings"
         );
         assert_eq!(
-            labels(submenu(find(&menus, "View"), "Progress Options")),
-            ["Switch Word and Revision Progress", "Set Daily Revision Goal…", "Choose Revision Scope…",
-                "Toggle Writing Streak", "Toggle Projected Finish Date"],
+            labels(submenu(story, "Editorial")),
+            ["Style Sheet", "Standing Instructions", "Agent Instructions", "Checks and Review Brief", "Rules and Prose Statistics"]
         );
         let help = labels(find(&menus, "Help"));
         assert_eq!(help, ["Manual", "Search the Manual…", "Keyboard Reference", "-", "Open the Sample Novel", "-", "About Longhand"]);
@@ -247,21 +235,6 @@ fn separators_only_between_items() {
         })
         .collect();
     assert_eq!(shown, ["a", "-", "b"]);
-}
-
-#[gpui::test]
-fn layout_menu_checks_only_the_active_layout(cx: &mut TestAppContext) {
-    use crate::ui_state::Layout;
-    init(Preset::Standard, cx);
-    cx.update(|cx| {
-        for layout in [Layout::Writing, Layout::Reviewing] {
-            cx.set_global(layout);
-            let menus = build(Options { project: true, mnemonics: false }, cx);
-            let items = labels(submenu(find(&menus, "View"), "Layout"));
-            let checked = items.into_iter().filter(|s| s.ends_with(" *")).collect::<Vec<_>>();
-            assert_eq!(checked, [format!("{} *", layout.label())]);
-        }
-    });
 }
 
 #[gpui::test]

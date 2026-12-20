@@ -128,7 +128,16 @@ impl Data {
             if let Some(pov) = &entry.pov
                 && !povs.iter().any(|lane| &lane.id == pov)
             {
-                let name = project.entity(pov).map_or_else(|| pov.to_string(), |e| e.meta().name.clone());
+                let name = project.entity(pov).map_or_else(
+                    || {
+                        if pov.as_str() == longhand_core::scene::NARRATOR_ID {
+                            longhand_core::scene::NARRATOR_NAME.to_owned()
+                        } else {
+                            pov.to_string()
+                        }
+                    },
+                    |e| e.meta().name.clone(),
+                );
                 povs.push(Lane { id: pov.clone(), name, color: None, color_index: povs.len() });
             }
         }

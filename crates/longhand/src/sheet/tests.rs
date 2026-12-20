@@ -414,6 +414,7 @@ fn focused_field(sheet: &Entity<EntitySheet>, cx: &mut VisualTestContext) -> Opt
                 Control::Line(i) => i.read(cx).focus_handle(cx),
                 Control::Long(i) => i.read(cx).focus_handle(cx),
                 Control::Choice(c) => c.read(cx).focus_handle(cx),
+                Control::RefSelect(c) => c.read(cx).focus_handle(cx),
                 Control::List(items) => {
                     return items.iter().any(|item| item.input.read(cx).focus_handle(cx).is_focused(window));
                 }

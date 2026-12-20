@@ -6,7 +6,7 @@ use gpui_kit::*;
 use longhand_core::scene::SceneStatus;
 
 use super::Corkboard;
-use crate::manuscript::dropdown::{Dropdown, Row};
+use crate::manuscript::dropdown::{Dropdown, Host as _, Kind, Row};
 use crate::manuscript::model::SceneRow;
 use crate::story::StoryEvent;
 use crate::story::colors::thread_color;
@@ -242,11 +242,14 @@ pub(super) enum OptionAction {
     Layout(LayoutMode),
     ToggleOpening,
     ToggleNumbers,
+    ToggleLegend,
+    CardDetails,
 }
 
 impl Corkboard {
     /// The consolidated "Display" dropdown: card size, color coding, grouping,
-    /// rows vs. columns, opening-prose fallback, and scene numbers.
+    /// rows vs. columns, opening-prose fallback, scene numbers, thread legend,
+    /// and card details.
     pub(super) fn options_menu(&self, menu: &Dropdown, cx: &mut Context<Self>) -> AnyElement {
         let mut rows = Vec::new();
         if self.group_by == GroupBy::Structure && self.manuscript.board_levels.len() > 1 {
@@ -291,11 +294,15 @@ impl Corkboard {
         opening.separator = true;
         rows.push(opening);
         rows.push(Row::new("Show scene numbers", OptionAction::ToggleNumbers).checked(self.show_numbers));
+        rows.push(Row::new("Show thread legend", OptionAction::ToggleLegend).checked(self.legend));
+        let mut details = Row::new("Card details…", OptionAction::CardDetails);
+        details.separator = true;
+        rows.push(details);
 
         menu.render(
             Some("Corkboard display".into()),
             rows,
-            |this, action, _, cx| {
+            |this, action, window, cx| {
                 match action {
                     OptionAction::Level(level) => this.set_card_level(level, cx),
                     OptionAction::Size(size) => this.set_card_size(size, cx),
@@ -322,6 +329,14 @@ impl Corkboard {
                     OptionAction::ToggleNumbers => {
                         this.show_numbers = !this.show_numbers;
                         cx.emit(StoryEvent::StateChanged);
+                    }
+                    OptionAction::ToggleLegend => {
+                        this.legend = !this.legend;
+                        this.scroll_to_selection();
+                        cx.emit(StoryEvent::StateChanged);
+                    }
+                    OptionAction::CardDetails => {
+                        this.show(Kind::Details, window, cx);
                     }
                 }
                 cx.notify();

@@ -66,8 +66,7 @@ pub fn chip(
 /// How tall every view's header is.
 pub const HEADER_H: f32 = 36.;
 
-/// The header row every view starts with: the view dropdown
-/// (`crate::view_switcher::view_title`), then the view's own controls.
+/// The header row every view starts with, holding the view's own controls.
 #[track_caller]
 pub fn header(cx: &App) -> Scrollable<Div> {
     h_flex()

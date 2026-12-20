@@ -309,7 +309,6 @@ mod history;
 mod import;
 mod inspector_rail;
 mod kept;
-mod layout;
 mod leaving;
 mod making;
 mod manual;

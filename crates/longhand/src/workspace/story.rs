@@ -130,6 +130,9 @@ impl Workspace {
             | StoryEvent::FilterField(_)
             | StoryEvent::EditField { .. }
             | StoryEvent::ChooseTime
+            | StoryEvent::SelectRevisionPass(_)
+            | StoryEvent::CreateRevisionPass(_)
+            | StoryEvent::SelectRevisionScope(_)
             | StoryEvent::Create(_) => self.lead_from(from, window, cx),
         }
         match event {
@@ -254,6 +257,13 @@ impl Workspace {
             StoryEvent::FilterScenes(filters) => self.filter_scenes(filters.clone(), cx),
             StoryEvent::FilterField(id) => self.filter_field(id, window, cx),
             StoryEvent::EditField { target, key } => self.edit_field(target.clone(), key, window, cx),
+            StoryEvent::SelectRevisionPass(id) => self.set_active_pass(Some(id.clone()), cx),
+            StoryEvent::CreateRevisionPass(name) => self.start_new_pass(name, window, cx),
+            StoryEvent::SelectRevisionScope(book) => {
+                self.writing.progress.book = book.clone();
+                self.writing.progress.revision = true;
+                self.progress_settings_changed(cx);
+            }
             StoryEvent::StateChanged => {
                 if matches!(self.manuscript(), Some(crate::manuscript::ManuscriptDoc::Threads(_))) {
                     self.refresh_open_view(cx);

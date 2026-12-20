@@ -1,6 +1,5 @@
 //! How prose looks: the hidden markers' inline tokens and highlight styles,
-//! and the prose font, size, paragraph spacing and column width from
-//! `[prose]` and the current layout.
+//! and the prose font, size, paragraph spacing and column width from `[prose]`.
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::InlineTokenContext;
@@ -10,7 +9,6 @@ use longhand_core::markdown::SpanKind;
 use longhand_core::num::LossyFrom;
 
 use super::TEXT_PADDING;
-use crate::ui_state::Spacing;
 
 /// Prose of typical letter frequencies, to measure a font's average
 /// character width by: the measure counts characters, spaces included.
@@ -68,8 +66,7 @@ pub(crate) fn style_for(kind: SpanKind, theme: &Theme) -> Option<HighlightStyle>
 /// Rows between paragraphs, kept from a
 /// tenth of a row to three rows.
 pub(crate) fn paragraph_spacing(cx: &App) -> f32 {
-    let spacing = Spacing::get(cx).paragraph_spacing
-        .unwrap_or_else(|| cx.try_global::<crate::config::Config>().map_or(0.5, |c| c.prose.paragraph_spacing));
+    let spacing = cx.try_global::<crate::config::Config>().map_or(0.5, |c| c.prose.paragraph_spacing);
     if spacing.is_finite() { spacing.clamp(0.1, 3.) } else { 0.5 }
 }
 
@@ -102,23 +99,22 @@ pub(crate) fn prose_font(cx: &App) -> SharedString {
 /// `[prose]` size, with the zoom, and line height, with sane bounds.
 pub(crate) fn prose_size(cx: &App) -> (Pixels, f32) {
     let prose = &cx.global::<crate::config::Config>().prose;
-    let line_height = Spacing::get(cx).line_height.unwrap_or(prose.line_height);
-    (px(prose.size.clamp(8., 72.) * crate::zoom::Zoom::get(cx).factor()), line_height.clamp(1., 3.))
+    (px(prose.size.clamp(8., 72.) * crate::zoom::Zoom::get(cx).factor()), prose.line_height.clamp(1., 3.))
 }
 
 /// Choose the automatic line length at 100% so zoom scales the page with
 /// the text. Leave room for panels outside focus mode and less desk in it.
 fn measure(focus_mode: bool, average: f32, window: &Window, cx: &App) -> f32 {
     let config = cx.global::<crate::config::Config>();
-    let layout = Spacing::get(cx).measure.or(config.prose.measure);
+    let configured = config.prose.measure;
     let automatic = |share: f32| {
         let text = f32::from(window.viewport_size().width) * share - 2. * TEXT_PADDING;
         text * crate::zoom::Zoom::get(cx).factor() / average
     };
-    let usual = layout.unwrap_or(70.);
+    let usual = configured.unwrap_or(70.);
     let length = if focus_mode {
         config.focus.measure.unwrap_or_else(|| automatic(0.75).clamp(120., 170.)).max(usual)
-    } else if layout.is_none() {
+    } else if configured.is_none() {
         automatic(0.5).clamp(70., 140.)
     } else {
         usual

@@ -250,6 +250,7 @@ fn ctrl_click_on_codex_link_opens_entity_directly(cx: &mut TestAppContext) {
     let root = project.root().to_path_buf();
     let (workspace, cx) = open(cx, &root, UiStateStore::none());
     cx.simulate_resize(size(px(1100.), px(600.)));
+    cx.simulate_keystrokes("ctrl-alt-h");
     draw(cx);
 
     let pos = workspace.read_with(cx, |ws, cx| {

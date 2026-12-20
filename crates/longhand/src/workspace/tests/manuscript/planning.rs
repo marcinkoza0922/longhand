@@ -267,7 +267,9 @@ fn layout_survives_reopening_but_filters_start_clear(cx: &mut TestAppContext) {
         let mut book = Novel { _dir: dir, workspace, cx };
         book.keys("ctrl-alt-v c");
         let full = book.cx.debug_bounds("card-untitled-scene").unwrap().size.height;
-        book.click("compact");
+        book.click("corkboard-display");
+        book.click("planning-choice-Compact cards");
+        book.keys("escape");
         let small = book.cx.debug_bounds("card-untitled-scene").unwrap().size.height;
         assert!(small < full);
         book.keys("ctrl-alt-v o right s");

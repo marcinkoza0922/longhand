@@ -17,7 +17,6 @@ use std::rc::Rc;
 use gpui_kit::{Action, App, KeyBinding, KeyBindingContextPredicate, Menu, MenuItem, SharedString, actions};
 
 use crate::config::{Config, Preset};
-use crate::ui_state::Layout;
 
 mod table;
 #[cfg(test)]
@@ -129,11 +128,7 @@ fn items(items: &[Item], options: Options, cx: &App) -> Vec<MenuItem> {
         match item {
             Item::Command { label, command, scope } => {
                 if options.project || *scope == Scope::App {
-                    let checked = match *command {
-                        "workspace::WritingLayout" => cx.try_global::<Layout>() == Some(&Layout::Writing),
-                        "workspace::ReviewingLayout" => cx.try_global::<Layout>() == Some(&Layout::Reviewing),
-                        _ => cx.try_global::<crate::editor::MarkSettings>().is_some_and(|m| m.checked(command)),
-                    };
+                    let checked = cx.try_global::<crate::editor::MarkSettings>().is_some_and(|m| m.checked(command));
                     out.extend(command_item(label, command, checked, cx));
                 }
             }

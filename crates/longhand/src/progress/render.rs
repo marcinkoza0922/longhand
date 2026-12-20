@@ -1,6 +1,5 @@
-//! Drawing Progress: the header with the view dropdown, then the manuscript
-//! meter, the tiles, the goals form, the chapters and the sessions, in one
-//! scrolling column (`Render`).
+//! Drawing Progress: the header, then the manuscript meter, the tiles,
+//! the goals form, the chapters and the sessions, in one scrolling column (`Render`).
 
 use gpui_kit::component::input::Input;
 use gpui_kit::component::scroll::ScrollableElement as _;
@@ -13,10 +12,8 @@ use longhand_core::stats::{self, PACE_DAYS};
 
 use super::text::{duration, format_u64, plural, short_date, signed, streak_text, summary_lines};
 use super::{CONTEXT, ProgressView, WIDTH};
-use crate::binder::StoryView;
 use crate::empty_state::{Empty, Room};
 use crate::sheet::{form_row, tab_moves_focus};
-use crate::view_switcher::view_title;
 use crate::story::toolbar::header;
 use crate::workspace::format_count;
 
@@ -260,6 +257,9 @@ impl Render for ProgressView {
         if self.fields_stale {
             self.sync_fields(window, cx);
         }
+        if self.revision_stale {
+            self.sync_revision_selects(window, cx);
+        }
         let c = Colors::new(cx);
         let column = v_flex()
             .w_full()
@@ -310,8 +310,7 @@ impl Render for ProgressView {
         // The keys are the page's, not the header's: its dropdown is typed in.
         v_flex()
             .size_full()
-            .child(header(cx).child(view_title(StoryView::Progress))
-                .child(self.progress_controls(cx)))
+            .child(header(cx).child(self.progress_controls(cx)))
             .child(keys)
     }
 }

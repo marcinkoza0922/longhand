@@ -13,7 +13,6 @@ actions!(
     ]
 );
 use crate::binder::BinderRef;
-use crate::bottom_panel::Tab;
 use crate::manual::{self, view::ManualView};
 use crate::picker::{self, Picker, PickerItem};
 
@@ -64,13 +63,7 @@ impl Workspace {
     /// F1: the section about the focused panel.
     pub(super) fn on_help(&mut self, _: &Help, window: &mut Window, cx: &mut Context<Self>) {
         let requested = cx.has_global::<manual::HelpRequest>().then(|| cx.remove_global::<manual::HelpRequest>().0);
-        let section = requested.unwrap_or_else(|| match manual::help_for(&window.context_stack()) {
-            // The bottom panel's Diagnostics tab is spelling and grammar.
-            "agents.md#review" if self.bottom_panel.read(cx).tab() == Tab::Diagnostics => {
-                "annotations.md#spelling-and-grammar"
-            }
-            section => section,
-        });
+        let section = requested.unwrap_or_else(|| manual::help_for(&window.context_stack()));
         self.open_manual(Some(section), true, window, cx);
     }
 
