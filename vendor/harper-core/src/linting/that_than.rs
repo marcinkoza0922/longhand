@@ -14,7 +14,10 @@ impl Default for ThatThan {
         let adjective_er_that_nextword = SequenceExpr::default()
             .then_kind_except(
                 TokenKind::is_comparative_adjective,
-                &["better", "later", "number"],
+                // longhand: exempt "earlier" alongside "later" so temporal phrases like
+                // "earlier that day" and complement clauses like "said earlier that ..."
+                // are not flagged as comparisons.
+                &["better", "earlier", "later", "number"],
             )
             .t_ws()
             .t_aco("that")
@@ -232,6 +235,23 @@ mod tests {
     fn issue_3902() {
         assert_no_lints(
             "A fish steamer that spans two burners is essential.",
+            ThatThan::default(),
+        );
+    }
+
+    // longhand: regression tests for exempting "earlier" alongside "later".
+    #[test]
+    fn dont_flag_earlier_that_day() {
+        assert_no_lints(
+            "Michael decided to approach her, hoping to get an explanation for the things she said earlier that day.",
+            ThatThan::default(),
+        );
+    }
+
+    #[test]
+    fn dont_flag_earlier_that_clause() {
+        assert_no_lints(
+            "She mentioned earlier that she would leave before dawn.",
             ThatThan::default(),
         );
     }
