@@ -155,6 +155,7 @@ impl Workspace {
             SceneEditorEvent::Create(create) => self.create_for(create, window, cx),
             SceneEditorEvent::AddAlias(id, name) => self.add_alias(id, name, window, cx),
             SceneEditorEvent::AddToDictionary(word) => self.add_to_dictionary(word, cx),
+            SceneEditorEvent::IgnoreDiagnostic { rule, text } => self.ignore_diagnostic(rule, text, cx),
             // Comments and findings are about scenes.
             SceneEditorEvent::TitleChanged(_)
             | SceneEditorEvent::AnnotationsChanged
@@ -184,6 +185,7 @@ impl Workspace {
             EntitySheetEvent::Create(create) => self.create_for(create, window, cx),
             EntitySheetEvent::AddAlias(id, name) => self.add_alias(id, name, window, cx),
             EntitySheetEvent::AddToDictionary(word) => self.add_to_dictionary(word, cx),
+            EntitySheetEvent::IgnoreDiagnostic { rule, text } => self.ignore_diagnostic(rule, text, cx),
             EntitySheetEvent::ChooseDate(ix) => self.choose_field_date(sheet, *ix, window, cx),
             EntitySheetEvent::PreviewAt(point) => self.preview_sheet_at(sheet, point.clone(), cx),
             EntitySheetEvent::OpenFact(id) => {

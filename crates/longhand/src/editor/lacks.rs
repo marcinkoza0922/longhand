@@ -58,6 +58,14 @@ impl SceneEditor {
                 let word = self.diagnostics.index_at(at).is_some() || word_at(&self.text, at).is_some();
                 (word, "on a word")
             }
+            "scene_editor::IgnoreDiagnostic" => {
+                let ignorable = self
+                    .diagnostics
+                    .index_at(at)
+                    .and_then(|ix| self.diagnostics.diagnostics.get(ix))
+                    .is_some_and(|d| d.kind != longhand_core::language::DiagnosticKind::Spelling && !d.rule.is_empty());
+                (ignorable, "on a grammar or style issue")
+            }
             _ => return None,
         };
         (!has).then_some(needs)

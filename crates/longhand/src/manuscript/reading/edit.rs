@@ -181,7 +181,8 @@ impl ReadingView {
             | SceneEditorEvent::Create(_)
             | SceneEditorEvent::AddAlias(..)
             | SceneEditorEvent::Finding(_)
-            | SceneEditorEvent::AddToDictionary(_) => {}
+            | SceneEditorEvent::AddToDictionary(_)
+            | SceneEditorEvent::IgnoreDiagnostic { .. } => {}
         }
     }
 

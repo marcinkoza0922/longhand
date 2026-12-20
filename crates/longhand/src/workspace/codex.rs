@@ -116,6 +116,7 @@ impl Workspace {
                 EntitySheetEvent::OpenEntity { id, to_side } => this.open_linked(id, *to_side, window, cx),
                 EntitySheetEvent::OpenManuscript(item) => this.go_to(item.clone(), false, window, cx),
                 EntitySheetEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
+                EntitySheetEvent::IgnoreDiagnostic { rule, text } => this.ignore_diagnostic(rule, text, cx),
                 EntitySheetEvent::AddAlias(id, name) => this.add_alias(id, name, window, cx),
                 EntitySheetEvent::Create(create) => this.create_for(create, window, cx),
                 EntitySheetEvent::ChooseDate(ix) => this.choose_field_date(sheet, *ix, window, cx),

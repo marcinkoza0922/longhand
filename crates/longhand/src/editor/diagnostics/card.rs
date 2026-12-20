@@ -9,7 +9,7 @@ use longhand_core::language::DiagnosticKind;
 
 use super::super::SceneEditor;
 use super::super::links::Target;
-use super::{AddWordToDictionary, FixDiagnostic, NextDiagnostic, kind_color, kind_label};
+use super::{AddWordToDictionary, FixDiagnostic, IgnoreDiagnostic, NextDiagnostic, kind_color, kind_label};
 
 /// Fixes shown on a card; the picker (`FixDiagnostic`) lists them all.
 const CARD_FIXES: usize = 4;
@@ -52,6 +52,7 @@ impl SceneEditor {
                 })
                 .on_click(cx.listener(move |this, _, window, cx| this.apply_fix(&fix, window, cx)))
         });
+        let has_word = !word.is_empty();
         let add = spelling.then(|| {
             Button::new("diagnostic-add-word")
                 .debug_selector(|| "diagnostic-add-word".into())
@@ -65,11 +66,26 @@ impl SceneEditor {
                 ))
                 .on_click(cx.listener(move |this, _, _, cx| this.add_to_dictionary(&word, cx)))
         });
+        let ignore = (!spelling && !diagnostic.rule.is_empty() && has_word).then(|| {
+            let rule = diagnostic.rule.clone();
+            let text = self.text.get(diagnostic.range.clone()).unwrap_or_default().to_owned();
+            Button::new("diagnostic-ignore")
+                .debug_selector(|| "diagnostic-ignore".into())
+                .ghost()
+                .small()
+                .label("Ignore")
+                .tooltip(crate::keys::tooltip(
+                    "Ignore this phrasing for this rule in the project, so it isn't flagged again",
+                    &IgnoreDiagnostic,
+                    cx,
+                ))
+                .on_click(cx.listener(move |this, _, _, cx| this.ignore_diagnostic(&rule, &text, cx)))
+        });
         let card = card
             .child(header)
             .child(div().line_height(relative(1.4)).child(diagnostic.message.clone()))
-            .when(!diagnostic.fixes.is_empty() || add.is_some(), |card| {
-                card.child(h_flex().pt_1().gap_1().flex_wrap().children(fixes).children(add))
+            .when(!diagnostic.fixes.is_empty() || add.is_some() || ignore.is_some(), |card| {
+                card.child(h_flex().pt_1().gap_1().flex_wrap().children(fixes).children(add).children(ignore))
             })
             .children(self.fix_hint(window, cx).map(|hint| div().pt_1().text_xs().text_color(muted).child(hint)));
         Some(card.into_any_element())

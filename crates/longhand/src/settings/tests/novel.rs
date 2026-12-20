@@ -11,8 +11,8 @@
 use longhand_core::Slug;
 use longhand_core::levels::{Levels, ManuscriptSettings};
 use longhand_core::manifest::{
-    ExportSettings, SINGLE_FORMAT, Goals, LanguageSettings, Manifest, RevisionPass, RevisionSettings, StartupOpen,
-    StartupSettings, TimelineSettings, Versioning,
+    ExportSettings, SINGLE_FORMAT, Goals, IgnoredDiagnostic, LanguageSettings, Manifest, RevisionPass,
+    RevisionSettings, StartupOpen, StartupSettings, TimelineSettings, Versioning,
 };
 use longhand_core::research::{Convert, Downscale, ImageOverrides};
 use longhand_core::scene::SceneStatus;
@@ -21,9 +21,10 @@ use crate::settings::file;
 use crate::settings::keys::keys_under;
 use crate::settings::registry::{self, Control, GIT_REMOTE, Lit, Scope};
 
-/// Keys of `longhand.toml` that aren't settings: the project's identity, and
-/// revision passes, which the Revise menu's commands manage.
-const NOT_SETTINGS: &[&str] = &["format", "id", "revision.passes"];
+/// Keys of `longhand.toml` that aren't settings: the project's identity,
+/// revision passes (managed from the Revise menu), and ignored grammar
+/// issues (managed inline from the diagnostic card, menu or command).
+const NOT_SETTINGS: &[&str] = &["format", "id", "revision.passes", "language.ignored"];
 
 /// Levels that aren't the default.
 fn levels() -> Levels {
@@ -54,6 +55,7 @@ fn full_manifest() -> Manifest {
             dictionary: vec!["Calder".into()],
             disabled_rules: vec!["Dashes".into()],
             enabled_rules: vec!["AvoidCurses".into()],
+            ignored: vec![IgnoredDiagnostic { rule: "AnA".into(), text: "a apple".into() }],
         },
         timeline: TimelineSettings { calendar: Some(slug("reckoning")), extra: toml::Table::new() },
         goals: Goals {

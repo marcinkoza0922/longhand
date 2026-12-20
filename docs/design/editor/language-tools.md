@@ -17,6 +17,7 @@ dialect = "british"                        # american (default), british, canadi
 dictionary = ["Calder", "harbourmaster"]   # "Add to dictionary" appends here
 disabled_rules = ["SentenceCapitalization"] # Harper rule names
 enabled_rules = ["OxfordComma"]            # turn a default-off rule on
+ignored = [{ rule = "AnA", text = "a" }]   # "Ignore" appends here
 ```
 
 Rules that misfire on fiction (deliberate fragments, dialogue tags) are off
@@ -36,7 +37,9 @@ milliseconds. Harper is optimized in dev builds too (`Cargo.toml`).
 
 Checking runs on a background thread after typing pauses, and diagnostics
 follow edits until the next check. A squiggle's hover card lists the fixes
-and "Add to dictionary"; `]d`/`[d` (Helix/Vim) and `F8`/`Shift+F8` move
+and "Add to dictionary" (for spelling) or "Ignore" (for grammar, punctuation
+and style issues, silencing that rule on that exact text); `]d`/`[d` (Helix/Vim)
+and `F8`/`Shift+F8` move
 between diagnostics and show the card. "Fix spelling or grammar issue"
 (`Ctrl+.`; `Space a` in Helix, `z=` in Vim) picks a fix for the one at the
 cursor, or applies it if there is only one; "Add word to dictionary" (`zg`

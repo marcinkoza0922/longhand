@@ -116,6 +116,8 @@ pub struct Checker {
     /// Capitalized words of entity names; a diagnostic that covers only
     /// these is dropped.
     name_words: HashSet<String>,
+    /// Specific `(rule, text)` diagnostics ignored by the writer.
+    ignored: HashSet<(String, String)>,
     /// Rule names and the dialect from the settings that Harper doesn't know.
     unknown_settings: Vec<String>,
 }
@@ -207,13 +209,20 @@ impl Checker {
             set(rule, false, &mut unknown_settings);
         }
 
+        let ignored: HashSet<(String, String)> = settings
+            .ignored
+            .iter()
+            .filter(|i| !i.rule.trim().is_empty() && !i.text.is_empty())
+            .map(|i| (i.rule.trim().to_owned(), i.text.clone()))
+            .collect();
+
         let state = State { linter, paragraphs: HashMap::new(), checks: 0 };
-        Self { dictionary, state: Mutex::new(state), name_words, unknown_settings }
+        Self { dictionary, state: Mutex::new(state), name_words, ignored, unknown_settings }
     }
 
     /// Diagnostics for a scene's Markdown, sorted by start.
-    pub fn check(&self, markdown: &str) -> Vec<Diagnostic> {
-        let projection = crate::draft::projection::Projection::new(markdown);
+    pub fn check(&self, source_markdown: &str) -> Vec<Diagnostic> {
+        let projection = crate::draft::projection::Projection::new(source_markdown);
         let markdown = projection.text.as_ref();
         let chars: Vec<char> = markdown.chars().collect();
         let offsets = CharOffsets::new(markdown);
@@ -257,10 +266,14 @@ impl Checker {
             cached.last_check = state.checks;
             for (rule, lint) in &cached.lints {
                 let span = lint.span.pushed_by(range.start);
-                if !self.is_name(&span.get_content_string(&chars)) {
+                let text = span.get_content_string(&chars);
+                if !self.is_name(&text) {
                     let mut d = diagnostic(rule.clone(), lint, span, &offsets);
                     d.range = projection.source(d.range);
-                    out.push(d);
+                    let flagged = source_markdown.get(d.range.clone()).unwrap_or(&text);
+                    if !self.is_ignored(&d.rule, flagged) {
+                        out.push(d);
+                    }
                 }
             }
         }
@@ -322,6 +335,11 @@ impl Checker {
     /// they're ignored.
     pub fn unknown_settings(&self) -> &[String] {
         &self.unknown_settings
+    }
+
+    /// Whether `rule` on `text` has been ignored in this project.
+    fn is_ignored(&self, rule: &str, text: &str) -> bool {
+        !self.ignored.is_empty() && self.ignored.contains(&(rule.to_owned(), text.to_owned()))
     }
 
     /// Whether `text` is made only of words of entity names (possessives

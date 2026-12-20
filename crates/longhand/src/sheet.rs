@@ -258,6 +258,7 @@ impl EntitySheet {
                     | SceneEditorEvent::AddAlias(..)
                     | SceneEditorEvent::Finding(_)
                     | SceneEditorEvent::AddToDictionary(_)
+                    | SceneEditorEvent::IgnoreDiagnostic { .. }
                     | SceneEditorEvent::BoundaryUp
                     | SceneEditorEvent::BoundaryDown => {}
                 }
@@ -272,6 +273,9 @@ impl EntitySheet {
                     // Sheets have no annotations; nothing else to save.
                     SceneEditorEvent::Changed | SceneEditorEvent::AnnotationsChanged => EntitySheetEvent::Changed,
                     SceneEditorEvent::AddToDictionary(word) => EntitySheetEvent::AddToDictionary(word.clone()),
+                    SceneEditorEvent::IgnoreDiagnostic { rule, text } => {
+                        EntitySheetEvent::IgnoreDiagnostic { rule: rule.clone(), text: text.clone() }
+                    }
                     SceneEditorEvent::Create(create) => EntitySheetEvent::Create(create.clone()),
                     SceneEditorEvent::AddAlias(id, name) => EntitySheetEvent::AddAlias(id.clone(), name.clone()),
                     SceneEditorEvent::SelectionChanged => EntitySheetEvent::SelectionChanged,

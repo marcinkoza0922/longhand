@@ -348,6 +348,7 @@ Spelling and grammar settings (see
 | `dictionary` | empty | Words accepted as spelled right. **Add word to dictionary** adds to it. The names and aliases of Codex entries are accepted without being listed. | Project settings › Language › Dictionary |
 | `disabled_rules` | empty | Grammar rules to turn off, by name, in addition to those off by default. | Project settings › Language › Grammar rules |
 | `enabled_rules` | empty | Rules to turn on: ones off by default, or rules the checker leaves off. `disabled_rules` wins over this. | Project settings › Language › Grammar rules |
+| `ignored` | empty | Specific issues to ignore, each with a `rule` and exact `text`. **Ignore** adds to it. | — |
 
 ```toml
 [language]

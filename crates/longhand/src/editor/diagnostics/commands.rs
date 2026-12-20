@@ -10,8 +10,8 @@ use super::super::SceneEditor;
 use super::super::SceneEditorEvent;
 use super::super::links::Target;
 use super::{
-    AddWordToDictionary, FixDiagnostic, NextDiagnostic, PreviousDiagnostic, TurnDiagnosticsIntoSuggestions, kind_label,
-    word_at,
+    AddWordToDictionary, FixDiagnostic, IgnoreDiagnostic, NextDiagnostic, PreviousDiagnostic,
+    TurnDiagnosticsIntoSuggestions, kind_label, word_at,
 };
 use crate::picker::{Picker, PickerItem};
 
@@ -47,6 +47,22 @@ impl SceneEditor {
         self.hide_card(cx);
         self.set_diagnostics(remaining, cx);
         cx.emit(SceneEditorEvent::AddToDictionary(word.to_owned()));
+    }
+
+    /// Ask for a specific diagnostic (`rule` on `text`) to be ignored in
+    /// this project, and stop flagging it here right away.
+    pub(super) fn ignore_diagnostic(&mut self, rule: &str, text: &str, cx: &mut Context<Self>) {
+        if rule.is_empty() || text.is_empty() {
+            return;
+        }
+        let editor_text = &self.text;
+        let remaining = (self.diagnostics.diagnostics.iter())
+            .filter(|d| !(d.rule == rule && editor_text.get(d.range.clone()) == Some(text)))
+            .cloned()
+            .collect();
+        self.hide_card(cx);
+        self.set_diagnostics(remaining, cx);
+        cx.emit(SceneEditorEvent::IgnoreDiagnostic { rule: rule.to_owned(), text: text.to_owned() });
     }
 
     /// The diagnostic at the cursor (the start of the selection).
@@ -163,6 +179,18 @@ impl SceneEditor {
         self.add_to_dictionary(&word, cx);
     }
 
+    /// `IgnoreDiagnostic`: silence the non-spelling diagnostic at the cursor.
+    fn on_ignore_diagnostic(&mut self, _: &IgnoreDiagnostic, _: &mut Window, cx: &mut Context<Self>) {
+        let Some(index) = self.diagnostic_at_cursor(cx) else { return };
+        let Some(diagnostic) = self.diagnostics.diagnostics.get(index) else { return };
+        if diagnostic.kind == DiagnosticKind::Spelling {
+            return;
+        }
+        let Some(text) = self.text.get(diagnostic.range.clone()).map(str::to_owned) else { return };
+        let rule = diagnostic.rule.clone();
+        self.ignore_diagnostic(&rule, &text, cx);
+    }
+
     /// `TurnDiagnosticsIntoSuggestions`: a `suggestion` annotation by Harper
     /// for every diagnostic with a fix (its first), unless an open one
     /// already proposes the same change.
@@ -195,6 +223,7 @@ impl SceneEditor {
             .on_action(cx.listener(Self::on_previous_diagnostic))
             .on_action(cx.listener(Self::on_fix_diagnostic))
             .on_action(cx.listener(Self::on_add_word))
+            .on_action(cx.listener(Self::on_ignore_diagnostic))
             .on_action(cx.listener(Self::on_turn_into_suggestions))
     }
 }

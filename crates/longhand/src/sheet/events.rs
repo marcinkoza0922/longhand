@@ -25,6 +25,8 @@ pub enum EntitySheetEvent {
     AddAlias(Slug, String),
     /// The writer asked to accept a word as spelled right in this project.
     AddToDictionary(String),
+    /// The writer asked to ignore a specific grammar or style issue in this project.
+    IgnoreDiagnostic { rule: String, text: String },
     /// The writer checked the stale entity against its changed scenes.
     MarkUpToDate(Slug),
     /// Choose the date in this field in a panel.
@@ -99,6 +101,7 @@ impl EntitySheetEvent {
             | Self::OpenManuscript(_)
             | Self::AddAlias(..)
             | Self::AddToDictionary(_)
+            | Self::IgnoreDiagnostic { .. }
             | Self::MarkUpToDate(_)
             | Self::ChooseDate(_)
             | Self::ChangeType(_)

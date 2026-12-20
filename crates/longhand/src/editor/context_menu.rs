@@ -17,7 +17,7 @@ use longhand_core::language::{DiagnosticKind, Fix};
 use longhand_core::scene::can_split;
 
 use super::annotations::{AddComment, AddSuggestion, DontLinkHere, LinkSelectionToEntity};
-use super::diagnostics::AddWordToDictionary;
+use super::diagnostics::{AddWordToDictionary, IgnoreDiagnostic};
 use super::{GoToEntity, GoToEntityToSide, SceneEditor};
 use super::to_codex::{AddAlias, AddToCodex};
 use crate::workspace::{AddToFinding, NewEntity, NewFinding, SplitScene};
@@ -59,6 +59,8 @@ impl SceneEditor {
                 && let Some(word) = self.text.get(diagnostic.range.clone())
             {
                 fixes.push((format!("Add “{word}” to dictionary").into(), Box::new(AddWordToDictionary)));
+            } else if diagnostic.kind != DiagnosticKind::Spelling && !diagnostic.rule.is_empty() {
+                fixes.push(("Ignore issue".into(), Box::new(IgnoreDiagnostic)));
             }
         }
 

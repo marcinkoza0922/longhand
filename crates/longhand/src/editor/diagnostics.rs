@@ -46,6 +46,8 @@ actions!(
         FixDiagnostic,
         /// Accept the word at the cursor as spelled right in this project.
         AddWordToDictionary,
+        /// Ignore the grammar or style issue at the cursor in this project.
+        IgnoreDiagnostic,
         /// Add a suggestion annotation for every issue that has a fix.
         TurnDiagnosticsIntoSuggestions,
     ]
