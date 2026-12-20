@@ -1,7 +1,7 @@
 //! A diagnostic's hover card: its kind and message, and the first few
 //! fixes as buttons.
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -52,12 +52,19 @@ impl SceneEditor {
                 })
                 .on_click(cx.listener(move |this, _, window, cx| this.apply_fix(&fix, window, cx)))
         });
+        let quiet_style = ButtonCustomVariant::new(cx)
+            .color(theme.muted_foreground)
+            .foreground(theme.muted_foreground)
+            .hover(theme.muted)
+            .hover_foreground(theme.foreground)
+            .active(theme.secondary_active);
         let has_word = !word.is_empty();
         let add = spelling.then(|| {
             Button::new("diagnostic-add-word")
                 .debug_selector(|| "diagnostic-add-word".into())
-                .ghost()
-                .small()
+                .custom(quiet_style)
+                .outline()
+                .xsmall()
                 .label("Add to dictionary")
                 .tooltip(crate::keys::tooltip(
                     "Add the word to the project's dictionary, so it isn't flagged again",
@@ -71,8 +78,9 @@ impl SceneEditor {
             let text = self.text.get(diagnostic.range.clone()).unwrap_or_default().to_owned();
             Button::new("diagnostic-ignore")
                 .debug_selector(|| "diagnostic-ignore".into())
-                .ghost()
-                .small()
+                .custom(quiet_style)
+                .outline()
+                .xsmall()
                 .label("Ignore")
                 .tooltip(crate::keys::tooltip(
                     "Ignore this phrasing for this rule in the project, so it isn't flagged again",
@@ -85,7 +93,7 @@ impl SceneEditor {
             .child(header)
             .child(div().line_height(relative(1.4)).child(diagnostic.message.clone()))
             .when(!diagnostic.fixes.is_empty() || add.is_some() || ignore.is_some(), |card| {
-                card.child(h_flex().pt_1().gap_1().flex_wrap().children(fixes).children(add).children(ignore))
+                card.child(h_flex().pt_1().gap_1().items_center().flex_wrap().children(fixes).children(add).children(ignore))
             })
             .children(self.fix_hint(window, cx).map(|hint| div().pt_1().text_xs().text_color(muted).child(hint)));
         Some(card.into_any_element())
