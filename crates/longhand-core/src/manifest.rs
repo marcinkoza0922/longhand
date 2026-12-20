@@ -313,6 +313,14 @@ fn mb_to_bytes(mb: f64) -> u64 {
     u64::lossy_from(mb.max(0.) * 1024. * 1024.)
 }
 
+/// A specific diagnostic silenced in this project: a Harper rule name and
+/// the exact flagged text to ignore.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct IgnoredDiagnostic {
+    pub rule: String,
+    pub text: String,
+}
+
 /// `[language]` in `longhand.toml`: the project dictionary and Harper rules
 /// turned off (see `docs/design/editor/language-tools.md`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -333,6 +341,9 @@ pub struct LanguageSettings {
     /// by default. `disabled_rules` wins over this.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub enabled_rules: Vec<String>,
+    /// Specific issues to ignore: a Harper rule and the exact flagged text.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub ignored: Vec<IgnoredDiagnostic>,
 }
 
 impl LanguageSettings {

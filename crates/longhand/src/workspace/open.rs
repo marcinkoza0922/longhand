@@ -172,6 +172,7 @@ impl Workspace {
                 SceneEditorEvent::Create(create) => this.create_for(create, window, cx),
                 SceneEditorEvent::AddAlias(id, name) => this.add_alias(id, name, window, cx),
                 SceneEditorEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
+                SceneEditorEvent::IgnoreDiagnostic { rule, text } => this.ignore_diagnostic(rule, text, cx),
                 SceneEditorEvent::Focused
                 | SceneEditorEvent::HeightChanged
                 | SceneEditorEvent::BoundaryUp
@@ -393,6 +394,13 @@ impl Workspace {
 
     pub(super) fn add_to_dictionary(&mut self, word: &str, cx: &mut Context<Self>) {
         match self.project.add_to_dictionary(word) {
+            Ok(()) => self.language_changed(cx),
+            Err(e) => self.report_error(e, cx),
+        }
+    }
+
+    pub(super) fn ignore_diagnostic(&mut self, rule: &str, text: &str, cx: &mut Context<Self>) {
+        match self.project.ignore_diagnostic(rule, text) {
             Ok(()) => self.language_changed(cx),
             Err(e) => self.report_error(e, cx),
         }

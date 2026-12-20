@@ -158,7 +158,10 @@ the kind, so color is never the only sign.
 <!-- keywords: correct spelling, quick fix, fix typo, context menu, right click -->
 
 Rest the mouse on an underline to see what's wrong and up to four fixes;
-click one to apply it. A misspelling also has **Add to dictionary**.
+click one to apply it. A misspelling also has **Add to dictionary**; a
+grammar, punctuation or style issue has **Ignore**, which silences that
+exact phrasing for that rule in the project. Right-click an issue for the
+same choices.
 
 From the keyboard:
 
@@ -168,6 +171,7 @@ From the keyboard:
 | **Previous spelling or grammar issue** | {scene_editor::PreviousDiagnostic} |
 | **Fix spelling or grammar issue…** | {scene_editor::FixDiagnostic} |
 | **Add word to dictionary** | {scene_editor::AddWordToDictionary} |
+| **Ignore grammar or style issue** | {scene_editor::IgnoreDiagnostic} |
 
 **Fix spelling or grammar issue…** works on the problem at the cursor: it
 lists every fix (and **Add to dictionary** for a misspelling), or applies
@@ -210,6 +214,8 @@ enabled_rules = ["OxfordComma"]
 - `disabled_rules`: Harper rules to turn off, by name.
 - `enabled_rules`: rules to turn on, including the ones below that are off
   by default. If a rule is in both lists, it is off.
+- `ignored`: specific issues to silence, each with a `rule` and the exact
+  flagged `text`. **Ignore** adds an entry here.
 
 A rule name Harper doesn't know is ignored.
 

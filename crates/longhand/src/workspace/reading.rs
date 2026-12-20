@@ -88,6 +88,7 @@ impl Workspace {
                 SceneEditorEvent::Create(create) => this.create_for(create, window, cx),
                 SceneEditorEvent::AddAlias(id, name) => this.add_alias(id, name, window, cx),
                 SceneEditorEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
+                SceneEditorEvent::IgnoreDiagnostic { rule, text } => this.ignore_diagnostic(rule, text, cx),
                 SceneEditorEvent::TitleChanged(_)
                 | SceneEditorEvent::Changed
                 | SceneEditorEvent::AnnotationsChanged

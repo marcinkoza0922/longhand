@@ -133,6 +133,9 @@ impl Setup<'_> {
         self.cx.update(|_, cx| {
             cx.subscribe(&self.editor, move |_, event: &SceneEditorEvent, _| match event {
                 SceneEditorEvent::AddToDictionary(word) => sink.borrow_mut().push(format!("add {word}")),
+                SceneEditorEvent::IgnoreDiagnostic { rule, text } => {
+                    sink.borrow_mut().push(format!("ignore {rule}:{text}"))
+                }
                 SceneEditorEvent::AnnotationsChanged => sink.borrow_mut().push("annotations".into()),
                 _ => {}
             })
@@ -353,6 +356,32 @@ fn add_to_dictionary_from_the_card_and_the_command(cx: &mut TestAppContext) {
     s.cx.dispatch_action(super::AddWordToDictionary);
     s.cx.run_until_parked();
     assert_eq!(*events.borrow(), vec!["add teh", "add Calder"]);
+}
+
+#[gpui::test]
+fn ignore_diagnostic_from_the_card_menu_and_command(cx: &mut TestAppContext) {
+    let mut s = setup(cx, Preset::Standard, "could of rained, could of snowed. hmm.");
+    let events = s.events();
+
+    // Grammar card offers Ignore (not Add to dictionary).
+    s.set_cursor(0);
+    s.editor.update_in(s.cx, |e, window, cx| e.go_to_diagnostic(true, window, cx));
+    s.cx.run_until_parked();
+    s.cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(menu_labels(&mut s)[0], ["Replace with “could have”", "Ignore issue"]);
+    let ignore = s.cx.debug_bounds("diagnostic-ignore").expect("a grammar card offers Ignore");
+    s.cx.simulate_click(ignore.center(), Modifiers::none());
+    s.cx.run_until_parked();
+    assert_eq!(*events.borrow(), vec!["ignore Fake:could of"]);
+    assert_eq!(s.ranges(), vec![34..37], "both “could of” gone, “hmm” remains");
+    assert_eq!(s.card(), None);
+
+    // The command ignores the remaining style diagnostic at the cursor.
+    s.set_cursor(35);
+    s.cx.dispatch_action(super::IgnoreDiagnostic);
+    s.cx.run_until_parked();
+    assert_eq!(*events.borrow(), vec!["ignore Fake:could of", "ignore Fake:hmm"]);
+    assert!(s.ranges().is_empty());
 }
 
 #[gpui::test]

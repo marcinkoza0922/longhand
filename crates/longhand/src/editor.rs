@@ -106,6 +106,8 @@ pub enum SceneEditorEvent {
     Finding(findings::FindingRequest),
     /// The writer asked to accept a word as spelled right in this project.
     AddToDictionary(String),
+    /// The writer asked to ignore a specific grammar or style issue in this project.
+    IgnoreDiagnostic { rule: String, text: String },
     /// The editor received keyboard focus (used by inline parent views).
     Focused,
     /// An inline editor's wrapped content height changed.
@@ -132,7 +134,8 @@ impl SceneEditorEvent {
             | Self::Create(_)
             | Self::AddAlias(..)
             | Self::Finding(_)
-            | Self::AddToDictionary(_) => true,
+            | Self::AddToDictionary(_)
+            | Self::IgnoreDiagnostic { .. } => true,
         }
     }
 }

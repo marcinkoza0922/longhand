@@ -40,6 +40,22 @@ impl Project {
         self.change_section("language", |m| &m.language, &language)
     }
 
+    /// Ignore a specific Harper diagnostic (`rule` on `text`) in this
+    /// project: add it to `[language] ignored` in `longhand.toml` (once).
+    pub fn ignore_diagnostic(&mut self, rule: &str, text: &str) -> Result<()> {
+        let rule = rule.trim();
+        if rule.is_empty() || text.is_empty() {
+            return Ok(());
+        }
+        let entry = crate::manifest::IgnoredDiagnostic { rule: rule.to_owned(), text: text.to_owned() };
+        if self.manifest.language.ignored.contains(&entry) {
+            return Ok(());
+        }
+        let mut language = self.manifest.language.clone();
+        language.ignored.push(entry);
+        self.change_section("language", |m| &m.language, &language)
+    }
+
     /// Replace `[goals]` in `longhand.toml`
     /// (`docs/design/editor/writing-aids.md`) and write the manifest,
     /// if they changed.

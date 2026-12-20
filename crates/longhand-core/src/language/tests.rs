@@ -182,6 +182,26 @@ fn disabled_and_enabled_rules() {
 }
 
 #[test]
+fn ignored_diagnostics_suppress_only_matching_rule_and_text() {
+    let text = "I saw a elephant and a apple.";
+    let before = plain().check(text);
+    assert_eq!(before.iter().map(|d| d.rule.as_str()).collect::<Vec<_>>(), ["AnA", "AnA"]);
+    let flagged = text.get(before[0].range.clone()).unwrap().to_owned();
+    assert_eq!(flagged, "a");
+
+    // Ignoring a specific (rule, text) leaves other rules untouched.
+    let settings = LanguageSettings {
+        ignored: vec![crate::manifest::IgnoredDiagnostic { rule: "AnA".into(), text: "a".into() }],
+        ..Default::default()
+    };
+    assert!(checker(settings.clone(), &[]).check(text).is_empty());
+
+    let mixed = "I saw a elephant. Its a long way.";
+    let remaining = checker(settings, &[]).check(mixed);
+    assert_eq!(remaining.iter().map(|d| d.rule.as_str()).collect::<Vec<_>>(), ["ItsContraction"]);
+}
+
+#[test]
 fn unknown_settings_are_reported() {
     let settings = LanguageSettings {
         dialect: Some("martian".into()),

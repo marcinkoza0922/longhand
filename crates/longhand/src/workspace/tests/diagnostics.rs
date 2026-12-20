@@ -75,3 +75,27 @@ fn entity_sheets_are_checked_too(cx: &mut TestAppContext) {
     let after = body.read_with(cx, |e, _| e.checking()).unwrap();
     assert_ne!(before, after, "the sheet got the rebuilt checker");
 }
+
+#[gpui::test]
+fn ignoring_a_grammar_issue_writes_the_manifest(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = longhand_core::Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
+    let (workspace, cx) = open(cx, &root, UiStateStore::none());
+    cx.simulate_input("I saw a elephant.");
+    cx.executor().advance_clock(std::time::Duration::from_secs(1));
+    cx.run_until_parked();
+    let editor = workspace.read_with(cx, |ws, _| ws.scene_editor().unwrap().clone());
+    let before = editor.read_with(cx, |e, _| e.checking()).expect("the scene is checked");
+
+    let start = editor.read_with(cx, |e, _| e.diagnostics()[0].range.start);
+    select(&workspace, start..start, cx);
+    run("scene_editor::IgnoreDiagnostic", cx);
+    let manifest = fs::read_to_string(root.join("longhand.toml")).unwrap();
+    assert!(manifest.contains("[language]") && manifest.contains("ignored"), "{manifest}");
+    let after = editor.read_with(cx, |e, _| e.checking()).unwrap();
+    assert_ne!(before, after, "the editor got the rebuilt checker");
+
+    let reopened = longhand_core::Project::open(&root).unwrap();
+    assert_eq!(reopened.manifest.language.ignored.len(), 1);
+}
