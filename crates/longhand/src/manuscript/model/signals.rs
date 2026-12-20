@@ -60,7 +60,7 @@ impl SignalIndex {
 
     pub(super) fn for_scene(&self, project: &Project, scene: &Slug) -> SceneSignals {
         let notes = project
-            .annotations(scene)
+            .saved_annotations(scene)
             .iter()
             .filter(|(ann, _)| {
                 ann.status.is_open() && matches!(ann.kind, AnnotationKind::Comment | AnnotationKind::Suggestion)

@@ -55,9 +55,17 @@ Each is marked with a `// longhand:` comment.
    `"earlier"`, causing false positives on *"earlier that day"* and
    *"said earlier that …"*. Added `"earlier"` to the exception list.
    File: `src/linting/that_than.rs`.
+5. **Cache only expression rules that matched.** Compute the configuration
+   hash once per document and the enabled rules once per unit type. Empty
+   rules still appear in the public results, but the chunk and sentence
+   caches store only matches, with spans relative to the unit. This saves
+   hundreds of rule names and empty vectors per passage.
+   File: `src/linting/lint_group/mod.rs`.
+6. **Share spelling automaton builders.** Initialize one immutable builder
+   per requested edit distance across all threads. Release the first
+   query's transition table before constructing the second one.
+   File: `src/spell/fst_dictionary.rs`.
 
 ## Upstream
 
-Not yet proposed upstream. All four changes are small, preserve
-existing public APIs and test behavior, and would make clean upstream
-pull requests.
+Not yet proposed upstream. These changes preserve existing public APIs.

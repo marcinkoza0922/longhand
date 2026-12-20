@@ -53,6 +53,15 @@ impl Recent {
         Self { path, title: None, words: None, opened: None }
     }
 
+    fn from_project(project: &Project, now: Timestamp) -> Self {
+        Self {
+            path: project.root().canonicalize().unwrap_or_else(|_| project.root().to_path_buf()),
+            title: Some(project.title().to_owned()),
+            words: Some(project.manuscript_word_count()),
+            opened: Some(now.to_string()),
+        }
+    }
+
     /// When it was open last, if that is known.
     pub fn opened(&self) -> Option<Timestamp> {
         self.opened.as_ref()?.parse().ok()
@@ -104,6 +113,7 @@ impl RecentProjects {
     }
 
     /// Put `path` first, and write the list down.
+    #[cfg(test)]
     pub fn add(&mut self, path: &Path) {
         let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
         let known = self.projects.iter().find(|p| p.path == path).cloned();
@@ -113,11 +123,9 @@ impl RecentProjects {
 
     /// Note what a project on the list is like now, open at `now`.
     fn note(&mut self, project: &Project, now: Timestamp) {
-        let path = project.root().canonicalize().unwrap_or_else(|_| project.root().to_path_buf());
-        let Some(recent) = self.projects.iter_mut().find(|p| p.path == path) else { return };
-        recent.title = Some(project.title().to_owned());
-        recent.words = Some(project.manuscript_word_count());
-        recent.opened = Some(now.to_string());
+        let updated = Recent::from_project(project, now);
+        let Some(recent) = self.projects.iter_mut().find(|p| p.path == updated.path) else { return };
+        *recent = updated;
         self.save();
     }
 
@@ -146,7 +154,18 @@ pub fn default_file() -> Option<PathBuf> {
     crate::ui_state::state_dir().map(|d| d.join("recent.toml"))
 }
 
-/// Remember that the project in `root` was opened.
+/// Remember the project and its details in a single write.
+pub fn opened(project: &Project, cx: &mut App) {
+    if !cx.has_global::<RecentProjects>() {
+        cx.set_global(RecentProjects::default());
+    }
+    let recent = cx.global_mut::<RecentProjects>();
+    recent.push_front(Recent::from_project(project, Timestamp::now()));
+    recent.save();
+}
+
+/// Seed a recent folder without opening a project.
+#[cfg(test)]
 pub fn add(root: &Path, cx: &mut App) {
     if !cx.has_global::<RecentProjects>() {
         cx.set_global(RecentProjects::default());
@@ -154,8 +173,7 @@ pub fn add(root: &Path, cx: &mut App) {
     cx.global_mut::<RecentProjects>().add(root);
 }
 
-/// Note a project's title and words, and that it is open now: when it opens,
-/// and when it closes.
+/// Update the details on close if the project is still in the list.
 pub fn note(project: &Project, cx: &mut App) {
     if cx.has_global::<RecentProjects>() {
         cx.global_mut::<RecentProjects>().note(project, Timestamp::now());

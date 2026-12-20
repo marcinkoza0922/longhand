@@ -140,46 +140,19 @@ impl Project {
     fn load_records<R: Stored + Send>(&mut self, problems: &mut Vec<Problem>) {
         let dir = self.root.join(R::KIND.dir());
         let files = files_with_extension(&dir, "toml", problems);
-        let threads = std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get).min(8);
-        if files.len() < 16 || threads <= 1 {
-            for (id, path) in files {
-                let parsed = read_to_string(&path).map_err(|e| e.to_string()).and_then(|text| parse_record::<R>(&text, &id));
-                match parsed {
-                    Ok(record) => {
-                        R::map_mut(&mut self.story).insert(id, record);
-                    }
-                    Err(message) => problems.push(Problem { path, message }),
-                }
-            }
-            return;
-        }
-        let chunk_size = files.len().div_ceil(threads);
-        let chunks: Vec<_> = std::thread::scope(|scope| {
-            let handles: Vec<_> = files
-                .chunks(chunk_size)
-                .map(|chunk| {
-                    scope.spawn(move || {
-                        let mut loaded = Vec::with_capacity(chunk.len());
-                        let mut chunk_problems = Vec::new();
-                        for (id, path) in chunk {
-                            let parsed = read_to_string(path)
-                                .map_err(|e| e.to_string())
-                                .and_then(|text| parse_record::<R>(&text, id));
-                            match parsed {
-                                Ok(record) => loaded.push((id.clone(), record)),
-                                Err(message) => chunk_problems.push(Problem { path: path.clone(), message }),
-                            }
-                        }
-                        (loaded, chunk_problems)
-                    })
-                })
-                .collect();
-            handles.into_iter().filter_map(|h| h.join().ok()).collect()
+        let results = super::map_batch(files, |(id, path)| {
+            read_to_string(&path)
+                .map_err(|e| e.to_string())
+                .and_then(|text| parse_record::<R>(&text, &id))
+                .map(|record| (id, record))
+                .map_err(|message| Problem { path, message })
         });
-        for (loaded, chunk_problems) in chunks {
-            problems.extend(chunk_problems);
-            for (id, record) in loaded {
-                R::map_mut(&mut self.story).insert(id, record);
+        for result in results {
+            match result {
+                Ok((id, record)) => {
+                    R::map_mut(&mut self.story).insert(id, record);
+                }
+                Err(problem) => problems.push(problem),
             }
         }
     }

@@ -2850,7 +2850,8 @@ pub(super) mod test_fonts {
                 }
                 shaped_runs.push(ShapedRun {
                     font_id: run.font_id,
-                    glyphs,
+                    // longhand: use the current GPUI glyph container in the test shaper.
+                    glyphs: gpui::ShapedGlyphs::from_vec(glyphs),
                 });
                 run_start += run.len;
             }

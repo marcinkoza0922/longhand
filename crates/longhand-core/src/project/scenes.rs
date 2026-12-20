@@ -111,7 +111,7 @@ impl Project {
     pub fn reload_scene(&mut self, id: &Slug) -> Result<()> {
         let path = self.scene_path(id);
         let text = read_to_string(&path)?;
-        let (scene, wrong_id) = parse_scene(id, &path, &text)?;
+        let (scene, wrong_id) = parse_scene(id, &path, text)?;
         self.words.insert(id.clone(), crate::text::word_count(scene.prose()));
         self.scenes.insert(id.clone(), scene);
         self.replace_scene_passages(id);
@@ -128,7 +128,7 @@ impl Project {
     /// wrote. A missing file is not a conflict: saving recreates it.
     pub(super) fn check_unchanged_on_disk(&self, id: &Slug) -> Result<()> {
         let scene = self.scenes.get(id).ok_or_else(|| no_scene(id))?;
-        check_file_unchanged(&self.scene_path(id), &scene.to_text())
+        check_file_unchanged(&self.scene_path(id), &scene.file_text())
     }
 
     /// Change a scene's title. Its id, and so its file name, stay the same.

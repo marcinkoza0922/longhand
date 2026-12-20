@@ -1,7 +1,8 @@
 //! Row icons, misplaced-section notes, research cover labels and finding
 //! status labels shown alongside rows in the binder tree.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -13,6 +14,33 @@ use super::super::{OpenNovelSettings, ToggleBinder, Workspace};
 use crate::assets::type_icon;
 use crate::binder::{self, BinderRef};
 use crate::ui_state::BinderTab;
+
+/// Shared across draws and tabs until `refresh_binder` replaces the tree.
+/// Selection, drag state, theme colors and cover settings remain live.
+pub(in crate::workspace) struct RowData {
+    pub(super) manuscripts: HashSet<SharedString>,
+    pub(super) mistakes: HashMap<SharedString, SharedString>,
+    pub(super) icons: HashMap<SharedString, SharedString>,
+    pub(super) adding: super::adding::Adding,
+}
+
+impl RowData {
+    pub(super) fn new(ws: &Workspace) -> Rc<Self> {
+        let manuscripts = ws.project.manuscripts().map(|s| {
+            if ws.project.levels().is_leaf(&s.level) && let [scene_id] = s.scenes.as_slice() {
+                BinderRef::Scene(scene_id.clone()).id()
+            } else {
+                BinderRef::Section(s.id.clone()).id()
+            }
+        }).collect();
+        Rc::new(Self {
+            manuscripts,
+            mistakes: ws.misplaced_sections(),
+            icons: ws.binder_icons(),
+            adding: ws.adding(),
+        })
+    }
+}
 
 impl Workspace {
     /// The icons of the sections' rows, manuscripts and the entity types', by row id.

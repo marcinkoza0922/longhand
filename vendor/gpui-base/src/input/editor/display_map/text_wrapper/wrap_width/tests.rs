@@ -4,7 +4,7 @@ use super::super::char_widths::CharWidths;
 use super::super::monospace::MonospaceWidths;
 use super::super::{
     GraphemeEnds, TextWrapper, WrapScratch, WrappingIndent, fast_wrap, measured_wrap,
-    measured_wrap_boundaries, monospace_wrap,
+    measured_wrap_boundaries, measured_wrap_ranges, monospace_wrap,
 };
 use super::*;
 use crate::input::RopeExt as _;
@@ -54,6 +54,29 @@ fn resize(wrapper: &mut TextWrapper, text: &Rope, width: Pixels, reuse: bool) ->
         },
     );
     calls
+}
+
+// longhand: even a wildly wrong shaping estimate must not pick a break.
+#[test]
+fn hinted_breaks_match_the_unhinted_search() {
+    for text in [
+        "    office first, finish early. A narrow final row.",
+        "👨‍👩‍👧‍👦 e\u{301} 中文 مرحبا بالعالم",
+        "one veryveryveryveryverylongword and two",
+    ] {
+        for width in [1., 17., 45., 88., 175., 800.] {
+            let wrap = |hint: Option<&dyn Fn(usize, Pixels) -> usize>| {
+                measured_wrap_ranges(
+                    text, px(width), WrappingIndent::Same, &mut WrapScratch::default(),
+                    hint, |range| measure(&text[range]),
+                ).boundaries
+            };
+            let expected = wrap(None);
+            for offset in 0..=text.len() {
+                assert_eq!(wrap(Some(&|start, _| start + offset)), expected);
+            }
+        }
+    }
 }
 
 #[test]

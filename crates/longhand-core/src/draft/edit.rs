@@ -71,14 +71,25 @@ fn note_prefix(paragraph: &str) -> Option<usize> {
 /// Flatten only the draft spans. Existing Markdown delimiters, footnotes
 /// and escapes remain independently editable.
 pub fn runs(text: &str, styles: &Styles) -> Vec<Run> {
+    let md = markdown::spans(text);
+    let markers = markdown::concealed_from_spans(text, &md);
+    runs_from_spans(text, styles, &md, &markers)
+}
+
+/// Resolve formatting using the editor's existing Markdown parse. Both
+/// tables must be from the same revision of `text`.
+pub fn runs_from_spans(
+    text: &str,
+    styles: &Styles,
+    md: &[markdown::Span],
+    markers: &[markdown::Concealed],
+) -> Vec<Run> {
     let spans = spans(text);
     let mut runs = Vec::new();
-    let md = markdown::spans(text);
-    let markers = markdown::concealed(text);
     for p in crate::text::paragraphs(text) {
         let spans = within(&spans, &p, |s| s.outer.start);
-        let md = within(&md, &p, |s| s.range.start);
-        let markers = within(&markers, &p, |m| m.range.start);
+        let md = within(md, &p, |s| s.range.start);
+        let markers = within(markers, &p, |m| m.range.start);
         let paragraph =
             spans.iter().find(|s| s.paragraph && s.outer.start == p.start).map(|s| s.props.clone()).unwrap_or_default();
         let mut at = p.start + text.get(p.clone()).and_then(note_prefix).unwrap_or(0);

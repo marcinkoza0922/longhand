@@ -54,6 +54,7 @@ pub(super) struct StoryCache {
 pub struct Workspace {
     project: Project,
     binder: Entity<TreeState>,
+    binder_rows: std::cell::OnceCell<Rc<binder_panel::RowData>>,
     binder_filter: Entity<InputState>,
     /// Retain the command source when a menu temporarily takes focus.
     binder_active: bool,
@@ -249,6 +250,7 @@ impl Workspace {
         let mut this = Self {
             project,
             binder,
+            binder_rows: Default::default(),
             binder_filter,
             binder_active: false,
             context_row: None,

@@ -203,7 +203,7 @@ impl Workspace {
         let open = self.open_scene_id();
         let saved: usize = (self.project.scenes())
             .filter(|(id, _)| Some(*id) != open)
-            .map(|(id, _)| self.project.annotations(id).count_pass(pass))
+            .map(|(id, _)| self.project.saved_annotations(id).count_pass(pass))
             .sum();
         let live = self.annotated_editor().map_or(0, |e| e.read(cx).annotations().count_pass(pass));
         saved + live

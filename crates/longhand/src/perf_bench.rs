@@ -1,5 +1,6 @@
-//! Release-mode GPUI performance and memory benchmark harness (ignored test):
-//! `LONGHAND_PERF_PROJECT=/path/to/project cargo test --release -p longhand --lib perf_bench -- --ignored --nocapture`.
+//! Release-mode GPUI performance and memory benchmark (ignored test).
+//! `LONGHAND_PERF_PROJECT=/path/to/project cargo nextest run --release -p longhand --run-ignored only --no-capture perf_bench`
+//! times a temporary copy of the optional project, excluding its history and exports.
 #![expect(clippy::unwrap_used, reason = "benchmark harness; a panic is its failure report")]
 
 use std::env;
@@ -9,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use gpui::{AppContext as _, Entity, HeadlessAppContext, px, size};
 use gpui_wgpu::CosmicTextSystem;
+use longhand_core::export::archive;
 use longhand_core::{Project, Slug, sample};
 
 use crate::app::{LonghandApp, WatchFiles};
@@ -347,7 +349,7 @@ fn run_project_bench(label: &str, project_root: &Path, cx: &mut HeadlessAppConte
 }
 
 #[test]
-#[ignore = "profiling benchmark; run with --release -- --ignored --nocapture"]
+#[ignore = "profiling benchmark; run with --release --run-ignored only --no-capture"]
 fn profile_app() {
     print_mem("process start");
     let t0 = Instant::now();
@@ -400,8 +402,13 @@ fn profile_app() {
     sample::create_with_problems(&sample_dir).unwrap();
     run_project_bench("Sample Novel (Harbour)", &sample_dir, &mut cx);
 
-    // Optional large novel from env var
+    // Typing, switching scenes and closing the workspace can save edits.
+    // Snapshot the project outside the measured interval.
     if let Some(path) = env::var_os("LONGHAND_PERF_PROJECT").map(PathBuf::from) {
-        run_project_bench("Large Novel", &path, &mut cx);
+        let snapshot = tmp.path().join("benchmark.longhand");
+        let summary = archive::write(&path, &snapshot, archive::ArchiveOptions::default()).unwrap();
+        assert!(summary.skipped.is_empty(), "benchmark copy skipped {:?}", summary.skipped);
+        let copy = archive::unpack(&snapshot, &tmp.path().join("large")).unwrap();
+        run_project_bench("Large Novel", &copy, &mut cx);
     }
 }

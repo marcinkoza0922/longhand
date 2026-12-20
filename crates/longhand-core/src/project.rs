@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 
 use crate::annotation::{ANNOTATIONS_DIR, SceneAnnotations};
 use crate::entity::{self, EntityFile, EntityMeta, EntityType};
@@ -275,7 +276,7 @@ impl Project {
             research: Default::default(),
             checks: BTreeMap::new(),
         };
-        project.load_scenes(&mut problems);
+        project.load_scenes_and_codex(&mut problems);
         if project.structure.normalize_legacy(&project.manifest.manuscript.levels) {
             for section in &mut project.structure.sections {
                 if project.manifest.manuscript.levels.is_leaf(&section.level)
@@ -286,7 +287,6 @@ impl Project {
                 }
             }
         }
-        project.load_codex(&mut problems);
         project.load_annotations(&mut problems);
         project.load_story(&mut problems);
         project.load_world(&mut problems);
@@ -327,6 +327,34 @@ impl Project {
 
     pub fn title(&self) -> &str {
         &self.manifest.title
+    }
+}
+
+const PARALLEL_BATCH: usize = 16;
+
+/// Reuse the same workers for files and mention indexing. On machines
+/// with many cores, starting a worker per logical CPU costs more than
+/// the saved parsing time. Keep the loader independent of Rayon's global pool.
+fn loader_pool(len: usize) -> Option<&'static rayon::ThreadPool> {
+    static POOL: LazyLock<Option<rayon::ThreadPool>> = LazyLock::new(|| {
+        // If worker creation is unavailable, read the files on the caller.
+        let workers = std::thread::available_parallelism().ok()?.get().min(8);
+        if workers == 1 {
+            return None;
+        }
+        rayon::ThreadPoolBuilder::new().num_threads(workers).build().ok()
+    });
+    if len < PARALLEL_BATCH { None } else { POOL.as_ref() }
+}
+
+/// Parse independent files in the shared worker pool. Collect in input order
+/// so duplicate IDs, problems and suggestions have deterministic ordering.
+fn map_batch<T: Send, U: Send>(items: Vec<T>, f: impl Fn(T) -> U + Send + Sync) -> Vec<U> {
+    use rayon::prelude::*;
+    if let Some(pool) = loader_pool(items.len()) {
+        pool.install(|| items.into_par_iter().with_min_len(4).map(f).collect())
+    } else {
+        items.into_iter().map(f).collect()
     }
 }
 

@@ -142,7 +142,7 @@ impl SceneEditor {
     }
 
     fn runs(&self) -> &[Run] {
-        self.resolved_runs.get_or_init(|| edit::runs(&self.text, &self.styles))
+        self.resolved_runs.get_or_init(|| edit::runs_from_spans(&self.text, &self.styles, &self.spans, &self.concealed))
     }
 
     fn samples(&self, cx: &App) -> std::borrow::Cow<'_, [Run]> {

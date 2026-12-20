@@ -136,7 +136,7 @@ struct State {
 /// the paragraph, and which tokens aren't prose).
 #[derive(Clone, PartialEq, Eq, Hash)]
 struct ParagraphKey {
-    text: Box<[char]>,
+    text: Box<str>,
     tokens: Box<[(u32, u32, u8)]>,
 }
 
@@ -237,7 +237,8 @@ impl Checker {
             .filter_map(|p| {
                 let start = p.first()?.span.start;
                 let end = p.iter().map(|t| t.span.end).max().unwrap_or(start);
-                Some((start..end, ParagraphKey::new(chars.get(start..end)?, p, start), p))
+                let text = markdown.get(offsets.byte(start)..offsets.byte(end))?;
+                Some((start..end, ParagraphKey::new(text, p, start), p))
             })
             .collect();
 

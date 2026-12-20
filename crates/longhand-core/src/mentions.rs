@@ -373,15 +373,15 @@ impl MentionIndex {
     /// Replace the counts for one scene from its prose and its `link` and
     /// `no-link` annotations.
     pub fn update_scene(&mut self, linker: &Linker, scene: &Slug, prose: &str, overrides: &[LinkOverride]) {
+        self.insert_counts(scene.clone(), Self::counts(linker, prose, overrides));
+    }
+
+    pub(crate) fn counts(linker: &Linker, prose: &str, overrides: &[LinkOverride]) -> BTreeMap<Slug, usize> {
         let mut counts: BTreeMap<Slug, usize> = BTreeMap::new();
         for mention in linker.find_with(prose, overrides) {
             *counts.entry(mention.entity).or_default() += 1;
         }
-        if counts.is_empty() {
-            self.by_scene.remove(scene);
-        } else {
-            self.by_scene.insert(scene.clone(), counts);
-        }
+        counts
     }
 
     pub(crate) fn insert_counts(&mut self, scene: Slug, counts: BTreeMap<Slug, usize>) {

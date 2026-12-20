@@ -15,6 +15,8 @@ use crate::keymap;
 use crate::ui_state::UiStateStore;
 use crate::workspace::{Start, Workspace};
 
+pub(crate) use projects::Startup;
+
 mod import_project;
 mod leave;
 mod menu_bar;
@@ -183,7 +185,12 @@ pub struct LonghandApp {
 }
 
 impl LonghandApp {
+    #[cfg(test)]
     pub fn new(path: Option<PathBuf>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self::start(Startup::begin(path, cx), window, cx)
+    }
+
+    pub fn start(startup: Startup, window: &mut Window, cx: &mut Context<Self>) -> Self {
         // The window knows the appearance better than the app does on Linux.
         crate::theme::appearance_changed(window.appearance(), cx);
         let appearance =
@@ -220,13 +227,21 @@ impl LonghandApp {
             _menus: menus,
             window_save: None,
         };
-        this.rebuild_menus(cx);
-        match path.or_else(|| projects::launch_project(cx)) {
-            Some(path) => this.open_path(&path, window, cx),
-            None => {
+        match startup {
+            Startup::Opening(worker) => match worker.join() {
+                Ok(Ok(project)) => this.show_project(project, Start::Open, window, cx),
+                Ok(Err(e)) => this.show_error(e.to_string(), cx),
+                Err(_) => this.show_error("Couldn't finish opening the project.".into(), cx),
+            },
+            Startup::Path(path) => this.open_path(&path, window, cx),
+            Startup::Welcome => {
                 this.focus.focus(window, cx);
                 crate::env_keys::press(window, cx);
             }
+        }
+        // A successful open already built the project menus.
+        if matches!(this.screen, Screen::Welcome) {
+            this.rebuild_menus(cx);
         }
         this.import_from_env(window, cx);
         this
@@ -289,8 +304,7 @@ impl LonghandApp {
             old.update(cx, |ws, cx| ws.shutdown(cx));
         }
         window.set_window_title(&format!("{} — Longhand", project.title()));
-        crate::recent_projects::add(project.root(), cx);
-        crate::recent_projects::note(&project, cx);
+        crate::recent_projects::opened(&project, cx);
         let store = (self.ui_state)(project.manifest.id);
         let workspace = cx.new(|cx| Workspace::new(project, store, start, window, cx));
         self.screen = Screen::Workspace(workspace);

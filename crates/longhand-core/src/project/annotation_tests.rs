@@ -99,6 +99,33 @@ fn link_overrides_apply_in_every_scene_at_open() {
 }
 
 #[test]
+fn opening_a_large_batch_preserves_counts_overrides_and_problem_order() {
+    let (_dir, mut project) = temp_project();
+    let chapter = project.structure.sections[0].id.clone();
+    let mara = project.create_entity(&slug("character"), "Mara Voss").unwrap();
+    let mut damaged = Vec::new();
+    for i in (0..PARALLEL_BATCH + 3).rev() {
+        let id = project.create_scene(&chapter, &format!("Scene {i:02}")).unwrap();
+        project.save_scene_prose(&id, PROSE).unwrap();
+        if i % 2 == 0 {
+            annotate(&mut project, &id, Kind::NoLink, 0..9, None);
+        } else if i % 3 == 0 {
+            let path = project.annotations_path(&id);
+            fs::write(&path, "broken line\n").unwrap();
+            damaged.push(path);
+        }
+    }
+    let reopened = Project::open(project.root()).unwrap();
+    damaged.sort();
+    assert_eq!(reopened.problems.iter().map(|p| p.path.clone()).collect::<Vec<_>>(), damaged);
+    assert_eq!(reopened.words, project.words);
+    assert_eq!(reopened.mentions().scenes_mentioning(&mara), project.mentions().scenes_mentioning(&mara));
+    for (scene, annotations) in &project.annotations {
+        assert_eq!(reopened.saved_annotations(scene), annotations);
+    }
+}
+
+#[test]
 fn saving_prose_keeps_ranges_valid_until_the_annotations_are_saved() {
     let (_dir, mut project) = temp_project();
     let scene = first_scene(&project);
