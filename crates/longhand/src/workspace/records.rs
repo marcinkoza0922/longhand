@@ -150,7 +150,7 @@ impl Workspace {
 
     // ---- Changing -------------------------------------------------------
 
-    fn record_title(&self, kind: RecordKind, id: &Slug) -> Option<String> {
+    pub(super) fn record_title(&self, kind: RecordKind, id: &Slug) -> Option<String> {
         match kind {
             RecordKind::Event => self.project.record::<Event>(id).map(|r| r.title.clone()),
             RecordKind::Fact => self.project.record::<Fact>(id).map(|r| r.statement.clone()),

@@ -5,9 +5,7 @@ use gpui::{Modifiers, TestAppContext};
 use gpui_kit::component::WindowExt as _;
 use longhand_core::project::Problem;
 
-use super::super::Doc;
 use super::setup_with_root;
-use crate::binder::{BinderRef, StoryView};
 
 #[gpui::test]
 fn clicking_the_word_counts_opens_progress(cx: &mut TestAppContext) {
@@ -15,10 +13,10 @@ fn clicking_the_word_counts_opens_progress(cx: &mut TestAppContext) {
     let counts = cx.debug_bounds("word-counts").expect("the word counts are drawn");
     cx.simulate_click(counts.center(), Modifiers::none());
     cx.run_until_parked();
+    assert!(cx.update(|window, cx| window.has_active_dialog(cx)), "Progress opens as a modal");
     workspace.read_with(cx, |ws, _| {
-        let open = ws.pane.open.as_ref().unwrap();
-        assert_eq!(open.target, BinderRef::View(StoryView::Progress));
-        assert!(matches!(open.doc, Doc::Progress(_)));
+        assert!(ws.progress_view().is_some());
+        assert!(ws.open_scene_id().is_some(), "the open scene stays in the pane behind the modal");
     });
 }
 

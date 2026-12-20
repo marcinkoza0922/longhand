@@ -39,7 +39,7 @@ fn scene() -> BinderRef {
 
 #[gpui::test]
 fn it_hides_where_there_is_nothing_to_inspect(cx: &mut TestAppContext) {
-    let (_dir, _root, workspace, cx) = setup(cx);
+    let (_dir, _root, workspace, cx) = super::setup_with_root(cx);
     keys(cx, "ctrl-alt-i");
     assert!(shown(&workspace, cx));
     for page in [BinderRef::Settings, BinderRef::Manual] {
@@ -52,8 +52,10 @@ fn it_hides_where_there_is_nothing_to_inspect(cx: &mut TestAppContext) {
     // The story views keep it: their selection comes and goes.
     go(&workspace, BinderRef::View(StoryView::Timeline), cx);
     assert!(shown(&workspace, cx));
+    // Progress opens as a modal over the current view, leaving the inspector as it was.
     go(&workspace, BinderRef::View(StoryView::Progress), cx);
-    assert!(!shown(&workspace, cx));
+    assert!(workspace.read_with(cx, |ws, _| ws.progress_view().is_some()));
+    assert!(shown(&workspace, cx));
 }
 
 #[gpui::test]

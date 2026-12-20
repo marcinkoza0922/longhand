@@ -291,6 +291,7 @@ mod appearance;
 mod codex;
 mod binder;
 mod binder_mouse;
+mod binder_rename;
 mod commands;
 mod commit_first;
 mod dates;

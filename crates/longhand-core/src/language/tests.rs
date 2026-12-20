@@ -72,6 +72,7 @@ fn fiction_misfires_are_off() {
         "He was quite excited. I am sure of it.",
         "“Damn you,” he said.",
         "Doctor T. J. Smith watched.",
+        "She thought about the things he said earlier that day.",
     ] {
         assert_eq!(flagged(&checker, text), vec![], "{text}");
     }

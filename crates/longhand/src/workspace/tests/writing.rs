@@ -12,9 +12,9 @@ use longhand_core::stats::{self, Session};
 use longhand_core::{Project, Slug};
 
 use super::super::writing::{Clock, session_label};
-use super::super::{AUTOSAVE_DELAY, Doc, SetSessionGoal};
+use super::super::{AUTOSAVE_DELAY, SetSessionGoal};
 use super::{head_summary, init, open_with_root as open};
-use crate::binder::{BinderRef, StoryView};
+use crate::binder::BinderRef;
 use crate::progress::GoalField;
 use crate::ui_state::{UiState, UiStateStore};
 use crate::workspace::Workspace;
@@ -319,15 +319,11 @@ fn progress_opens_from_its_key(cx: &mut TestAppContext) {
     type_and_save("One two three four.", cx);
     cx.simulate_keystrokes("ctrl-alt-v p");
     cx.run_until_parked();
-    workspace.read_with(cx, |ws, cx| {
-        let open = ws.pane.open.as_ref().unwrap();
-        assert_eq!(open.target, BinderRef::View(StoryView::Progress));
-        assert!(matches!(open.doc, Doc::Progress(_)));
-        assert_eq!(
-            ws.binder.read(cx).selected_item().map(|i| i.id.to_string()).as_deref(),
-            None,
-            "Progress lives under View and clears binder selection"
-        );
+    use gpui_kit::component::WindowExt as _;
+    assert!(cx.update(|window, cx| window.has_active_dialog(cx)), "Progress opens as a modal");
+    workspace.read_with(cx, |ws, _| {
+        assert!(ws.progress_view().is_some());
+        assert!(ws.open_scene_id().is_some(), "the open scene stays in the pane behind the modal");
     });
     let data = progress_data(&workspace, cx);
     let p = &data.progress;
@@ -337,13 +333,14 @@ fn progress_opens_from_its_key(cx: &mut TestAppContext) {
     assert_eq!(data.sessions.len(), 4);
     assert!(data.sessions[0].1, "the running session first");
 
-    // Escape goes to the binder, and Ctrl+Alt+V P opens Progress again.
-    cx.simulate_keystrokes("escape ctrl-1");
-    workspace.update(cx, |ws, cx| ws.select_in_binder(&BinderRef::Scene(Slug::new("untitled-scene").unwrap()), cx));
+    // Escape closes the Progress modal, and Ctrl+Alt+V P opens Progress again.
+    cx.simulate_keystrokes("escape");
     cx.run_until_parked();
+    assert!(!cx.update(|window, cx| window.has_active_dialog(cx)), "Escape closes the modal");
     assert!(workspace.read_with(cx, |ws, _| ws.progress_view().is_none()));
     cx.simulate_keystrokes("ctrl-alt-v p");
     cx.run_until_parked();
+    assert!(cx.update(|window, cx| window.has_active_dialog(cx)));
     assert!(workspace.read_with(cx, |ws, _| ws.progress_view().is_some()));
 }
 

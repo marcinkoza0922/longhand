@@ -54,11 +54,12 @@ fn every_view_has_its_key(cx: &mut TestAppContext) {
         ("k", BinderRef::View(StoryView::Knowledge)),
         ("g", BinderRef::Manuscript(ManuscriptView::Threads)),
         ("f", BinderRef::View(StoryView::Findings)),
-        ("p", BinderRef::View(StoryView::Progress)),
     ] {
         run(cx, &format!("ctrl-alt-v {key}"));
         assert_eq!(open_target(&workspace, cx), Some(expected));
     }
+    run(cx, "ctrl-alt-v p");
+    assert!(workspace.read_with(cx, |ws, _| ws.progress_view().is_some()));
 }
 
 #[gpui::test]

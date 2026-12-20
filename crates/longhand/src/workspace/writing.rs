@@ -27,8 +27,7 @@ use jiff::tz::TimeZone;
 use longhand_core::num::LossyFrom;
 use longhand_core::stats::{self, Session};
 
-use crate::binder::{BinderRef, StoryView};
-use super::{Doc, OpenProgress, SetSessionGoal, Workspace, format_count};
+use super::{OpenProgress, SetSessionGoal, Workspace, format_count};
 use crate::progress::{self, ProgressView};
 
 /// Where the time comes from.
@@ -56,6 +55,10 @@ impl Clock {
         }
     }
 }
+
+mod progress_modal;
+
+pub(super) use progress_modal::ProgressDialog;
 
 /// The writing session state of a workspace.
 pub(super) struct Writing {
@@ -349,7 +352,7 @@ impl Workspace {
         )
     }
 
-    /// A Progress view, for the Story document (`story_doc`).
+    /// A Progress view, for the Progress modal dialog (`progress_modal`).
     pub(super) fn new_progress_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<ProgressView> {
         let data = self.progress_data(cx);
         for problem in &data.problems {
@@ -357,42 +360,5 @@ impl Workspace {
         }
         let goals = self.project.manifest.goals.clone();
         cx.new(|cx| ProgressView::new(data, goals, window, cx))
-    }
-
-    /// Show the Progress view what changed, if it's open.
-    pub(super) fn refresh_progress(&mut self, cx: &mut Context<Self>) {
-        if self.is_beside(&BinderRef::View(StoryView::Progress)) {
-            self.beside_dirty = true;
-        }
-        let Some(Doc::Progress(view)) = self.pane.open.as_ref().map(|open| &open.doc) else { return };
-        let view = view.clone();
-        let data = self.progress_data(cx);
-        let goals = self.project.manifest.goals.clone();
-        view.update(cx, |view, cx| view.set_data(data, goals, cx));
-    }
-
-    /// Save the goals typed in the Progress view, if it's open: `None` if
-    /// the open document is something else. Goals that don't read yet
-    /// aren't saved (the view says why).
-    pub(super) fn save_progress_doc(&mut self, cx: &mut Context<Self>) -> Option<Result<(), super::SaveError>> {
-        let Some(Doc::Progress(view)) = self.pane.open.as_ref().map(|open| &open.doc) else { return None };
-        let Some(goals) = view.read(cx).goals(cx) else { return Some(Ok(())) };
-        if goals == self.project.manifest.goals {
-            return Some(Ok(()));
-        }
-        let result = self.project.set_goals(goals).map_err(super::SaveError::from);
-        if result.is_ok() {
-            self.refresh_progress(cx);
-        }
-        Some(result)
-    }
-
-    /// Whether the open document is the Progress view.
-    #[cfg(test)]
-    pub(crate) fn progress_view(&self) -> Option<Entity<ProgressView>> {
-        match &self.pane.open.as_ref()?.doc {
-            Doc::Progress(view) => Some(view.clone()),
-            _ => None,
-        }
     }
 }

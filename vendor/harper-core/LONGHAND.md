@@ -49,9 +49,15 @@ Each is marked with a `// longhand:` comment.
      `String`s.
    Files: `src/spell/word_map/mod.rs`, `src/spell/mutable_dictionary.rs`,
    `src/spell/fst_dictionary.rs`.
+4. **Exempt `"earlier"` in `ThatThan`.**
+   `ThatThan` exempted `"later"` (for temporal phrases like *"later that
+   day"* and complement clauses like *"gathered later that …"*) but not
+   `"earlier"`, causing false positives on *"earlier that day"* and
+   *"said earlier that …"*. Added `"earlier"` to the exception list.
+   File: `src/linting/that_than.rs`.
 
 ## Upstream
 
-Not yet proposed upstream. All three changes are small, preserve
+Not yet proposed upstream. All four changes are small, preserve
 existing public APIs and test behavior, and would make clean upstream
 pull requests.

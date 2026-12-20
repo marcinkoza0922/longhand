@@ -69,6 +69,10 @@ fn a_day_cutting_reviewing_and_resolving(cx: &mut TestAppContext) {
         keys(cx, "enter");
         assert_eq!(goal(&ws, cx), ("Today · 0 / 3 reviewed".into(), false));
         click(cx, "progress-next");
+        // `first` stayed open behind the modal, so Next advances to `second`.
+        assert_eq!(ws.read_with(cx, |ws, _| ws.open_scene_id().cloned()), Some(second.clone()));
+        ws.update_in(cx, |ws, w, cx| ws.open_scene(first.clone(), true, w, cx));
+        cx.run_until_parked();
         assert_eq!(ws.read_with(cx, |ws, _| ws.open_scene_id().cloned()), Some(first.clone()));
         keys(cx, "ctrl-a");
         cx.simulate_input("Night.");

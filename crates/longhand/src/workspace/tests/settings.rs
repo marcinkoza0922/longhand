@@ -97,7 +97,13 @@ fn open_with_startup(cx: &mut TestAppContext, mine: StartupOpen, novel: Option<S
 
 #[gpui::test]
 fn startup_opens_what_the_writer_chose(cx: &mut TestAppContext) {
-    assert_eq!(open_with_startup(cx, StartupOpen::Progress, None), Some(BinderRef::View(StoryView::Progress)));
+    super::init(cx);
+    cx.update(|cx| cx.global_mut::<crate::config::Config>().startup.open = StartupOpen::Progress);
+    let dir = tempfile::tempdir().unwrap();
+    let root = Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
+    let (workspace, cx) = open_with_root(cx, &root, UiStateStore::none());
+    cx.run_until_parked();
+    assert!(workspace.read_with(cx, |ws, _| ws.progress_view().is_some()));
 }
 
 #[gpui::test]
