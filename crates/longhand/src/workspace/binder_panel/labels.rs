@@ -67,10 +67,29 @@ impl Workspace {
             .collect()
     }
 
-    /// The novel's title, and the gear that opens Project settings (as a
-    /// click on the title does).
+    /// The novel's title (click to rename inline), and the gear that opens
+    /// Project settings.
     pub(super) fn render_binder_title(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let tooltip = crate::keys::tooltip("Project settings", &OpenNovelSettings, cx);
+        let title_el = if let Some(renaming) = self.renaming.as_ref().filter(|r| r.is_project()) {
+            let input = renaming.input().clone();
+            self.render_inline_rename_input(&input, "binder-title-input", cx).into_any_element()
+        } else {
+            div()
+                .id("binder-title")
+                .debug_selector(|| "binder-title".into())
+                .min_w_0()
+                .py_1()
+                .truncate()
+                .text_xs()
+                .text_color(cx.theme().muted_foreground)
+                .cursor_pointer()
+                .hover(|this| this.text_color(cx.theme().foreground))
+                .child(self.project.title().to_uppercase())
+                .tooltip(crate::keys::tip("Rename project"))
+                .on_click(cx.listener(|this, _, window, cx| this.begin_rename_project(window, cx)))
+                .into_any_element()
+        };
         h_flex()
             .flex_none()
             .h(px(36.))
@@ -78,21 +97,7 @@ impl Workspace {
             .pr_1()
             .gap_1()
             .items_center()
-            .child(
-                div()
-                    .id("binder-title")
-                    .debug_selector(|| "binder-title".into())
-                    .min_w_0()
-                    .py_1()
-                    .truncate()
-                    .text_xs()
-                    .text_color(cx.theme().muted_foreground)
-                    .cursor_pointer()
-                    .hover(|this| this.text_color(cx.theme().foreground))
-                    .child(self.project.title().to_uppercase())
-                    .tooltip(crate::keys::tip(tooltip.clone()))
-                    .on_click(cx.listener(|this, _, window, cx| this.open_novel_settings(None, None, window, cx))),
-            )
+            .child(title_el)
             // Right after the title, which gives way to it when it's long.
             .child(
                 div().debug_selector(|| "binder-novel-settings".into()).flex_none().child(

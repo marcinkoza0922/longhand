@@ -90,7 +90,7 @@ impl Workspace {
         }
     }
 
-    fn on_next_review(&mut self, _: &NextSceneReview, window: &mut Window, cx: &mut Context<Self>) {
+    pub(in crate::workspace) fn on_next_review(&mut self, _: &NextSceneReview, window: &mut Window, cx: &mut Context<Self>) {
         if self.open_scene_id().is_some() && matches!(self.pane.save_state, SaveState::Pending) {
             self.save_now(cx);
         }
@@ -109,7 +109,7 @@ impl Workspace {
         }
     }
 
-    fn on_choose_revision_scope(&mut self, _: &ChooseRevisionScope, window: &mut Window, cx: &mut Context<Self>) {
+    pub(in crate::workspace) fn on_choose_revision_scope(&mut self, _: &ChooseRevisionScope, window: &mut Window, cx: &mut Context<Self>) {
         let mut items = vec![PickerItem::new("Whole project")];
         let mut ids = vec![None];
         for book in self.project.manuscripts() {
@@ -128,7 +128,11 @@ impl Workspace {
         }, window, cx);
     }
 
-    fn on_set_revision_goal(&mut self, _: &SetRevisionGoal, window: &mut Window, cx: &mut Context<Self>) {
+    pub(in crate::workspace) fn on_set_revision_goal(&mut self, _: &SetRevisionGoal, window: &mut Window, cx: &mut Context<Self>) {
+        let reopen = self.progress_dialog.is_some();
+        if reopen {
+            self.close_progress_modal(window, cx);
+        }
         let metrics = [Metric::Scenes, Metric::Findings];
         let items = metrics.iter().map(|metric| PickerItem::new(metric.label())).collect();
         let weak = cx.entity().downgrade();
@@ -138,7 +142,7 @@ impl Workspace {
             weak.update(cx, |ws, cx| {
                 let initial = ws.writing.progress.daily.map(|n| n.to_string()).unwrap_or_default();
                 ws.prompt(metric.label(), "How many per day? Leave blank for no target.", initial, "Set goal",
-                    move |ws, value, _, cx| {
+                    move |ws, value, window, cx| {
                         let value = value.trim();
                         let daily = if value.is_empty() {
                             None
@@ -150,6 +154,9 @@ impl Workspace {
                         ws.writing.progress.metric = metric;
                         ws.writing.progress.daily = daily;
                         ws.progress_settings_changed(cx);
+                        if reopen {
+                            ws.open_progress_modal(true, window, cx);
+                        }
                         Ok(())
                     }, window, cx);
             }).ok();

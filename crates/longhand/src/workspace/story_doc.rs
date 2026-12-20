@@ -44,8 +44,12 @@ impl StoryDoc {
 }
 
 impl Workspace {
-    /// Open the Story document at a view.
+    /// Open the Story document at a view (Progress opens as a modal dialog).
     pub(super) fn open_view(&mut self, view: StoryView, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if view == StoryView::Progress {
+            self.open_progress_modal(focus, window, cx);
+            return;
+        }
         if !self.show_open(&BinderRef::View(view), window, cx) {
             if !self.may_open(move |this, window, cx| this.open_view(view, focus, window, cx), window, cx) {
                 return;
@@ -178,14 +182,29 @@ impl Workspace {
     }
 
     /// A click on a binder row that opens a document in the last-focused pane,
-    /// or in the other pane on `Ctrl+click` / middle-click.
-    pub(super) fn click_row_name(&mut self, row: BinderRef, to_side: bool, window: &mut Window, cx: &mut Context<Self>) {
+    /// or in the other pane on `Ctrl+click` / middle-click. Clicking the title
+    /// of an already-selected (and, if openable, already-open) renamable row
+    /// starts inline rename.
+    pub(super) fn click_row_name(
+        &mut self,
+        row: BinderRef,
+        click_count: usize,
+        to_side: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.should_rename_on_click(&row, click_count, to_side, window, cx) {
+            self.begin_rename_row(row, window, cx);
+            return;
+        }
         if to_side && row.opens() {
             self.open_to_side(row, window, cx);
             return;
         }
         if row == binder::MANUSCRIPT {
             self.click_manuscript_row(window, cx);
+        } else if !row.opens() {
+            self.select_in_current_tab(&row, cx);
         } else {
             self.open_item(row.clone(), true, window, cx);
             if self.is_open(&row) {

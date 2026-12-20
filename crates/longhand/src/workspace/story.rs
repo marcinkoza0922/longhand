@@ -90,6 +90,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let from_progress_modal = self.progress_dialog.as_ref().is_some_and(|d| d.entity_id() == from);
         match event {
             // The document beside was brought up to date, not used.
             StoryEvent::Selected(selection) if self.is_doc_beside(from) => {
@@ -98,7 +99,16 @@ impl Workspace {
                 }
                 return;
             }
+            StoryEvent::Changed if from_progress_modal => {
+                self.save_progress_dialog(cx);
+                return;
+            }
             StoryEvent::Selected(_) | StoryEvent::Changed | StoryEvent::StateChanged => {}
+            StoryEvent::Open(_)
+            | StoryEvent::OpenToSide(_)
+            | StoryEvent::OpenPassage(_) if from_progress_modal => {
+                self.close_progress_modal(window, cx);
+            }
             StoryEvent::Open(_)
             | StoryEvent::OpenToSide(_)
             | StoryEvent::OpenPassage(_)

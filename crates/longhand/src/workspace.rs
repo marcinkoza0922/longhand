@@ -159,6 +159,8 @@ pub struct Workspace {
     kept: kept::Kept,
     /// The row of the binder being dragged (`binder_panel::dragging`).
     dragging: binder_panel::Dragging,
+    /// Inline rename session active in the binder (`binder_panel::renaming`).
+    renaming: Option<binder_panel::Renaming>,
     /// The stale records (`story_info`), and for the binder's marks, their
     /// binder ids (1) and their groups' (how many inside).
     stale: Vec<longhand_core::story::stale::StaleRecord>,
@@ -176,6 +178,8 @@ pub struct Workspace {
     _dialog_subscription: Option<Subscription>,
     /// The open Project settings dialog (`novel_settings`).
     novel_settings: Option<novel_settings::NovelSettings>,
+    /// The open Progress modal dialog (`writing`).
+    progress_dialog: Option<writing::ProgressDialog>,
     /// Find in Project's tab and the search waiting to run (`search`).
     search: search::SearchState,
     local_rules: rules::Live,
@@ -307,6 +311,7 @@ impl Workspace {
             planning: Default::default(),
             kept: kept::Kept::new(restored.cursors.clone(), restored.scrolls.clone()),
             dragging: Default::default(),
+            renaming: None,
             stale: Vec::new(),
             stale_ids: Rc::default(),
             writing: writing::Writing::new(restored.progress.clone()),
@@ -318,6 +323,7 @@ impl Workspace {
             local_rules: Default::default(),
             _dialog_subscription: None,
             novel_settings: None,
+            progress_dialog: None,
             _subscriptions: subscriptions,
         };
         this.connect_search(window, cx);

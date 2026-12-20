@@ -23,10 +23,13 @@ mod dragging;
 mod labels;
 mod landing;
 mod menu;
+mod renaming;
 mod results;
 
 pub(super) use dragging::Dragging;
 pub(super) use landing::Landing;
+pub(super) use renaming::Renaming;
+use renaming::{attach_row_clicks, opens_on_click};
 use menu::RowMenu;
 
 impl Workspace {
@@ -302,6 +305,7 @@ impl Workspace {
         let [manuscript, codex] = crate::theme::section_colors(cx);
         let book_color = crate::theme::manuscript_color(cx);
         let adding = self.adding();
+        let renaming = self.renaming.as_ref().and_then(|r| r.clone_target_id().map(|id| (id, r.input().clone())));
         let empty_types = self.show_empty_types;
         let this = cx.entity().downgrade();
         v_flex()
@@ -356,6 +360,7 @@ impl Workspace {
                             .tooltip(crate::keys::tip(message))
                     });
                     let note = notes.get(&item.id).cloned();
+                    let rename_input = renaming.as_ref().filter(|(id, _)| *id == item.id).map(|(_, input)| input.clone());
                     // Every openable row opens in the last-focused pane on click.
                     // Folder rows (and rows with a **+** button) open from their
                     // name so the chevron expands or collapses them; leaf rows
@@ -363,9 +368,9 @@ impl Workspace {
                     let name = div().id(("binder-name", ix)).flex_1().min_w_0().pr_2().text_sm().truncate().child(item.label.clone());
                     let opens = BinderRef::of_row(&item.id).filter(opens_on_click);
                     let add_button = adding.button(ix, &item.id, selected);
-                    let click_whole_row = !entry.is_folder() && add_button.is_none();
+                    let click_whole_row = !entry.is_folder() && add_button.is_none() && rename_input.is_none();
                     let name = match &opens {
-                        Some(target) => {
+                        Some(target) if rename_input.is_none() => {
                             let name = name.debug_selector(|| format!("binder-{}", item.id));
                             if click_whole_row {
                                 name
@@ -373,7 +378,14 @@ impl Workspace {
                                 attach_row_clicks(name, &this, target)
                             }
                         }
-                        None => name,
+                        None if rename_input.is_none() => match BinderRef::parse(&item.id) {
+                            Some(target @ BinderRef::NoteFolder(_)) => {
+                                let name = name.debug_selector(|| format!("binder-{}", item.id));
+                                attach_row_clicks(name, &this, &target)
+                            }
+                            _ => name,
+                        },
+                        _ => name,
                     };
                     let is_book = manuscript_rows.contains(&item.id);
                     let color = if is_book {
@@ -398,6 +410,13 @@ impl Workspace {
                             name.font_weight(FontWeight::MEDIUM)
                         }
                     });
+                    let name_el = match rename_input {
+                        Some(input) => this
+                            .upgrade()
+                            .map(|ws| ws.update(cx, |ws, cx| ws.render_inline_rename_input(&input, "binder-rename-input", cx).into_any_element()))
+                            .unwrap_or_else(|| name.into_any_element()),
+                        None => name.into_any_element(),
+                    };
                     let add = h_flex().flex_none().w_5().justify_end().children(add_button);
                     let is_beside = beside_id.as_ref() == Some(&item.id);
                     let row = h_flex()
@@ -432,7 +451,7 @@ impl Workspace {
                                     .min_w_0()
                                     .gap_1p5()
                                     .children(icon)
-                                    .child(name),
+                                    .child(name_el),
                             )
                             .children(beside_mark)
                             .children(misplaced)
@@ -447,34 +466,6 @@ impl Workspace {
                 cx,
             ))
     }
-}
-
-/// Attach click (lead pane, or other pane with Ctrl) and middle-click (other pane) handlers.
-fn attach_row_clicks<E: InteractiveElement + StatefulInteractiveElement>(
-    el: E,
-    workspace: &WeakEntity<Workspace>,
-    target: &BinderRef,
-) -> E {
-    let click_ws = workspace.clone();
-    let click_target = target.clone();
-    let mid_ws = workspace.clone();
-    let mid_target = target.clone();
-    el.on_click(move |event, window, cx| {
-        cx.stop_propagation();
-        let to_side = event.modifiers().secondary(cx);
-        click_ws.update(cx, |ws, cx| ws.click_row_name(click_target.clone(), to_side, window, cx)).ok();
-    })
-    .on_mouse_down(MouseButton::Middle, move |_, window, cx| {
-        cx.stop_propagation();
-        mid_ws.update(cx, |ws, cx| ws.click_row_name(mid_target.clone(), true, window, cx)).ok();
-    })
-}
-
-/// Whether a click on this binder row opens a document in the last-focused
-/// pane: every openable item (scenes, sections, entries, calendars, notes,
-/// research, editorial pages, views) plus Project.
-fn opens_on_click(row: &BinderRef) -> bool {
-    *row == binder::MANUSCRIPT || row.opens()
 }
 
 /// How far in a row at this depth of the tree is.

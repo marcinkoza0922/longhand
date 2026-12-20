@@ -73,7 +73,13 @@ impl Workspace {
                 (None, Some(item)) => self.open_item(item, true, window, cx),
                 (None, None) => self.focus.focus(window, cx),
             },
-            StartupOpen::Progress => self.open_item(BinderRef::View(binder::StoryView::Progress), true, window, cx),
+            StartupOpen::Progress => {
+                // Defer until the window's Root is mounted so the modal dialog can open.
+                let this = cx.entity().downgrade();
+                window.defer(cx, move |window, cx| {
+                    this.update(cx, |ws, cx| ws.open_progress_modal(true, window, cx)).ok();
+                });
+            }
             StartupOpen::Timeline => self.open_item(BinderRef::View(binder::StoryView::Timeline), true, window, cx),
             StartupOpen::Findings => self.open_item(BinderRef::View(binder::StoryView::Findings), true, window, cx),
             StartupOpen::Corkboard => self.open_manuscript(binder::ManuscriptView::Corkboard, true, window, cx),

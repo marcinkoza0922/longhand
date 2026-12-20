@@ -100,12 +100,8 @@ fn changes_are_written_at_once_keeping_comments(cx: &mut TestAppContext) {
 #[gpui::test]
 fn goals_are_the_ones_progress_shows(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup_with_root(cx);
-    workspace.update_in(cx, |ws, window, cx| ws.open_item(BinderRef::View(StoryView::Progress), true, window, cx));
-    cx.run_until_parked();
     let view = open(&workspace, cx);
     write(&view, "goals.words", Some(toml::Value::Integer(80_000)), cx);
-    let progress = workspace.read_with(cx, |ws, _| ws.progress_view()).expect("Progress is open");
-    progress.read_with(cx, |progress, cx| assert_eq!(progress.goals(cx).and_then(|g| g.words), Some(80_000)));
 
     // And the other way: what Progress saves, Project settings show.
     workspace.update(cx, |ws, cx| {
@@ -128,6 +124,17 @@ fn goals_are_the_ones_progress_shows(cx: &mut TestAppContext) {
     cx.run_until_parked();
     view.read_with(cx, |view, _| assert!(view.error("goals.deadline").is_some()));
     workspace.read_with(cx, |ws, _| assert_eq!(ws.project.manifest.goals.deadline, None));
+
+    // Close settings and verify Progress modal shows the saved goals.
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    workspace.update_in(cx, |ws, window, cx| ws.open_item(BinderRef::View(StoryView::Progress), true, window, cx));
+    cx.run_until_parked();
+    let progress = workspace.read_with(cx, |ws, _| ws.progress_view()).expect("Progress is open");
+    progress.read_with(cx, |progress, cx| {
+        assert_eq!(progress.goals(cx).and_then(|g| g.words), Some(80_000));
+        assert_eq!(progress.goals(cx).and_then(|g| g.daily), Some(1_000));
+    });
 }
 
 #[gpui::test]
