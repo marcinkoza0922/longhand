@@ -1,6 +1,6 @@
 # Planning and reading
 
-Use **Corkboard** to arrange the story, **Outline** to read it in summary, **Threads** to follow a storyline or **Continuous draft** to edit several scenes on one page. Changes carry across all four views.
+Use **Corkboard** to arrange the story, **Outline** to read it in summary, [Threads](story.md#the-thread-graph) to follow a storyline or **Continuous draft** to edit several scenes on one page. Changes carry across all four views.
 
 ## Manuscript views
 <!-- keywords: manuscript, overview, views, whole novel, plan, bird's-eye view, levels, drill down, breadcrumbs -->
@@ -52,7 +52,7 @@ Between matches you’ll see how many scenes and words you skipped. The counts c
 
 You can combine a thread, a POV, a status and **Missing synopsis**. The number next to each choice shows how many scenes you’d see after clicking it. Choose Mara and then Draft to see only her scenes still in draft. Choose another POV to replace her. Click **×** beside an active filter to remove it. **Clear** ({manuscript_view::ClearFilters}) removes all the filters. If you fill in a missing synopsis, the scene stays until you leave the field.
 
-Both planning views use the same filters, even side by side. The binder, Continuous draft and exports still include the full manuscript. The filters clear when you close the project or when they would hide a scene you just created or brought back with Undo.
+Corkboard, Outline and **Threads** in **Scenes** mode share these filters, even side by side. In Threads, filtered scenes keep their place so you can see the distance between appearances. The binder, Continuous draft and exports still include the full manuscript. The filters clear when you close the project or when they would hide a scene you just created or brought back with Undo.
 
 You can also filter by [planning fields](structure.md#planning-fields).
 Try choosing *Clue* under *Purpose* and *Missing* under *Chapter synopsis*.

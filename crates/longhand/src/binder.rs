@@ -110,10 +110,15 @@ fn manuscript_roots(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bo
         }
     }
     sections.extend(section_items(project, filtering, hit));
-    let mut roots = Vec::new();
-    if !filtering || !sections.is_empty() {
-        roots.push(TreeItem::new(MANUSCRIPT.id(), "Manuscript").expanded(true).children(sections));
-    }
+    // An explicit manuscript takes the place of the single novel's row.
+    // Its peers share the same depth, including folders of manuscripts.
+    let mut roots = if project.manuscripts().next().is_some() {
+        sections
+    } else if !filtering || !sections.is_empty() {
+        vec![TreeItem::new(MANUSCRIPT.id(), "Manuscript").expanded(true).children(sections)]
+    } else {
+        Vec::new()
+    };
 
     let unplaced: Vec<_> = project
         .unplaced_scenes()
@@ -173,7 +178,7 @@ fn section_items(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool)
     }
     let levels = project.levels();
     for (ix, (section, (parent, all))) in sections.iter().zip(parents.into_iter().zip(shown)).enumerate().rev() {
-        if levels.is_leaf(&section.level)
+        if section.is_file(levels)
             && let [scene_id] = section.scenes.as_slice()
         {
             if all || hit(&scene_title(project, scene_id)) {

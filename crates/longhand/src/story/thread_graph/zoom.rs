@@ -6,7 +6,8 @@ use gpui_kit::*;
 
 use super::layout::axis::{self, ZOOM_STEP};
 use super::layout::{NODE_W, PAD_X, Selection, Spacing};
-use super::{GUTTER_W, ThreadGraph, ToggleSpacing, ZoomFit, ZoomIn, ZoomOut};
+use super::preferences::Detail;
+use super::{ThreadGraph, ThreadMode, ToggleSpacing, ZoomFit, ZoomIn, ZoomOut};
 
 /// The width fitted to before the view's size is known.
 const DEFAULT_WIDTH: f32 = 1000.;
@@ -28,18 +29,34 @@ impl ThreadGraph {
         Spacing::Scale(axis::clamp(&spans, scale, PAD_X, NODE_W))
     }
 
+    pub(super) fn layout_for_width(&mut self) {
+        let width = self.area_size().map_or(DEFAULT_WIDTH, |(w, _)| w);
+        match self.mode {
+            ThreadMode::Manuscript => self.model.layout_scenes(&self.prefs, width, self.unit),
+            ThreadMode::Events => self.model.relayout(self.spacing()),
+        }
+    }
+
+    pub(super) fn scene_detail(&mut self, detail: Detail, cx: &mut Context<Self>) {
+        self.prefs.detail = detail;
+        self.hover_cell = None;
+        self.relayout();
+        self.reveal();
+        cx.notify();
+    }
+
     /// Lay the graph out again at the current spacing, keeping the
     /// selection.
     pub(super) fn relayout(&mut self) {
         let before = self.selection_key();
-        self.model.relayout(self.spacing());
+        self.layout_for_width();
         self.selected = before.as_ref().and_then(|key| self.find(key)).or_else(|| self.model.graph.first_selection());
         self.clamp_scroll();
     }
 
     /// The view's size changed: a fitted graph is fitted again.
     pub(super) fn size_changed(&mut self) {
-        if self.to_scale && self.scale.is_none() {
+        if self.mode == ThreadMode::Manuscript || (self.to_scale && self.scale.is_none()) {
             self.relayout();
         }
     }
@@ -60,7 +77,7 @@ impl ThreadGraph {
         cx.notify();
     }
 
-    fn selected_node(&self) -> Option<&super::layout::Node> {
+    pub(super) fn selected_node(&self) -> Option<&super::layout::Node> {
         match self.selected? {
             Selection::Node(n) => self.model.graph.nodes.get(n),
             Selection::Lane(_) => None,
@@ -72,6 +89,14 @@ impl ThreadGraph {
     /// there. Without one, around the selected node's start if it is dated
     /// and in sight, else the middle of the view.
     pub(super) fn zoom(&mut self, steps: f32, anchor: Option<f32>, cx: &mut Context<Self>) {
+        if self.mode == ThreadMode::Manuscript {
+            let detail = match (self.prefs.detail, steps > 0.) {
+                (Detail::Overview, true) | (Detail::Cards, false) => Detail::Compact,
+                (Detail::Compact, true) | (Detail::Cards, true) => Detail::Cards,
+                (Detail::Compact, false) | (Detail::Overview, false) => Detail::Overview,
+            };
+            return self.scene_detail(detail, cx);
+        }
         let Some(axis) = self.model.graph.axis.clone() else { return };
         let spans = self.model.inputs.sorted_spans();
         let scale = axis::clamp(&spans, axis.scale * ZOOM_STEP.powf(f64::from(steps)), PAD_X, NODE_W);
@@ -95,6 +120,9 @@ impl ThreadGraph {
 
     /// Fit the dated events to the view's width, from the start.
     pub(super) fn zoom_fit(&mut self, cx: &mut Context<Self>) {
+        if self.mode == ThreadMode::Manuscript {
+            return self.scene_detail(Detail::Overview, cx);
+        }
         if !self.to_scale {
             return;
         }
@@ -106,7 +134,7 @@ impl ThreadGraph {
 
     /// `Ctrl` with the wheel, to scale: zoom around the pointer.
     pub(super) fn wheel_zoom(&mut self, event: &ScrollEvent, cx: &mut Context<Self>) {
-        if !self.to_scale {
+        if self.mode == ThreadMode::Events && !self.to_scale {
             return;
         }
         let steps = match event.delta {
@@ -114,14 +142,25 @@ impl ThreadGraph {
             ScrollDelta::Pixels(pixels) => f32::from(pixels.y) / PIXELS_PER_STEP,
         };
         let origin = self.viewport.get().origin;
-        let anchor = f32::from(event.position.x - origin.x) - GUTTER_W;
+        let anchor = f32::from(event.position.x - origin.x) - self.gutter();
+        if steps.abs() <= f32::EPSILON {
+            return;
+        }
         self.zoom(steps, Some(anchor), cx);
     }
 
     // ---- Actions ------------------------------------------------------------
 
     pub(super) fn on_toggle_spacing(&mut self, _: &ToggleSpacing, _: &mut Window, cx: &mut Context<Self>) {
-        self.set_to_scale(!self.to_scale, cx);
+        match self.mode {
+            ThreadMode::Events => self.set_to_scale(!self.to_scale, cx),
+            ThreadMode::Manuscript => self.space_by_words(!self.prefs.words, cx),
+        }
+    }
+
+    pub(super) fn space_by_words(&mut self, words: bool, cx: &mut Context<Self>) {
+        self.prefs.words = words;
+        self.scene_detail(self.prefs.detail, cx);
     }
 
     pub(super) fn on_zoom_in(&mut self, _: &ZoomIn, _: &mut Window, cx: &mut Context<Self>) {

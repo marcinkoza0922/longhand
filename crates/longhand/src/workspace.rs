@@ -460,6 +460,7 @@ pub(crate) mod revision;
 mod save;
 mod search;
 mod sections;
+mod items;
 mod series;
 mod settings;
 mod split_merge;

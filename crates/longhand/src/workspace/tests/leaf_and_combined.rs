@@ -91,7 +91,7 @@ fn combined_parent_view_edits_multiple_children_and_saves_each_file(cx: &mut Tes
 }
 
 #[gpui::test]
-fn adding_a_child_to_a_leaf_level_in_schemas_converts_its_text_files_to_folders(cx: &mut TestAppContext) {
+fn convert_one_document_to_a_folder_preserving_its_prose(cx: &mut TestAppContext) {
     init(cx);
     let dir = tempfile::tempdir().unwrap();
     let levels = Levels::from_chain(&["Anthology", "Story"], None);
@@ -103,26 +103,18 @@ fn adding_a_child_to_a_leaf_level_in_schemas_converts_its_text_files_to_folders(
 
     let (ws, cx) = open_with_root(cx, &root, UiStateStore::none());
     cx.simulate_resize(size(px(1400.), px(960.)));
-    ws.update_in(cx, |ws, w, cx| ws.open_novel_settings(Some("Schemas"), None, w, cx));
+    let id = project.structure.section_of(&first).unwrap().id.clone();
+    cx.simulate_keystrokes("ctrl-1");
+    ws.update(cx, |ws, cx| ws.select_in_binder(&BinderRef::Scene(first.clone()), cx));
+    cx.dispatch_action(crate::workspace::MakeFolder);
     cx.run_until_parked();
-
-    // Add a child level "Part" under the leaf level "Story".
-    click(cx, "tree-add-level:story");
-    cx.simulate_input("Section");
-    cx.simulate_keystrokes("enter");
-    cx.run_until_parked();
-    // Confirm the conversion dialog if shown.
-    cx.simulate_keystrokes("enter");
-    cx.run_until_parked();
-
     let reopened = Project::open(&root).unwrap();
-    assert!(!reopened.levels().is_leaf(&slug("story")), "Story is now a parent folder level");
-    assert!(reopened.levels().is_leaf(&slug("section")), "Section is the new leaf text-file level");
-    let story = reopened.structure.sections.iter().find(|s| s.level == slug("story")).unwrap();
+    let story = reopened.structure.section(&id).unwrap();
+    assert!(!story.is_file(reopened.levels()));
     assert_eq!(story.title, "The Lantern");
     assert!(story.scenes.is_empty(), "parent Story holds child Section text files, not direct scenes");
     let child_scenes: Vec<_> = reopened.structure.scenes_in(&story.id).cloned().collect();
-    assert_eq!(child_scenes.len(), 1);
+    assert_eq!(child_scenes, [first]);
     assert_eq!(reopened.scene(&child_scenes[0]).unwrap().prose(), "A light on the cliff.");
 }
 
@@ -137,31 +129,28 @@ fn binder_context_menus_scope_new_items_and_omit_change_id(cx: &mut TestAppConte
     });
     cx.run_until_parked();
 
-    // Project root: only top-level Part (direct child), no Change ID.
     right_click_row(cx, "binder-row-group:manuscript");
-    assert!(cx.debug_bounds("menu-item-New part").is_some());
-    assert!(cx.debug_bounds("menu-item-New chapter").is_none());
-    assert!(cx.debug_bounds("menu-item-New scene").is_none());
+    assert!(cx.debug_bounds("menu-item-New part…").is_some());
+    assert!(cx.debug_bounds("menu-item-New chapter…").is_some());
+    assert!(cx.debug_bounds("menu-item-New scene…").is_some());
     assert!(cx.debug_bounds("menu-item-Change ID…").is_none());
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
 
-    // Part row: only Chapter (direct child), no Part/Scene, no Change ID, no Move up/down.
     right_click_row(cx, "binder-row-section:part-1");
-    assert!(cx.debug_bounds("menu-item-New chapter").is_some());
-    assert!(cx.debug_bounds("menu-item-New part").is_none());
-    assert!(cx.debug_bounds("menu-item-New scene").is_none());
+    assert!(cx.debug_bounds("menu-item-New chapter…").is_some());
+    assert!(cx.debug_bounds("menu-item-New part…").is_none());
+    assert!(cx.debug_bounds("menu-item-New scene…").is_some());
     assert!(cx.debug_bounds("menu-item-Change ID…").is_none());
     assert!(cx.debug_bounds("menu-item-Move up").is_none());
     assert!(cx.debug_bounds("menu-item-Move down").is_none());
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
 
-    // Chapter row: only Scene (direct child), no Part/Chapter, no Change ID.
     right_click_row(cx, "binder-row-section:chapter-1");
-    assert!(cx.debug_bounds("menu-item-New scene").is_some());
-    assert!(cx.debug_bounds("menu-item-New part").is_none());
-    assert!(cx.debug_bounds("menu-item-New chapter").is_none());
+    assert!(cx.debug_bounds("menu-item-New scene…").is_some());
+    assert!(cx.debug_bounds("menu-item-New part…").is_none());
+    assert!(cx.debug_bounds("menu-item-New chapter…").is_none());
     assert!(cx.debug_bounds("menu-item-Change ID…").is_none());
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();

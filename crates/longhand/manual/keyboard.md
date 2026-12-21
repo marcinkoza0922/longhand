@@ -279,7 +279,7 @@ Every command, with its key in your keymap.
 | **Quick note…** | {workspace::QuickNote} |
 | **Next time** | {workspace::NextTime} |
 | **Scene cuts…** | {workspace::ShowCuts} |
-| **New chapter** (or whatever your novel's [lowest level](structure.md#levels) is called) | {workspace::NewSection} |
+| **New chapter** | {workspace::NewSection} |
 | **New section…** | {workspace::NewSectionOfLevel} |
 | **New entry…** | {workspace::NewEntity} |
 | **Mark reviewed** | {workspace::MarkConfirmed} |
@@ -494,13 +494,19 @@ See [Find and replace in the project](writing.md#find-and-replace-in-the-project
 | **Knowledge: open the selected fact** | {knowledge_view::OpenFact} |
 | **Knowledge: open the selected character** | {knowledge_view::OpenCharacter} |
 
-**Thread graph.** The arrow keys move between nodes (`h` `j` `k` `l` in Helix and Vim); `Home` and `End` go to the ends of the lane (`g h` and `g l` in Helix, `0` and `$` in Vim). `s` switches between by order and to scale; to scale, `+` and `-` zoom, `=` fits, and `Ctrl` with the wheel zooms around the pointer. `Escape` goes to the binder.
+**Thread graph.** The arrow keys move between nodes (`h` `j` `k` `l` in Helix and Vim); `Home` and `End` go to the ends of the lane (`g h` and `g l` in Helix, `0` and `$` in Vim). In Scenes, zoom between Overview, Compact and Cards. In Events, choose To scale to zoom around the pointer with `Ctrl` and the wheel. `Escape` goes to the binder.
 
 | Command | Key |
 |---|---|
-| **Open the selected event or thread** | {thread_graph::OpenSelected} |
-| **Open the selected event's thread** | {thread_graph::OpenThread} |
-| **Thread graph: switch spacing (by order, to scale)** | {thread_graph::ToggleSpacing} |
+| **Switch between scenes and events** | {thread_graph::ToggleMode} |
+| **Thread and lane actions…** | {thread_graph::LaneActions} |
+| **Pin or unpin thread** | {thread_graph::PinThread} |
+| **Show only this thread or show all** | {thread_graph::OnlyThread} |
+| **Move thread lane up** | {thread_graph::MoveLaneUp} |
+| **Move thread lane down** | {thread_graph::MoveLaneDown} |
+| **Open the selected scene, event or thread** | {thread_graph::OpenSelected} |
+| **Open the selected thread** | {thread_graph::OpenThread} |
+| **Switch thread spacing** | {thread_graph::ToggleSpacing} |
 | **Thread graph: zoom in** | {thread_graph::ZoomIn} |
 | **Thread graph: zoom out** | {thread_graph::ZoomOut} |
 | **Thread graph: fit to the view** | {thread_graph::ZoomFit} |

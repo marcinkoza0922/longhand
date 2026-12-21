@@ -14,7 +14,7 @@ The status bar at the bottom of the window always shows:
 - **Scene**: the open scene's words, as you type.
 - **Chapter**: the words in the open scene's chapter, under the name of your novel's
   [lowest level](structure.md#levels).
-- **Manuscript** counts every chapter. In a series, a scene’s count follows its book. The Project row and Progress still show the total for the whole project.
+- **Manuscript** counts every chapter. In a series, a scene’s count follows its book. Progress shows the total for the whole project.
 
 The binder shows the count of each scene, chapter and part beside its title.
 

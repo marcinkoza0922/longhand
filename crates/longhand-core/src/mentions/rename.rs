@@ -62,7 +62,7 @@ impl Book {
             Self::Unplaced
         } else if let Some(book) = project.scene_manuscript(id) {
             Self::Manuscript(book.id.clone())
-        } else if project.levels().manuscript().is_some() {
+        } else if project.manuscripts().next().is_some() {
             Self::Unplaced
         } else {
             Self::Single

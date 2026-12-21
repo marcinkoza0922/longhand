@@ -7,7 +7,7 @@
 //! name (`workspace::NewScene`). Its title is derived from the name unless
 //! [`TITLES`] says otherwise.
 
-use gpui_kit::{Action, App, Global, SharedString};
+use gpui_kit::{Action, App, SharedString};
 
 mod suggested;
 mod tables;
@@ -64,33 +64,6 @@ pub struct Command {
     pub keywords: &'static [&'static str],
 }
 
-/// What the open novel calls its lowest level ("Chapter"), for the titles of
-/// the command that makes one. The workspace keeps it.
-pub struct LowestLevel(pub SharedString);
-
-impl Global for LowestLevel {}
-
-impl LowestLevel {
-    pub fn name(cx: &App) -> SharedString {
-        cx.try_global::<Self>().map_or_else(|| "Chapter".into(), |level| level.0.clone())
-    }
-
-    /// Change it, if it did: the menus follow.
-    pub fn set(name: &str, cx: &mut App) {
-        if Self::name(cx).as_ref() != name {
-            cx.set_global(Self(name.to_owned().into()));
-        }
-    }
-}
-
-/// The command that makes a section of the lowest level.
-pub const NEW_SECTION: &str = "workspace::NewSection";
-
-/// Its title: "New chapter".
-pub fn new_section(cx: &App) -> SharedString {
-    format!("New {}", LowestLevel::name(cx).to_lowercase()).into()
-}
-
 /// Every listed command, sorted by title.
 pub fn all(cx: &App) -> Vec<Command> {
     let mut commands: Vec<Command> = cx
@@ -103,7 +76,7 @@ pub fn all(cx: &App) -> Vec<Command> {
             let action = cx.build_action(name, None).ok()?;
             let aliases = ALIASES.iter().find(|(n, _)| *n == name).map_or(&[][..], |(_, a)| *a);
             let keywords = KEYWORDS.iter().find(|(n, _)| *n == name).map_or(&[][..], |(_, k)| *k);
-            let title = if name == NEW_SECTION { new_section(cx) } else { title(name).into() };
+            let title = title(name).into();
             Some(Command { name, title, action, aliases, keywords })
         })
         .collect();

@@ -46,7 +46,7 @@ impl Workspace {
         let mut entries = Vec::new();
         let levels = self.project.levels();
         for section in &self.project.structure.sections {
-            let is_single_leaf = levels.is_leaf(&section.level) && section.scenes.len() == 1;
+            let is_single_leaf = section.is_file(levels) && section.scenes.len() == 1;
             if !is_single_leaf {
                 let item = PickerItem::new(section.title.clone()).detail(self.project.level_name(section));
                 entries.push((BinderRef::Section(section.id.clone()), item));

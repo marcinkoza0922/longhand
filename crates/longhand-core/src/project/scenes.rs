@@ -7,6 +7,7 @@ use std::path::PathBuf;
 
 use super::{Problem, StoryTarget, check_file_unchanged, no_scene, remove_file_if_exists};
 use crate::fsutil::{read_to_string, write_atomic};
+use crate::structure::SectionRole;
 use crate::scene::{SCENES_DIR, SceneFile, SceneMeta};
 use crate::structure::Section;
 use crate::structure::moves::no_section;
@@ -34,15 +35,15 @@ impl Project {
     /// in a leaf section.
     pub fn scene_level(&self, id: &Slug) -> Option<&crate::levels::Level> {
         let section = self.structure.section_of(id)?;
-        let level = self.levels().get(&section.level)?;
-        self.levels().is_leaf(&level.id).then_some(level)
+        let level = self.levels().field_type(&section.level)?;
+        section.is_file(self.levels()).then_some(level)
     }
 
     /// The enclosing parent container section of `scene` (e.g. `Chapter 1` for
     /// a `Scene` in `Part › Chapter › Scene`, or `None` for a top-level leaf).
     pub fn scene_parent(&self, id: &Slug) -> Option<&Section> {
         let section = self.structure.section_of(id)?;
-        if self.levels().is_leaf(&section.level) {
+        if section.is_file(self.levels()) {
             section.parent.as_ref().and_then(|pid| self.structure.section(pid))
         } else {
             Some(section)
@@ -154,7 +155,7 @@ impl Project {
     fn sync_leaf_title(&mut self, scene_id: &Slug, title: &str) -> Result<()> {
         let Some((ix, _)) = self.structure.position(scene_id) else { return Ok(()) };
         let needs_sync = self.structure.sections.get(ix).is_some_and(|s| {
-            self.levels().is_leaf(&s.level) && s.scenes.len() == 1 && s.title != title
+            s.is_file(self.levels()) && s.scenes.len() == 1 && s.title != title
         });
         if needs_sync {
             let mut next = self.structure.clone();
@@ -234,13 +235,21 @@ impl Project {
     /// The section `id` and the leaf level to place a scene under it: either a
     /// container section with a direct leaf child level (e.g. `Chapter` above
     /// `Scene`), or a leaf section itself.
-    fn scene_holder(&self, id: &Slug) -> Result<(&Section, Option<Slug>)> {
+    pub(super) fn scene_holder(&self, id: &Slug) -> Result<(&Section, Option<Slug>)> {
         let section = self.structure.section(id).ok_or_else(|| no_section(id))?;
+        if self.structure.has_roles() {
+            self.structure.check_parent(Some(id), SectionRole::Plain, self.levels())?;
+            return Ok((section, Some(SectionRole::Scene.field_id(true))));
+        }
         if let Some(leaf) = self.levels().leaf_child(Some(&section.level)) {
             return Ok((section, Some(leaf.id.clone())));
         }
-        if self.levels().is_leaf(&section.level) {
+        if section.is_file(self.levels()) {
             return Ok((section, None));
+        }
+        let scene = SectionRole::Scene.field_id(true);
+        if self.levels().allows(Some(&section.level), &scene) {
+            return Ok((section, Some(scene)));
         }
         let target = self
             .levels()
@@ -316,6 +325,9 @@ impl Project {
         prose: &str,
         fill: impl FnOnce(&mut SceneMeta),
     ) -> Result<Slug> {
+        if self.structure.has_roles() {
+            return self.create_document(SectionRole::Scene, title, Some(chapter), Some(index), prose, fill);
+        }
         let leaf = self.scene_holder(chapter)?.1;
         if let Some(leaf_level) = leaf {
             return self.create_leaf_item(&leaf_level, title, Some(chapter), Some(index), prose, fill);
@@ -354,77 +366,6 @@ impl Project {
         Ok(id)
     }
 
-    /// Move a scene one step in reading order (see [`Structure::step_scene`]).
-    pub fn step_scene(&mut self, id: &Slug, up: bool) -> Result<bool> {
-        if !self.scenes.contains_key(id) && self.structure.position(id).is_none() {
-            return Err(no_scene(id));
-        }
-        let moved = self.structure.step_scene(id, up, &self.manifest.manuscript.levels);
-        if moved {
-            self.save_structure()?;
-        }
-        Ok(moved)
-    }
-
-    /// Place a scene at `index` in `chapter`, or take it out of the
-    /// manuscript (keeping its file) with `None`.
-    pub fn place_scene(&mut self, id: &Slug, target: Option<(&Slug, usize)>) -> Result<()> {
-        let structure = self.plan_scene_placement(id, target)?;
-        self.set_structure(structure)
-    }
-
-    /// Preview a placement using the same checks and indices as a move.
-    pub fn plan_scene_placement(&self, id: &Slug, target: Option<(&Slug, usize)>) -> Result<crate::structure::Structure> {
-        let mut structure = self.structure.clone();
-        match target {
-            None => {
-                let _ = self.scenes.get(id).ok_or_else(|| no_scene(id))?;
-                structure.unplace_with_levels(id, self.levels());
-            }
-            Some((chapter, index)) => {
-                let target_leaf = self.scene_holder(chapter)?.1;
-                self.place_one_scene(&mut structure, id, chapter, index, target_leaf.as_ref())?;
-            }
-        }
-        Ok(structure)
-    }
-
-    /// Preview placing several scenes together in `chapter`, starting at `at`.
-    pub fn plan_scenes_placement(&self, ids: &[Slug], chapter: &Slug, at: usize) -> Result<crate::structure::Structure> {
-        let target_leaf = self.scene_holder(chapter)?.1;
-        let mut structure = self.structure.clone();
-        for (offset, id) in ids.iter().enumerate() {
-            self.place_one_scene(&mut structure, id, chapter, at + offset, target_leaf.as_ref())?;
-        }
-        Ok(structure)
-    }
-
-    fn place_one_scene(&self, structure: &mut crate::structure::Structure, id: &Slug, chapter: &Slug, index: usize, target_leaf: Option<&Slug>) -> Result<()> {
-        let scene = self.scenes.get(id).ok_or_else(|| no_scene(id))?;
-        let levels = self.levels();
-        let existing_leaf = structure
-            .section_of(id)
-            .filter(|s| levels.is_leaf(&s.level) && s.scenes.len() == 1)
-            .map(|s| s.id.clone());
-        match (target_leaf, existing_leaf) {
-            (Some(leaf_level), Some(sec_id)) => {
-                let keep = structure.section(&sec_id).zip(structure.section(chapter)).is_some_and(|(s, c)| levels.allows(Some(&c.level), &s.level));
-                structure.move_leaf_section(&sec_id, Some(chapter), index, (!keep).then_some(leaf_level))?;
-            }
-            (Some(leaf_level), None) => {
-                structure.unplace_with_levels(id, levels);
-                structure.insert_leaf_section(leaf_level, &scene.meta().title, Some(chapter), Some(index), id.clone());
-            }
-            (None, _) => {
-                structure.unplace_with_levels(id, levels);
-                if let Some(sec) = structure.section_mut(chapter) {
-                    sec.scenes.insert(index.min(sec.scenes.len()), id.clone());
-                }
-            }
-        }
-        Ok(())
-    }
-
     /// Delete a scene's file and its annotations file, and remove it from
     /// the manuscript (also removing its leaf section). Findings' passages in
     /// it are orphaned.
@@ -433,8 +374,15 @@ impl Project {
     /// commit a snapshot first, so the scene can be restored.
     pub fn delete_scene(&mut self, id: &Slug) -> Result<()> {
         let path = self.scene_path(id);
-        if self.structure.unplace_with_levels(id, &self.manifest.manuscript.levels) {
-            self.save_structure()?;
+        let mut next = self.structure.clone();
+        if next.unplace_with_levels(id, self.levels()) {
+            if let Some(item) = self.structure.section_of(id).filter(|s| s.is_file(self.levels()))
+                && self.book_settings(Some(&item.id)).is_some()
+            {
+                self.move_book_settings(&item.id.clone(), None, &next)?;
+            } else {
+                self.set_structure(next)?;
+            }
         }
         self.scenes.remove(id);
         self.words.remove(id);

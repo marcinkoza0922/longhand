@@ -29,7 +29,7 @@ impl Page {
             let mut types = vec![Choice::new("Any entry", None)];
             types.extend(p.entity_types().map(|(id, t)| Choice::new(t.name.clone(), Some(id.to_string()))));
             let mut levels = vec![Choice::new("Any section", None)];
-            levels.extend(p.levels().iter().map(|l| Choice::new(l.name.clone(), Some(l.id.to_string()))));
+            levels.extend(p.levels().field_types().map(|l| Choice::new(l.name.clone(), Some(l.id.to_string()))));
             let mut fact_categories = vec![Choice::new("Other / uncategorized facts", None)];
             fact_categories.extend(
                 p.predicates().categories().into_iter().map(|(k, label)| Choice::new(label, Some(k))),

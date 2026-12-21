@@ -214,7 +214,7 @@ fn restores_scene_cursor(cx: &mut TestAppContext) {
     // Leaving also ended the writing session and committed.
     assert_eq!(
         head_summary(&root),
-        "Added scene untitled-scene-2; reorganized the manuscript; recorded writing sessions"
+        "Added scene untitled-scene-2; reorganized the manuscript; recorded writing sessions; updated 1 other file"
     );
 }
 

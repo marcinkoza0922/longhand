@@ -50,6 +50,7 @@ fn read(text: &str) -> Structure {
             ")" => scenes = false,
             scene if scenes => sections.last_mut().unwrap().scenes.push(slug(scene)),
             id => sections.push(Section {
+                role: None,
                 template: None, custom: Default::default(),
                 level: slug(level_of(id)),
                 id: slug(id),

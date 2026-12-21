@@ -92,17 +92,11 @@ impl Sample {
         project: &Project, manuscript: Option<&Slug>, selection: &Selection, styles: &crate::draft::Styles,
     ) -> Result<Self> {
         project.check_book_boundaries()?;
-        project.book_section(manuscript)?;
-        let available = project
-            .structure
-            .sections
-            .iter()
-            .filter(|section| {
-                (project.levels().is_chapter_level(&section.level)
-                    || (!project.levels().is_leaf(&section.level) && !section.scenes.is_empty()))
-                    && project.manuscript_of(&section.id).map(|s| &s.id) == manuscript
-            })
-            .collect::<Vec<_>>();
+        let scope = project.book_section(manuscript)?;
+        let sections = scope.and_then(|book| project.structure.subtree(&book.id))
+            .and_then(|range| project.structure.sections.get(range)).unwrap_or(&project.structure.sections);
+        let available: Vec<_> = super::groups::reading_order(project, sections)
+            .into_iter().map(|(s, _)| s).collect();
         let chosen = choose(&selection.chapters, available.len())?;
         let mut builder = Builder {
             selected: available

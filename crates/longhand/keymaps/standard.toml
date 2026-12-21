@@ -476,12 +476,8 @@ context = "KnowledgeView"
 "delete" = "knowledge_view::RemoveChange"
 
 [[section]]
-# The thread graph: arrows move between nodes (along a lane, and to the
-# nearest node in the lane above or below; left from a lane's first node
-# selects its title), Enter opens the event or thread, Shift+Enter the
-# selected node's thread. `s` switches the spacing (by order, to scale);
-# to scale, + and - zoom and = fits the dated events to the view. Escape
-# goes back to the binder.
+# Threads: follow a scene or event with M. S changes spacing in the
+# current mode. Space opens commands for the selection and lane layout.
 context = "ThreadGraph"
 
 [section.bindings]
@@ -493,6 +489,14 @@ context = "ThreadGraph"
 "end" = "thread_graph::SelectLaneEnd"
 "enter" = "thread_graph::OpenSelected"
 "shift-enter" = "thread_graph::OpenThread"
+"m" = "thread_graph::ToggleMode"
+"f" = "manuscript_view::FilterScenes"
+"shift-f" = "manuscript_view::ClearFilters"
+"p" = "thread_graph::PinThread"
+"o" = "thread_graph::OnlyThread"
+"alt-up" = "thread_graph::MoveLaneUp"
+"alt-down" = "thread_graph::MoveLaneDown"
+"space" = "thread_graph::LaneActions"
 "s" = "thread_graph::ToggleSpacing"
 "+" = "thread_graph::ZoomIn"
 "-" = "thread_graph::ZoomOut"

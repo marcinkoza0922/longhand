@@ -150,10 +150,7 @@ fn items(items: &[Item], options: Options, cx: &App) -> Vec<MenuItem> {
 
 fn command_item(label: &str, command: &str, checked: bool, cx: &App) -> Option<MenuItem> {
     let action = cx.build_action(command, None).ok()?;
-    let name = match command {
-        crate::commands::NEW_SECTION => format!("New {}", crate::commands::LowestLevel::name(cx)).into(),
-        _ => label.to_owned().into(),
-    };
+    let name = label.to_owned().into();
     let disabled = crate::editor::ProseSelection::shown(cx).lacks(command).is_some();
     Some(MenuItem::Action { name, action, os_action: None, checked, disabled })
 }

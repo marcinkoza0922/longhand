@@ -70,7 +70,7 @@ impl Project {
                 if structure.normalize_legacy(&self.manifest.manuscript.levels) {
                     for sec in &mut structure.sections {
                         if let [scene_id] = sec.scenes.as_slice()
-                            && self.manifest.manuscript.levels.is_leaf(&sec.level)
+                            && sec.is_file(&self.manifest.manuscript.levels)
                             && let Some(scene) = self.scenes.get(scene_id)
                         {
                             sec.title.clone_from(&scene.meta().title);

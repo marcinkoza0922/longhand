@@ -184,6 +184,24 @@ impl Corkboard {
                 scenes,
             });
         }
+        // Documents at the root of this view have no parent card. Keep
+        // them in a lane distinct from scenes outside the reading order.
+        let root: Vec<_> = matching.iter().copied().filter(|ix| {
+            self.manuscript.scenes.get(*ix).and_then(|s| s.section.as_ref())
+                .is_some_and(|id| self.manuscript.section(id).is_none())
+        }).collect();
+        if !root.is_empty() {
+            let words = root.iter().filter_map(|ix| self.manuscript.scenes.get(*ix)).map(|s| s.words).sum();
+            lanes.insert(0, Lane {
+                key: "documents".into(),
+                title: "Documents".into(),
+                words,
+                accent: None,
+                section: self.manuscript.scope_id.clone(),
+                target: None,
+                scenes: root,
+            });
+        }
         let unplaced: Vec<usize> = matching
             .iter()
             .copied()

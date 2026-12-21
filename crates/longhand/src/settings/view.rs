@@ -364,22 +364,6 @@ impl SettingsView {
         });
     }
 
-    /// Change `setting`'s project levels through the settings source.
-    #[cfg(test)]
-    pub fn change_levels(
-        &mut self,
-        setting: &'static Setting,
-        change: longhand_core::structure::schema::LevelChange,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if self.read_only(cx) {
-            return;
-        }
-        let changed = self.source.clone().change_levels(change, window, cx);
-        self.set_error(setting.key, changed.err(), cx);
-    }
-
     /// Whether the unified Schemas tree editor occupies the right pane.
     pub(super) fn showing_schemas(&self, cx: &App) -> bool {
         self.scope == Scope::Novel && self.page == "Schemas" && self.query.trim().is_empty() && !self.read_only(cx)

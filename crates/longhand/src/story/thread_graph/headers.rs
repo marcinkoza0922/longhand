@@ -3,23 +3,32 @@
 //! the lane titles on the left.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _};
 use gpui_kit::component::{Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::num::LossyFrom as _;
-use longhand_core::story::RecordRef;
 
 use super::layout::axis::BREAK_W;
 use super::layout::{Graph, Pt, Rect, Selection};
 use super::ticks::Tick;
-use super::{Colors, GUTTER_W, HEADER_H, PINNED_YEAR_W, StoryEvent, ThreadGraph, ThreadMode};
-use crate::binder::BinderRef;
+use super::{Colors, HEADER_H, PINNED_YEAR_W, ThreadGraph, ThreadMode};
 
 impl ThreadGraph {
     /// The axis along the top: by order, the year where it changes; to
     /// scale, whole units of the calendar and how long each break is; and
     /// where the undated events start.
-    pub(super) fn render_axis(&self, graph: &Graph, scroll: Pt, visible: Rect, ticks: &[Tick], c: Colors) -> AnyElement {
+    pub(super) fn render_axis(
+        &self,
+        graph: &Graph,
+        scroll: Pt,
+        visible: Rect,
+        ticks: &[Tick],
+        c: Colors,
+    ) -> AnyElement {
+        if self.mode == ThreadMode::Manuscript {
+            return self.scene_axis(visible, c);
+        }
         let label = |x: f32, text: SharedString, italic: bool| {
             div()
                 .absolute()
@@ -51,9 +60,9 @@ impl ThreadGraph {
             Some(axis) if next > visible.x + 1. => super::ticks::current(axis, &self.model.calendars, visible.x)
                 .map(|text| (visible.x.min(next - label_width(&text).max(PINNED_YEAR_W)), text)),
             Some(_) => None,
-            None => current
-                .and_then(|i| labels.get(i))
-                .map(|(_, text)| (visible.x.min(next - PINNED_YEAR_W), text.clone())),
+            None => {
+                current.and_then(|i| labels.get(i)).map(|(_, text)| (visible.x.min(next - PINNED_YEAR_W), text.clone()))
+            }
         };
         let years = (labels.iter().filter(|(x, _)| *x >= visible.x && in_sight(*x)))
             .map(|(x, text)| label(*x, text.clone(), false))
@@ -81,7 +90,7 @@ impl ThreadGraph {
         div()
             .absolute()
             .top_0()
-            .left(px(GUTTER_W))
+            .left(px(self.gutter()))
             .right_0()
             .h(px(HEADER_H))
             .overflow_hidden()
@@ -110,150 +119,97 @@ impl ThreadGraph {
             let color = lane_colors.get(l).copied().unwrap_or(c.muted);
             let selected = self.selected == Some(Selection::Lane(l));
             let unthreaded = lane.thread.is_none();
-            let thread_id = lane.thread.clone();
-            let group_name = SharedString::from(format!("thread-lane-{l}"));
-            let actions = thread_id.clone().map(|tid| {
-                let open_id = tid.clone();
-                let delete_id = tid.clone();
-                let stale_id = info.stale.then_some(tid);
-                h_flex()
-                    .flex_none()
-                    .items_center()
-                    .gap_0p5()
-                    .when(!selected, |row| row.invisible().group_hover(group_name.clone(), |s| s.visible()))
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .children(stale_id.map(|sid| {
-                        Button::new(("lane-fresh", l))
-                            .ghost()
+            let key = lane.thread.as_ref().map_or_else(|| "none".to_owned(), |id| format!("thread-{id}"));
+            let selector = format!("lane-{key}");
+            let selection = Selection::Lane(l);
+            let view = cx.entity().downgrade();
+            let menu_view = view.clone();
+            let body = h_flex()
+                .id(SharedString::from(selector.clone()))
+                .debug_selector(move || selector.clone())
+                .size_full()
+                .px_2()
+                .gap_1p5()
+                .rounded_sm()
+                .border_1()
+                .border_color(if selected && focused { c.ring } else { transparent_black() })
+                .when(selected, |d| d.bg(if focused { c.selected_bg } else { c.selected_bg.opacity(0.6) }))
+                .when(self.dimmed(l), |d| d.opacity(0.65))
+                .child(div().flex_none().w_1().h_6().rounded_sm().bg(color))
+                .child(
+                    v_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .child(
+                            h_flex()
+                                .gap_1()
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .truncate()
+                                        .text_sm()
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(if unthreaded { c.muted } else { c.foreground })
+                                        .when(unthreaded, |el| el.italic())
+                                        .child(info.title.clone()),
+                                )
+                                .when(info.stale, |el| {
+                                    el.child(Icon::new(IconName::CircleAlert).xsmall().text_color(c.warning))
+                                }),
+                        )
+                        .child(div().text_xs().text_color(c.muted).truncate().child(if self.pinned(l) {
+                            format!("Pinned · {}", info.detail)
+                        } else {
+                            info.detail.to_string()
+                        })),
+                )
+                .when(!unthreaded, |row| {
+                    row.cursor_grab().child(
+                        Button::new(SharedString::from(format!("options-{key}")))
                             .xsmall()
-                            .icon(IconName::Check)
-                            .tooltip("Mark thread up to date")
-                            .on_click(cx.listener(move |_, _, _, cx| {
-                                cx.stop_propagation();
-                                cx.emit(StoryEvent::MarkUpToDate(RecordRef::Thread(sid.clone())));
-                            }))
-                    }))
-                    .child(
-                        Button::new(("lane-open", l))
                             .ghost()
-                            .xsmall()
-                            .icon(IconName::ExternalLink)
-                            .tooltip("Edit thread")
-                            .on_click(cx.listener(move |_, _, _, cx| {
-                                cx.stop_propagation();
-                                cx.emit(StoryEvent::Open(BinderRef::Thread(open_id.clone())));
-                            })),
+                            .label("…")
+                            .tooltip("Thread actions")
+                            .dropdown_menu(move |menu, _, cx| Self::context(menu, menu_view.clone(), selection, cx)),
                     )
-                    .child(
-                        Button::new(("lane-delete", l))
-                            .ghost()
-                            .xsmall()
-                            .icon(IconName::Delete)
-                            .tooltip("Delete thread…")
-                            .on_click(cx.listener(move |_, _, _, cx| {
-                                cx.stop_propagation();
-                                cx.emit(StoryEvent::DeleteItem(BinderRef::Thread(delete_id.clone())));
-                            })),
-                    )
-            });
+                })
+                .tooltip(crate::keys::tip(format!("{} · {}", info.title, info.detail)))
+                .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| this.on_click(selection, event, cx)));
             div()
-                .id(("lane", l))
-                .group(group_name)
                 .absolute()
                 .left_0()
-                .top(px(HEADER_H + lane.top - scroll.y))
-                .w(px(GUTTER_W))
+                .top(px(self.header_height() + lane.top - scroll.y))
+                .w(px(self.gutter()))
                 .h(px(lane.height))
                 .p_1()
                 .border_b_1()
                 .border_color(c.border)
-                .child(
-                    h_flex()
-                        .size_full()
-                        .gap_1p5()
-                        .px_2()
-                        .rounded(px(4.))
-                        .border_1()
-                        .border_color(if selected && focused { c.ring } else { transparent_black() })
-                        .when(selected, |d| d.bg(if focused { c.selected_bg } else { c.selected_bg.opacity(0.6) }))
-                        .child(div().flex_none().w(px(4.)).h(px(lane.height - 28.)).rounded(px(2.)).bg(color))
-                        .child(
-                            v_flex()
-                                .flex_1()
-                                .min_w_0()
-                                .gap_0p5()
-                                .child(
-                                    h_flex()
-                                        .items_center()
-                                        .gap_1()
-                                        .child(
-                                            div()
-                                                .flex_1()
-                                                .min_w_0()
-                                                .text_sm()
-                                                .font_weight(FontWeight::SEMIBOLD)
-                                                .text_color(if unthreaded { c.muted } else { c.foreground })
-                                                .when(unthreaded, |d| d.italic())
-                                                .whitespace_nowrap()
-                                                .overflow_hidden()
-                                                .text_ellipsis()
-                                                .child(info.title.clone()),
-                                        )
-                                        .when(info.stale, |el| {
-                                            el.child(
-                                                Icon::new(IconName::CircleAlert)
-                                                    .xsmall()
-                                                    .text_color(c.warning),
-                                            )
-                                        }),
-                                )
-                                .child(
-                                    div()
-                                        .text_xs()
-                                        .text_color(c.muted)
-                                        .whitespace_nowrap()
-                                        .overflow_hidden()
-                                        .text_ellipsis()
-                                        .child(info.detail.clone()),
-                                ),
-                        )
-                        .children(actions),
-                )
-                .tooltip(crate::keys::tip(if unthreaded {
-                    match self.model.mode {
-                        ThreadMode::Events => "Unthreaded: events in no thread".to_owned(),
-                        ThreadMode::Manuscript => "Unthreaded: scenes in no thread".to_owned(),
-                    }
-                } else if info.stale {
-                    format!("{} (stale): double-click to edit the thread", info.title)
+                .child(if unthreaded {
+                    body.into_any_element()
                 } else {
-                    format!("{}: double-click to edit the thread", info.title)
-                }))
-                .on_click(
-                    cx.listener(move |this, event: &ClickEvent, _, cx| this.on_click(Selection::Lane(l), event, cx)),
-                )
+                    body.context_menu(move |menu, _, cx| Self::context(menu, view.clone(), selection, cx))
+                        .into_any_element()
+                })
         });
         div()
             .absolute()
             .top_0()
             .left_0()
             .bottom_0()
-            .w(px(GUTTER_W))
+            .w(px(self.gutter()))
             .overflow_hidden()
             .bg(c.gutter)
             .border_r_1()
             .border_color(c.border)
             .children(lanes)
             .child(
-                div()
+                h_flex()
                     .absolute()
                     .top_0()
                     .left_0()
                     .w_full()
-                    .h(px(HEADER_H))
+                    .h(px(self.header_height()))
                     .px_3()
-                    .flex()
-                    .items_center()
                     .bg(c.gutter)
                     .border_b_1()
                     .border_color(c.border)
@@ -269,7 +225,7 @@ impl ThreadGraph {
     }
 }
 
-/// About how wide an axis label is (small text), to keep labels apart.
+/// Approximate label width in graph coordinates for tick placement.
 pub(super) fn label_width(text: &str) -> f32 {
     f32::lossy_from(text.chars().count()) * 6.5 + 12.
 }

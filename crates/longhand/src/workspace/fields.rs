@@ -63,6 +63,11 @@ impl Workspace {
             return Some((format!("level:{}", s.level), None, &s.custom));
         }
         let BinderRef::Scene(id) = target else { return None };
+        if let Some(s) = self.project.structure.section_of(id)
+            && !s.uses_scene_fields(self.project.levels())
+        {
+            return Some((format!("level:{}", s.level), None, &s.custom));
+        }
         let leaf = self.project.scene_level(id).map(|l| l.id.clone());
         let kind = leaf.as_ref().map_or_else(|| "scene".into(), |l| format!("level:{l}"));
         let meta = self.pending_meta.get(id).unwrap_or(self.project.scene(id)?.meta());
@@ -72,7 +77,7 @@ impl Workspace {
     pub(super) fn field_rows(&self) -> Vec<FieldRow> {
         let Some(target) = self.inspected() else { return vec![] };
         let Some((kind, leaf, values)) = self.answers(&target) else { return vec![] };
-        let is_scene = matches!(target, BinderRef::Scene(_));
+        let is_scene = leaf.is_some() || kind == "scene";
         let matches = |f: &&Field| if is_scene { f.matches_leaf(leaf.as_ref()) } else { f.target == kind };
         self.project.manifest.manuscript.fields.iter().filter(matches).map(|f| {
             let value = values.get(&f.key);
@@ -98,7 +103,7 @@ impl Workspace {
 
     fn field_edit(&self, target: BinderRef, key: &str) -> Option<Edit> {
         let (kind, leaf, values) = self.answers(&target)?;
-        let is_scene = matches!(target, BinderRef::Scene(_));
+        let is_scene = leaf.is_some() || kind == "scene";
         let field = self
             .project
             .manifest

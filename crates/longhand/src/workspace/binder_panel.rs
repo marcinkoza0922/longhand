@@ -74,7 +74,6 @@ impl Workspace {
     pub(super) fn refresh_binder(&mut self, cx: &mut Context<Self>) {
         self.binder_rows.take();
         self.clear_story_cache();
-        crate::commands::LowestLevel::set(&self.project.levels().chapter_level().name, cx);
         self.prune_kept();
         self.beside_dirty = true;
         let selected = self.binder.read(cx).selected_item().map(|item| item.id.clone());
@@ -303,10 +302,17 @@ impl Workspace {
             .border_r_1()
             .border_color(theme.sidebar_border)
             .child(self.render_binder_title(cx))
-            .child(self.render_binder_tabs(cx))
+            .child(self.render_binder_tabs(!rows.manuscripts.is_empty(), cx))
             .on_action(cx.listener(Self::on_binder_first))
             .on_action(cx.listener(Self::on_binder_last))
-            .child(div().px_2().pb_2().child(Input::new(&self.binder_filter).small()))
+            .child(
+                h_flex()
+                    .px_2()
+                    .pb_2()
+                    .gap_1()
+                    .child(div().flex_1().min_w_0().child(Input::new(&self.binder_filter).small()))
+                    .when(self.binder_tab == BinderTab::Manuscript, |row| row.child(self.add_top_level_button())),
+            )
             .children(self.binder_results(cx))
             .child(self.drag_area(
                 tree(&self.binder, move |ix, entry, selected, _, cx| {
@@ -346,7 +352,7 @@ impl Workspace {
                             .child("misplaced")
                             .tooltip(crate::keys::tip(message))
                     });
-                    let note = notes.get(&item.id).cloned();
+                    let note = notes.get(&item.id).or_else(|| rows.roles.get(&item.id).filter(|_| misplaced.is_none())).cloned();
                     let rename_input = renaming.as_ref().filter(|(id, _)| *id == item.id).map(|(_, input)| input.clone());
                     // Every openable row opens in the last-focused pane on click.
                     // Folder rows (and rows with a **+** button) open from their

@@ -49,9 +49,12 @@ fn parts_hold_chapters() {
     assert_eq!(project.section_word_count(&slug("two")), 3);
     let place = project.chapter_place(&slug("b")).unwrap();
     assert_eq!((place.section.title.as_str(), place.number, place.scene), ("Two", 3, 1));
-    let refused = project.create_scene(&slug("part-one"), "C").unwrap_err().to_string();
-    assert!(refused.contains("“Part One” can't hold scenes itself; they go in a chapter"), "{refused}");
-    assert!(project.place_scene(&slug("a"), Some((&slug("part-one"), 0))).is_err());
+    let direct = project.create_scene(&slug("part-one"), "C").unwrap();
+    assert!(project.chapter_place(&direct).is_none());
+    project.place_scene(&slug("a"), Some((&slug("part-one"), 0))).unwrap();
+    assert!(project.chapter_place(&slug("a")).is_none());
+    project.place_scene(&slug("a"), Some((&slug("one"), 0))).unwrap();
+    project.place_scene(&direct, None).unwrap();
 
     project.change_section_id(&slug("part-one"), &slug("harbour")).unwrap();
     assert!(project.change_section_id(&slug("two"), &slug("harbour")).is_err(), "ids are unique across levels");

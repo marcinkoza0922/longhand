@@ -103,7 +103,7 @@ pub(super) fn collect(p: &Project, q: &Query) -> Result<Input, String> {
                     "title": section.title, "position": index, "scene_count": p.structure.scenes_in(&section.id).count(),
                     "words": p.section_word_count(&section.id),
                 });
-                let answers = if p.levels().is_leaf(&section.level)
+                let answers = if section.uses_scene_fields(p.levels())
                     && let [scene_id] = section.scenes.as_slice()
                     && let Some(scene) = p.scene(scene_id)
                 {

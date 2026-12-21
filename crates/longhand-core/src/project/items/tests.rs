@@ -1,0 +1,311 @@
+//! End-to-end item roles, including mixed-format projects and independent works.
+
+use crate::manuscript::sample::{Sample, Selection};
+use crate::manuscript::{Book, BookOptions};
+use crate::structure::SectionRole::{Act, Book as Division, Chapter, Manuscript, Part, Plain, Scene};
+use crate::{Project, Slug};
+
+fn project() -> (tempfile::TempDir, Project) {
+    let dir = tempfile::tempdir().unwrap();
+    let project = Project::create(dir.path().join("draft"), "Draft").unwrap();
+    (dir, project)
+}
+
+fn export(p: &Project, manuscript: Option<&Slug>) -> Book {
+    Book::from_project(p, manuscript, &BookOptions::default()).unwrap()
+}
+
+#[test]
+fn the_first_sequel_preserves_the_novel_and_shares_the_codex() {
+    let (_dir, mut p) = project();
+    let scene = p.structure.scenes().next().unwrap().clone();
+    p.save_scene_prose(&scene, "First book").unwrap();
+    let character = p.create_entity(&Slug::new("character").unwrap(), "Mara").unwrap();
+    let original = export(&p, None);
+    let before = p.structure.clone();
+    assert!(p.add_top_level(Manuscript, " ").is_err());
+    assert!(p.add_top_level(Chapter, "Wrong").is_err());
+    assert_eq!(before, Project::open(p.root()).unwrap().structure);
+
+    let second = p.add_top_level(Manuscript, "Sequel").unwrap();
+    let first = p.scene_manuscript(&scene).unwrap().id.clone();
+    p.create_document(Chapter, "Home", Some(&second), None, "After", |_| {}).unwrap();
+    let third = p.add_top_level(Manuscript, "Third").unwrap();
+    let p = Project::open(p.root()).unwrap();
+    assert!(p.problems.is_empty(), "{:?}", p.problems);
+    assert_eq!(p.manifest.format, 10);
+    assert_eq!(p.manuscripts().map(|s| &s.id).collect::<Vec<_>>(), [&first, &second, &third]);
+    assert_eq!(p.entity(&character).unwrap().meta().name, "Mara");
+    let book = export(&p, Some(&first));
+    assert_eq!(book.title, original.title);
+    assert_eq!(book.id, original.id);
+    assert_eq!(book.word_count(), 2);
+    let sequel = export(&p, Some(&second));
+    assert_ne!(book.id, sequel.id);
+    assert_eq!(sequel.word_count(), 1);
+}
+
+#[test]
+fn a_parallel_folder_can_hold_manuscripts_and_keeps_the_whole_original_order() {
+    let (_dir, mut p) = project();
+    let folder = p.create_folder(Plain, "Notes", None).unwrap();
+    p.create_document(Chapter, "Closing", Some(&folder), None, "End", |_| {}).unwrap();
+    let before = p.structure.clone();
+    let mut stale = Project::open(p.root()).unwrap();
+    let parallel = p.add_top_level(Plain, "Side stories").unwrap();
+    assert!(stale.add_top_level(Manuscript, "Conflict").is_err());
+    let story = p.create_folder(Manuscript, "Story", Some(&parallel)).unwrap();
+    let p = Project::open(p.root()).unwrap();
+    let first = p.manuscripts().next().unwrap();
+    assert_eq!(p.structure.direct_children(None).len(), 2);
+    assert_eq!(p.manuscript(&story).unwrap().parent.as_ref(), Some(&parallel));
+    assert_eq!(p.structure.scenes().collect::<Vec<_>>(), before.scenes().collect::<Vec<_>>());
+    for item in &before.sections {
+        assert_eq!(p.manuscript_of(&item.id).unwrap().id, first.id);
+    }
+}
+
+#[test]
+fn presets_only_seed_the_binder_and_share_the_same_role_choices() {
+    use crate::levels::ProjectPreset;
+    for preset in ProjectPreset::ALL {
+        let dir = tempfile::tempdir().unwrap();
+        let mut p = Project::create_with_preset(dir.path().join("draft"), "Draft", preset, &[]).unwrap();
+        assert!(p.structure.mistakes(p.levels()).is_empty());
+        assert_eq!(p.structure.scenes().count(), 1);
+        assert_eq!(p.manifest.format, 10);
+        assert_eq!(
+            p.chapters().count(),
+            usize::from(!matches!(preset, ProjectPreset::ShortStory | ProjectPreset::Anthology))
+        );
+        let parent = p.manuscripts().next().map(|s| s.id.clone());
+        let part = p.create_folder(Part, "Part", parent.as_ref()).unwrap();
+        p.create_document(Plain, "Draft", Some(&part), None, "After", |_| {})
+            .unwrap();
+        assert_eq!(
+            export(&Project::open(p.root()).unwrap(), parent.as_ref()).word_count(),
+            1
+        );
+    }
+}
+
+#[test]
+fn folders_are_transparent_to_roles_in_both_directions() {
+    let (_dir, mut p) = project();
+    let chapter = p.chapters().next().unwrap().id.clone();
+    let inside = p.create_folder(Plain, "Inside", Some(&chapter)).unwrap();
+    let outer = p.create_folder(Plain, "Outside", None).unwrap();
+    let act = p.create_folder(Act, "Falling", Some(&outer)).unwrap();
+    let sub = p.create_folder(Plain, "Subfolder", Some(&act)).unwrap();
+    let file = p
+        .create_document(Chapter, "After", Some(&sub), None, "Once", |_| {})
+        .unwrap();
+    let old = p.structure.clone();
+    for role in [Chapter, Part, Act, Division, Manuscript] {
+        assert!(p.create_folder(role, "Oops", Some(&inside)).is_err());
+        assert!(
+            p.create_document(role, "Oops", Some(&inside), None, "", |_| {})
+                .is_err()
+        );
+        assert!(p.set_section_role(&inside, role).is_err());
+    }
+    assert!(p.set_section_role(&outer, Chapter).is_err());
+    assert!(p.set_section_role(&sub, Manuscript).is_err());
+    assert!(p.move_section(&outer, Some(&inside)).is_err());
+    assert!(p.move_section(&outer, Some(&sub)).is_err());
+    assert!(p.move_section(&sub, Some(&inside)).is_err());
+    assert!(p.plan_scene_placement(&file, Some((&inside, 0))).is_err());
+    assert!(p.create_folder(Part, "Also wrong", Some(&act)).is_err());
+    assert_eq!(p.scenes().count(), 2);
+    assert_eq!(old, Project::open(p.root()).unwrap().structure);
+    p.move_section(&chapter, Some(&act)).unwrap();
+    assert!(p.structure.mistakes(p.levels()).is_empty());
+}
+
+#[test]
+fn export_combines_scenes_without_printing_working_folders() {
+    let (_dir, mut p) = project();
+    let first = p.chapters().next().unwrap().id.clone();
+    let start = p.structure.scenes().next().unwrap().clone();
+    p.save_scene_prose(&start, "One").unwrap();
+    let mut folder = first.clone();
+    for _ in 0..18 {
+        folder = p.create_folder(Plain, "Working notes", Some(&folder)).unwrap();
+    }
+    let second = p
+        .create_document(Plain, "Letter", Some(&folder), None, "Two", |_| {})
+        .unwrap();
+    let book = p.create_folder(Division, "Autumn", None).unwrap();
+    let act = p.create_folder(Act, "Arrival", Some(&book)).unwrap();
+    let single = p
+        .create_document(Chapter, "Home", Some(&act), None, "Three", |_| {})
+        .unwrap();
+    let p = Project::open(p.root()).unwrap();
+    assert_eq!(p.manifest.format, 10);
+    assert_eq!(p.chapter_place(&second).unwrap().section.id, first);
+    assert_eq!(p.chapter_place(&second).unwrap().scene, 2);
+    assert_eq!(p.chapter_place(&single).unwrap().number, 2);
+    let b = export(&p, None);
+    assert_eq!(b.chapters.len(), 2);
+    assert_eq!(b.chapters[0].scenes.len(), 2);
+    assert_eq!(b.chapters[1].title, "Home");
+    assert_eq!(b.word_count(), 3);
+    assert_eq!(
+        b.divisions.iter().map(|d| d.title.as_str()).collect::<Vec<_>>(),
+        ["Autumn", "Arrival"]
+    );
+    let sample = Sample::new(&p, None, &Selection::default()).unwrap();
+    assert_eq!(sample.book.word_count(), 3);
+}
+
+#[test]
+fn ordinary_folders_cannot_hide_a_second_scene_boundary() {
+    let (_dir, mut p) = project();
+    let folder = p.create_folder(Scene, "A moment", None).unwrap();
+    let doc = p
+        .create_document(Plain, "First beat", Some(&folder), None, "Knock", |_| {})
+        .unwrap();
+    let sub = p.make_folder(&doc).unwrap();
+    assert!(p.structure.mistakes(p.levels()).is_empty());
+    assert!(p.create_document(Scene, "Extra", Some(&sub), None, "", |_| {}).is_err());
+    let other = p
+        .create_document(Plain, "Another beat", None, None, "Open", |_| {})
+        .unwrap();
+    p.place_scene(&other, Some((&sub, 1))).unwrap();
+    assert_eq!(p.scene_parent(&other).unwrap().id, sub);
+}
+
+#[test]
+fn import_targets_the_selected_folder_and_never_appends_inside_a_document() {
+    use crate::import::{self, ImportPlan, PlannedChapter, PlannedScene, PlannedSection};
+    let (_dir, mut p) = project();
+    let folder = p.create_folder(Manuscript, "Long", None).unwrap();
+    let doc = p
+        .create_document(Manuscript, "Short", None, None, "Alone", |_| {})
+        .unwrap();
+    let file = p.scene_manuscript(&doc).unwrap().id.clone();
+    let plan = ImportPlan {
+        chapters: vec![PlannedChapter {
+            title: "Beginning".into(),
+            scenes: vec![PlannedScene {
+                title: "One".into(),
+                prose: "First words".into(),
+                ..Default::default()
+            }],
+        }],
+        sections: vec![PlannedSection {
+            title: "Start".into(),
+            up: 1,
+            chapters: 0..1,
+        }],
+        ..Default::default()
+    };
+    assert!(import::apply_into(&mut p, &plan, "source.md", Some(&file)).is_err());
+    import::apply_into(&mut p, &plan, "source.md", Some(&folder)).unwrap();
+    let p = Project::open(p.root()).unwrap();
+    assert_eq!(export(&p, Some(&file)).word_count(), 1);
+    let b = export(&p, Some(&folder));
+    assert_eq!(b.word_count(), 2);
+    assert_eq!(b.divisions[0].title, "Start");
+    assert_eq!(b.chapters[0].title, "Beginning");
+}
+
+#[test]
+fn plain_prose_and_a_file_chapter_follow_binder_order() {
+    let (_dir, mut p) = project();
+    let first = p.chapters().next().unwrap().id.clone();
+    p.set_section_role(&first, Plain).unwrap();
+    let a = p.structure.scenes().next().unwrap().clone();
+    p.save_scene_prose(&a, "A").unwrap();
+    let b = p
+        .create_document(Plain, "Working title", None, None, "B", |_| {})
+        .unwrap();
+    let c = p.create_document(Chapter, "End", None, None, "C", |_| {}).unwrap();
+    let book = export(&p, None);
+    assert!(book.chapters[0].heading().is_empty());
+    assert_eq!(book.chapters[0].scenes.len(), 2);
+    assert_eq!(book.chapters[1].title, "End");
+    assert!(p.step_scene(&c, true).unwrap());
+    let book = export(&p, None);
+    assert_eq!(
+        book.chapters.iter().map(|ch| &ch.scenes[0].id).collect::<Vec<_>>(),
+        [&a, &c, &b]
+    );
+    assert!(book.chapters[2].heading().is_empty());
+}
+
+#[test]
+fn manuscripts_may_be_documents_or_folders_and_splitting_keeps_the_work() {
+    let (_dir, mut p) = project();
+    let first = p.chapters().next().unwrap().id.clone();
+    p.set_section_role(&first, Manuscript).unwrap();
+    let shelf = p.create_folder(Plain, "Shelf", None).unwrap();
+    let doc = p
+        .create_document(Manuscript, "Two", Some(&shelf), None, "First. Second.", |_| {})
+        .unwrap();
+    let second = p.scene_manuscript(&doc).unwrap().id.clone();
+    let old = export(&p, Some(&second));
+    assert_eq!(old.title, "Two");
+    assert!(old.chapters[0].heading().is_empty());
+    assert!(Book::from_project(&p, None, &BookOptions::default()).is_err());
+    assert!(p.create_folder(Chapter, "Bad", Some(&second)).is_err());
+    assert!(p.set_section_role(&shelf, Manuscript).is_err());
+    assert!(p.move_section(&shelf, Some(&first)).is_err());
+    let tail = p.split_scene(&doc, 6, "Tail").unwrap();
+    let mut p = Project::open(p.root()).unwrap();
+    assert_eq!(p.manuscripts().count(), 2);
+    assert_eq!(p.scene_manuscript(&tail).unwrap().id, second);
+    assert_eq!(p.scene_manuscript(&doc).unwrap().id, second);
+    assert_eq!(export(&p, Some(&second)).id, old.id);
+    assert_eq!(export(&p, Some(&second)).word_count(), 2);
+    assert_eq!(export(&p, Some(&first)).word_count(), 0);
+    let other = p.structure.scenes().next().unwrap().clone();
+    assert!(p.merge_scenes(&other, &doc, true).is_err());
+}
+
+#[test]
+fn each_work_restarts_numbering_and_bad_hand_edits_are_reported() {
+    let (_dir, mut p) = project();
+    let original = p.chapters().next().unwrap().id.clone();
+    let a = p.create_folder(Manuscript, "The First", None).unwrap();
+    p.move_section(&original, Some(&a)).unwrap();
+    let b = p.create_folder(Manuscript, "The Second", None).unwrap();
+    let scene = p.start_chapter("Begin", Some(&b), None, None).unwrap();
+    let chapter = p.chapter_place(&scene).unwrap().section.id.clone();
+    assert_eq!(p.chapter_place(&scene).unwrap().number, 1);
+    assert_eq!(p.chapter_places()[&scene].number, 1);
+    let mut broken = p.structure.clone();
+    broken.section_mut(&b).unwrap().parent = Some(original);
+    assert!(broken.mistakes(p.levels()).iter().any(|problem| problem.section == b));
+    let file = p.root().join(crate::structure::STRUCTURE_FILE);
+    std::fs::write(&file, toml::to_string_pretty(&broken).unwrap()).unwrap();
+    assert!(p.start_chapter("Stale", Some(&a), None, None).is_err());
+    assert_eq!(p.scenes().count(), 2);
+    let reopened = Project::open(p.root()).unwrap();
+    assert!(reopened.structure.section(&chapter).is_some());
+    assert!(reopened.check_book_boundaries().is_err());
+}
+
+#[test]
+fn a_document_chapter_becomes_a_folder_without_moving_the_prose_file() {
+    let (_dir, mut p) = project();
+    let doc = p
+        .create_document(Plain, "Ending", None, None, "Last words.", |_| {})
+        .unwrap();
+    let id = p.structure.section_of(&doc).unwrap().id.clone();
+    let path = p.scene_path(&doc);
+    let before = std::fs::read(&path).unwrap();
+    p.set_section_role(&id, Chapter).unwrap();
+    let field = crate::fields::Field::new("level:chapter", "place", "Place", crate::fields::FieldKind::Text);
+    p.set_fields(vec![field.clone()]).unwrap();
+    p.set_scene_field(&doc, "place", Some("Here".into())).unwrap();
+    assert_eq!(p.field_uses(&field).len(), 1);
+    p.make_folder(&doc).unwrap();
+    assert_eq!(p.structure.section(&id).unwrap().custom["place"], "Here");
+    p.create_document(Scene, "End", Some(&id), None, "More.", |_| {})
+        .unwrap();
+    let p = Project::open(p.root()).unwrap();
+    assert_eq!(std::fs::read(path).unwrap(), before);
+    assert_eq!(p.chapter_place(&doc).unwrap().section.id, id);
+    assert_eq!(export(&p, None).chapters[1].scenes.len(), 2);
+}

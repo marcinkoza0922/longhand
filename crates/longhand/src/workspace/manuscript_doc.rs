@@ -100,7 +100,7 @@ impl Workspace {
     }
 
     /// Switching views on a container section keeps that section as the pane's
-    /// document. The Project row always opens the unscoped views.
+    /// document. The Manuscript tab can open the unscoped views.
     pub(super) fn switch_manuscript(&mut self, view: ManuscriptView, window: &mut Window, cx: &mut Context<Self>) {
         let Some(BinderRef::Section(id)) = self.pane.target() else {
             return self.open_manuscript(view, true, window, cx);
@@ -109,7 +109,7 @@ impl Workspace {
             .project
             .structure
             .section(id)
-            .is_some_and(|s| !self.project.levels().is_leaf(&s.level));
+            .is_some_and(|s| !s.is_file(self.project.levels()));
         if !is_container {
             return self.open_manuscript(view, true, window, cx);
         }
@@ -148,7 +148,7 @@ impl Workspace {
                 .project
                 .structure
                 .section(id)
-                .is_some_and(|s| !self.project.levels().is_leaf(&s.level))
+                .is_some_and(|s| !s.is_file(self.project.levels()))
         {
             return;
         }
@@ -211,10 +211,7 @@ impl Workspace {
             ManuscriptView::Threads => {
                 let filters = self.planning.filters.clone();
                 let v = cx.new(|cx| {
-                    let mut v = ThreadGraph::new_scoped(&self.project, scope.cloned(), filters, window, cx);
-                    v.restore_view_state(&state, cx);
-                    v.project_changed(&self.project, cx);
-                    v
+                    ThreadGraph::new_scoped(&self.project, scope.cloned(), filters, &self.pending_meta, &state, cx)
                 });
                 let s = events(&v, window, cx);
                 (ManuscriptDoc::Threads(v), s)
@@ -348,9 +345,9 @@ impl Workspace {
         let structure = &self.project.structure;
         let levels = self.project.levels();
         let Some(sec) = structure.section_of(scene) else { return };
-        let (parent, at) = if levels.is_leaf(&sec.level) {
-            let Some(parent) = sec.parent.clone() else { return };
-            let children = structure.direct_children(Some(&parent));
+        let (parent, at) = if sec.is_file(levels) {
+            let parent = sec.parent.clone();
+            let children = structure.direct_children(parent.as_ref());
             let pos = structure
                 .section_index(&sec.id)
                 .and_then(|ix| children.iter().position(|c| *c == ix))
@@ -358,21 +355,17 @@ impl Workspace {
             (parent, pos)
         } else {
             let pos = sec.scenes.iter().position(|id| id == scene).map_or(sec.scenes.len(), |p| p + 1);
-            (sec.id.clone(), pos)
+            (Some(sec.id.clone()), pos)
         };
         let copy_title = if orig_meta.title == longhand_core::scene::UNTITLED {
             orig_meta.title.clone()
         } else {
             format!("{} (copy)", orig_meta.title)
         };
-        let created = self.project.create_scene_from_template_titled(&parent, at, &copy_title, orig_meta.template.clone());
+        let role = if sec.is_file(levels) { sec.role(levels) } else { longhand_core::structure::SectionRole::Scene };
+        let created = self.project.create_document(role, &copy_title, parent.as_ref(), Some(at), &prose, |_| {});
         match created {
             Ok(new_id) => {
-                if !prose.is_empty()
-                    && let Err(e) = self.project.save_scene_prose(&new_id, &prose)
-                {
-                    self.report_error(e, cx);
-                }
                 let mut meta = orig_meta;
                 meta.id = new_id.clone();
                 meta.title = copy_title;
@@ -432,6 +425,9 @@ impl Workspace {
         let beside = self.beside.as_ref().and_then(|pane| shown(pane.target()));
         let view = shown(self.pane.target()).or(beside).unwrap_or(self.manuscript_doc.last);
         self.open_manuscript(view, true, window, cx);
+        if matches!(self.pane.target(), Some(BinderRef::Manuscript(_))) && self.project.manuscripts().next().is_some() {
+            self.binder.update(cx, |tree, cx| tree.set_selected_index(None, cx));
+        }
     }
 
     pub(super) fn manuscript_doc_actions(div: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {

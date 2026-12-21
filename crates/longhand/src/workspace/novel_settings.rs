@@ -6,7 +6,6 @@
 //! and followed at once (the checker, Progress, the commit's limits); a
 //! change on disk while it is open (an agent, a text editor) shows in it.
 
-mod levels;
 pub(super) mod fields;
 mod source;
 mod templates;
@@ -68,7 +67,7 @@ impl Workspace {
             }
             BinderRef::Section(id) => {
                 let level = &self.project.structure.section(id)?.level;
-                Some((format!("level:{level}"), self.project.levels().get(level)?.name.clone()))
+                Some((format!("level:{level}"), self.project.levels().field_type(level)?.name.clone()))
             }
             BinderRef::EntityType(id) => codex(id),
             BinderRef::Entity(id) => codex(&self.project.entity(id)?.meta().kind),

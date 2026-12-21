@@ -4,6 +4,13 @@ Two books can share Mara’s Codex entry and the date of the shipwreck.
 Each has its own title, Chapter 1 and export. A writer starting a single
 novel still goes straight to the first scene.
 
+The following milestone describes the original format 5 implementation.
+[Manuscript folders, documents and roles](../sections/manuscript-levels.md)
+supersedes its level editor and conversion workflow in format 10.
+Independent works can now be individual files or folders. The
+[updated binder](../sections/manuscript-levels.md#from-one-novel-to-several)
+lists them directly and omits the old Project row.
+
 ## What the writer sees
 
 Rename the binder’s **Manuscript** row to **Project** and **Novel

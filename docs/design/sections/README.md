@@ -4,7 +4,7 @@ The novel's own material is in three top-level sections of the binder, with
 different rules. Designed 2026-12-15, from the [Backlog](../backlog.md);
 built in milestones 15 to 17.
 
-- [Manuscript levels](manuscript-levels.md): the writer's schema (Part › Chapter by default), how it is stored, what happens when it changes (milestone 16).
+- [Manuscript folders, documents and roles](manuscript-levels.md) covers binder order, structural boundaries and export.
 - [The Codex](codex.md): the story bible renamed, writer-defined groups, and calendars (milestone 15).
 - [Notes](notes.md): free folders and notes, notes with an entity type's fields, moving between Notes and the Codex (milestone 17).
 
@@ -13,16 +13,13 @@ built in milestones 15 to 17.
 | | Project | Codex | Notes |
 |---|---|---|---|
 | Holds | the prose | what is canonical: entities and calendars | anything |
-| Organised by | levels from the novel's schema | entity types, and the writer's groups in each | folders, to any depth |
+| Organised by | ordered documents and folders with optional roles | entity types, and the writer's groups in each | folders, to any depth |
 | The organisation is kept in | `structure.toml`, `longhand.toml` | `codex/types/`, each sheet's `group` | the folders themselves |
 | Order | the writer's | by type, then group | alphabetical |
 | Linked in the prose, in the inspector | — | yes | no |
 
-**Structured sections ignore folders.** In Project and the Codex,
-only what the schema or a type defines is a level. An "Act 1" folder made in
-the file manager means nothing to the app: it isn't shown, and nothing in it
-is loaded. In Notes it is the opposite: a folder on disk is a folder in the
-binder.
+Project folders are recorded in the binder order. Codex entries are
+organized by type. Notes folders mirror directories on disk.
 
 ## The binder
 
@@ -33,13 +30,16 @@ binder.
   all three. Opening an item from another domain switches to its tab.
   Editorial documents and Findings are reached through menus and pickers
   rather than the sidebar tree.
+- **Manuscript roots** show one draft or the named works and folders
+  side by side in the tree. [Add a sequel](manuscript-levels.md#from-one-novel-to-several)
+  from the **+** beside the filter. The project title stays above the tabs.
 - **Calm rows**: tree rows omit per-row word counts and inline stale text
   so titles do not truncate.
 - **Icons**: each section's row has its own icon: an open book for
   Manuscript, a library for the Codex, a notebook for Notes. Entity types
   show the `icon` their file names: any Lucide icon, or a plain set of
   shapes when it isn't one.
-- **Colors**: the Project and Codex rows have a text color each,
+- **Colors**: the Manuscript and Codex rows have a text color each,
   so they stand apart from Notes, which has the binder's ordinary one. The
   color is on the two section headings and their icons, including icons
   further down the tree. Since [milestone 22](../improvements/aesthetics.md#a-calmer-binder),

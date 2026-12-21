@@ -190,6 +190,7 @@ fn hand_made_lists_keep_everything() {
         let mut s = Structure::default();
         for ix in 0..count {
             s.sections.push(Section {
+                role: None,
                 template: None,
                 custom: Default::default(),
                 level: slug(&format!("l{}", random.below(5))),

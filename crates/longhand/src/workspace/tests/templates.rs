@@ -89,11 +89,11 @@ fn a_single_scene_choice_skips_the_picker_even_with_several_chapters(cx: &mut Te
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     let saved = Project::open(&root).unwrap();
-    let chapters: Vec<_> = saved.chapters().collect();
-    assert_eq!(chapters.len(), 1);
-    assert_eq!(saved.structure.scenes_in(&chapters[0].id).count(), 1);
-    assert_eq!(chapters[0].template, None);
-    assert_eq!(chapters[0].title, "Chapter I");
+    assert_eq!(saved.chapters().count(), 0, "a scene can stand on its own");
+    let scene = saved.structure.scenes().next().unwrap();
+    let choice = saved.scene(scene).unwrap().meta().template.as_ref();
+    assert_eq!(saved.template(Kind::Scene, None, choice).id, slug("star"));
+    assert!(saved.structure.section_of(scene).unwrap().parent.is_none());
 }
 
 fn click(cx: &mut VisualTestContext, selector: &'static str) {

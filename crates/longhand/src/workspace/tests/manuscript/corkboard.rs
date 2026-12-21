@@ -35,6 +35,7 @@ fn chapter_button_inserts_scene_and_multi_select_bar_handles_escape(cx: &mut Tes
     let selector: &'static str = format!("add-in-{ch1}").leak();
     assert!(novel.drawn(selector), "expanded chapter offers to add a scene");
     novel.click(selector);
+    novel.click("menu-item-New scene");
     novel.type_text("Sunset");
     novel.keys("enter escape");
     assert_eq!(novel.order().len(), 4);

@@ -159,7 +159,7 @@ impl Workspace {
                 | Doc::Import(_) => None,
             })
         });
-        let mut label = if self.project.levels().manuscript().is_some() { "Project".to_owned() } else { "Manuscript".to_owned() };
+        let mut label = if self.project.manuscripts().next().is_some() { "Project".to_owned() } else { "Manuscript".to_owned() };
         if let Some(id) = self.open_book() && let Some(book) = self.project.manuscript(id) {
             manuscript = by_item.get(&BinderRef::Section(id.clone()).id()).copied().unwrap_or_default();
             label = if self.pane.target() == Some(&BinderRef::Section(id.clone())) {

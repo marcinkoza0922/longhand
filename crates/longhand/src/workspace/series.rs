@@ -2,13 +2,64 @@
 //! the selection. Creation and import share the same destination rules.
 
 use gpui_kit::*;
-use longhand_core::{Slug, manifest::Goals};
+use longhand_core::{Slug, manifest::Goals, structure::SectionRole};
 
-use super::Workspace;
+use super::{NewManuscript, NewTopLevelFolder, Workspace};
 use crate::binder::BinderRef;
 use crate::picker::{Picker, PickerItem};
 
 impl Workspace {
+    pub(super) fn on_new_manuscript(&mut self, _: &NewManuscript, window: &mut Window, cx: &mut Context<Self>) {
+        self.prompt_top_level(SectionRole::Manuscript, window, cx);
+    }
+
+    pub(super) fn on_new_top_level_folder(&mut self, _: &NewTopLevelFolder, window: &mut Window, cx: &mut Context<Self>) {
+        self.prompt_top_level(SectionRole::Plain, window, cx);
+    }
+
+    pub(super) fn prompt_top_level(&mut self, role: SectionRole, window: &mut Window, cx: &mut Context<Self>) {
+        let (heading, hint) = if role == SectionRole::Manuscript {
+            ("New manuscript", "All manuscripts share the Codex and export separately.")
+        } else {
+            ("New top-level folder", "Use the folder’s + menu to add manuscripts.")
+        };
+        let first = if self.project.manuscripts().next().is_none() {
+            format!("Your current draft will stay together as “{}”. ", self.project.title())
+        } else {
+            String::new()
+        };
+        self.prompt(
+            heading,
+            format!("{first}{hint}\n\nTitle *"),
+            String::new(),
+            "Create",
+            move |ws, title, window, cx| {
+                let title = title.trim();
+                if title.is_empty() {
+                    return Err("Enter a title.".into());
+                }
+                ws.save_both(cx)?;
+                let change = ws.capture_top_level(title, cx).map_err(|e| e.to_string())?;
+                let id = ws.project.add_top_level(role, title).map_err(|e| e.to_string())?;
+                ws.reveal_new_root(id, window, cx);
+                ws.record_change(change, cx);
+                Ok(())
+            },
+            window,
+            cx,
+        );
+    }
+
+    pub(super) fn reveal_new_root(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
+        self.binder_reveal = None;
+        if !self.binder_filter.read(cx).value().is_empty() {
+            self.binder_filter.update(cx, |input, cx| input.set_value("", window, cx));
+        }
+        self.structure_changed(cx);
+        self.select_in_binder(&BinderRef::Section(id.clone()), cx);
+        self.open_section(id, true, window, cx);
+    }
+
     pub(super) fn open_book(&self) -> Option<&Slug> {
         let target = self.pane.target()?;
         if let BinderRef::Scene(id) = target {
@@ -23,6 +74,11 @@ impl Workspace {
     }
 
     pub(super) fn active_book(&self, cx: &App) -> Option<Slug> {
+        // The all-works view may have a remembered card, but no manuscript
+        // was chosen for the next import or new scene.
+        if self.command_row(cx).is_none() && matches!(self.pane.target(), Some(BinderRef::Manuscript(_))) {
+            return None;
+        }
         self.target_section(cx)
             .and_then(|id| self.project.manuscript_of(&id).map(|s| s.id.clone()))
             .or_else(|| self.open_book().cloned())
@@ -34,7 +90,7 @@ impl Workspace {
         cx: &mut Context<Self>,
         then: impl FnOnce(&mut Self, Option<Slug>, &mut Window, &mut Context<Self>) + 'static,
     ) {
-        if self.project.levels().manuscript().is_none() {
+        if self.project.manuscripts().next().is_none() {
             return then(self, None, window, cx);
         }
         if let Some(book) = self.active_book(cx) {

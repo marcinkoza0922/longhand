@@ -6,15 +6,26 @@ use gpui_kit::*;
 
 use super::layout::{Pt, Selection, Step};
 use super::{
-    DRAG_SLOP, Drag, GUTTER_W, HEADER_H, OpenSelected, OpenThread, REVEAL_MARGIN, SelectDown, SelectLaneEnd,
-    SelectLaneStart, SelectLeft, SelectRight, SelectUp, ThreadGraph,
+    DRAG_SLOP, Drag, OpenSelected, OpenThread, REVEAL_MARGIN, SelectDown, SelectLaneEnd, SelectLaneStart, SelectLeft,
+    SelectRight, SelectUp, ThreadGraph,
 };
 
 impl ThreadGraph {
+    pub(super) fn gutter(&self) -> f32 {
+        let width = f32::from(self.viewport.get().size.width);
+        let wanted = self.prefs.gutter * self.unit;
+        if width > 0. { wanted.min((width * 0.48).max(80.)) } else { wanted }
+    }
+
     /// The part of the view the content scrolls in.
     pub(super) fn area_size(&self) -> Option<(f32, f32)> {
         let size = self.viewport.get().size;
-        (size.width > px(0.)).then(|| (f32::from(size.width) - GUTTER_W, f32::from(size.height) - HEADER_H))
+        (size.width > px(0.)).then(|| {
+            (
+                (f32::from(size.width) - self.gutter()).max(1.),
+                (f32::from(size.height) - self.header_height() - self.map_height()).max(1.),
+            )
+        })
     }
 
     pub(super) fn clamp_scroll(&mut self) {
@@ -77,6 +88,7 @@ impl ThreadGraph {
         if event.modifiers.shift && dx == 0. {
             (dx, dy) = (dy, 0.);
         }
+        self.hover_cell = None;
         self.scroll.x -= dx;
         self.scroll.y -= dy;
         self.clamp_scroll();
@@ -85,23 +97,24 @@ impl ThreadGraph {
 
     pub(super) fn on_mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         self.focus.focus(window, cx);
+        self.start_gesture(event.position, cx);
         self.drag = Some(Drag { start: event.position, scroll: self.scroll, moved: false });
     }
 
     pub(super) fn on_mouse_move(&mut self, event: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let Some(drag) = self.drag.as_mut() else { return };
         if !event.dragging() {
             self.drag = None;
-            return;
+            self.gesture = None;
+            return self.hover(event.position, cx);
         }
+        let Some(drag) = self.drag.as_mut() else { return };
         let (dx, dy) = (f32::from(event.position.x - drag.start.x), f32::from(event.position.y - drag.start.y));
         if !drag.moved && dx.abs().max(dy.abs()) < DRAG_SLOP {
             return;
         }
         drag.moved = true;
-        self.scroll = Pt { x: drag.scroll.x - dx, y: drag.scroll.y - dy };
-        self.clamp_scroll();
-        cx.notify();
+        let pan = Pt { x: drag.scroll.x - dx, y: drag.scroll.y - dy };
+        self.update_gesture(event.position, pan, cx);
     }
 
     /// A click on a node or a lane's title: select it; open it on a double

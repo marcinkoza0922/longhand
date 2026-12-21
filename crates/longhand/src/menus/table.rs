@@ -68,10 +68,14 @@ pub const MENUS: &[Menu] = &[
             app("Open Archive…", "longhand::OpenArchive"),
             cmd("Close Project", "longhand::CloseProject"),
             SEP,
+            cmd("New Document…", "workspace::NewDocument"),
+            cmd("New Folder…", "workspace::NewManuscriptFolder"),
             cmd("New Scene", "workspace::NewScene"),
             // With the name of the novel's lowest level.
-            cmd("New Chapter", crate::commands::NEW_SECTION),
+            cmd("New Chapter", "workspace::NewSection"),
             cmd("New Section…", "workspace::NewSectionOfLevel"),
+            cmd("New Manuscript…", "workspace::NewManuscript"),
+            cmd("New Top-Level Folder…", "workspace::NewTopLevelFolder"),
             Item::Submenu {
                 label: "New in Notes",
                 items: &[
@@ -353,7 +357,9 @@ pub const MENUS: &[Menu] = &[
                 ],
             },
             SEP,
-            cmd("Edit Structure…", "workspace::EditStructure"),
+            cmd("Change Role…", "workspace::ChangeRole"),
+            cmd("Convert to Folder", "workspace::MakeFolder"),
+            cmd("Manuscript Fields…", "workspace::EditStructure"),
             cmd("Manage Schemas…", "workspace::ManageSchemas"),
             cmd("Explore Manuscript Datasets…", "workspace::OpenDatasets"),
         ],

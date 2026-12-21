@@ -1,6 +1,6 @@
 # The Manuscript document
 
-Plan in **Corkboard** and **Outline**, follow a storyline in **Threads**
+Plan in **Corkboard** and **Outline**, follow a storyline in [Threads](thread-graph.md)
 or edit consecutive scenes in **Continuous draft**.
 
 ## Ways in
@@ -9,7 +9,8 @@ or edit consecutive scenes in **Continuous draft**.
   group all four choices under **Views** or the current view's name.
   [Split pane](../side-by-side.md) keeps the original document open alongside.
 - **Binder.** **Manuscript** returns to the last view (initially Corkboard).
-  A part or chapter opens in Continuous draft. Its chevron toggles children.
+  With named manuscripts, click the selected **Manuscript** tab for the
+  combined view. A manuscript, part or chapter opens in Continuous draft. Its chevron toggles children.
   Filter by view name, “cards” for Corkboard or “read” for Continuous draft.
 - **Keys**: `Ctrl+Alt+V` then `C`, `O` or `R`; `leader v` and the same
   letters in Helix and Vim. The View menu, the palette, and Go to anything….
@@ -38,7 +39,7 @@ or edit consecutive scenes in **Continuous draft**.
 
 ## Filtering scenes
 
-On the corkboard and outline, **Filter** (`F`) opens a searchable dropdown
+On the corkboard, outline and Threads in Scenes mode, **Filter** (`F`) opens a searchable dropdown
 of POVs and threads in use, statuses and **Missing synopsis**. Combine
 one of each. Each new choice previews how many scenes would match.
 The dropdown stays open while the writer makes multiple choices. Uncheck

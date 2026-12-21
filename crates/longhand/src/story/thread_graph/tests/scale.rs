@@ -137,9 +137,9 @@ fn the_spacing_and_zoom_survive_a_round_trip(cx: &mut TestAppContext) {
     assert_eq!(state.get("spacing").and_then(|v| v.as_str()), Some("scale"));
     let (zoom, item) = (scale(&graph, cx).unwrap(), selected(&graph, cx));
 
-    let restored = cx.update(|window, cx| {
+    let restored = cx.update(|_, cx| {
         cx.new(|cx| {
-            let mut g = ThreadGraph::new(&project, window, cx);
+            let mut g = events_graph(&project, cx);
             g.restore_view_state(&state, cx);
             g
         })

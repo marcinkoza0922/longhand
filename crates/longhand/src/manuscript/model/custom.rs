@@ -28,7 +28,7 @@ impl Question {
         let name = if scene {
             field.name.clone()
         } else {
-            match project.levels().iter().find(|level| field.on_level(&level.id)) {
+            match project.levels().field_types().find(|level| field.on_level(&level.id)) {
                 Some(level) => format!("{} · {}", level.name, field.name),
                 None => field.name.clone(),
             }

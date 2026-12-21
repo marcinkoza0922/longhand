@@ -19,7 +19,7 @@ use levels::with_levels;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ChapterPlace<'a> {
     pub section: &'a Section,
-    /// The section's number among the chapters, from 1 through the novel.
+    /// The section's number from 1 within the containing manuscript.
     pub number: usize,
     /// The scene's number in it, from 1.
     pub scene: usize,
@@ -31,22 +31,22 @@ impl Project {
         &self.manifest.manuscript.levels
     }
 
-    /// The sections that hold the scenes, in reading order: chapters, or
-    /// whatever the lowest level is called ([`Structure::chapters`]).
+    /// Chapter documents and folders, including those from older level definitions.
     pub fn chapters(&self) -> impl Iterator<Item = &Section> {
         self.structure.chapters(self.levels())
     }
 
     pub fn chapter_place(&self, scene: &Slug) -> Option<ChapterPlace<'_>> {
         let levels = self.levels();
-        let is_chapter = |s: &Section| {
-            levels.is_chapter_level(&s.level) || (!levels.is_leaf(&s.level) && !s.scenes.is_empty())
-        };
+        let is_chapter = |s: &Section| s.is_chapter(levels);
         let mut chapter_num = 0usize;
         let mut active: Option<(&Section, usize, usize)> = None;
         let mut stack: [&Slug; 16] = [scene; 16];
         let mut depth = 0usize;
         for section in &self.structure.sections {
+            if section.is_manuscript(levels) {
+                chapter_num = 0;
+            }
             if active.is_some() {
                 let pos = section
                     .parent
@@ -61,9 +61,9 @@ impl Project {
                         }
                     }
                     Some(_) => {
-                        return self.chapters().enumerate().find_map(|(ix, section)| {
+                        return self.chapters().find_map(|section| {
                             let at = self.structure.scenes_in(&section.id).position(|s| s == scene)?;
-                            Some(ChapterPlace { section, number: ix + 1, scene: at + 1 })
+                            Some(ChapterPlace { section, number: self.chapter_number(section), scene: at + 1 })
                         });
                     }
                     None => {
@@ -95,8 +95,15 @@ impl Project {
     /// Map every placed scene to its [`ChapterPlace`] in a single pass.
     pub fn chapter_places(&self) -> std::collections::HashMap<&Slug, ChapterPlace<'_>> {
         let mut out = std::collections::HashMap::with_capacity(self.scenes.len());
-        for (ix, section) in self.chapters().enumerate() {
-            let number = ix + 1;
+        let mut number = 0;
+        for section in &self.structure.sections {
+            if section.is_manuscript(self.levels()) {
+                number = 0;
+            }
+            if !section.is_chapter(self.levels()) {
+                continue;
+            }
+            number += 1;
             for (at, scene) in self.structure.scenes_in(&section.id).enumerate() {
                 out.entry(scene).or_insert(ChapterPlace { section, number, scene: at + 1 });
             }
@@ -113,7 +120,7 @@ impl Project {
     /// What a section's level is called ("Chapter"); its id, if the novel
     /// has no such level.
     pub fn level_name(&self, section: &Section) -> String {
-        self.levels().get(&section.level).map_or_else(|| section.level.to_string(), |l| l.name.clone())
+        self.levels().field_type(&section.level).map_or_else(|| section.level.to_string(), |l| l.name.clone())
     }
 
     /// Words in the scenes of a section and of everything in it.
@@ -168,7 +175,7 @@ impl Project {
         let leaf_scene = {
             let section = structure.section_mut(id).ok_or_else(|| no_section(id))?;
             section.title = title.to_owned();
-            (self.levels().is_leaf(&section.level) && section.scenes.len() == 1)
+            (section.is_file(self.levels()) && section.scenes.len() == 1)
                 .then(|| section.scenes.first().cloned())
                 .flatten()
         };
@@ -239,7 +246,7 @@ impl Project {
     pub fn delete_section(&mut self, id: &Slug) -> Result<Vec<Slug>> {
         let mut structure = self.structure.clone();
         let scenes = structure.delete_section(id, self.levels())?;
-        if self.manuscript(id).is_some() && self.book_settings(Some(id)).is_some() {
+        if self.book_settings(Some(id)).is_some() {
             self.move_book_settings(id, None, &structure)?;
         } else {
             self.set_structure(structure)?;
@@ -258,7 +265,7 @@ impl Project {
         let mut disk = super::read_toml::<Structure>(&path)?;
         if disk.normalize_legacy(self.levels()) {
             for section in &mut disk.sections {
-                if self.levels().is_leaf(&section.level)
+                if section.is_file(self.levels())
                     && let [scene_id] = section.scenes.as_slice()
                     && let Some(scene) = self.scenes.get(scene_id)
                 {
@@ -292,11 +299,17 @@ impl Project {
     /// Write `structure`, and have it in memory once it is written.
     pub(super) fn set_structure(&mut self, structure: Structure) -> Result<()> {
         structure.validate()?;
-        if structure.sections.iter().any(|s| !s.custom.is_empty()) {
+        if structure.has_roles() {
+            self.ensure_format(crate::manifest::ITEM_FORMAT)?;
+        } else if structure.sections.iter().any(|s| !s.custom.is_empty()) {
             self.ensure_format(crate::manifest::FIELDS_FORMAT)?;
         } else if structure.sections.iter().any(|s| s.template.is_some()) {
             self.ensure_format(crate::manifest::TEMPLATE_FORMAT)?;
         }
+        self.write_structure(structure)
+    }
+
+    fn write_structure(&mut self, structure: Structure) -> Result<()> {
         let path = self.root.join(STRUCTURE_FILE);
         write_toml(&path, &structure, "structure")?;
         self.structure = structure;
@@ -447,6 +460,16 @@ impl Project {
 
     pub(super) fn write_structure_and_manifest(&mut self, next: &Structure, text: &str, edited: &str) -> Result<()> {
         let path = self.root.join(MANIFEST_FILE);
+        // Include the item format upgrade in this same manifest write. A
+        // separate ensure_format would invalidate the on-disk check below.
+        let upgraded;
+        let edited = if next.has_roles() && self.manifest.format < crate::manifest::ITEM_FORMAT {
+            let version = i64::from(crate::manifest::ITEM_FORMAT);
+            upgraded = crate::manifest::edit::set_key(edited, "format", Some(&version.into())).map_err(Error::Invalid)?;
+            &upgraded
+        } else {
+            edited
+        };
         toml::from_str::<super::Manifest>(edited).map_err(|e| Error::parse(&path, e))?.check_format()?;
         let old = self.structure.clone();
         let path_on_disk = self.root.join(STRUCTURE_FILE);
@@ -454,12 +477,13 @@ impl Project {
             return Err(Error::ChangedOnDisk(path_on_disk));
         }
         if next != &old {
-            self.set_structure(next.clone())?;
+            next.validate()?;
+            self.write_structure(next.clone())?;
         }
         let written = check_file_unchanged(&path, text).and_then(|()| self.write_manifest_text(edited));
         if let Err(e) = written {
             if next != &old {
-                self.set_structure(old)?;
+                self.write_structure(old)?;
             }
             return Err(e);
         }

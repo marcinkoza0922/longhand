@@ -159,7 +159,7 @@ fn start_writing_has_the_keyboard_and_a_rail_for_details(cx: &mut TestAppContext
     cx.simulate_keystrokes("ctrl-s");
     cx.run_until_parked();
     let project = Project::open(&root).unwrap();
-    let names: Vec<&str> = project.levels().tree_order().into_iter().map(|l| l.name.as_str()).collect();
+    let names: Vec<_> = project.structure.sections.iter().map(|s| s.role(project.levels()).name()).collect();
     assert_eq!(names, ["Act", "Chapter", "Scene"]);
     let first = project.structure.scenes().next().unwrap();
     assert_eq!(project.scene(first).unwrap().prose(), "Mara waited.");
@@ -205,13 +205,12 @@ fn new_project_dialog_uses_documents_dir_and_supports_presets_and_special_leaves
         cx,
     );
     let project = Project::open(&root).unwrap();
-    assert_eq!(project.manifest.format, 5);
-    assert!(project.levels().has_manuscripts());
-    let names: Vec<&str> = project.levels().tree_order().into_iter().map(|l| l.name.as_str()).collect();
-    assert_eq!(names, ["Volume", "Act", "Chapter", "Scene", "Foreword", "Preface", "Afterword"]);
+    assert_eq!(project.manifest.format, 10);
+    let names: Vec<_> = project.structure.sections.iter().map(|s| s.role(project.levels()).name()).collect();
+    assert_eq!(names, ["Manuscript", "Chapter", "Chapter", "Act", "Chapter", "Scene", "Chapter"]);
     assert_eq!(project.manuscripts().count(), 1);
     let titles: Vec<&str> = project.structure.sections.iter().map(|s| s.title.as_str()).collect();
-    assert_eq!(titles, ["Trilogy", "Foreword", "Preface", "Chapter 1", "Untitled scene", "Afterword"]);
+    assert_eq!(titles, ["Trilogy", "Foreword", "Preface", "Act 1", "Chapter 1", "Untitled scene", "Afterword"]);
 }
 
 fn choose_file(path: &std::path::Path, cx: &mut VisualTestContext) {

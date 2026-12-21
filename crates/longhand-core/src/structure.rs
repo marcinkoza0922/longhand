@@ -18,6 +18,8 @@ use serde::{Deserialize, Serialize};
 use crate::levels::Levels;
 use crate::{Error, Result, Slug};
 
+mod roles;
+pub use roles::SectionRole;
 pub mod moves;
 pub mod naming;
 pub mod schema;
@@ -54,7 +56,10 @@ impl From<File> for Structure {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Section {
-    /// The id of a level of the novel's schema.
+    /// The role is explicit on new items. Older sections inherit it from their level.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<SectionRole>,
+    /// Field definition target. Also supplies the defaults for legacy sections.
     pub level: Slug,
     pub id: Slug,
     /// The section it is in, as the file says: it may name one that isn't
@@ -114,12 +119,10 @@ impl Structure {
             .find_map(|(ix, section)| section.scenes.iter().position(|s| s == scene).map(|s| (ix, s)))
     }
 
-    /// The sections that act as chapters, in reading order: sections of any
-    /// chapter level (a leaf with `in_book`, or a container holding an
-    /// `in_book = false` leaf like `Scene`), plus any misplaced non-leaf
-    /// section holding scenes directly.
+    /// Chapter files and folders in reading order. Older items without
+    /// roles retain the chapter behavior of their level.
     pub fn chapters<'a>(&'a self, levels: &'a Levels) -> impl Iterator<Item = &'a Section> {
-        self.sections.iter().filter(|s| levels.is_chapter_level(&s.level) || (!levels.is_leaf(&s.level) && !s.scenes.is_empty()))
+        self.sections.iter().filter(|s| s.is_chapter(levels))
     }
 
     /// Upgrade a legacy `structure.toml` where a container section (e.g.
@@ -130,7 +133,7 @@ impl Structure {
         let mut ids = self.clone();
         let mut out = Vec::with_capacity(self.sections.len());
         for mut section in std::mem::take(&mut self.sections) {
-            let direct_leaf = (!levels.is_leaf(&section.level) && !section.scenes.is_empty())
+            let direct_leaf = (section.role.is_none() && !levels.is_leaf(&section.level) && !section.scenes.is_empty())
                 .then(|| levels.children(Some(&section.level)).into_iter().find(|c| levels.is_leaf(&c.id) && !c.in_book))
                 .flatten();
             if let Some(leaf) = direct_leaf {
@@ -145,6 +148,7 @@ impl Structure {
                         ids.new_id(scene_id.as_str(), &leaf.id)
                     };
                     let leaf_sec = Section {
+                        role: None,
                         level: leaf.id.clone(),
                         id,
                         parent: Some(parent_id.clone()),
@@ -268,7 +272,7 @@ impl Structure {
         let Some((ix, s)) = self.position(scene) else { return false };
         let drop_section = if let Some(section) = self.sections.get_mut(ix) {
             section.scenes.remove(s);
-            section.scenes.is_empty() && levels.is_leaf(&section.level)
+            section.scenes.is_empty() && (section.role.is_some() || levels.is_leaf(&section.level))
         } else {
             false
         };
@@ -295,8 +299,11 @@ impl Structure {
         Ok(())
     }
 
-    /// What the schema doesn't allow, in reading order.
+    /// Broken references and disallowed nesting, in reading order.
     pub fn mistakes(&self, levels: &Levels) -> Vec<Mistake> {
+        if self.has_roles() {
+            return self.role_mistakes(levels);
+        }
         let parents = self.parents();
         (self.sections.iter().zip(parents))
             .filter_map(|(section, parent)| {

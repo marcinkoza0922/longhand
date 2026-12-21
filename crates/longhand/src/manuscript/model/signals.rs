@@ -147,27 +147,33 @@ pub(super) fn chapter_targets(project: &Project) -> Vec<(Slug, String)> {
         .structure
         .sections
         .iter()
-        .filter(|sec| !levels.is_leaf(&sec.level) && levels.has_leaf_child(&sec.level))
+        .filter(|sec| !sec.is_file(levels))
         .map(|sec| (sec.id.clone(), sec.title.clone()))
         .collect()
 }
 
 /// A human summary of a container's direct children, e.g. `"3 chapters"`, `"2 scenes"`, `"Empty"`.
-pub(super) fn summarize_children(containers: usize, scenes: usize, child_levels: &[super::ChildLevel]) -> String {
+pub(super) fn summarize_children(project: &Project, direct: &[usize], containers: usize, scenes: usize) -> String {
     let total = containers + scenes;
     if total == 0 {
         return "Empty".to_owned();
     }
-    let container_name = child_levels.iter().find(|c| !c.is_leaf).map(|c| c.name.to_lowercase());
-    let leaf_name = child_levels.iter().find(|c| c.is_leaf).map(|c| c.name.to_lowercase());
+    let label = |file, fallback: &str| {
+        let mut items = direct.iter().filter_map(|ix| project.structure.sections.get(*ix))
+            .filter(|s| s.is_file(project.levels()) == file);
+        items.next().filter(|first| items.all(|s| s.level == first.level))
+            .map_or_else(|| fallback.to_owned(), |s| project.level_name(s).to_lowercase())
+    };
+    let container_name = label(false, "folder");
+    let leaf_name = label(true, "document");
     let mut parts = Vec::new();
     if containers > 0 {
-        let word = container_name.as_deref().unwrap_or("section");
+        let word = container_name.as_str();
         let label = if containers == 1 { word.to_owned() } else { longhand_core::levels::plural(word) };
         parts.push(format!("{containers} {label}"));
     }
     if scenes > 0 {
-        let word = leaf_name.as_deref().unwrap_or("scene");
+        let word = leaf_name.as_str();
         let label = if scenes == 1 { word.to_owned() } else { longhand_core::levels::plural(word) };
         parts.push(format!("{scenes} {label}"));
     }

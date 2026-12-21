@@ -95,7 +95,7 @@ impl Project {
         title: impl Into<String>,
         levels: crate::levels::Levels,
     ) -> Result<Self> {
-        Self::create_with_levels_and_specials(dir, title, levels, &[], None)
+        Self::create_with_levels_and_specials(dir, title, levels, None, &[], None)
     }
 
     /// Create a new project in `dir` from a [`crate::levels::ProjectPreset`]
@@ -108,7 +108,7 @@ impl Project {
         preset: crate::levels::ProjectPreset,
         specials: &[crate::levels::SpecialLeaf],
     ) -> Result<Self> {
-        Self::create_with_levels_and_specials(dir, title, preset.levels_with(specials), specials, None)
+        Self::create_with_levels_and_specials(dir, title, crate::levels::Levels::default(), Some(preset), specials, None)
     }
 
     /// Create a project with a chosen structure preset, optional special leaf
@@ -120,13 +120,14 @@ impl Project {
         specials: &[crate::levels::SpecialLeaf],
         entity_types: &[(Slug, EntityType)],
     ) -> Result<Self> {
-        Self::create_with_levels_and_specials(dir, title, preset.levels_with(specials), specials, Some(entity_types))
+        Self::create_with_levels_and_specials(dir, title, crate::levels::Levels::default(), Some(preset), specials, Some(entity_types))
     }
 
     fn create_with_levels_and_specials(
         dir: impl AsRef<Path>,
         title: impl Into<String>,
         levels: crate::levels::Levels,
+        preset: Option<crate::levels::ProjectPreset>,
         specials: &[crate::levels::SpecialLeaf],
         entity_types: Option<&[(Slug, EntityType)]>,
     ) -> Result<Self> {
@@ -165,50 +166,44 @@ impl Project {
         write_toml(&root.join(STRUCTURE_FILE), &Structure::default(), "structure")?;
 
         let mut project = Self::open(&root)?;
-        let leaf = project.levels().lowest().clone();
-        let ms_id = if let Some(ms) = project.levels().manuscript_ancestor(&leaf.id).map(|m| m.id.clone()) {
-            Some(project.create_section(&ms, &title, None)?)
+        if let Some(preset) = preset {
+            project.start_preset(preset, specials)?;
         } else {
-            None
-        };
-        for special in crate::levels::SpecialLeaf::FRONT {
-            if specials.contains(&special) {
-                project.create_leaf_item(&special.slug(), special.name(), ms_id.as_ref(), None, "", |_| {})?;
-            }
-        }
-        let parent_chapter = if !leaf.in_book
-            && let Some(parent_id) = leaf.parent.clone()
-            && !project.levels().is_manuscript(&parent_id)
-            && let Some(parent_level) = project.levels().get(&parent_id).cloned()
-        {
-            Some(project.create_section(&parent_level.id, &format!("{} 1", parent_level.name), ms_id.as_ref())?)
-        } else {
-            ms_id.clone()
-        };
-        if let Some(parent) = parent_chapter {
-            if !leaf.in_book {
-                project.create_leaf_item(&leaf.id, crate::scene::UNTITLED, Some(&parent), None, "", |_| {})?;
+            let leaf = project.levels().lowest().clone();
+            let ms_id = if let Some(ms) = project.levels().manuscript_ancestor(&leaf.id).map(|m| m.id.clone()) {
+                Some(project.create_section(&ms, &title, None)?)
+            } else {
+                None
+            };
+            let parent_chapter = if !leaf.in_book
+                && let Some(parent_id) = leaf.parent.clone()
+                && !project.levels().is_manuscript(&parent_id)
+                && let Some(parent_level) = project.levels().get(&parent_id).cloned()
+            {
+                Some(project.create_section(&parent_level.id, &format!("{} 1", parent_level.name), ms_id.as_ref())?)
+            } else {
+                ms_id.clone()
+            };
+            if let Some(parent) = parent_chapter {
+                if !leaf.in_book {
+                    project.create_leaf_item(&leaf.id, crate::scene::UNTITLED, Some(&parent), None, "", |_| {})?;
+                } else {
+                    let first_title = if project.levels().is_manuscript(&leaf.id) {
+                        title
+                    } else {
+                        format!("{} 1", leaf.name)
+                    };
+                    project.create_leaf_item(&leaf.id, &first_title, Some(&parent), None, "", |_| {})?;
+                }
             } else {
                 let first_title = if project.levels().is_manuscript(&leaf.id) {
                     title
+                } else if !leaf.in_book {
+                    crate::scene::UNTITLED.to_owned()
                 } else {
                     format!("{} 1", leaf.name)
                 };
-                project.create_leaf_item(&leaf.id, &first_title, Some(&parent), None, "", |_| {})?;
-            }
-        } else {
-            let first_title = if project.levels().is_manuscript(&leaf.id) {
-                title
-            } else if !leaf.in_book {
-                crate::scene::UNTITLED.to_owned()
-            } else {
-                format!("{} 1", leaf.name)
-            };
-            project.create_leaf_item(&leaf.id, &first_title, None, None, "", |_| {})?;
-        }
-        for special in crate::levels::SpecialLeaf::BACK {
-            if specials.contains(&special) {
-                project.create_leaf_item(&special.slug(), special.name(), ms_id.as_ref(), None, "", |_| {})?;
+                project.create_leaf_item(&leaf.id, &first_title, None, None, "", |_| {})?;
             }
         }
 
@@ -279,7 +274,7 @@ impl Project {
         project.load_scenes_and_codex(&mut problems);
         if project.structure.normalize_legacy(&project.manifest.manuscript.levels) {
             for section in &mut project.structure.sections {
-                if project.manifest.manuscript.levels.is_leaf(&section.level)
+                if section.is_file(&project.manifest.manuscript.levels)
                     && let [scene_id] = section.scenes.as_slice()
                     && let Some(scene) = project.scenes.get(scene_id)
                 {
@@ -444,6 +439,7 @@ fn write_toml<T: serde::Serialize>(path: &Path, value: &T, what: &'static str) -
 
 mod agent_writes;
 mod planning;
+mod items;
 mod annotations;
 mod entities;
 mod entity_types;

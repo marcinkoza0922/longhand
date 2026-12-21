@@ -309,7 +309,7 @@ impl NewProjectForm {
             .child(
                 v_flex()
                     .gap_1()
-                    .child(div().text_xs().font_semibold().text_color(theme.muted_foreground).child("STRUCTURE"))
+                    .child(div().text_xs().font_semibold().text_color(theme.muted_foreground).child("STARTING STRUCTURE"))
                     .child(presets),
             )
             .child(

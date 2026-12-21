@@ -42,7 +42,7 @@ impl Project {
             .iter()
             .skip(start)
             .take_while(|s| s.id != section.id)
-            .filter(|s| self.levels().is_chapter_level(&s.level) || (!self.levels().is_leaf(&s.level) && !s.scenes.is_empty()))
+            .filter(|s| s.is_chapter(self.levels()))
             .count()
             + 1
     }

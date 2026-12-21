@@ -18,7 +18,7 @@ impl Project {
             || target
                 .strip_prefix("level:")
                 .and_then(|s| Slug::new(s).ok())
-                .is_some_and(|id| self.levels().is_leaf(&id))
+                .is_some_and(|id| self.levels().uses_scene_fields(&id))
     }
 
     pub(crate) fn planning_field(&self, target: &str, key: &str) -> Option<&Field> {
