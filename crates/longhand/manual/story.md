@@ -467,29 +467,74 @@ history says why.
 ## The thread graph
 <!-- keywords: plot lines, storylines, swimlanes -->
 
-Open it from the Project header (**Threads**) or with **Open the thread graph**
-({workspace::OpenThreads}). Switch **Show** in the header between **Scenes**
-(manuscript order, including threads inherited from enclosing parts or chapters
-and respecting Corkboard/Outline filters) and **Events** (story order, spaced
-**by order** or [to scale](#to-scale), with **Leads to** links). Each
-thread is a lane in its color: main plots first, then subplots, then arcs.
-Empty threads stay visible so you can edit or delete any thread directly from
-its lane header, and stale threads carry a warning mark.
-You can also tag individual sections (parts, chapters, acts) with threads in
-the inspector; child scenes inherit their section's threads automatically.
+Choose **Threads** above the manuscript or use **Open the thread graph**
+({workspace::OpenThreads}). Each row follows one thread. Choose **New ›
+New thread…** to start one. Select its title to see its summary and
+where it last appears. A warning mark means the thread is stale.
+
+**Show** ({thread_graph::ToggleMode}) switches between **Scenes** in
+manuscript order and **Events** in story order. Try selecting *The Summer
+House* in the sample novel and switching to Events. The selection follows
+the event the scene shows, decades earlier. If several items match, Longhand
+prefers the same thread. If none match, look at the lane title.
+
+### See where a subplot disappears
+
+Choose **Overview** ({thread_graph::ZoomFit}) to fit the manuscript.
+**Compact** shows scene titles and **Cards** adds word counts and POV.
+Use {thread_graph::ZoomIn} and {thread_graph::ZoomOut} or hold `Ctrl` and
+turn the wheel. Under **Spacing**, choose **Equal** for equal columns
+or **By words** to give long scenes more room. Short scenes keep a minimum
+width. {thread_graph::ToggleSpacing} switches between the two.
+
+Between appearances, the line shows how many scenes and words the reader
+passes over when the count fits. Select the thread title for the longest gap
+by words, the last scene and the sections the thread skips. These figures
+cover the whole manuscript or the section you opened. Unplaced scenes
+appear at the end and don’t count toward distances. The [filters](planning.md#filtering-scenes)
+you use here also apply on the corkboard and outline. Filtered scenes
+keep their space. Choose **Clear** to see them again.
+
+### Change the scenes in a thread
+
+Click an empty intersection or drag a scene onto another lane to add it.
+Its other threads and its place in the manuscript stay the same.
+Right-click a scene or select it and open **Lanes** ({thread_graph::LaneActions}).
+Choose **Change threads…**, **Remove from thread** or **Open to the side**.
+
+A hollow point or dashed outline marks a scene that inherits a thread from
+a section or an event. Hover over the scene to see which one.
+To remove that membership, edit the section’s
+threads in the inspector or open the event. Removing a direct tag can
+leave a scene in the lane if it also inherits the thread.
+
+### Compare threads
+
+- Select a thread and choose **Pin thread** ({thread_graph::PinThread})
+  to bring it to the top. Pin others to compare them.
+- **Show only this thread** ({thread_graph::OnlyThread}) hides other lanes.
+  Choose **Show all threads** to bring them back. **Open in Outline** filters
+  the outline to that thread and keeps your other filters.
+- Drag a lane title or use {thread_graph::MoveLaneUp} and {thread_graph::MoveLaneDown}
+  to move it among other pinned or unpinned lanes. Drag the edge of the
+  title column to resize it. Open **Lanes** to hide main plots, subplots or
+  arcs, or choose **Reset lane layout**. Pinned threads stay visible when
+  you hide a group. Longhand remembers your layout on this device.
+
+### Move around the graph
 
 The arrow keys (`h` `j` `k` `l` in Helix and Vim) move between nodes: along
 a lane, and to the nearest node in the lane above or below. Left from a
 lane's first node selects the lane's title. Home and End go to the lane's
 first and last node (`g h` and `g l` in Helix, `0` and `$` in Vim).
 
-- {thread_graph::OpenSelected} opens the selected event, or the thread
+- {thread_graph::OpenSelected} opens the selected scene, event or the thread
   whose title is selected.
 - {thread_graph::OpenThread} opens the selected node's thread.
 - Escape goes back to the binder.
 
 A click selects, a double click opens. Scroll with the wheel (Shift for
-sideways) or by dragging.
+sideways) or drag the background. When the graph extends past the right edge, drag the highlighted area in the miniature graph at the bottom.
 
 ### To scale
 <!-- keywords: time gaps, proportional -->

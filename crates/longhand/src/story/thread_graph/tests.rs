@@ -16,9 +16,9 @@ use longhand_core::{Project, Slug};
 // `gpui_kit::*`, and `#[gpui::test]` expands to a plain `#[test]`.
 use super::layout::{Pt, Selection};
 use super::{GUTTER_W, HEADER_H, ThreadGraph};
-use crate::story::toolbar::HEADER_H as TOOLBAR_H;
 use crate::binder::BinderRef;
 use crate::story::StoryEvent;
+use crate::story::toolbar::HEADER_H as TOOLBAR_H;
 
 type Events = Rc<RefCell<Vec<StoryEvent>>>;
 
@@ -64,12 +64,18 @@ fn init(cx: &mut TestAppContext) {
     });
 }
 
+fn events_graph(project: &Project, cx: &mut gpui::Context<ThreadGraph>) -> ThreadGraph {
+    let mut state = toml::Table::new();
+    state.insert("mode".into(), "events".into());
+    ThreadGraph::new_scoped(project, None, Default::default(), &Default::default(), &state, cx)
+}
+
 fn setup<'a>(
     cx: &'a mut TestAppContext,
     project: &Project,
 ) -> (Entity<ThreadGraph>, &'a mut VisualTestContext, Events) {
     init(cx);
-    let (graph, cx) = cx.add_window_view(|window, cx| ThreadGraph::new(project, window, cx));
+    let (graph, cx) = cx.add_window_view(|_, cx| events_graph(project, cx));
     cx.update(|window, _| window.activate_window());
     cx.update(|window, cx| graph.update(cx, |g, cx| g.focus(window, cx)));
     let events = Events::default();
@@ -315,9 +321,9 @@ fn the_selection_and_scroll_survive_a_round_trip(cx: &mut TestAppContext) {
     assert_eq!(item, event("later-29"));
     assert!(scroll.x > 0.);
 
-    let restored = cx.update(|window, cx| {
+    let restored = cx.update(|_, cx| {
         cx.new(|cx| {
-            let mut g = ThreadGraph::new(&project, window, cx);
+            let mut g = events_graph(&project, cx);
             g.restore_view_state(&state, cx);
             g
         })
@@ -412,3 +418,4 @@ fn the_sample_project_lays_out(cx: &mut TestAppContext) {
 }
 
 mod scale;
+mod scenes;

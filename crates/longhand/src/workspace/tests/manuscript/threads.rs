@@ -1,0 +1,124 @@
+//! Exercise the shared filter, selection, and editing paths through the graph in the workspace.
+
+use super::{
+    BinderRef, ManuscriptView, Modifiers, MouseButton, Novel, TestAppContext, UiStateStore, init, open, point, scene,
+    slug,
+};
+
+const ARRIVAL: &str = "thread-node-the-inheritance-untitled-scene";
+const LANTERN: &str = "thread-node-smuggling-ring-the-lantern";
+const SUMMER: &str = "thread-node-the-inheritance-the-summer-house";
+const FIRST: &str = "lane-thread-the-inheritance";
+const SECOND: &str = "lane-thread-smuggling-ring";
+
+fn sample(cx: &mut TestAppContext) -> Novel<'_> {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let project = longhand_core::sample::create(&dir.path().join("Harbour")).unwrap();
+    let (workspace, cx) = open(cx, project.root(), UiStateStore::none());
+    cx.simulate_resize(gpui::size(gpui::px(1450.), gpui::px(780.)));
+    let mut book = Novel { _dir: dir, workspace, cx };
+    book.keys("ctrl-alt-v g");
+    book
+}
+
+#[gpui::test]
+fn filters_leave_the_full_space_and_can_be_cleared_in_threads(cx: &mut TestAppContext) {
+    let mut book = sample(cx);
+    book.keys("=");
+    let before = book.cx.debug_bounds(SUMMER).unwrap();
+    assert!(book.drawn(LANTERN));
+    book.keys("f");
+    book.type_text("inheritance");
+    book.keys("enter escape");
+    assert!(book.drawn("planning-matches-4"));
+    assert!(!book.drawn(LANTERN));
+    assert_eq!(book.cx.debug_bounds(SUMMER).unwrap().center().x, before.center().x);
+    book.keys("ctrl-alt-v o");
+    assert!(book.drawn("planning-matches-4"));
+    book.keys("ctrl-alt-v g");
+    book.click("clear-filters");
+    assert!(book.drawn(LANTERN));
+    book.keys("f");
+    book.type_text("missing synopsis");
+    book.keys("enter escape");
+    assert!(book.drawn("planning-matches-0"));
+    book.keys("shift-f");
+    assert!(book.drawn(LANTERN));
+}
+
+#[gpui::test]
+fn selecting_a_scene_follows_its_event_and_back(cx: &mut TestAppContext) {
+    let mut book = sample(cx);
+    book.click(SUMMER);
+    assert_eq!(book.at().1, Some(scene("the-summer-house")));
+    book.keys("m");
+    assert_eq!(book.at().1, Some(BinderRef::Event(slug("the-affair"))));
+    book.keys("s m");
+    assert_eq!(book.at().1, Some(scene("the-summer-house")));
+    book.click(ARRIVAL);
+    book.keys("m");
+    assert_eq!(book.at().1, Some(BinderRef::Event(slug("mara-arrives"))));
+    assert!(book.drawn("thread-graph-zoom-fit"));
+    book.keys("m left");
+    let panel = book.cx.debug_bounds("thread-pacing").unwrap();
+    let summary = book.cx.debug_bounds("thread-summary").unwrap();
+    let details = book.cx.debug_bounds("thread-distances").unwrap();
+    assert!(summary.size.height >= gpui::px(12.));
+    assert!(details.size.height >= gpui::px(12.));
+    assert!(summary.bottom() <= details.top());
+    assert!(details.bottom() <= panel.bottom());
+    book.keys("space");
+    book.type_text("open in outline");
+    book.keys("enter");
+    assert_eq!(book.at().0, Some(BinderRef::Manuscript(ManuscriptView::Outline)));
+    assert!(book.drawn("planning-matches-4"));
+}
+
+#[gpui::test]
+fn empty_cells_and_dragging_change_only_membership(cx: &mut TestAppContext) {
+    let mut book = sample(cx);
+    let order = book.order();
+    let a = book.cx.debug_bounds(ARRIVAL).unwrap().center();
+    let b = book.cx.debug_bounds(LANTERN).unwrap().center();
+    book.cx.simulate_click(point(b.x, a.y), Modifiers::none());
+    book.cx.run_until_parked();
+    let added = "thread-node-the-inheritance-the-lantern";
+    assert!(book.drawn(added));
+    assert_eq!(book.meta("the-lantern").threads, [slug("smuggling-ring"), slug("the-inheritance")]);
+    book.click(added);
+    book.keys("space");
+    book.type_text("remove from thread");
+    book.keys("enter");
+    assert_eq!(book.meta("the-lantern").threads, [slug("smuggling-ring")]);
+    let from = book.cx.debug_bounds(SUMMER).unwrap().center();
+    let to = point(from.x, b.y);
+    book.cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+    book.cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::none());
+    book.cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+    book.cx.run_until_parked();
+    assert_eq!(book.meta("the-summer-house").threads, [slug("the-inheritance"), slug("smuggling-ring")]);
+    assert_eq!(book.order(), order);
+}
+
+#[gpui::test]
+fn lane_controls_preserve_selection_and_manuscript_order(cx: &mut TestAppContext) {
+    let mut book = sample(cx);
+    let order = book.order();
+    book.click(SECOND);
+    book.keys("p");
+    assert!(book.cx.debug_bounds(SECOND).unwrap().top() < book.cx.debug_bounds(FIRST).unwrap().top());
+    book.keys("o");
+    assert!(!book.drawn(FIRST));
+    book.keys("o p alt-up");
+    assert!(book.cx.debug_bounds(SECOND).unwrap().top() < book.cx.debug_bounds(FIRST).unwrap().top());
+    assert_eq!(book.at().1, Some(BinderRef::Thread(slug("smuggling-ring"))));
+    let start = book.cx.debug_bounds(SECOND).unwrap().center();
+    let end = book.cx.debug_bounds(FIRST).unwrap().center();
+    book.cx.simulate_mouse_down(start, MouseButton::Left, Modifiers::none());
+    book.cx.simulate_mouse_move(end, MouseButton::Left, Modifiers::none());
+    book.cx.simulate_mouse_up(end, MouseButton::Left, Modifiers::none());
+    book.cx.run_until_parked();
+    assert!(book.cx.debug_bounds(FIRST).unwrap().top() < book.cx.debug_bounds(SECOND).unwrap().top());
+    assert_eq!(book.order(), order);
+}

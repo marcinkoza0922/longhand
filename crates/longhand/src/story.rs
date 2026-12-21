@@ -76,6 +76,8 @@ pub enum StoryEvent {
     PickForScene(ScenePicker),
     /// Show the same subset of scenes in both planning views.
     FilterScenes(crate::manuscript::model::Filters),
+    /// Follow a thread into the outline within the current section.
+    OutlineThread(Slug),
     FilterField(String),
     EditField { target: BinderRef, key: String },
     /// Mount an inline prose editor for `scene` inside the active ReadingView,

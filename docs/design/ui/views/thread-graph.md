@@ -1,6 +1,57 @@
 # Thread graph
 
-**Thread graph.** Each thread is a horizontal lane in its color; its
+Threads is a manuscript view. The first visit opens **Scenes** at **Compact**.
+**Show** (`M`) switches between manuscript scenes and story events. Follow
+the selected scene to an event it depicts or an event to its scene. Prefer
+the same lane, then the first visible counterpart. If there is none, select
+the lane title. Keep event spacing and zoom when returning to Events.
+
+## Scenes
+
+- Keep one column for every scene in the current section or manuscript,
+  grouped by enclosing section. Count direct tags, inherited section tags
+  and events as on the corkboard. Use a hollow mark or dashed border and
+  the word “Inherited” when a scene has no direct tag in that lane.
+  Name the source sections and events in its tooltip.
+- **Overview** fits the width with points, **Compact** shows scene titles
+  and **Cards** adds words and POV. Use `+`, `-` or Ctrl with the wheel
+  to change detail, `=` to fit. **Spacing** (`S`) switches between
+  **Equal** and **By words**. Leave a minimum width for
+  unwritten scenes and legibility at each level.
+- Share **Filter** and **Clear** with the [other planning
+  views](manuscript.md#filtering-scenes). Leave filtered-out columns in
+  place, dimmed and unavailable for editing. Label a gap between appearances
+  with the intervening scene and word counts where space permits. Flag a
+  filtered appearance instead of presenting it as a gap.
+- Click an empty intersection or drag a scene to another thread to add
+  a direct tag. The node menu and **Lanes** offer **Change threads…**,
+  **Remove from thread** for direct tags and **Open to the side**.
+  Use the workspace’s pending metadata and autosave. These operations
+  leave manuscript order, section tags and events alone.
+
+## Following a thread
+
+Select a lane title to see the summary, scene and event counts, last
+appearance, distance to the end, longest gap by words and skipped
+sections. Scene distances use the full scope even when filtered.
+Unplaced scenes have no distance or connecting thread line. Gaps
+are observations, never automatic findings. **Open in Outline** sets
+the shared thread filter and keeps other filters.
+
+**Lanes** (Space in Standard, `A` in Helix and Vim) and the lane menu
+let the writer pin threads (`P`),
+show one in isolation (`O`), edit or delete it. Pinning brings those
+lanes together at the top and dims unrelated lanes. Drag a title or use
+Alt+Up/Down to reorder within pinned or unpinned lanes. **Lanes** can
+also hide groups by kind, keeping pinned threads, and reset the layout.
+Resize the title column at its edge. A miniature graph with a draggable
+viewport appears at the bottom when the graph overflows horizontally.
+Store the lane layout and scene display choices with the local view
+state. The thread files still specify event order.
+
+## Events
+
+Each thread is a horizontal lane in its color; its
 members are nodes, placed left to right by story order (undated ones
 after its last dated member), joined in thread order. An event in more
 than one thread has a node in each lane, joined by a thin vertical

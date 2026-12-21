@@ -163,7 +163,7 @@ impl Manuscript {
         choices
     }
 
-    pub(super) fn filter_menu<V: Host + EventEmitter<StoryEvent>>(
+    pub(crate) fn filter_menu<V: Host + EventEmitter<StoryEvent>>(
         &self,
         menu: &Dropdown,
         cx: &mut Context<V>,
@@ -214,7 +214,7 @@ impl Manuscript {
     }
 
     /// Keep the result count and Clear within reach even in a narrow pane.
-    fn filter_bar<V: EventEmitter<StoryEvent> + Focusable>(
+    pub(crate) fn filter_bar<V: EventEmitter<StoryEvent> + Focusable>(
         &self,
         focus: &FocusHandle,
         cx: &mut Context<V>,
@@ -329,7 +329,7 @@ impl Manuscript {
     }
 }
 
-fn button(
+pub(crate) fn button(
     id: &'static str,
     label: &'static str,
     tip: &str,
@@ -343,7 +343,7 @@ fn button(
         .xsmall()
         .outline()
         .selected(selected)
-        .dropdown_caret(matches!(id, "filter-scenes" | "columns"))
+        .dropdown_caret(matches!(id, "filter-scenes" | "columns" | "thread-lanes"))
         .label(label)
         .tooltip(crate::keys::tooltip(tip, &action, cx))
         .on_click(move |_, window, cx| {

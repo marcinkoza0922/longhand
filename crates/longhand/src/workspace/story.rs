@@ -136,6 +136,7 @@ impl Workspace {
             | StoryEvent::InsertScene { .. }
             | StoryEvent::DuplicateScene(_)
             | StoryEvent::PickForScene(_)
+            | StoryEvent::OutlineThread(_)
             | StoryEvent::FilterScenes(_)
             | StoryEvent::FilterField(_)
             | StoryEvent::EditField { .. }
@@ -264,6 +265,12 @@ impl Workspace {
             }
             StoryEvent::ChooseTime => self.choose_event_time(window, cx),
             StoryEvent::PickForScene(what) => self.pick_for_scene(*what, window, cx),
+            StoryEvent::OutlineThread(id) => {
+                let mut filters = self.planning.filters.clone();
+                filters.thread = Some(id.clone());
+                self.filter_scenes(filters, cx);
+                self.switch_manuscript(crate::binder::ManuscriptView::Outline, window, cx);
+            }
             StoryEvent::FilterScenes(filters) => self.filter_scenes(filters.clone(), cx),
             StoryEvent::FilterField(id) => self.filter_field(id, window, cx),
             StoryEvent::EditField { target, key } => self.edit_field(target.clone(), key, window, cx),

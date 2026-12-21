@@ -6,7 +6,7 @@
 //! the workspace via [`StoryEvent::SceneMeta`], as in the inspector.
 
 pub(crate) mod cards;
-mod controls;
+pub(crate) mod controls;
 pub mod corkboard;
 pub(crate) mod dropdown;
 pub mod model;
@@ -226,7 +226,7 @@ impl ManuscriptDoc {
         match self {
             Self::Corkboard(v) => v.update(cx, |v, cx| v.reveal(scene, cx)),
             Self::Outline(v) => v.update(cx, |v, cx| v.reveal(scene, cx)),
-            Self::Threads(_) => {}
+            Self::Threads(v) => v.update(cx, |v, cx| v.reveal_scene(scene, cx)),
             Self::Reading(v) => v.update(cx, |v, cx| v.reveal(scene, cx)),
         }
     }
@@ -272,7 +272,7 @@ impl ManuscriptDoc {
         match self {
             Self::Corkboard(v) => v.update(cx, |v, cx| v.project_changed(book(), cx)),
             Self::Outline(v) => v.update(cx, |v, cx| v.project_changed(book(), cx)),
-            Self::Threads(v) => v.update(cx, |v, cx| v.project_changed_scoped(project, scope, &planning.filters, cx)),
+            Self::Threads(v) => v.update(cx, |v, cx| v.project_changed_scoped(project, scope, &planning.filters, pending, cx)),
             Self::Reading(v) => v.update(cx, |v, cx| v.project_changed(project, cx)),
         }
     }

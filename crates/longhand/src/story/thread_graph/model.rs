@@ -7,14 +7,16 @@ use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 
 use gpui_kit::*;
-use longhand_core::story::records::ThreadKind;
 use longhand_core::story::time::TimeRef;
 use longhand_core::story::{Calendars, Event, RecordRef, Thread};
 use longhand_core::{Project, Slug};
 
 use super::ThreadMode;
 use super::layout::{Graph, Inputs, LaneSpec, Spacing};
-use crate::manuscript::model::{Filters, Manuscript, Pending};
+use super::preferences::Preferences;
+use super::scenes::{self, Column, Pacing};
+use crate::manuscript::cards::words;
+use crate::manuscript::model::{Filters, Line, Manuscript, Pending};
 
 /// What a lane shows in its title.
 pub(super) struct LaneInfo {
@@ -31,7 +33,7 @@ pub(super) struct LaneInfo {
 /// What a node shows (an Event in Story mode, or a Scene in Manuscript mode).
 pub(super) struct EventInfo {
     pub(super) title: SharedString,
-    /// The short date (Events mode) or chapter/section title (Manuscript mode).
+    /// The short date (Events mode) or word count and POV (Manuscript mode).
     pub(super) date: Option<SharedString>,
     pub(super) stale: bool,
     pub(super) tooltip: SharedString,
@@ -41,6 +43,14 @@ pub(super) struct EventInfo {
 #[derive(Default)]
 pub(super) struct Model {
     pub(super) mode: ThreadMode,
+    pub(super) book: Manuscript,
+    /// The unplaced tail has no position in the story.
+    pub(super) placed: usize,
+    pub(super) columns: Vec<Column>,
+    pub(super) threads: BTreeMap<Slug, Thread>,
+    pub(super) order: Vec<Slug>,
+    pub(super) counts: BTreeMap<Slug, usize>,
+    pub(super) pacing: BTreeMap<Slug, Pacing>,
     pub(super) scope_title: Option<String>,
     pub(super) graph: Rc<Graph>,
     /// What the graph is laid out from, to lay it out again at another
@@ -60,24 +70,59 @@ impl Model {
         mode: ThreadMode,
         scope: Option<&Slug>,
         filters: &Filters,
-        spacing: Spacing,
+        pending: &Pending,
+        prefs: &Preferences,
     ) -> Self {
-        match mode {
-            ThreadMode::Events => Self::build_events(project, spacing),
-            ThreadMode::Manuscript => Self::build_manuscript(project, scope, filters),
-        }
-    }
-
-    fn build_events(project: &Project, spacing: Spacing) -> Self {
+        let mut book = Manuscript::in_section(project, pending, scope);
+        book.planning.filters = filters.clone();
         let threads = project.records::<Thread>();
         let events = project.records::<Event>();
         let timeline = project.timeline();
-        let calendars = project.calendars();
-        let inputs = Inputs::new(threads, events, &timeline);
-        let graph = inputs.layout(spacing);
+        let mut inputs = Inputs::new(threads, events, &timeline);
+        let order = inputs.lanes.iter().filter_map(|lane| lane.thread.clone()).collect();
+        let counts = inputs.lanes.iter().filter_map(|lane| Some((lane.thread.clone()?, lane.members.len()))).collect();
+        let loose = book.lines.iter().find_map(|line| match line {
+            Line::Unplaced(heading) => Some(heading.scenes),
+            Line::Section(_) | Line::Scene(_) | Line::Gap(_) => None,
+        });
+        let placed = book.scenes.len().saturating_sub(loose.unwrap_or(0));
+        let pacing = threads.keys().map(|id| (id.clone(), Pacing::of(&book, placed, id))).collect();
+        let mut model = Self {
+            mode,
+            book,
+            placed,
+            threads: threads.clone(),
+            order,
+            counts,
+            pacing,
+            calendars: project.calendars().clone(),
+            ..Self::default()
+        };
+        if mode == ThreadMode::Manuscript {
+            model.scope_title = scope.and_then(|id| project.structure.section(id)).map(|s| s.title.clone());
+            inputs = model.scene_inputs(project, inputs.lanes);
+        }
+        prefs.arrange(&mut inputs.lanes, |id| threads.get(id).map(|t| t.kind));
+        model.inputs = inputs;
+        match mode {
+            ThreadMode::Events => {
+                model.relayout(Spacing::Order);
+                model.event_labels(project);
+                model.lanes = lane_infos(project, threads, &model.graph, "event", "events");
+            }
+            ThreadMode::Manuscript => {
+                model.layout_scenes(prefs, 1000., 1.);
+                model.lanes = lane_infos(project, threads, &model.graph, "scene", "scenes");
+            }
+        }
+        model
+    }
 
-        let lanes = lane_infos(project, threads, &graph, "event", "events");
-
+    fn event_labels(&mut self, project: &Project) {
+        let graph = &self.graph;
+        let calendars = &self.calendars;
+        let events = project.records::<Event>();
+        let timeline = project.timeline();
         let mut infos = HashMap::new();
         for (id, event) in events {
             let span = timeline.span(&TimeRef::Event(id.clone()));
@@ -122,103 +167,93 @@ impl Model {
                 last = Some(year);
             }
         }
-        Self {
-            mode: ThreadMode::Events,
-            scope_title: None,
-            graph: Rc::new(graph),
-            inputs,
-            calendars: calendars.clone(),
-            lanes,
-            events: infos,
-            years,
-        }
+        self.events = infos;
+        self.years = years;
     }
 
-    fn build_manuscript(project: &Project, scope: Option<&Slug>, filters: &Filters) -> Self {
-        let threads = project.records::<Thread>();
-        let calendars = project.calendars();
-        let pending = Pending::new();
-        let book = Manuscript::in_section(project, &pending, scope);
-        let scope_title = scope.and_then(|id| project.structure.section(id)).map(|s| s.title.clone());
-
-        let scenes: Vec<&crate::manuscript::model::SceneRow> =
-            book.scenes.iter().filter(|row| filters.matches(row)).collect();
-        let story: Vec<Slug> = scenes.iter().map(|s| s.id().clone()).collect();
-
-        let mut sorted_threads: Vec<&Thread> = threads.values().collect();
-        let kind_rank = |kind: ThreadKind| ThreadKind::ALL.iter().position(|k| *k == kind).unwrap_or(0);
-        sorted_threads.sort_by(|a, b| {
-            (kind_rank(a.kind), a.title.to_lowercase(), &a.id).cmp(&(kind_rank(b.kind), b.title.to_lowercase(), &b.id))
-        });
-
-        let mut lane_specs: Vec<LaneSpec> = sorted_threads
-            .into_iter()
-            .map(|thread| {
-                let members: Vec<Slug> = scenes
-                    .iter()
-                    .filter(|row| row.threads.iter().any(|t| t.id == thread.id))
-                    .map(|row| row.id().clone())
-                    .collect();
-                LaneSpec { thread: Some(thread.id.clone()), members }
-            })
-            .collect();
-        let unthreaded: Vec<Slug> =
-            scenes.iter().filter(|row| row.threads.is_empty()).map(|row| row.id().clone()).collect();
-        if !unthreaded.is_empty() {
-            lane_specs.push(LaneSpec { thread: None, members: unthreaded });
-        }
-
-        let dated = story.len();
-        let inputs = Inputs { lanes: lane_specs, story, dated, spans: HashMap::new(), leads_to: Vec::new() };
-        let graph = inputs.layout(Spacing::Order);
-        let lanes = lane_infos(project, threads, &graph, "scene", "scenes");
-
-        let mut infos = HashMap::new();
-        for row in &scenes {
-            let thread_names: Vec<&str> = row.threads.iter().map(|t| t.title.as_str()).collect();
-            let mut tooltip = format!("{}\n{}", row.label, row.chapter);
-            if !thread_names.is_empty() {
-                tooltip.push_str(&format!("\nThreads: {}", thread_names.join(", ")));
+    fn scene_inputs(&mut self, project: &Project, mut lanes: Vec<LaneSpec>) -> Inputs {
+        let mut shown: HashMap<&Slug, Vec<&Event>> = HashMap::new();
+        for event in project.records::<Event>().values() {
+            for id in &event.depicted_in {
+                shown.entry(id).or_default().push(event);
             }
-            infos.insert(
+        }
+        lanes.retain(|lane| lane.thread.is_some());
+        let mut slots = HashMap::new();
+        for (ix, lane) in lanes.iter_mut().enumerate() {
+            lane.members.clear();
+            slots.insert(lane.thread.clone(), ix);
+        }
+        let mut unthreaded = Vec::new();
+        let mut story = Vec::new();
+        let mut last_section = None;
+        let mut enclosing = Vec::new();
+        for (ix, row) in self.book.scenes.iter().enumerate() {
+            let chapter = if row.section.is_none() && ix < self.placed { "Manuscript" } else { &row.chapter };
+            if last_section != Some(&row.section) || ix == self.placed {
+                self.years.push((ix, SharedString::from(chapter.to_owned())));
+                last_section = Some(&row.section);
+                enclosing.clear();
+                if let Some(id) = &row.section {
+                    enclosing.extend(project.structure.ancestors(id));
+                    enclosing.extend(project.structure.section(id));
+                }
+            }
+            story.push(row.id().clone());
+            let mut detail = words(row.words);
+            if let Some(pov) = &row.pov {
+                detail.push_str(&format!(" · {pov}"));
+            }
+            let mut tooltip = format!("{}\n{chapter} · {detail}", row.label);
+            for mark in &row.threads {
+                let mut sources = Vec::new();
+                for section in &enclosing {
+                    if section.threads.contains(&mark.id) {
+                        sources.push(format!("section “{}”", section.title));
+                    }
+                }
+                for event in shown.get(row.id()).into_iter().flatten() {
+                    if event.threads.contains(&mark.id) {
+                        sources.push(format!("event “{}”", non_empty(&event.title, &event.id)));
+                    }
+                }
+                tooltip.push_str(&format!("\n{}", mark.title));
+                if !sources.is_empty() {
+                    let via = if row.meta.threads.contains(&mark.id) { "Also inherited" } else { "Inherited" };
+                    tooltip.push_str(&format!(" · {via} from {}", sources.join(", ")));
+                }
+                if let Some(&slot) = slots.get(&Some(mark.id.clone()))
+                    && let Some(lane) = lanes.get_mut(slot)
+                {
+                    lane.members.push(row.id().clone());
+                }
+            }
+            if row.threads.is_empty() {
+                unthreaded.push(row.id().clone());
+            }
+            self.events.insert(
                 row.id().clone(),
                 EventInfo {
                     title: row.label.clone().into(),
-                    date: Some(row.chapter.clone().into()),
+                    date: Some(detail.into()),
                     stale: false,
                     tooltip: tooltip.into(),
                 },
             );
         }
-
-        let mut years = Vec::new();
-        let mut last_chapter: Option<String> = None;
-        for (column, id) in graph.columns.iter().enumerate() {
-            let Some(row) = scenes.iter().find(|s| s.id() == id) else { continue };
-            if last_chapter.as_deref() != Some(row.chapter.as_str()) {
-                years.push((column, row.chapter.clone().into()));
-                last_chapter = Some(row.chapter.clone());
-            }
+        if !unthreaded.is_empty() {
+            lanes.push(LaneSpec { thread: None, members: unthreaded });
         }
-
-        Self {
-            mode: ThreadMode::Manuscript,
-            scope_title,
-            graph: Rc::new(graph),
-            inputs,
-            calendars: calendars.clone(),
-            lanes,
-            events: infos,
-            years,
-        }
+        Inputs { lanes, dated: self.placed, story, ..Inputs::default() }
     }
 
-    /// Lay the graph out again at another spacing or zoom.
+    pub(super) fn layout_scenes(&mut self, prefs: &Preferences, width: f32, unit: f32) {
+        let (graph, columns) = scenes::layout(&self.book, &self.inputs, prefs, width, unit);
+        self.graph = Rc::new(graph);
+        self.columns = columns;
+    }
+
     pub(super) fn relayout(&mut self, spacing: Spacing) {
-        let spacing = match self.mode {
-            ThreadMode::Events => spacing,
-            ThreadMode::Manuscript => Spacing::Order,
-        };
         self.graph = Rc::new(self.inputs.layout(spacing));
     }
 }
@@ -240,10 +275,7 @@ fn lane_infos(
                 Some(thread) => LaneInfo {
                     title: non_empty(&thread.title, &thread.id).into(),
                     detail: format!("{} · {count} {plural}", thread.kind.label()).into(),
-                    color: Some((
-                        thread.color.clone(),
-                        threads.keys().position(|id| id == &thread.id).unwrap_or(0),
-                    )),
+                    color: Some((thread.color.clone(), threads.keys().position(|id| id == &thread.id).unwrap_or(0))),
                     stale: project.staleness(&RecordRef::Thread(thread.id.clone())).is_some(),
                 },
                 None => LaneInfo {

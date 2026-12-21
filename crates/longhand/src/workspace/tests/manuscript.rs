@@ -6,6 +6,7 @@ mod corkboard;
 mod outlining;
 mod overview;
 mod planning;
+mod threads;
 
 use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px, size};
 use longhand_core::manifest::StartupOpen;

@@ -1,6 +1,6 @@
 # The Manuscript document
 
-Plan in **Corkboard** and **Outline**, follow a storyline in **Threads**
+Plan in **Corkboard** and **Outline**, follow a storyline in [Threads](thread-graph.md)
 or edit consecutive scenes in **Continuous draft**.
 
 ## Ways in
@@ -38,7 +38,7 @@ or edit consecutive scenes in **Continuous draft**.
 
 ## Filtering scenes
 
-On the corkboard and outline, **Filter** (`F`) opens a searchable dropdown
+On the corkboard, outline and Threads in Scenes mode, **Filter** (`F`) opens a searchable dropdown
 of POVs and threads in use, statuses and **Missing synopsis**. Combine
 one of each. Each new choice previews how many scenes would match.
 The dropdown stays open while the writer makes multiple choices. Uncheck

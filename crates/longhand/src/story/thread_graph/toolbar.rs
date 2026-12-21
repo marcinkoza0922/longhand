@@ -6,7 +6,9 @@ use gpui_kit::component::{IconName, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::{Colors, ThreadGraph, ThreadMode, ToggleSpacing, ZoomFit, ZoomIn, ZoomOut};
+use super::preferences::Detail;
+use super::{Colors, LaneActions, ThreadGraph, ThreadMode, ToggleMode, ToggleSpacing, ZoomFit, ZoomIn, ZoomOut};
+use crate::manuscript::{FilterScenes, controls::button, dropdown::Kind};
 use crate::story::toolbar::{ChipColors, Controls, chip, header, new_threads_button};
 
 impl ThreadGraph {
@@ -14,7 +16,7 @@ impl ThreadGraph {
         let chips = ChipColors::of(cx);
         let mode = self.mode;
         let mode_chips: Vec<AnyElement> = [
-            (ThreadMode::Manuscript, "Scenes", "Show manuscript scenes by thread (including inherited section threads)"),
+            (ThreadMode::Manuscript, "Scenes", "Show scenes in manuscript order"),
             (ThreadMode::Events, "Events", "Show story events by thread with causal links"),
         ]
         .into_iter()
@@ -23,7 +25,7 @@ impl ThreadGraph {
                 .debug_selector(move || {
                     format!("thread-graph-mode-{}", if m == ThreadMode::Events { "events" } else { "scenes" })
                 })
-                .tooltip(crate::keys::tip(tip))
+                .tooltip(crate::keys::tip(crate::keys::tooltip(tip, &ToggleMode, cx)))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.focus.focus(window, cx);
                     this.set_mode(m, cx);
@@ -80,14 +82,90 @@ impl ThreadGraph {
             if to_scale {
                 controls = controls.label(div().text_xs().text_color(c.muted).child("Zoom")).control(zoom);
             }
+        } else {
+            let detail = [
+                (Detail::Overview, "Overview", "Fit manuscript"),
+                (Detail::Compact, "Compact", "Show scene titles"),
+                (Detail::Cards, "Cards", "Show words and POV"),
+            ]
+            .into_iter()
+            .map(|(level, name, tip)| {
+                chip(name, name, self.prefs.detail == level, true, chips)
+                    .debug_selector(move || format!("thread-{name}"))
+                    .tooltip(crate::keys::tip(if level == Detail::Overview {
+                        crate::keys::tooltip(tip, &ZoomFit, cx)
+                    } else {
+                        tip.into()
+                    }))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.focus.focus(window, cx);
+                        this.scene_detail(level, cx);
+                    }))
+                    .into_any_element()
+            })
+            .collect::<Vec<_>>();
+            let by = [(false, "Equal", "Equal scene widths"), (true, "By words", "Give longer scenes more room")]
+                .into_iter()
+                .map(|(words, name, tip)| {
+                    chip(if words { "by-words" } else { "by-scenes" }, name, self.prefs.words == words, true, chips)
+                        .tooltip(crate::keys::tip(crate::keys::tooltip(tip, &ToggleSpacing, cx)))
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.focus.focus(window, cx);
+                            this.space_by_words(words, cx);
+                        }))
+                        .into_any_element()
+                })
+                .collect::<Vec<_>>();
+            controls = controls.segmented("Zoom", detail, chips).segmented("Spacing", by, chips);
         }
         let controls = controls.summary(self.summary(), c.muted, IconName::Info);
 
+        let filter = if events_mode {
+            None
+        } else {
+            let menu = self
+                .dropdown
+                .as_ref()
+                .filter(|d| d.kind == Kind::Filters)
+                .map(|menu| self.model.book.filter_menu(menu, cx));
+            Some(
+                div()
+                    .relative()
+                    .flex_none()
+                    .child(button(
+                        "filter-scenes",
+                        "Filter",
+                        "Filter scenes",
+                        FilterScenes,
+                        menu.is_some() || self.filters.active(),
+                        &self.focus,
+                        cx,
+                    ))
+                    .children(menu),
+            )
+        };
+        let menu = self.lane_menu(cx);
+        let changed = self.prefs.only.is_some() || !self.prefs.collapsed.is_empty() || !self.prefs.pins.is_empty();
+        let lanes = div()
+            .relative()
+            .flex_none()
+            .child(button(
+                "thread-lanes",
+                "Lanes",
+                "Thread and lane actions",
+                LaneActions,
+                menu.is_some() || changed,
+                &self.focus,
+                cx,
+            ))
+            .children(menu);
         header(cx)
             .when_some(self.model.scope_title.clone(), |el, title| {
                 el.child(div().flex_none().text_xs().text_color(c.muted).child(title))
             })
             .child(new_threads_button(&self.focus, cx))
+            .children(filter)
+            .child(lanes)
             .child(controls)
             .into_any_element()
     }

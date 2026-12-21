@@ -1,6 +1,6 @@
 //! The thread graph (`docs/design/ui/views/thread-graph.md`): a
-//! lane per thread, its events as nodes left to right in story order,
-//! joined in thread order, with `leads_to` links as dashed arrows.
+//! lane per thread in manuscript or story order. Scenes use the shared
+//! manuscript model with filters, pending edits and pacing over the full scope.
 //!
 //! The layout is a pure function ([`layout`]); this view draws it (lanes
 //! and edges on a canvas, nodes and titles as elements), scrolls it both
@@ -17,12 +17,19 @@
 //! [`zoom`] switches the spacing and zooms, and [`navigation`] scrolls and
 //! handles the mouse and the keys.
 
+mod commands;
 mod headers;
+mod interaction;
 mod layout;
 mod model;
 mod navigation;
+mod overview;
 mod paint;
+mod preferences;
 mod render;
+mod scenes;
+mod state;
+mod summary;
 mod ticks;
 mod toolbar;
 mod zoom;
@@ -32,21 +39,23 @@ use std::rc::Rc;
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
-use longhand_core::num::LossyFrom as _;
 use longhand_core::{Project, Slug};
 
-use self::layout::{Pt, Selection, Spacing, Step};
+use self::layout::{Pt, Selection, Step};
 use self::model::Model;
+use self::preferences::Preferences;
 use super::StoryEvent;
 use crate::binder::BinderRef;
+use crate::manuscript::dropdown::{Dropdown, Host};
 use crate::manuscript::model::Filters;
+use crate::manuscript::model::Pending;
 
 /// What the thread graph lays out across its columns: Story Events or Manuscript Scenes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ThreadMode {
     #[default]
-    Events,
     Manuscript,
+    Events,
 }
 
 pub const CONTEXT: &str = "ThreadGraph";
@@ -70,6 +79,12 @@ actions!(
         OpenSelected,
         /// Open the thread of the selected node's lane.
         OpenThread,
+        ToggleMode,
+        LaneActions,
+        PinThread,
+        OnlyThread,
+        MoveLaneUp,
+        MoveLaneDown,
         /// Switch between spacing by order and to scale.
         ToggleSpacing,
         /// Zoom in (to scale).
@@ -82,7 +97,7 @@ actions!(
 );
 
 /// The width of the lane titles on the left.
-const GUTTER_W: f32 = 188.;
+const GUTTER_W: f32 = 212.;
 /// The height of the axis along the top.
 const HEADER_H: f32 = 28.;
 /// Space kept between the selection and the edge of the view when
@@ -117,6 +132,11 @@ pub struct ThreadGraph {
     scope: Option<Slug>,
     filters: Filters,
     model: Model,
+    prefs: Preferences,
+    dropdown: Option<Dropdown>,
+    unit: f32,
+    gesture: Option<interaction::Gesture>,
+    hover_cell: Option<(usize, usize)>,
     selected: Option<Selection>,
     /// How far the content is scrolled, right and down.
     scroll: Pt,
@@ -134,27 +154,35 @@ pub struct ThreadGraph {
 impl EventEmitter<StoryEvent> for ThreadGraph {}
 
 impl ThreadGraph {
-    pub fn new(project: &Project, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        Self::new_scoped(project, None, Filters::default(), window, cx)
+    #[cfg(test)]
+    fn new(project: &Project, _window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self::new_scoped(project, None, Filters::default(), &Pending::new(), &toml::Table::new(), cx)
     }
 
     pub fn new_scoped(
         project: &Project,
         scope: Option<Slug>,
         filters: Filters,
-        window: &mut Window,
+        pending: &Pending,
+        state: &toml::Table,
         cx: &mut Context<Self>,
     ) -> Self {
-        let _ = window;
-        let mode = if project.records::<longhand_core::story::Event>().is_empty() && project.scenes().next().is_some() {
-            ThreadMode::Manuscript
-        } else {
+        let mode = if state.get("mode").and_then(|v| v.as_str()) == Some("events") {
             ThreadMode::Events
+        } else {
+            ThreadMode::Manuscript
         };
-        let model = Model::build(project, mode, scope.as_ref(), &filters, Spacing::Order);
+        let mut prefs = Preferences::read(state);
+        prefs.clean(project);
+        let model = Model::build(project, mode, scope.as_ref(), &filters, pending, &prefs);
         let selected = model.graph.first_selection();
-        Self {
-            focus: cx.focus_handle(),
+        let mut view = Self {
+            focus: cx.focus_handle().tab_stop(true),
+            prefs,
+            dropdown: None,
+            unit: 1.,
+            gesture: None,
+            hover_cell: None,
             mode,
             scope,
             filters,
@@ -166,7 +194,9 @@ impl ThreadGraph {
             viewport: Rc::default(),
             reveal_pending: true,
             drag: None,
-        }
+        };
+        view.restore_view_state(state, cx);
+        view
     }
 
     /// Switch between Story Events and Manuscript Scenes mode.
@@ -175,9 +205,7 @@ impl ThreadGraph {
             return;
         }
         self.mode = mode;
-        if mode == ThreadMode::Manuscript {
-            self.to_scale = false;
-        }
+        self.dropdown = None;
         cx.emit(StoryEvent::StateChanged);
         cx.notify();
     }
@@ -192,7 +220,7 @@ impl ThreadGraph {
     pub fn project_changed(&mut self, project: &Project, cx: &mut Context<Self>) {
         let scope = self.scope.clone();
         let filters = self.filters.clone();
-        self.project_changed_scoped(project, scope.as_ref(), &filters, cx);
+        self.project_changed_scoped(project, scope.as_ref(), &filters, &Pending::new(), cx);
     }
 
     /// Refresh with an updated section scope and shared filters from the Manuscript views.
@@ -201,19 +229,24 @@ impl ThreadGraph {
         project: &Project,
         scope: Option<&Slug>,
         filters: &Filters,
+        pending: &Pending,
         cx: &mut Context<Self>,
     ) {
         self.scope = scope.cloned();
         self.filters = filters.clone();
+        let previous = self.selected();
         let before = self.selection_key();
-        self.model = Model::build(project, self.mode, self.scope.as_ref(), &self.filters, Spacing::Order);
-        if self.to_scale && self.mode == ThreadMode::Events {
-            self.model.relayout(self.spacing());
-        }
-        let selected = before.as_ref().and_then(|key| self.find(key)).or_else(|| self.model.graph.first_selection());
-        self.selected = selected;
-        let item = |key: Option<SelectionKey>| key.map(|key| (key.event, key.thread));
-        if item(self.selection_key()) != item(before) {
+        let switching = self.mode != self.model.mode;
+        self.hover_cell = None;
+        self.gesture = None;
+        self.prefs.clean(project);
+        self.model = Model::build(project, self.mode, self.scope.as_ref(), &self.filters, pending, &self.prefs);
+        self.layout_for_width();
+        self.selected = before
+            .as_ref()
+            .and_then(|key| if switching { self.counterpart(key, project) } else { self.find(key) })
+            .or_else(|| self.model.graph.first_selection());
+        if previous != self.selected() || self.selection_key().and_then(|k| k.thread) != before.and_then(|k| k.thread) {
             cx.emit(StoryEvent::Selected(self.selected()));
         }
         self.clamp_scroll();
@@ -244,63 +277,6 @@ impl ThreadGraph {
             }),
             Selection::Lane(l) => graph.lanes.get(l)?.thread.clone().map(BinderRef::Thread),
         }
-    }
-
-    /// Modes to remember between sessions (kept in UI state): the
-    /// selection, the scroll position, the mode, the spacing and the zoom.
-    pub fn view_state(&self) -> toml::Table {
-        let mut state = toml::Table::new();
-        state.insert(
-            "mode".into(),
-            match self.mode {
-                ThreadMode::Events => "events",
-                ThreadMode::Manuscript => "manuscript",
-            }
-            .into(),
-        );
-        if let Some(key) = self.selection_key() {
-            if let Some(event) = key.event {
-                state.insert("event".into(), event.to_string().into());
-            }
-            state.insert("thread".into(), key.thread.map_or(String::new(), |t| t.to_string()).into());
-        }
-        state.insert("scroll_x".into(), f64::from(self.scroll.x.round()).into());
-        state.insert("scroll_y".into(), f64::from(self.scroll.y.round()).into());
-        state.insert("spacing".into(), if self.to_scale { "scale" } else { "order" }.into());
-        if let Some(scale) = self.scale {
-            state.insert("scale".into(), scale.into());
-        }
-        state
-    }
-
-    /// Restore what [`Self::view_state`] saved; unknown or stale values
-    /// are ignored.
-    pub fn restore_view_state(&mut self, state: &toml::Table, cx: &mut Context<Self>) {
-        if let Some(mode) = state.get("mode").and_then(|v| v.as_str()) {
-            self.mode = match mode {
-                "manuscript" => ThreadMode::Manuscript,
-                _ => ThreadMode::Events,
-            };
-        }
-        let number = |key: &str| state.get(key).and_then(|v| v.as_float().or(v.as_integer().map(f64::lossy_from)));
-        self.to_scale = state.get("spacing").and_then(|v| v.as_str()) == Some("scale");
-        self.scale = number("scale").filter(|s| s.is_finite() && *s > 0.);
-        self.relayout();
-        let slug = |key: &str| state.get(key).and_then(|v| v.as_str()).and_then(|s| Slug::new(s).ok());
-        if state.contains_key("thread") {
-            let key = SelectionKey { event: slug("event"), thread: slug("thread"), column: 0 };
-            if let Some(selection) = self.find(&key).filter(|_| key.event.is_none() || self.has_event(&key)) {
-                self.selected = Some(selection);
-            }
-        }
-        if let Some(x) = number("scroll_x") {
-            self.scroll.x = f32::lossy_from(x.max(0.));
-        }
-        if let Some(y) = number("scroll_y") {
-            self.scroll.y = f32::lossy_from(y.max(0.));
-        }
-        self.reveal_pending = true;
-        cx.notify();
     }
 
     fn has_event(&self, key: &SelectionKey) -> bool {
@@ -348,6 +324,14 @@ impl ThreadGraph {
         cx.notify();
     }
 
+    pub(crate) fn reveal_scene(&mut self, scene: &Slug, cx: &mut Context<Self>) {
+        if self.mode == ThreadMode::Manuscript
+            && let Some(n) = self.model.graph.find(scene, self.selected_lane().and_then(|l| self.lane_id(l)).as_ref())
+        {
+            self.select(Some(Selection::Node(n)), cx);
+        }
+    }
+
     /// Select a thread, by its lane's title.
     pub fn reveal_thread(&mut self, thread: &Slug, cx: &mut Context<Self>) {
         if let Some(lane) = self.model.graph.lane_of(Some(thread)) {
@@ -367,6 +351,12 @@ impl ThreadGraph {
         if let Some(item) = self.item(selection) {
             cx.emit(StoryEvent::Open(item));
         }
+    }
+}
+
+impl Host for ThreadGraph {
+    fn dropdown(&mut self) -> &mut Option<Dropdown> {
+        &mut self.dropdown
     }
 }
 

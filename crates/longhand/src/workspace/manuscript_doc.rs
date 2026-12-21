@@ -211,10 +211,7 @@ impl Workspace {
             ManuscriptView::Threads => {
                 let filters = self.planning.filters.clone();
                 let v = cx.new(|cx| {
-                    let mut v = ThreadGraph::new_scoped(&self.project, scope.cloned(), filters, window, cx);
-                    v.restore_view_state(&state, cx);
-                    v.project_changed(&self.project, cx);
-                    v
+                    ThreadGraph::new_scoped(&self.project, scope.cloned(), filters, &self.pending_meta, &state, cx)
                 });
                 let s = events(&v, window, cx);
                 (ManuscriptDoc::Threads(v), s)

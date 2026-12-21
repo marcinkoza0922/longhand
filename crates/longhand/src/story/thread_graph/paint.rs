@@ -5,9 +5,9 @@
 
 use gpui_kit::*;
 
+use super::Colors;
 use super::layout::axis::BREAK_W;
 use super::layout::{Edge, EdgeKind, Graph, Pt, Rect};
-use super::{Colors, GUTTER_W, HEADER_H};
 
 /// Paint the lanes' bands, the tick lines at `ticks` (content x) and the
 /// breaks, the divider before the undated events and the edges, under the
@@ -16,6 +16,8 @@ use super::{Colors, GUTTER_W, HEADER_H};
 pub(super) fn paint_graph(
     graph: &Graph,
     bounds: Bounds<Pixels>,
+    gutter: f32,
+    header: f32,
     scroll: Pt,
     lane_colors: &[Hsla],
     ticks: &[f32],
@@ -23,10 +25,8 @@ pub(super) fn paint_graph(
     c: Colors,
     window: &mut Window,
 ) {
-    let area = Bounds::from_corners(
-        point(bounds.origin.x + px(GUTTER_W), bounds.origin.y + px(HEADER_H)),
-        bounds.bottom_right(),
-    );
+    let area =
+        Bounds::from_corners(point(bounds.origin.x + px(gutter), bounds.origin.y + px(header)), bounds.bottom_right());
     let origin = point(area.origin.x - px(scroll.x), area.origin.y - px(scroll.y));
     let at = |p: Pt| point(origin.x + px(p.x), origin.y + px(p.y));
     let visible = Rect { x: scroll.x, y: scroll.y, w: f32::from(area.size.width), h: f32::from(area.size.height) };
