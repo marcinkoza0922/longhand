@@ -1,5 +1,5 @@
 //! Tests for corkboard enhancements: inline title editing + Tab to synopsis,
-//! ghost add cards, multi-select batch bar, display options (size, color
+//! chapter add buttons, multi-select batch bar, display options (size, color
 //! stripe, grouping, columns), section heading keyboard navigation, and
 //! drag-and-drop for collapsed sections and Kanban status lanes.
 
@@ -28,15 +28,15 @@ fn inline_title_editing_tabs_into_synopsis_and_saves(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn ghost_card_inserts_scene_and_multi_select_bar_handles_escape(cx: &mut TestAppContext) {
+fn chapter_button_inserts_scene_and_multi_select_bar_handles_escape(cx: &mut TestAppContext) {
     let mut novel = board_novel(cx);
     novel.keys("ctrl-alt-v c");
     let ch1 = novel.workspace.read_with(novel.cx, |ws, _| ws.project.structure.sections[0].id.clone());
-    let selector: &'static str = format!("board-ghost-add-{ch1}").leak();
-    assert!(novel.drawn(selector), "expanded chapter shows ghost add card");
+    let selector: &'static str = format!("add-in-{ch1}").leak();
+    assert!(novel.drawn(selector), "expanded chapter offers to add a scene");
     novel.click(selector);
-    novel.type_text("Added by ghost card.");
-    novel.keys("escape");
+    novel.type_text("Sunset");
+    novel.keys("enter escape");
     assert_eq!(novel.order().len(), 4);
 
     // Select all visible cards shows the multi-select bar; Escape clears it without leaving the board.
@@ -54,7 +54,7 @@ fn display_options_cycle_size_color_columns_and_kanban_status_drag(cx: &mut Test
     let medium_h = novel.cx.debug_bounds("card-harbour").unwrap().size.height;
     novel.keys("=");
     let large_h = novel.cx.debug_bounds("card-harbour").unwrap().size.height;
-    assert!(large_h > medium_h, "Large cards taller than Medium");
+    assert!(large_h > medium_h, "Large cards have more space around short text ({large_h:?}, {medium_h:?})");
     novel.keys("- -");
     let compact_h = novel.cx.debug_bounds("card-harbour").unwrap().size.height;
     assert!(compact_h < medium_h, "Compact cards shorter than Medium");
@@ -336,7 +336,7 @@ fn display_and_columns_menus_host_thread_legend_and_card_details(cx: &mut TestAp
     assert!(novel.drawn("planning-choice-Open project settings"));
     novel.keys("escape");
 
-    novel.keys("ctrl-alt-v o");
+    novel.keys("ctrl-alt-v o c escape");
     assert!(!novel.drawn("thread-legend"));
     novel.click("columns");
     novel.type_text("legend");

@@ -9,7 +9,6 @@ use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::num::LossyFrom;
 
-use super::bubble::BUBBLE_PAD;
 use super::dragging::DraggedCard;
 use super::options::{card_stripe, status_color};
 use super::{Corkboard, PADDING};
@@ -69,7 +68,9 @@ impl Corkboard {
         for line in self.manuscript.lines.get(start + 1..).unwrap_or_default() {
             match line {
                 Line::Section(child_ix) => {
-                    let Some(child) = self.manuscript.sections.get(*child_ix) else { continue };
+                    let Some(child) = self.manuscript.sections.get(*child_ix) else {
+                        continue;
+                    };
                     if child.depth <= parent_depth {
                         break;
                     }
@@ -80,7 +81,9 @@ impl Corkboard {
                     }
                 }
                 Line::Scene(scene_ix) => {
-                    let Some(scene) = self.manuscript.scenes.get(*scene_ix) else { continue };
+                    let Some(scene) = self.manuscript.scenes.get(*scene_ix) else {
+                        continue;
+                    };
                     if scene.depth <= parent_depth {
                         break;
                     }
@@ -100,11 +103,10 @@ impl Corkboard {
         preview
     }
 
-    fn max_hint_chips(&self, ancestors: usize) -> usize {
+    fn max_hint_chips(&self) -> usize {
         let width = self.width.get().as_f32();
         if width > 0. {
-            let nested = f32::lossy_from(ancestors + 1) * 2. * BUBBLE_PAD;
-            let avail = (width - 2. * PADDING - nested - 96.).max(0.);
+            let avail = (width - 2. * PADDING - 96.).max(0.);
             usize::lossy_from((avail / 124.).floor()).clamp(2, 8)
         } else {
             (self.columns * 2).clamp(2, 8)
@@ -112,12 +114,11 @@ impl Corkboard {
     }
 
     /// A quiet single-row preview of the hidden child sections or scenes
-    /// sitting directly inside a folded section bubble, aligned with its cards.
+    /// beneath the folded heading, aligned with its cards.
     pub(super) fn render_folded_hint(
         &self,
         sec_ix: usize,
         section: &SectionRow,
-        ancestors: usize,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let preview = self.hidden_preview(sec_ix);
@@ -137,7 +138,7 @@ impl Corkboard {
                 finding_color(cx),
             )
         };
-        let cap = self.max_hint_chips(ancestors);
+        let cap = self.max_hint_chips();
         let parent_id = section.id.clone();
         let mut chips: Vec<AnyElement> = Vec::with_capacity(cap.min(total));
 
@@ -309,9 +310,7 @@ impl Corkboard {
                             .child(format!("+{overflow} more")),
                     )
                 })
-                .when_some(nested_total, |row, label| {
-                    row.child(div().flex_none().text_xs().text_color(muted).child(label))
-                })
+                .when_some(nested_total, |row, label| row.child(div().flex_none().text_xs().text_color(muted).child(label)))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.focus.focus(window, cx);
                     this.toggle_collapsed(&click_id, cx);

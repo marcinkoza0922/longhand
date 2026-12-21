@@ -9,8 +9,8 @@
 # its filter field is `Binder > Input`, the tree `Binder > Tree`),
 # SceneEditor (the prose editor, in scenes and in entity sheets),
 # EntitySheet (an entity's form and prose), TypeEditor (an entity type),
-# Inspector (the right panel), BottomPanel (Review, Diagnostics and
-# History, under the editor), Search (the bottom panel's Search tab: its
+# Inspector (the right panel), BottomPanel (Project review, History and
+# Search, under the editor), Search (the bottom panel's Search tab: its
 # results `SearchResults`, its fields `SearchQuery > Input` and
 # `SearchReplace > Input`), Manual (the manual: its page and chapter list are
 # `Manual > ManualPage`, its find field `Manual > Input`).
@@ -58,7 +58,7 @@ context = "Workspace"
 "ctrl-2" = "workspace::FocusEditor"
 "ctrl-3" = "workspace::FocusInspector"
 "ctrl-alt-i" = "workspace::ToggleInspector"
-# The bottom panel: Review (proposals, agents' notes), Diagnostics and History.
+# Project review includes spelling and grammar for the open document.
 "ctrl-4" = "workspace::FocusBottomPanel"
 "ctrl-alt-j" = "workspace::ToggleBottomPanel"
 "ctrl-shift-r" = "workspace::ShowReview"
@@ -75,7 +75,7 @@ context = "Workspace"
 "ctrl-alt-enter" = "workspace::MarkConfirmed"
 # The Story document: Ctrl+Alt+V, then T (timeline), K (knowledge), G
 # (threads), F (findings) or P (progress); V drops down the list of views.
-# The Manuscript document, likewise: C (corkboard), O (outline), R (reading).
+# The Manuscript document, likewise: C (corkboard), O (outline), R (continuous draft).
 "ctrl-alt-v t" = "workspace::OpenTimeline"
 "ctrl-alt-v k" = "workspace::OpenKnowledge"
 "ctrl-alt-v g" = "workspace::OpenThreads"
@@ -347,6 +347,7 @@ context = "FindingsView"
 context = "Corkboard"
 
 [section.bindings]
+"v" = "manuscript_view::ChooseContent"
 "f" = "manuscript_view::FilterScenes"
 "shift-f" = "manuscript_view::ClearFilters"
 "c" = "manuscript_view::ToggleCompactCards"
@@ -384,11 +385,13 @@ context = "Corkboard"
 "escape" = "workspace::FocusBinder"
 
 [[section]]
-# The outline: the same keys, from cell to cell; Space edits the cell, and
-# `s` sorts by its column.
+# In Outline, Space edits the selected text. The column and sort commands
+# also open the table.
 context = "Outline"
 
 [section.bindings]
+"backspace" = "manuscript_view::GoToParent"
+"v" = "manuscript_view::ChooseContent"
 "f" = "manuscript_view::FilterScenes"
 "shift-f" = "manuscript_view::ClearFilters"
 "c" = "manuscript_view::ChooseColumns"
@@ -421,7 +424,7 @@ context = "SceneField > Input"
 "escape" = "manuscript_view::StopEditing"
 
 [[section]]
-# Reading the manuscript or a chapter: arrows scroll, Space, Page Up and Page
+# Continuous draft: arrows scroll, Space, Page Up and Page
 # Down by a page, [ and ] go to the previous and next scene. Enter opens the
 # scene at the top of the page. Escape returns to the binder.
 context = "ReadingPage"

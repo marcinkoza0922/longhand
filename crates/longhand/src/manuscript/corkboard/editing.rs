@@ -2,9 +2,8 @@
 //! Tab-to-synopsis, live synopsis (`TextareaState`) with Ctrl+Enter / Escape
 //! to finish, and direct single/batch updates for Status, POV and Threads.
 
-use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{IndentInline, Input, InputEvent, InputState, OutdentInline, Textarea, TextareaState};
-use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex};
+use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
@@ -37,7 +36,9 @@ impl Editing {
     }
 
     pub(super) fn render_title(&self, cx: &mut Context<Corkboard>) -> Option<AnyElement> {
-        let EditField::Title(input) = &self.field else { return None };
+        let EditField::Title(input) = &self.field else {
+            return None;
+        };
         let selector = match &self.target {
             ItemRef::Scene(id) => format!("card-edit-title-{id}"),
             ItemRef::Section(id) => format!("card-edit-section-title-{id}"),
@@ -60,11 +61,12 @@ impl Editing {
     }
 
     pub(super) fn render_synopsis(&self, height: Option<Pixels>, cx: &mut Context<Corkboard>) -> Option<AnyElement> {
-        let EditField::Synopsis(input) = &self.field else { return None };
+        let EditField::Synopsis(input) = &self.field else {
+            return None;
+        };
         Some(
             div()
-                .flex_1()
-                .min_h_0()
+                .flex_none()
                 .w_full()
                 .key_context(FIELD_CONTEXT)
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -83,7 +85,7 @@ impl Editing {
                 }))
                 .child(match height {
                     Some(h) => Textarea::new(input).h(h).aria_label("Synopsis"),
-                    None => Textarea::new(input).h_full().aria_label("Synopsis"),
+                    None => Textarea::new(input).h_32().aria_label("Synopsis"),
                 })
                 .into_any_element(),
         )
@@ -96,11 +98,15 @@ impl Corkboard {
         self.finish(cx);
         let (target, current) = match &self.selected {
             Some(ItemRef::Scene(id)) => {
-                let Some(scene) = self.manuscript.scene(id) else { return };
+                let Some(scene) = self.manuscript.scene(id) else {
+                    return;
+                };
                 (ItemRef::Scene(id.clone()), crate::scene_title::field_text(&scene.meta.title).to_owned())
             }
             Some(ItemRef::Section(id)) => {
-                let Some(sec) = self.manuscript.section(id) else { return };
+                let Some(sec) = self.manuscript.section(id) else {
+                    return;
+                };
                 (ItemRef::Section(id.clone()), sec.title.clone())
             }
             None => return,
@@ -127,11 +133,15 @@ impl Corkboard {
         self.finish(cx);
         let (target, synopsis) = match &self.selected {
             Some(ItemRef::Scene(id)) => {
-                let Some(scene) = self.manuscript.scene(id) else { return };
+                let Some(scene) = self.manuscript.scene(id) else {
+                    return;
+                };
                 (ItemRef::Scene(id.clone()), scene.meta.synopsis.clone())
             }
             Some(ItemRef::Section(id)) => {
-                let Some(sec) = self.manuscript.section(id) else { return };
+                let Some(sec) = self.manuscript.section(id) else {
+                    return;
+                };
                 (ItemRef::Section(id.clone()), sec.synopsis.clone())
             }
             None => return,
@@ -152,7 +162,9 @@ impl Corkboard {
     }
 
     pub(super) fn commit_title(&mut self, cx: &mut Context<Self>) {
-        let Some(editing) = self.editing.take() else { return };
+        let Some(editing) = self.editing.take() else {
+            return;
+        };
         let EditField::Title(input) = editing.field else {
             self.editing = Some(editing);
             return;
@@ -201,11 +213,15 @@ impl Corkboard {
 
     fn synopsis_typed(&mut self, cx: &mut Context<Self>) {
         let Some(editing) = &self.editing else { return };
-        let EditField::Synopsis(input) = &editing.field else { return };
+        let EditField::Synopsis(input) = &editing.field else {
+            return;
+        };
         let synopsis = input.read(cx).value().trim().to_owned();
         match &editing.target {
             ItemRef::Scene(id) => {
-                let Some(scene) = self.manuscript.scenes.iter_mut().find(|scene| scene.id() == id) else { return };
+                let Some(scene) = self.manuscript.scenes.iter_mut().find(|scene| scene.id() == id) else {
+                    return;
+                };
                 if let Some(event) = edited(&scene.meta, |meta| meta.synopsis.clone_from(&synopsis)) {
                     scene.meta.synopsis = synopsis;
                     cx.emit(event);
@@ -213,7 +229,9 @@ impl Corkboard {
             }
             ItemRef::Section(id) => {
                 let id = id.clone();
-                let Some(sec) = self.manuscript.sections.iter_mut().find(|sec| sec.id == id) else { return };
+                let Some(sec) = self.manuscript.sections.iter_mut().find(|sec| sec.id == id) else {
+                    return;
+                };
                 if sec.synopsis != synopsis {
                     sec.synopsis.clone_from(&synopsis);
                     cx.emit(StoryEvent::SectionSynopsis { section: id, synopsis });
@@ -246,9 +264,7 @@ impl Corkboard {
     }
 
     pub(super) fn toggle_thread(&mut self, scenes: &[Slug], thread: &Slug, cx: &mut Context<Self>) {
-        let all_have = scenes.iter().all(|id| {
-            self.manuscript.scene(id).is_some_and(|s| s.meta.threads.contains(thread))
-        });
+        let all_have = scenes.iter().all(|id| self.manuscript.scene(id).is_some_and(|s| s.meta.threads.contains(thread)));
         self.apply_meta_batch(
             scenes,
             |meta| {
@@ -270,7 +286,9 @@ impl Corkboard {
     ) {
         let mut updates = Vec::new();
         for id in scenes {
-            let Some(row) = self.manuscript.scenes.iter_mut().find(|s| s.id() == id) else { continue };
+            let Some(row) = self.manuscript.scenes.iter_mut().find(|s| s.id() == id) else {
+                continue;
+            };
             let mut next = row.meta.clone();
             edit(&mut next);
             if next != row.meta {
@@ -291,176 +309,29 @@ impl Corkboard {
     }
 }
 
-/// Visual inputs for a click-to-edit synopsis field on a scene or section card.
+/// Resting text is measured in full. Only the active editor has a viewport.
 pub(super) struct SynopsisBox {
-    pub(super) id: SharedString,
     pub(super) selector: String,
     pub(super) text: String,
     pub(super) empty: bool,
-    pub(super) showing_opening: bool,
-    pub(super) selected: bool,
-    pub(super) compact: bool,
-    pub(super) lines: usize,
 }
 
-fn edit_pencil(size: Pixels, rest: Hsla, hover: Hsla, group: SharedString) -> Div {
-    div()
-        .relative()
-        .flex_none()
-        .size(size)
-        .child(
-            div()
-                .size_full()
-                .flex()
-                .items_center()
-                .justify_center()
-                .group_hover(group.clone(), |s| s.invisible())
-                .child(Icon::new(IconName::Pencil).size(size).text_color(rest)),
-        )
-        .child(
-            div()
-                .absolute()
-                .inset_0()
-                .flex()
-                .items_center()
-                .justify_center()
-                .invisible()
-                .group_hover(group, |s| s.visible())
-                .child(Icon::new(IconName::Pencil).size(size).text_color(hover)),
-        )
-}
-
-/// Resting synopsis box for scene and section cards, framed like a lightweight
-/// text field with a subtle edit icon and hover affordance so it reads as
-/// directly editable before clicking.
 pub(super) fn render_synopsis_box(
     spec: SynopsisBox,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     cx: &App,
 ) -> AnyElement {
-    let theme = cx.theme();
-    let (muted, fg, primary, input_border, bg, muted_bg, radius) = (
-        theme.muted_foreground,
-        theme.foreground,
-        theme.primary,
-        theme.input,
-        theme.background,
-        theme.muted,
-        theme.radius,
-    );
-    let syn_group = SharedString::from(format!("syn-grp-{}", spec.id));
-    let rest_bg = if spec.selected { bg } else { muted_bg.opacity(0.32) };
-    let rest_border = if spec.selected { input_border } else { input_border.opacity(0.65) };
-    let icon_rest = if spec.selected || spec.empty { muted.opacity(0.75) } else { muted.opacity(0.48) };
-    let tip = if spec.showing_opening {
-        "Opening prose · Click to write a synopsis"
-    } else if spec.empty {
-        "Click to write a synopsis"
-    } else if spec.selected {
-        "Click to edit synopsis"
-    } else {
-        "Click to select, then click to edit synopsis"
-    };
-    let text_el = if spec.compact {
-        div().w_full().truncate().child(spec.text.replace('\n', " "))
-    } else {
-        div().line_clamp(spec.lines).text_ellipsis().child(spec.text)
-    };
-    let icon_el = edit_pencil(px(11.), icon_rest, primary, syn_group.clone())
-        .when(!spec.compact, |d| d.mt(px(3.)));
-    let selector = spec.selector;
-
-    h_flex()
-        .id(spec.id)
-        .debug_selector(move || selector.clone())
-        .group(syn_group)
-        .flex_1()
-        .min_h_0()
+    div()
+        .id(SharedString::from(spec.selector.clone()))
+        .debug_selector(move || spec.selector.clone())
         .w_full()
-        .overflow_hidden()
-        .map(|box_el| {
-            if spec.compact {
-                box_el.items_center().px_1p5().py_0p5().gap_1()
-            } else {
-                box_el.items_start().px_2().py_1().gap_1p5()
-            }
-        })
-        .rounded(radius)
-        .border_1()
-        .when(spec.empty, |box_el| box_el.border_dashed())
-        .border_color(rest_border)
-        .bg(rest_bg)
+        .flex_none()
+        .text_sm()
+        .text_color(cx.theme().foreground.opacity(0.85))
+        .line_height(relative(1.4))
+        .when(spec.empty, |d| d.text_color(cx.theme().muted_foreground).italic())
         .cursor_text()
-        .hover(move |s| s.border_color(primary.opacity(0.75)).bg(bg))
-        .tooltip(crate::keys::tip(tip))
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .overflow_hidden()
-                .text_sm()
-                .line_height(relative(1.38))
-                .when(spec.empty, |t| t.text_color(muted))
-                .when(spec.showing_opening, |t| t.italic())
-                .when(!spec.empty, |t| t.text_color(fg.opacity(0.88)))
-                .child(text_el),
-        )
-        .child(icon_el)
-        .on_click(on_click)
-        .into_any_element()
-}
-
-/// Compact click-to-edit synopsis strip beneath an expanded or folded section heading.
-pub(super) fn render_heading_synopsis(
-    section_id: &Slug,
-    synopsis: &str,
-    selected: bool,
-    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-    cx: &App,
-) -> AnyElement {
-    let theme = cx.theme();
-    let (muted, fg, primary, input_border, bg, radius) = (
-        theme.muted_foreground,
-        theme.foreground,
-        theme.primary,
-        theme.input,
-        theme.background,
-        theme.radius,
-    );
-    let id = SharedString::from(format!("board-sec-syn-{section_id}"));
-    let selector = format!("board-sec-syn-{section_id}");
-    let syn_group = SharedString::from(format!("sec-syn-grp-{section_id}"));
-    let rest_bg = if selected { bg } else { bg.opacity(0.6) };
-    let rest_border = if selected { input_border } else { input_border.opacity(0.6) };
-    let icon_rest = if selected { muted.opacity(0.75) } else { muted.opacity(0.5) };
-
-    h_flex()
-        .id(id)
-        .debug_selector(move || selector.clone())
-        .group(syn_group.clone())
-        .w_full()
-        .items_center()
-        .gap_1p5()
-        .px_2()
-        .py_0p5()
-        .rounded(radius)
-        .border_1()
-        .border_color(rest_border)
-        .bg(rest_bg)
-        .cursor_text()
-        .hover(move |s| s.border_color(primary.opacity(0.75)).bg(bg))
-        .tooltip(crate::keys::tip("Click to edit synopsis"))
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .text_xs()
-                .text_color(muted)
-                .group_hover(syn_group.clone(), move |s| s.text_color(fg))
-                .child(synopsis.replace('\n', " ")),
-        )
-        .child(edit_pencil(px(10.), icon_rest, primary, syn_group))
+        .child(spec.text)
         .on_click(on_click)
         .into_any_element()
 }

@@ -22,7 +22,7 @@ pub enum BinderRef {
     /// A standalone view (Timeline, Knowledge, Findings, Progress).
     View(StoryView),
     /// The Project/Manuscript document at one of its views: Corkboard, Outline,
-    /// Threads, or Read (`docs/design/ui/views/manuscript.md`).
+    /// Threads, or Continuous draft (`docs/design/ui/views/manuscript.md`).
     Manuscript(ManuscriptView),
     Editorial(Editorial),
     Calendar(Slug),
@@ -156,7 +156,16 @@ impl ManuscriptView {
             Self::Corkboard => "Corkboard",
             Self::Outline => "Outline",
             Self::Threads => "Threads",
-            Self::Reading => "Read",
+            Self::Reading => "Continuous draft",
+        }
+    }
+
+    /// Other names the binder filter and document pickers recognize.
+    pub fn keywords(self) -> &'static [&'static str] {
+        match self {
+            Self::Corkboard => &["cards"],
+            Self::Reading => &["Read", "Read the manuscript"],
+            Self::Outline | Self::Threads => &[],
         }
     }
 

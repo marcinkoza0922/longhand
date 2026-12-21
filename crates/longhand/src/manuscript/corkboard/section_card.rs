@@ -1,10 +1,10 @@
-//! Collapsed container sections shown as "stacked" index cards in the
+//! Container sections shown as index cards in the
 //! corkboard grid, plus section collapse/expand and parent-navigation helpers.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::ContextMenuExt as _;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
@@ -77,8 +77,9 @@ impl Corkboard {
         }
         if changed {
             self.lay_out(cx);
-            self.selected_scenes
-                .retain(|scene| self.manuscript.position(scene).is_some_and(|ix| self.visible.contains(&CardItem::Scene(ix))));
+            self.selected_scenes.retain(|scene| {
+                self.manuscript.position(scene).is_some_and(|ix| self.visible.contains(&CardItem::Scene(ix)))
+            });
             if self.selected_row().is_none() {
                 let fallback = self
                     .selected
@@ -100,36 +101,31 @@ impl Corkboard {
 
     /// The effective card level for the current scope and filters (`None` = scenes).
     pub(super) fn active_card_level(&self) -> Option<&Slug> {
-        if self.group_by != GroupBy::Structure || self.manuscript.planning.filters.active() {
+        if self.group_by != GroupBy::Structure || self.layout != LayoutMode::Grid {
             return None;
         }
-        let wanted = self.card_level.as_ref()?;
-        self.manuscript.board_levels.iter().any(|b| b.level.as_ref() == Some(wanted)).then_some(wanted)
+        self.overview.level(&self.manuscript)
     }
 
     pub(super) fn set_card_level(&mut self, level: Option<Slug>, cx: &mut Context<Self>) {
         self.finish(cx);
-        let switched_layout = level.is_some() && self.layout != LayoutMode::Grid;
-        if self.card_level != level || switched_layout {
-            self.card_level = level;
-            if switched_layout {
-                self.layout = LayoutMode::Grid;
-            }
-            let place = self.selected_visible_index();
-            self.rebuild(place, true, cx);
-            cx.emit(StoryEvent::StateChanged);
+        if level.is_some() {
+            self.layout = LayoutMode::Grid;
         }
+        self.overview.choose_level(&self.manuscript, level.as_ref());
+        let next = self.selected.as_ref().and_then(|s| self.manuscript.at_level(s, level.as_ref()));
+        self.selected_scenes.clear();
+        if let Some(ref item) = next {
+            for parent in self.manuscript.ancestors_of(item) {
+                self.collapsed.remove(&parent);
+            }
+        }
+        self.lay_out(cx);
+        self.select(next.or_else(|| self.first_visible_item()), cx);
+        cx.emit(StoryEvent::StateChanged);
     }
 
-    /// Drill down into `section`. When viewing container cards at its level,
-    /// step one level deeper so the writer immediately sees its child cards.
     pub(super) fn drill_into(&mut self, section: &Slug, cx: &mut Context<Self>) {
-        if let Some(sec) = self.manuscript.section(section)
-            && self.active_card_level() == Some(&sec.level)
-        {
-            self.card_level = sec.child_levels.iter().find(|c| !c.is_leaf).map(|c| c.id.clone());
-            cx.emit(StoryEvent::StateChanged);
-        }
         cx.emit(StoryEvent::ScopeSection(Some(section.clone())));
     }
 
@@ -159,9 +155,9 @@ impl Corkboard {
         }
     }
 
-    /// A collapsed container section shown as a "stacked" index card in the grid.
+    /// A section with the same reading width and text treatment as a scene.
     pub(super) fn render_section_card(&self, section: &SectionRow, focused: bool, cx: &mut Context<Self>) -> AnyElement {
-        let (muted, radius, primary, border_col, drag_border, drop_target, bg, list_active, muted_bg) = {
+        let (muted, radius, primary, border_col, drag_border, drop_target, bg, list_active) = {
             let theme = cx.theme();
             (
                 theme.muted_foreground,
@@ -172,7 +168,6 @@ impl Corkboard {
                 theme.drop_target,
                 theme.background,
                 theme.list_active,
-                theme.muted,
             )
         };
         let id = section.id.clone();
@@ -186,11 +181,6 @@ impl Corkboard {
             (true, _, _) | (_, true, true) => primary,
             (_, true, false) => muted,
             _ => border_col,
-        };
-        let card_h = if self.size.is_compact() && editing.is_none() {
-            self.size.base_height()
-        } else {
-            self.size.base_height().max(168.)
         };
         let group_name = SharedString::from(format!("sec-card-grp-{id}"));
         let (clicked_target, drill_id, syn_target, over_id) =
@@ -226,9 +216,9 @@ impl Corkboard {
                 .id(SharedString::from(format!("card-section-title-{id}")))
                 .flex_1()
                 .min_w_0()
-                .truncate()
                 .text_sm()
-                .font_semibold()
+                .font_weight(FontWeight::BOLD)
+                .when(!self.size.is_compact(), |d| d.text_base())
                 .child(section.title.clone())
                 .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                     if event.click_count() == 1 && this.selected.as_ref() == Some(&title_target) {
@@ -239,21 +229,14 @@ impl Corkboard {
                 .into_any_element(),
         };
 
+        let content = self.overview.section(&self.manuscript, section);
         let card_body = match editing.and_then(|e| e.render_synopsis(None, cx)) {
             Some(input) => input,
+            None if !matches!(content, crate::manuscript::overview::Body::Synopsis) => content.render(&id, cx),
             None => {
                 let selector = format!("card-synopsis-section-{id}");
                 render_synopsis_box(
-                    SynopsisBox {
-                        id: SharedString::from(selector.clone()),
-                        selector,
-                        text: syn_text,
-                        empty,
-                        showing_opening: false,
-                        selected,
-                        compact: self.size.is_compact(),
-                        lines: self.size.synopsis_lines(false),
-                    },
+                    SynopsisBox { selector, text: syn_text, empty },
                     cx.listener(move |this, event: &ClickEvent, window, cx| {
                         let is_selected = this.selected.as_ref() == Some(&syn_target);
                         if event.click_count() == 1 && (is_selected || empty) {
@@ -272,16 +255,9 @@ impl Corkboard {
             .debug_selector(|| format!("card-section-{id}"))
             .group(group_name.clone())
             .relative()
-            .map(|card| {
-                if self.size.is_compact() && editing.is_none() {
-                    card.h(px(card_h)).p_2().gap_1()
-                } else {
-                    card.h(px(card_h)).p_3().gap_1p5()
-                }
-            })
+            .map(|card| if self.size.is_compact() && editing.is_none() { card.p_2().gap_1() } else { card.p_3().gap_1p5() })
             .rounded(radius)
             .border_1()
-            .border_t_2()
             .border_color(border)
             .bg(if marked_into {
                 drop_target
@@ -290,18 +266,17 @@ impl Corkboard {
             } else {
                 bg
             })
-            .shadow_sm()
+            .flex_grow(1.)
+            .w_full()
             .cursor_pointer()
             .when(dragged_self, |c| c.opacity(0.4).border_dashed())
             .child(
                 h_flex()
                     .flex_none()
                     .w_full()
-                    .pb_1()
-                    .border_b_1()
-                    .border_color(border_col.opacity(0.6))
                     .items_center()
                     .gap_1p5()
+                    .child(div().flex_none().text_xs().text_color(muted).child(section.number.to_string()))
                     .child(title_el)
                     .child(
                         h_flex()
@@ -319,6 +294,7 @@ impl Corkboard {
                     ),
             )
             .child(card_body)
+            .child(div().flex_grow(1.))
             .child(
                 h_flex()
                     .flex_none()
@@ -327,15 +303,6 @@ impl Corkboard {
                     .gap_1p5()
                     .text_xs()
                     .text_color(muted)
-                    .child(
-                        div()
-                            .flex_none()
-                            .px_1p5()
-                            .py_0p5()
-                            .rounded_sm()
-                            .bg(muted_bg.opacity(0.65))
-                            .child(section.level_name.clone()),
-                    )
                     .child(div().flex_1().min_w_0().truncate().child(section.child_summary.clone()))
                     .child(div().flex_none().child(words(section.words)))
                     .child({
@@ -379,30 +346,12 @@ impl Corkboard {
                 }
             });
 
-        // Stacked-card paper edge peeking beneath the collapsed section card.
-        div()
+        v_flex()
             .relative()
             .flex_1()
             .min_w_0()
-            .pb(px(4.))
-            .when(mark == Some(&Mark::BeforeSection(section.id.clone())), |d| {
-                d.child(drop_bar().left(px(-GAP / 2. - 1.5)))
-            })
-            .when(mark == Some(&Mark::AfterSection(section.id.clone())), |d| {
-                d.child(drop_bar().right(px(-GAP / 2. - 1.5)))
-            })
-            .child(
-                div()
-                    .absolute()
-                    .left(px(5.))
-                    .right(px(5.))
-                    .bottom(px(0.))
-                    .h(px(6.))
-                    .rounded_b(radius)
-                    .border_1()
-                    .border_color(border_col)
-                    .bg(bg.opacity(0.75)),
-            )
+            .when(mark == Some(&Mark::BeforeSection(section.id.clone())), |d| d.child(drop_bar().left(px(-GAP / 2. - 1.5))))
+            .when(mark == Some(&Mark::AfterSection(section.id.clone())), |d| d.child(drop_bar().right(px(-GAP / 2. - 1.5))))
             .child(card)
             .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedCard>, _, cx| {
                 let pointer = event.event.position;

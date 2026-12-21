@@ -31,7 +31,7 @@ pub const PLACES: &[(&[&str], &str)] = &[
     (&["FindingsView"], "in the findings"),
     (&["Corkboard"], "in the corkboard"),
     (&["Outline"], "in the outline"),
-    (&["ReadingPage"], "while reading the manuscript"),
+    (&["ReadingPage"], "in Continuous draft"),
     (&["SceneField"], "in a synopsis on the corkboard, or a cell of the outline"),
     (&["RecordSheet", "Input"], "in the fields of an event, fact or thread"),
     (&["RecordSheet"], "in an event, fact or thread"),

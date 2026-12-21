@@ -485,9 +485,9 @@ fn clean_page_keeps_hidden_annotations_attached(cx: &mut TestAppContext) {
     set_cursor(&editor, cx, 0);
     cx.simulate_input("Then ");
     draw(cx);
+    assert!(cx.debug_bounds("mark-ruler").is_none());
     editor.read_with(cx, |e, cx| {
         assert!(e.marks().is_empty() && e.painted_marks().is_empty());
-        assert!(e.state().read(cx).overview_ruler_marks().is_empty());
         assert!(e.target_at(20).is_none() && e.decorations(cx).is_empty());
     });
     assert_eq!(range_of(&editor, cx, &ids[0]), Some(10..14));

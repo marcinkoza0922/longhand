@@ -1,5 +1,5 @@
 //! Reusable visual parts of corkboard cards: clickable Status pill, POV chip
-//! and Thread dots, subtle health-signal badges, ghost "+ New scene" cards,
+//! and Thread dots, subtle health-signal badges,
 //! and the multi-select batch toolbar.
 
 use gpui_kit::assets::IconName;
@@ -11,7 +11,6 @@ use gpui_kit::*;
 use longhand_core::Slug;
 
 use super::Corkboard;
-use super::dragging::{DraggedCard, Mark};
 use super::menus::{build_pov_menu, build_status_menu, build_threads_menu};
 use super::options::status_color;
 use crate::manuscript::cards::{thousands_of, thread_dots, words};
@@ -58,15 +57,11 @@ pub(super) fn render_signals(id: &Slug, signals: SceneSignals, cx: &App) -> Opti
             .items_center()
             .gap_1()
             .tooltip(crate::keys::tip(tip))
-            .when(signals.findings > 0, |row| {
-                row.child(Icon::new(IconName::Flag).size(px(11.)).text_color(f_color))
-            })
+            .when(signals.findings > 0, |row| row.child(Icon::new(IconName::Flag).size(px(11.)).text_color(f_color)))
             .when(signals.notes > 0, |row| {
                 row.child(Icon::new(IconName::MessageSquare).size(px(11.)).text_color(theme.muted_foreground))
             })
-            .when(signals.stale > 0, |row| {
-                row.child(div().size(px(6.)).rounded_full().bg(stale_color))
-            })
+            .when(signals.stale > 0, |row| row.child(div().size(px(6.)).rounded_full().bg(stale_color)))
             .into_any_element(),
     )
 }
@@ -113,9 +108,7 @@ impl Corkboard {
                             .child(div().size(px(6.)).rounded_full().bg(s_color))
                             .child(scene.meta.status.label()),
                     )
-                    .dropdown_menu(move |menu, _, _| {
-                        build_status_menu(menu, &st_targets, Some(st_cur), b_st.clone())
-                    }),
+                    .dropdown_menu(move |menu, _, _| build_status_menu(menu, &st_targets, Some(st_cur), b_st.clone())),
             );
 
         // Clickable POV chip (flush-left above the status pill).
@@ -201,87 +194,6 @@ impl Corkboard {
             .into_any_element()
     }
 
-    /// Quiet dashed "+ New scene" ghost card (full card height when sharing a
-    /// row with scenes, or a slim bar when it would otherwise start an empty row).
-    pub(super) fn render_ghost_add(&self, section: &Slug, at: usize, slim: bool, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme();
-        let marked = self.dragging.drop.as_ref().is_some_and(|d| d.mark == Mark::Into(section.clone()));
-        let card_h = if slim { 36. } else { self.size.base_height() };
-        let (sec_click, sec_drop) = (section.clone(), section.clone());
-        let selector = format!("board-ghost-add-{section}");
-        let inner = if slim {
-            h_flex()
-                .id(SharedString::from(selector.clone()))
-                .debug_selector(move || selector.clone())
-                .w_full()
-                .h(px(card_h))
-                .gap_1p5()
-                .items_center()
-                .justify_center()
-                .rounded(theme.radius)
-                .border_1()
-                .border_dashed()
-                .border_color(if marked { theme.primary } else { theme.border.opacity(0.75) })
-                .bg(if marked { theme.drop_target } else { theme.background.opacity(0.28) })
-                .cursor_pointer()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .hover(|s| {
-                    s.text_color(theme.foreground)
-                        .border_color(theme.primary.opacity(0.7))
-                        .bg(theme.background.opacity(0.6))
-                })
-                .tooltip(crate::keys::tip("Add a new scene to this chapter"))
-                .child(Icon::new(IconName::Plus).xsmall())
-                .child("New scene")
-                .on_click(cx.listener(move |_, _, _, cx| {
-                    cx.emit(StoryEvent::InsertScene { section: sec_click.clone(), at });
-                }))
-                .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedCard>, _, cx| {
-                    if event.bounds.contains(&event.event.position) {
-                        let drag = event.drag(cx).kind.clone();
-                        this.drag_over_chapter(&drag, &sec_drop, cx);
-                    }
-                }))
-                .into_any_element()
-        } else {
-            v_flex()
-                .id(SharedString::from(selector.clone()))
-                .debug_selector(move || selector.clone())
-                .h(px(card_h))
-                .rounded(theme.radius)
-                .border_1()
-                .border_dashed()
-                .border_color(if marked { theme.primary } else { theme.border.opacity(0.75) })
-                .bg(if marked { theme.drop_target } else { theme.background.opacity(0.28) })
-                .items_center()
-                .justify_center()
-                .gap_1()
-                .cursor_pointer()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .hover(|s| {
-                    s.text_color(theme.foreground)
-                        .border_color(theme.primary.opacity(0.7))
-                        .bg(theme.background.opacity(0.6))
-                })
-                .tooltip(crate::keys::tip("Add a new scene to this chapter"))
-                .child(Icon::new(IconName::Plus).small())
-                .child("New scene")
-                .on_click(cx.listener(move |_, _, _, cx| {
-                    cx.emit(StoryEvent::InsertScene { section: sec_click.clone(), at });
-                }))
-                .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedCard>, _, cx| {
-                    if event.bounds.contains(&event.event.position) {
-                        let drag = event.drag(cx).kind.clone();
-                        this.drag_over_chapter(&drag, &sec_drop, cx);
-                    }
-                }))
-                .into_any_element()
-        };
-        div().flex_1().min_w_0().child(inner).into_any_element()
-    }
-
     /// Compact batch action bar shown above the board whenever 2+ scene cards are selected.
     pub(super) fn render_selection_bar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         if self.selected_scenes.len() < 2 {
@@ -329,9 +241,7 @@ impl Corkboard {
                         .outline()
                         .label("POV")
                         .dropdown_caret(true)
-                        .dropdown_menu(move |menu, _, _| {
-                            build_pov_menu(menu, &t_pov, &pov_choices, None, b_pov.clone())
-                        }),
+                        .dropdown_menu(move |menu, _, _| build_pov_menu(menu, &t_pov, &pov_choices, None, b_pov.clone())),
                 )
                 .when(!chapters.is_empty(), |bar| {
                     bar.child(

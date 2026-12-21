@@ -20,8 +20,8 @@ In the binder, **Events** sits right alongside **Characters** and **Locations**
 under **Codex** (sorted in story order). Below a **World** divider sit
 **Timeline**, **Knowledge Matrix**, and **Calendars**; **Timeline** and
 **Knowledge Matrix** are always visible even when empty. **Findings** sits under
-**Editorial**, and **Threads** is a Project view alongside **Corkboard**,
-**Outline**, and **Read**. Items written from scenes that have changed since
+**Editorial**, and **Threads** is a manuscript view alongside **Corkboard**,
+**Outline**, and **Continuous draft**. Items written from scenes that have changed since
 are marked "● stale".
 
 ## Switching views
@@ -534,7 +534,8 @@ unexplained, continuity or other.
 ### In the text
 
 The passages of open findings have a faint orange underline, an icon in
-the gutter and a tick on the scrollbar. Point at one to see what is wrong,
+the gutter and a tick on the scrollbar. Point at the tick for a preview.
+Point at the underlined passage to see what is wrong,
 what this passage has to do with it, and the finding's other passages;
 click one of those to go to it. **Show or hide findings in the prose**
 (also **View › Marks › Findings**) hides the marks.
@@ -598,7 +599,7 @@ When an agent writes an entry, event, fact or thread from your scenes, it
 keeps note of the text of those scenes. If you then change one of them, what
 it wrote is **stale**: it may no longer match what you wrote. It is marked
 "● stale" in the binder and listed in the Stale section of
-[Review](agents.md#review); its form and the inspector name the scenes that
+[Project review](agents.md#project-review). Its form and the inspector name the scenes that
 changed.
 
 For a stale fact, choose **Review changes** in the inspector or the fact’s

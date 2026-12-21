@@ -106,6 +106,11 @@ impl OutlineView {
 
     fn render_row(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let focused = self.focus.is_focused(window);
+        if !self.table
+            && let Some(row) = self.reading_row(ix, focused, cx)
+        {
+            return row;
+        }
         match self.rows.get(ix).cloned() {
             Some(Line::Section(sec_ix)) => match self.manuscript.sections.get(sec_ix).cloned() {
                 Some(section) => v_flex()
@@ -142,9 +147,7 @@ impl OutlineView {
             .border_b_1()
             .border_color(border.opacity(0.5))
             .text_sm()
-            .when(self.manuscript.planning.highlighted.contains(scene.id()), |row| {
-                row.bg(ring.opacity(0.14))
-            })
+            .when(self.manuscript.planning.highlighted.contains(scene.id()), |row| row.bg(ring.opacity(0.14)))
             .when(selected, |this| this.bg(active))
             .when(!selected, |this| this.hover(|s| s.bg(hover)))
             .child(self.cells(divider, |column| {
@@ -315,25 +318,28 @@ impl Render for OutlineView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let error = self.edit_error.clone();
         let popup = self.dropdown.as_ref().and_then(|menu| match menu.kind {
+            Kind::Content => Some((menu.kind, self.controls().menu(menu, cx))),
             Kind::Filters => Some((menu.kind, self.manuscript.filter_menu(menu, cx))),
             Kind::Columns => Some((menu.kind, self.column_menu(menu, cx))),
             Kind::Heading(_) | Kind::Details | Kind::Options => None,
         });
-        let has_sections = self.sort.is_none() && !self.manuscript.sections.is_empty();
-        let any_collapsed = has_sections && self.manuscript.sections.iter().any(|s| self.collapsed.contains(&s.id));
-        let any_expanded = has_sections && self.manuscript.sections.iter().any(|s| !self.collapsed.contains(&s.id));
+        let foldable = self.foldable();
+        let has_sections = !foldable.is_empty();
+        let any_collapsed = foldable.iter().any(|s| self.collapsed.contains(s));
+        let any_expanded = foldable.iter().any(|s| !self.collapsed.contains(s));
         let header = controls::Header {
             width: self.viewport,
-            has_columns: true,
+            has_columns: self.table,
             legend: self.legend,
             has_sections,
             any_collapsed,
             any_expanded,
             popup,
             view_options: None,
-            level_switcher: None,
+            content: self.controls().label(),
+            level_switcher: self.controls().switcher(cx),
         };
-        let sort = self.sort.map(|sort| {
+        let sort = self.sort.filter(|_| self.table).map(|sort| {
             let arrow = if sort.descending { "↓" } else { "↑" };
             h_flex()
                 .w_full()
@@ -359,19 +365,15 @@ impl Render for OutlineView {
                         })),
                 )
         });
-        let body = v_flex()
-            .size_full()
-            .overflow_hidden()
-            .child(self.render_titles(cx))
-            .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
-                    .w_full()
-                    .child(list(self.list.clone(), cx.processor(Self::render_row)).size_full())
-                    .vertical_scrollbar(&self.list),
-            );
+        let body = v_flex().size_full().overflow_hidden().when(self.table, |d| d.child(self.render_titles(cx))).child(
+            div()
+                .relative()
+                .flex_1()
+                .min_h_0()
+                .w_full()
+                .child(list(self.list.clone(), cx.processor(Self::render_row)).size_full())
+                .vertical_scrollbar(&self.list),
+        );
         // Track horizontal bounds and content width for `Scrollbar` and
         // `ScrollableMask` without `overflow_x_scroll` (which maps vertical
         // wheel input onto horizontal scrolling) and without translating `body`.
@@ -390,7 +392,7 @@ impl Render for OutlineView {
             .size_full()
             .relative()
             .child(self.measure(cx))
-            .child(track)
+            .when(self.table, |d| d.child(track))
             .child(body);
         let theme = cx.theme();
         v_flex()
@@ -400,15 +402,9 @@ impl Render for OutlineView {
             .child(header.render(&self.manuscript, &self.focus, cx))
             .children(sort)
             .children(error.map(|why| div().px_3().truncate().text_xs().text_color(cx.theme().danger).child(why)))
-            .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
-                    .w_full()
-                    .child(Self::actions(table, cx))
-                    .child(ScrollableMask::new(Axis::Horizontal, &self.horizontal).id("outline-horizontal-wheel"))
-                    .child(Scrollbar::horizontal(&self.horizontal).mode(ScrollbarMode::Always)),
-            )
+            .child(div().relative().flex_1().min_h_0().w_full().child(Self::actions(table, cx)).when(self.table, |d| {
+                d.child(ScrollableMask::new(Axis::Horizontal, &self.horizontal).id("outline-horizontal-wheel"))
+                    .child(Scrollbar::horizontal(&self.horizontal).mode(ScrollbarMode::Always))
+            }))
     }
 }

@@ -16,7 +16,7 @@ the other.
 
 ## Reading through a change
 
-[Read](../ui/views/manuscript.md#reading) lends the page to the regular
+[Continuous draft](../ui/views/manuscript.md#reading) lends the page to the regular
 scene editor between two read-only excerpts. The reading list keeps its
 place. Only one scene takes edits, with its own comments, revision marks,
 undo history and save checks. The excerpts stop at the edge of the

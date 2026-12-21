@@ -72,7 +72,7 @@ impl FindingLayer {
     }
 
     /// The open findings' passages that have a place.
-    fn open(&self) -> impl Iterator<Item = (&ScenePassage, &Range<usize>, &FindingCard)> {
+    pub(super) fn open(&self) -> impl Iterator<Item = (&ScenePassage, &Range<usize>, &FindingCard)> {
         self.passages.iter().filter_map(|p| Some((p, p.range.as_ref()?, self.cards.get(&p.finding)?)))
     }
 

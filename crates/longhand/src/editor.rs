@@ -252,6 +252,7 @@ impl SceneEditor {
         configure: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>),
     ) -> Self {
         let prose_owned: SharedString = prose.to_owned().into();
+        let editor = cx.weak_entity();
         let state = cx.new(|cx| {
             let mut state = EditorState::new(window, cx)
                 .line_number(false)
@@ -264,17 +265,13 @@ impl SceneEditor {
                 .searchable(true)
                 .default_value(prose_owned.clone());
             state.set_token_renderer(Some(render_token));
-            state.set_scrollbar_renderer(Some(std::rc::Rc::new(|ctx, _, _| {
-                gpui_base::Scrollbar::vertical(&ctx)
-                    .mode(gpui_base::ScrollbarMode::Scrolling)
-                    .placement(ctx.placement())
-                    .into_any_element()
-            })));
+            state.set_scrollbar_renderer(Some(marks::scrollbar(editor)));
             state
         });
         let spacing = std::rc::Rc::new(spacing::Spacing::default());
         state.update(cx, |state, cx| state.set_spacer_provider(Some(spacing.clone()), cx));
         let decorations = state.update(cx, |state, cx| state.create_decorations_collection(Vec::new(), cx));
+        let marks = marks::Marks::new(&state, cx);
         // Brief jump arrival pulse sits above syntax/links, below focus dimming.
         let arrival = state.update(cx, |state, cx| state.create_decorations_collection(Vec::new(), cx));
         // After the styling, which wins where both set a property; dimming
@@ -324,7 +321,7 @@ impl SceneEditor {
             modal: modal::Modal::new(Self::initial_mode(cx)),
             links: None,
             hover: links::Hover::default(),
-            marks: marks::Marks::default(),
+            marks,
             visibility: MarkSettings::default(),
             spacing,
             title: None,
@@ -398,6 +395,7 @@ impl SceneEditor {
     /// writer left it, but with no hover card, and in the mode a document
     /// opens in. Draws everything anew, since the theme may have changed.
     pub fn resume(&mut self, cx: &mut Context<Self>) {
+        self.clear_mark_hover(cx);
         self.hide_card(cx);
         self.set_mode(Self::initial_mode(cx), cx);
         self.restyle(cx);

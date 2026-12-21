@@ -350,7 +350,7 @@ impl Workspace {
         match self.bottom_panel.read(cx).selected_review() {
             Some(ReviewItem::Proposal(p)) => Some(p.id.clone()),
             _ => {
-                self.report("Select a proposal in Review first.".into(), cx);
+                self.report("Select a proposal in Project review first.".into(), cx);
                 None
             }
         }
@@ -458,7 +458,7 @@ impl Workspace {
                     .ghost()
                     .xsmall()
                     .label(label)
-                    .tooltip(crate::keys::tooltip("Review changes agents proposed", &ShowReview, cx))
+                    .tooltip(crate::keys::tooltip("Open proposals in Project review", &ShowReview, cx))
                     .on_click(|_, window, cx| window.dispatch_action(ShowReview.boxed_clone(), cx)),
             ),
         )

@@ -107,7 +107,8 @@ While a pass is active:
 - Undo takes back the edit and its mark together.
 
 Marked text is underlined in the pass's color, with an icon in the gutter
-and a tick on the scrollbar. Hover over a mark to see a card naming the
+and a tick on the scrollbar. Point at the tick to preview the change.
+Hover over the marked text to see a card naming the
 pass and showing the original text struck through, with **Accept** and
 **Revert**.
 

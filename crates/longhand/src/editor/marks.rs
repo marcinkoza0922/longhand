@@ -15,10 +15,9 @@
 //!   the editor's `range_to_bounds` in the same frame (it prepaints after
 //!   the editor). Marks starting on one row collapse into one icon of the
 //!   most important kind, with a count.
-//! - **Overview ruler.** The editor's own (an overview-ruler decoration
-//!   collection, drawn on the scrollbar track): annotations and
-//!   findings in the left lane, diagnostics in the right. Clicks on a tick are caught before the
-//!   scrollbar sees them, through the vendored `overview_ruler_mark_at`.
+//! - **Overview ruler.** The scrollbar renderer places ticks on the track
+//!   using the same display rows. Each target keeps all its marks for the
+//!   preview and shares its hover highlight with the gutter.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -26,7 +25,7 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::input::{EditorState, OverviewRulerDecoration, OverviewRulerDecorationCollection, OverviewRulerLane};
+use gpui_kit::component::input::{EditorState, RangeDecorationCollection};
 use gpui_kit::component::theme::Theme;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon};
@@ -38,12 +37,15 @@ use longhand_core::finding::FindingKind;
 use super::SceneEditor;
 use crate::story::colors::finding_icon;
 
+mod preview;
+mod ruler;
+use preview::{Hover, hover_listener};
+pub(super) use ruler::scrollbar;
+
 /// Width of the gutter column, from its left edge to the text.
 pub(super) const GUTTER_WIDTH: f32 = 22.;
 const ICON_BOX: f32 = 18.;
 const ICON_SIZE: f32 = 14.;
-/// How far above and below a ruler tick a click still counts.
-const RULER_SLOP: f32 = 3.;
 
 /// Who set a group of marks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -152,9 +154,22 @@ impl MarkKind {
         Self::Suggestion,
         Self::Grammar,
         Self::Spelling,
-        Self::Revision(Hsla { h: 0., s: 0., l: 0., a: 0. }),
+        Self::Revision(Hsla {
+            h: 0.,
+            s: 0.,
+            l: 0.,
+            a: 0.,
+        }),
         Self::Closed,
-        Self::Finding(FindingKind::Other, Hsla { h: 0., s: 0., l: 0., a: 0. }),
+        Self::Finding(
+            FindingKind::Other,
+            Hsla {
+                h: 0.,
+                s: 0.,
+                l: 0.,
+                a: 0.,
+            },
+        ),
     ];
 }
 
@@ -165,38 +180,26 @@ pub struct Mark {
     pub kind: MarkKind,
 }
 
-#[derive(Default)]
 pub(super) struct Marks {
-    pub(super) layers: BTreeMap<MarkLayer, Vec<Mark>>,
-    /// The editor's overview-ruler collection for the marks.
-    pub(super) ruler: Option<OverviewRulerDecorationCollection>,
+    layers: BTreeMap<MarkLayer, Vec<Mark>>,
+    /// One immutable ordering for both margins. Each group is a slice of it.
+    ordered: Rc<[Mark]>,
+    hovered: Option<Hover>,
+    highlight: RangeDecorationCollection,
     /// The gutter icons as last painted: where, and the offset a click goes
     /// to. For tests and for anything that wants to point at them.
     pub(super) painted: Painted,
 }
 
 impl Marks {
-    /// Every mark, sorted by start.
-    pub(super) fn all(&self) -> Vec<&Mark> {
-        let mut all: Vec<&Mark> = self.layers.values().flatten().collect();
-        all.sort_by_key(|m| (m.range.start, m.range.end));
-        all
-    }
-
-    fn ruler_decorations(&self, theme: &Theme) -> Vec<OverviewRulerDecoration> {
-        let mut ticks = Vec::new();
-        for (layer, marks) in &self.layers {
-            let lane = match layer {
-                MarkLayer::Annotations | MarkLayer::Findings => OverviewRulerLane::Left,
-                MarkLayer::Diagnostics => OverviewRulerLane::Right,
-            };
-            ticks.extend(marks.iter().map(|m| {
-                OverviewRulerDecoration::new(m.range.start..m.range.start)
-                    .with_lane(lane)
-                    .with_color(m.kind.color(theme))
-            }));
+    pub(super) fn new(state: &Entity<EditorState>, cx: &mut App) -> Self {
+        Self {
+            layers: BTreeMap::new(),
+            ordered: Rc::default(),
+            hovered: None,
+            highlight: state.update(cx, |s, cx| s.create_range_decorations_collection(Vec::new(), cx)),
+            painted: Painted::default(),
         }
-        ticks
     }
 }
 
@@ -206,14 +209,17 @@ impl SceneEditor {
         if self.marks.layers.get(&layer) == Some(&marks) {
             return;
         }
+        self.clear_mark_hover(cx);
         self.marks.layers.insert(layer, marks);
-        self.sync_ruler(cx);
+        let mut all: Vec<Mark> = self.marks.layers.values().flatten().cloned().collect();
+        all.sort_by_key(|m| (m.range.start, m.range.end));
+        self.marks.ordered = all.into();
         cx.notify();
     }
 
     #[cfg(test)]
     pub fn marks(&self) -> Vec<Mark> {
-        self.marks.all().into_iter().cloned().collect()
+        self.marks.ordered.to_vec()
     }
 
     /// The gutter icons as last painted, in window coordinates, each with
@@ -226,33 +232,9 @@ impl SceneEditor {
     /// Put the cursor at a mark's start and give the editor focus: what a
     /// click on a gutter icon or a ruler tick does.
     pub fn go_to_mark(&mut self, offset: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.clear_mark_hover(cx);
         self.set_cursor(offset, window, cx);
         self.focus(window, cx);
-    }
-
-    pub(super) fn sync_ruler(&mut self, cx: &mut Context<Self>) {
-        if self.marks.ruler.is_none() {
-            let ruler = self.state.update(cx, |state, cx| state.create_overview_ruler_decorations_collection(Vec::new(), cx));
-            self.marks.ruler = Some(ruler);
-        }
-        let ticks = self.marks.ruler_decorations(cx.theme());
-        if let Some(ruler) = self.marks.ruler.clone() {
-            ruler.set(ticks, cx);
-        }
-    }
-
-    /// A click on the overview ruler, caught before the scrollbar: on a
-    /// tick, go to its mark instead of scrolling.
-    pub(super) fn on_ruler_mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if event.button != MouseButton::Left || self.marks.layers.values().all(Vec::is_empty) {
-            return;
-        }
-        let Some(offset) = self.state.read(cx).overview_ruler_mark_at(event.position, px(RULER_SLOP)) else {
-            return;
-        };
-        cx.stop_propagation();
-        window.prevent_default();
-        self.go_to_mark(offset, window, cx);
     }
 
     /// The gutter: an element that fills its parent, to the left of the text.
@@ -260,7 +242,8 @@ impl SceneEditor {
         MarkGutter {
             editor: cx.weak_entity(),
             state: self.state.clone(),
-            marks: self.marks.all().into_iter().cloned().collect(),
+            marks: self.marks.ordered.clone(),
+            hovered: self.marks.hovered.clone(),
             painted: self.marks.painted.clone(),
         }
     }
@@ -271,54 +254,37 @@ struct Row {
     bounds: Bounds<Pixels>,
     /// Where a click goes: the first mark's start.
     offset: usize,
-    counts: [usize; MarkKind::ALL.len()],
-    /// The color of the row's first revision mark.
-    revision: Option<Hsla>,
-    /// The row's first finding.
-    finding: Option<MarkKind>,
+    group: Range<usize>,
 }
 
-impl Row {
-    fn kind(&self) -> MarkKind {
-        let kind = (MarkKind::ALL.into_iter().zip(self.counts))
-            .filter(|(_, n)| *n > 0)
-            .max_by_key(|(k, _)| k.importance())
-            .map_or(MarkKind::Closed, |(k, _)| k);
-        match (kind, self.revision, self.finding) {
-            (MarkKind::Revision(_), Some(color), _) => MarkKind::Revision(color),
-            (MarkKind::Finding(..), _, Some(finding)) => finding,
-            _ => kind,
-        }
-    }
+/// The gutter and each side of the ruler show the first mark of the most
+/// important kind, including its own finding icon or revision pass color.
+fn leading_mark<'a>(marks: impl DoubleEndedIterator<Item = &'a Mark>) -> Option<&'a Mark> {
+    marks.rev().max_by_key(|mark| mark.kind.importance())
+}
 
-    fn add(&mut self, kind: MarkKind) {
-        if let Some(count) = self.counts.get_mut(kind.slot()) {
+fn summary(marks: &[Mark]) -> String {
+    let mut counts = [0; MarkKind::ALL.len()];
+    for mark in marks {
+        if let Some(count) = counts.get_mut(mark.kind.slot()) {
             *count += 1;
         }
-        if let MarkKind::Revision(color) = kind {
-            self.revision.get_or_insert(color);
-        }
-        if let MarkKind::Finding(..) = kind {
-            self.finding.get_or_insert(kind);
-        }
     }
-
-    fn total(&self) -> usize {
-        self.counts.iter().sum()
-    }
-
-    fn tooltip(&self) -> String {
-        let parts: Vec<String> = (MarkKind::ALL.into_iter().zip(self.counts))
-            .filter(|(_, n)| *n > 0)
-            .map(|(kind, n)| format!("{n} {}", kind.noun(n)))
-            .collect();
-        format!("{}. Click to go there.", capitalize(&parts.join(", ")))
-    }
+    MarkKind::ALL
+        .into_iter()
+        .zip(counts)
+        .filter(|(_, n)| *n > 0)
+        .map(|(kind, n)| format!("{n} {}", kind.noun(n)))
+        .collect::<Vec<_>>()
+        .join(" · ")
 }
 
 fn capitalize(s: &str) -> String {
     let mut chars = s.chars();
-    chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()
+    chars
+        .next()
+        .map(|c| c.to_uppercase().chain(chars).collect())
+        .unwrap_or_default()
 }
 
 /// The gutter column. It lays its icons out in prepaint, after the editor's
@@ -330,7 +296,8 @@ pub(super) struct MarkGutter {
     editor: WeakEntity<SceneEditor>,
     state: Entity<EditorState>,
     /// Sorted by start.
-    marks: Vec<Mark>,
+    marks: Rc<[Mark]>,
+    hovered: Option<Hover>,
     painted: Painted,
 }
 
@@ -412,7 +379,7 @@ impl MarkGutter {
     fn rows(&self, bounds: Bounds<Pixels>, cx: &App) -> Vec<Row> {
         let state = self.state.read(cx);
         let mut rows: Vec<Row> = Vec::new();
-        for mark in &self.marks {
+        for (ix, mark) in self.marks.iter().enumerate() {
             let start = mark.range.start;
             let Some(at) = state.range_to_bounds(&(start..start)) else {
                 continue;
@@ -420,13 +387,13 @@ impl MarkGutter {
             if at.bottom() <= bounds.top() || at.top() >= bounds.bottom() {
                 continue;
             }
-            match rows.iter_mut().find(|r| (r.bounds.top() - at.top()).abs() < px(1.)) {
-                Some(row) => row.add(mark.kind),
-                None => {
-                    let mut row = Row { bounds: at, offset: start, counts: [0; MarkKind::ALL.len()], revision: None, finding: None };
-                    row.add(mark.kind);
-                    rows.push(row);
-                }
+            match rows.last_mut().filter(|r| (r.bounds.top() - at.top()).abs() < px(1.)) {
+                Some(row) => row.group.end = ix + 1,
+                None => rows.push(Row {
+                    bounds: at,
+                    offset: start,
+                    group: ix..ix + 1,
+                }),
             }
         }
         rows
@@ -434,11 +401,15 @@ impl MarkGutter {
 
     fn icon(&self, row: &Row, cx: &App) -> AnyElement {
         let theme = cx.theme();
-        let kind = row.kind();
-        let total = row.total();
+        let marks = self.marks.get(row.group.clone()).expect("row was grouped from these marks");
+        let kind = leading_mark(marks.iter())
+            .expect("each gutter row has at least one mark")
+            .kind;
+        let total = marks.len();
         let offset = row.offset;
         let editor = self.editor.clone();
-        let tooltip: SharedString = row.tooltip().into();
+        let tooltip: SharedString = format!("{}. Click to go there.", summary(marks)).into();
+        let active = self.hovered.as_ref().is_some_and(|h| h.overlaps(&row.group));
         div()
             .id(("mark", offset))
             .debug_selector(move || format!("mark-{offset}"))
@@ -449,7 +420,8 @@ impl MarkGutter {
             .justify_center()
             .rounded(px(3.))
             .cursor_pointer()
-            .hover(|s| s.bg(theme.accent))
+            .when(active, |s| s.bg(kind.color(theme).opacity(0.22)))
+            .on_hover(hover_listener(editor.clone(), Hover::Gutter(row.group.clone())))
             .child(Icon::new(kind.icon()).size(px(ICON_SIZE)).text_color(kind.color(theme)))
             .when(total > 1, |this| {
                 this.child(

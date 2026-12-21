@@ -64,7 +64,7 @@ role = "manuscript"
 
 | Task | Scope |
 |---|---|
-| Navigate, search, plan | Project opens the existing planning views across all books. Opening a manuscript limits Read, corkboard and outline to its subtree. Show the scope in the header of each pane. Find in Project still reaches everything. |
+| Navigate, search, plan | Project opens the existing planning views across all books. Opening a manuscript limits Continuous draft, corkboard and outline to its subtree. Show the scope in the header of each pane. Find in Project still reaches everything. |
 | Create or import | Use the target row or active manuscript. Show the destination in the import preview. Ask when several destinations are possible and none is implied. Unplaced scenes stay together outside all books. |
 | Export | With multiple books, show a manuscript selector in Export, initially on the active book. Use that section’s title and its own chapter and footnote numbering. Give each EPUB its own stable identity. A project archive still includes everything. |
 | Count words | Show totals on each manuscript row and on Project. A scene’s status bar follows its book. Keep project totals and writing sessions available in Progress. |

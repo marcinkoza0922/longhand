@@ -60,7 +60,7 @@ pub const CONTEXT_HELP: &[(&str, &str)] = &[
     ("FindingsView", "story.md#findings"),
     ("Corkboard", "planning.md#the-corkboard"),
     ("Outline", "planning.md#the-outline"),
-    ("ReadingPage", "planning.md#reading-a-chapter-or-the-whole-novel"),
+    ("ReadingPage", "planning.md#continuous-draft"),
     ("TypeEditor", "codex.md#types"),
     // Around a note's sheet or editor.
     ("Note", "notes.md"),
@@ -68,7 +68,7 @@ pub const CONTEXT_HELP: &[(&str, &str)] = &[
     ("SceneEditor", "writing.md"),
     ("Inspector", "structure.md#the-inspector"),
     ("Search", "writing.md#find-and-replace-in-the-project"),
-    ("BottomPanel", "agents.md#review"),
+    ("BottomPanel", "agents.md#project-review"),
     ("Binder", "structure.md#the-binder"),
     ("Workspace", "getting-started.md"),
 ];

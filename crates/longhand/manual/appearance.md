@@ -42,7 +42,7 @@ events, facts and threads are all on a page. The timeline and the other story
 views fill the whole area.
 
 By default the page widens when you maximize the window, go fullscreen
-or enter [focus mode](#focus-mode). Read uses the same page width as the
+or enter [focus mode](#focus-mode). Continuous draft uses the same page width as the
 editor. You can also [set a fixed line length](#prose-typography).
 When there's no room for the desk, the page fills the editor area.
 

@@ -1,6 +1,6 @@
 # Structure and the binder
 
-The manuscript is scenes in chapters, and chapters, if you like, in parts. You build and rearrange it in the binder, the panel on the left, and see the details of whatever is open in the inspector, the panel on the right. To see the whole novel at once, as cards or a table, open the [corkboard or the outline](planning.md).
+The manuscript is scenes in chapters, and chapters, if you like, in parts. You build and rearrange it in the binder, the panel on the left, and see the details of whatever is open in the inspector, the panel on the right. To see the whole novel at once, as cards, a list of synopses or a table, open the [corkboard or the outline](planning.md).
 
 ## Chapters and scenes
 <!-- keywords: outline, reorder, sections, delete, restore, undo -->
@@ -23,7 +23,7 @@ If a move would change what a POV character or the reader knows, [check the prev
 
 In the tree these commands act on the highlighted row. A group such as **Project** or **Editorial** and an empty result list have no scene to move, rename or delete. Right-click commands apply to the row you clicked. In the corkboard and outline, commands follow the selected card or row.
 
-Adding a scene or section from the binder's **+**, right-click menu, or planning views prompts for its title and follows any detected numbering pattern in existing titles (such as *Act 1*, *Act 2* → *Act 3* or *Act I*, *Act II* → *Act III*). Pressing **New scene** from a chapter's Read text editor skips the prompt and inherits the chapter's title. For a scene, you can leave the title blank: after a save, the binder shows the opening words in place of “Untitled scene”. You can [filter](#filtering) by those words or use them in **Go to scene…**. Giving the scene a title replaces that label. Clear the title to show the opening words again.
+Adding a scene or section from the binder's **+**, right-click menu, or planning views prompts for its title and follows any detected numbering pattern in existing titles (such as *Act 1*, *Act 2* → *Act 3* or *Act I*, *Act II* → *Act III*). Choosing **New scene** in a chapter’s **Continuous draft** skips the prompt and inherits the chapter's title. For a scene, you can leave the title blank: after a save, the binder shows the opening words in place of “Untitled scene”. You can [filter](#filtering) by those words or use them in **Go to scene…**. Giving the scene a title replaces that label. Clear the title to show the opening words again.
 
 **Moving.** A scene moved up from the top of its chapter goes to the end of the previous chapter, and moved down from the bottom, to the start of the next. A chapter moves the same way among parts, stopping between two parts on its way if chapters may stand on their own. A part takes everything in it along. Moving and deleting only work from the binder's tree (with the keyboard in it) or from the [corkboard and the outline](planning.md), so they can't happen by accident while you write.
 
@@ -188,7 +188,7 @@ The Project and Codex headings and their icons have a [color each](appearance.md
 
 What an agent wrote from scenes that have changed since is marked "● stale", and a collapsed group says how many it holds. The **Findings** group says how many are open.
 
-Clicking any item in the binder — a scene, Codex entry, event, fact, calendar, note, research file or editorial page — opens it in the active pane (the pane you were focused on last). Selecting a scene, a Codex entry or a note with the arrow keys also previews it in the editor while the keyboard stays in the binder, so you can look through scenes quickly. {workspace::OpenItem} opens the selected item and moves the keyboard into it; on a type it opens its schema in Project settings. Clicking the name of a chapter or a part opens it [to read as one page](planning.md#reading-a-chapter-or-the-whole-novel), and **Project** opens [the corkboard, the outline, threads or the whole novel](planning.md#the-project-document), whichever you used last. Clicking **Timeline** opens the timeline, **Knowledge Matrix** opens the knowledge matrix, and **Findings** (under **Editorial**) opens the findings view. A click on the chevron beside any group shows what is in it instead. Every other group expands wherever you click it.
+Clicking any item in the binder — a scene, Codex entry, event, fact, calendar, note, research file or editorial page — opens it in the active pane (the pane you were focused on last). Selecting a scene, a Codex entry or a note with the arrow keys also previews it in the editor while the keyboard stays in the binder, so you can look through scenes quickly. {workspace::OpenItem} opens the selected item and moves the keyboard into it; on a type it opens its schema in Project settings. Clicking the name of a chapter or a part opens it in [Continuous draft](planning.md#continuous-draft). **Manuscript** opens the [manuscript view](planning.md#manuscript-views) you used last. Clicking **Timeline** opens the timeline, **Knowledge Matrix** opens the knowledge matrix, and **Findings** (under **Editorial**) opens the findings view. A click on the chevron beside any group shows what is in it instead. Every other group expands wherever you click it.
 
 ### Adding from the binder
 <!-- keywords: plus button, new, create, insert -->
@@ -215,7 +215,7 @@ Rest on a collapsed row to open it, or near the top or bottom of the binder to s
 
 Right-click a row for its commands. The menu leaves your current page in place. **Open in right pane** or **Open in left pane** opens the item [in the other pane](getting-started.md#two-documents-side-by-side). Each folder offers only the **New** commands for its direct child levels or entry type, along with **Rename…**, **Move to…**, **Edit … schema…** and **Delete…**.
 
-- **Project** offers its top-level **New** items, **Edit structure…**, and links to **Corkboard**, **Outline**, **Threads** and **Read**.
+- **Manuscript** offers its top-level **New** items, **Edit structure…**, and links to **Corkboard**, **Outline**, **Threads** and **Continuous draft**.
 - A text file offers **Rename…**, **Move to…**, **Merge with next …**, **Edit … schema…** and **Delete…**.
 - **Codex** offers **New entry…**, **Manage schemas…** and **Show empty types**. A Codex type or subtype offers **New \<type\>…**, **Edit … schema…** and **Delete…** (and **Events** also offers **Open timeline**). An entry offers **Rename…**, **Change type…**, **Edit … schema…**, **Move to Notes…** and **Delete…**. **Timeline** and **Knowledge Matrix** offer quick shortcuts to open their view or create an event or fact.
 - **Editorial** includes **Findings** (showing the open findings count).
@@ -234,19 +234,19 @@ Right-click a row for its commands. The menu leaves your current page in place. 
 | Filter | {workspace::FilterBinder} |
 | Back to the editor | {workspace::FocusEditor} (also `Escape` in Helix and Vim) |
 
-In the Helix and Vim keymaps the leader keys for [pickers](keyboard.md#pickers), Review and the story views work in the binder too.
+In the Helix and Vim keymaps the leader keys for [pickers](keyboard.md#pickers), Project review and the story views work in the binder too.
 
 ### Filtering
 <!-- keywords: search, find scene, narrow down -->
 
-Type in the field at the top of the binder (or press {workspace::FilterBinder} in the tree) to find matching items without leaving the page. You can search for a scene, an entry or an alias, and for views such as **Corkboard** (also “cards”), **Outline** or **Read**. A few letters are enough. Matching rows appear under their expanded parents.
+Type in the field at the top of the binder (or press {workspace::FilterBinder} in the tree) to find matching items without leaving the page. You can search for a scene, an entry or an alias, and for views such as **Corkboard** (also “cards”), **Outline** or **Continuous draft** (also “read”). A few letters are enough. Matching rows appear under their expanded parents.
 
 Press `Enter` to reach the results and again to open one, or press `Ctrl+Enter` to open the highlighted result beside the page. With no matches, keep typing or choose **Clear filter**. `Escape` clears the filter. When a filter hides an item restored by Undo, **Reveal** clears the filter and selects that item.
 
 ## The inspector
-<!-- keywords: properties, metadata, details panel, right panel, scene details, more fields, word goal, hidden inspector -->
+<!-- keywords: properties, metadata, details panel, right panel, scene review, scene details, more fields, word goal, hidden inspector -->
 
-The inspector shows the details of what is open. With a story view, the corkboard or the outline open, it shows what is selected there. Its sections can be collapsed by clicking their headers, and your choices are remembered.
+The inspector shows the details of what is open. It starts closed in the corkboard and outline. Those two views remember your choice together, separately from the editor. With a story view, the corkboard or the outline open, it shows what is selected there. Its sections can be collapsed by clicking their headers, and your choices are remembered.
 
 **For a scene**, three tabs keep the panel tidy ({inspector::PreviousTab} and {inspector::NextTab} switch between them, and Longhand remembers your active tab):
 
@@ -260,7 +260,7 @@ The inspector shows the details of what is open. With a story view, the corkboar
   - **Mentioned in this scene**: the Codex entries the prose names, grouped by top-level type, with how often. Long lists show the top entries first with **Show all**. Click one to open it.
   - **Ambiguous names**: names that more than one entry uses, which aren't linked automatically. See [The Codex](codex.md).
   - **Events shown** and **Based on this scene** list the events the scene depicts and what uses it as a source. **Based on this scene** stays collapsed until you open it or an item becomes stale.
-- **Review** surfaces editorial items for the scene, with a count of open items on the tab:
+- **Scene review** shows feedback on this scene. The tab counts open comments and suggestions, orphaned annotations and findings. For feedback across scenes, open [Project review](agents.md#project-review).
   - **Orphaned** and **Findings** appear first when present, so problems stay at the top. Click a finding passage to go to its text; one whose text is gone has **Place at selection**.
   - **Comments & suggestions**, **Revision marks** and **Closed** list the scene's annotations (**Revision marks** and **Closed** start collapsed). See [comments and suggestions](annotations.md#comments-and-suggestions).
 

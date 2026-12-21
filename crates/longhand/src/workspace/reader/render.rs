@@ -94,7 +94,7 @@ impl Reader {
             .when_some(row.section.clone(), |s, section| {
                 s.cursor_pointer()
                     .hover(|s| s.underline())
-                    .tooltip(crate::keys::tip("Open this section in Read"))
+                    .tooltip(crate::keys::tip("Open this section in Continuous draft"))
                     .on_click(cx.listener(move |ws, _, window, cx| ws.edit_passage(Some(section.clone()), window, cx)))
             })
             .when(row.passage.is_some() || !row.references.is_empty(), |s| {

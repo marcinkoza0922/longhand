@@ -230,7 +230,7 @@ impl Corkboard {
         );
         let (b, r_id) = (board.clone(), id.clone());
         menu = menu.item(
-            PopupMenuItem::new("Read as one page").icon(IconName::BookOpen).on_click(move |_, _, cx| {
+            PopupMenuItem::new("Open in Continuous draft").icon(IconName::BookOpen).on_click(move |_, _, cx| {
                 b.update(cx, |_, cx| cx.emit(StoryEvent::Open(BinderRef::Section(r_id.clone())))).ok();
             }),
         );

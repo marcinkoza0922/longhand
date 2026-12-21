@@ -1,34 +1,28 @@
 # The Manuscript document
 
-Views of the novel as a whole: a **Corkboard** and an **Outline** to plan
-in, and **Read**, the scenes one after another. They show the same scenes
-as the binder. The three views share a control in each pane header.
+Plan in **Corkboard** and **Outline**, follow a storyline in **Threads**
+or edit consecutive scenes in **Continuous draft**.
 
 ## Ways in
 
-- **From the page.** Prominent icon buttons for **Corkboard** and **Outline**
-  sit beside **Read** in the pane header. The selected view stays marked with
-  primary styling. In a narrow pane the same choices appear with their icons in
-  **Views** or the current view's dropdown. [Split pane](../side-by-side.md)
-  opens a companion while keeping the original document in place.
-
-- **The binder.** A click on the name of the Project row opens the view
-  shown last (the corkboard at first). A click on a part's or a chapter's
-  name opens that section to read. The chevron shows or hides what is in
-  them, as on every row. Filtering finds individual views by name and
-  “cards” finds the corkboard.
+- **Pane header.** The switcher highlights the active view. Narrow panes
+  group all four choices under **Views** or the current view's name.
+  [Split pane](../side-by-side.md) keeps the original document open alongside.
+- **Binder.** **Manuscript** returns to the last view (initially Corkboard).
+  A part or chapter opens in Continuous draft. Its chevron toggles children.
+  Filter by view name, “cards” for Corkboard or “read” for Continuous draft.
 - **Keys**: `Ctrl+Alt+V` then `C`, `O` or `R`; `leader v` and the same
   letters in Helix and Vim. The View menu, the palette, and Go to anything….
 - **Startup**: `corkboard` and `outline` are among [what opens with a
   project](../README.md#startup).
 - Each opens at the scene the writer comes from.
 - **Any container section** (book, act, part, chapter) keeps its scope when
-  switching between Read, Corkboard and Outline. Inside the corkboard or
+  switching between Continuous draft, Corkboard and Outline. Inside the corkboard or
   outline, breadcrumbs and a **parent nav link** (`↑`) step up a level, while
   **drill-down links** (`→`, or double-clicking a section) zoom into that
   container so its children become the top level shown.
 
-## What the three have in common
+## Selection and editing
 
 - **The selected scene or section is selected everywhere**: in the binder, in
   the inspector, and for every command about it (rename, delete, move, merge).
@@ -62,7 +56,7 @@ No and empty lists from Missing. If a definition disappears, name the
 field so its filter can be cleared.
 
 Both views share the filters while the project is open, including when
-they are side by side. Read and the binder keep the whole book. Headings
+they are side by side. Continuous draft and the binder keep the whole book. Headings
 above a match keep their full word count. In manuscript order, between
 two matching scenes, a line gives the number of scenes skipped and their
 total words. Unplaced scenes have no distances. Sorting hides the gaps.
@@ -77,24 +71,32 @@ in the full manuscript.
 The layout choices below and each view’s legend are kept in UI state
 ([milestone 27](../../improvements/planning-a-long-novel.md)).
 
+## Reading the plan
+
+Both planning views read one level at a time. The level switch uses the
+project's plural names. Start at the highest level with a synopsis, or scenes
+if there are no section synopses. Remember a level per scope. Opening a
+section from its row or card steps down to its children. The parent link
+returns to the enclosing selection. Changing layout carries the selection,
+scope and reading choices across. Both planning views share an inspector
+preference that starts closed, independent of the editor.
+
+**Synopses** (`V`) offers **Titles only**, fields for this level and a
+searchable list of levels and top-level sections. Remember the field independently for each level.
+The synopsis wraps in full, with higher levels reduced to headings. Scene
+references give the number of words and scenes strictly between endpoints
+in manuscript order. Filters temporarily show scenes and gaps, preserving
+the writer's earlier choice. Grouped boards and columns also show scenes.
+
 ## The corkboard
 
-A multi-level index-card board drawn on the `desk` surface with cards on
-`page`. Sections above the active card level wrap their children in rounded
-foldable containers (with a local fold toggle, level tag for top-level
-divisions, summary, drill-down `→`, Read, **+** and delete controls). Clicking
-a container's toggle (`▾` / `▸`) folds its cards or child sections in place
-into a single-row preview strip inside the same aligned container.
-A segmented **card-level switch** in the toolbar (e.g. **Parts · Chapters ·
-Scenes**, matching the novel's levels) explicitly switches the whole board
-to stacked section cards for that level, where cards can be edited inline,
-dragged to reorder, or double-clicked (`→`) to drill down a level. Each
-scene card shows its number, ruled title header, quiet health cues (open
-findings, notes, stale details), synopsis (or opening prose in muted italics
-when blank), clickable POV, colored Status pill, thread dots, words against
-goal and a flush bottom progress bar when a goal is set. Unwritten scenes
-use a dashed border, and each expanded chapter ends with a dashed **+ New
-scene** ghost card.
+Each row on the desk takes the height of its tallest card. Size changes
+the minimum width and spacing. A card contains the title, chosen text and
+word count. Sections also show their child count. Blank scene synopses
+can show the opening in italics. **Show scene metadata** adds health cues,
+clickable POV, status and threads, and goal progress. Each heading has a
+fold toggle, counts, drill-down, reading, add and delete actions. An empty
+chapter remains a drop target.
 
 - **Fold and unfold**: click a heading's chevron (`▸` / `▾`), press `Z` (or
   `Left` / `Right` on a selected heading), or use **Collapse** (`Shift+Z`)
@@ -110,11 +112,8 @@ scene** ghost card.
   Rows or swimlane Columns), opening-prose fallback, scene numbers,
   **Show thread legend**, and **Card details…** (all saved in UI state).
 - **Inline editing and menus**: click a selected title or press `E` to rename
-  inline (`Tab` moves into the synopsis); each card and section heading frames
-  its synopsis in a subtle bordered field with a pencil icon (dashed when
-  blank) that highlights on hover so it reads as editable before clicking—click
-  it or press `Space` (`i` in Helix and Vim; `Ctrl+Enter` or `Escape`
-  finishes). Click Status, POV or thread dots on a card footer to change them
+  inline (`Tab` moves into the synopsis). Click a selected synopsis or press
+  `Space` (`i` in Helix and Vim) to edit, then `Ctrl+Enter` or `Escape` to finish. Click Status, POV or thread dots on a card footer to change them
   in place, or right-click any card or section for a context menu (open, split,
   edit, status/POV/threads, insert before/after, move to chapter, duplicate,
   delete).
@@ -129,22 +128,23 @@ scene** ghost card.
 
 **Display › Card details…** (`D`) shows checked fields, their order and move
 controls for the current card size. **More** holds collapse/new controls when
-a pane is narrow. Point for the full value and click to edit. Both the corkboard
-and outline show section fields below their row or heading. A click edits
-the field.
+a pane is narrow. Point for the full value and click to edit. The outline table shows all section fields below their rows.
 
 ## The outline
 
-A multi-level tree table with selectable, editable container rows (acts, parts,
+The default outline reads down one column with numbered titles, full text,
+word counts, child counts and a length bar relative to the longest visible
+peer. **Titles only** drops the paragraph and bar. Left and right select the
+title or synopsis. **Table** in the content menu restores the columns.
+Column controls and sort shortcuts also enter the table.
+
+The table has selectable, editable container rows (acts, parts,
 chapters) and indented scene rows underneath, with the columns Scene, Status,
 POV, Synopsis, Goal, Words, Time and Threads.
 
-- **Multi-level navigation and expansion**: click a section's chevron (`▸` /
-  `▾`) to expand or collapse its children, or use **Expand all** / **Collapse**
-  in the header. Use a section's drill-down link (`→`, or double-click /
-  `Enter`) to zoom into it, and the parent nav link or breadcrumbs in the
-  header to step back up. Each section also offers Read, **+** add-child and
-  delete buttons; scene rows offer a delete button on hover or selection.
+- **Navigation** uses the same chevrons, breadcrumbs and drill-down actions
+  as Corkboard. Sections offer Open in Continuous draft, add and delete.
+  Scene rows offer delete on hover or selection.
 - **Columns** (`C`) opens a checkbox dropdown at its button. Each choice
   updates the table and leaves the list open. Type to search or use arrows
   and Space. Escape or a click outside dismisses it. **Compact
@@ -177,37 +177,34 @@ POV, Synopsis, Goal, Words, Time and Threads.
 
 ## Reading
 
-The text files of a chapter, a part, any parent folder, or the whole novel on
-one continuous editable page, each under its quiet title (or proper heading for
-levels printed in the book).
+**Continuous draft** shows a section or the whole novel on one editable page.
+Each file has a quiet title, or a heading for levels printed in the book.
 [Chapter and scene templates](../../improvements/chapter-and-scene-templates.md)
 control the heading and the marker before each subsequent written scene.
-Read keeps empty child text files available for editing.
+Continuous draft keeps empty child text files available for editing.
 
-- Clicking into any child text file edits it directly in place (views up to 20
-  children mount inline editors for every child on open; larger views mount
-  them on click without leaving the page). Each child saves back to its own
-  file with its own undo history, annotations and inspector details. Pressing
-  `Up` on the first line or `Down` on the last line steps into the neighbouring
-  child.
+- Edit in place. Views of up to 20 children mount all editors on open.
+  Larger views mount them on click. Each child keeps its own file, undo
+  history, annotations and inspector details. `Up` on the first line or
+  `Down` on the last steps into the neighbouring child.
 - Double-clicking a scene title opens it standalone; `Enter` opens the top
   scene. Arrows and `Space` scroll; `[` and `]` go from scene to scene. The
   header has the live word count of what is on the page.
 - A parent folder's page is a document of its own, so two can be [side by
   side](../side-by-side.md), and it is in Go to recent….
 - An empty parent folder offers a button to create its first direct child item,
-  and a chapter's Read header offers **New scene**. Adding a scene from the
+  and a chapter's Continuous draft header offers **New scene**. Adding a scene from the
   chapter text editor inherits the chapter's title without prompting.
 
 **Editing a transition** ([milestone 26](../../improvements/coming-back-tomorrow.md)).
 The scene takes the middle of the page. Up to two lines each of the
 previous scene's last paragraph and the next one's first paragraph stay
 visible. Clicking either switches the editor to that end of the adjoining
-scene, as do `Ctrl+K [` and `Ctrl+K ]`. **Continue reading** (`Ctrl+K R`)
+scene, as do `Ctrl+K [` and `Ctrl+K ]`. **Return to continuous draft** (`Ctrl+K R`)
 returns to the same page, bringing the edited paragraph into view if
 needed. Back still works.
 
-**[Reader mode](../../improvements/reader-mode.md)** opens from the Read
+**[Reader mode](../../improvements/reader-mode.md)** opens from the Continuous draft
 header, View and the palette. The compiled book temporarily fills the window.
 Escape restores the workspace. Its type, status filter and place are
 device settings stored per book. The page and continuous layouts share

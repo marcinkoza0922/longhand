@@ -1,4 +1,4 @@
-//! Edit one scene between the end and opening of its neighbours in Read.
+//! Edit one scene between its neighbours in Continuous draft.
 //! Keep the reading list parked at its paragraph, and give the scene its
 //! usual pane, editor, annotations, undo history and save checks.
 
@@ -163,7 +163,7 @@ impl Workspace {
 
     fn on_continue_reading(&mut self, _: &ContinueReading, window: &mut Window, cx: &mut Context<Self>) {
         let Some(page) = self.pane.reading.clone() else {
-            return self.report("Open a scene from Read first.".into(), cx);
+            return self.report("Open a scene from Continuous draft first.".into(), cx);
         };
         let (Some(id), Some(editor)) = (self.open_scene_id().cloned(), self.annotated_editor()) else { return };
         let cursor = editor.read(cx).cursor(cx);
@@ -198,7 +198,7 @@ impl Workspace {
 
     pub(super) fn edit_adjacent(&mut self, next: bool, window: &mut Window, cx: &mut Context<Self>) {
         if self.pane.reading.is_none() {
-            return self.report("Open a scene from Read first.".into(), cx);
+            return self.report("Open a scene from Continuous draft first.".into(), cx);
         }
         let adjacent = self.adjacent(&self.pane).and_then(|(before, after)| if next { after } else { before });
         let Some(id) = adjacent.cloned() else {
@@ -223,14 +223,14 @@ impl Workspace {
         };
         let header = header(cx)
             .items_center()
-            .child(div().text_sm().flex_1().min_w_0().truncate().child(format!("Read · {title}")))
+            .child(div().text_sm().flex_1().min_w_0().truncate().child(title))
             .child(
                 div().debug_selector(|| "continue-reading".into()).child(
                     Button::new("continue-reading")
                         .outline()
                         .small()
-                        .label("Continue reading")
-                        .tooltip(crate::keys::tooltip("Continue reading", &ContinueReading, cx))
+                        .label("Return to continuous draft")
+                        .tooltip(crate::keys::tooltip("Return to the paragraph you edited", &ContinueReading, cx))
                         .on_click(
                             cx.listener(|this, _, window, cx| this.on_continue_reading(&ContinueReading, window, cx)),
                         ),

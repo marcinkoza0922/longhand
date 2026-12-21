@@ -46,7 +46,7 @@ adds a review of mentions when a name in the Codex changes.
 - **Keys** in the tab: Up and Down (`j`/`k`) through the results, Enter
   opens the document at the match with it selected and keeps the keyboard
   in the panel, Escape goes to the editor. `F4` and `Shift+F4` go to the
-  next and previous result from anywhere, as `F7` does for Review. The tab
+  next and previous result from anywhere, as `F7` does for Project review. The tab
   has key contexts of its own (`Search`, `SearchResults`, `SearchQuery`,
   `SearchReplace`) rather than `BottomPanel`, so the panel's single-letter
   keys never take what is typed in its fields. `Alt+C`, `Alt+W`, `Alt+R`

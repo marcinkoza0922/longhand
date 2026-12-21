@@ -107,6 +107,6 @@ Kinds:
   is "fix diagnostic", as code actions are in Helix). In Standard they are
   `Ctrl+Alt+…` chords (`M` comment, `Shift+M` suggest, `.`/`,` next and
   previous) and `Ctrl+Shift+O` opens the picker.
-- The bottom panel (Review, Diagnostics; milestone 5, [UI, Layout](../ui/README.md#layout)) also
+- **Project review** in the [bottom panel](../ui/README.md#layout) also
   lists readers', agents' and Harper's open notes across all scenes, and the open
   scene's diagnostics.

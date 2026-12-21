@@ -11,6 +11,7 @@ pub mod corkboard;
 pub(crate) mod dropdown;
 pub mod model;
 pub mod outline;
+mod overview;
 pub mod reading;
 
 use gpui_kit::*;
@@ -69,6 +70,7 @@ actions!(
         SelectAllCards,
         ChooseCardDetails,
         ChooseColumns,
+        ChooseContent,
         ColumnOptions,
         ToggleThreadLegend,
         /// Navigate up to the parent container level.
@@ -183,6 +185,39 @@ impl ManuscriptDoc {
         match self {
             Self::Corkboard(_) | Self::Outline(_) => true,
             Self::Threads(_) | Self::Reading(_) => false,
+        }
+    }
+
+    /// Carry the level and per-level field choices across a change of layout.
+    pub fn follow(&self, previous: &Self, cx: &mut App) {
+        let overview = match previous {
+            Self::Outline(v) => v.read(cx).overview.clone(),
+            Self::Corkboard(v) => v.read(cx).overview.clone(),
+            Self::Reading(_) | Self::Threads(_) => return,
+        };
+        let selection = previous.selected(cx);
+        match self {
+            Self::Outline(v) => v.update(cx, |v, cx| v.follow(overview, cx)),
+            Self::Corkboard(v) => v.update(cx, |v, cx| v.follow(overview, cx)),
+            Self::Reading(_) | Self::Threads(_) => return,
+        }
+        if let Some(BinderRef::Section(id)) = selection {
+            self.reveal_section(&id, cx);
+        }
+    }
+
+    /// Coming from the editor keeps the planning level and selects the
+    /// corresponding section. Explicit reveals (e.g. New scene) still drill down.
+    pub fn resume_at(&self, scene: &Slug, cx: &mut App) {
+        let parent = match self {
+            Self::Outline(v) => v.read(cx).containing_section(scene),
+            Self::Corkboard(v) => v.read(cx).containing_section(scene),
+            Self::Threads(_) | Self::Reading(_) => None,
+        };
+        if let Some(id) = parent {
+            self.reveal_section(&id, cx);
+        } else {
+            self.reveal(scene, cx);
         }
     }
 

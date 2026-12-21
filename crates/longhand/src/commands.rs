@@ -46,7 +46,7 @@ const WORKS_IN: &[(&str, &str)] = &[
     ("knowledge_view", "in the knowledge matrix"),
     ("thread_graph", "in the thread graph"),
     ("findings_view", "in the findings"),
-    ("manuscript_view", "in the corkboard, the outline or the reading page"),
+    ("manuscript_view", "in Corkboard, Outline or Continuous draft"),
     ("record_sheet", "in an event, fact or thread"),
     ("calendar_editor", "in a calendar"),
     ("manual", "in the manual"),
@@ -164,6 +164,11 @@ mod tests {
     #[test]
     fn the_old_words_find_their_commands() {
         for (old, name) in [
+            ("new project", "longhand::NewProject"),
+            ("quick start", "longhand::QuickStartProject"),
+            ("read the manuscript", "workspace::OpenReading"),
+            ("continue reading", "workspace::ContinueReading"),
+            ("review proposals, comments and suggestions", "workspace::ShowReview"),
             ("new entity", "workspace::NewEntity"),
             ("new entity type", "workspace::NewEntityType"),
             ("edit entity type", "workspace::EditEntityType"),

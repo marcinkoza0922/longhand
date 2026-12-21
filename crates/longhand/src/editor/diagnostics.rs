@@ -141,7 +141,7 @@ fn kind_color(kind: DiagnosticKind, theme: &Theme) -> Hsla {
     }
 }
 
-fn kind_label(kind: DiagnosticKind) -> &'static str {
+pub(super) fn kind_label(kind: DiagnosticKind) -> &'static str {
     match kind {
         DiagnosticKind::Spelling => "Spelling",
         DiagnosticKind::Grammar => "Grammar",

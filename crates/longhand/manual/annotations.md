@@ -78,22 +78,26 @@ Resolving a comment, or applying or rejecting a suggestion, doesn't delete
 it: it is kept in the file and listed under **Closed** in the inspector.
 
 ### Finding annotations
-<!-- keywords: jump to comment, next comment, list comments -->
+<!-- keywords: jump to comment, next comment, list comments, scrollbar, ticks, pips, marks -->
 
 - **The gutter**: each line with annotations has an icon; several on one
   line share an icon with a count, and its tooltip lists them. Click an
   icon to put the cursor there.
-- **The overview ruler** on the scrollbar has a tick for each annotation,
-  on its left side (spelling and grammar issues are on the right). Click a
-  tick to go there.
-- **The inspector** lists the open scene's comments and suggestions under
+- **The overview ruler** is the thin line on the scrollbar. Its ticks
+  show where marks fall in the whole scene. Comments, suggestions, findings
+  and revision marks sit on the left, spelling and grammar issues on the right.
+  Point at a tick to preview the passage. Longhand highlights the passage
+  and its gutter icon if they're in view. Point at a gutter icon to find
+  its tick. When several marks share a tick, the preview counts them by
+  kind and gives open comments priority. Click to jump to the passage shown.
+- **Scene review** in the inspector lists the scene's comments and suggestions under
   **Comments & suggestions**, in text order. Click a row to show it in the
   editor. Below it, **Closed** holds the resolved, applied and rejected
   ones.
 - **Go to annotation…** ({picker::Annotations}) lists them all in a
   picker; pick one to go to it.
 - Comments and suggestions from readers, agents or the checker, across all
-  scenes, are also listed in the Review panel: see [Review](agents.md#review).
+  scenes, also appear in [Project review](agents.md#project-review).
 
 ### Orphaned annotations
 <!-- keywords: lost comment, deleted text, detached -->
@@ -190,7 +194,7 @@ To go through the problems at your own pace, run **Turn spelling and
 grammar issues into suggestions** in a scene. Each problem that has a fix
 becomes a suggestion by Harper, with its first fix as the replacement,
 unless an open suggestion already proposes the same change. Then apply or
-reject them like any suggestion; they are listed in Review too.
+reject them like any suggestion. They appear in Project review too.
 
 ### The dictionary
 <!-- keywords: custom dictionary, ignore word, learn spelling, british spelling, american spelling -->

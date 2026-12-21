@@ -135,8 +135,8 @@ context = "SceneEditor && (mode == normal || mode == select) > Input"
 "leader c n" = "scene_editor::DontLinkHere"
 "leader c u" = "scene_editor::RemoveLinkOverride"
 "leader A" = "picker::Annotations"
-# The bottom panel: `leader r` Review, `leader d` Diagnostics; `] r` and
-# `[ r` go to the next and previous item to review.
+# The bottom panel: `leader r` opens Project review, `leader d` starts at spelling and grammar.
+# `] r` and `[ r` go to the next and previous item to review.
 "leader r" = "workspace::ShowReview"
 "leader d" = "workspace::ShowDiagnostics"
 "leader H" = "workspace::ShowHistory"
@@ -475,7 +475,7 @@ context = "Outline"
 ":" = "picker::Commands"
 
 [[section]]
-# Reading: j and k scroll, Ctrl+D and Ctrl+U by a page (Space is the leader
+# Continuous draft: j and k scroll, Ctrl+D and Ctrl+U by a page (Space is the leader
 # key here).
 context = "ReadingPage"
 

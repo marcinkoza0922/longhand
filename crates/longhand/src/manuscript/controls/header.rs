@@ -28,7 +28,7 @@ pub(in crate::manuscript) struct Header {
     pub popup: Option<(Kind, AnyElement)>,
     /// Optional corkboard "Display" dropdown trigger rendered in the right cluster.
     pub view_options: Option<AnyElement>,
-    /// Optional corkboard card-level segmented switcher (e.g. Parts | Chapters | Scenes).
+    pub content: String,
     pub level_switcher: Option<AnyElement>,
 }
 
@@ -49,6 +49,7 @@ impl Header {
             mut popup,
             view_options,
             level_switcher,
+            content,
         } = self;
         let narrow = width < px(if has_columns { 360. } else { 460. });
         let small = width < px(320.);
@@ -56,6 +57,23 @@ impl Header {
             let menu = popup.take_if(|(k, _)| kinds.contains(k));
             div().relative().flex_none().child(button).children(menu.map(|(_, menu)| menu)).into_any_element()
         };
+        let content = attach(
+            Button::new("planning-content")
+                .xsmall()
+                .outline()
+                .label(content)
+                .dropdown_caret(true)
+                .tooltip(crate::keys::tooltip("Choose what to show", &crate::manuscript::ChooseContent, cx))
+                .on_click({
+                    let focus = focus.clone();
+                    move |_, window, cx| {
+                        focus.focus(window, cx);
+                        focus.dispatch_action(&crate::manuscript::ChooseContent, window, cx);
+                    }
+                })
+                .into_any_element(),
+            &[Kind::Content],
+        );
         let filter = attach(
             button("filter-scenes", "Filter", "Filter scenes", FilterScenes, book.planning.filters.active(), focus, cx),
             &[Kind::Filters],
@@ -95,7 +113,12 @@ impl Header {
         } else {
             h_flex().flex_none().gap_1p5().children(expand_controls).children(view_menu).into_any_element()
         };
-        let add_control = (!small).then(|| render_add_button(book, focus, cx));
+        let tools = h_flex()
+            .flex_none()
+            .gap_1p5()
+            .when(!small, |row| row.child(render_add_button(book, focus, cx)))
+            .child(filter);
+        let (table_tools, reading_tools) = if has_columns { (Some(tools), None) } else { (None, Some(tools)) };
         v_flex()
             .flex_none()
             .w_full()
@@ -110,17 +133,21 @@ impl Header {
                     .gap_1p5()
                     .border_b_1()
                     .border_color(cx.theme().border)
-                    .when(book.parent_crumb().is_none(), |row| {
-                        row.children(
-                            book.scope
-                                .clone()
-                                .map(|scope| div().min_w_0().max_w(px(185.)).truncate().text_sm().child(scope)),
-                        )
-                    })
-                    .children(add_control)
                     .children(level_switcher)
-                    .child(filter)
+                    .child(content)
+                    .children(table_tools)
                     .children(columns)
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .px_2()
+                            .truncate()
+                            .text_xs()
+                            .text_color(cx.theme().muted_foreground)
+                            .when(!narrow && !book.planning.filters.active(), |d| d.child(book.summary.clone())),
+                    )
+                    .children(reading_tools)
                     .child(extras),
             )
             .children(book.filter_bar(focus, cx))

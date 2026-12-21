@@ -101,10 +101,8 @@ fn clicking_a_ruler_tick_moves_the_cursor_to_the_mark(cx: &mut TestAppContext) {
     let target = long.find("Paragraph 60").unwrap();
     editor.update(cx, |e, cx| e.set_marks(MarkLayer::Annotations, vec![mark(target..target + 9, MarkKind::Comment)], cx));
     draw(cx);
-    let ticks = editor.read_with(cx, |e, cx| e.state.read(cx).overview_ruler_marks());
-    assert_eq!(ticks.len(), 1, "{ticks:?}");
-    let (tick, at) = ticks[0];
-    assert_eq!(at, target);
+    let tick = cx.debug_bounds("ruler-tick-0").unwrap();
+    assert!(cx.debug_bounds("ruler-tick-1").is_none());
     cx.simulate_click(tick.center(), Modifiers::none());
     cx.run_until_parked();
     assert_eq!(cursor(&editor, cx), target);
@@ -398,9 +396,9 @@ fn ruler_ticks_stand_where_their_rows_are(cx: &mut TestAppContext) {
         e.set_marks(MarkLayer::Annotations, targets.iter().map(|&t| mark(t..t + 4, MarkKind::Comment)).collect(), cx)
     });
     draw(cx);
-    let ticks = editor.read_with(cx, |e, cx| e.state.read(cx).overview_ruler_marks());
-    assert_eq!(ticks.iter().map(|(_, at)| *at).collect::<Vec<_>>(), targets);
-    let ys: Vec<f64> = ticks.iter().map(|(b, _)| f64::from(f32::from(b.center().y))).collect();
+    let ticks = ["ruler-tick-0", "ruler-tick-1", "ruler-tick-2"].map(|name| cx.debug_bounds(name).unwrap());
+    assert!(cx.debug_bounds("ruler-tick-3").is_none());
+    let ys = ticks.map(|b| f64::from(f32::from(b.center().y)));
     let tops: Vec<f64> = editor.read_with(cx, |e, cx| {
         let map = e.state.read(cx).display_map();
         targets.iter().map(|&t| map.display_row_top(map.offset_to_display_row(t, false))).collect()

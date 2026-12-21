@@ -126,7 +126,7 @@ impl OutlineView {
                                     .ghost()
                                     .xsmall()
                                     .icon(IconName::BookOpen)
-                                    .tooltip("Read as one page")
+                                    .tooltip("Open in Continuous draft")
                                     .on_click(cx.listener(move |_, _, _, cx| {
                                         cx.stop_propagation();
                                         cx.emit(StoryEvent::Open(BinderRef::Section(read_id.clone())));
@@ -198,7 +198,12 @@ impl OutlineView {
                 } else {
                     section.synopsis.replace('\n', " ")
                 };
-                div().min_w_0().truncate().text_color(muted).child(text).into_any_element()
+                div()
+                    .min_w_0()
+                    .when(!self.wrapped.iter().any(|k| k == "synopsis"), |d| d.truncate())
+                    .text_color(muted)
+                    .child(text)
+                    .into_any_element()
             }
             Column::Words => div()
                 .min_w_0()

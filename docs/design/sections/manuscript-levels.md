@@ -92,7 +92,7 @@ Starting presets (**Act › Chapter › Scene**, **Chapter › Scene**,
 and optional special front- and back-matter leaf sections (**Dedication**,
 **Foreword**, **Preface**, **Introduction**, **Afterword**, **Acknowledgments**,
 **Appendix**) are chosen in
-the **New project** dialog when creating a project (default location
+the **Customize new project** dialog when creating a project (default location
 `~/Documents/Longhand Projects`).
 
 Project settings has a unified **Schemas** page whose live tree shows **Project**

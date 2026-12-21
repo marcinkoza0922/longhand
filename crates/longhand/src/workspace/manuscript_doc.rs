@@ -57,6 +57,7 @@ impl Workspace {
             if !self.may_open(again, window, cx) {
                 return;
             }
+            let previous = self.manuscript().cloned();
             let from = self.scene_at(cx);
             let kept = if let BinderRef::Manuscript(view) = target {
                 self.manuscript_doc.last = view;
@@ -77,8 +78,11 @@ impl Workspace {
             if let Some(ManuscriptDoc::Reading(view)) = self.manuscript().cloned() {
                 self.mount_reading_editors(&view, window, cx);
             }
+            if let (Some(previous), Some(doc)) = (previous, self.manuscript()) {
+                doc.follow(&previous, cx);
+            }
             if let (Some(scene), Some(doc)) = (from, self.manuscript()) {
-                doc.reveal(&scene, cx);
+                doc.resume_at(&scene, cx);
             }
             self.pane.story_selection = self.view_selection(cx);
             self.inspector_dirty = true;
@@ -116,12 +120,16 @@ impl Workspace {
         if !self.may_open(move |this, window, cx| this.switch_manuscript(view, window, cx), window, cx) {
             return;
         }
+        let previous = self.manuscript().cloned();
         let from = self.scene_at(cx);
         let open = self.new_manuscript_view(target, view, window, cx);
         self.pane.open = Some(open);
         self.refresh_open_view(cx);
+        if let (Some(previous), Some(doc)) = (previous, self.manuscript()) {
+            doc.follow(&previous, cx);
+        }
         if let (Some(scene), Some(doc)) = (from, self.manuscript()) {
-            doc.reveal(&scene, cx);
+            doc.resume_at(&scene, cx);
         }
         self.pane.story_selection = self.view_selection(cx);
         self.inspector_dirty = true;
@@ -144,6 +152,13 @@ impl Workspace {
         {
             return;
         }
+        let returning = if let Some(BinderRef::Section(id)) = self.pane.target()
+            && section.as_ref().is_none_or(|parent| self.project.structure.ancestors(id).iter().any(|s| &s.id == parent))
+        {
+            Some(id.clone())
+        } else {
+            None
+        };
         let target = match section {
             Some(id) => BinderRef::Section(id),
             None => BinderRef::Manuscript(view),
@@ -156,6 +171,9 @@ impl Workspace {
             open.target = target;
         }
         self.refresh_open_view(cx);
+        if let (Some(id), Some(doc)) = (returning, self.manuscript()) {
+            doc.reveal_section(&id, cx);
+        }
         self.pane.story_selection = self.view_selection(cx);
         self.inspector_dirty = true;
         self.select_open_in_binder(cx);

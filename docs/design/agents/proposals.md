@@ -1,7 +1,7 @@
 # Proposals
 
 When an agent changes a `human` or `confirmed` record, the change is stored as
-a proposal. The writer reviews it as a diff in the **Review** panel and accepts
+a proposal. The writer reviews it as a diff in the **Project review** tab and accepts
 or rejects it. Manuscript suggestions show up both in the editor and in the
 same panel.
 
@@ -15,7 +15,7 @@ same panel.
   author = "agent:claude"
   created = "2026-12-14T10:02:00Z"
   task = "Codex pass over chapter 3"          # optional: the task it was made in
-  note = "Her eyes are grey in scene 12."     # the agent's reason, shown in Review
+  note = "Her eyes are grey in scene 12."     # the agent's reason, shown in Project review
   target = { kind = "entity", id = "mara-voss" }   # kind: entity | entity-type
   path = "codex/characters/mara-voss.md"
   base = '''…the file as it was when proposed…'''
@@ -29,7 +29,7 @@ same panel.
 - **Accept** writes `proposed` over the file (through the same checks as a
   save from the app: the id and type can't change) and deletes the
   proposal; **Reject** deletes it. The record keeps its provenance. If the
-  file no longer matches `base`, Review says so, diffs against the current
+  file no longer matches `base`, Project review says so, diffs against the current
   file, and Accept asks first. Either way the app commits before it
   writes, so what is replaced is in the history, and accepts nothing if
   the commit fails. A proposal whose record is gone can only be rejected.
@@ -51,7 +51,7 @@ replacement copy of a manuscript scene. Field definitions and views use
 TOML. The review data retains the schema, named dependencies, book,
 reading, quotes and hashes of supporting scenes.
 
-Review checks the complete selection on a private snapshot before
+Project review checks the complete selection on a private snapshot before
 checkpointing. It applies fields before values and views, stopping at
 the first error. A changed supporting scene requires fresh evidence.
 Accepted values retain the proposal under `assessments/` for inspection

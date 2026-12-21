@@ -289,7 +289,7 @@ impl Render for Inspector {
                             "Synopsis",
                             div()
                                 .debug_selector(|| "inspector-section-synopsis".into())
-                                .child(Textarea::new(&self.synopsis).h(px(96.)).aria_label("Synopsis")),
+                                .child(Textarea::new(&self.synopsis).small().aria_label("Synopsis")),
                             None,
                             c,
                         ))

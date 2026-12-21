@@ -1,7 +1,7 @@
-//! New Project dialog and Quick Start:
-//! - **Quick start** creates a blank novel immediately in `default_projects_dir()`
+//! Two ways to create a project.
+//! - **Start writing** creates a blank novel immediately in `default_projects_dir()`
 //!   and opens the first scene.
-//! - **New project…** offers a 3-step guided setup (Basics & Structure → Genre &
+//! - **Customize project…** offers a 3-step guided setup (Basics & Structure → Genre &
 //!   World → Codex Schema) with **Create project** available at every step.
 
 use std::cell::Cell;
@@ -427,7 +427,7 @@ impl LonghandApp {
             }
             let (form_ok, app_ok) = (form.clone(), app.clone());
             dialog
-                .title("New project")
+                .title("Customize new project")
                 .w(px(540.))
                 .child(form.clone())
                 .footer(

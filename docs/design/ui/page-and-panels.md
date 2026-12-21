@@ -49,7 +49,7 @@ especially, the page didn't read as a page.
   chosen line length (70 if unset) when there's room.
 - Both automatic widths are calculated at 100% [zoom](#zoom) and then
   scaled with the text. The pane limits the result, including in a split.
-  [Read](views/manuscript.md#reading) uses the same width as the editor,
+  [Continuous draft](views/manuscript.md#reading) uses the same width as the editor,
   including the paragraphs on either side of a scene being edited.
 - Each editor pane, when there are splits, has its own sheet.
 
