@@ -36,11 +36,12 @@ The writer reviews everything an agent does.
    `manuscript/structure.toml` are the writer's alone. To point something
    out or propose different wording, add an annotation: a `comment`, or a
    `suggestion` with replacement text. The writer applies or rejects it.
-2. **Use the `longhand` MCP tools** (`longhand mcp`, registered in
-   `.mcp.json`) to read and write the project, rather than editing files
-   directly. They check writes against the entity types, apply the
-   provenance rules, record proposals and commit your work. Without them,
-   follow the same rules by hand.
+2. **Use the `longhand` MCP tools** (`longhand mcp`) to read and write
+   the project. Check that `project_info` names the current project folder
+   before working. If the server is missing or points elsewhere, stop and
+   ask the writer to check the connection. Never edit project files directly.
+   The tools validate writes, apply provenance rules, record proposals and
+   commit your work.
 3. **Provenance.** Every record (entity, event, fact, thread) has a
    `provenance`:
    - `agent`: written by an agent, not reviewed yet. You may overwrite it.

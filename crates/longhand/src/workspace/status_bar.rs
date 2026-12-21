@@ -185,7 +185,7 @@ impl Workspace {
         }
     }
 
-    pub(super) fn render_status_bar(&self, counts: &WordCounts, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn render_status_bar(&self, counts: &WordCounts, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let save_status = match &self.pane.save_state {
             SaveState::Saved => None,
@@ -294,6 +294,7 @@ impl Workspace {
                 .map(|(label, color)| div().max_w(px(320.)).truncate().text_color(color).child(label)))
             .children(self.render_push_status(cx))
             .children(self.render_zoom(cx))
+            .children(self.agent_button(window, cx))
             .child(self.render_bottom_panel_toggle(cx))
             .when(matches!(self.pane.save_state, SaveState::Conflict), |this| {
                 this.child(

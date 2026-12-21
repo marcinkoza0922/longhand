@@ -11,6 +11,13 @@ const STARTUP: &str = "Startup";
 const EXPORT: &str = "Export";
 const IMAGES: &str = "Images";
 
+const fn agent(key: &'static str, name: &'static str, description: &'static str, control: Control, default: Lit) -> Setting {
+    Setting {
+        scope: Scope::Config, page: "Agents", group: "External tools", key, name, description, control, default,
+        keywords: &["AI", "launcher", "MCP"], manual: "agents.md#connecting-an-agent",
+    }
+}
+
 pub(super) const SETTINGS: &[Setting] = &[
     // ---- Appearance ---------------------------------------------------------
     Setting {
@@ -279,6 +286,39 @@ pub(super) const SETTINGS: &[Setting] = &[
         default: Lit::Str("welcome"),
         manual: "settings.md#startup",
     },
+    agent("agents.default", "Default agent", "Open agent prepares this tool’s files in each project where you use it.",
+        Control::Options { absent: "Choose on first use" }, Lit::Absent),
+    agent("agents.hide_button", "Hide Open agent", "Keep the command in Story › Editorial and the palette.",
+        Control::Switch, Lit::Bool(false)),
+    agent("agents.terminal", "Terminal", "For command-line agents.", Control::Choice(&[
+        Choice { label: "Automatic", value: Lit::Absent },
+        Choice { label: "System default", value: Lit::Str("xdg-terminal-exec") },
+        Choice { label: "Konsole", value: Lit::Str("konsole") },
+        Choice { label: "GNOME Terminal", value: Lit::Str("gnome-terminal") },
+        Choice { label: "kitty", value: Lit::Str("kitty") },
+        Choice { label: "Alacritty", value: Lit::Str("alacritty") },
+        Choice { label: "Ghostty", value: Lit::Str("ghostty") },
+        Choice { label: "WezTerm", value: Lit::Str("wezterm") },
+        Choice { label: "xterm", value: Lit::Str("xterm") },
+    ]), Lit::Absent),
+    agent("agents.opencode_v1", "OpenCode v1", "Use the older MCP settings format. Leave off for v2.",
+        Control::Switch, Lit::Bool(false)),
+    agent("agents.paths", "Program paths", "Override a command with an absolute path, one per line.",
+        Control::Lines { placeholder: "codex=/opt/bin/codex" }, Lit::List(&[])),
+    Setting { group: "Custom tool", ..agent("agents.program", "Program", "A command name or an absolute path.",
+        Control::Line { placeholder: "None" }, Lit::Str("")) },
+    Setting { group: "Custom tool", ..agent("agents.arguments", "Arguments", "One per line. Use {project} for the folder.",
+        Control::Lines { placeholder: "None" }, Lit::List(&[])) },
+    Setting { group: "Custom tool", ..agent("agents.setup", "Project setup", "Use the same file formats as another agent.",
+        Control::Choice(&[
+            Choice { label: "Instructions and skills", value: Lit::Absent },
+            Choice { label: "Codex", value: Lit::Str("codex") },
+            Choice { label: "Claude Code", value: Lit::Str("claude") },
+            Choice { label: "Antigravity", value: Lit::Str("agy") },
+            Choice { label: "Hermes", value: Lit::Str("hermes") },
+            Choice { label: "Pi", value: Lit::Str("pi") },
+            Choice { label: "OpenCode", value: Lit::Str("opencode") },
+        ]), Lit::Absent) },
     // ---- Export -------------------------------------------------------------
     Setting {
         scope: Scope::Config,

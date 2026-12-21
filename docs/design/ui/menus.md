@@ -103,7 +103,7 @@ Finish/Reopen/Next Scene Review, Accept All/Rename/Recolor/Delete Pass),
 Findings ▸ (New/Add from selection, Resolve, Dismiss, Reopen, Delete),
 Proposals ▸ (Accept `Ctrl+Alt+A`, Reject `Ctrl+Alt+X`, Undo Agent Task…),
 Editorial ▸ (Style Sheet, Standing Instructions, Agent Instructions, Checks
-and Review Brief, Rules and Prose Statistics) · Edit Structure…, Manage
+and Review Brief, Rules and Prose Statistics · Open Agent, Choose Agent…) · Edit Structure…, Manage
 Schemas…, Explore Manuscript Datasets….
 
 **Help.** Manual (`F1`), Search the Manual (`Shift+F1`), Keyboard Reference
@@ -166,6 +166,10 @@ Settled while building it:
   built from a checkout.
 
 ## Smaller additions
+
+- **Open agent** and its **Choose agent…** arrow sit just before Panel.
+  Both are also in **Story › Editorial** and the palette. See
+  [Open an external agent](../agents/launch.md).
 
 - **Open Recent and Close Project.** The app keeps the last ten projects
   opened, most recent first, in its state (`~/.local/state`), dropping

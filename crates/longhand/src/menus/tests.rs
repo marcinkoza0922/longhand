@@ -143,7 +143,8 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
         );
         assert_eq!(
             labels(submenu(story, "Editorial")),
-            ["Style Sheet", "Standing Instructions", "Agent Instructions", "Checks and Review Brief", "Rules and Prose Statistics"]
+            ["Style Sheet", "Standing Instructions", "Agent Instructions", "Checks and Review Brief",
+                "Rules and Prose Statistics", "-", "Open Agent", "Choose Agent…"]
         );
         let help = labels(find(&menus, "Help"));
         assert_eq!(help, ["Manual", "Search the Manual…", "Keyboard Reference", "-", "Open the Sample Novel", "-", "About Longhand"]);

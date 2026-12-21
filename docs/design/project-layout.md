@@ -9,6 +9,11 @@ MyNovel/
   AGENTS.md                  # generated: how agents should work with this project
   CLAUDE.md                  # generated: "@AGENTS.md"
   .mcp.json                  # generated: registers `longhand mcp` for agents
+  .agents/skills/            # optional writing skills, .claude/skills/ for Claude
+  .agents/mcp_config.json    # Antigravity
+  .codex/config.toml         # Codex
+  .pi/mcp.json               # Pi
+  opencode.json              # OpenCode, or an existing JSONC configuration
   .gitignore                 # generated
   manuscript/
     structure.toml           # the order of parts, chapters and scenes

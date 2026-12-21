@@ -39,6 +39,7 @@ mod inspector;
 mod keymap;
 mod keys;
 mod large_files;
+mod launcher;
 mod manual;
 mod manuscript;
 mod menus;

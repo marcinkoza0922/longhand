@@ -1,5 +1,6 @@
 # Agents
 
+- [Open an external agent](launch.md) covers the one-click launcher, project skills and MCP setup for terminal and desktop clients.
 - [Proposals](proposals.md): agents' changes to the writer's records, reviewed as diffs.
 - [Conflicts](conflicts.md): watching the project folder, reloading, and merging annotations.
 - [In the app (milestone 5)](milestone-5.md): the MCP server as built: protocol, tools, writes, tasks and commits, generated files.

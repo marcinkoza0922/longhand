@@ -4374,6 +4374,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "jsonc-parser"
+version = "0.34.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "37d02357f104f0cb7ef2b2d8c18b814af0350311618e8741ffb201d834fcc3f7"
+
+[[package]]
 name = "kamadak-exif"
 version = "0.6.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4617,6 +4623,7 @@ dependencies = [
  "harper-core",
  "image",
  "jiff",
+ "jsonc-parser",
  "pulldown-cmark",
  "quick-xml 0.41.0",
  "rayon",

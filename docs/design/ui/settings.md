@@ -106,6 +106,9 @@ Both places, their search and the reset buttons are built from it.
   [Project settings](novel-settings.md) can override the choice.
   **When Longhand starts** (`[startup] launch`) offers Welcome screen
   (the default) or Last project when [starting without a project](README.md#startup).
+- **Agents** holds the [external agent](../agents/launch.md) default, status
+  button visibility, terminal, executable overrides, OpenCode version and
+  custom command. Only the writer's settings can select an executable.
 - **Export**: Legal name, Contact lines (a list), Page size (Letter, A4,
   from the locale), Font (Times, Courier).
 - **Images**: what to do with images added to research (format, quality,

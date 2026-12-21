@@ -9,8 +9,7 @@ use crate::{Error, Result};
 /// Write `contents` to `path` atomically: write a temporary file in the same
 /// directory, flush it to disk, then rename it over the target.
 pub(crate) fn write_atomic(path: &Path, contents: &[u8]) -> Result<()> {
-    replace_atomic(path, |tmp| {
-        let mut file = fs::File::create(tmp)?;
+    replace_atomic(path, |mut file| {
         file.write_all(contents)?;
         file.sync_all()
     })
@@ -20,12 +19,14 @@ pub(crate) fn write_atomic(path: &Path, contents: &[u8]) -> Result<()> {
 /// file so an editor saving while we write cannot silently lose its changes.
 pub(crate) fn write_checked(path: &Path, before: Option<&str>, text: &str) -> Result<()> {
     let mut conflict = false;
-    let result = replace_atomic(path, |tmp| {
-        let mut file = fs::File::create(tmp)?;
+    let result = replace_atomic(path, |mut file| {
         file.write_all(text.as_bytes())?;
         file.sync_all()?;
         let same = match fs::symlink_metadata(path) {
-            Ok(meta) if meta.is_file() => before == Some(fs::read_to_string(path)?.as_str()),
+            Ok(meta) if meta.is_file() => {
+                file.set_permissions(meta.permissions())?;
+                before == Some(fs::read_to_string(path)?.as_str())
+            }
             Ok(_) => false,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => before.is_none(),
             Err(e) => return Err(e),
@@ -44,9 +45,8 @@ pub(crate) fn write_checked(path: &Path, before: Option<&str>, text: &str) -> Re
 /// gets the permissions any new file gets, not `source`'s, so a read-only
 /// original makes a writable copy.
 pub(crate) fn copy_atomic(source: &Path, path: &Path) -> Result<()> {
-    replace_atomic(path, |tmp| {
+    replace_atomic(path, |mut file| {
         let mut from = fs::File::open(source)?;
-        let mut file = fs::File::create(tmp)?;
         std::io::copy(&mut from, &mut file)?;
         file.sync_all()
     })
@@ -54,7 +54,7 @@ pub(crate) fn copy_atomic(source: &Path, path: &Path) -> Result<()> {
 
 /// Make a temporary file next to `path` with `fill`, then rename it over
 /// `path`. On failure the temporary file is removed.
-fn replace_atomic(path: &Path, fill: impl FnOnce(&Path) -> std::io::Result<()>) -> Result<()> {
+fn replace_atomic(path: &Path, fill: impl FnOnce(fs::File) -> std::io::Result<()>) -> Result<()> {
     let dir = path.parent().ok_or_else(|| Error::Invalid(format!("{} has no parent", path.display())))?;
     fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -63,7 +63,9 @@ fn replace_atomic(path: &Path, fill: impl FnOnce(&Path) -> std::io::Result<()>) 
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let n = NEXT.fetch_add(1, Ordering::Relaxed);
     let tmp = dir.join(format!(".{name}.{}.{n}.tmp", std::process::id()));
-    let result = fill(&tmp).and_then(|()| fs::rename(&tmp, path));
+    // Never follow or clean up a pre-existing file or link from the project.
+    let file = fs::File::create_new(&tmp).map_err(|e| Error::io(path, e))?;
+    let result = fill(file).and_then(|()| fs::rename(&tmp, path));
     if let Err(e) = result {
         // Best-effort cleanup: the write's error is the one to report.
         fs::remove_file(&tmp).ok();

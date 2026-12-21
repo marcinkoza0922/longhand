@@ -54,6 +54,8 @@ pub(super) const TITLES: &[(&str, &str)] = &[
     ("workspace::OpenStyleSheet", "Editorial · Style sheet"),
     ("workspace::OpenStandingInstructions", "Editorial · Standing instructions"),
     ("workspace::OpenAgentInstructions", "Editorial · Agent instructions (AGENTS.md)"),
+    ("workspace::OpenAgent", "Open agent"),
+    ("workspace::ChooseAgent", "Choose agent…"),
     ("workspace::OpenEditorialChecks", "Editorial · Checks and review brief"),
     ("workspace::OpenRules", "Editorial · Rules and prose statistics"),
     ("workspace::ContinueReading", "Return to continuous draft"),
@@ -370,6 +372,8 @@ pub(super) const ALIASES: &[(&str, &[&str])] = &[
 /// (`docs/design/ui/help.md`): synonyms, and other apps' names for it.
 /// Fuzzy-matched after the titles.
 pub(super) const KEYWORDS: &[(&str, &[&str])] = &[
+    ("workspace::OpenAgent", &["AI", "launch", "terminal", "Codex", "Claude", "Antigravity", "Hermes", "Pi", "OpenCode"]),
+    ("workspace::ChooseAgent", &["AI", "MCP", "setup", "skills", "Codex", "Claude", "Antigravity", "Hermes", "Pi", "OpenCode"]),
     ("longhand::OpenSampleNovel", &["example", "demo", "tour", "Harbour"]),
     ("longhand::ResetSampleNovel", &["example", "demo", "reset", "restore", "put the sample novel back as it was"]),
     ("workspace::Checkpoint", &["commit", "snapshot", "save version", "backup"]),
