@@ -1,10 +1,10 @@
 # Agents
-<!-- keywords: assistant, llm, chatbot, artificial intelligence -->
+<!-- keywords: assistant, llm, chatbot, artificial intelligence, Codex, Claude, Antigravity, Hermes, Pi, OpenCode, MCP -->
 
 You can ask an AI agent, such as Claude Code, to help keep your Codex and
 story up to date: read the manuscript, write up characters and places, build
 the timeline, track who knows what, and leave you comments and suggestions.
-Longhand is built so that **the agent assists and you decide**:
+When the agent uses Longhand’s MCP server, **the agent assists and you decide**.
 
 - Agents never change your prose. To point something out or offer
   different wording, they leave a comment or a suggestion, which you apply
@@ -18,8 +18,56 @@ Longhand is built so that **the agent assists and you decide**:
 ## Connecting an agent
 <!-- keywords: ai setup, integration, plug in -->
 
-Every project is ready for agents. Longhand writes three files into the
-project folder:
+Choose **Open agent** in the status bar or **Story › Editorial**.
+On first use, choose an installed tool and its interface. Review the
+project folder and the files Longhand will prepare. **Open** saves
+your work and starts the tool there. Save any Editorial drafts first.
+Sign in and ask your question in the other app. Try “Check the timeline
+against the scenes I changed today.”
+
+**Make default** is checked the first time. Next time, **Open agent**
+opens that tool directly, preparing its files in the current project.
+Use the arrow or **Story › Editorial › Choose agent…** to switch once.
+Check **Make default** to keep the change. **Set up only** prepares
+files without opening the tool or changing your default.
+
+Review the tool’s permissions before trusting a folder. An external
+tool can edit files directly, bypassing Longhand’s review rules, and may
+send text to its provider. Ask it to check the project folder with
+`project_info` before making changes. If it can’t connect or shows a
+different folder, stop and check the setup.
+
+### Tools and settings
+
+Choose **Agent settings…** to change the default, hide the button,
+choose a terminal or supply a program path. On Linux, **Terminal**
+opens an external terminal. **Desktop** requires a compatible local app.
+If a choice says **Setup only**, you can prepare the project here and
+use **Copy project path** to open it yourself.
+
+| Tool | Project settings and next steps |
+|---|---|
+| Codex | Trust this folder to use `.codex/config.toml`. Desktop needs a handler for Codex links. |
+| Claude Code | Approve the `longhand` server in `.mcp.json`. Desktop uses the local Code tab. |
+| Antigravity | Terminal and IDE use `.agents/mcp_config.json`. In Antigravity App, choose **New Project**, then **Add Folder**. |
+| Hermes | Choose **Copy MCP settings**. Merge the entry under `mcp_servers` in `~/.hermes/config.yaml`. This profile also applies to other sessions. The folder follows your workspace. |
+| Pi | Use a version that reads `.pi/mcp.json`. Pi GPUI is a third-party desktop client. |
+| OpenCode | Uses v2 settings in `opencode.json` or an existing JSONC file. Turn on **OpenCode v1** for the older format. Desktop needs a handler for OpenCode links. |
+
+For another tool, fill in **Program** and **Arguments** in **Settings ›
+Agents**. Choose **Project setup** if it shares a format above, then
+choose **Custom · Terminal** or **Custom · Desktop**. See
+[Configuration](configuration.md#agents).
+
+### Project files
+
+Longhand keeps the setup in the project. It adds skills for updating the
+Codex, checking continuity and running editorial checks under
+`.agents/skills/` or `.claude/skills/`. It keeps customized skills and
+existing server entries. If setup stops, correct the reported file and
+choose **Retry**. Longhand leaves your agent’s profile alone.
+
+Every project starts with three files.
 
 - `.mcp.json` registers Longhand's agent server, `longhand mcp`, so an
   agent started in the folder finds it. If the `longhand` program isn't on
@@ -30,10 +78,9 @@ project folder:
 - `CLAUDE.md` contains only `@AGENTS.md`, for agents that read that file
   instead.
 
-To work with an agent, start it in the project folder (for Claude Code:
-open a terminal there and run `claude`) and ask it for what you want:
-"Build the Codex for chapter 1", "Check the timeline against the
-scenes I changed today".
+If the tool can’t find Longhand, **Copy MCP settings** gives you an
+entry with the full program path. Review it before merging it into the
+tool’s settings. A copied project path needs updating if you move the folder.
 
 The agent works through `longhand mcp`, which runs without the app, so it
 doesn't matter whether Longhand is open. If it is, it shows the agent's

@@ -13,7 +13,7 @@ goals), are kept apart from yours, in the novel's `longhand.toml`: see
 ## The page
 
 The search field is on top, the pages on the left (Appearance, Editor,
-Keyboard, Key bindings, Startup, Export, Images), and the selected page's
+Keyboard, Key bindings, Startup, [Agents](agents.md#tools-and-settings), Export, Images), and the selected page's
 settings on the right, in groups. **Key bindings** is a page of its own:
 every command and its keys, to change; see
 [Changing keys](keyboard.md#changing-keys). Each setting is a row: its name, what it does, a link to

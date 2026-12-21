@@ -25,6 +25,7 @@ pub struct Config {
     /// (`docs/design/version-control/milestone-9.md#adding-images`).
     pub images: longhand_core::research::ImageSettings,
     pub startup: StartupConfig,
+    pub agents: crate::launcher::Preferences,
 }
 
 impl Global for Config {}

@@ -189,6 +189,8 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_pick_annotation))
             .on_action(cx.listener(Self::on_import_theme))
             .on_action(cx.listener(Self::on_export))
+            .on_action(cx.listener(Self::on_open_agent))
+            .on_action(cx.listener(Self::on_choose_agent))
             .on_action(cx.listener(Self::on_export_archive))
             .on_action(cx.listener(Self::on_import_manuscript))
             .on_action(cx.listener(Self::on_compare_returned_draft))
@@ -241,7 +243,7 @@ impl Render for Workspace {
             .relative()
             .child(div().flex_1().min_h_0().child(main))
             .children(self.rename_offer(cx))
-            .when(!self.in_focus_mode(), |this| this.child(self.render_status_bar(&counts, cx)))
+            .when(!self.in_focus_mode(), |this| this.child(self.render_status_bar(&counts, window, cx)))
             .children(self.render_focus_whisper(&counts, cx))
     }
 }

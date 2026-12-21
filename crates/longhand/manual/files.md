@@ -32,6 +32,7 @@ This version opens single novels in **format 4** and [series](structure.md#writi
 | `notes/` | Your [notes](notes.md), in Markdown or plain text, in folders as you like. |
 | `research/` | Reference material, in any format. Longhand creates this folder and versions what you put in it; **Add research…** copies files there (see [Adding research](#adding-research)). The binder shows Research below Notes once it contains files. |
 | `AGENTS.md`, `CLAUDE.md`, `.mcp.json` | Instructions and settings for AI agents (see [Agents](agents.md#connecting-an-agent)). |
+| `.agents/`, `.claude/skills/`, `.codex/config.toml`, `.pi/mcp.json`, `opencode.json` | Skills and server settings added when you prepare an [external tool](agents.md#tools-and-settings). |
 | `editorial/style.md`, `editorial/instructions.md` | Your [style sheet and standing instructions](agents.md#editorial-guidelines), created on first save. |
 | `editorial/checks/<id>.md` | One [editorial check](agents.md#editorial-checks) in Markdown with a YAML header for the ID, name and enabled state. |
 | `editorial/rules.toml` | Your [local rules and exceptions](annotations.md#local-rules-and-prose-statistics), created when you save rules. |

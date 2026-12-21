@@ -100,8 +100,12 @@ pub trait SettingsSource {
     }
 
     /// The values a `Control::Options` setting can take, with their labels.
-    fn options(&self, key: &str, cx: &App) -> Vec<(SharedString, toml::Value)> {
-        let _ = (key, cx);
+    fn options(&self, key: &str, _: &App) -> Vec<(SharedString, toml::Value)> {
+        if key == "agents.default" {
+            return crate::launcher::TARGETS.iter()
+                .filter(|target| target.launchable())
+                .map(|target| (target.label.into(), target.id.into())).collect();
+        }
         Vec::new()
     }
 }

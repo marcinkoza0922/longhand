@@ -64,7 +64,7 @@ pub fn copy_style_sheet(root: &Path, destination: &Path, text: &str) -> Result<(
     write_atomic(destination, text.as_bytes())
 }
 
-fn read_optional(root: &Path, relative: &str) -> Result<Option<String>> {
+pub(crate) fn read_optional(root: &Path, relative: &str) -> Result<Option<String>> {
     match checked_path(root, relative) {
         Ok(path) => read_to_string(&path).map(Some),
         Err(Error::Io { source, .. }) if source.kind() == std::io::ErrorKind::NotFound => Ok(None),

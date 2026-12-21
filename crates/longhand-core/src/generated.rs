@@ -8,12 +8,16 @@
 //! markers is Longhand's, `CLAUDE.md` is written only if missing, and
 //! `.mcp.json` only gains a `longhand` server if it has none.
 
+#[cfg(test)]
 use std::fs;
 use std::path::Path;
 
 use crate::editorial::{self, Guide};
 use crate::fsutil::write_checked;
 use crate::{Error, Problem};
+
+mod setup;
+pub use setup::{AgentSetup, Client};
 
 pub const AGENTS_FILE: &str = "AGENTS.md";
 pub const CLAUDE_FILE: &str = "CLAUDE.md";
@@ -43,9 +47,8 @@ pub(crate) fn update_client_files(root: &Path) -> Vec<Problem> {
     let mut problems = Vec::new();
     for name in [CLAUDE_FILE, MCP_FILE] {
         let path = root.join(name);
-        let existing = match fs::read_to_string(&path) {
-            Ok(text) => Some(text),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        let existing = match editorial::read_optional(root, name) {
+            Ok(text) => text,
             Err(e) => {
                 problems.push(Problem { path, message: e.to_string() });
                 continue;
@@ -114,26 +117,7 @@ pub fn updated_claude_md(existing: Option<&str>) -> Result<Option<String>, Strin
 /// `.mcp.json` with a `longhand` server added, or `None` if it has one.
 /// Other entries are kept.
 pub fn updated_mcp_json(existing: Option<&str>) -> Result<Option<String>, String> {
-    let mut config = match existing {
-        Some(text) if !text.trim().is_empty() => serde_json::from_str::<serde_json::Value>(text)
-            .map_err(|e| format!("{MCP_FILE} isn't valid JSON ({e}); the longhand server wasn't added"))?,
-        _ => serde_json::json!({}),
-    };
-    let not_an_object = || format!("{MCP_FILE} doesn't have the expected shape; the longhand server wasn't added");
-    let servers = config
-        .as_object_mut()
-        .ok_or_else(not_an_object)?
-        .entry("mcpServers")
-        .or_insert_with(|| serde_json::json!({}))
-        .as_object_mut()
-        .ok_or_else(not_an_object)?;
-    if servers.contains_key(MCP_SERVER_NAME) {
-        return Ok(None);
-    }
-    servers.insert(MCP_SERVER_NAME.to_owned(), serde_json::json!({ "command": "longhand", "args": ["mcp"] }));
-    let mut text = serde_json::to_string_pretty(&config).expect("JSON values serialize");
-    text.push('\n');
-    Ok(Some(text))
+    setup::servers::merge(Client::Claude, existing).map_err(|error| format!("{MCP_FILE} was left alone. {error}"))
 }
 
 #[cfg(test)]

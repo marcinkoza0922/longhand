@@ -123,6 +123,7 @@ pub struct Workspace {
     backups: snapshots::Backups,
     /// The last error from a binder action, shown in the status bar.
     notice: Option<SharedString>,
+    agent_launching: bool,
     /// The last report that isn't an error (an export done), with more in
     /// its tooltip (the file's path).
     info: Option<(SharedString, Option<SharedString>)>,
@@ -291,6 +292,7 @@ impl Workspace {
             update_preview: Default::default(),
             backups: snapshots::Backups::load(ui_state.backup_path()),
             notice: None,
+            agent_launching: false,
             info: None,
             clear_info: None,
             clear_commit: None,
@@ -464,6 +466,7 @@ mod split_merge;
 mod snapshots;
 mod startup;
 mod status_bar;
+mod agents;
 mod story;
 mod story_doc;
 mod story_info;

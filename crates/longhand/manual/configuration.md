@@ -125,6 +125,21 @@ What to do with an image you add to `research/` (see [Adding research](files.md#
 
 See [Startup](settings.md#startup).
 
+### [agents]
+
+These settings belong to this device. See [Connecting an agent](agents.md#connecting-an-agent).
+
+| Key | Default | Meaning | In Settings |
+|---|---|---|---|
+| `default` | Ask | Terminal choices are `codex`, `claude`, `agy`, `hermes`, `pi`, `opencode` and `custom`. Desktop choices are `codex-desktop`, `claude-desktop`, `antigravity-ide`, `hermes-desktop`, `pi-gpui`, `opencode-desktop` and `custom-desktop`. | Settings › Agents › Default agent |
+| `hide_button` | `false` | Hide the status bar button. | Settings › Agents › Hide Open agent |
+| `terminal` | Automatic | Choose `xdg-terminal-exec`, `konsole`, `gnome-terminal`, `kitty`, `alacritty`, `ghostty`, `wezterm` or `xterm`. | Settings › Agents › Terminal |
+| `opencode_v1` | `false` | Use the v1 MCP format. | Settings › Agents › OpenCode v1 |
+| `paths` | `[]` | Override executable paths, for example `["codex=/opt/bin/codex"]`. | Settings › Agents › Program paths |
+| `program` | `""` | Custom command name or absolute path. | Settings › Agents › Program |
+| `arguments` | `[]` | One argument per line in Settings. For example, `["--folder", "{project}"]` passes the full folder as the second argument. Longhand uses no shell. | Settings › Agents › Arguments |
+| `setup` | Instructions and skills | Use a terminal choice from above to select a matching project format for a custom program. | Settings › Agents › Project setup |
+
 ### A complete example
 
 ```toml

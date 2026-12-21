@@ -53,7 +53,9 @@ place. A list of available checks never starts a review.
 Expose the style sheet with `get_style_sheet` and include the standing
 instructions in the guidance returned by the MCP server. Keep the
 manuscript read-only through MCP. Editorial text cannot grant new tools
-or permissions. The app launches no agent and sends no manuscript away.
+or permissions. Editing guidelines never starts an agent. Only
+[Open agent](../agents/launch.md) launches an external tool, passing
+the project folder. That tool controls what it sends to its provider.
 
 Show the complete `AGENTS.md` in the app. Allow editing before and after
 the managed block and show where to change its generated contents.
