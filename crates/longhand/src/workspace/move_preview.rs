@@ -117,7 +117,7 @@ impl Workspace {
 
     fn manuscript_route(&self, item: &BinderRef, after: &Structure) -> Option<String> {
         let levels = self.project.levels();
-        levels.manuscript()?;
+        self.project.manuscripts().next()?;
         let book = |order: &Structure| {
             let section = if let BinderRef::Scene(id) = item {
                 &order.section_of(id)?.id

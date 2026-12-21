@@ -83,7 +83,7 @@ pub struct SceneRow {
     pub words: usize,
     /// 1-based position within its enclosing section (or among unplaced scenes).
     pub index_in_section: usize,
-    /// The enclosing container section it is in; none if unplaced or top-level.
+    /// The enclosing container section it is in; its own item for a root document, none if unplaced.
     pub section: Option<Slug>,
     /// Depth relative to the current scope (0 = direct child of scope).
     pub depth: usize,
@@ -207,14 +207,14 @@ impl Manuscript {
                 breadcrumbs.push(Crumb { section: Some(sec.id.clone()), title: sec.title.clone() });
             }
         }
-        let child_levels_of = |parent_level: Option<&Slug>| -> Vec<ChildLevel> {
-            levels
-                .children(parent_level)
-                .into_iter()
-                .map(|l| ChildLevel { id: l.id.clone(), name: l.name.clone(), is_leaf: levels.is_leaf(&l.id) })
-                .collect()
+        use longhand_core::structure::SectionRole;
+        let child_levels_of = |outer: SectionRole| -> Vec<ChildLevel> {
+            outer.additions().map(|(role, is_leaf, name)| ChildLevel {
+                id: role.field_id(is_leaf), name: name.to_owned(), is_leaf,
+            }).collect()
         };
-        let scope_child_levels = child_levels_of(scope_sec.map(|s| &s.level));
+        let root = project.root_role();
+        let scope_child_levels = child_levels_of(project.parent_role(section));
         let pov_choices = signals::pov_choices(project);
         let all_threads = signals::all_threads(project);
         let chapter_targets = signals::chapter_targets(project);
@@ -245,10 +245,15 @@ impl Manuscript {
         let n_secs = structure.sections.len();
         let mut depths: Vec<usize> = Vec::with_capacity(parents.len());
         let mut children_of: Vec<Vec<usize>> = vec![Vec::new(); n_secs];
+        let mut boundaries = Vec::with_capacity(n_secs);
         let mut section_threads: Vec<Vec<Slug>> = Vec::with_capacity(n_secs);
         for (ix, (&parent, sec)) in parents.iter().zip(&structure.sections).enumerate() {
             let depth = parent.and_then(|p| depths.get(p)).map_or(0, |d| d + 1);
             depths.push(depth);
+            let role = sec.role(levels);
+            boundaries.push(if role == SectionRole::Plain {
+                parent.and_then(|p| boundaries.get(p).copied()).unwrap_or(root)
+            } else { role });
             if let Some(p) = parent
                 && let Some(list) = children_of.get_mut(p)
             {
@@ -294,14 +299,14 @@ impl Manuscript {
                 continue;
             }
             let rel_depth = abs_depth.saturating_sub(base_depth);
-            if levels.is_leaf(&sec.level) {
+            if sec.is_file(levels) {
                 let parent_ix = parents.get(abs_ix).copied().flatten();
                 let parent = parent_ix.and_then(|p| structure.sections.get(p));
-                let sec_threads = parent_ix.and_then(|p| section_threads.get(p)).map(Vec::as_slice).unwrap_or_default();
+                let sec_threads = section_threads.get(abs_ix).map(Vec::as_slice).unwrap_or_default();
                 for id in &sec.scenes {
                     let count = section_scene_counts.entry(parent.map(|p| p.id.clone())).or_default();
                     *count += 1;
-                    this.push_scene(reader.scene(id, parent, sec_threads, rel_depth, *count));
+                    this.push_scene(reader.scene(id, parent.or(Some(sec)), sec_threads, rel_depth, *count));
                 }
                 continue;
             }
@@ -309,18 +314,18 @@ impl Manuscript {
             let direct_containers = direct
                 .iter()
                 .filter_map(|ix| structure.sections.get(*ix))
-                .filter(|s| !levels.is_leaf(&s.level))
+                .filter(|s| !s.is_file(levels))
                 .count();
             let direct_scenes = direct
                 .iter()
                 .filter_map(|ix| structure.sections.get(*ix))
-                .filter(|s| levels.is_leaf(&s.level))
+                .filter(|s| s.is_file(levels))
                 .map(|s| s.scenes.len())
                 .sum::<usize>()
                 + sec.scenes.len();
             let child_count = direct_containers + direct_scenes;
-            let child_levels = child_levels_of(Some(&sec.level));
-            let child_summary = signals::summarize_children(direct_containers, direct_scenes, &child_levels);
+            let child_levels = child_levels_of(boundaries.get(abs_ix).copied().unwrap_or(SectionRole::Plain));
+            let child_summary = signals::summarize_children(project, direct, direct_containers, direct_scenes);
             let sec_ix = this.sections.len();
             let number = numbers.entry(&sec.level).or_insert(0);
             *number += 1;
@@ -337,7 +342,7 @@ impl Manuscript {
                 scenes: direct_scenes,
                 child_count,
                 child_summary,
-                holds_scenes: levels.has_leaf_child(&sec.level),
+                holds_scenes: direct_scenes > 0 || direct_containers == 0,
                 child_levels,
                 threads: reader.thread_marks(&sec.threads),
                 details: fields
@@ -371,14 +376,17 @@ impl Manuscript {
             }
         }
         let mut board_levels: Vec<BoardLevel> = levels
-            .iter()
-            .filter(|l| !levels.is_leaf(&l.id) && this.sections.iter().any(|s| s.level == l.id))
+            .field_types()
+            .filter(|l| this.sections.iter().any(|s| s.level == l.id))
             .map(|l| BoardLevel { level: Some(l.id.clone()), plural: longhand_core::levels::plural(&l.name) })
             .collect();
+        // Show the outer folders first, including roles absent from legacy presets.
+        board_levels.sort_by_key(|choice| {
+            this.sections.iter().filter(|s| Some(&s.level) == choice.level.as_ref()).map(|s| s.depth).min()
+        });
         board_levels.push(BoardLevel { level: None, plural: longhand_core::levels::plural(&levels.lowest().name) });
         let mut counts = levels
-            .iter()
-            .filter(|l| !levels.is_leaf(&l.id))
+            .field_types()
             .filter_map(|l| {
                 let count = this.sections.iter().filter(|s| s.level == l.id).count();
                 (count > 0).then(|| l.count(count))

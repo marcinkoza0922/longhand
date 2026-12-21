@@ -34,10 +34,11 @@ one manuscript before filtering scenes and numbering chapters and notes.
 It starts with the active book. Misplaced chapters block export. Archives
 include everything.
 
-*What is exported.* The sections and scenes of `structure.toml`, in order;
-an upper level only if it is `in_book`
-([Manuscript levels](../sections/manuscript-levels.md#export-and-import)).
-Scenes outside the structure are never exported. A **status filter**
+The export follows [binder order and roles](../sections/manuscript-levels.md#export-and-import).
+Ordinary folders are transparent. Books, parts and acts print division
+headings. Chapter documents and folders each get one opening. Prose
+outside chapters stays in order without an automatic chapter title.
+Unplaced scenes stay outside the export. A **status filter**
 leaves out scenes below a status (default: none left out; "Final only",
 "Revised and up" are the common choices). The default heading is the chapter title.
 Scene titles are not exported (they are the writer's labels), and

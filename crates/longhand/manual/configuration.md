@@ -311,25 +311,11 @@ modes (`codex/travel/modes.toml`). See [Units and travel](codex.md#units-and-tra
 ### [[manuscript.level]]
 <!-- keywords: parts, acts, levels, structure -->
 
-The [levels](structure.md#levels) above the scene, one table each, from the top down. Change them in Project settings › Schemas › Project structure rather than here: that changes the sections in `structure.toml` with them. Left out, a novel has parts and chapters:
-
-```toml
-[[manuscript.level]]
-id = "part"
-name = "Part"
-
-[[manuscript.level]]
-id = "chapter"
-name = "Chapter"
-```
-
-| Key | Default | Meaning |
-|---|---|---|
-| `id` | | What `structure.toml` calls the level. It stays when you rename the level. |
-| `name` | | What the app calls it. |
-| `required` | `false` | Whether everything below must be in a section of this level. Not for the lowest level, which always is. |
-| `in_book` | `true` | Whether titles of an upper level are printed. Chapter templates control the lowest level. |
-| `role` | none | `"manuscript"` on a required outer level above chapters makes a [series](structure.md#writing-a-series). This replaces `in_book` and requires at least format 5. |
+Existing projects can define legacy levels here. Items without an explicit
+role still use their original settings. Use **Project settings › Schemas › Manuscript fields**
+to edit shared fields. Use **Change role…** in the binder to assign a
+[role](structure.md#levels) to an individual document or folder. Longhand
+stores these assignments in [structure.toml](files.md#the-manuscripts-structure).
 
 Project settings writes individual book overrides under the manuscript’s section ID. Omit any value to inherit the project default. An empty cover string leaves a book without a cover. Longhand keeps the EPUB identifier in `epub_id` when you change a manuscript ID.
 

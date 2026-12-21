@@ -54,7 +54,7 @@ and their assignments. Format 8 adds [custom manuscript fields](improvements/man
 and section values. Format 9 moves events and facts under `codex/events/` (as
 first-class Codex Markdown sheets) and `codex/facts/`, adds Codex `Facts`,
 `Knowledge`, `Time`, and `Thread` field kinds plus `metadata` field flags, and
-adds section-level `threads` in `structure.toml`. Longhand opens formats 4 through 9. The first write of a style or formatted
+adds section-level `threads` in `structure.toml`. Format 10 adds per-item roles for [folders and documents](sections/manuscript-levels.md). Longhand opens formats 4 through 10. The first write of a style or formatted
 prose upgrades the manifest before saving data that older readers cannot
 understand. Opening a project leaves its format alone.
 
@@ -75,26 +75,28 @@ edition carries its own version. Builds without PDF preserve these tables.
 ```toml
 # manuscript/structure.toml
 [[section]]
-level = "part"
-id = "part-one"
-title = "Part One: The Harbour"
-
-[[section]]
-level = "chapter"
 id = "arrival"
-in = "part-one"
 title = "The Arrival"
-scenes = ["dockside", "customs-house", "first-night"]
+level = "chapter"
+role = "chapter"
 
 [[section]]
-level = "chapter"
-id = "the-admiralty"
-in = "part-one"
-title = "The Admiralty"
-scenes = ["summons", "audience"]
+id = "letters"
+title = "Letters"
+level = "folder"
+role = "none"
+in = "arrival"
+
+[[section]]
+id = "dockside"
+title = "At the docks"
+level = "document"
+role = "none"
+in = "letters"
+scenes = ["dockside"]
 ```
 
-The levels are the writer's, in `longhand.toml`: Part › Chapter by default.
+The chapter contains one document inside an ordinary folder. Its prose stays in the same file when the folder moves.
 
 ## Outside the project (XDG)
 

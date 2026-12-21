@@ -17,11 +17,7 @@ fn slug(id: &str) -> Slug {
     Slug::new(id).unwrap()
 }
 
-/// Two parts of chapters, characters in groups, and notes in folders:
-///
-/// ```text
-/// one: alpha (a1, a2), beta (b1)     two: gamma (c1)
-/// ```
+/// Two parts of chapters, characters in groups, and notes in folders.
 fn project(dir: &tempfile::TempDir) -> PathBuf {
     let root = Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
     let manifest = root.join("longhand.toml");
@@ -177,9 +173,9 @@ fn marks(cx: &mut VisualTestContext) -> (bool, bool) {
 fn manuscript(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> String {
     workspace.read_with(cx, |ws, _| {
         let (levels, structure) = (ws.project.levels(), &ws.project.structure);
-        let sections = structure.sections.iter().filter(|s| !levels.is_leaf(&s.level)).map(|s| {
+        let sections = structure.sections.iter().filter(|s| !s.is_file(levels)).map(|s| {
             let scenes: Vec<&str> = structure.direct_children(Some(&s.id)).into_iter()
-                .filter_map(|ix| structure.sections.get(ix)).filter(|c| levels.is_leaf(&c.level))
+                .filter_map(|ix| structure.sections.get(ix)).filter(|c| c.is_file(levels))
                 .flat_map(|c| c.scenes.iter().map(Slug::as_str)).collect();
             let parent = s.parent.as_ref().map_or_else(String::new, |p| format!("{p}/"));
             format!("{parent}{}({})", s.id, scenes.join(" "))
@@ -203,6 +199,8 @@ fn scenes_are_dragged_within_and_between_chapters(cx: &mut TestAppContext) {
     workspace.read_with(cx, |ws, cx| {
         assert_eq!(ws.binder.read(cx).selected_item().unwrap().id.as_ref(), "scene:c1", "what moved is selected");
     });
+    drag_and_drop("scene:a1", "section:one", 0.5, cx);
+    assert_eq!(manuscript(&workspace, cx), "one(a1) one/alpha(a2) one/beta(b1 c1) two() two/gamma()");
 }
 
 #[gpui::test]
@@ -239,7 +237,6 @@ fn nothing_shows_where_nothing_would_happen(cx: &mut TestAppContext) {
     for (from, to, down) in [
         ("scene:a1", "scene:a1", 0.5),          // itself
         ("scene:a1", "scene:a2", 0.2),          // where it is
-        ("scene:a1", "section:one", 0.5),       // a part holds no scenes
         ("section:one", "section:alpha", 0.5),  // inside itself
         ("section:gamma", "section:two", 0.5),  // the last in it already
         ("section:alpha", "section:beta", 0.2), // where it is
@@ -373,9 +370,9 @@ fn add_to(row: &str, cx: &mut VisualTestContext) {
 fn the_plus_of_a_row_adds_to_that_row(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     // A chapter: a scene in it. A part: a chapter in it, with its first scene.
-    add_to("section:beta", cx); cx.simulate_keystrokes("enter"); cx.run_until_parked();
+    add_to("section:beta", cx); click("menu-item-New scene…", cx); cx.simulate_keystrokes("enter"); cx.run_until_parked();
     assert_eq!(manuscript(&workspace, cx), "one() one/alpha(a1 a2) one/beta(b1 untitled-scene) two() two/gamma(c1)");
-    add_to("section:one", cx); cx.simulate_keystrokes("enter"); cx.run_until_parked();
+    add_to("section:one", cx); click("menu-item-New chapter…", cx); cx.simulate_keystrokes("enter"); cx.run_until_parked();
     let made = "one() one/alpha(a1 a2) one/beta(b1 untitled-scene) one/chapter-4(untitled-scene-2) two() two/gamma(c1)";
     assert_eq!(manuscript(&workspace, cx), made);
 

@@ -17,6 +17,7 @@ use crate::{Project, Slug};
 
 mod parse;
 mod opening;
+mod groups;
 pub mod sample;
 pub mod visible;
 pub use opening::Opening;
@@ -207,7 +208,7 @@ impl Book {
         let settings = &manifest.export;
         let min_status = options.min_status;
         let mut book = Book {
-            id: scope.map_or_else(|| Uuid::new_v5(&manifest.id, b"longhand:publication"), |s| project.book_uuid(&s.id)),
+            id: scope.map_or_else(|| project.publication_uuid(), |s| project.book_uuid(&s.id)),
             title: scope.map_or(&manifest.title, |s| &s.title).clone(),
             author: manifest.author.clone(),
             byline: project.book_settings(manuscript).and_then(|b| b.byline.clone())
@@ -220,37 +221,7 @@ impl Book {
         };
         // The level of each division, as its place in the schema.
         let mut depths: Vec<usize> = Vec::new();
-        let mut consumed: std::collections::HashSet<Slug> = std::collections::HashSet::new();
-        for chapter in sections {
-            if consumed.contains(&chapter.id) {
-                continue;
-            }
-            let levels = project.levels();
-            let is_chapter = levels.is_chapter_level(&chapter.level);
-            let scene_ids: Vec<Slug> = if is_chapter {
-                if levels.is_leaf(&chapter.level) {
-                    chapter.scenes.clone()
-                } else {
-                    let mut ids = chapter.scenes.clone();
-                    if let Some(sub) = project.structure.subtree(&chapter.id) {
-                        for inner in project.structure.sections.get(sub.start + 1..sub.end).unwrap_or_default() {
-                            if levels.is_chapter_level(&inner.level) {
-                                break;
-                            }
-                            let prints_heading = levels.get(&inner.level).is_some_and(|l| l.in_book || l.role.is_some());
-                            if levels.is_leaf(&inner.level) && !prints_heading {
-                                consumed.insert(inner.id.clone());
-                                ids.extend(inner.scenes.iter().cloned());
-                            }
-                        }
-                    }
-                    ids
-                }
-            } else if !chapter.scenes.is_empty() {
-                chapter.scenes.clone()
-            } else {
-                continue;
-            };
+        for (chapter, scene_ids) in groups::reading_order(project, sections) {
             if let Some(sample) = &mut sample && !sample.includes(&chapter.id) {
                 continue;
             }
@@ -297,8 +268,14 @@ impl Book {
             }
             if !scenes.is_empty() {
                 let first = scenes.iter().find(|s| !s.blocks.is_empty()).map(|s| &s.id);
-                let opening = project.styled_opening(chapter, first, highlights, styles);
-                book.chapters.push(Chapter { opening, id: chapter.id.clone(), title: chapter.title.clone(), scenes });
+                let heading = chapter.is_chapter(project.levels());
+                let opening = heading.then(|| project.styled_opening(chapter, first, highlights, styles)).flatten();
+                let title = if heading || chapter.prints_heading(project.levels()) {
+                    chapter.title.clone()
+                } else {
+                    String::new()
+                };
+                book.chapters.push(Chapter { opening, id: chapter.id.clone(), title, scenes });
                 let end = book.chapters.len();
                 let ancestors = project.structure.ancestors(&chapter.id);
                 let inside = match scope {
@@ -308,13 +285,8 @@ impl Book {
                     },
                     None => ancestors.as_slice(),
                 };
-                for section in inside {
-                    let levels = project.levels();
-                    let Some(level) = levels.get(&section.level) else { continue };
-                    if !(level.role.is_none() && level.in_book) {
-                        continue;
-                    }
-                    let depth = levels.ancestors(&section.level).len();
+                for (depth, section) in inside.iter().filter(|s| s.prints_heading(project.levels())
+                    && !s.is_manuscript(project.levels())).enumerate() {
                     if let Some(division) = book.divisions.iter_mut().find(|d| d.id == section.id) {
                         division.chapters.end = end;
                         continue;

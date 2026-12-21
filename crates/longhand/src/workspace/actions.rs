@@ -6,6 +6,12 @@ actions!(
     workspace,
     [
         NewScene,
+        NewDocument,
+        NewManuscriptFolder,
+        NewManuscript,
+        NewTopLevelFolder,
+        ChangeRole,
+        MakeFolder,
         /// Make a section of the manuscript's lowest level (a chapter), with a first scene in it.
         NewSection,
         /// Make a section of a level you choose, such as a part.

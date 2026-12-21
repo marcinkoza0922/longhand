@@ -36,7 +36,7 @@ impl Project {
                 let mut next = self.structure.clone();
                 let section = next
                     .section_mut(id)
-                    .filter(|s| self.levels().is_chapter_level(&s.level))
+                    .filter(|s| s.is_chapter(self.levels()))
                     .ok_or_else(|| Error::Invalid(format!("No chapter “{id}”")))?;
                 section.template = choice;
                 self.apply_move(&self.structure.clone(), next)
@@ -108,7 +108,7 @@ impl Project {
         })
     }
 
-    pub(super) fn initial_pov(&self, chapter: &Slug, choice: Option<&Slug>) -> Option<Slug> {
+    pub fn initial_pov(&self, chapter: &Slug, choice: Option<&Slug>) -> Option<Slug> {
         let book = self.manuscript_of(chapter).map(|s| &s.id);
         self.template(Kind::Scene, book, choice).pov.clone()
     }

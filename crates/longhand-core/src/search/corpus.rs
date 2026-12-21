@@ -318,7 +318,7 @@ fn manuscript(project: &Project, docs: &mut Vec<Doc>, planning: bool) {
     };
     let places = project.chapter_places();
     for section in &project.structure.sections {
-        if planning && !project.levels().is_leaf(&section.level) {
+        if planning && !section.is_file(project.levels()) {
             docs.push(Doc {
                 target: DocRef::Section(section.id.clone()),
                 title: section.title.clone(),

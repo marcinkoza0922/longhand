@@ -133,6 +133,7 @@ fn adding_from_board_follows_numbering_patterns_and_smart_delete_handles_blank_i
 
     // Adding an Act at Project root detects Roman pattern "Act I", "Act II" -> suggests "Act III".
     novel.click("planning-add");
+    novel.click("menu-item-New act");
     assert!(novel.cx.update(|w, cx| w.has_active_dialog(cx)));
     novel.keys("enter");
     novel.workspace.read_with(novel.cx, |ws, _| {
@@ -154,6 +155,7 @@ fn adding_from_board_follows_numbering_patterns_and_smart_delete_handles_blank_i
     // Adding a scene inside Chapter 2 via its inline '+' prompts for a title.
     novel.click("outline-section-chapter-2");
     novel.click("add-in-chapter-2");
+    novel.click("menu-item-New scene");
     assert!(novel.cx.update(|w, cx| w.has_active_dialog(cx)));
     novel.type_text("Aftermath");
     novel.keys("enter");

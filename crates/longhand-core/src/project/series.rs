@@ -1,4 +1,4 @@
-//! Book boundaries come from the schema and section ancestry, never from
+//! Book boundaries come from item roles and section ancestry, never from
 //! names. The project and all story data remain shared.
 
 use uuid::Uuid;
@@ -8,13 +8,28 @@ mod tests;
 
 use crate::levels::BookSettings;
 use crate::manifest::{Goals, MANIFEST_FILE};
-use crate::structure::{Section, Structure};
+use crate::structure::{Section, SectionRole, Structure};
 use crate::{Error, Project, Result, Slug};
 
 impl Project {
     pub fn manuscripts(&self) -> impl Iterator<Item = &Section> {
         let levels = self.levels();
-        self.structure.sections.iter().filter(|s| levels.is_manuscript(&s.level))
+        self.structure.sections.iter().filter(|s| s.is_manuscript(levels))
+    }
+
+    /// The implicit single novel is also a boundary when offering children.
+    /// Once manuscripts are explicit, plain top-level folders can host them.
+    pub fn root_role(&self) -> SectionRole {
+        if self.manuscripts().next().is_some() {
+            SectionRole::Plain
+        } else {
+            SectionRole::Manuscript
+        }
+    }
+
+    pub fn parent_role(&self, parent: Option<&Slug>) -> SectionRole {
+        let role = self.structure.enclosing_role(parent, self.levels());
+        if role == SectionRole::Plain { self.root_role() } else { role }
     }
 
     pub fn manuscript(&self, id: &Slug) -> Option<&Section> {
@@ -27,9 +42,6 @@ impl Project {
     }
 
     pub fn scene_manuscript(&self, scene: &Slug) -> Option<&Section> {
-        if !self.levels().has_manuscripts() {
-            return None;
-        }
         self.manuscript_of(&self.structure.section_of(scene)?.id)
     }
 
@@ -40,20 +52,20 @@ impl Project {
                 .manuscript(id)
                 .map(Some)
                 .ok_or_else(|| Error::Invalid(format!("there is no manuscript “{id}” in this project"))),
-            None if !self.levels().has_manuscripts() => Ok(None),
+            None if self.manuscripts().next().is_none() => Ok(None),
             None => Err(Error::Invalid("choose a manuscript in this series first".into())),
         }
     }
 
     pub fn check_book_boundaries(&self) -> Result<()> {
-        if !self.levels().has_manuscripts() {
+        if !self.structure.has_roles() && !self.levels().has_manuscripts() {
             return Ok(());
         }
         if let Some(mistake) = self.structure.mistakes(self.levels()).first() {
             let title = self.structure.section(&mistake.section).map_or("", |s| s.title.as_str());
             return Err(Error::Invalid(format!("Check “{title}” in Project before exporting. {}", mistake.message)));
         }
-        if self.manuscripts().next().is_none() {
+        if !self.structure.has_roles() && self.manuscripts().next().is_none() {
             return Err(Error::Invalid("add a manuscript to the project before exporting".into()));
         }
         Ok(())
@@ -83,6 +95,10 @@ impl Project {
         goals
     }
 
+    pub(crate) fn publication_uuid(&self) -> Uuid {
+        Uuid::new_v5(&self.manifest.id, b"longhand:publication")
+    }
+
     pub(crate) fn book_uuid(&self, id: &Slug) -> Uuid {
         if let Some(uuid) = self.book_settings(Some(id)).and_then(|b| b.epub_id) {
             return uuid;
@@ -94,6 +110,45 @@ impl Project {
             uuid = Uuid::new_v5(&uuid, id.as_str().as_bytes());
         }
         uuid
+    }
+
+    /// Add a peer of the current novel. Until there's a second root the
+    /// binder's single manuscript is implicit. Give it a stable identity
+    /// and keep everything already in reading order together under it.
+    pub fn add_top_level(&mut self, role: SectionRole, title: &str) -> Result<Slug> {
+        if !matches!(role, SectionRole::Manuscript | SectionRole::Plain) {
+            return Err(Error::Invalid("Choose a manuscript or folder.".into()));
+        }
+        let title = title.trim();
+        if title.is_empty() {
+            return Err(Error::Invalid("Enter a title.".into()));
+        }
+        if self.manuscripts().next().is_some() {
+            return self.create_folder(role, title, None);
+        }
+
+        let (text, disk) = self.read_current_manifest()?;
+        if disk.manuscript != self.manifest.manuscript || disk.title != self.manifest.title {
+            return Err(Error::ChangedOnDisk(self.root().join(MANIFEST_FILE)));
+        }
+        let mut next = self.structure.clone();
+        let first = next.append_folder(SectionRole::Manuscript, self.title(), None);
+        for item in &mut next.sections {
+            if item.id != first && item.parent.is_none() {
+                item.parent = Some(first.clone());
+            }
+        }
+        // Appending also arranges parents before their children.
+        let id = next.append_folder(role, title, None);
+        if let Some(mistake) = next.mistakes(self.levels()).first() {
+            return Err(Error::Invalid(mistake.message.clone()));
+        }
+        // The original title keeps its EPUB identity across the change.
+        let key = format!("manuscript.books.{first}.epub_id");
+        let edited = crate::manifest::edit::set_key(&text, &key, Some(&self.publication_uuid().to_string().into()))
+            .map_err(Error::Invalid)?;
+        self.write_structure_and_manifest(&next, &text, &edited)?;
+        Ok(id)
     }
 
     /// Wrap the current top-level structure in a new Manuscript level named
@@ -158,13 +213,13 @@ impl Project {
 
 impl Structure {
     pub fn manuscript_of(&self, id: &Slug, levels: &crate::levels::Levels) -> Option<&Section> {
-        if !levels.has_manuscripts() {
+        if !levels.has_manuscripts() && !self.has_roles() {
             return None;
         }
         let section = self.section(id)?;
-        if levels.is_manuscript(&section.level) {
+        if section.is_manuscript(levels) {
             return Some(section);
         }
-        self.ancestors(id).into_iter().find(|s| levels.is_manuscript(&s.level))
+        self.ancestors(id).into_iter().find(|s| s.is_manuscript(levels))
     }
 }

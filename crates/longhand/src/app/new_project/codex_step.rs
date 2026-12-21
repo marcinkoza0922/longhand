@@ -232,7 +232,7 @@ impl super::LonghandApp {
     pub(in crate::app) fn quick_start_project(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let base = super::default_projects_dir();
         let (path, title) = next_untitled_project(&base);
-        match longhand_core::Project::create(&path, title) {
+        match longhand_core::Project::create_with_preset(&path, title, longhand_core::levels::ProjectPreset::ChapterOnly, &[]) {
             Ok(project) => self.show_project(project, crate::workspace::Start::Writing, window, cx),
             Err(e) => self.show_error(e.to_string(), cx),
         }

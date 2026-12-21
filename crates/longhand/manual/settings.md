@@ -122,12 +122,8 @@ In a [series](structure.md#writing-a-series), use the selector beside **Byline, 
 The pages:
 
 - **Novel** sets the title, author and startup view.
-- **Structure** covers the levels above the scene, such as parts and chapters:
-  their names, which are required, which are in the book, and presets. A
-  change that moves or removes something asks first. See
-  [Levels](structure.md#levels).
-- [Schemas](structure.md#planning-fields) defines fields on scenes, manuscript
-  levels and [Codex types](codex.md#the-type-editor). Choose a type to edit
+- [Schemas](structure.md#planning-fields) defines fields on documents, folders,
+  [manuscript roles](structure.md#levels) and [Codex types](codex.md#the-type-editor). Choose a type to edit
   its details and groups or create a new type.
 - [Templates](structure.md#templates) sets chapter headings and breaks
   between scenes. Each book can offer its own choices.

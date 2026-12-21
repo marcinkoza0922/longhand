@@ -129,7 +129,7 @@ impl Project {
         updated.fields = fields;
         let after = table(&updated)?;
         let edited = edit::section(&text, "manuscript", &before, &after).map_err(Error::Invalid)?;
-        let edited = edit::set_key(&edited, "format", Some(&i64::from(FIELDS_FORMAT).into())).map_err(Error::Invalid)?;
+        let edited = edit::set_key(&edited, "format", Some(&i64::from(disk.format.max(FIELDS_FORMAT)).into())).map_err(Error::Invalid)?;
         check_file_unchanged(&path, &text)?;
         self.write_manifest_text(&edited)
     }
@@ -151,6 +151,12 @@ impl Project {
     }
 
     pub fn set_scene_field(&mut self, id: &Slug, key: &str, value: Option<Value>) -> Result<()> {
+        if let Some(item) = self.structure.section_of(id)
+            && !item.uses_scene_fields(self.levels())
+            && self.manifest.manuscript.fields.iter().any(|f| f.key == key && f.on_level(&item.level))
+        {
+            return self.set_section_field(&item.id.clone(), key, value);
+        }
         let mut meta = self.scene(id).ok_or_else(|| no_scene(id))?.meta().clone();
         let leaf = self.scene_level(id).map(|l| l.id.clone());
         let target = self

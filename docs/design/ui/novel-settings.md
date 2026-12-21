@@ -50,30 +50,14 @@ use that selection. Reset removes an override and restores inheritance.
 
 - **Novel**: Title, Author · Startup view (overrides the
   writer's Startup setting).
-- **Schemas** merges [Project structure](../sections/manuscript-levels.md#changing-the-schema)
-  (milestones 16 and 32) and custom [fields](../improvements/manuscript-fields.md)
-  into a full-pane split view: a live **Schema tree** on the left showing
-  **Project** (nested folder levels with base leaf levels as text files) and
-  **Codex** (every [Codex type](../sections/codex.md), including hidden empty
-  types, with its nested [subtypes](../sections/codex.md#subtypes)), and
-  the selected item's editor on the right. In both trees, items with no children
-  aren't expandable, **+** adds a child level or subtype (never a field), and
-  items can be dragged to reparent or reorder. Giving a base text-file level a
-  child converts its existing text files into folders holding child text files
-  automatically. Fields are added, edited,
-  drag-reordered, and deleted in the right-hand pane. Renaming a Project level
-  or Codex type derives its ID automatically, rejecting duplicate sibling names.
-  Red **Delete** buttons are disabled whenever a Project level still has
-  sublevels or sections (or is the sole level), or a Codex type still has
-  subtypes or entries. Project levels inside a manuscript show **Include in
-  manuscript** and never **Manuscript**; levels outside a
-  manuscript show **Manuscript** (disabled when a sublevel is already a
-  manuscript; manuscript levels have a distinct color and book icon) and never
-  **Include in manuscript**. **Type details…** opens a modal
-  dialog to edit a Codex type's name, plural and icon; subtypes show inherited
-  fields with **Disable** / **Enable** toggles alongside their own fields;
-  adding or editing a field opens a modal field editor over the schema tree.
-  **+ New level…** and **+ New type…** create top-level items.
+- **Schemas** lists [manuscript roles](../sections/manuscript-levels.md#changing-the-schema)
+  and [Codex types](../sections/codex.md) on the left. Add, edit,
+  drag to reorder or delete [fields](../improvements/manuscript-fields.md)
+  on the right. The manuscript list includes Document and Folder and
+  preserves existing field targets. The binder controls manuscript order.
+  Codex types retain their hierarchy. Use **+** for a subtype and drag
+  types to move them. **Type details…** edits the name, plural and icon.
+  Subtypes can disable inherited fields. Only empty types can be deleted.
 - [Templates](../improvements/chapter-and-scene-templates.md) lists shared chapter and scene templates and opens a modal dialog to create or edit a template with a live preview of headings, first-scene choices, marker and POV defaults. Each manuscript can offer a different selection.
 - **Language**: Dialect · Dictionary (a list; the same words as "Add to
   dictionary") · Grammar rules: every Harper rule with a switch, its

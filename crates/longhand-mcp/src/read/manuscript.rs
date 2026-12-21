@@ -17,7 +17,8 @@ pub fn list_structure(server: &mut Server) -> ToolResult {
     let project = &server.project;
     let levels = project.levels();
     let lowest = levels.chapter_level().lower();
-    let kinds: Vec<String> = levels.iter().map(|level| plural_name(&level.lower())).collect();
+    let kinds: Vec<String> = levels.field_types().filter(|level| !project.structure.has_roles()
+        && levels.get(&level.id).is_some() || project.structure.sections.iter().any(|s| s.level == level.id)).map(|level| plural_name(&level.lower())).collect();
     let mut out = format!("# {}: {} in reading order\n", project.title(), list(&kinds));
     if !project.manifest.manuscript.fields.is_empty() {
         writeln!(out, "\nPlanning fields (read-only, in display order)\n\n{}",
@@ -33,8 +34,8 @@ pub fn list_structure(server: &mut Server) -> ToolResult {
     let mut numbers: HashMap<&Slug, usize> = HashMap::new();
     let mut leaf_in_parent: HashMap<Option<Slug>, usize> = HashMap::new();
     for (section, depth) in project.structure.sections.iter().zip(project.structure.depths()) {
-        if levels.is_leaf(&section.level)
-            && !levels.is_chapter_level(&section.level)
+        if section.role.is_none() && section.is_file(levels) && !section.is_manuscript(levels)
+            && !section.is_chapter(levels)
             && let [scene_id] = section.scenes.as_slice()
         {
             let count = leaf_in_parent.entry(section.parent.clone()).or_default();
@@ -45,7 +46,7 @@ pub fn list_structure(server: &mut Server) -> ToolResult {
             scene_line(&mut out, project, &format!("{count}."), scene_id);
             continue;
         }
-        if levels.is_manuscript(&section.level) {
+        if section.is_manuscript(levels) {
             numbers.retain(|level, _| **level == section.level);
         }
         let number = numbers.entry(&section.level).or_default();
@@ -59,11 +60,15 @@ pub fn list_structure(server: &mut Server) -> ToolResult {
             section.id,
             project.section_word_count(&section.id)
         ).ok();
+        if let Some(role) = section.role {
+            let kind = if section.is_file(levels) { "document" } else { "folder" };
+            writeln!(out, "{kind}, role `{}`", role.name().to_lowercase()).ok();
+        }
         if !section.custom.is_empty() {
             writeln!(out, "custom = {}", serde_json::json!(section.custom)).ok();
         }
         let holds_sections = project.structure.subtree(&section.id).is_some_and(|inside| inside.len() > 1);
-        if levels.is_chapter_level(&section.level) && !holds_sections && section.scenes.is_empty() {
+        if section.is_chapter(levels) && !holds_sections && section.scenes.is_empty() {
             out.push_str("\nNo scenes.\n");
         } else if section.scenes.is_empty() && !holds_sections {
             out.push_str("\nEmpty.\n");

@@ -113,7 +113,7 @@ impl Workspace {
             let title = self.project.book_section(id)?.map_or(self.project.title(), |s| &s.title);
             Ok(export::Preview { id: id.cloned(), title: title.to_owned(), cover })
         };
-        let previews = if self.project.levels().manuscript().is_some() {
+        let previews = if self.project.manuscripts().next().is_some() {
             self.project.manuscripts().map(|s| preview(Some(&s.id))).collect::<longhand_core::Result<_>>()?
         } else {
             vec![preview(None)?]

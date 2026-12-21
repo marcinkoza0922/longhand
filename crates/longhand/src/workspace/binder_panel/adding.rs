@@ -14,12 +14,11 @@ use gpui_kit::component::tree::TreeState;
 use gpui_kit::component::{IconName, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use longhand_core::Slug;
-use longhand_core::levels::Levels;
+use longhand_core::structure::SectionRole;
 
 use super::super::notes::{NewNote, NewNoteFolder, NewNoteFromTemplate};
-use super::super::sections::NewSectionOf;
-use super::super::{NewCalendar, NewEntity, NewScene, NewSection, Workspace};
+use super::super::items::NewSectionOf;
+use super::super::{NewCalendar, NewDocument, NewEntity, NewManuscript, NewManuscriptFolder, NewScene, NewSection, NewTopLevelFolder, Workspace};
 use crate::binder::{self, BinderRef};
 
 /// A row's hover group: its **+** shows with the pointer anywhere on it.
@@ -35,34 +34,18 @@ fn addition(label: &'static str, action: impl Action) -> Addition {
     (label.into(), Box::new(action))
 }
 
-/// A section or leaf text file of `level`.
-fn new_section(levels: &Levels, level: &Slug, name: &str) -> Addition {
-    let action: Box<dyn Action> = if levels.chapter_level().id == *level && !levels.is_leaf(level) {
-        Box::new(NewSection)
-    } else if levels.is_leaf(level) && levels.lowest().id == *level && levels.get(level).is_some_and(|l| !l.in_book) {
-        Box::new(NewScene)
-    } else {
-        Box::new(NewSectionOf { level: level.clone() })
-    };
-    (format!("New {name}").into(), action)
-}
-
-/// Only the direct top-level items under Project.
-pub(super) fn in_manuscript(levels: &Levels) -> Vec<Addition> {
-    levels
-        .children(None)
-        .into_iter()
-        .map(|level| new_section(levels, &level.id, &level.lower()))
-        .collect()
-}
-
-/// Only the direct child levels of `level`.
-pub(super) fn in_section(levels: &Levels, level: &Slug) -> Vec<Addition> {
-    levels
-        .children(Some(level))
-        .into_iter()
-        .map(|inner| new_section(levels, &inner.id, &inner.lower()))
-        .collect()
+/// A plain folder inherits its nearest enclosing boundary.
+pub(super) fn in_section(outer: SectionRole) -> Vec<Addition> {
+    outer.additions().map(|(role, file, name)| {
+        let action: Box<dyn Action> = match role {
+            SectionRole::Plain if file => Box::new(NewDocument),
+            SectionRole::Plain => Box::new(NewManuscriptFolder),
+            SectionRole::Scene => Box::new(NewScene),
+            SectionRole::Chapter => Box::new(NewSection),
+            SectionRole::Part | SectionRole::Act | SectionRole::Book | SectionRole::Manuscript => Box::new(NewSectionOf { role }),
+        };
+        (format!("New {}…", name.to_lowercase()).into(), action)
+    }).collect()
 }
 
 pub(super) fn in_codex() -> Vec<Addition> {
@@ -85,12 +68,11 @@ pub(super) fn in_notes() -> Vec<Addition> {
 /// What a row's **+** offers: nothing for a row that holds nothing.
 fn in_row(
     row: &SharedString,
-    levels: &Levels,
-    sections: &HashMap<SharedString, Slug>,
+    sections: &HashMap<SharedString, SectionRole>,
     entity_types: &HashMap<SharedString, String>,
 ) -> Vec<Addition> {
     if let Some(level) = sections.get(row) {
-        return in_section(levels, level);
+        return in_section(*level);
     }
     if let Some(name) = entity_types.get(row) {
         return in_entity_type(name);
@@ -104,7 +86,7 @@ fn in_row(
         (binder::NOTES, in_notes),
     ];
     if *row == binder::MANUSCRIPT.id() {
-        return in_manuscript(levels);
+        return in_section(SectionRole::Manuscript);
     }
     if let Some((_, additions)) = groups.into_iter().find(|(group, _)| group.id() == *row) {
         return additions();
@@ -126,9 +108,8 @@ pub(super) struct Adding {
     binder: Entity<TreeState>,
     /// Where the commands run.
     focus: FocusHandle,
-    levels: Levels,
     /// Each section's level, by its row's id.
-    sections: HashMap<SharedString, Slug>,
+    sections: HashMap<SharedString, SectionRole>,
     /// Each Codex type/subtype's singular name, by its row's id.
     entity_types: HashMap<SharedString, String>,
 }
@@ -137,7 +118,7 @@ impl Adding {
     /// The **+** of row `ix`, if it can hold something. It shows with the
     /// pointer on the row, and on the selected row.
     pub(super) fn button(&self, ix: usize, row: &SharedString, selected: bool) -> Option<AnyElement> {
-        let additions = in_row(row, &self.levels, &self.sections, &self.entity_types);
+        let additions = in_row(row, &self.sections, &self.entity_types);
         let (label, action) = additions.first()?;
         let only = (additions.len() == 1).then(|| (label.clone(), action.boxed_clone()));
         let name = format!("binder-add-{row}");
@@ -179,16 +160,51 @@ impl Adding {
 }
 
 impl Workspace {
+    /// Unlike a row's +, this always adds a peer of the first manuscript.
+    pub(super) fn add_top_level_button(&self) -> impl IntoElement {
+        let focus = self.focus.clone();
+        let label = "Add a manuscript or top-level folder";
+        div()
+            .debug_selector(|| "binder-add-top-level".into())
+            .flex_none()
+            .child(
+                Button::new("binder-add-top-level")
+                    .icon(IconName::Plus)
+                    .small()
+                    .ghost()
+                    .accessibility_label(label)
+                    .tooltip(label)
+                    .dropdown_menu(move |menu: PopupMenu, _, _| {
+                        menu.action_context(focus.clone())
+                            .menu("New manuscript…", Box::new(NewManuscript))
+                            .menu("New top-level folder…", Box::new(NewTopLevelFolder))
+                    }),
+            )
+    }
+
     pub(super) fn adding(&self) -> Adding {
-        let sections = self.project.structure.sections.iter();
+        let order = &self.project.structure;
+        let levels = self.project.levels();
+        let root = self.project.root_role();
+        let mut roles = Vec::with_capacity(order.sections.len());
+        let mut sections = HashMap::new();
+        for (s, parent) in order.sections.iter().zip(order.parents()) {
+            let mut role = s.role(levels);
+            if role == SectionRole::Plain {
+                role = parent.and_then(|ix| roles.get(ix).copied()).unwrap_or(root);
+            }
+            roles.push(role);
+            if !s.is_file(levels) {
+                sections.insert(BinderRef::Section(s.id.clone()).id(), role);
+            }
+        }
         let entity_types = self.project.entity_types().map(|(id, ty)| {
             (BinderRef::EntityType(id.clone()).id(), ty.name.clone())
         });
         Adding {
             binder: self.binder.clone(),
             focus: self.focus.clone(),
-            levels: self.project.levels().clone(),
-            sections: sections.map(|s| (BinderRef::Section(s.id.clone()).id(), s.level.clone())).collect(),
+            sections,
             entity_types: entity_types.collect(),
         }
     }

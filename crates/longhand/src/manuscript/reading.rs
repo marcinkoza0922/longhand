@@ -8,7 +8,7 @@ mod draft;
 mod edit;
 mod render;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use gpui_kit::*;
@@ -74,8 +74,8 @@ pub struct ReadingView {
     trailing_headings: Vec<(SharedString, usize, Option<longhand_core::draft::Properties>)>,
     /// Direct child level to offer creating when this parent section is empty.
     empty_child: Option<(Slug, String)>,
-    /// Direct leaf child level when viewing a chapter/container that holds scenes.
-    leaf_child: Option<(Slug, String)>,
+    /// Direct child to offer in the header when this folder has prose.
+    header_child: Option<(Slug, String)>,
     /// Currently focused / active child scene ID.
     active: Option<Slug>,
     styles: longhand_core::draft::Styles,
@@ -99,7 +99,7 @@ impl ReadingView {
             scenes: Vec::new(),
             trailing_headings: Vec::new(),
             empty_child: None,
-            leaf_child: None,
+            header_child: None,
             active: None,
             styles: Default::default(),
             rows: Vec::new(),
@@ -224,27 +224,38 @@ impl ReadingView {
         let outermost = read.first().map_or(0, |(_, depth)| *depth);
         self.title = match (&self.section, read.first()) {
             (Some(_), Some((section, _))) => section.title.clone().into(),
-            (None, _) if levels.manuscript().is_some() => format!("Project · {}", project.title()).into(),
+            (None, _) if project.manuscripts().next().is_some() => format!("Project · {}", project.title()).into(),
             (Some(_), None) | (None, _) => project.title().to_owned().into(),
         };
-        self.empty_child = match self.section.as_ref().and_then(|id| structure.section(id)) {
-            Some(sec) => levels.children(Some(&sec.level)).into_iter().next().map(|l| (l.id.clone(), l.lower())),
-            None => levels.children(None).into_iter().next().map(|l| (l.id.clone(), l.lower())),
+        // A folder outside all manuscripts is a place to start another
+        // work. A loose scene there would be excluded from every export.
+        use longhand_core::structure::SectionRole;
+        let outer = project.parent_role(self.section.as_ref());
+        let child = if outer == SectionRole::Plain {
+            Some((SectionRole::Manuscript.field_id(false), "manuscript".to_owned()))
+        } else {
+            outer.additions().find(|(_, file, _)| *file)
+                .map(|(role, _, name)| (role.field_id(true), name.to_lowercase()))
         };
-        self.leaf_child = self
-            .section
-            .as_ref()
-            .and_then(|id| structure.section(id))
-            .and_then(|sec| levels.leaf_child(Some(&sec.level)))
-            .map(|l| (l.id.clone(), l.lower()));
+        self.empty_child.clone_from(&child);
+        self.header_child = self.section.as_ref().and(child);
         let mut pending_headings = Vec::new();
-        let mut written_in_chapter: HashMap<Option<Slug>, bool> = HashMap::new();
+        let mut written = false;
+        let mut active = self.section.as_ref().and_then(|id| structure.ancestors(id)
+            .into_iter().rev().find(|s| s.is_chapter(levels))).map(|s| (0, s));
         for (section, depth) in read {
-            let is_leaf = levels.is_leaf(&section.level);
-            let leaf_prints_heading =
-                is_leaf && levels.get(&section.level).is_some_and(|l| l.in_book || l.role.is_some());
-            if !is_leaf || leaf_prints_heading {
-                let chapter = levels.is_chapter_level(&section.level);
+            if active.is_some_and(|(d, _)| d >= depth) {
+                active = None;
+                written = false;
+            }
+            let chapter = section.is_chapter(levels);
+            if chapter {
+                active = Some((depth, section));
+            }
+            let heading = section.prints_heading(levels) || section.is_manuscript(levels);
+            let leaf_prints_heading = section.is_file(levels) && heading;
+            if heading {
+                written = false;
                 let first = structure
                     .scenes_in(&section.id)
                     .find(|id| project.scene(id).is_some_and(|s| !s.prose().trim().is_empty()));
@@ -253,14 +264,12 @@ impl ReadingView {
                 let style = opening.as_ref().and_then(|o| o.style()).cloned();
                 pending_headings.push((title.clone().into(), depth - outermost, style));
             }
-            let chapter_sec = if is_leaf {
-                section.parent.as_ref().and_then(|pid| structure.section(pid)).unwrap_or(section)
-            } else {
-                section
-            };
+            if section.scenes.is_empty() {
+                continue;
+            }
+            let chapter_sec = active.map_or(section, |(_, s)| s);
             let book = project.manuscript_of(&chapter_sec.id).map(|s| &s.id);
             let template = project.chapter_template(chapter_sec);
-            let written = written_in_chapter.entry(Some(chapter_sec.id.clone())).or_default();
             for id in &section.scenes {
                 let Some(scene) = project.scene(id) else { continue };
                 let old = kept.remove(id);
@@ -286,14 +295,14 @@ impl ReadingView {
                         (scene.prose().to_owned(), project.scene_word_count(id), blocks, None, false, Vec::new())
                     }
                 };
-                let marker = (*written && !blocks.is_empty() && !leaf_prints_heading).then(|| {
+                let marker = (written && !blocks.is_empty() && !leaf_prints_heading).then(|| {
                     project
                         .scene_marker(template, book, scene.meta())
                         .unwrap_or_else(|| project.project_marker())
                         .to_owned()
                         .into()
                 });
-                *written |= !blocks.is_empty();
+                written |= !blocks.is_empty();
                 let title = scene.meta().title.clone().into();
                 self.scenes.push(Scene {
                     id: id.clone(),

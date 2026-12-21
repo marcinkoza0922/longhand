@@ -7,9 +7,10 @@ The manuscript is scenes in chapters, and chapters, if you like, in parts. You b
 
 | To | Use |
 |---|---|
-| Add a scene | {workspace::NewScene}: after the selected scene, at the end of the selected chapter (or of the selected part's last one), or at the end of the manuscript |
+| Add a document or folder | Click **+** on a folder or on **Manuscript** and choose **New document…** or **New folder…** |
+| Add a scene | {workspace::NewScene} adds one after the selected document or inside the selected folder |
 | Add a chapter | {workspace::NewSection}: after the selected chapter (or the selected scene's), with a first scene in it |
-| Add a part | **New section…** ({workspace::NewSectionOfLevel}) and choose the level, or **New part** in the binder's right-click menu. It starts empty |
+| Add a part | **New section…** ({workspace::NewSectionOfLevel}) and choose **Part**, or use **New part…** in the binder's right-click menu. It starts empty |
 | Rename the selected scene, chapter or part | **Rename…** ({workspace::RenameItem}) |
 | Change its ID | **Change ID…** ({workspace::ChangeItemId}) |
 | Move it earlier or later | **Move item up** ({workspace::MoveItemUp}) and **Move item down** ({workspace::MoveItemDown}) |
@@ -21,7 +22,7 @@ Or use the pointer: the [**+** on a row](#adding-from-the-binder) adds to it, an
 
 If a move would change what a POV character or the reader knows, [check the preview](planning.md#checking-a-move) before deciding.
 
-In the tree these commands act on the highlighted row. A group such as **Project** or **Editorial** and an empty result list have no scene to move, rename or delete. Right-click commands apply to the row you clicked. In the corkboard and outline, commands follow the selected card or row.
+In the tree these commands act on the highlighted row. A group such as **Manuscript** or **Codex** and an empty result list have no scene to move, rename or delete. Right-click commands apply to the row you clicked. In the corkboard and outline, commands follow the selected card or row.
 
 Adding a scene or section from the binder's **+**, right-click menu, or planning views prompts for its title and follows any detected numbering pattern in existing titles (such as *Act 1*, *Act 2* → *Act 3* or *Act I*, *Act II* → *Act III*). Choosing **New scene** in a chapter’s **Continuous draft** skips the prompt and inherits the chapter's title. For a scene, you can leave the title blank: after a save, the binder shows the opening words in place of “Untitled scene”. You can [filter](#filtering) by those words or use them in **Go to scene…**. Giving the scene a title replaces that label. Clear the title to show the opening words again.
 
@@ -41,14 +42,11 @@ The order of parts, chapters and scenes is kept in one file, `manuscript/structu
 <!-- keywords: custom, metadata, planning, choices, location, tension, dramatic question -->
 
 Open **Project settings › Schemas** or run **Manage schemas…**.
-The live **Schema tree** on the left shows **Project** (your levels nested like
-directories, where base levels with no sublevels are text files) and **Codex** (every [entry type](codex.md#the-type-editor),
-with its subtypes). Select any item to edit its settings and fields in the
-right-hand pane, and choose **Add field** or **Edit** to edit a field in a modal
-dialog. Drag levels or Codex types in the tree to rearrange or reparent them,
-and drag fields up or down in the right-hand list to reorder them.
-Right-click a chapter and choose **Edit chapter schema…** to go straight
-to the fields shared by all chapters.
+Under **Manuscript**, select **Document**, **Folder** or a role such as
+**Chapter**. Under **Codex**, select an [entry type](codex.md#the-type-editor)
+or subtype. Choose **Add field** or **Edit** in the right-hand pane.
+Drag fields up or down to reorder them. You can also right-click a chapter
+and choose **Edit chapter schema…** to open its shared fields.
 
 To set a scene’s location, choose **Scene › Add field**, name it *Location*, choose **Codex
 reference**, and limit it to the Location type. Try an entry ID in
@@ -135,56 +133,75 @@ Saving templates or explicit assignments switches the project to
 [format 7](files.md#the-project-folder). Older versions cannot open it.
 
 ## Levels
-<!-- keywords: parts, acts, books, volumes, prologue, sequence, hierarchy, manuscript structure, schema -->
+<!-- keywords: roles, parts, acts, books, volumes, prologue, sequence, hierarchy, manuscript structure, schema -->
 
-What the project is divided into is up to you. Choose a starting structure preset when creating a [new project](getting-started.md#creating-or-opening-a-project) (**Act › Chapter › Scene** by default, with optional front- and back-matter leaf sections), or shape the levels at any time under **Project** on the **Schemas** page of [Project settings](settings.md#project-settings):
+Arrange documents and folders in the order you want readers to see them.
+A plain folder groups drafts without printing its name. Click it to work on
+all its documents together in [Continuous draft](planning.md#continuous-draft).
 
-- **Base levels are text files**: any level with no sublevels is a text file (shown with a file icon). Parent levels that have sublevels are folders; clicking a parent section in the binder opens all of its descendant text files on one editable page.
-- **Add levels like directories**: click **+** on **Project** (or **New level…**) to add a top-level item, or click **+** on any level to add a sublevel underneath it with any name you like. Giving a base text-file level a child automatically converts its existing text files into folders holding child text files with their prose intact.
-- **Rearrange by dragging**: drag a level in the schema tree onto **Project** or onto, above or below another level to reparent or reorder it.
-- **Rename** a level by editing its **Name** field. Its ID derives automatically from its name, updating its sections, custom fields, section references and saved views. The app uses the new name everywhere: rename Chapter to "Sequence" and the binder's menu says **New sequence**.
-- **Delete**: delete any level once it has no sublevels and no sections (and is not the only remaining level).
-- **Include in manuscript**: shown only on sublevels of a **Manuscript** level (never alongside **Manuscript**). On by default, the level's titles are printed in [exports](export.md#parts-in-the-book). Turn it off for a level whose titles shouldn't print as headings, such as scenes or planning acts.
-- **Manuscript**: shown only on levels outside a manuscript (never alongside **Include in manuscript**). Marks each section at this level as its own manuscript with a distinct color and book icon in the tree and binder. Manuscripts cannot be nested: this toggle is disabled if any sublevel is already marked **Manuscript**, though you can organize multiple manuscript levels under different non-manuscript parent levels.
+Right-click a document or folder and choose **Change role…**. Choose
+**None** to remove its role. A title such as *Chapter 3* by itself has no
+effect on the printed book.
 
-Where this manual says "chapter", it means the project's chapter level, whatever you call it.
-
-A change that moves or wraps sections asks first, and says what:
-
-| Change | What happens |
+| Choose | When you want |
 |---|---|
-| Rename a level, or add a top-level item | Nothing moves; renaming updates the level's ID and references |
-| Add a sublevel under a base text-file level | Existing text files become folders, each holding a child text file with its prose intact |
-| Move a level to another parent | Sections stay in reading order and reattach to valid ancestors |
-| Turn on **Manuscript** | Sections below it that sit outside one are wrapped in a new manuscript section |
+| **Manuscript** | A work you can export separately |
+| **Book** | A large division within one work |
+| **Part** or **Act** | A division with a printed title |
+| **Chapter** | One chapter heading for a single document or a whole folder |
+| **Scene** | A scene without a printed title |
 
-Scenes are never lost, and their order never changes. Such a change is one entry in the project's history, after a snapshot of the novel as it was.
+Skip any levels you like. A role can contain only roles farther down the
+table, even with plain folders in between. For example, you can put scenes
+inside a chapter, but another chapter or an act must go outside it. **Change
+role…** offers choices that fit both the parent and the contents.
 
-**Misplaced sections.** If `structure.toml` is changed outside Longhand so that something is where the levels don't allow it, such as a part inside a chapter, it stays where the file has it and the binder marks it "● misplaced". Point at the mark to see what is wrong, then move it or change the levels.
+To draft a chapter in one file, choose **New document…**, give it a title
+and change its role to **Chapter**. To divide it later, choose **Convert to
+folder**. The chapter keeps its title and your original text becomes its first
+child. **Split scene here** does this automatically when splitting a chapter
+or manuscript document. Use binder undo to undo a role change or conversion.
+
+Longhand saves these changes in [format 10](files.md#the-project-folder).
+Older versions cannot open the updated project. If an outside edit leaves a
+misplaced item, point at its binder warning and move it or change its role.
 
 ## Writing a series
-<!-- keywords: multiple manuscripts, series, volumes, shared codex, sequel, book -->
+<!-- keywords: volume, books, multiple manuscripts, shared codex, anthology, sequel -->
 
-Choose the **Series** preset when creating a new project, or open **Project settings › Schemas**, select any level that is not inside a manuscript, and check **Manuscript**. You can also nest manuscript levels under non-manuscript organizing levels (for example, *Trilogy › Book* alongside *Anthology › Story*). Longhand saves a checkpoint before wrapping existing chapters. Older versions cannot open a series.
+To start a sequel, open the **Manuscript** tab and click **+** beside
+**Filter**. Choose **New manuscript…**, enter its title and click **Create**.
+Longhand keeps the original draft together under the project title and
+opens the new manuscript beside it in the binder. Choose **New scene** to
+start writing, or use **+** on the new manuscript to add a chapter.
 
-Manuscript levels and their sections appear in a distinct color with a book icon in both the schema tree and the binder. Use **+** on **Project** (or on a parent organizing level) to add a manuscript. Give it a title with **Rename…**, then add chapters and scenes from its row. Each manuscript has its own Chapter 1. Select a manuscript or a scene in it before creating or importing material. If there’s no clear destination Longhand asks you to choose one. Unplaced scenes stay outside all books.
+To group several works, choose **New top-level folder…** from the same
+**+** beside **Filter**. Open the folder and choose **New manuscript**.
+You can also drag existing manuscripts into it. To see all works together,
+click the **Manuscript** tab again while it’s selected.
 
-The Codex, Notes, threads, findings and history are shared. Reader knowledge carries over in binder order. Character knowledge follows story time. Check the preview before moving a chapter or scene between books. **Undo Binder Change** restores the previous order.
+If your volumes already have their own folders, choose **Change role… ›
+Manuscript** on each folder. A single document can also be a manuscript.
 
-To return to one manuscript, clear **Manuscript** on that level to keep the titles as ordinary section titles and remove per-manuscript overrides. The combined work uses the project title, byline, cover and goals. You can recover the earlier version from History.
+Each manuscript has its own title, chapter numbering, export, cover and
+goals. All share the Codex. Select a manuscript before importing into it.
+Use **Convert to folder** first if the work is one document.
+
+Once you designate any manuscripts, only items inside the selected work
+appear in its export. Look for warnings on documents outside all works.
+Move them into a manuscript or give them their own manuscript role.
+Clear the last **Manuscript** role to export the project as one work again.
 
 ## The binder
 <!-- keywords: sidebar, outline, navigator, tree, project panel -->
 
-The binder lists, from the top:
+Switch between the three tabs at the top of the binder.
 
-- **Project** contains the parts, chapters and scenes, in reading order, each with its word count;
-- **Unplaced scenes**, if there are any;
-- **Codex**: the types (Characters, Events, Locations, …), each with its [subtypes](codex.md#subtypes) and entries, followed under a **World** divider by **Timeline**, **Knowledge Matrix**, and calendars. **Timeline** and **Knowledge Matrix** are always shown even when empty; see [The Codex](codex.md);
-- **Editorial**: your style sheet, instructions, checks, rules and **Findings**;
-- **Notes**, under a line: your own notes and folders, which the story doesn't depend on; see [Notes](notes.md).
+- **Manuscript** lists the draft in reading order, followed by any **Unplaced scenes**. In a series, each manuscript or folder appears by name.
+- **Codex** lists the types (Characters, Events, Locations, …), their subtypes and entries, followed by **Timeline**, **Knowledge Matrix** and calendars. See [The Codex](codex.md).
+- **Notes** holds your own [notes and folders](notes.md) and research.
 
-The Project and Codex headings and their icons have a [color each](appearance.md#thread-colors-and-other-signals). Parts, chapters, types and groups use the ordinary text color, with heavier type for higher levels.
+The Manuscript and Codex headings and their icons have a [color each](appearance.md#thread-colors-and-other-signals). Parts, chapters, types and groups use the ordinary text color, with heavier type for higher levels.
 
 What an agent wrote from scenes that have changed since is marked "● stale", and a collapsed group says how many it holds. The **Findings** group says how many are open.
 
@@ -193,7 +210,9 @@ Clicking any item in the binder — a scene, Codex entry, event, fact, calendar,
 ### Adding from the binder
 <!-- keywords: plus button, new, create, insert -->
 
-Point at a row that can hold something to see its **+**. A selected row that can hold something always shows it. Click **+** to add to that row, even if a different one is selected. A chapter gets a scene, a part gets a chapter, a character group gets a character, and **Events** gets a new event. On Project, Notes and note folders you can choose what to add from a short menu.
+Use **+** beside **Filter** on the **Manuscript** tab to [start a sequel or a folder of manuscripts](#writing-a-series).
+
+Point at a row that can hold something to see its **+**. A selected row that can hold something always shows it. Click **+** to add to that row, even if a different one is selected. In a manuscript folder, choose a document, a folder or one of the roles that fits there. A character group gets a character and **Events** gets a new event.
 
 On **Codex**, **+** opens [New entry…](codex.md#entries) directly. Pick a type, make one or choose **Calendar**.
 
@@ -213,10 +232,10 @@ Rest on a collapsed row to open it, or near the top or bottom of the binder to s
 
 ### The right-click menu
 
-Right-click a row for its commands. The menu leaves your current page in place. **Open in right pane** or **Open in left pane** opens the item [in the other pane](getting-started.md#two-documents-side-by-side). Each folder offers only the **New** commands for its direct child levels or entry type, along with **Rename…**, **Move to…**, **Edit … schema…** and **Delete…**.
+Right-click a row for its commands. The menu leaves your current page in place. **Open in right pane** or **Open in left pane** opens the item [in the other pane](getting-started.md#two-documents-side-by-side). Each folder offers only the **New** commands for the roles or entry type it can contain, along with **Rename…**, **Move to…**, **Edit … schema…** and **Delete…**.
 
-- **Manuscript** offers its top-level **New** items, **Edit structure…**, and links to **Corkboard**, **Outline**, **Threads** and **Continuous draft**.
-- A text file offers **Rename…**, **Move to…**, **Merge with next …**, **Edit … schema…** and **Delete…**.
+- **Manuscript** offers its top-level **New** items, **Manuscript fields…**, and links to **Corkboard**, **Outline**, **Threads** and **Continuous draft**.
+- A placed document offers **Change role…**, **Convert to folder**, **Rename…**, **Move to…**, **Merge with next …**, **Edit … schema…** and **Delete…**.
 - **Codex** offers **New entry…**, **Manage schemas…** and **Show empty types**. A Codex type or subtype offers **New \<type\>…**, **Edit … schema…** and **Delete…** (and **Events** also offers **Open timeline**). An entry offers **Rename…**, **Change type…**, **Edit … schema…**, **Move to Notes…** and **Delete…**. **Timeline** and **Knowledge Matrix** offer quick shortcuts to open their view or create an event or fact.
 - **Editorial** includes **Findings** (showing the open findings count).
 - The rows of **Notes** have [their own commands](notes.md#making-and-arranging-notes).

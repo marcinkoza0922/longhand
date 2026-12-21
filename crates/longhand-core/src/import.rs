@@ -139,7 +139,11 @@ pub fn apply(project: &mut Project, plan: &ImportPlan, source: &str) -> Result<I
 /// Append to the selected book. A missing or stale destination fails before
 /// writing the first chapter.
 pub fn apply_into(project: &mut Project, plan: &ImportPlan, source: &str, manuscript: Option<&Slug>) -> Result<ImportSummary> {
-    project.book_section(manuscript)?;
+    use crate::structure::SectionRole;
+    if project.book_section(manuscript)?.is_some_and(|s| s.is_file(project.levels())) {
+        return Err(Error::Invalid("Convert this manuscript to a folder before importing into it.".into()));
+    }
+    let explicit = project.structure.has_roles();
     // Check every path before writing anything, so a bad plan writes nothing.
     let notes: Vec<(PathBuf, &str)> =
         plan.notes.iter().map(|n| Ok((safe_relative(&n.path)?, n.text.as_str()))).collect::<Result<_>>()?;
@@ -165,16 +169,29 @@ pub fn apply_into(project: &mut Project, plan: &ImportPlan, source: &str, manusc
                 inside = Some(id.clone());
                 continue;
             }
-            let divisions = levels.divisions();
-            let Some(level) = divisions.iter().nth_back(section.up.saturating_sub(1)) else { continue };
             let title = non_empty(&section.title, "Untitled");
-            let id = project.append_section(&level.id, title, inside.as_ref())?;
+            let id = if explicit {
+                let role = match section.up {
+                    1 => SectionRole::Part,
+                    2 => SectionRole::Book,
+                    _ => SectionRole::Plain,
+                };
+                project.create_folder(role, title, inside.as_ref())?
+            } else {
+                let divisions = levels.divisions();
+                let Some(level) = divisions.iter().nth_back(section.up.saturating_sub(1)) else { continue };
+                project.append_section(&level.id, title, inside.as_ref())?
+            };
             made.insert(ix, id.clone());
             inside = Some(id);
             summary.sections += 1;
         }
         let title = non_empty(&chapter.title, "Untitled chapter");
-        let chapter_id = project.append_section(&levels.chapter_level().id, title, inside.as_ref())?;
+        let chapter_id = if explicit {
+            project.create_folder(SectionRole::Chapter, title, inside.as_ref())?
+        } else {
+            project.append_section(&levels.chapter_level().id, title, inside.as_ref())?
+        };
         summary.chapters += 1;
         for (index, scene) in chapter.scenes.iter().enumerate() {
             let title = non_empty(&scene.title, crate::scene::UNTITLED);

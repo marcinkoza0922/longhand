@@ -19,6 +19,7 @@ use crate::ui_state::BinderTab;
 /// Selection, drag state, theme colors and cover settings remain live.
 pub(in crate::workspace) struct RowData {
     pub(super) manuscripts: HashSet<SharedString>,
+    pub(super) roles: HashMap<SharedString, SharedString>,
     pub(super) mistakes: HashMap<SharedString, SharedString>,
     pub(super) icons: HashMap<SharedString, SharedString>,
     pub(super) adding: super::adding::Adding,
@@ -27,14 +28,31 @@ pub(in crate::workspace) struct RowData {
 impl RowData {
     pub(super) fn new(ws: &Workspace) -> Rc<Self> {
         let manuscripts = ws.project.manuscripts().map(|s| {
-            if ws.project.levels().is_leaf(&s.level) && let [scene_id] = s.scenes.as_slice() {
+            if s.is_file(ws.project.levels()) && let [scene_id] = s.scenes.as_slice() {
                 BinderRef::Scene(scene_id.clone()).id()
             } else {
                 BinderRef::Section(s.id.clone()).id()
             }
         }).collect();
+        let levels = ws.project.levels();
+        let roles = ws.project.structure.sections.iter().filter_map(|item| {
+            let role = item.role(levels);
+            if !item.prints_heading(levels) || item.is_manuscript(levels)
+                || role == longhand_core::structure::SectionRole::Plain {
+                return None;
+            }
+            let row = if item.is_file(levels) {
+                BinderRef::Scene(item.scenes.first()?.clone())
+            } else {
+                BinderRef::Section(item.id.clone())
+            };
+            let name = ws.project.level_name(item);
+            let redundant = item.title.split_whitespace().next().is_some_and(|s| s.eq_ignore_ascii_case(&name));
+            (!redundant).then(|| (row.id(), SharedString::from(name)))
+        }).collect();
         Rc::new(Self {
             manuscripts,
+            roles,
             mistakes: ws.misplaced_sections(),
             icons: ws.binder_icons(),
             adding: ws.adding(),
@@ -74,10 +92,10 @@ impl Workspace {
             .structure
             .sections
             .iter()
-            .filter(|s| !levels.is_leaf(&s.level) && !levels.is_manuscript(&s.level))
+            .filter(|s| !s.is_file(levels) && !s.is_manuscript(levels))
             .map(|s| (BinderRef::Section(s.id.clone()).id(), LucideIcon::Folder.path()));
         let manuscripts = self.project.manuscripts().map(|section| {
-            let row = if levels.is_leaf(&section.level)
+            let row = if section.is_file(levels)
                 && let [scene_id] = section.scenes.as_slice()
             {
                 BinderRef::Scene(scene_id.clone())
@@ -151,7 +169,7 @@ impl Workspace {
     }
 
     /// Segmented switcher at the top of the binder: Manuscript, Codex, Notes.
-    pub(super) fn render_binder_tabs(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn render_binder_tabs(&self, explicit_manuscripts: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let (border, active_bg, fg, muted) =
             (theme.border, theme.list_active, theme.foreground, theme.muted_foreground);
@@ -165,6 +183,7 @@ impl Workspace {
                 .border_color(border)
                 .children(BinderTab::ALL.into_iter().enumerate().map(|(ix, tab)| {
                     let active = self.binder_tab == tab;
+                    let overview = active && tab == BinderTab::Manuscript && explicit_manuscripts;
                     div()
                         .flex_1()
                         .min_w_0()
@@ -179,7 +198,14 @@ impl Workspace {
                                 .toggled(active)
                                 .when(active, |b| b.bg(active_bg).text_color(fg).font_semibold())
                                 .when(!active, |b| b.text_color(muted))
-                                .on_click(cx.listener(move |this, _, _, cx| this.set_binder_tab(tab, cx))),
+                                .when(overview, |b| b.tooltip("View all manuscripts"))
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    if overview {
+                                        this.click_manuscript_row(window, cx);
+                                    } else {
+                                        this.set_binder_tab(tab, cx);
+                                    }
+                                })),
                         )
                 })),
         )
@@ -188,8 +214,29 @@ impl Workspace {
     /// Why each section that the novel's levels don't allow where it is isn't
     /// allowed there, by row id.
     pub(in crate::workspace) fn misplaced_sections(&self) -> HashMap<SharedString, SharedString> {
-        let mistakes = self.project.structure.mistakes(self.project.levels()).into_iter();
-        mistakes.map(|m| (BinderRef::Section(m.section).id(), m.message.into())).collect()
+        let order = &self.project.structure;
+        let levels = self.project.levels();
+        let mut issues = HashMap::new();
+        for problem in order.mistakes(levels) {
+            let row = order.section(&problem.section).filter(|s| s.is_file(levels))
+                .and_then(|s| s.scenes.first()).cloned().map(BinderRef::Scene)
+                .unwrap_or(BinderRef::Section(problem.section));
+            issues.insert(row.id(), problem.message.into());
+        }
+        if self.project.manuscripts().next().is_some() {
+            let mut inside = Vec::with_capacity(order.sections.len());
+            for (item, parent) in order.sections.iter().zip(order.parents()) {
+                let in_book = item.is_manuscript(levels) || parent.and_then(|ix| inside.get(ix).copied()).unwrap_or(false);
+                inside.push(in_book);
+                if !in_book {
+                    for scene in &item.scenes {
+                        issues.entry(BinderRef::Scene(scene.clone()).id())
+                            .or_insert_with(|| "Outside all manuscripts. Move into a manuscript to include in export.".into());
+                    }
+                }
+            }
+        }
+        issues
     }
 
     /// Resolve the project and book covers against the inventory. A

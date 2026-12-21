@@ -25,7 +25,7 @@ pub fn project_info(server: &mut Server) -> ToolResult {
 
     // Every level in use, and the lowest always: "2 parts, 14 chapters".
     let levels = project.levels();
-    let sections: Vec<String> = (levels.iter())
+    let sections: Vec<String> = levels.field_types()
         .map(|level| (level, project.structure.sections.iter().filter(|s| s.level == level.id).count()))
         .filter(|(level, n)| !levels.is_leaf(&level.id) && (*n > 0 || levels.is_chapter_level(&level.id)))
         .map(|(level, n)| level.count(n))
@@ -43,7 +43,7 @@ pub fn project_info(server: &mut Server) -> ToolResult {
         write!(out, " ({unplaced} scene{} not placed in any {})", plural(unplaced), levels.chapter_level().lower()).ok();
     }
     out.push('\n');
-    if levels.has_manuscripts() {
+    if project.manuscripts().next().is_some() {
         for level in levels.manuscript_levels() {
             writeln!(out, "- {} (`{}`) has role `manuscript`. Shared Codex and story, in binder order.", level.name, level.id).ok();
         }

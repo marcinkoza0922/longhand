@@ -115,11 +115,11 @@ impl ProjectPreset {
 
     pub const fn description(self) -> &'static str {
         match self {
-            Self::ActChapter => "Standard novel with optional acts, chapters and scenes",
+            Self::ActChapter => "Start with one act and chapter. Change roles in the binder at any time.",
             Self::ChapterOnly => "Chapters holding scenes",
             Self::BookActChapter => "One work divided into books, acts, chapters and scenes",
-            Self::Series => "Multiple volumes sharing a Codex",
-            Self::Anthology => "Multiple stories sharing a Codex or collection",
+            Self::Series => "Start the first manuscript in a series with a shared Codex",
+            Self::Anthology => "Start the first independently exportable story with a shared Codex",
             Self::ShortStory => "A single short story made of scenes",
         }
     }

@@ -38,15 +38,15 @@ impl Workspace {
     pub(super) fn merge_pair(&self, cx: &App) -> Option<(Slug, Slug)> {
         let Some(BinderRef::Scene(first)) = self.target(cx) else { return None };
         let section = self.project.structure.section_of(&first)?;
-        let second = if self.project.levels().is_leaf(&section.level) && section.scenes.len() == 1 {
+        let second = if section.is_file(self.project.levels()) && section.scenes.len() == 1 {
             let siblings = self.project.structure.direct_children(section.parent.as_ref());
             let ix = self.project.structure.section_index(&section.id)?;
             let pos = siblings.iter().position(|c| *c == ix)?;
             let next_ix = *siblings.get(pos + 1)?;
             let next = self.project.structure.sections.get(next_ix)?;
-            self.project
-                .levels()
-                .is_leaf(&next.level)
+            let levels = self.project.levels();
+            (next.is_file(levels) && !section.prints_heading(levels) && !next.prints_heading(levels)
+                && !section.is_manuscript(levels) && !next.is_manuscript(levels))
                 .then(|| next.scenes.first().cloned())
                 .flatten()?
         } else {

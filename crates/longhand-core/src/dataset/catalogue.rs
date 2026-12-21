@@ -122,7 +122,7 @@ pub fn describe(project: &Project, source: Source, level: Option<&Slug>, entry_t
 {
     use Type::{Boolean, Date, Number, Reference, Text};
     if let Some(level) = level
-        && (source != Source::Sections || project.levels().get(level).is_none())
+        && (source != Source::Sections || project.levels().field_type(level).is_none())
     {
         return Err(format!("Choose an existing section level for Sections instead of {level}."));
     }

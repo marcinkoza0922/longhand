@@ -370,6 +370,7 @@ impl Reshaped {
                         .filter(|p| wanted_ancestors.contains(&p.level))
                         .map(|p| p.id.clone());
                     let new = Section {
+                        role: None,
                         template: None,
                         custom: Default::default(),
                         level: level.clone(),
@@ -425,6 +426,7 @@ impl Reshaped {
                 let title = format!("{name} {made}");
                 let id = ids.new_id(&title, child_level);
                 let new = Section {
+                    role: None,
                     template: None,
                     custom: Default::default(),
                     level: child_level.clone(),

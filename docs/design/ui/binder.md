@@ -5,18 +5,18 @@ palette. Milestone 18 added two ways that need none of these to be known:
 a **+** on what can hold something, and dragging. What the binder lists is
 in [its sections](../sections/README.md).
 
-The tree always needs a visible row that supports the command. A group
+Editing an item in the tree requires a visible row that supports the command. A group
 or empty result cannot pass a move, rename or deletion to an
 open document. A right-click menu resolves its own row by ID again when
 the writer chooses a command. Opening the menu leaves navigation alone.
-Right-click menus stay lean: each Project folder or Codex type offers only
-the **New** commands for its direct children (e.g. **New part** on Project,
+Right-click menus stay lean: each manuscript folder or Codex type offers only
+the **New** commands for its direct children (e.g. **New part** on Manuscript,
 **New chapter** on a part, **New scene** on a chapter, **New character…** on
 Characters), along with **Rename…**, **Move to…**, **Edit … schema…**,
 item-specific actions and **Delete…** (omitting **Change ID…**, **Move up/down**
 and **New type…** from rows).
 
-**Edit structure…** on Project opens the hierarchy. **Manage schemas…**
+**Manuscript fields…** opens the list of field targets. **Change role…** assigns a role to one document or folder. **Convert to folder** keeps the document as its first child. **Manage schemas…**
 on Codex opens [Schemas](novel-settings.md#the-pages). Scenes, sections,
 types, groups and entries offer **Edit … schema…** for their specific
 level or type. Enter on a type opens the same dialog above the current
@@ -30,16 +30,18 @@ reveal it by clearing the filter.
 
 ## "+"
 
+- **Beside Filter** on the Manuscript tab, a permanent **+** offers
+  **New manuscript…** and **New top-level folder…**. Both add a sibling
+  of the current work [at the top of the tree](../sections/manuscript-levels.md#from-one-novel-to-several).
+  The selection and filter have no effect on the destination.
 - **On a row** that can hold something: Manuscript, its sections, the
   Codex, its types and subtypes (including Events), Calendars, Notes and its
   folders, and [Research](../improvements/research-and-history.md) and its
   folders. It shows with the pointer on the row and on the selected row, at
   the right of the count.
 - It adds to *that* row, whatever was selected: pressing it selects the row
-  first, then runs the row's own "New…" command. Where there is a choice
-  (Manuscript, Notes and its folders, and a section with two
-  or more levels under it) it opens a short menu. A part gets a chapter, a
-  chapter a scene.
+  first, then runs the row's own "New…" command. A manuscript folder offers new
+  documents and folders, plus roles allowed by the enclosing boundaries.
 - **Codex** opens [New entry…](../sections/codex.md#types-with-no-entries)
   directly. The project header keeps the title, gear and collapse button.
   [Milestone 30](../improvements/binder-and-menus.md) removed its **+**

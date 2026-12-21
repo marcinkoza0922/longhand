@@ -13,10 +13,14 @@ impl Workspace {
     pub(super) fn template_target(&self, cx: &App) -> Option<(Kind, Slug)> {
         let target = self.target(cx)?;
         if let BinderRef::Scene(id) = target {
+            if let Some(section) = self.project.structure.section_of(&id)
+                && section.is_chapter(self.project.levels()) {
+                return Some((Kind::Chapter, section.id.clone()));
+            }
             return Some((Kind::Scene, id));
         }
         let BinderRef::Section(id) = target else { return None };
-        self.project.levels().is_chapter_level(&self.project.structure.section(&id)?.level).then_some((Kind::Chapter, id))
+        self.project.structure.section(&id)?.is_chapter(self.project.levels()).then_some((Kind::Chapter, id))
     }
 
     pub(super) fn pick_new_template(
@@ -41,8 +45,8 @@ impl Workspace {
         if kind == Kind::Chapter {
             range.start = book.and_then(|id| p.structure.section_index(id)).unwrap_or_default();
         }
-        let chapter = sections.get(range).and_then(|ss| ss.iter().rfind(|s| p.levels().is_chapter_level(&s.level)));
-        let number = self.new_section_number(&p.levels().chapter_level().id, manuscript);
+        let chapter = sections.get(range).and_then(|ss| ss.iter().rfind(|s| s.is_chapter(p.levels())));
+        let number = p.chapters().filter(|s| p.manuscript_of(&s.id) == manuscript).count() + 1;
         let example = Example { project: p, book, chapter, new_number: Some(number) };
         let (ids, items): (Vec<_>, Vec<_>) = choices
             .into_iter()

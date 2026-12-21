@@ -279,7 +279,7 @@ Every command, with its key in your keymap.
 | **Quick note…** | {workspace::QuickNote} |
 | **Next time** | {workspace::NextTime} |
 | **Scene cuts…** | {workspace::ShowCuts} |
-| **New chapter** (or whatever your novel's [lowest level](structure.md#levels) is called) | {workspace::NewSection} |
+| **New chapter** | {workspace::NewSection} |
 | **New section…** | {workspace::NewSectionOfLevel} |
 | **New entry…** | {workspace::NewEntity} |
 | **Mark reviewed** | {workspace::MarkConfirmed} |

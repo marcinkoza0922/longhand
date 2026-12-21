@@ -1,9 +1,8 @@
-//! Split tree-based schema editor for Project structure, planning fields and
+//! Split editor for manuscript planning fields and
 //! Codex types (`docs/design/ui/novel-settings.md`).
 
 use std::collections::HashSet;
 
-use gpui_kit::component::input::InputState;
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::*;
@@ -21,7 +20,6 @@ mod editor;
 mod field_dialog;
 mod level;
 mod list;
-mod project;
 mod tree;
 mod tree_rows;
 
@@ -72,8 +70,6 @@ pub(in crate::workspace) struct Page {
     /// Expand ancestor Codex types of `node` on the next render (avoids
     /// re-entering `Workspace` when `select` is called during an update).
     expand_selected_ancestors: bool,
-    /// Live name input for the currently selected Project level.
-    level_name: Option<(Slug, Entity<InputState>, Subscription)>,
     /// Active drop highlight in the left-hand schema tree.
     tree_drop: Option<dragging::TreeDrop>,
     /// Active drop highlight in the right-hand field list.
@@ -82,6 +78,11 @@ pub(in crate::workspace) struct Page {
 }
 
 impl Page {
+    pub(in crate::workspace) fn set_error(&mut self, error: Option<String>, cx: &mut Context<Self>) {
+        self.error = error;
+        cx.notify();
+    }
+
     pub(super) fn new(workspace: WeakEntity<Workspace>) -> Self {
         Self {
             workspace,
@@ -89,7 +90,6 @@ impl Page {
             collapsed: HashSet::new(),
             expanded_types: HashSet::new(),
             expand_selected_ancestors: false,
-            level_name: None,
             tree_drop: None,
             field_drop: None,
             error: None,
@@ -99,37 +99,13 @@ impl Page {
     pub(in crate::workspace) fn select(&mut self, target: String, cx: &mut Context<Self>) {
         self.node = SchemaNode::from_target(&target);
         self.expand_selected_ancestors = matches!(self.node, SchemaNode::CodexType(_));
-        self.level_name = None;
         self.error = None;
         cx.notify();
     }
 
     pub(super) fn select_node(&mut self, node: SchemaNode, cx: &mut Context<Self>) {
-        if self.node != node {
-            self.level_name = None;
-        }
         self.expand_selected_ancestors = matches!(node, SchemaNode::CodexType(_));
         self.node = node;
-        self.error = None;
-        cx.notify();
-    }
-
-    pub(in crate::workspace) fn set_error(&mut self, error: Option<String>, cx: &mut Context<Self>) {
-        self.error = error;
-        cx.notify();
-    }
-
-    pub(in crate::workspace) fn on_levels_changed(
-        &mut self,
-        replaced: Option<&(Slug, Slug)>,
-        cx: &mut Context<Self>,
-    ) {
-        if let Some((old, new)) = replaced
-            && self.node == SchemaNode::Level(old.clone())
-        {
-            self.node = SchemaNode::Level(new.clone());
-            self.level_name = None;
-        }
         self.error = None;
         cx.notify();
     }
@@ -209,22 +185,9 @@ impl Page {
             return ty.name.clone();
         }
         p.levels()
-            .iter()
+            .field_types()
             .find(|level| target.strip_prefix("level:") == Some(level.id.as_str()))
             .map_or_else(|| format!("Missing {target}"), |l| l.name.clone())
-    }
-
-    /// Live display name for a level (including unsaved edits in `level_name`).
-    pub(super) fn live_level_name(&self, id: &Slug, fallback: &str, cx: &App) -> String {
-        if let Some((active, input, _)) = &self.level_name
-            && active == id
-        {
-            let typed = input.read(cx).value().trim().to_owned();
-            if !typed.is_empty() {
-                return typed;
-            }
-        }
-        fallback.to_owned()
     }
 
     /// Toggle collapse/expand on a tree row.
@@ -249,12 +212,12 @@ impl Page {
 }
 
 impl Render for Page {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let Some(ws) = self.workspace.upgrade() else {
             return v_flex().size_full();
         };
         let project_levels_missing = match &self.node {
-            SchemaNode::Level(id) => ws.read(cx).project.levels().get(id).is_none(),
+            SchemaNode::Level(id) => ws.read(cx).project.levels().field_type(id).is_none(),
             SchemaNode::CodexType(id) => ws.read(cx).project.entity_type(id).is_none(),
             SchemaNode::Project | SchemaNode::MissingLevel(_) | SchemaNode::Codex => false,
         };
@@ -262,18 +225,11 @@ impl Render for Page {
             match &self.node {
                 SchemaNode::Level(_) => {
                     self.node = SchemaNode::Project;
-                    self.level_name = None;
                 }
                 SchemaNode::CodexType(_) => {
                     self.node = SchemaNode::Codex;
                 }
                 SchemaNode::Project | SchemaNode::MissingLevel(_) | SchemaNode::Codex => {}
-            }
-        }
-        if let SchemaNode::Level(id) = self.node.clone() {
-            let current_name = ws.read(cx).project.levels().get(&id).map(|l| l.name.clone());
-            if let Some(name) = current_name {
-                self.ensure_level_input(id, name, window, cx);
             }
         }
 

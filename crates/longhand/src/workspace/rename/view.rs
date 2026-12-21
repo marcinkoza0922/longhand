@@ -50,7 +50,7 @@ impl Preview {
     ) -> Self {
         let mut books: Vec<_> =
             project.manuscripts().map(|b| (Book::Manuscript(b.id.clone()), b.title.clone())).collect();
-        if project.levels().manuscript().is_none() {
+        if project.manuscripts().next().is_none() {
             books.push((Book::Single, project.manifest.title.clone()));
         }
         books.push((Book::Unplaced, "Unplaced scenes".into()));

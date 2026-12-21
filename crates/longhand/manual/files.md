@@ -5,7 +5,7 @@ A Longhand project is an ordinary folder of text files. Everything that
 matters is in it, in formats you can read and edit with any text editor,
 and Longhand keeps it all under version control so nothing is lost.
 
-This version opens single novels in **format 4** and [series](structure.md#writing-a-series) in **format 5**. Both use HTML scenes. Format 6 adds [draft formatting](writing.md#draft-formatting), format 7 adds [templates](structure.md#templates), format 8 adds [planning fields](structure.md#planning-fields), and **format 9** stores events and facts under `codex/events/` and `codex/facts/`. Opening a project or changing your screen font leaves the format alone. It cannot open or convert earlier project formats. Changing the number in `longhand.toml` won’t convert the files.
+This version opens single novels in **format 4** and [series](structure.md#writing-a-series) in **format 5**. Both use HTML scenes. Format 6 adds [draft formatting](writing.md#draft-formatting), format 7 adds [templates](structure.md#templates), format 8 adds [planning fields](structure.md#planning-fields), and **format 9** stores events and facts under `codex/events/` and `codex/facts/`. **Format 10** adds [roles for documents and folders](structure.md#levels). Opening a project or changing your screen font leaves the format alone. It cannot open or convert earlier project formats. Changing the number in `longhand.toml` won’t convert the files.
 
 ## The project folder
 <!-- keywords: folder structure, directory layout, where is my novel saved -->
@@ -43,7 +43,7 @@ This version opens single novels in **format 4** and [series](structure.md#writi
 `stats/sessions.jsonl` is written as you write; see
 [Writing sessions](goals.md#writing-sessions).
 
-A new project starts with one chapter holding one scene, the Codex's default
+**Start writing** creates one chapter holding one scene, the Codex's default
 types (character, event, location, item, faction, institution, polity, species,
 vehicle and concept) and its first commit.
 
@@ -53,32 +53,35 @@ moving a scene changes one file.
 ### The manuscript's structure
 <!-- keywords: structure.toml, parts file, chapter file -->
 
-`manuscript/structure.toml` lists the parts and chapters in reading order:
+`manuscript/structure.toml` lists documents and folders in reading order.
 
 ```toml
 [[section]]
-level = "chapter"
-id = "prologue"
-title = "Prologue"
-scenes = ["the-wreck"]
-
-[[section]]
-level = "part"
-id = "part-one"
-title = "Part One: The Harbour"
-
-[[section]]
-level = "chapter"
 id = "arrival"
-in = "part-one"
 title = "The Arrival"
-scenes = ["dockside", "customs-house"]
+level = "chapter"
+role = "chapter"
+
+[[section]]
+id = "letters"
+title = "Letters"
+level = "folder"
+role = "none"
+in = "arrival"
+
+[[section]]
+id = "dockside"
+title = "At the docks"
+level = "document"
+role = "none"
+in = "letters"
+scenes = ["dockside"]
 ```
 
-`level` is the id of one of the novel's [levels](structure.md#levels), `in`
-is the section it is in (left out for one that stands on its own), and
-`scenes` are the scenes' ids, in order. A scene file that no section lists
-is an unplaced scene.
+`role` marks a [structural boundary](structure.md#levels). Older items use
+their original level settings. `level` selects the planning fields and
+`in` gives the parent folder's ID. A document lists its prose file's ID in
+`scenes`. A scene file outside the order is an unplaced scene.
 
 ## Ids
 <!-- keywords: slugs, file names, identifiers -->

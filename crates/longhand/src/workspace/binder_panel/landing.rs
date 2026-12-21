@@ -71,10 +71,18 @@ impl Workspace {
 
     fn scene_landing(&self, scene: &Slug, at: BinderRef, over: &Over, cx: &App) -> Option<Marked> {
         let (structure, levels) = (&self.project.structure, self.project.levels());
-        let moving_leaf = structure.section_of(scene).filter(|s| levels.is_leaf(&s.level));
+        let moving_leaf = structure.section_of(scene).filter(|s| s.is_file(levels));
+        if let Some(item) = moving_leaf
+            && matches!(at, BinderRef::Section(_))
+            && structure.has_roles()
+        {
+            return self.section_landing(&item.id, &at, over, cx);
+        }
         if let BinderRef::Section(id) = at {
             let section = structure.section(&id)?;
-            if !levels.has_leaf_child(&section.level) && !levels.is_leaf(&section.level) {
+            if section.is_file(levels)
+                || moving_leaf.is_some_and(|m| !structure.can_move_into(&m.id, Some(&id), levels))
+                || (moving_leaf.is_none() && !structure.has_roles() && !levels.has_leaf_child(&section.level)) {
                 return None;
             }
             let children = structure.direct_children(Some(&id));
@@ -96,8 +104,11 @@ impl Workspace {
             let before = over.down < 0.5;
             let depth = self.depth_of(&over.row, cx);
             let mark = if before { Mark::Above { depth } } else { Mark::Below { depth } };
-            if levels.is_leaf(&target_sec.level) {
+            if target_sec.is_file(levels) {
                 if let Some(parent_id) = &target_sec.parent {
+                    if moving_leaf.is_some_and(|m| !structure.can_move_into(&m.id, Some(parent_id), levels)) {
+                        return None;
+                    }
                     let children = structure.direct_children(Some(parent_id));
                     let ix = children
                         .iter()
@@ -148,19 +159,24 @@ impl Workspace {
         if &row.id == moving || around.iter().any(|s| &s.id == moving) {
             return None;
         }
-        let level = &structure.section(moving)?.level;
         let parent = structure.ancestors(moving).last().map(|s| s.id.clone());
         let beside = [row].into_iter().chain(around.iter().rev().copied());
         let beside = beside.map(|s| &s.id).find(|id| structure.can_be_beside(moving, id, levels));
-        let on_own_row = own.is_some() && beside == Some(&row.id);
-        let landing = if own.is_some() && levels.allows(Some(&row.level), level) && (!on_own_row || over.down >= 0.25) {
+        let on_own_row = beside == Some(&row.id);
+        let center = (0.25..0.8).contains(&over.down);
+        let allowed = own.is_some() && structure.can_move_into(moving, Some(&row.id), levels);
+        if own.is_some() && center && !allowed && structure.has_roles() {
+            return None;
+        }
+        let into = !on_own_row || center || (over.down >= 0.8 && !structure.has_roles());
+        let landing = if allowed && into {
             let last = structure.sections.iter().rfind(|s| s.parent.as_ref() == Some(&row.id));
             let stays = parent.as_ref() == Some(&row.id) && last.is_some_and(|s| &s.id == moving);
             (!stays).then(|| (Landing::Into(row.id.clone()), over.row.clone(), Mark::Into))
         } else {
             let section = beside?.clone();
             let after = !on_own_row || over.down >= 0.5;
-            let row = BinderRef::Section(section.clone()).id();
+            let row = if on_own_row { over.row.clone() } else { BinderRef::Section(section.clone()).id() };
             let depth = self.depth_of(&row, cx);
             let below = || (self.last_row_in(row.clone(), cx), Mark::Below { depth });
             let (row, mark) = if after { below() } else { (row, Mark::Above { depth }) };
@@ -267,7 +283,7 @@ impl Workspace {
                 let mut order = self.project.structure.clone();
                 order.move_section_beside(moving, &section, after, self.project.levels()).map(|()| order)
             }
-            (BinderRef::Section(_), Landing::Into(section)) => {
+            (BinderRef::Section(_) | BinderRef::Scene(_), Landing::Into(section)) => {
                 return self.move_into(item, Some(&section), window, cx);
             }
             _ => return,

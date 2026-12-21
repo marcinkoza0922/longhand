@@ -37,7 +37,21 @@ impl Workspace {
         self.history_item(item).map(|doc| doc.path).ok_or_else(|| Error::Invalid("No file for this item.".into()))
     }
 
-    fn capture_change(&self, item: &BinderRef, verb: &str, remove: bool) -> CoreResult<Pending> {
+    pub(super) fn capture_top_level(&self, title: &str, cx: &App) -> CoreResult<Pending> {
+        let root = self.project.root();
+        let mut order = Edit::rewriting(root, STRUCTURE_FILE.to_owned())?;
+        if self.project.manuscripts().next().is_none() {
+            order.include(Edit::rewriting(root, longhand_core::manifest::MANIFEST_FILE.to_owned())?);
+        }
+        Ok(Pending {
+            item: self.target(cx).unwrap_or(crate::binder::MANUSCRIPT),
+            message: format!("Added “{title}”").into(),
+            removed: None,
+            rewriting: Some(order),
+        })
+    }
+
+    pub(super) fn capture_change(&self, item: &BinderRef, verb: &str, remove: bool) -> CoreResult<Pending> {
         let root = self.project.root();
         let name = self.title_of(item).unwrap_or_else(|| item.id().to_string());
         let message = format!("{verb} “{name}”").into();
@@ -45,7 +59,14 @@ impl Workspace {
         let mut removed = None;
         if matches!(item, BinderRef::Section(_) | BinderRef::Scene(_)) {
             let mut order = Edit::rewriting(root, STRUCTURE_FILE.to_owned())?;
-            if remove && let BinderRef::Section(id) = item && self.project.book_settings(Some(id)).is_some() {
+            let section = if let BinderRef::Scene(id) = item {
+                self.project.structure.section_of(id).filter(|s| s.is_file(self.project.levels())).map(|s| &s.id)
+            } else if let BinderRef::Section(id) = item {
+                Some(id)
+            } else {
+                None
+            };
+            if remove && self.project.book_settings(section).is_some() {
                 order.include(Edit::rewriting(root, longhand_core::manifest::MANIFEST_FILE.to_owned())?);
             }
             rewriting = Some(order);

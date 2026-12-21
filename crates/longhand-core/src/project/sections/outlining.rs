@@ -17,7 +17,7 @@ impl Project {
                 return Ok(());
             }
             section.synopsis.clone_from(&synopsis);
-            (self.levels().is_leaf(&section.level) && section.scenes.len() == 1)
+            (section.is_file(self.levels()) && section.scenes.len() == 1)
                 .then(|| section.scenes.first().cloned())
                 .flatten()
         };
@@ -48,9 +48,9 @@ impl Project {
     /// any detected numbering pattern among siblings (or same-level items in
     /// the manuscript when the parent has none yet).
     pub fn suggest_next_title(&self, level: &Slug, parent: Option<&Slug>, default_roman: bool) -> String {
-        let Some(level_def) = self.levels().get(level) else { return String::new() };
-        let is_leaf = self.levels().is_leaf(level);
-        let number_by_default = !is_leaf || level_def.in_book;
+        let Some(level_def) = self.levels().field_type(level) else { return String::new() };
+        let is_leaf = self.levels().is_leaf(level) || level.as_str() == "scene";
+        let number_by_default = !is_leaf || level_def.in_book && level.as_str() != "scene";
         let book = parent.and_then(|p| self.manuscript_of(p)).filter(|b| &b.level != level);
         let slice = book
             .and_then(|b| self.structure.subtree(&b.id))

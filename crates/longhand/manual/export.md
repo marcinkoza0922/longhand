@@ -144,7 +144,7 @@ and style definitions.
 ### Parts in the book
 <!-- keywords: part title, acts, divider page -->
 
-A part's title comes before its first chapter: on a page of its own, centered, in Word, OpenDocument and PDF; as a page of its own, with its chapters under it in the table of contents, in EPUB; and as a heading above the chapters' in Markdown. The same goes for every other [level](structure.md#levels) above the chapters. To leave a level's titles out, turn off its **Include in manuscript** under **Project settings › Schemas**.
+A part's title comes before its first chapter: on a page of its own, centered, in Word, OpenDocument and PDF; as a page of its own, with its chapters under it in the table of contents, in EPUB; and as a heading above the chapters' in Markdown. **Book** and **Act** also print their titles. To group documents without adding a heading, choose [Change role…](structure.md#levels) on the folder and select **None**.
 
 ### The exports folder
 <!-- keywords: output folder, where exported files go -->

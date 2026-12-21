@@ -196,7 +196,7 @@ fn binder_menus_open_the_clicked_schema_without_navigating(cx: &mut TestAppConte
     cx.simulate_resize(size(px(1400.), px(1000.)));
     cx.run_until_parked();
     for (tab, row, action, result) in [
-        ("binder-tab-manuscript", "binder-row-group:manuscript", "menu-item-Edit structure…", "project-add-level"),
+        ("binder-tab-manuscript", "binder-row-group:manuscript", "menu-item-Manuscript fields…", "manuscript-fields"),
         ("binder-tab-manuscript", "binder-row-section:chapter-1", "menu-item-Edit chapter schema…", "add-field-level:chapter"),
         ("binder-tab-manuscript", "binder-row-scene:untitled-scene", "menu-item-Edit scene schema…", "add-field-level:scene"),
         ("binder-tab-codex", "binder-row-type:location", "menu-item-Edit location schema…", "add-field-codex:location"),
@@ -217,72 +217,21 @@ fn binder_menus_open_the_clicked_schema_without_navigating(cx: &mut TestAppConte
 }
 
 #[gpui::test]
-fn project_schema_tree_behaves_like_directories_with_manuscript_and_delete_guards(cx: &mut TestAppContext) {
+fn role_fields_are_available_without_configuring_levels(cx: &mut TestAppContext) {
     let (_dir, root, ws, cx) = setup_with_root(cx);
     cx.simulate_resize(size(px(1500.), px(1000.)));
     ws.update_in(cx, |ws, w, cx| ws.open_novel_settings(Some("Schemas"), None, w, cx));
     cx.run_until_parked();
 
-    // Presets are no longer shown on the Project root schema page.
-    assert!(cx.debug_bounds("project-preset-0").is_none());
-    assert!(cx.debug_bounds("project-series").is_none());
-
-    // Part has child Chapter -> cannot be deleted; Chapter has Chapter 1 -> cannot be deleted.
-    // Neither belongs to a manuscript yet, so only Manuscript (never Include in manuscript) appears.
-    click(cx, "schema-level:part");
-    assert!(cx.debug_bounds("level-add-above").is_none());
-    assert!(cx.debug_bounds("level-add-below").is_none());
-    assert!(cx.debug_bounds("level-replace").is_none());
-    assert!(cx.debug_bounds("schema-level-required").is_none());
-    assert!(cx.debug_bounds("schema-level-in-book").is_none());
-    assert!(cx.debug_bounds("schema-level-manuscripts").is_some());
-    click(cx, "level-delete");
-    assert_eq!(Project::open(&root).unwrap().levels().count(), 3, "disabled while Part has child Chapter");
-
-    // Pressing '+' on Project adds a top-level directory; pressing '+' on that adds a sublevel (not a field).
-    click(cx, "tree-add-top-level");
-    cx.simulate_input("Anthology");
-    cx.simulate_keystrokes("enter");
+    click(cx, "schema-level:act");
+    assert!(cx.debug_bounds("level-delete").is_none());
+    click(cx, "add-field-level:act");
+    cx.simulate_input("Purpose");
     cx.run_until_parked();
-    click(cx, "tree-add-level:anthology");
-    cx.simulate_input("Story");
-    cx.simulate_keystrokes("enter");
-    cx.run_until_parked();
-    let p = Project::open(&root).unwrap();
-    assert_eq!(p.levels().get(&Slug::new("story").unwrap()).unwrap().parent, Some(Slug::new("anthology").unwrap()));
-
-    // Mark Part as Manuscript -> Part keeps only Manuscript; Chapter (inside Part) shows only Include in manuscript;
-    // Story on a separate branch shows only Manuscript.
-    click(cx, "schema-level:part");
-    click(cx, "schema-level-manuscripts");
-    // Confirm wrapping Chapter 1 into Part 1.
-    cx.simulate_keystrokes("enter");
-    cx.run_until_parked();
-    assert!(cx.debug_bounds("schema-level-in-book").is_none(), "never alongside Manuscript");
-    assert!(cx.debug_bounds("schema-level-manuscripts").is_some());
-    click(cx, "schema-level:chapter");
-    assert!(cx.debug_bounds("schema-level-in-book").is_some(), "shown on sublevel of manuscript");
-    assert!(cx.debug_bounds("schema-level-manuscripts").is_none(), "hidden on sublevel of manuscript");
-    click(cx, "schema-level:story");
-    assert!(cx.debug_bounds("schema-level-in-book").is_none(), "hidden outside manuscript");
-    assert!(cx.debug_bounds("schema-level-manuscripts").is_some(), "allowed on separate branch");
-
-    // Mark Story as Manuscript -> Anthology (parent of a Manuscript) cannot toggle Manuscript and has no Include in manuscript.
-    click(cx, "schema-level-manuscripts");
-    assert!(Project::open(&root).unwrap().levels().is_manuscript(&Slug::new("story").unwrap()));
-    click(cx, "schema-level:anthology");
-    assert!(cx.debug_bounds("schema-level-in-book").is_none());
-    assert!(cx.debug_bounds("schema-level-manuscripts").is_some());
-    click(cx, "schema-level-manuscripts");
-    assert!(!Project::open(&root).unwrap().levels().is_manuscript(&Slug::new("anthology").unwrap()), "disabled above manuscript");
-
-    // Deleting Story (empty leaf) succeeds, then deleting Anthology (now empty leaf) succeeds.
-    click(cx, "schema-level:story");
-    click(cx, "level-delete");
-    assert!(Project::open(&root).unwrap().levels().get(&Slug::new("story").unwrap()).is_none());
-    click(cx, "schema-level:anthology");
-    click(cx, "level-delete");
-    assert!(Project::open(&root).unwrap().levels().get(&Slug::new("anthology").unwrap()).is_none());
+    click(cx, "save-field");
+    let project = Project::open(&root).unwrap();
+    assert_eq!(project.manifest.manuscript.fields[0].key, "purpose");
+    assert_eq!(project.levels().count(), 3);
 }
 
 #[gpui::test]
@@ -318,7 +267,7 @@ fn schema_tree_blocks_deleting_codex_types_with_children_and_allows_empty_types(
 }
 
 #[gpui::test]
-fn drag_and_drop_moves_levels_codex_types_and_reorders_fields(cx: &mut TestAppContext) {
+fn drag_and_drop_moves_codex_types_and_reorders_fields(cx: &mut TestAppContext) {
     let (_dir, root, ws, cx) = setup_with_root(cx);
     cx.simulate_resize(size(px(1500.), px(1000.)));
     ws.update_in(cx, |ws, w, cx| ws.open_novel_settings(Some("Schemas"), None, w, cx));
@@ -346,19 +295,6 @@ fn drag_and_drop_moves_levels_codex_types_and_reorders_fields(cx: &mut TestAppCo
     drag(cx, "schema-codex:location-item", codex_root);
     let p = Project::open(&root).unwrap();
     assert_eq!(p.entity_type(&Slug::new("item").unwrap()).unwrap().parent, None);
-
-    // Drag a Project level (add Series, drag Part onto Series).
-    click(cx, "tree-add-top-level");
-    cx.simulate_input("Series");
-    cx.simulate_keystrokes("enter");
-    cx.run_until_parked();
-    let series_center = cx.debug_bounds("schema-level:series").unwrap().center();
-    drag(cx, "schema-level:part", series_center);
-    let p = Project::open(&root).unwrap();
-    assert_eq!(
-        p.levels().get(&Slug::new("part").unwrap()).unwrap().parent,
-        Some(Slug::new("series").unwrap())
-    );
 
     // Reorder two fields on Scene by dragging the second above the first.
     click(cx, "schema-level:scene");

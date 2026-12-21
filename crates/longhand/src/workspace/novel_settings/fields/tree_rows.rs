@@ -18,9 +18,7 @@ pub(super) fn depth_px(base: f32, depth: usize, step: f32) -> Pixels {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum DropMark {
     None,
-    Before,
     Into,
-    After,
 }
 
 /// Styling options for a branch row in the schema tree.
@@ -28,25 +26,8 @@ pub(super) struct BranchStyle {
     pub(super) icon_path: SharedString,
     pub(super) icon_color: Hsla,
     pub(super) label_color: Option<Hsla>,
-    pub(super) manuscript_pill: Option<Hsla>,
     pub(super) count_badge: Option<String>,
     pub(super) drop_mark: DropMark,
-}
-
-/// Compact pill marking a Manuscript-role level.
-pub(super) fn manuscript_pill(color: Hsla) -> Div {
-    div()
-        .flex_none()
-        .px_1p5()
-        .py(px(1.))
-        .rounded_sm()
-        .border_1()
-        .border_color(color.opacity(0.4))
-        .bg(color.opacity(0.12))
-        .text_xs()
-        .font_medium()
-        .text_color(color)
-        .child("Manuscript")
 }
 
 impl Page {
@@ -138,8 +119,6 @@ impl Page {
             .truncate()
             .when_some(style.label_color, |d, c| d.text_color(c).font_semibold())
             .child(label.to_owned());
-        let line_color = theme.drag_border;
-        let line = || div().absolute().left(indent).right_1().h(px(2.)).bg(line_color);
         h_flex()
             .id(SharedString::from(format!("tree-node-{key}")))
             .debug_selector(move || selector)
@@ -158,7 +137,6 @@ impl Page {
             .child(toggle)
             .child(Icon::empty().path(style.icon_path).xsmall().text_color(style.icon_color))
             .child(label_el)
-            .children(style.manuscript_pill.map(manuscript_pill))
             .children(style.count_badge.map(|b| {
                 div()
                     .flex_none()
@@ -167,7 +145,5 @@ impl Page {
                     .child(b)
             }))
             .children(action)
-            .when(style.drop_mark == DropMark::Before, |row| row.child(line().top(px(-1.))))
-            .when(style.drop_mark == DropMark::After, |row| row.child(line().bottom(px(-1.))))
     }
 }

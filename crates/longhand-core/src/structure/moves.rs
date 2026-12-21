@@ -109,6 +109,7 @@ impl Structure {
         };
         let id = self.new_id(title, level);
         let section = Section {
+            role: None,
             template: None,
             custom: Default::default(),
             level: level.clone(),
@@ -129,6 +130,7 @@ impl Structure {
         let id = self.new_id(title, level);
         let (level, parent) = (level.clone(), into.cloned());
         self.sections.push(Section {
+            role: None,
             template: None,
             custom: Default::default(),
             level,
@@ -167,6 +169,7 @@ impl Structure {
             },
         };
         let section = Section {
+            role: None,
             template: None,
             custom: Default::default(),
             level: level.clone(),
@@ -223,9 +226,9 @@ impl Structure {
         let Some(level) = self.section(id).map(|s| s.level.clone()) else { return false };
         let mut rest = self.clone();
         let Some((from, taken)) = rest.take(id) else { return false };
-        let known = levels.get(&level).is_some();
+        let known = levels.get(&level).is_some() || taken.first().is_some_and(|s| s.role.is_some());
         let fits = |place: &Place| match known {
-            true => levels.allows(rest.level_at(place.parent), &level),
+            true => rest.fits(&taken, place.parent.and_then(|i| rest.sections.get(i)).map(|s| &s.id), levels),
             // Where the schema has no say, it stays among its neighbours.
             false => place.parent == from.parent,
         };
@@ -245,10 +248,9 @@ impl Structure {
     /// The sections that section `id` can be moved into, and `None` if it
     /// can stand on its own; where it is now is among them.
     pub fn section_places(&self, id: &Slug, levels: &Levels) -> Vec<Option<Slug>> {
-        let Some(level) = self.section(id).map(|s| &s.level) else { return Vec::new() };
-        let alone = levels.allows(None, level).then_some(None);
-        let sections = self.sections.iter().filter(|s| levels.allows(Some(&s.level), level)).map(|s| Some(s.id.clone()));
-        alone.into_iter().chain(sections).collect()
+        std::iter::once(None).chain(self.sections.iter().filter(|s| !s.is_file(levels)).map(|s| Some(s.id.clone())))
+            .filter(|into| self.can_move_into(id, into.as_ref(), levels))
+            .collect()
     }
 
     /// Move a section, with everything in it, to the end of section `into`;
@@ -256,7 +258,7 @@ impl Structure {
     pub fn move_section(&mut self, id: &Slug, into: Option<&Slug>, levels: &Levels) -> Result<()> {
         let section = self.section(id).ok_or_else(|| no_section(id))?;
         let target = into.map(|into| self.section(into).ok_or_else(|| no_section(into))).transpose()?;
-        check_allowed(section, target, levels)?;
+        check_allowed(self, section, target, levels)?;
         let top = self.ancestors(id).first().map(|s| s.id.clone());
         if into.is_none() && top.is_none() {
             return Ok(());
@@ -274,12 +276,11 @@ impl Structure {
     /// Whether section `id` can be moved next to section `beside`, into the
     /// one that is in: its level is allowed there, and `beside` isn't in it.
     pub fn can_be_beside(&self, id: &Slug, beside: &Slug, levels: &Levels) -> bool {
-        let Some(section) = self.section(id) else { return false };
         let around = self.ancestors(beside);
         self.section(beside).is_some()
             && beside != id
             && around.iter().all(|s| &s.id != id)
-            && levels.allows(around.last().map(|s| &s.level), &section.level)
+            && self.can_move_into(id, around.last().map(|s| &s.id), levels)
     }
 
     /// Move a section, with everything in it, to right before section
@@ -287,7 +288,7 @@ impl Structure {
     pub fn move_section_beside(&mut self, id: &Slug, beside: &Slug, after: bool, levels: &Levels) -> Result<()> {
         let section = self.section(id).ok_or_else(|| no_section(id))?;
         self.section(beside).ok_or_else(|| no_section(beside))?;
-        check_allowed(section, self.ancestors(beside).last().copied(), levels)?;
+        check_allowed(self, section, self.ancestors(beside).last().copied(), levels)?;
         let mut rest = self.clone();
         let (_, taken) = rest.take(id).ok_or_else(|| no_section(id))?;
         // Only a section inside itself isn't there any more.
@@ -308,7 +309,8 @@ impl Structure {
         let parents = self.parents();
         let section = self.sections.get(index).ok_or_else(|| no_section(id))?;
         let holds = parents.contains(&Some(index));
-        let level = levels.get(&section.level).filter(|l| l.role == Some(crate::levels::Role::Manuscript));
+        let free = self.has_roles();
+        let level = levels.get(&section.level).filter(|_| !free).filter(|l| l.role == Some(crate::levels::Role::Manuscript));
         let parent = parents.get(index).copied().flatten().and_then(|ix| self.sections.get(ix));
         let (mut into, mut before) = (parent.map(|s| s.id.clone()), false);
         let inside = self.subtree(id).unwrap_or_default();
@@ -331,7 +333,7 @@ impl Structure {
                 continue;
             }
             if parent == Some(index) {
-                if levels.is_leaf(&section.level) && levels.get(&section.level).is_some_and(|l| !l.in_book) {
+                if !free && levels.is_leaf(&section.level) && levels.get(&section.level).is_some_and(|l| !l.in_book) {
                     scenes.extend(section.scenes);
                     continue;
                 }
@@ -357,6 +359,18 @@ impl Structure {
     /// across sections. An unplaced scene goes to the end of the last leaf
     /// parent (or top-level leaf) going up. Returns whether anything moved.
     pub fn step_scene(&mut self, scene: &Slug, up: bool, levels: &Levels) -> bool {
+        if self.has_roles() {
+            if let Some(section) = self.section_of(scene) {
+                let id = section.id.clone();
+                return self.step_section(&id, up, levels);
+            }
+            if up {
+                let role = super::SectionRole::Scene;
+                let id = self.insert_leaf_section(&role.field_id(true), scene.as_str(), None, None, scene.clone());
+                self.section_mut(&id).expect("inserted").role = Some(role);
+            }
+            return up;
+        }
         let Some((ix, at)) = self.position(scene) else {
             if !up {
                 return false;
@@ -449,8 +463,8 @@ pub(crate) fn no_section(id: &Slug) -> Error {
 
 /// An error if the levels don't let `section` be directly in `parent`, or
 /// with `None`, in no other.
-fn check_allowed(section: &Section, parent: Option<&Section>, levels: &Levels) -> Result<()> {
-    if levels.allows(parent.map(|p| &p.level), &section.level) {
+fn check_allowed(order: &Structure, section: &Section, parent: Option<&Section>, levels: &Levels) -> Result<()> {
+    if order.can_move_into(&section.id, parent.map(|p| &p.id), levels) {
         return Ok(());
     }
     let name = levels.get(&section.level).map_or_else(|| section.level.to_string(), |l| l.lower());

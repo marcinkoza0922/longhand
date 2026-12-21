@@ -31,7 +31,7 @@ impl Workspace {
         }
         let workspace = cx.entity().downgrade();
         let book = self.active_book(cx);
-        let scope = if book.is_none() && self.project.levels().manuscript().is_some() {
+        let scope = if book.is_none() && self.project.manuscripts().next().is_some() {
             Scope::Project
         } else {
             Scope::CurrentBook
@@ -134,7 +134,7 @@ impl Choices {
         for source in Source::ALL {
             choices.sources.push((source.label().into(), source, None));
             if source == Source::Sections {
-                choices.sources.extend(project.levels().iter().map(|l|
+                choices.sources.extend(project.levels().field_types().map(|l|
                     (format!("Sections · {}", l.name), source, Some(l.id.clone()))));
             }
             if source == Source::Codex {
@@ -142,7 +142,7 @@ impl Choices {
                     (format!("Codex · {}", ty.name), source, Some(id.clone()))));
             }
         }
-        if project.levels().manuscript().is_none() {
+        if project.manuscripts().next().is_none() {
             choices.scopes.push(("Current book".into(), Scope::CurrentBook, None));
         } else {
             choices.scopes.extend(project.manuscripts().map(|s|

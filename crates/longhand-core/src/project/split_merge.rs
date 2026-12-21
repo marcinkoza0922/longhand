@@ -50,10 +50,17 @@ impl Project {
             meta.pov = pov;
             meta.template = template;
         };
+        if let Some(item) = self.structure.section_of(id)
+            && item.is_file(self.levels())
+            && (item.is_manuscript(self.levels()) || item.is_chapter(self.levels())
+                || item.role.is_some() && item.prints_heading(self.levels()))
+        {
+            self.make_folder(id)?;
+        }
         let leaf_place = self
             .structure
             .section_of(id)
-            .filter(|s| self.levels().is_leaf(&s.level) && s.scenes.len() == 1)
+            .filter(|s| s.is_file(self.levels()) && s.scenes.len() == 1)
             .map(|s| {
                 let parent = s.parent.clone();
                 let children = self.structure.direct_children(parent.as_ref());
@@ -62,9 +69,11 @@ impl Project {
                     .section_index(&s.id)
                     .and_then(|ix| children.iter().position(|c| *c == ix))
                     .map_or(children.len(), |p| p + 1);
-                (s.level.clone(), parent, pos)
+                (s.level.clone(), s.role, parent, pos)
             });
-        let new = if let Some((level, parent, pos)) = leaf_place {
+        let new = if let Some((_, Some(role), parent, pos)) = leaf_place {
+            self.create_document(role, title, parent.as_ref(), Some(pos), second.text(), fill)?
+        } else if let Some((level, None, parent, pos)) = leaf_place {
             self.create_leaf_item(&level, title, parent.as_ref(), Some(pos), second.text(), fill)?
         } else {
             let place = self.structure.section_of(id).map(|s| s.id.clone()).zip(self.structure.position(id));
@@ -108,6 +117,9 @@ impl Project {
     ) -> Result<usize> {
         if first == second {
             return Err(Error::Invalid("a scene can't be merged with itself".into()));
+        }
+        if self.scene_manuscript(first) != self.scene_manuscript(second) {
+            return Err(Error::Invalid("Choose two documents in the same manuscript.".into()));
         }
         let mut scene = self.scene(first).ok_or_else(|| no_scene(first))?.clone();
         let other = self.scene(second).ok_or_else(|| no_scene(second))?;

@@ -1,9 +1,7 @@
-//! Drag-and-drop for the schema tree (reparenting/reordering Project levels
-//! and reparenting Codex types) and for reordering own fields in the right pane.
+//! Reparenting Codex types and reordering planning fields.
 
 use gpui_kit::component::{ActiveTheme as _, StyledExt as _};
 use gpui_kit::*;
-use longhand_core::structure::schema::LevelChange;
 use longhand_core::{Project, Slug};
 
 use super::{Page, SchemaNode};
@@ -11,20 +9,18 @@ use super::{Page, SchemaNode};
 /// What is being dragged inside the left-hand schema tree.
 #[derive(Clone)]
 pub(super) enum DraggedSchema {
-    Level { id: Slug, name: SharedString, grip: Point<Pixels> },
     CodexType { id: Slug, name: SharedString, grip: Point<Pixels> },
 }
 
 impl DraggedSchema {
     fn label_and_grip(&self) -> (SharedString, Point<Pixels>) {
         match self {
-            Self::Level { name, grip, .. } | Self::CodexType { name, grip, .. } => (name.clone(), *grip),
+            Self::CodexType { name, grip, .. } => (name.clone(), *grip),
         }
     }
 
     pub(super) fn with_grip(self, grip: Point<Pixels>) -> Self {
         match self {
-            Self::Level { id, name, .. } => Self::Level { id, name, grip },
             Self::CodexType { id, name, .. } => Self::CodexType { id, name, grip },
         }
     }
@@ -40,10 +36,6 @@ impl Render for DraggedSchema {
 /// Where a dragged schema tree node would land.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum TreeDrop {
-    ProjectRoot,
-    LevelInto(Slug),
-    LevelBefore(Slug),
-    LevelAfter(Slug),
     CodexRoot,
     CodexInto(Slug),
 }
@@ -105,54 +97,6 @@ impl Page {
         }
     }
 
-    /// Resolve a proposed level drop into a valid [`LevelChange::Move`], or
-    /// `None` if it is a no-op or violates tree/manuscript/depth rules.
-    pub(super) fn resolve_level_drop(dragged: &Slug, drop: &TreeDrop, p: &Project) -> Option<LevelChange> {
-        let levels = p.levels();
-        let current = levels.get(dragged)?;
-        let (new_parent, at): (Option<Slug>, Option<usize>) = match drop {
-            TreeDrop::ProjectRoot => {
-                current.parent.as_ref()?;
-                (None, None)
-            }
-            TreeDrop::LevelInto(target) => {
-                if target == dragged || current.parent.as_ref() == Some(target) {
-                    return None;
-                }
-                (Some(target.clone()), None)
-            }
-            TreeDrop::LevelBefore(target) | TreeDrop::LevelAfter(target) => {
-                if target == dragged {
-                    return None;
-                }
-                let after = matches!(drop, TreeDrop::LevelAfter(_));
-                let target_level = levels.get(target)?;
-                let parent = target_level.parent.clone();
-                let siblings: Vec<Slug> = levels
-                    .children(parent.as_ref())
-                    .into_iter()
-                    .filter(|l| &l.id != dragged)
-                    .map(|l| l.id.clone())
-                    .collect();
-                let pos = siblings.iter().position(|id| id == target)?;
-                let slot = if after { pos + 1 } else { pos };
-                // Skip no-op reorder within the same parent.
-                if current.parent == parent {
-                    let old_siblings: Vec<Slug> = levels.children(parent.as_ref()).into_iter().map(|l| l.id.clone()).collect();
-                    let old_pos = old_siblings.iter().position(|id| id == dragged)?;
-                    if old_pos == slot {
-                        return None;
-                    }
-                }
-                (parent, Some(slot))
-            }
-            TreeDrop::CodexRoot | TreeDrop::CodexInto(_) => return None,
-        };
-        let change = LevelChange::Move { level: dragged.clone(), parent: new_parent, at };
-        p.structure.reshaped(levels, &change).ok()?;
-        Some(change)
-    }
-
     /// Resolve a proposed Codex type drop into its new parent (`Some(None)` =
     /// top-level Codex root, `Some(Some(parent))` = subtype of `parent`).
     pub(super) fn resolve_codex_drop(dragged: &Slug, drop: &TreeDrop, p: &Project) -> Option<Option<Slug>> {
@@ -164,9 +108,6 @@ impl Page {
                     return None;
                 }
                 Some(target.clone())
-            }
-            TreeDrop::ProjectRoot | TreeDrop::LevelInto(_) | TreeDrop::LevelBefore(_) | TreeDrop::LevelAfter(_) => {
-                return None;
             }
         };
         if ty.parent == new_parent {
@@ -187,17 +128,6 @@ impl Page {
         self.tree_drop = None;
         let Some(ws) = self.workspace.upgrade() else { return };
         match dragged {
-            DraggedSchema::Level { id, .. } => {
-                let change = Self::resolve_level_drop(id, &drop, &ws.read(cx).project);
-                if let Some(change) = change {
-                    let moved_id = id.clone();
-                    self.run_level_change(change, window, cx);
-                    if let TreeDrop::LevelInto(target) = drop {
-                        self.collapsed.remove(&format!("level:{target}"));
-                    }
-                    self.select_node(SchemaNode::Level(moved_id), cx);
-                }
-            }
             DraggedSchema::CodexType { id, .. } => {
                 let new_parent = Self::resolve_codex_drop(id, &drop, &ws.read(cx).project);
                 if let Some(new_parent) = new_parent {

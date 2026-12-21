@@ -9,7 +9,8 @@ or edit consecutive scenes in **Continuous draft**.
   group all four choices under **Views** or the current view's name.
   [Split pane](../side-by-side.md) keeps the original document open alongside.
 - **Binder.** **Manuscript** returns to the last view (initially Corkboard).
-  A part or chapter opens in Continuous draft. Its chevron toggles children.
+  With named manuscripts, click the selected **Manuscript** tab for the
+  combined view. A manuscript, part or chapter opens in Continuous draft. Its chevron toggles children.
   Filter by view name, “cards” for Corkboard or “read” for Continuous draft.
 - **Keys**: `Ctrl+Alt+V` then `C`, `O` or `R`; `leader v` and the same
   letters in Helix and Vim. The View menu, the palette, and Go to anything….

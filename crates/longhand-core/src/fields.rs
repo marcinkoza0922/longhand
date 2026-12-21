@@ -169,7 +169,7 @@ impl Field {
         self.target
             .strip_prefix("level:")
             .and_then(|s| Slug::new(s).ok())
-            .is_some_and(|id| levels.is_leaf(&id))
+            .is_some_and(|id| levels.uses_scene_fields(&id))
     }
 
     /// Whether this field applies to a text file belonging to `leaf_level`.
@@ -184,7 +184,7 @@ impl Field {
         if self.kind.is_codex_only() {
             return Err(Error::Invalid(format!("{} fields can only be added to Codex types", self.kind.label())));
         }
-        if self.target != "scene" && !project.levels().iter().any(|l| self.on_level(&l.id)) {
+        if self.target != "scene" && !project.levels().field_types().any(|l| self.on_level(&l.id)) {
             return Err(Error::Invalid(format!("Unknown field target “{}”", self.target)));
         }
         self.check_settings(project, None)
@@ -217,7 +217,7 @@ impl Field {
         if let Some(to) = &self.to {
             let valid = match self.kind {
                 FieldKind::Ref => owner == Some(to) || project.entity_type(to).is_some(),
-                FieldKind::Section => project.levels().get(to).is_some(),
+                FieldKind::Section => project.levels().field_type(to).is_some(),
                 FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::Quantity | FieldKind::List
                 | FieldKind::Bool | FieldKind::Date | FieldKind::Time | FieldKind::Enum | FieldKind::Scene
                 | FieldKind::Thread | FieldKind::Facts | FieldKind::Knowledge
