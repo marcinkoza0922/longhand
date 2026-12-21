@@ -226,7 +226,7 @@ fn row_menu(
             .menu("Corkboard", Box::new(OpenCorkboard))
             .menu("Outline", Box::new(OpenOutline))
             .menu("Threads", Box::new(OpenThreads))
-            .menu("Read", Box::new(OpenReading)),
+            .menu(binder::ManuscriptView::Reading.label(), Box::new(OpenReading)),
         _ => menu,
     }
 }

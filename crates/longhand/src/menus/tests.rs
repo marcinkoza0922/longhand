@@ -99,7 +99,7 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
         let file = labels(find(&menus, "File"));
         assert_eq!(
             &file[..6],
-            ["New Project…", "Open Project…", "Open Recent >", "Open Archive…", "Close Project", "-"]
+            ["Customize New Project…", "Open Project…", "Open Recent >", "Open Archive…", "Close Project", "-"]
         );
         assert_eq!(file.last().map(String::as_str), Some("Quit"));
         let settings = file.iter().position(|l| l == "Settings…").expect("File has Settings…");
@@ -113,6 +113,10 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
             ["Leave a Reminder…", "Jump to Reminder", "Dismiss Reminder"]
         );
         let story = find(&menus, "Story");
+        assert!(labels(story).contains(&"Project Review".to_owned()));
+        let view = labels(find(&menus, "View"));
+        assert!(view.contains(&"Continuous Draft".to_owned()));
+        assert!(view.contains(&"Reader Mode".to_owned()));
         assert_eq!(
             labels(submenu(story, "Revision Pass")),
             [
@@ -158,7 +162,7 @@ fn the_welcome_screen_has_file_view_and_help(cx: &mut TestAppContext) {
         assert_eq!(names, ["File", "View", "Help"]);
         assert_eq!(
             labels(find(&menus, "File")),
-            ["New Project…", "Open Project…", "Open Recent >", "Open Archive…", "-", "Import >", "-", "Settings…", "Quit"]
+            ["Customize New Project…", "Open Project…", "Open Recent >", "Open Archive…", "-", "Import >", "-", "Settings…", "Quit"]
         );
         assert_eq!(labels(submenu(find(&menus, "File"), "Import")), ["Manuscript…", "Scrivener Project…"]);
         assert_eq!(labels(find(&menus, "View")), ["Color Theme…", "Keymap >"]);

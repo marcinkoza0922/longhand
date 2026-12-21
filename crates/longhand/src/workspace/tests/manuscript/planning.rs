@@ -108,7 +108,7 @@ fn missing_synopses_stay_while_typing_even_over_a_save(cx: &mut TestAppContext) 
     assert_eq!(book.meta("untitled-scene").synopsis, "She comes home.");
     assert!(!book.drawn("card-untitled-scene"));
     assert_eq!(book.selected(), Some(scene("harbour")));
-    book.keys("ctrl-alt-v o right right right space");
+    book.keys("ctrl-alt-v o c escape right right right space");
     book.type_text("A ship");
     assert_eq!(book.meta("harbour").synopsis, "", "the draft is local until accepted");
     book.type_text(" sails.");
@@ -272,7 +272,7 @@ fn layout_survives_reopening_but_filters_start_clear(cx: &mut TestAppContext) {
         book.keys("escape");
         let small = book.cx.debug_bounds("card-untitled-scene").unwrap().size.height;
         assert!(small < full);
-        book.keys("ctrl-alt-v o right s");
+        book.keys("ctrl-alt-v o c escape right s");
         book.pick("c", "Status");
         assert!(!book.drawn("outline-sort-status"));
         assert!(book.drawn("outline-heading-Chapter 1"), "hiding the sorted column clears the sort");
@@ -363,7 +363,7 @@ fn planning_answers_follow_cards_columns_and_combined_filters(cx: &mut TestAppCo
 #[gpui::test]
 fn number_ranges_preview_the_count_and_columns_stay_visible_between_views(cx: &mut TestAppContext) {
     let mut book = with_fields(cx);
-    book.keys("ctrl-alt-v o");
+    book.keys("ctrl-alt-v o c escape");
     book.pick("c", "Pressure");
     book.keys("right right right right right right right right");
     book.pick("shift-c", "Move left");
@@ -382,7 +382,7 @@ fn number_ranges_preview_the_count_and_columns_stay_visible_between_views(cx: &m
 #[gpui::test]
 fn column_menu_stays_under_its_button_and_preserves_order(cx: &mut TestAppContext) {
     let mut book = novel(cx);
-    book.keys("ctrl-alt-v o");
+    book.keys("ctrl-alt-v o c escape");
     book.click("columns");
     let popup = book.cx.debug_bounds("planning-dropdown").unwrap();
     let button = book.cx.debug_bounds("columns").unwrap();
@@ -420,7 +420,7 @@ fn column_menu_stays_under_its_button_and_preserves_order(cx: &mut TestAppContex
 #[gpui::test]
 fn moving_right_and_sorting_keeps_the_scene_and_active_column_in_view(cx: &mut TestAppContext) {
     let mut book = novel(cx);
-    book.keys("ctrl-alt-v o");
+    book.keys("ctrl-alt-v o c escape");
     let title = book.cx.debug_bounds("outline-untitled-scene-title").unwrap();
     book.keys("right right right right right right right s");
     let viewport = book.cx.debug_bounds("outline").unwrap();

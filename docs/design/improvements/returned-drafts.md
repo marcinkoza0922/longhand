@@ -26,7 +26,7 @@ new material.
    returned and current text together. Never guess at a replacement
    when the target moved or disappeared.
 
-## Bring selected items into Review
+## Bring selected items into Project review
 
 Create only the writer’s chosen [comments and suggestions](../file-formats/annotations.md).
 Keep their attribution, the associated export and a stable identity for
@@ -42,7 +42,7 @@ footnotes and pass marks. Cancelling comparison leaves the project alone.
 **Check** one returned chapter first. Include a repeated line, a changed
 comment anchor, an insertion, an edit the writer already made and a
 tracked deletion. Then compare a partial export after a split and reorder.
-Reopen Review, reject one item, apply another, undo and compare again.
+Reopen Project review, reject one item, apply another, undo and compare again.
 Verify that only deliberate applications changed prose.
 
 ## Implementation decisions
@@ -64,7 +64,7 @@ Verify that only deliberate applications changed prose.
   overlaps and unmatched text for manual review. A comment can be
   placed on the writer’s selection or a current paragraph. Check
   proposed replacements on a copy through the manuscript parser.
-- **Add to Review** saves both panes and checks every selected target
+- **Add to Project review** saves both panes and checks every selected target
   before writing scene annotations. The annotation identity belongs to
   the submission and reader item, independent of the current scene and
   the DOCX package bytes. Repeating the comparison skips open and

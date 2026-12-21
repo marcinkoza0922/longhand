@@ -77,7 +77,7 @@ font files into projects or exports.
 1. Extend the [scene format](../file-formats/scenes.md) and the common
    editor buffer together. Store style definitions in the project and
    references and allowed overrides on HTML paragraphs and spans. Use
-   reversible Markdown spans and blocks internally. The editor and Read
+   reversible Markdown spans and blocks internally. The editor and Continuous draft
    show the result. Keep a single copy of the words. Preserve
    plain scenes unchanged and check format compatibility before the first
    write that an older reader would reject.

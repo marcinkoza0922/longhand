@@ -16,6 +16,7 @@ pub(crate) enum Kind {
     Details,
     Options,
     Columns,
+    Content,
     Heading(Column),
 }
 
@@ -43,7 +44,7 @@ pub(crate) trait Host: Focusable + Sized + 'static {
     fn show(&mut self, kind: Kind, window: &mut Window, cx: &mut Context<Self>) {
         let placeholder = match kind {
             Kind::Filters => "Find a filter…",
-            Kind::Details => "Find a field…",
+            Kind::Content | Kind::Details => "Find a field…",
             Kind::Options => "Find an option…",
             Kind::Columns => "Find a column…",
             Kind::Heading(_) => "Find an action…",
@@ -234,7 +235,7 @@ impl Dropdown {
             .w(px(match self.kind {
                 Kind::Filters => 348.,
                 Kind::Options => 290.,
-                Kind::Details | Kind::Columns | Kind::Heading(_) => 238.,
+                Kind::Content | Kind::Details | Kind::Columns | Kind::Heading(_) => 238.,
             }))
             .p_1()
             .gap_1()

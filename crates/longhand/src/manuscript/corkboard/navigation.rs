@@ -14,7 +14,6 @@ impl Corkboard {
         match card {
             CardItem::Scene(ix) => self.manuscript.scenes.get(*ix).map(|s| ItemRef::Scene(s.id().clone())),
             CardItem::Section(ix) => self.manuscript.sections.get(*ix).map(|s| ItemRef::Section(s.id.clone())),
-            CardItem::GhostAdd { .. } => None,
         }
     }
 
@@ -36,10 +35,8 @@ impl Corkboard {
     fn selected_place(&self) -> Option<(usize, usize)> {
         let selected = self.selected_card()?;
         self.rows.iter().enumerate().find_map(|(row, item)| match item {
-            Row::Cards(cards, _) => Some((row, cards.iter().position(|card| *card == selected)?)),
-            Row::SectionHeading { .. } | Row::LaneHeading { .. } | Row::Unplaced(_) | Row::Gap(..) | Row::Empty(..) => {
-                None
-            }
+            Row::Cards(cards) => Some((row, cards.iter().position(|card| *card == selected)?)),
+            Row::SectionHeading { .. } | Row::LaneHeading { .. } | Row::Unplaced(_) | Row::Gap(..) | Row::Empty(..) => None,
         })
     }
 
@@ -109,9 +106,9 @@ impl Corkboard {
         {
             return Some(ListOffset { item_ix: ix, offset_in_item: old_top.offset_in_item });
         }
-        if let Row::Cards(cards, _) = anchor
+        if let Row::Cards(cards) = anchor
             && let Some(first) = cards.first()
-            && let Some(ix) = new_rows.iter().position(|r| matches!(r, Row::Cards(c, _) if c.contains(first)))
+            && let Some(ix) = new_rows.iter().position(|r| matches!(r, Row::Cards(c) if c.contains(first)))
         {
             return Some(ListOffset { item_ix: ix, offset_in_item: px(0.) });
         }
@@ -131,11 +128,10 @@ impl Corkboard {
     fn row_section_id(&self, row_ix: usize) -> Option<Slug> {
         match self.rows.get(row_ix)? {
             Row::SectionHeading { ix, .. } => self.manuscript.sections.get(*ix).map(|s| s.id.clone()),
-            Row::Empty(id, _) => Some(id.clone()),
-            Row::Cards(cards, _) => cards.first().and_then(|card| match card {
+            Row::Empty(id) => Some(id.clone()),
+            Row::Cards(cards) => cards.first().and_then(|card| match card {
                 CardItem::Scene(ix) => self.manuscript.scenes.get(*ix).and_then(|s| s.section.clone()),
                 CardItem::Section(ix) => self.manuscript.sections.get(*ix).map(|s| s.id.clone()),
-                CardItem::GhostAdd { section, .. } => Some(section.clone()),
             }),
             Row::LaneHeading { .. } | Row::Unplaced(_) | Row::Gap(..) => None,
         }
@@ -197,7 +193,9 @@ impl Corkboard {
     }
 
     pub(super) fn scroll_to_selection(&self) {
-        let Some(row) = self.selected_row() else { return };
+        let Some(row) = self.selected_row() else {
+            return;
+        };
         // Include all consecutive ancestor section headings directly above the row
         // so the top Part heading is never clipped off the viewport edge.
         let mut top = row;
@@ -256,16 +254,12 @@ impl Corkboard {
         if self.selected_place().is_none() && matches!(self.selected, Some(ItemRef::Section(_))) {
             return self.step_section(by > 0, cx);
         }
-        let Some((row, column)) = self.selected_place() else { return self.step(0, cx) };
+        let Some((row, column)) = self.selected_place() else {
+            return self.step(0, cx);
+        };
         let cards = |row: &Row| match row {
-            Row::Cards(cards, _) => {
-                let real: Vec<CardItem> =
-                    cards.iter().filter(|c| !matches!(c, CardItem::GhostAdd { .. })).cloned().collect();
-                (!real.is_empty()).then_some(real)
-            }
-            Row::SectionHeading { .. } | Row::LaneHeading { .. } | Row::Unplaced(_) | Row::Gap(..) | Row::Empty(..) => {
-                None
-            }
+            Row::Cards(cards) => Some(cards.clone()),
+            Row::SectionHeading { .. } | Row::LaneHeading { .. } | Row::Unplaced(_) | Row::Gap(..) | Row::Empty(..) => None,
         };
         let away = by.unsigned_abs();
         let reached: Vec<Vec<CardItem>> = if by < 0 {

@@ -40,7 +40,7 @@ definition should explain which filter to repair or clear.
 Include labels and human-readable values in an explicit **Planning fields**
 scope of [Find in Project](../editor/find-replace.md). A hit opens the
 right control. Keep bulk prose replacement away from typed fields. Filters
-leave Read, Reader, the binder and exports unchanged.
+leave Continuous draft, Reader mode, the binder and exports unchanged.
 
 ## Check
 

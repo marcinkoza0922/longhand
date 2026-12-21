@@ -56,7 +56,7 @@ fn follows_the_selection_and_opens_evidence_and_fact(cx: &mut TestAppContext) {
     book.click("inspector-tab-story");
     assert!(book.drawn("section-continuity"));
     assert_eq!(answers(&mut book), [Answer::State(KnowledgeState::Suspects), Answer::State(KnowledgeState::Unaware)]);
-    book.keys("ctrl-2 ctrl-alt-v o end");
+    book.keys("ctrl-2 ctrl-alt-v o ctrl-alt-i end");
     assert_eq!(book.selected(), Some(scene("storm")));
     assert_eq!(answers(&mut book), [Answer::State(KnowledgeState::Knows)]);
     book.click("evidence-scene:harbour");
@@ -68,9 +68,8 @@ fn follows_the_selection_and_opens_evidence_and_fact(cx: &mut TestAppContext) {
 #[gpui::test]
 fn preview_cancels_then_confirms_one_undoable_move(cx: &mut TestAppContext) {
     let mut book = novel(cx);
-    book.keys("ctrl-alt-i");
     let old = book.order();
-    book.keys("ctrl-alt-v c right alt-up");
+    book.keys("ctrl-alt-v c ctrl-alt-i right alt-up");
     assert!(book.drawn("continuity-preview"));
     assert_eq!(book.order(), old);
     book.keys("escape");

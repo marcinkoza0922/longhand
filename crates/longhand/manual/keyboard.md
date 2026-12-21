@@ -131,7 +131,8 @@ In the Helix and Vim presets, `:` opens the palette too, like a command line. A 
 | `rename` | **Rename…** |
 | `entry`, `entity` | **New entry…** |
 | `comment` | **Add comment…** |
-| `review` | **Review proposals, comments and suggestions** |
+| `read` | **Continuous draft** |
+| `review` | **Project review** |
 | `history`, `log` | **Show history** |
 | `timeline`, `knowledge`, `threads`, `findings`, `progress` | Open the timeline, the knowledge matrix, the thread graph, the findings, progress |
 | `export` | **Export…** |
@@ -154,7 +155,7 @@ Pickers find something by name and take you there. They match the same way as th
 | **Search the manual…** | {picker::Manual} | Every section of this manual, by heading and text; see [Getting help](getting-started.md#getting-help) |
 | **Command palette** | {picker::Commands} | Every command; see [above](#the-command-palette) |
 
-A chapter or part picked in **Go to anything…** opens as [one page to read](planning.md#reading-a-chapter-or-the-whole-novel). {picker::PickToSide} opens what is selected [in the other pane](getting-started.md#two-documents-side-by-side).
+A chapter or part picked in **Go to anything…** opens in [Continuous draft](planning.md#continuous-draft). {picker::PickToSide} opens what is selected [in the other pane](getting-started.md#two-documents-side-by-side).
 
 ### Making what isn't listed
 <!-- keywords: create from picker, new thread, new character, add missing -->
@@ -224,10 +225,10 @@ Longhand reads the file again when you save it. **Reload keymaps** ({longhand::R
 | `EntitySheet` | A Codex entry; its form is `EntitySheetFields` |
 | `TypeEditor` | A type's editor |
 | `Inspector` | The inspector |
-| `BottomPanel` | Review, Spelling and grammar, and History |
+| `BottomPanel` | Project review, History and Search |
 | `Picker` | A picker's list; its field is `Picker > Input` |
 | `Search` | The bottom panel's Search tab; its results are `SearchResults`, its fields `SearchQuery > Input` and `SearchReplace > Input` |
-| `Corkboard`, `Outline`, `ReadingPage` | The [Project document's](planning.md) views |
+| `Corkboard`, `Outline`, `ReadingPage` | [Corkboard, Outline and Continuous draft](planning.md#manuscript-views) |
 | `SceneField` | A synopsis on its card, or a cell of the outline, while you type in it |
 | `TimelineView`, `KnowledgeView`, `ThreadGraph`, `FindingsView` | The story views |
 | `RecordSheet` | An event, a fact or a thread |
@@ -262,7 +263,8 @@ Every command, with its key in your keymap.
 | **Open the keyboard reference** | {workspace::KeyboardReference} |
 | **Open the sample novel** | {longhand::OpenSampleNovel} |
 | **Reset sample novel…** | {longhand::ResetSampleNovel} |
-| **New project…** | {longhand::NewProject} |
+| **Start writing** | {longhand::QuickStartProject} |
+| **Customize project…** | {longhand::NewProject} |
 | **Open project…** | {longhand::OpenProject} |
 | **Open recent project…** | {longhand::OpenRecent} |
 | **Close project** | {longhand::CloseProject} |
@@ -301,7 +303,7 @@ Every command, with its key in your keymap.
 | **Focus editor** | {workspace::FocusEditor} |
 | **Focus inspector** | {workspace::FocusInspector} |
 | **Focus bottom panel** | {workspace::FocusBottomPanel} |
-| **Review proposals, comments and suggestions** | {workspace::ShowReview} |
+| **Project review** | {workspace::ShowReview} |
 | **List spelling and grammar issues** | {workspace::ShowDiagnostics} |
 | **Show history** | {workspace::ShowHistory} |
 | **Next review item** | {workspace::NextReviewItem} |
@@ -312,7 +314,8 @@ Every command, with its key in your keymap.
 | **Previous search result** | {workspace::PreviousSearchResult} |
 | **Open the corkboard** | {workspace::OpenCorkboard} |
 | **Open the outline** | {workspace::OpenOutline} |
-| **Read the manuscript** | {workspace::OpenReading} |
+| **Continuous draft** | {workspace::OpenReading} |
+| **Reader mode** | {workspace::ReaderMode} |
 | **Open the timeline** | {workspace::OpenTimeline} |
 | **Open the knowledge matrix** | {workspace::OpenKnowledge} |
 | **Open the thread graph** | {workspace::OpenThreads} |
@@ -387,15 +390,15 @@ In a Codex entry, **Edit or view entry** ({entity_sheet::ToggleEditMode}) switch
 
 `Up` and `Down` move (`j` and `k` in Helix and Vim), `Left` and `Right` collapse and expand (`h` and `l`). In the filter field, `Escape` clears it and `Down` moves into the tree. See [the binder](structure.md#the-binder).
 
-### The corkboard, the outline and the reading page
+### Corkboard, Outline and Continuous draft
 
 **Corkboard and outline.** The arrow keys move between the cards or the cells (`h` `j` `k` `l` in Helix and Vim), `Home` and `End` go to the ends (`g g`, and `g e` or `G`), and `Page Up` and `Page Down` move by a page (also `Ctrl+U` and `Ctrl+D`). {workspace::MoveItemUp} and {workspace::MoveItemDown} move the selected scene, and `Delete` deletes it, after asking. {workspace::UndoBinder} undoes the last binder change. In a text field it undoes typing. `Escape` leaves a field, and from the cards or the rows goes to the binder.
 
-**Reading.** The same keys scroll, and in the Standard keymap so does `Space`.
+**Continuous draft.** The same keys scroll, and in the Standard keymap so does `Space`.
 
 | Command | Key |
 |---|---|
-| **Corkboard, outline, reading: open the scene** | {manuscript_view::OpenSelected} |
+| **Open scene from Corkboard, Outline or Continuous draft** | {manuscript_view::OpenSelected} |
 | **Corkboard, outline: edit the synopsis or the cell** | {manuscript_view::EditSelected} |
 | **Corkboard: edit the selected card's title** | {manuscript_view::EditTitle} |
 | **Filter scenes on the corkboard and outline** | {manuscript_view::FilterScenes} |
@@ -413,15 +416,16 @@ In a Codex entry, **Edit or view entry** ({entity_sheet::ToggleEditMode}) switch
 | **Step up to parent level** | {manuscript_view::GoToParent} |
 | **Corkboard: previous section heading** | {manuscript_view::PrevSection} |
 | **Corkboard: next section heading** | {manuscript_view::NextSection} |
+| **Choose what to show…** | {manuscript_view::ChooseContent} |
 | **Choose card details** | {manuscript_view::ChooseCardDetails} |
 | **Outline columns…** | {manuscript_view::ChooseColumns} |
 | **Column settings…** | {manuscript_view::ColumnOptions} |
 | **Outline: sort by the selected column** | {manuscript_view::SortByColumn} |
-| **Reading: next scene** | {manuscript_view::NextScene} |
-| **Reading: previous scene** | {manuscript_view::PreviousScene} |
-| **Edit the previous scene in Read** | {workspace::EditPreviousScene} |
-| **Edit the next scene in Read** | {workspace::EditNextScene} |
-| **Continue reading** | {workspace::ContinueReading} |
+| **Next scene in Continuous draft** | {manuscript_view::NextScene} |
+| **Previous scene in Continuous draft** | {manuscript_view::PreviousScene} |
+| **Edit previous scene in Continuous draft** | {workspace::EditPreviousScene} |
+| **Edit next scene in Continuous draft** | {workspace::EditNextScene} |
+| **Return to continuous draft** | {workspace::ContinueReading} |
 
 See [Planning and reading](planning.md).
 
@@ -435,7 +439,7 @@ See [Planning and reading](planning.md).
 |---|---|
 | Move through the list | `Up` and `Down` (`j` and `k` in Helix and Vim); `Home` and `End` (`g g`, and `g e` or `G`) |
 | Open the selected row | `Enter` |
-| Switch between Review, Spelling and grammar, History and Search | `Left` and `Right` (`h` and `l`) |
+| Switch between Project review, History and Search | `Left` and `Right` (`h` and `l`) |
 | Accept the selected proposal | {workspace::AcceptProposal} |
 | Reject the selected proposal | {workspace::RejectProposal} |
 | History: the open document, or the whole project | `s` |
@@ -444,7 +448,7 @@ See [Planning and reading](planning.md).
 | Undo the selected agent task | {workspace::UndoAgentTask} |
 | Back to the editor | `Escape` |
 
-See [Review](agents.md#review) and [History](files.md#history).
+See [Project review](agents.md#project-review) and [History](files.md#history).
 
 In the Search tab:
 

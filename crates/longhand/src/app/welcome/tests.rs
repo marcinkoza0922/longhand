@@ -44,6 +44,24 @@ fn click(selector: &'static str, cx: &mut VisualTestContext) {
 }
 
 #[gpui::test]
+fn the_palette_distinguishes_a_blank_novel_from_project_setup(cx: &mut TestAppContext) {
+    let (_app, cx) = welcome(&[], cx);
+    for (query, expected) in [
+        ("start writing", "Start writing"),
+        ("Quick start", "Start writing"),
+        ("new project", "Customize project…"),
+    ] {
+        cx.simulate_keystrokes("ctrl-shift-p");
+        cx.run_until_parked();
+        cx.simulate_input(query);
+        cx.run_until_parked();
+        let rows = crate::picker::testing::rows(cx);
+        assert_eq!(rows.first().map(String::as_str), Some(expected), "search for {query}");
+        cx.simulate_keystrokes("escape");
+    }
+}
+
+#[gpui::test]
 fn a_recent_project_opens_with_a_click(cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().unwrap();
     let one = Project::create(dir.path().join("one"), "One").unwrap();

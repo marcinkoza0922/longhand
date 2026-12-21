@@ -50,9 +50,10 @@ Each is marked with a `// longhand:` comment.
 5. **Overview ruler hit testing.** The ruler remembers its painted marks,
    each across the whole track with the first byte offset of the
    decorations it shows: `InputBaseState::overview_ruler_marks` and
-   `overview_ruler_mark_at(position, slop)`. Longhand catches a click on a
-   tick (in a capture-phase mouse-down listener, before the scrollbar) and
-   moves the cursor there. Files: `src/input/base/element.rs`
+   `overview_ruler_mark_at(position, slop)`. These hooks supported the
+   original clickable ticks. Longhand now groups and draws its own ticks
+   in the scrollbar renderer so hovering and clicking share a target.
+   Files: `src/input/base/element.rs`
    (`OverviewRulerRows::hits`, `layout_overview_ruler`),
    `src/input/base/state.rs`.
 6. **Undo steps a host can follow.** Each undo step has an id:

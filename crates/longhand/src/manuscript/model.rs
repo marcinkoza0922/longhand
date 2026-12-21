@@ -12,8 +12,8 @@ pub mod custom;
 mod filtering;
 mod signals;
 pub use filtering::{Filters, Gap, Planning};
-pub use signals::SceneSignals;
 use signals::Reader;
+pub use signals::SceneSignals;
 
 /// Scene metadata typed but not written yet, by scene.
 pub type Pending = BTreeMap<Slug, SceneMeta>;
@@ -115,6 +115,7 @@ impl SceneRow {
 /// or card in Outline and Corkboard.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SectionRow {
+    pub number: usize,
     pub id: Slug,
     pub level: Slug,
     pub level_name: String,
@@ -163,8 +164,10 @@ pub enum Line {
 /// The manuscript (or one container section of it) in reading order.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Manuscript {
+    /// Reading order and word offsets for links across scope boundaries.
+    pub(super) word_positions: HashMap<Slug, (usize, usize, usize)>,
     pub scope_id: Option<Slug>,
-    pub scope: Option<String>,
+    pub summary: String,
     pub breadcrumbs: Vec<Crumb>,
     pub scope_child_levels: Vec<ChildLevel>,
     /// Available corkboard card levels in this scope, from highest container down to scenes.
@@ -195,11 +198,6 @@ impl Manuscript {
         let levels = project.levels();
         let range = section.map_or(0..structure.sections.len(), |id| structure.subtree(id).unwrap_or_default());
         let scope_sec = section.and_then(|id| structure.section(id));
-        let scope = match scope_sec {
-            Some(sec) => Some(sec.title.clone()),
-            None if levels.manuscript().is_some() => Some("Project".to_owned()),
-            None => None,
-        };
         let mut breadcrumbs = vec![Crumb { section: None, title: "Project".to_owned() }];
         if let Some(id) = section {
             for ancestor in structure.ancestors(id) {
@@ -222,7 +220,6 @@ impl Manuscript {
         let chapter_targets = signals::chapter_targets(project);
         let mut this = Self {
             scope_id: section.cloned(),
-            scope,
             breadcrumbs,
             scope_child_levels,
             calendars: project.calendars().clone(),
@@ -233,6 +230,15 @@ impl Manuscript {
         };
         let fields = &project.manifest.manuscript.fields;
         this.fields = fields.iter().map(|f| custom::Question::new(project, f)).collect();
+        if fields.iter().any(|f| f.kind == longhand_core::fields::FieldKind::Scene) {
+            let mut end = 0;
+            for (ix, id) in structure.scenes().enumerate() {
+                let start = end;
+                end += project.scene_word_count(id);
+                this.word_positions.insert(id.clone(), (ix, start, end));
+            }
+        }
+        let mut numbers = HashMap::new();
         let reader = Reader::new(project, pending, &pov_choices);
         let mut section_scene_counts: HashMap<Option<Slug>, usize> = HashMap::new();
         let parents = structure.parents();
@@ -316,7 +322,10 @@ impl Manuscript {
             let child_levels = child_levels_of(Some(&sec.level));
             let child_summary = signals::summarize_children(direct_containers, direct_scenes, &child_levels);
             let sec_ix = this.sections.len();
+            let number = numbers.entry(&sec.level).or_insert(0);
+            *number += 1;
             this.sections.push(SectionRow {
+                number: *number,
                 id: sec.id.clone(),
                 level: sec.level.clone(),
                 level_name: project.level_name(sec),
@@ -366,10 +375,17 @@ impl Manuscript {
             .filter(|l| !levels.is_leaf(&l.id) && this.sections.iter().any(|s| s.level == l.id))
             .map(|l| BoardLevel { level: Some(l.id.clone()), plural: longhand_core::levels::plural(&l.name) })
             .collect();
-        board_levels.push(BoardLevel {
-            level: None,
-            plural: longhand_core::levels::plural(&levels.lowest().name),
-        });
+        board_levels.push(BoardLevel { level: None, plural: longhand_core::levels::plural(&levels.lowest().name) });
+        let mut counts = levels
+            .iter()
+            .filter(|l| !levels.is_leaf(&l.id))
+            .filter_map(|l| {
+                let count = this.sections.iter().filter(|s| s.level == l.id).count();
+                (count > 0).then(|| l.count(count))
+            })
+            .collect::<Vec<_>>();
+        counts.push(levels.lowest().count(this.scenes.len()));
+        this.summary = counts.join(" · ");
         this.board_levels = board_levels;
         this
     }

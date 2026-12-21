@@ -104,7 +104,7 @@ fn manuscript_roots(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bo
     let mut sections = Vec::new();
     if filtering {
         for view in ManuscriptView::ALL {
-            if hit(view.label()) || (view == ManuscriptView::Corkboard && hit("cards")) {
+            if hit(view.label()) || view.keywords().iter().copied().any(hit) {
                 sections.push(TreeItem::new(BinderRef::Manuscript(view).id(), view.label()));
             }
         }

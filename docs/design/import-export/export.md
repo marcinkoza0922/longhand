@@ -7,7 +7,7 @@ to the Book PDF and page navigation to both PDF layouts.
 
 ## Chapter and scene templates
 
-[Templates](../improvements/chapter-and-scene-templates.md) resolve a visible opening separately from the binder title and a marker on each incoming scene. Read and the export preview use the same resolver. Each writer emits a break only between written scenes, keeping breaks within the prose independent. Standard manuscripts use the binder title and centered `#`. Draft DOCX, ODT and manuscript PDF join EPUB, Markdown and book PDF in using the template choices.
+[Templates](../improvements/chapter-and-scene-templates.md) resolve a visible opening separately from the binder title and a marker on each incoming scene. Continuous draft and the export preview use the same resolver. Each writer emits a break only between written scenes, keeping breaks within the prose independent. Standard manuscripts use the binder title and centered `#`. Draft DOCX, ODT and manuscript PDF join EPUB, Markdown and book PDF in using the template choices.
 
 ## Draft formatting
 

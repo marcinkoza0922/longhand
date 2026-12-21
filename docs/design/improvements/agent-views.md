@@ -26,7 +26,7 @@ keep the view.
    values, labels or incompatible axes. Support headless use and a text
    summary for clients that cannot display images.
 5. Revise the definition if needed and call `propose_view`. Save the
-   definition and its dependencies for Review. Group the proposals in
+   definition and its dependencies for Project review. Group the proposals in
    one [agent task](../agents/milestone-5.md). Previewing alone writes
    nothing. A chart of existing data needs no field proposals.
 
@@ -38,7 +38,7 @@ pending, including a proposed value for an empty cell. Through MCP an
 agent may write these proposals but cannot write manuscript files,
 reorder scenes, edit the writer's instructions or accept proposals.
 
-- In **Review**, show the author and task, old and proposed values,
+- In **Project review**, show the author and task, old and proposed values,
   reasons, quoted passages and a chart preview. Allow selecting rows
   by book, field or scene. Accept, reject or leave individual rows
   pending. Explain dependencies before applying a selection. An accepted
@@ -61,7 +61,7 @@ reorder scenes, edit the writer's instructions or accept proposals.
 ## Check
 
 Preview an Agency chart on book two with a proposed field and three
-values. Accept the definition, edit one scene while Review is open,
+values. Accept the definition, edit one scene while Project review is open,
 reject another assessment and accept the third. Verify the conflict,
 gaps, attribution and drill-down after reopening. Reject a second
 batch entirely. Check the manuscript prose, ordering and earlier views
@@ -81,5 +81,5 @@ Both view tools take a TOML string in `definition`, an optional `book`
 for relative scope and explicit proposal IDs in `pending`. A proposal
 also needs a `reason`. The preview returns a JSON summary with up to ten
 rows per source and five links per row. A graphic adds an MCP image
-block with the PNG. Review can omit conflicting values from its preview,
+block with the PNG. Project review can omit conflicting values from its preview,
 with a warning, while still showing the saved data.

@@ -31,6 +31,26 @@ fn notice(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Option<S
 }
 
 #[gpui::test]
+fn familiar_searches_find_the_renamed_views(cx: &mut TestAppContext) {
+    let (_dir, _root, _workspace, cx) = setup_with_root(cx);
+    for (query, expected) in [
+        ("read", "Continuous draft"),
+        ("Read the manuscript", "Continuous draft"),
+        ("reader mode", "Reader mode"),
+        ("review", "Project review"),
+        ("review proposals", "Project review"),
+    ] {
+        cx.simulate_keystrokes("ctrl-shift-p");
+        cx.run_until_parked();
+        cx.simulate_input(query);
+        cx.run_until_parked();
+        let rows = crate::picker::testing::rows(cx);
+        assert_eq!(rows.first().map(String::as_str), Some(expected), "search for {query}");
+        cx.simulate_keystrokes("escape");
+    }
+}
+
+#[gpui::test]
 fn the_palette_starts_with_what_fits(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup_with_root(cx);
     cx.simulate_input("Gulls.");

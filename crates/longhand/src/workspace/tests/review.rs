@@ -233,7 +233,7 @@ fn accepting_and_rejecting_proposals(cx: &mut TestAppContext) {
 
     // Accept with a note selected: nothing to accept.
     run(cx, "home ctrl-alt-a");
-    assert_eq!(notice(&workspace, cx).as_deref(), Some("Select a proposal in Review first."));
+    assert_eq!(notice(&workspace, cx).as_deref(), Some("Select a proposal in Project review first."));
 }
 
 #[gpui::test]

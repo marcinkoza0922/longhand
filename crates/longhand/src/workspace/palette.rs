@@ -44,6 +44,12 @@ impl Workspace {
                 .keys(binding.as_ref().map(picker::format_binding))
                 .aliases(command.aliases)
                 .keywords(command.keywords.iter().copied());
+            // In an open book, distinguish creating another from editing this one.
+            let item = match command.name {
+                "longhand::NewProject" => item.detail("Set up a new project"),
+                "longhand::QuickStartProject" => item.detail("Create a blank novel"),
+                _ => item,
+            };
             if let Some(lacks) = lacks { item.dimmed(Some((*lacks).into())) } else { item }
         });
         let items = items.collect();
@@ -122,7 +128,7 @@ impl Workspace {
                 "in a scene with cuts or alternate versions",
             ),
             "workspace::ContinueReading" | "workspace::EditNextScene" | "workspace::EditPreviousScene" => {
-                (self.pane.reading.is_some(), "while editing a scene in Read")
+                (self.pane.reading.is_some(), "while editing a scene from Continuous draft")
             }
             "workspace::NextScene" | "workspace::PreviousScene" => {
                 (self.open_scene_id().is_some() || self.pane.reading.is_some(), "in a scene")
@@ -172,7 +178,7 @@ impl Workspace {
             }
             "workspace::AcceptProposal" | "workspace::RejectProposal" => {
                 let panel = self.bottom_panel.read(cx);
-                (matches!(panel.selected_review(), Some(ReviewItem::Proposal(_))), "on a proposal selected in Review")
+                (matches!(panel.selected_review(), Some(ReviewItem::Proposal(_))), "on a proposal selected in Project review")
             }
             "workspace::Checkpoint" | "workspace::SaveSnapshot" | "workspace::Push" | "workspace::CheckForChanges" => {
                 (self.vcs.is_some(), "in a project under version control")

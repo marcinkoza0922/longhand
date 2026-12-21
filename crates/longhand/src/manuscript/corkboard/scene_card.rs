@@ -1,13 +1,12 @@
 //! Rendering individual scene index cards on the corkboard: left accent
-//! stripe, ruled title header with scene number and health cues, synopsis or
+//! stripe, title with scene number and health cues, synopsis or
 //! opening-prose fallback, custom detail rows, clickable footer, and bottom
 //! goal progress bar.
 
 use gpui_kit::component::menu::ContextMenuExt as _;
-use gpui_kit::component::{ActiveTheme as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use longhand_core::num::LossyFrom;
 
 use super::card_parts::render_signals;
 use super::dragging::{DragKind, DraggedCard, Mark};
@@ -23,7 +22,6 @@ use crate::manuscript::model::SceneRow;
 impl Corkboard {
     pub(super) fn render_card(&self, scene: &SceneRow, focused: bool, cx: &mut Context<Self>) -> AnyElement {
         let details = self.render_details(scene, cx);
-        let extra = f32::lossy_from(details.len()) * 22.;
         let (muted, radius, primary, border_col, drag_border, bg, list_active) = {
             let theme = cx.theme();
             (
@@ -64,11 +62,6 @@ impl Corkboard {
             (true, false) => muted,
             (false, _) => border_col,
         };
-        let card_h = if self.size.is_compact() && !editing_synopsis {
-            self.size.base_height() + extra
-        } else {
-            self.size.base_height().max(176.) + extra
-        };
         let drag_scenes = self.target_scenes(&id);
         let dragged = DraggedCard {
             kind: DragKind::Scenes(drag_scenes),
@@ -85,7 +78,7 @@ impl Corkboard {
         let scene_for_menu = scene.clone();
         let (clicked_id, over, title_id) = (id.clone(), id.clone(), id.clone());
         let group_name = SharedString::from(format!("scene-card-grp-{id}"));
-        let progress = scene.progress();
+        let progress = scene.progress().filter(|_| self.show_metadata);
         let over_goal = scene.meta.goal_words.is_some_and(|g| usize::try_from(g).is_ok_and(|g| g > 0 && scene.words >= g));
         let goal_fill = if over_goal { crate::theme::semantic_color("thread-3", cx) } else { primary };
 
@@ -96,9 +89,9 @@ impl Corkboard {
                 .debug_selector(|| format!("card-title-{id}"))
                 .flex_1()
                 .min_w_0()
-                .truncate()
                 .text_sm()
-                .font_semibold()
+                .font_weight(FontWeight::BOLD)
+                .when(!self.size.is_compact(), |d| d.text_base())
                 .child(scene.label.clone())
                 .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                     if event.click_count() == 1
@@ -114,8 +107,12 @@ impl Corkboard {
                 }))
                 .into_any_element(),
         };
-        let body_el = syn_input.unwrap_or_else(|| self.render_synopsis(scene, primary_selected, cx));
-        let foot_el = self.render_foot(scene, cx);
+        let body_el = syn_input.unwrap_or_else(|| self.render_synopsis(scene, cx));
+        let foot_el = if self.show_metadata {
+            self.render_foot(scene, cx)
+        } else {
+            div().text_xs().text_color(muted).child(words(scene.words)).into_any_element()
+        };
         let del_el = controls::delete_button(
             &format!("scene-{id}"),
             format!("Delete {}", scene.label),
@@ -126,10 +123,11 @@ impl Corkboard {
         let inner = v_flex()
             .flex_1()
             .min_w_0()
-            .h_full()
             .map(|card| {
                 if self.size.is_compact() && !editing_synopsis {
                     card.px_2p5().py_2().gap_1()
+                } else if self.size == super::options::CardSize::Large {
+                    card.p_4().gap_2()
                 } else {
                     card.px_3().py_2p5().gap_1p5()
                 }
@@ -138,9 +136,6 @@ impl Corkboard {
                 h_flex()
                     .flex_none()
                     .w_full()
-                    .pb_1()
-                    .border_b_1()
-                    .border_color(border_col.opacity(0.55))
                     .items_center()
                     .gap_1p5()
                     .when(self.show_numbers, |row| {
@@ -153,16 +148,17 @@ impl Corkboard {
                         )
                     })
                     .child(title_el)
-                    .children(render_signals(&id, scene.signals, cx))
+                    .when(self.show_metadata, |r| r.children(render_signals(&id, scene.signals, cx)))
                     .child(div().flex_none().invisible().group_hover(group_name.clone(), |s| s.visible()).child(del_el)),
             )
             .child(body_el)
             .children(details)
+            .child(div().flex_grow(1.))
             .child(foot_el);
 
-        div()
+        v_flex()
             .relative()
-            .flex_1()
+            .map(|d| if self.layout == super::options::LayoutMode::Grid { d.flex_1() } else { d.flex_none().w_full() })
             .min_w_0()
             .when(mark == Some(&Mark::Before(id.clone())), |d| d.child(drop_bar().left(px(-GAP / 2. - 1.5))))
             .when(mark == Some(&Mark::After(id.clone())), |d| d.child(drop_bar().right(px(-GAP / 2. - 1.5))))
@@ -172,7 +168,8 @@ impl Corkboard {
                     .debug_selector(|| format!("card-{id}"))
                     .group(group_name)
                     .relative()
-                    .h(px(card_h))
+                    .w_full()
+                    .flex_grow(1.)
                     .overflow_hidden()
                     .rounded(radius)
                     .border_1()
@@ -185,15 +182,14 @@ impl Corkboard {
                     } else {
                         bg
                     })
-                    .shadow_sm()
                     .cursor_pointer()
                     .when(dragged_self, |c| c.opacity(0.4).border_dashed())
                     .child(
                         h_flex()
-                            .flex_1()
-                            .min_h_0()
+                            .flex_grow(1.)
+                            .items_stretch()
                             .w_full()
-                            .when_some(stripe, |row, color| row.child(div().flex_none().w(px(3.)).h_full().bg(color)))
+                            .when_some(stripe, |row, color| row.child(div().flex_none().w(px(3.)).bg(color)))
                             .child(inner),
                     )
                     .when_some(progress, |card, done| {
@@ -239,9 +235,13 @@ impl Corkboard {
     }
 
     /// The synopsis (or opening prose excerpt when blank and enabled), edited in place on click.
-    fn render_synopsis(&self, scene: &SceneRow, selected: bool, cx: &mut Context<Self>) -> AnyElement {
+    fn render_synopsis(&self, scene: &SceneRow, cx: &mut Context<Self>) -> AnyElement {
         let id = scene.id().clone();
         let target = ItemRef::Scene(id.clone());
+        let content = self.overview.scene(&self.manuscript, scene);
+        if !matches!(content, crate::manuscript::overview::Body::Synopsis) {
+            return content.render(&id, cx);
+        }
         let empty = scene.meta.synopsis.is_empty();
         let showing_opening = empty && self.show_opening && !scene.opening.is_empty();
         let text = if !empty {
@@ -253,16 +253,7 @@ impl Corkboard {
         };
         let selector = format!("card-synopsis-{id}");
         render_synopsis_box(
-            SynopsisBox {
-                id: SharedString::from(selector.clone()),
-                selector,
-                text,
-                empty,
-                showing_opening,
-                selected,
-                compact: self.size.is_compact(),
-                lines: self.size.synopsis_lines(scene.pov.is_some()),
-            },
+            SynopsisBox { selector, text, empty },
             cx.listener(move |this, event: &ClickEvent, window, cx| {
                 if event.modifiers().shift || event.modifiers().control || event.modifiers().platform {
                     return;

@@ -61,7 +61,7 @@ marker before the first or after the last. Breaks typed inside prose stay
 where the writer put them.
 
 Resolve headings and breaks once in the [export model](../import-export/export.md).
-Show them in Read, the preview, EPUB, book PDF and Markdown where supported.
+Show them in Continuous draft, the preview, EPUB, book PDF and Markdown where supported.
 Offer the same choices for custom DOCX, ODT and PDF output. Keep Standard
 Manuscript Format available with its conventional headings and `#`
 separators. Show which choices the selected format will use or omit.
@@ -75,7 +75,7 @@ versions cannot silently drop the new assignments on reorder.
 
 **Check** one and several templates, keyboard cancellation, a chapter
 that creates a first scene and a mixed-POV chapter with a filtered middle
-scene. Compare Read and every output, including navigation for a hidden
+scene. Compare Continuous draft and every output, including navigation for a hidden
 heading. Reorder chapters, change a template, reopen and verify unchanged
 prose, annotations and existing POVs.
 
@@ -105,7 +105,7 @@ prose, annotations and existing POVs.
   subtractive numerals through 3999. Larger numbers use digits. An omitted
   style or `"decimal"` uses digits throughout. The format stays at 7 for
   templates alone. Older readers that support templates ignore this key.
-- Read retains the small clickable scene labels for editing. Export
+- Continuous draft retains the small clickable scene labels for editing. Export
   previews the first opening and distinct breaks for the chosen filter.
   Markdown puts two heading lines on one line and uses an HTML comment
   for a hidden opening. [Submissions](submissions.md) removed the internal

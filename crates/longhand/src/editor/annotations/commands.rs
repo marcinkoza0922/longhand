@@ -62,7 +62,7 @@ impl SceneEditor {
             Err(ApplyError::StaleReturn) => {
                 window.open_alert_dialog(cx, |dialog, _, _| {
                     dialog.title("The returned edit no longer fits")
-                        .description("The text or the insertion point changed. Check the passage and edit it by hand. The suggestion stays in Review.")
+                        .description("The text or the insertion point changed. Check the passage and edit it by hand. The suggestion stays in Project review.")
                 });
             }
             Err(ApplyError::Orphaned | ApplyError::NotASuggestion) => {}

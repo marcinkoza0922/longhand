@@ -94,9 +94,9 @@ note = "Mara reads it on the fourteenth."
   With no scene open, as in the Findings view, New finding asks which scene,
   opens it and says to select the text (milestone 20). The Findings view
   then doubles as a list of loose ends kept by hand.
-- Findings aren't in **Review**, which is for what to accept or reject
-  (proposals, suggestions). The binder's Findings group and the dropdown
-  count open ones.
+- **Project review** lists open findings across the project. **Scene review**
+  shows those for the selected scene. The binder's Findings group and the
+  dropdown count open findings.
 
 ## In the prose
 

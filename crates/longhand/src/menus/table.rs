@@ -62,7 +62,7 @@ pub const MENUS: &[Menu] = &[
     Menu {
         name: "&File",
         items: &[
-            app("New Project…", "longhand::NewProject"),
+            app("Customize New Project…", "longhand::NewProject"),
             app("Open Project…", "longhand::OpenProject"),
             Item::Submenu { label: "Open Recent", items: &[Item::RecentProjects] },
             app("Open Archive…", "longhand::OpenArchive"),
@@ -209,7 +209,7 @@ pub const MENUS: &[Menu] = &[
             cmd("Corkboard", "workspace::OpenCorkboard"),
             cmd("Outline", "workspace::OpenOutline"),
             cmd("Threads", "workspace::OpenThreads"),
-            cmd("Read the Manuscript", "workspace::OpenReading"),
+            cmd("Continuous Draft", "workspace::OpenReading"),
             SEP,
             cmd("Timeline", "workspace::OpenTimeline"),
             cmd("Knowledge Matrix", "workspace::OpenKnowledge"),
@@ -302,7 +302,7 @@ pub const MENUS: &[Menu] = &[
             SEP,
             cmd("Comment…", "scene_editor::AddComment"),
             cmd("Suggestion…", "scene_editor::AddSuggestion"),
-            cmd("Review", "workspace::ShowReview"),
+            cmd("Project Review", "workspace::ShowReview"),
             cmd("Spelling and Grammar", "workspace::ShowDiagnostics"),
             Item::Submenu {
                 label: "Revision Pass",

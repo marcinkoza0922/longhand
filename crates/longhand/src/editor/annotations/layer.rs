@@ -78,17 +78,21 @@ impl AnnotationLayer {
             .iter()
             .filter(|(a, _)| !a.is_reply() && visible.annotation(&a.kind))
             .filter_map(|(a, range)| {
-                let kind = match (&a.kind, a.status.is_open()) {
-                    (Kind::Comment, true) => MarkKind::Comment,
-                    (Kind::Suggestion, true) => MarkKind::Suggestion,
-                    (Kind::Comment | Kind::Suggestion, false) => MarkKind::Closed,
-                    _ => return None,
-                };
+                let kind = Self::note_kind(a)?;
                 Some(Mark { range: range?.clone(), kind })
             })
             .collect();
         marks.sort_by_key(|m| (m.range.start, m.range.end));
         marks
+    }
+
+    pub(in crate::editor) fn note_kind(a: &Annotation) -> Option<MarkKind> {
+        match (&a.kind, a.status.is_open()) {
+            (Kind::Comment, true) => Some(MarkKind::Comment),
+            (Kind::Suggestion, true) => Some(MarkKind::Suggestion),
+            (Kind::Comment | Kind::Suggestion, false) => Some(MarkKind::Closed),
+            _ => None,
+        }
     }
 
     /// The placed annotations that `want` accepts and whose range holds

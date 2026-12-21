@@ -55,22 +55,6 @@ impl CardSize {
         }
     }
 
-    pub(super) fn base_height(self) -> f32 {
-        match self {
-            Self::Compact => 116.,
-            Self::Medium => 176.,
-            Self::Large => 228.,
-        }
-    }
-
-    pub(super) fn synopsis_lines(self, has_pov: bool) -> usize {
-        match self {
-            Self::Compact => 1,
-            Self::Medium => if has_pov { 3 } else { 4 },
-            Self::Large => if has_pov { 6 } else { 7 },
-        }
-    }
-
     pub(super) fn is_compact(self) -> bool {
         self == Self::Compact
     }
@@ -242,6 +226,7 @@ pub(super) enum OptionAction {
     Layout(LayoutMode),
     ToggleOpening,
     ToggleNumbers,
+    ToggleMetadata,
     ToggleLegend,
     CardDetails,
 }
@@ -252,7 +237,9 @@ impl Corkboard {
     /// and card details.
     pub(super) fn options_menu(&self, menu: &Dropdown, cx: &mut Context<Self>) -> AnyElement {
         let mut rows = Vec::new();
-        if self.group_by == GroupBy::Structure && self.manuscript.board_levels.len() > 1 {
+        if self.group_by == GroupBy::Structure && !self.manuscript.planning.filters.active()
+            && self.manuscript.board_levels.len() > 1
+        {
             let active_level = self.active_card_level().cloned();
             for entry in &self.manuscript.board_levels {
                 let mut row = Row::new(format!("Show {}", entry.plural), OptionAction::Level(entry.level.clone()))
@@ -293,6 +280,7 @@ impl Corkboard {
             .checked(self.show_opening);
         opening.separator = true;
         rows.push(opening);
+        rows.push(Row::new("Show scene metadata", OptionAction::ToggleMetadata).checked(self.show_metadata));
         rows.push(Row::new("Show scene numbers", OptionAction::ToggleNumbers).checked(self.show_numbers));
         rows.push(Row::new("Show thread legend", OptionAction::ToggleLegend).checked(self.legend));
         let mut details = Row::new("Card details…", OptionAction::CardDetails);
@@ -312,18 +300,20 @@ impl Corkboard {
                     }
                     OptionAction::Group(group) => {
                         this.group_by = group;
-                        this.lay_out(cx);
-                        this.scroll_to_selection();
+                        this.rebuild(None, true, cx);
                         cx.emit(StoryEvent::StateChanged);
                     }
                     OptionAction::Layout(layout) => {
                         this.layout = layout;
-                        this.lay_out(cx);
-                        this.scroll_to_selection();
+                        this.rebuild(None, true, cx);
                         cx.emit(StoryEvent::StateChanged);
                     }
                     OptionAction::ToggleOpening => {
                         this.show_opening = !this.show_opening;
+                        cx.emit(StoryEvent::StateChanged);
+                    }
+                    OptionAction::ToggleMetadata => {
+                        this.show_metadata = !this.show_metadata;
                         cx.emit(StoryEvent::StateChanged);
                     }
                     OptionAction::ToggleNumbers => {
@@ -339,6 +329,7 @@ impl Corkboard {
                         this.show(Kind::Details, window, cx);
                     }
                 }
+                this.list.remeasure();
                 cx.notify();
             },
             cx,

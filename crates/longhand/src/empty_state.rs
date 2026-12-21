@@ -135,7 +135,7 @@ impl Empty {
             Self::Review => Content {
                 text: "No proposals, findings, comments, suggestions, spelling issues or stale items to review.",
                 buttons: &[],
-                manual: "agents.md#review",
+                manual: "agents.md#project-review",
             },
             Self::History => Content {
                 text: "Open a document to compare or restore earlier versions.",

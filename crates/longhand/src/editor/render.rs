@@ -224,7 +224,6 @@ impl Render for SceneEditor {
                     .on_mouse_move(cx.listener(Self::on_pointer_move))
                     .on_hover(cx.listener(Self::on_text_hover))
                     .capture_any_mouse_down(cx.listener(Self::on_link_mouse_down))
-                    .capture_any_mouse_down(cx.listener(Self::on_ruler_mouse_down))
                     .capture_any_mouse_down(cx.listener(Self::on_typewriter_mouse_down))
                     .capture_any_mouse_up(cx.listener(Self::on_typewriter_mouse_up))
                     .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_typewriter_mouse_up))

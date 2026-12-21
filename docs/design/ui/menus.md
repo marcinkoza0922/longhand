@@ -39,7 +39,7 @@ that require highlighted prose.
   Windows, the letters are underlined only while Alt is held (without
   Ctrl or the platform key) or while a menu opened from the keyboard is
   open; at rest the menu bar is plain.
-- **The welcome screen** has File (New Project, Open Project, Open Recent,
+- **The welcome screen** has File (Customize New Project…, Open Project, Open Recent,
   Open Archive, Import Manuscript or Scrivener Project, Settings, Quit), View
   (Color Theme, Keymap) and Help.
 
@@ -50,7 +50,7 @@ with no duplicate commands across menus. View-specific micro-toggles live in
 their views and the command palette rather than the global menu bar. Keys
 shown are Standard's.
 
-**File.** New Project (`Ctrl+Shift+N`), Open Project… (`Ctrl+O`), Open
+**File.** Customize New Project… (`Ctrl+Shift+N`), Open Project… (`Ctrl+O`), Open
 Recent ▸, Open Archive…, Close Project · New Scene (`Ctrl+N`), New Chapter
 (`Ctrl+Alt+N`; named after the novel's lowest level), New Section…, New in
 Notes ▸ Note…, Note from Template…, Folder… · Save (`Ctrl+S`), Version
@@ -76,7 +76,7 @@ Clear formatting, Paste as plain text · Quote (`Ctrl+Alt+Q`), Scene Break
 **View.** Binder (`Ctrl+Alt+B`), Inspector (`Ctrl+Alt+I`), Bottom Panel
 (`Ctrl+Alt+J`) · Split Pane…, Open Selection in Other Pane, Close Pane
 (`Ctrl+W`) · Corkboard (`Ctrl+Alt+V C`), Outline (`Ctrl+Alt+V O`), Threads
-(`Ctrl+Alt+V G`), Read the Manuscript (`Ctrl+Alt+V R`) · Timeline
+(`Ctrl+Alt+V G`), Continuous Draft (`Ctrl+Alt+V R`) · Timeline
 (`Ctrl+Alt+V T`), Knowledge Matrix (`Ctrl+Alt+V K`), Findings
 (`Ctrl+Alt+V F`), Progress (`Ctrl+Alt+V P`) · Focus Mode (`Ctrl+Alt+Z`),
 Reader Mode, Typewriter Scrolling, Marks ▸ Clean Page (`Ctrl+Alt+H`),
@@ -97,7 +97,7 @@ Panel (`Ctrl+1`–`Ctrl+4`).
 (`Ctrl+Alt+E`), New Type, New Event, New Fact, New Thread, New Calendar ·
 Link to Entry… (`Ctrl+Alt+K`), Don't Link Here (`Ctrl+Alt+Shift+K`), Review
 Mentions…, Mark Reviewed (`Ctrl+Alt+Enter`), Mark Up to Date · Comment
-(`Ctrl+Alt+M`), Suggestion (`Ctrl+Alt+Shift+M`), Review (`Ctrl+Shift+R`),
+(`Ctrl+Alt+M`), Suggestion (`Ctrl+Alt+Shift+M`), Project Review (`Ctrl+Shift+R`),
 Spelling and Grammar (`Ctrl+Shift+D`), Revision Pass ▸ (Start, Stop,
 Finish/Reopen/Next Scene Review, Accept All/Rename/Recolor/Delete Pass),
 Findings ▸ (New/Add from selection, Resolve, Dismiss, Reopen, Delete),
@@ -177,7 +177,7 @@ Settled while building it:
 - **The welcome screen** links to the manual, every command and Settings,
   with the active keymap's keys ([UI](README.md#the-welcome-screen)).
 - **The status bar is clickable.** The word count opens Progress, the
-  proposal count opens Review, the revision pass opens Start Revision Pass,
+  proposal count opens Project review, the revision pass opens Start Revision Pass,
   and a keymap or config problem opens a list of the problems (a click on
   one opens Settings at the setting, for config problems).
   Built: keymap and `config.toml` problems, which only went to the

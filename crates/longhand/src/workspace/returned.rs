@@ -196,7 +196,7 @@ impl Workspace {
         match result {
             Ok(count) => {
                 self.show_bottom_panel_at(Tab::Review, window, cx);
-                self.report_info(format!("Added {count} to Review. The prose is unchanged.").into(), None, cx);
+                self.report_info(format!("Added {count} to Project review. The prose is unchanged.").into(), None, cx);
             }
             Err(e) => self.report_error(e, cx),
         }

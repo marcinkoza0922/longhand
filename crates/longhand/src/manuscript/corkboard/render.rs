@@ -2,14 +2,13 @@
 //! row dispatcher, empty chapter drop zone, action handlers, and layout switcher.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
 
-use super::bubble::{BubbleFrame, wrap_ancestors};
 use super::dragging::{DraggedCard, Mark};
 use super::options::{CardSize, ColorBy, GroupBy, LayoutMode};
 use super::section_heading::render_unplaced;
@@ -28,36 +27,38 @@ use crate::story::StoryEvent;
 impl Corkboard {
     fn render_row(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         match self.rows.get(ix).cloned() {
-            Some(Row::SectionHeading { ix: sec_ix, frame, .. }) => match self.manuscript.sections.get(sec_ix).cloned() {
-                Some(section) => self.render_section_heading(sec_ix, &section, frame, cx),
+            Some(Row::SectionHeading { ix: sec_ix, .. }) => match self.manuscript.sections.get(sec_ix).cloned() {
+                Some(section) => self.render_section_heading(sec_ix, &section, cx),
                 None => div().into_any_element(),
             },
             Some(Row::LaneHeading { title, count, words, accent, target }) => {
                 self.render_lane_heading(&title, count, words, accent, target, cx)
             }
             Some(Row::Unplaced(heading)) => render_unplaced(&heading, cx),
-            Some(Row::Gap(gap, frame)) => {
-                let el = controls::gap(gap, cx)
-                    .on_drag_move(cx.listener(|this, event: &DragMoveEvent<DraggedCard>, _, cx| {
-                        if event.bounds.contains(&event.event.position) && this.dragging.drop.take().is_some() {
-                            cx.notify();
-                        }
-                    }))
-                    .into_any_element();
-                wrap_ancestors(el, frame, cx)
-            }
-            Some(Row::Cards(cards, frame)) => {
+            Some(Row::Gap(gap)) => controls::gap(gap, cx)
+                .on_drag_move(cx.listener(|this, event: &DragMoveEvent<DraggedCard>, _, cx| {
+                    if event.bounds.contains(&event.event.position) && this.dragging.drop.take().is_some() {
+                        cx.notify();
+                    }
+                }))
+                .into_any_element(),
+            Some(Row::Cards(cards)) => {
                 let focused = self.focus.is_focused(window);
-                let solo_ghost = cards.len() == 1 && matches!(cards.first(), Some(CardItem::GhostAdd { .. }));
-                let in_bubble = frame.ancestors > 0;
-                let row = h_flex()
+                // Let short chapters use the full row. Keep the grid aligned
+                // for the last row of a chapter that occupies several rows.
+                let short_chapter = matches!(cards.first(), Some(CardItem::Scene(_)))
+                    && ix
+                        .checked_sub(1)
+                        .and_then(|i| self.rows.get(i))
+                        .is_some_and(|r| matches!(r, Row::SectionHeading { .. }))
+                    && !matches!(self.rows.get(ix + 1), Some(Row::Cards(_)));
+                let blank = if short_chapter { 0 } else { self.columns.saturating_sub(cards.len()) };
+                h_flex()
                     .w_full()
-                    .when(!in_bubble, |r| r.px(px(PADDING)).pb(px(GAP)))
-                    .when(in_bubble && !frame.closes_innermost(), |r| r.pb(px(GAP)))
+                    .px(px(PADDING))
+                    .pb(px(GAP))
                     .gap(px(GAP))
-                    .items_start();
-                let blank = if solo_ghost { 0 } else { self.columns.saturating_sub(cards.len()) };
-                let inner = row
+                    .items_stretch()
                     .children(cards.into_iter().filter_map(|card| match card {
                         CardItem::Scene(ix) => {
                             let scene = self.manuscript.scenes.get(ix)?.clone();
@@ -67,29 +68,24 @@ impl Corkboard {
                             let section = self.manuscript.sections.get(ix)?.clone();
                             Some(self.render_section_card(&section, focused, cx))
                         }
-                        CardItem::GhostAdd { section, at } => Some(self.render_ghost_add(&section, at, solo_ghost, cx)),
                     }))
                     .children((0..blank).map(|_| div().flex_1()))
-                    .into_any_element();
-                wrap_ancestors(inner, frame, cx)
+                    .into_any_element()
             }
-            Some(Row::Empty(section, frame)) => self.render_empty(&section, frame, cx),
+            Some(Row::Empty(section)) => self.render_empty(&section, cx),
             None => div().into_any_element(),
         }
     }
 
-    fn render_empty(&self, section: &Slug, frame: BubbleFrame, cx: &mut Context<Self>) -> AnyElement {
+    fn render_empty(&self, section: &Slug, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let marked = self.dragging.drop.as_ref().is_some_and(|d| d.mark == Mark::Into(section.clone()));
         let into = section.clone();
-        let leaf = self
-            .manuscript
-            .section(section)
-            .and_then(|s| s.child_levels.iter().find(|c| c.is_leaf).cloned());
-        let in_bubble = frame.ancestors > 0;
-        let inner = div()
+        let leaf = self.manuscript.section(section).and_then(|s| s.child_levels.iter().find(|c| c.is_leaf).cloned());
+        div()
             .w_full()
-            .when(!in_bubble, |d| d.px(px(PADDING)).pb(px(GAP)))
+            .px(px(PADDING))
+            .pb(px(GAP))
             .child(
                 h_flex()
                     .debug_selector(|| format!("board-empty-{section}"))
@@ -125,56 +121,7 @@ impl Corkboard {
                         }
                     })),
             )
-            .into_any_element();
-        wrap_ancestors(inner, frame, cx)
-    }
-
-    /// Segmented level switcher (e.g. `Parts | Chapters | Scenes`) when the
-    /// current scope has container levels above scenes.
-    fn level_switcher(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if self.group_by != GroupBy::Structure
-            || self.manuscript.planning.filters.active()
-            || self.manuscript.board_levels.len() <= 1
-        {
-            return None;
-        }
-        let active = self.active_card_level().cloned();
-        let theme = cx.theme();
-        let levels = self.manuscript.board_levels.clone();
-        Some(
-            h_flex()
-                .debug_selector(|| "corkboard-level-switcher".into())
-                .flex_none()
-                .items_center()
-                .p(px(1.))
-                .gap(px(1.))
-                .rounded(theme.radius)
-                .border_1()
-                .border_color(theme.border)
-                .bg(theme.muted.opacity(0.45))
-                .children(levels.into_iter().map(|entry| {
-                    let is_active = active == entry.level;
-                    let key = entry.level.as_ref().map_or_else(|| "scenes".to_owned(), ToString::to_string);
-                    let selector = format!("board-level-{key}");
-                    let target = entry.level.clone();
-                    let tip = format!("Show {} as cards", entry.plural.to_lowercase());
-                    let btn = Button::new(SharedString::from(selector.clone()))
-                        .xsmall()
-                        .compact()
-                        .ghost()
-                        .label(entry.plural)
-                        .tooltip(tip)
-                        .selected(is_active)
-                        .when(is_active, |b| b.bg(theme.list_active).text_color(theme.foreground).font_semibold())
-                        .when(!is_active, |b| b.text_color(theme.muted_foreground))
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.focus.focus(window, cx);
-                            this.set_card_level(target.clone(), cx);
-                        }));
-                    div().debug_selector(move || selector.clone()).flex_none().child(btn)
-                }))
-                .into_any_element(),
-        )
+            .into_any_element()
     }
 
     fn view_options_button(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -242,6 +189,9 @@ impl Corkboard {
         .on_action(cx.listener(|this, _: &ExpandAll, _, cx| this.expand_all(cx)))
         .on_action(cx.listener(|this, _: &CollapseAll, _, cx| this.collapse_all(cx)))
         .on_action(cx.listener(|this, _: &ToggleSectionCollapse, _, cx| this.toggle_current_section_collapse(cx)))
+        .on_action(
+            cx.listener(|this, _: &crate::manuscript::ChooseContent, window, cx| this.show(Kind::Content, window, cx)),
+        )
         .on_action(cx.listener(|this, _: &FilterScenes, window, cx| this.show(Kind::Filters, window, cx)))
         .on_action(cx.listener(|this, _: &ChooseCardDetails, window, cx| this.show(Kind::Details, window, cx)))
         .on_action(cx.listener(|_, _: &ClearFilters, _, cx| cx.emit(StoryEvent::FilterScenes(Filters::default()))))
@@ -268,8 +218,7 @@ impl Corkboard {
                 LayoutMode::Grid => LayoutMode::Columns,
                 LayoutMode::Columns => LayoutMode::Grid,
             };
-            this.lay_out(cx);
-            this.scroll_to_selection();
+            this.rebuild(None, true, cx);
             cx.emit(StoryEvent::StateChanged);
             cx.notify();
         }))
@@ -319,13 +268,14 @@ impl Render for Corkboard {
             .on_drop(cx.listener(|this, card: &DraggedCard, _, cx| this.drop_card(card, cx)))
             .child(board_body);
         let popup = self.dropdown.as_ref().and_then(|menu| match menu.kind {
+            Kind::Content => Some((menu.kind, self.controls().menu(menu, cx))),
             Kind::Filters => Some((menu.kind, self.manuscript.filter_menu(menu, cx))),
             Kind::Details => Some((menu.kind, self.details_menu(menu, cx))),
             Kind::Options => Some((menu.kind, self.options_menu(menu, cx))),
             Kind::Heading(_) | Kind::Columns => None,
         });
         let foldable = self.foldable_section_ids();
-        let has_sections = !foldable.is_empty();
+        let has_sections = !self.manuscript.planning.filters.active() && !foldable.is_empty();
         let any_collapsed = has_sections && foldable.iter().any(|id| self.collapsed.contains(id));
         let any_expanded = has_sections && foldable.iter().any(|id| !self.collapsed.contains(id));
         let header = controls::Header {
@@ -337,7 +287,8 @@ impl Render for Corkboard {
             any_expanded,
             popup,
             view_options: Some(self.view_options_button(cx)),
-            level_switcher: self.level_switcher(cx),
+            content: self.controls().label(),
+            level_switcher: self.controls().switcher(cx),
         };
         let theme = cx.theme();
         v_flex()

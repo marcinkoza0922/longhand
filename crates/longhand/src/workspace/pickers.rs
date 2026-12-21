@@ -70,11 +70,10 @@ impl Workspace {
                 entries.push((BinderRef::Research(path.clone()), PickerItem::new(path.clone()).detail("Research")));
             }
         }
-        let views = ManuscriptView::ALL.map(|v| {
-            let item = PickerItem::new(v.label()).detail("Manuscript view");
-            (v, if v == ManuscriptView::Corkboard { item.keywords(["cards"]) } else { item })
-        });
-        entries.extend(views.map(|(v, item)| (BinderRef::Manuscript(v), item)));
+        entries.extend(ManuscriptView::ALL.map(|view| {
+            let item = PickerItem::new(view.label()).detail("Manuscript view").keywords(view.keywords().iter().copied());
+            (BinderRef::Manuscript(view), item)
+        }));
         entries.extend(StoryView::ALL.map(|v| (BinderRef::View(v), PickerItem::new(v.path()).detail("View"))));
         entries.extend(Editorial::ALL.map(|v| (BinderRef::Editorial(v), PickerItem::new(v.label()).detail("Editorial"))));
         entries
@@ -150,7 +149,9 @@ impl Workspace {
                     }
                     BinderRef::View(view) => PickerItem::new(view.path()).detail("View"),
                     BinderRef::Editorial(view) => PickerItem::new(view.label()).detail("Editorial"),
-                    BinderRef::Manuscript(view) => PickerItem::new(view.path()).detail("Manuscript view"),
+                    BinderRef::Manuscript(view) => PickerItem::new(view.path())
+                        .detail("Manuscript view")
+                        .keywords(view.keywords().iter().copied()),
                     BinderRef::Research(path) if self.exists(&target) => PickerItem::new(path.clone()).detail("Research"),
                     BinderRef::Note(path) if self.exists(&target) => note_item(path),
                     BinderRef::Group(_)

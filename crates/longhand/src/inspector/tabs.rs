@@ -1,4 +1,4 @@
-//! The inspector's scene tabs (**Details**, **Story**, **Review**) and
+//! The inspector's scene tabs (**Details**, **Story**, **Scene review**) and
 //! collapsible sections: their defaults, saved overrides and merged header bar.
 
 use std::collections::HashMap;
@@ -36,7 +36,7 @@ impl InspectorTab {
         match self {
             Self::Details => "Details",
             Self::Story => "Story",
-            Self::Review => "Review",
+            Self::Review => "Scene review",
         }
     }
 
@@ -250,7 +250,7 @@ impl Inspector {
         }
     }
 
-    /// Single 36px header bar for scene inspection: Details, Story, Review + hide button.
+    /// Scene tabs and the hide button share one header.
     pub(super) fn render_scene_header(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         let details_alert = self.goal_error.is_some()
             || self.time_error.is_some()
@@ -272,7 +272,7 @@ impl Inspector {
         let review_alert = !info.findings.is_empty() || orphaned > 0;
 
         let active_border = cx.theme().list_active_border;
-        let mut tabs = h_flex().flex_1().min_w_0().h_full().gap_1();
+        let mut tabs = h_flex().flex_1().min_w_0().h_full().gap_0p5();
 
         for tab in InspectorTab::ALL {
             let active = self.tab == tab;
@@ -286,18 +286,18 @@ impl Inspector {
                 InspectorTab::Details => "Scene metadata and fields",
                 InspectorTab::Story if story_alert => "Continuity, mentions and derived entries — warnings or stale items need attention",
                 InspectorTab::Story => "Continuity, Codex mentions, events and derived entries",
-                InspectorTab::Review if review_alert => "Findings, comments and revision marks — findings or orphaned items need attention",
-                InspectorTab::Review => "Findings, comments, suggestions and revision marks",
+                InspectorTab::Review if review_alert => "Check this scene’s findings and orphaned comments or suggestions",
+                InspectorTab::Review => "Findings, comments, suggestions and revision marks in this scene",
             };
             let btn = h_flex()
                 .id((ElementId::from("inspector-tab"), tab.key()))
                 .debug_selector(move || format!("inspector-tab-{}", tab.key()))
-                .flex_1()
+                .flex_auto()
                 .justify_center()
                 .items_center()
                 .h_full()
-                .px_1()
-                .gap_1()
+                .px_0p5()
+                .gap_0p5()
                 .border_b_2()
                 .border_color(if active { active_border } else { transparent_black() })
                 .text_xs()
@@ -306,8 +306,10 @@ impl Inspector {
                 .cursor_pointer()
                 .hover(|s| s.text_color(c.fg))
                 .tooltip(crate::keys::tip(tip))
-                .child(tab.label())
-                .when(count > 0, |s| s.child(div().font_normal().text_color(c.muted).child(count.to_string())))
+                .child(div().min_w_0().text_center().child(tab.label()))
+                .when(count > 0, |s| {
+                    s.child(div().flex_none().font_normal().text_color(c.muted).child(count.to_string()))
+                })
                 .when_some(alert_color, |s, color| {
                     s.child(div().flex_none().size(px(6.)).rounded_full().bg(color))
                 })
@@ -318,9 +320,8 @@ impl Inspector {
         h_flex()
             .flex_none()
             .h(px(36.))
-            .pl_2()
-            .pr_1()
-            .gap_1()
+            .px_1()
+            .gap_0p5()
             .items_center()
             .border_b_1()
             .border_color(c.border)

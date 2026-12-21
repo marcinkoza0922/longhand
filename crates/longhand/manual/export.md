@@ -104,8 +104,8 @@ untouched. Check the warnings for content such as tables and objects.
   independently of any edit. Already applied and previously imported
   items need no further import.
 
-Choose **Add to Review** or press **Ctrl+Enter**. **Escape** cancels.
-The returned file stays untouched. In [Review](agents.md#review), press
+Choose **Add to Project review** or press **Ctrl+Enter**. **Escape** cancels.
+The returned file stays untouched. In [Project review](agents.md#project-review), press
 **Enter** on a note to open the passage. Reply, resolve, reject or
 apply there. Only **Apply** changes the prose. Undo reopens the
 suggestion. You can compare again without duplicating open or closed notes.

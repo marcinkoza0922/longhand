@@ -164,8 +164,8 @@ prompts, or ask: "Find problems in chapters 3 to 5 and add them as
 findings."
 
 The agent sees the findings you dismissed and your reasons, and doesn't
-raise them again. Only you dismiss, resolve or reopen a finding. Findings
-aren't in Review: go through them in the
+raise them again. Only you dismiss, resolve or reopen a finding. Open
+findings appear in [Project review](#project-review) and in the
 [Findings view](story.md#the-findings-view).
 
 ## Provenance
@@ -201,15 +201,15 @@ replaces it.
 The status bar counts open proposals ("2 proposals"); click it to review
 them.
 
-## Review
-<!-- keywords: approve, inbox, ai changes -->
+## Project review
+<!-- keywords: approve, inbox, ai changes, review proposals, comments and suggestions, bottom panel -->
 
-The **Review** tab of the bottom panel collects everything waiting for
-you. Open it with {workspace::ShowReview}; {workspace::ToggleBottomPanel}
-shows or hides the panel and {workspace::FocusBottomPanel} moves the
-keyboard into it.
+Choose **Story › Project Review** ({workspace::ShowReview}) to work through
+feedback across the project in the bottom panel. For one scene, open
+[Scene review](structure.md#the-inspector) in the inspector.
 
-It lists, in order:
+{workspace::ToggleBottomPanel} shows or hides the panel and
+{workspace::FocusBottomPanel} moves the keyboard into it.
 
 1. **Proposals**: what it would change, the agent, when, and the agent's
    note. The selected proposal's changes are shown beside the list: fields
@@ -222,8 +222,9 @@ It lists, in order:
    an agent or the spelling and grammar checker), by scene in reading order.
    Open the passage to **Reply** to or **Resolve** a comment, or **Apply**
    or **Reject** a suggestion. See [Annotations](annotations.md#comments-and-suggestions).
-4. **Spelling & grammar**: live issues in the open document; pressing
-   {workspace::ShowDiagnostics} opens **Review** directly at the first issue.
+4. **Spelling & grammar** lists [live issues](annotations.md#spelling-and-grammar)
+   in the open document. Press {workspace::ShowDiagnostics} to open
+   **Project review** at the first issue.
 5. **Stale** lists items whose source scenes changed or were deleted.
    Open an item to [check it against its sources](#when-something-is-stale).
 
@@ -241,7 +242,7 @@ are also under **Story › Proposals**.
 
 - **Accept** replaces the current version with the proposed one and keeps
   its provenance. If it is open with unsaved edits, they are saved first.
-- If the original has changed, Review compares the proposal with the
+- If the original has changed, Project review compares the proposal with the
   current version. Choose **Replace current version** to overwrite later edits.
 - With version control, Longhand saves the current version in History
   first. If that fails, nothing is accepted.
@@ -252,17 +253,13 @@ From anywhere, {workspace::NextReviewItem} and
 {workspace::PreviousReviewItem} go to the next and previous thing to
 review: a note opens in its scene, a proposal is selected in the panel.
 
-The **Spelling and grammar** tab ({workspace::ShowDiagnostics}) lists the
-open document's spelling and grammar issues; see [Spelling and
-grammar](annotations.md#spelling-and-grammar).
-
 ## When something is stale
 <!-- keywords: stale records, out of date, outdated -->
 
 An agent says which scenes it based an entry, event, fact or thread on. When
 one of those scenes changes, or is deleted, what it wrote is **stale**: it
 may no longer match the text. It is marked "● stale" in the binder, listed
-in Review's Stale section, and its form and the inspector name the scenes
+in the **Stale** section of Project review, and its form and the inspector name the scenes
 that changed.
 
 You can:
@@ -297,7 +294,7 @@ to find in History, and to undo (see
 Longhand watches the project folder, so it follows changes made by agents,
 by other programs and by you in a text editor:
 
-- The binder, the inspector, links, Review and open views update.
+- The binder, the inspector, links, Project review and open views update.
 - A document you have open that changed on disk is reloaded in place, with
   the cursor kept, if you have no unsaved edits there.
 - If you do have unsaved edits, autosave stops, the status bar says
@@ -315,9 +312,9 @@ the Codex and the story: an entry, a type, an event, a fact or a thread.
 ## Reviewing fields and views
 <!-- keywords: agency, chart proposals, evidence, planning assessments, custom views -->
 
-An agent can propose a planning field, answers for individual scenes or sections, and a [custom view](story.md#custom-views). These stay in Review until you decide. The agent can preview explicitly named pending changes without saving them to the manuscript.
+An agent can propose a planning field, answers for individual scenes or sections, and a [custom view](story.md#custom-views). These stay in Project review until you decide. The agent can preview explicitly named pending changes without saving them to the manuscript.
 
-In **Review**, select a proposed view and choose **Preview**. Check the book, warnings and proposed data. Read the reason and supporting quotations for each answer. A subjective assessment explains how the agent interpreted the passage. A recorded detail reports something stated there.
+In **Project review**, select a proposed view and choose **Preview**. Check the book, warnings and proposed data. Read the reason and supporting quotations for each answer. A subjective assessment explains how the agent interpreted the passage. A recorded detail reports something stated there.
 
 Use **Select…** to choose changes by task, book, field or item. Toggle individual rows before accepting or rejecting the selection. Include a required field definition or accept it first. You can accept the chart while leaving answers pending or rejecting them. The saved chart uses only accepted values.
 

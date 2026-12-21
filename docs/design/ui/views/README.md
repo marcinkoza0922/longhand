@@ -1,7 +1,7 @@
 # Views
 
-- **Corkboard**, **Outline** and **Read**: the manuscript as cards that can be
-  rearranged, as a table that can be sorted and edited, and as pages to read
+- **Corkboard**, **Outline** and **Continuous draft**: the manuscript as cards that can be
+  rearranged, as a table that can be sorted and edited, and as one editable page
   ([The Manuscript document](manuscript.md), milestone 21).
 - **Timeline**: story order or reading order, swimlanes by POV or thread,
   fuzzy dates drawn as ranges.
@@ -33,7 +33,7 @@ events, facts, threads and calendars.
   adds the POV and reader at this scene and a review of changed sources.
   For an event, fact or thread:
   what refers to it.
-- **Review** gains a **Stale** section after the notes: each stale record
+- **Project review** includes a **Stale** section after the notes: each stale record
   with the scenes that changed; activating one opens it.
 - The open view and its modes (order, lanes, scrubber position) are kept
   in UI state.
@@ -99,7 +99,7 @@ against what the app writes.
 
 ## As built
 
-Settled while building it (inspector, binder, Review, staleness):
+Settled while building it (inspector, binder, Project review, staleness):
 
 - **Inspector subject.** The open document; with a story view open, the
   item selected in it (`StoryEvent::Selected`), kept in the workspace and
@@ -133,7 +133,7 @@ Settled while building it (inspector, binder, Review, staleness):
 - **Staleness** is kept as a set in the workspace, recomputed after a
   scene's prose is saved, after story, Codex, structure and outside
   changes, and after Mark up to date; only when the set differs do the
-  binder's marks, the inspector, Review and the open entity sheet
+  binder's marks, the inspector, Project review and the open entity sheet
   change. The binder isn't rebuilt for it: a stale record's row shows
   "● stale" (the word, so color isn't the only sign), and a collapsed
   group "● N stale".
@@ -145,11 +145,11 @@ Settled while building it (inspector, binder, Review, staleness):
   (the writer's edits don't touch them).
 - **Entity sheet header**: "● Scenes changed since this was written: …"
   and a Mark up to date button, under the type and provenance.
-- **Review's Stale section** comes after the notes: a row per stale
+- **Stale** in **Project review** comes after the notes: a row per stale
   record (name, kind, “Source scenes · …”), entities first, then events,
   facts and threads, each by id; the detail lists the scenes, changed or
   deleted. Activating a row opens the record with the keyboard left in
-  Review (as for a proposal); `F7`/`]r` opens it with the keyboard in it
+  Project review (as for a proposal); `F7`/`]r` opens it with the keyboard in it
   (as for a note).
 - **Binder**: events in story order (`Project::timeline().story`): dated
   ones by time, then the undated in reading order, then those no scene
@@ -157,7 +157,7 @@ Settled while building it (inspector, binder, Review, staleness):
 
 ## Parts
 
-- [The Manuscript document](manuscript.md): the corkboard, the outline and the reading page (milestone 21).
+- [The Manuscript document](manuscript.md): the corkboard, the outline and Continuous draft (milestone 21).
 - [Timeline view](timeline.md): story order, reading order and Both, lanes, flashbacks.
 - [Knowledge matrix](knowledge-matrix.md): facts by characters, the scrubber, dramatic irony.
 - [Thread graph](thread-graph.md): threads as lanes of events, `leads_to` links.

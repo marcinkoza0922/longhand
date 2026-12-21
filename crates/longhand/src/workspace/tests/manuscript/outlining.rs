@@ -97,7 +97,7 @@ fn corkboard_folds_in_place_switches_card_levels_drills_down_and_edits_synopses(
     novel.click("expand-all");
     assert!(novel.drawn("card-the-storm"));
 
-    // Switching card level to Acts displays Acts as stacked section cards.
+    // Switching card level to Acts displays Acts as section cards.
     novel.click("board-level-act");
     assert!(novel.drawn("card-section-act-i"));
     assert!(novel.drawn("card-section-act-ii"));
@@ -216,7 +216,7 @@ fn outline_vertical_and_horizontal_scrolling_keep_columns_anchored(cx: &mut Test
         }
         ws.structure_changed(cx);
     });
-    novel.keys("ctrl-alt-v o");
+    novel.keys("ctrl-alt-v o c escape");
 
     let wheel = |novel: &mut Novel<'_>, delta: ScrollDelta| {
         let pos = novel.cx.debug_bounds("outline").unwrap().center();

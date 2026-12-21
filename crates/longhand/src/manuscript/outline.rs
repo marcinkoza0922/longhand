@@ -1,14 +1,13 @@
-//! The outline (`docs/design/ui/views/manuscript.md#the-outline`): a
-//! multi-level tree table with selectable, editable section rows (Acts,
-//! Chapters…) and scene rows underneath. Lower levels can be expanded or
-//! collapsed, scoped via parent/drill-down links, and items can be added or
-//! deleted directly from the board.
+//! The outline (`docs/design/ui/views/manuscript.md#the-outline`) for
+//! reading a single level or editing the whole tree as a table.
 
 mod columns;
 mod editing;
 mod layout;
+mod reading;
 mod render;
 mod section_row;
+mod state;
 
 use std::collections::{BTreeMap, HashSet};
 
@@ -18,6 +17,7 @@ use longhand_core::{Project, Slug};
 pub use self::columns::Column;
 use self::editing::Editing;
 use super::dropdown::{Dropdown, Host, Kind};
+use super::overview::{Choice, Controls, Overview, PlanningView};
 use super::model::{Filters, Line, Manuscript, Pending};
 use super::{
     CollapseAll, EditSelected, ExpandAll, GoToParent, ItemRef, MoveDown, MoveFirst, MoveLast, MoveLeft, MovePageDown,
@@ -39,6 +39,9 @@ struct Sort {
 }
 
 pub struct OutlineView {
+    pub(super) overview: Overview,
+    table: bool,
+    longest: usize,
     focus: FocusHandle,
     manuscript: Manuscript,
     /// What is listed: the manuscript's visible lines, or its scenes sorted.
@@ -79,6 +82,9 @@ impl OutlineView {
             .map(|scene| ItemRef::Scene(scene.id().clone()))
             .or_else(|| manuscript.sections.first().map(|sec| ItemRef::Section(sec.id.clone())));
         let mut this = Self {
+            overview: Overview::default(),
+            table: false,
+            longest: 0,
             focus: cx.focus_handle(),
             selected: initial,
             manuscript,
@@ -99,7 +105,15 @@ impl OutlineView {
             edit_error: None,
         };
         this.relist();
+        this.ensure_selection();
         this
+    }
+
+    pub(super) fn containing_section(&self, scene: &Slug) -> Option<Slug> {
+        if self.table { return None; }
+        let level = self.overview.level(&self.manuscript)?;
+        self.manuscript.ancestors_of(&ItemRef::Scene(scene.clone())).into_iter()
+            .find(|id| self.manuscript.section(id).is_some_and(|s| &s.level == level))
     }
 
     pub fn selected(&self) -> Option<&Slug> {
@@ -120,6 +134,7 @@ impl OutlineView {
         // The schema may have been reordered or had a field removed.
         // Rebind visible columns and sort keys by their durable IDs.
         let state = (self.manuscript.fields != manuscript.fields).then(|| self.view_state());
+        self.overview.enter(&self.manuscript, &manuscript);
         self.manuscript = manuscript;
         if let Some(state) = state {
             self.dropdown = None;
@@ -169,8 +184,11 @@ impl OutlineView {
     /// Select a scene and bring its row into view, expanding collapsed ancestors if needed.
     pub fn reveal(&mut self, scene: &Slug, cx: &mut Context<Self>) {
         let target = ItemRef::Scene(scene.clone());
-        let ancestors = self.manuscript.ancestors_of(&target);
-        if ancestors.iter().any(|id| self.collapsed.remove(id)) {
+        let change = !self.table && self.overview.level(&self.manuscript).is_some();
+        if change {
+            self.overview.choose_level(&self.manuscript, None);
+        }
+        if self.manuscript.unfold(&target, &mut self.collapsed) || change {
             self.relist();
         }
         if self.shows(scene) {
@@ -181,8 +199,12 @@ impl OutlineView {
     /// Select a section and bring its row into view, expanding collapsed ancestors if needed.
     pub fn reveal_section(&mut self, section: &Slug, cx: &mut Context<Self>) {
         let target = ItemRef::Section(section.clone());
-        let ancestors = self.manuscript.ancestors_of(&target);
-        if ancestors.iter().any(|id| self.collapsed.remove(id)) {
+        let hidden = !self.table
+            && self.manuscript.section_position(section).is_some_and(|ix| !self.rows.contains(&Line::Section(ix)));
+        if hidden && let Some(sec) = self.manuscript.section(section) {
+            self.overview.choose_level(&self.manuscript, Some(&sec.level));
+        }
+        if self.manuscript.unfold(&target, &mut self.collapsed) || hidden {
             self.relist();
         }
         if self.manuscript.section_position(section).is_some_and(|ix| self.rows.contains(&Line::Section(ix))) {
@@ -238,84 +260,6 @@ impl OutlineView {
         }
     }
 
-    // ---- What it remembers --------------------------------------------------------
-
-    pub fn view_state(&self) -> toml::Table {
-        let mut state = toml::Table::new();
-        state.insert("column".into(), self.column.key(&self.manuscript).into());
-        state.insert("legend".into(), self.legend.into());
-        let order = self.columns().map(|c| c.key(&self.manuscript).into()).collect();
-        state.insert("columns".into(), toml::Value::Array(order));
-        let all = self.order.iter().map(|c| c.key(&self.manuscript).into()).collect();
-        state.insert("order".into(), toml::Value::Array(all));
-        let widths = self.widths.iter().map(|(k, v)| (k.clone(), i64::from(*v).into())).collect();
-        state.insert("widths".into(), toml::Value::Table(widths));
-        state.insert("wrap".into(), toml::Value::Array(self.wrapped.iter().cloned().map(Into::into).collect()));
-        if !self.collapsed.is_empty() {
-            let mut ids: Vec<String> = self.collapsed.iter().map(ToString::to_string).collect();
-            ids.sort();
-            state.insert("collapsed".into(), toml::Value::Array(ids.into_iter().map(Into::into).collect()));
-        }
-        if let Some(sort) = self.sort {
-            state.insert("sort".into(), sort.column.key(&self.manuscript).into());
-            state.insert("descending".into(), sort.descending.into());
-        }
-        state
-    }
-
-    pub fn restore_view_state(&mut self, state: &toml::Table, cx: &mut Context<Self>) {
-        let from_key = |key: &str| Column::from_key(key, &self.manuscript);
-        let column = |key: &str| state.get(key).and_then(|v| v.as_str()).and_then(from_key);
-        self.column = column("column").unwrap_or(Column::Title);
-        let descending = state.get("descending").and_then(toml::Value::as_bool).unwrap_or(false);
-        self.sort = column("sort").map(|column| Sort { column, descending });
-        self.legend = state.get("legend").and_then(toml::Value::as_bool).unwrap_or_default();
-        self.collapsed = state
-            .get("collapsed")
-            .and_then(toml::Value::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(|v| Slug::new(v.as_str()?).ok())
-            .collect();
-        let mut visible = Vec::new();
-        if let Some(columns) = state.get("columns").and_then(toml::Value::as_array) {
-            visible.extend(columns.iter().filter_map(|key| from_key(key.as_str()?)));
-        } else {
-            let hidden = state.get("hidden").and_then(toml::Value::as_array);
-            visible.extend(Column::ALL.into_iter().filter(|c| {
-                !hidden.is_some_and(|keys| keys.iter().any(|key| key.as_str() == Some(c.key(&self.manuscript))))
-            }));
-        }
-        let stored = state.get("order").and_then(toml::Value::as_array);
-        let mut order = vec![Column::Title];
-        let known = stored.into_iter().flatten().filter_map(|key| from_key(key.as_str()?));
-        for column in known.chain(visible.iter().copied()).chain(self.all_columns()) {
-            if !order.contains(&column) {
-                order.push(column);
-            }
-        }
-        self.hidden = order.iter().copied().filter(|c| *c != Column::Title && !visible.contains(c)).collect();
-        self.order = order;
-        self.widths = state
-            .get("widths")
-            .and_then(toml::Value::as_table)
-            .into_iter()
-            .flatten()
-            .filter_map(|(key, width)| Some((key.clone(), u16::try_from(width.as_integer()?).ok()?.clamp(56, 960))))
-            .collect();
-        self.wrapped = state
-            .get("wrap")
-            .and_then(toml::Value::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(|v| v.as_str().map(str::to_owned))
-            .collect();
-        self.check_columns();
-        self.relist();
-        self.reveal_column();
-        cx.notify();
-    }
-
     // ---- The rows -------------------------------------------------------------------
 
     fn relist(&mut self) {
@@ -323,7 +267,10 @@ impl OutlineView {
             ItemRef::Scene(id) => Some(id),
             ItemRef::Section(_) => None,
         });
-        self.rows = match self.sort {
+        self.rows = match self.sort.filter(|_| self.table) {
+            None if !self.table => {
+                self.manuscript.overview_lines(self.overview.level(&self.manuscript), editing_scene, &self.collapsed)
+            }
             None => self.manuscript.visible_lines(editing_scene, &self.collapsed),
             Some(sort) => {
                 let mut order = columns::sorted(&self.manuscript, sort.column, sort.descending);
@@ -339,6 +286,17 @@ impl OutlineView {
                 order.into_iter().map(Line::Scene).collect()
             }
         };
+        let level = self.overview.level(&self.manuscript);
+        self.longest = self
+            .rows
+            .iter()
+            .filter_map(|line| match line {
+                Line::Scene(i) => self.manuscript.scenes.get(*i).map(|s| s.words),
+                Line::Section(i) => self.manuscript.sections.get(*i).filter(|s| Some(&s.level) == level).map(|s| s.words),
+                Line::Unplaced(_) | Line::Gap(_) => None,
+            })
+            .max()
+            .unwrap_or_default();
         if self.list.item_count() != self.rows.len() {
             let mut top = self.list.logical_scroll_top();
             top.item_ix = top.item_ix.min(self.rows.len().saturating_sub(1));
@@ -364,7 +322,7 @@ impl OutlineView {
     fn set_sort(&mut self, sort: Option<Sort>, cx: &mut Context<Self>) {
         self.finish(cx);
         self.sort = sort;
-        self.relist();
+        self.rebuild(None, true, cx);
         self.scroll_to_selection();
         cx.emit(StoryEvent::StateChanged);
         cx.notify();
@@ -405,9 +363,12 @@ impl OutlineView {
 
     fn scroll_to_selection(&self) {
         self.reveal_column();
-        let Some(row) = self.selected_row() else { return };
-        let heading =
-            row.checked_sub(1).is_some_and(|above| matches!(self.rows.get(above), Some(Line::Section(_) | Line::Unplaced(_))));
+        let Some(row) = self.selected_row() else {
+            return;
+        };
+        let heading = row
+            .checked_sub(1)
+            .is_some_and(|above| matches!(self.rows.get(above), Some(Line::Section(_) | Line::Unplaced(_))));
         super::show_row(&self.list, row, heading);
     }
 
@@ -423,7 +384,7 @@ impl OutlineView {
 
     fn step_column(&mut self, right: bool, cx: &mut Context<Self>) {
         self.finish(cx);
-        let columns: Vec<_> = self.columns().collect();
+        let columns: Vec<_> = if self.table { self.columns().collect() } else { vec![Column::Title, Column::Synopsis] };
         let at = columns.iter().position(|column| *column == self.column).unwrap_or(0);
         let at = if right { at + 1 } else { at.saturating_sub(1) };
         if let Some(column) = columns.get(at) {
@@ -456,7 +417,10 @@ impl OutlineView {
             .on_action(cx.listener(|this, _: &OpenSelected, _, cx| this.open(cx)))
             .on_action(cx.listener(|this, _: &EditSelected, window, cx| this.edit_cell(window, cx)))
             .on_action(cx.listener(|this, _: &StopEditing, window, cx| this.stop_editing(window, cx)))
-            .on_action(cx.listener(|this, _: &SortByColumn, _, cx| this.sort_by(this.column, cx)))
+            .on_action(cx.listener(|this, _: &SortByColumn, _, cx| {
+                this.enter_table(cx);
+                this.sort_by(this.column, cx);
+            }))
             .on_action(cx.listener(|this, _: &GoToParent, _, cx| this.go_to_parent(cx)))
             .on_action(cx.listener(|this, _: &ExpandAll, _, cx| this.expand_all(cx)))
             .on_action(cx.listener(|this, _: &CollapseAll, _, cx| this.collapse_all(cx)))
@@ -464,8 +428,13 @@ impl OutlineView {
             .on_action(
                 cx.listener(|_, _: &super::ClearFilters, _, cx| cx.emit(StoryEvent::FilterScenes(Filters::default()))),
             )
-            .on_action(cx.listener(|this, _: &super::ChooseColumns, window, cx| this.show(Kind::Columns, window, cx)))
+            .on_action(cx.listener(|this, _: &super::ChooseContent, window, cx| this.show(Kind::Content, window, cx)))
+            .on_action(cx.listener(|this, _: &super::ChooseColumns, window, cx| {
+                this.enter_table(cx);
+                this.show(Kind::Columns, window, cx);
+            }))
             .on_action(cx.listener(|this, _: &super::ColumnOptions, window, cx| {
+                this.enter_table(cx);
                 this.reveal_column();
                 this.show(Kind::Heading(this.column), window, cx);
             }))

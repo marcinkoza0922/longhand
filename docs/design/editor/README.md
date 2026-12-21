@@ -82,10 +82,19 @@ closed annotation, spelling, grammar).
   and a tooltip listing them. It is Longhand's own element, laid out from
   the editor's text positions in the same frame: the editor's own gutter
   icons are per buffer line, which here is a whole paragraph.
-- **Overview ruler**: the editor's own, on the scrollbar track: a tick per
-  mark, annotations in the left lane and diagnostics in the right.
-- Clicking a gutter icon or a ruler tick puts the cursor at the mark's
-  start and focuses the editor.
+- **Overview ruler**. In an editor with visible marks, a faint
+  line stays on the scrollbar track even when the thumb fades. Short ticks
+  extend left for annotations, revisions and findings and right for spelling
+  and grammar. The scrollbar renderer maps the start of each passage to
+  its wrapped row in the whole document, using the thumb's content height.
+  Marks whose pointer targets overlap share a tick and a count by kind.
+  An inline editor in Read or a Codex entry maps just its own text.
+- Hovering a tick highlights the previewed passage. Its tooltip shows
+  the icon, kind, excerpt and detail of the highest priority mark, with
+  ties broken in text order and counts for a group. Clicking jumps to
+  that passage. Hovering a gutter icon highlights the row's marks and
+  their ticks. Clicking it goes to the first mark on the row. Both jumps
+  focus the editor. Hovering leaves the cursor and scroll position alone.
 - **Spacing**: a scene break always has a
   row of space above and below it: the blank lines beside it stay full
   rows, and spacers add the row where the Markdown has no blank line.

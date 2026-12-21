@@ -197,7 +197,8 @@ impl Workspace {
         } else {
             self.pane_title(pane)
         };
-        let compact = width < px(480.);
+        // Leave room for the title next to all four view names.
+        let compact = width < px(560.);
         let divider_color = theme.border;
         let header = h_flex()
             .debug_selector(move || format!("pane-header-{side}"))

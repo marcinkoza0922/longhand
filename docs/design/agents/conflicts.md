@@ -23,7 +23,7 @@ happen with Codex, timeline, knowledge and thread files.
   wins; deleted on one side and unchanged on the other are deleted. The
   open scene's editor merges an external change the same way, with no
   prompt.
-- Binder, inspector, entity names (links, dictionary) and the Review panel
+- Binder, inspector, entity names (links, dictionary) and the Project review tab
   follow external changes.
 - Settled while building it:
   - `refresh` reads only files whose stat (mtime, length, inode) changed,

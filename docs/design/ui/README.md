@@ -1,6 +1,6 @@
 # UI
 
-- [Views](views/README.md): corkboard, outline and the story views; the binder, inspector and Review for story records; findings.
+- [Views](views/README.md): corkboard, outline and the story views; the binder, inspector and Project review for story records; findings.
 - [The binder with the pointer](binder.md): "+" on what can hold something, and drag and drop (milestone 18, done).
 - [Two panes side by side](side-by-side.md): what each has, the one that leads, ways in and out (milestone 21, done).
 - [Back and Forward](back-and-forward.md): the places the writer was in (milestone 21, done).
@@ -29,7 +29,7 @@ bottom panel closed, and Clean page on.
 - **Center: The editor area.** Scenes, entity sheets, the
   [manuscript](views/manuscript.md) as a whole, and the timeline, knowledge
   and thread views, one at a time or [two side by
-  side](side-by-side.md). The Corkboard / Outline / Threads / Read switcher
+  side](side-by-side.md). The Corkboard / Outline / Threads / Continuous draft switcher
   appears in the pane header only when viewing the Manuscript.
 - **Right: Inspector.** Context for the current item, toggled with
   `Ctrl+Alt+I`, focused with `Ctrl+3`, and [out of the
@@ -39,20 +39,20 @@ bottom panel closed, and Clean page on.
   **Details** ([its form](#the-scenes-form) and collapsible custom
   **Fields**), **Story** (relevance-filtered Continuity, entities mentioned
   grouped by top-level type, ambiguous names, events shown, and derived
-  items collapsed unless stale), and **Review** (orphaned annotations,
+  items collapsed unless stale), and **Scene review** (orphaned annotations,
   findings, comments and suggestions, revision marks and closed notes). For
   an entity or story record: whether it is stale, the scenes that mention it
   in reading order, and what refers to it, capped per section/group with an
   inline filter when long. Section collapse choices are kept in `ui.toml`.
-- **Bottom: Review, History and Search.** Three sentence-case tabs under the
-  editor (hidden at first). **Review** unifies open proposals (with diff,
+- **Bottom: Project review, History and Search.** Three sentence-case tabs under the
+  editor (hidden at first). **Project review** unifies open proposals (with diff,
   Accept and Reject), open story findings, open comments and suggestions not
   written by the writer, live spelling and grammar issues for the open
   document, and stale records. **History** shows document and whole-project
   git history ([Version control in the app](../version-control/milestone-9.md#history)),
   and **Search** provides Find and Replace in Project ([Find and replace](../editor/find-replace.md)).
   - `Ctrl+Alt+J` toggles the panel, `Ctrl+4` focuses it, `Ctrl+Shift+R` opens
-    Review and `Ctrl+Shift+D` opens Review at the first spelling/grammar
+    Project review and `Ctrl+Shift+D` opens it at the first spelling/grammar
     issue (`leader r` and `leader d` in Helix and Vim), `F7`/`Shift+F7`
     (`]r`/`[r`) step through review items. In the panel: Up/Down (`j`/`k`),
     Enter, Left/Right (`h`/`l`) switch tabs, Escape back to the editor;
@@ -90,7 +90,7 @@ manual. Keep filenames out of these messages.
   inspector's sections, Progress's list of sessions and the editor area with nothing
   open use it, at three sizes.
 - A button runs a command, so its tooltip teaches the key. A place the
-  writer can't fill (Review, which agents do) has only the link.
+  writer can't fill directly (Project review) has only the link.
 - **The timeline** shows guidance above the Undated list while nothing is
   dated. It points to **Time** in the inspector and **More** if the field is hidden.
 - Tests check that each button names a command and each link a section.
@@ -106,7 +106,16 @@ The app, its messages and the manual say (milestone 19):
 | event, fact, thread, by name | record |
 | Mark reviewed | Mark confirmed |
 | Spelling and grammar | Diagnostics |
+| Continuous draft | Read |
+| Scene review | Review in the inspector |
+| Project review | Review in the bottom panel |
+| Start writing | Quick start |
+| Customize project… | New project… |
 
+- **Continuous draft** lets the writer edit consecutive scenes on one page.
+  **Reader mode** shows the compiled book.
+- **Scene review** follows the selected scene. **Project review** gathers
+  items across the project, plus spelling and grammar for the open document.
 - **Style sheet** is the writer's [editorial document](../improvements/editorial-guidelines.md) for spellings and conventions. An item in the Codex is still an entry.
 - For several possible kinds, use a name that fits the action (“The
   original was deleted” in a proposal) or list the kinds.
@@ -146,7 +155,8 @@ list of folder names; since 2026-12-15 it follows the welcome pages of
 editors such as Kate, and says more:
 
 - **A heading**: an icon, "Welcome to Longhand", what it is, and the version.
-- **New project** on the left offers Start writing, Import a manuscript and
+- **New project** on the left leads with **Start writing** for a blank novel.
+  **Customize project…** opens setup. The other choices are Import a manuscript and
   Import from Scrivener. **Open** below it offers Open project, Open archive and
   [Open the sample novel](../sample-novel.md).
 - **Recent projects**, in a box in the middle: each one's title, words, when

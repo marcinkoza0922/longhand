@@ -257,7 +257,7 @@ impl Browser {
                     )
                 });
         } else {
-            bar = bar.child("Proposal preview · decide in Review");
+            bar = bar.child("Proposal preview · decide in Project review");
         }
         if layered {
             bar = bar.child(

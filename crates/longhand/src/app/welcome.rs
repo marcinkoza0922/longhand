@@ -141,18 +141,18 @@ fn render_actions(cx: &App) -> Div {
         .child(h_flex().h(px(22.)).font_semibold().child("New project"))
         .child(
             button(
-                "new-project",
-                "New project…",
-                "Choose structure, genre, world setting and Codex schema",
-                &NewProject,
+                "quick-start-project",
+                "Start writing",
+                "Create a blank novel and open the first scene",
+                &QuickStartProject,
             )
             .primary(),
         )
         .child(button(
-            "quick-start-project",
-            "Quick start",
-            "Create a blank novel immediately and open the first scene",
-            &QuickStartProject,
+            "new-project",
+            "Customize project…",
+            "Choose a name, location, structure and starting Codex",
+            &NewProject,
         ))
         .child(button(
             "import-manuscript",

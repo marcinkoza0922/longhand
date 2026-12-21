@@ -6,8 +6,8 @@ the exact words in the editor later.
 
 ## Read the book
 
-Offer **Reader mode** in [Read](../ui/views/manuscript.md#reading), View
-and the command palette. Keep Read available for editing transitions. In
+Offer **Reader mode** in [Continuous draft](../ui/views/manuscript.md#reading), View
+and the command palette. Keep Continuous draft available for editing transitions. In
 Reader mode the page fills the window. Hide the binder, toolbar, inspector,
 internal scene labels, empty scenes and editorial marks. Reveal the
 controls with the keyboard or pointer. Escape returns to the previous

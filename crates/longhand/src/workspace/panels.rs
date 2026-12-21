@@ -177,6 +177,14 @@ impl Workspace {
     /// Whether the inspector is shown: as the writer chose, but where there
     /// is nothing to inspect only if they opened it there.
     pub(super) fn inspector_shown(&self) -> bool {
+        if self.manuscript().is_some_and(|doc| doc.has_scenes()) {
+            return self
+                .view_states
+                .get("planning")
+                .and_then(|s| s.get("inspector"))
+                .and_then(toml::Value::as_bool)
+                .unwrap_or(false);
+        }
         if self.has_details() { self.show_inspector } else { self.pane.inspector_anyway }
     }
 
@@ -184,7 +192,9 @@ impl Workspace {
     /// is nothing to inspect, that is for this page only, not a choice to keep.
     pub(super) fn set_inspector_shown(&mut self, shown: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.panels.prefer_panes = false;
-        if self.has_details() {
+        if self.manuscript().is_some_and(|doc| doc.has_scenes()) {
+            self.view_states.entry("planning".into()).or_default().insert("inspector".into(), shown.into());
+        } else if self.has_details() {
             self.show_inspector = shown;
         } else {
             self.pane.inspector_anyway = shown;

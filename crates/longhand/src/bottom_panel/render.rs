@@ -112,7 +112,7 @@ impl BottomPanel {
             let active = self.tab == tab;
             let tooltip = match tab {
                 Tab::Review => crate::keys::tooltip(
-                    "Proposals, findings, comments, suggestions, spelling & grammar, and stale items",
+                    "Proposals, findings, comments, suggestions and stale items across the project, plus spelling and grammar in the open document",
                     &ShowReview,
                     cx,
                 ),
@@ -150,7 +150,7 @@ impl BottomPanel {
             .text_xs()
             .border_b_1()
             .border_color(c.border)
-            .child(tab(Tab::Review, "Review", review_count, cx))
+            .child(tab(Tab::Review, "Project review", review_count, cx))
             .child(tab(Tab::History, "History", 0, cx))
             .child(tab(Tab::Search, "Search", self.search.as_ref().map_or(0, |s| s.read(cx).results().total), cx))
             .child(div().flex_1())
