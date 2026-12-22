@@ -116,7 +116,15 @@ impl SceneEditor {
 
     pub(super) fn restyle(&mut self, cx: &mut Context<Self>) {
         let decorations = self.composed_decorations(cx);
+        let frames = self.annotations.range_decorations(cx.theme(), self.visibility);
         self.decorations.set(decorations, cx);
+        self.frames.set(frames, cx);
+    }
+
+    /// The box-frame range decorations applied by `restyle`.
+    #[cfg(test)]
+    pub(crate) fn frame_decorations(&self, cx: &App) -> Vec<component::input::RangeDecoration> {
+        self.annotations.range_decorations(cx.theme(), self.visibility)
     }
 
     /// The text decorations of every layer, as `restyle` applies them.

@@ -283,6 +283,8 @@ impl Inspector {
             1 => format!("{} · {} · 1 reply", kind_label(row), row.author),
             n => format!("{} · {} · {n} replies", kind_label(row), row.author),
         };
+        let is_draft = row.status.is_open() && matches!(row.kind, Kind::Todo | Kind::Provisional);
+        let clear_id = row.id.clone();
         v_flex()
             .id(("inspector-row", ix))
             .debug_selector(move || selector)
@@ -300,7 +302,25 @@ impl Inspector {
                 this.child(div().text_sm().truncate().child(format!("“{}”", row.excerpt)))
             })
             .when(!row.summary.is_empty(), |this| this.child(div().text_sm().truncate().child(row.summary.clone())))
-            .child(div().text_xs().text_color(c.muted).truncate().child(byline))
+            .child(
+                h_flex()
+                    .gap_1()
+                    .items_center()
+                    .child(div().flex_1().min_w_0().text_xs().text_color(c.muted).truncate().child(byline))
+                    .when(is_draft, |this| {
+                        this.child(
+                            Button::new(SharedString::from(format!("draft-clear-{}", clear_id)))
+                                .xsmall()
+                                .ghost()
+                                .label("Clear mark")
+                                .tooltip("Keep the text and remove this draft mark")
+                                .on_click(cx.listener(move |_, _, _, cx| {
+                                    cx.stop_propagation();
+                                    cx.emit(InspectorEvent::Annotation(AnnotationRequest::Delete(clear_id.clone())))
+                                })),
+                        )
+                    }),
+            )
             .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
                 cx.emit(InspectorEvent::Annotation(AnnotationRequest::Jump(id.clone())))
             }))

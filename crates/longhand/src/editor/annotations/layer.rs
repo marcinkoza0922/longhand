@@ -6,10 +6,11 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use gpui_kit::component::input::TextDecoration;
+use gpui_kit::component::input::{RangeDecoration, RangeDecorationStyle, TextDecoration};
 use gpui_kit::component::theme::Theme;
 use gpui_kit::*;
 use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind, SceneAnnotations, Status};
+use longhand_theme::Color as ThemeColor;
 
 use super::super::marks::{Mark, MarkKind};
 use super::super::MarkSettings;
@@ -52,7 +53,10 @@ impl AnnotationLayer {
         self.enabled
     }
 
-    /// Backgrounds and underlines for comments, suggestions, TODOs and provisional text.
+    /// Backgrounds for comments, underlines for suggestions, and
+    /// contrast-checked text color for TODOs and provisional text.
+    /// Draft marks are not underlined, so spelling and grammar underlines
+    /// show normally inside them.
     pub(in crate::editor) fn decorations(&self, theme: &Theme, visible: MarkSettings) -> Vec<TextDecoration> {
         let comment = comment_style(theme);
         let suggestion = suggestion_style(theme);
@@ -73,6 +77,44 @@ impl AnnotationLayer {
                 }
             })
             .collect()
+    }
+
+    /// Rounded filled box backgrounds and borders for open TODO and provisional
+    /// passages so unfinished draft text reads clearly apart from prose,
+    /// comments and links.
+    pub(in crate::editor) fn range_decorations(&self, theme: &Theme, visible: MarkSettings) -> Vec<RangeDecoration> {
+        let todo = draft_box_palette(theme.warning, theme, TODO_FILL_ALPHA, 0.95);
+        let provisional = draft_box_palette(theme.cyan, theme, PROVISIONAL_FILL_ALPHA, 0.9);
+        let radius = px(4.);
+        let padding = px(2.);
+        let mut out = Vec::new();
+        for (a, range) in self.annotations.iter().filter(|(a, _)| visible.annotation(&a.kind)) {
+            let Some(range) = range.filter(|r| !r.is_empty() && a.status.is_open() && !a.is_reply()) else {
+                continue;
+            };
+            let palette = match a.kind {
+                Kind::Todo => todo,
+                Kind::Provisional => provisional,
+                Kind::Comment | Kind::Suggestion | Kind::Link | Kind::NoLink | Kind::Revision
+                | Kind::NextTime | Kind::Cut | Kind::SceneVersion | Kind::Bookmark
+                | Kind::ReaderHighlight | Kind::Other(_) => continue,
+            };
+            out.push(
+                RangeDecoration::new(range.clone())
+                    .with_style(RangeDecorationStyle::Fill)
+                    .with_color(palette.fill)
+                    .with_corner_radius(radius)
+                    .with_padding(padding),
+            );
+            out.push(
+                RangeDecoration::new(range.clone())
+                    .with_style(RangeDecorationStyle::Frame)
+                    .with_color(palette.border)
+                    .with_corner_radius(radius)
+                    .with_padding(padding),
+            );
+        }
+        out
     }
 
     /// Gutter and ruler marks: open comments and suggestions, and closed ones.
@@ -162,19 +204,48 @@ fn suggestion_style(theme: &Theme) -> HighlightStyle {
     }
 }
 
+const TODO_FILL_ALPHA: f32 = 0.28;
+const PROVISIONAL_FILL_ALPHA: f32 = 0.24;
+const MIN_DRAFT_TEXT_CONTRAST: f32 = 4.5;
+
+#[derive(Clone, Copy)]
+struct DraftBoxPalette {
+    fill: Hsla,
+    border: Hsla,
+    /// Replacement text color when the theme foreground lacks contrast on the
+    /// tinted fill.
+    text: Option<Hsla>,
+}
+
+fn hsla_to_theme_color(c: Hsla) -> ThemeColor {
+    let rgb = c.to_rgb();
+    ThemeColor { r: rgb.r, g: rgb.g, b: rgb.b, a: rgb.a }
+}
+
+fn theme_color_to_hsla(c: ThemeColor) -> Hsla {
+    Rgba { r: c.r, g: c.g, b: c.b, a: c.a }.into()
+}
+
+fn draft_box_palette(accent: Hsla, theme: &Theme, fill_alpha: f32, border_alpha: f32) -> DraftBoxPalette {
+    let fill = accent.opacity(fill_alpha);
+    let border = accent.opacity(border_alpha);
+    let bg = hsla_to_theme_color(theme.background);
+    let composited = hsla_to_theme_color(fill).over(bg);
+    let fg = hsla_to_theme_color(theme.foreground);
+    let text = (fg.contrast(composited) < MIN_DRAFT_TEXT_CONTRAST).then(|| {
+        let best = composited.best_text(&[fg, bg, ThemeColor::BLACK, ThemeColor::WHITE]);
+        theme_color_to_hsla(best)
+    });
+    DraftBoxPalette { fill, border, text }
+}
+
 fn todo_style(theme: &Theme) -> HighlightStyle {
-    HighlightStyle {
-        background_color: Some(theme.warning.opacity(0.24)),
-        underline: Some(UnderlineStyle { thickness: px(2.), color: Some(theme.warning.opacity(0.95)), wavy: true }),
-        ..Default::default()
-    }
+    let palette = draft_box_palette(theme.warning, theme, TODO_FILL_ALPHA, 0.95);
+    HighlightStyle { color: palette.text, ..Default::default() }
 }
 
 fn provisional_style(theme: &Theme) -> HighlightStyle {
-    HighlightStyle {
-        background_color: Some(theme.cyan.opacity(0.18)),
-        underline: Some(UnderlineStyle { thickness: px(2.), color: Some(theme.cyan.opacity(0.9)), wavy: false }),
-        ..Default::default()
-    }
+    let palette = draft_box_palette(theme.cyan, theme, PROVISIONAL_FILL_ALPHA, 0.9);
+    HighlightStyle { color: palette.text, ..Default::default() }
 }
 

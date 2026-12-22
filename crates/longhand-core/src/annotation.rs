@@ -237,8 +237,16 @@ impl SceneAnnotations {
     }
 
     /// Add an annotation at `range` of `prose` (`None` for a reply), giving
-    /// it a fresh id, which is returned.
+    /// it a fresh id, which is returned. Adding an open TODO or provisional
+    /// mark removes any open mark of the opposite kind overlapping `range`,
+    /// so text is never both TODO and provisional at the same time.
     pub fn add(&mut self, mut annotation: Annotation, range: Option<Range<usize>>, prose: &str) -> String {
+        if annotation.status.is_open()
+            && annotation.is_draft_mark()
+            && let Some(range) = &range
+        {
+            self.clear_opposite_draft_marks(&annotation.kind, range, None);
+        }
         annotation.id = self.new_id();
         if let Some(range) = &range {
             Anchor::set(&mut annotation.anchor, prose, range);
@@ -271,10 +279,63 @@ impl SceneAnnotations {
     }
 
     /// Put an annotation (an orphan, usually) at `range` of `prose`.
+    /// Placing an open TODO or provisional mark removes any other open mark
+    /// of the opposite kind overlapping `range`.
     pub fn place(&mut self, id: &str, range: Range<usize>, prose: &str) {
+        let draft_kind = self
+            .get(id)
+            .filter(|a| a.status.is_open() && a.is_draft_mark())
+            .map(|a| a.kind.clone());
+        if let Some(kind) = draft_kind {
+            self.clear_opposite_draft_marks(&kind, &range, Some(id));
+        }
         if let Some((item, slot)) = self.index(id).and_then(|ix| self.at_mut(ix)) {
             Anchor::set(&mut item.anchor, prose, &range);
             *slot = Some(range);
+        }
+    }
+
+    /// Switch an open TODO or provisional mark to `kind`, removing any other
+    /// open mark of the opposite kind that overlaps it.
+    pub fn switch_draft_mark(&mut self, id: &str, kind: Kind) -> bool {
+        let Some(range) = self.range(id) else {
+            return self.update(id, |a| a.kind = kind);
+        };
+        if matches!(kind, Kind::Todo | Kind::Provisional) {
+            self.clear_opposite_draft_marks(&kind, &range, Some(id));
+        }
+        self.update(id, |a| a.kind = kind)
+    }
+
+    /// Remove open draft marks of the opposite kind overlapping `range`.
+    fn clear_opposite_draft_marks(&mut self, kind: &Kind, range: &Range<usize>, except: Option<&str>) {
+        let opposite = match kind {
+            Kind::Todo => Kind::Provisional,
+            Kind::Provisional => Kind::Todo,
+            Kind::Comment
+            | Kind::Suggestion
+            | Kind::Link
+            | Kind::NoLink
+            | Kind::Revision
+            | Kind::NextTime
+            | Kind::Cut
+            | Kind::SceneVersion
+            | Kind::Bookmark
+            | Kind::ReaderHighlight
+            | Kind::Other(_) => return,
+        };
+        let conflicts: Vec<String> = self
+            .iter()
+            .filter(|(a, r)| {
+                a.status.is_open()
+                    && a.kind == opposite
+                    && except != Some(a.id.as_str())
+                    && r.is_some_and(|r| r.start < range.end && range.start < r.end)
+            })
+            .map(|(a, _)| a.id.clone())
+            .collect();
+        for id in conflicts {
+            self.remove(&id);
         }
     }
 

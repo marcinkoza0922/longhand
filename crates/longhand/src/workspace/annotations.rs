@@ -164,7 +164,7 @@ impl Workspace {
             ("Mark as provisional", "Mark provisional")
         };
         let detail = format!("On “{}” (optional note)", passage.quote);
-        self.prompt_text(title, detail, String::new(), button, move |this, body, _, cx| {
+        self.prompt(title, detail, String::new(), button, move |this, body, _, cx| {
             let mut mark = Annotation::new(kind.clone(), AUTHOR_HUMAN);
             mark.body = body.trim().to_owned();
             passage.attach(mark, this, cx)
@@ -190,7 +190,7 @@ impl Workspace {
                 "Insert provisional",
             )
         };
-        self.prompt_text(title, detail, String::new(), button, move |_, text, window, cx| {
+        self.prompt(title, detail, String::new(), button, move |_, text, window, cx| {
             if text.trim().is_empty() {
                 return Err("Enter the text to insert.".into());
             }

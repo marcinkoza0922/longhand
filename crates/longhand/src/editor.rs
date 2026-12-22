@@ -154,6 +154,8 @@ pub struct SceneEditor {
     /// The one collection `restyle` fills: Markdown, links, annotations and
     /// diagnostics, composed.
     decorations: TextDecorationCollection,
+    /// Color-coded box frames drawn around TODO and provisional passages.
+    frames: component::input::RangeDecorationCollection,
     styles: longhand_core::draft::Styles,
     style_history: std::collections::BTreeMap<u64, draft::StyleEdit>,
     resolved_runs: std::cell::OnceCell<Vec<longhand_core::draft::edit::Run>>,
@@ -270,6 +272,7 @@ impl SceneEditor {
         let spacing = std::rc::Rc::new(spacing::Spacing::default());
         state.update(cx, |state, cx| state.set_spacer_provider(Some(spacing.clone()), cx));
         let decorations = state.update(cx, |state, cx| state.create_decorations_collection(Vec::new(), cx));
+        let frames = state.update(cx, |state, cx| state.create_range_decorations_collection(Vec::new(), cx));
         let marks = marks::Marks::new(&state, cx);
         // Brief jump arrival pulse sits above syntax/links, below focus dimming.
         let arrival = state.update(cx, |state, cx| state.create_decorations_collection(Vec::new(), cx));
@@ -303,6 +306,7 @@ impl SceneEditor {
         let mut this = Self {
             state,
             decorations,
+            frames,
             styles: Default::default(),
             style_history: Default::default(),
             resolved_runs: Default::default(),

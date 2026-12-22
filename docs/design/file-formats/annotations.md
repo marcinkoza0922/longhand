@@ -21,10 +21,15 @@ Kinds:
 - `revision`: a revision-pass mark (see [Revision tools](../revision-tools.md)).
 - `todo` and `provisional`: draft marks on scene prose that stay in the
   collated manuscript and exports, flagged with a warning in Collate and
-  Export. Clearly distinguished in the editor (amber wavy underline and
-  tint for `todo`, cyan underline and tint for `provisional`) even on a
-  clean page unless explicitly hidden. Clearing the mark removes the
-  annotation and leaves the prose intact.
+  Export. Clearly distinguished in the editor (enclosed in a rounded,
+  color-coded filled box, with an amber box and contrast-checked text for
+  `todo`, and a cyan box and contrast-checked text for `provisional`) even
+  on a clean page unless explicitly hidden. Neither mark underlines text, so
+  spelling and grammar underlines work normally inside them. Text cannot be
+  marked as both `todo` and `provisional` at the same time; marking or
+  placing an overlapping mark of the opposite kind replaces the existing
+  one. Clearing the mark from the hover card, context menu or inspector
+  removes the annotation and leaves the prose intact.
 - `bookmark` and `reader-highlight` are writer-owned [Reader mode](../improvements/reader-mode.md)
   selections. Both use the normal source range and quote selector. Keep
   them outside draft formatting, exports and agent annotation lists.

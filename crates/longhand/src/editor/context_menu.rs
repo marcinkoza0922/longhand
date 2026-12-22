@@ -13,12 +13,13 @@
 use gpui_base::input as text_input;
 use gpui_kit::component::native_menu::NativeMenu;
 use gpui_kit::*;
+use longhand_core::annotation::Kind;
 use longhand_core::language::{DiagnosticKind, Fix};
 use longhand_core::scene::can_split;
 
 use super::annotations::{
-    AddComment, AddProvisionalText, AddSuggestion, AddTodoText, DontLinkHere, LinkSelectionToEntity, MarkAsProvisional,
-    MarkAsTodo,
+    AddComment, AddProvisionalText, AddSuggestion, AddTodoText, ClearDraftMark, DontLinkHere, LinkSelectionToEntity,
+    MarkAsProvisional, MarkAsTodo,
 };
 use super::diagnostics::{AddWordToDictionary, IgnoreDiagnostic};
 use super::{GoToEntity, GoToEntityToSide, SceneEditor};
@@ -74,14 +75,36 @@ impl SceneEditor {
             .and_then(|_| self.target_at(at))
             .is_some_and(|t| t.is_name());
         let prose = self.selected_prose(cx);
+        let clear_draft = annotations
+            .then(|| self.annotations.at(at, |a| a.status.is_open() && a.is_draft_mark()))
+            .flatten()
+            .map(|(draft, _)| draft.kind.clone());
+        let has_draft_mark = clear_draft.is_some()
+            || (annotations
+                && !selection.is_empty()
+                && self.annotations.annotations.iter().any(|(a, r)| {
+                    a.status.is_open()
+                        && a.is_draft_mark()
+                        && r.is_some_and(|r| r.start < selection.end && selection.start < r.end)
+                }));
         if prose.scene {
             notes.push(("Add comment…".into(), Box::new(AddComment)));
             notes.push(("Suggest a replacement…".into(), Box::new(AddSuggestion)));
-            notes.push(("Mark as TODO…".into(), Box::new(MarkAsTodo)));
-            notes.push(("Mark as provisional…".into(), Box::new(MarkAsProvisional)));
-        } else if annotations {
+            if !has_draft_mark {
+                notes.push(("Mark as TODO…".into(), Box::new(MarkAsTodo)));
+                notes.push(("Mark as provisional…".into(), Box::new(MarkAsProvisional)));
+            }
+        } else if annotations && !has_draft_mark {
             notes.push(("Add TODO text…".into(), Box::new(AddTodoText)));
             notes.push(("Add provisional text…".into(), Box::new(AddProvisionalText)));
+        }
+        if let Some(kind) = clear_draft {
+            let label = if kind == Kind::Todo {
+                "Clear TODO mark"
+            } else {
+                "Clear provisional mark"
+            };
+            notes.push((label.into(), Box::new(ClearDraftMark)));
         }
         if annotations && self.annotation_range(cx).is_some() {
             notes.push(("New finding from selection…".into(), Box::new(NewFinding)));

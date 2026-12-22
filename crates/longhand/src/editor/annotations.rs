@@ -47,6 +47,8 @@ mod commands;
 mod layer;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod draft_tests;
 
 pub use cards::{author_label, excerpt, time_label};
 pub(super) use layer::{AnnotationLayer, is_comment_thread, is_deletable, is_link_override};
@@ -239,7 +241,7 @@ impl SceneEditor {
 
     /// Switch a TODO or provisional mark between the two kinds.
     pub(super) fn switch_draft_mark(&mut self, id: &str, kind: Kind, cx: &mut Context<Self>) {
-        if self.annotations.annotations.update(id, |a| a.kind = kind) {
+        if self.annotations.annotations.switch_draft_mark(id, kind) {
             self.annotations_changed(cx);
         }
     }
