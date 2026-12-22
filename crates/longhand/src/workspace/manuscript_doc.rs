@@ -86,7 +86,11 @@ impl Workspace {
             }
             self.pane.story_selection = self.view_selection(cx);
             self.inspector_dirty = true;
-            self.select_open_in_binder(cx);
+            if let Some(section @ BinderRef::Section(_)) = self.pane.target() {
+                self.select_in_current_tab(section, cx);
+            } else {
+                self.select_open_in_binder(cx);
+            }
         }
         if focus {
             self.focus_open(window, cx);
