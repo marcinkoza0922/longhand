@@ -1,3 +1,8 @@
+[term]
+# Quiet output by default (no progress bar or status lines; errors and warnings
+# still print). Override with `--verbose` or `-v` when needed.
+quiet = true
+
 [alias]
 # Development tools: `cargo xtask help`.
 xtask = "run --quiet --package xtask --"
