@@ -110,6 +110,8 @@ impl Structure {
         let id = self.new_id(title, level);
         let section = Section {
             role: None,
+            excluded: false,
+            hint: None,
             template: None,
             custom: Default::default(),
             level: level.clone(),
@@ -131,6 +133,8 @@ impl Structure {
         let (level, parent) = (level.clone(), into.cloned());
         self.sections.push(Section {
             role: None,
+            excluded: false,
+            hint: None,
             template: None,
             custom: Default::default(),
             level,
@@ -170,6 +174,8 @@ impl Structure {
         };
         let section = Section {
             role: None,
+            excluded: false,
+            hint: None,
             template: None,
             custom: Default::default(),
             level: level.clone(),
@@ -220,29 +226,27 @@ impl Structure {
         Slug::unique(base, |id| self.section(id).is_some())
     }
 
-    /// Move a section, with everything in it, one place up or down. Returns
-    /// whether it moved.
+    /// Move a section, with everything in it, one place up or down among its
+    /// siblings. Reordering is strictly reversible; reparenting uses
+    /// [`Self::move_section`] or [`Self::move_section_beside`].
     pub fn step_section(&mut self, id: &Slug, up: bool, levels: &Levels) -> bool {
-        let Some(level) = self.section(id).map(|s| s.level.clone()) else { return false };
-        let mut rest = self.clone();
-        let Some((from, taken)) = rest.take(id) else { return false };
-        let known = levels.get(&level).is_some() || taken.first().is_some_and(|s| s.role.is_some());
-        let fits = |place: &Place| match known {
-            true => rest.fits(&taken, place.parent.and_then(|i| rest.sections.get(i)).map(|s| &s.id), levels),
-            // Where the schema has no say, it stays among its neighbours.
-            false => place.parent == from.parent,
+        let Some(ix) = self.section_index(id) else { return false };
+        let parents = self.parents();
+        let parent_ix = parents.get(ix).copied().flatten();
+        let siblings: Vec<usize> = parents
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &p)| (p == parent_ix).then_some(i))
+            .collect();
+        let Some(pos) = siblings.iter().position(|&c| c == ix) else { return false };
+        let target_pos = if up { pos.checked_sub(1) } else { Some(pos + 1) };
+        let Some(other_ix) = target_pos.and_then(|p| siblings.get(p).copied()) else {
+            return false;
         };
-        let places = rest.places();
-        let Some(now) = places.iter().position(|p| *p == from) else { return false };
-        let to = if up {
-            places.iter().take(now).rev().find(|p| fits(p)).copied()
-        } else {
-            places.iter().skip(now + 1).find(|p| fits(p)).copied()
+        let Some(other_id) = self.sections.get(other_ix).map(|s| s.id.clone()) else {
+            return false;
         };
-        let Some(to) = to else { return false };
-        rest.insert(to, taken);
-        *self = rest;
-        true
+        self.move_section_beside(id, &other_id, !up, levels).is_ok()
     }
 
     /// The sections that section `id` can be moved into, and `None` if it
@@ -299,31 +303,14 @@ impl Structure {
         Ok(())
     }
 
-    /// Delete a section. The scenes it holds itself are taken out of the
-    /// manuscript and returned. Sections in it stay, in their place in the
-    /// order: on their own if its level is optional, otherwise in the one
-    /// before it, or after. The last section of a required level can't be
-    /// deleted while it holds any.
-    pub fn delete_section(&mut self, id: &Slug, levels: &Levels) -> Result<Vec<Slug>> {
+    /// Delete a section. Any prose directly on it is taken out of the
+    /// manuscript and returned. Child items stay in place under its parent.
+    pub fn delete_section(&mut self, id: &Slug, _levels: &Levels) -> Result<Vec<Slug>> {
         let index = self.section_index(id).ok_or_else(|| no_section(id))?;
         let parents = self.parents();
-        let section = self.sections.get(index).ok_or_else(|| no_section(id))?;
-        let holds = parents.contains(&Some(index));
-        let free = self.has_roles();
-        let level = levels.get(&section.level).filter(|_| !free).filter(|l| l.role == Some(crate::levels::Role::Manuscript));
         let parent = parents.get(index).copied().flatten().and_then(|ix| self.sections.get(ix));
-        let (mut into, mut before) = (parent.map(|s| s.id.clone()), false);
+        let into = parent.map(|s| s.id.clone());
         let inside = self.subtree(id).unwrap_or_default();
-        if let Some(level) = level.filter(|_| holds) {
-            let same = |s: &&Section| s.level == level.id;
-            let previous = self.sections.iter().take(index).rev().find(same);
-            let next = self.sections.iter().skip(inside.end).find(same);
-            before = previous.is_none();
-            let other = previous.or(next).ok_or_else(|| {
-                Error::Invalid(format!("“{}” is the only {}, and everything must be in one", section.title, level.lower()))
-            })?;
-            into = Some(other.id.clone());
-        }
         let mut held: Vec<Section> = Vec::new();
         let mut rest: Vec<Section> = Vec::new();
         let mut scenes = Vec::new();
@@ -333,127 +320,77 @@ impl Structure {
                 continue;
             }
             if parent == Some(index) {
-                if !free && levels.is_leaf(&section.level) && levels.get(&section.level).is_some_and(|l| !l.in_book) {
-                    scenes.extend(section.scenes);
-                    continue;
-                }
                 section.parent = into.clone();
             }
             if inside.contains(&ix) { held.push(section) } else { rest.push(section) }
         }
-        // Joining the next one, they come first in it; anywhere else they
-        // are already in order where they were.
-        let at = match (&into, before) {
-            (Some(next), true) => rest.iter().position(|s| &s.id == next).map_or(rest.len(), |ix| ix + 1),
-            _ => index.min(rest.len()),
-        };
+        let at = index.min(rest.len());
         rest.splice(at..at, held);
         self.sections = rest;
         self.arrange();
         Ok(scenes)
     }
 
-    /// Move `scene` one step earlier or later in reading order. For a leaf
-    /// text-file section (the standard case), steps that leaf section among
-    /// valid placements. For legacy multi-scene sections, swaps within or
-    /// across sections. An unplaced scene goes to the end of the last leaf
-    /// parent (or top-level leaf) going up. Returns whether anything moved.
+    /// Move `scene` one step earlier or later in reading order. An unplaced
+    /// scene goes to the end of the binder going up. Returns whether anything moved.
     pub fn step_scene(&mut self, scene: &Slug, up: bool, levels: &Levels) -> bool {
-        if self.has_roles() {
-            if let Some(section) = self.section_of(scene) {
+        if let Some(section) = self.section_of(scene) {
+            if section.is_file(levels) && section.scenes.len() == 1 {
                 let id = section.id.clone();
-                return self.step_section(&id, up, levels);
-            }
-            if up {
-                let role = super::SectionRole::Scene;
-                let id = self.insert_leaf_section(&role.field_id(true), scene.as_str(), None, None, scene.clone());
-                self.section_mut(&id).expect("inserted").role = Some(role);
-            }
-            return up;
-        }
-        let Some((ix, at)) = self.position(scene) else {
-            if !up {
+                let parent_id = section.parent.clone();
+                if self.step_section(&id, up, levels) {
+                    return true;
+                }
+                // Step a document across adjacent folders at its parent boundary.
+                let Some(ix) = self.section_index(&id) else { return false };
+                let parent_ix = parent_id.as_ref().and_then(|pid| self.section_index(pid)).unwrap_or(ix);
+                let target = if up {
+                    self.sections.iter().take(parent_ix).rev().find(|s| !s.is_file(levels)).map(|s| s.id.clone())
+                } else {
+                    let after = parent_id
+                        .as_ref()
+                        .and_then(|pid| self.subtree(pid))
+                        .map_or(ix + 1, |r| r.end);
+                    self.sections.iter().skip(after).find(|s| !s.is_file(levels)).map(|s| s.id.clone())
+                };
+                if let Some(folder_id) = target {
+                    let at = if up { self.direct_children(Some(&folder_id)).len() } else { 0 };
+                    return self.move_leaf_section(&id, Some(&folder_id), at, None).is_ok();
+                }
                 return false;
             }
-            if let Some(parent_id) = self
-                .sections
-                .iter()
-                .rev()
-                .find(|s| levels.children(Some(&s.level)).into_iter().any(|c| levels.is_leaf(&c.id) && !c.in_book))
-                .map(|s| s.id.clone())
-                && let Some(parent_level) = self.section(&parent_id).map(|s| s.level.clone())
-                && let Some(leaf) =
-                    levels.children(Some(&parent_level)).into_iter().find(|c| levels.is_leaf(&c.id) && !c.in_book)
+            let Some((ix, at)) = self.position(scene) else { return false };
+            let other = if up { at.checked_sub(1) } else { Some(at + 1) };
+            if let Some(section) = self.sections.get_mut(ix)
+                && let Some(other) = other.filter(|o| *o < section.scenes.len())
             {
-                self.insert_leaf_section(&leaf.id, scene.as_str(), Some(&parent_id), None, scene.clone());
+                section.scenes.swap(at, other);
                 return true;
             }
-            if let Some(last) = self.sections.iter_mut().rfind(|s| levels.is_leaf(&s.level)) {
+            let lowest = |s: &Section| levels.is_lowest(&s.level);
+            let next = if up {
+                self.sections.iter().take(ix).rposition(lowest)
+            } else {
+                self.sections.iter().skip(ix + 1).position(lowest).map(|n| ix + 1 + n)
+            };
+            let Some(next) = next else { return false };
+            self.unplace(scene);
+            if let Some(section) = self.sections.get_mut(next) {
+                let at = if up { section.scenes.len() } else { 0 };
+                section.scenes.insert(at, scene.clone());
+            }
+            return true;
+        }
+        if up {
+            if let Some(last) = self.sections.iter_mut().rfind(|s| levels.is_lowest(&s.level) && !s.scenes.is_empty()) {
                 last.scenes.push(scene.clone());
                 return true;
             }
-            if let Some(leaf) = levels.leaf_child(None) {
-                self.insert_leaf_section(&leaf.id, scene.as_str(), None, None, scene.clone());
-                return true;
-            }
-            return false;
-        };
-        if let Some(section) = self.sections.get(ix)
-            && levels.is_leaf(&section.level)
-            && section.scenes.len() == 1
-            && levels.get(&section.level).is_some_and(|l| !l.in_book)
-        {
-            let sec_id = section.id.clone();
-            let sec_level = section.level.clone();
-            let parent_id = section.parent.clone();
-            let siblings = self.direct_children(parent_id.as_ref());
-            if let Some(pos) = siblings.iter().position(|c| *c == ix) {
-                let target_pos = if up { pos.checked_sub(1) } else { Some(pos + 1) };
-                if let Some(other_ix) = target_pos.and_then(|p| siblings.get(p).copied())
-                    && let Some(other_id) = self.sections.get(other_ix).map(|s| s.id.clone())
-                {
-                    return self.move_section_beside(&sec_id, &other_id, !up, levels).is_ok();
-                }
-            }
-            // At the edge of its parent: move into the neighbouring container that holds this leaf level.
-            let container_matches = |s: &Section| {
-                levels.children(Some(&s.level)).into_iter().any(|c| c.id == sec_level)
-            };
-            let parent_ix = parent_id.as_ref().and_then(|pid| self.section_index(pid)).unwrap_or(ix);
-            let next_container = if up {
-                self.sections.iter().take(parent_ix).rposition(container_matches)
-            } else {
-                let after = parent_id
-                    .as_ref()
-                    .and_then(|pid| self.subtree(pid))
-                    .map_or(ix + 1, |r| r.end);
-                self.sections.iter().skip(after).position(container_matches).map(|n| after + n)
-            };
-            let Some(next_ix) = next_container else { return false };
-            let Some(next_id) = self.sections.get(next_ix).map(|s| s.id.clone()) else { return false };
-            let at = if up { self.direct_children(Some(&next_id)).len() } else { 0 };
-            return self.move_leaf_section(&sec_id, Some(&next_id), at, None).is_ok();
-        }
-        let lowest = |s: &Section| levels.is_lowest(&s.level);
-        let other = if up { at.checked_sub(1) } else { Some(at + 1) };
-        if let Some(section) = self.sections.get_mut(ix)
-            && let Some(other) = other.filter(|o| *o < section.scenes.len())
-        {
-            section.scenes.swap(at, other);
+            let doc_level = Slug::new("document").expect("valid slug");
+            self.insert_leaf_section(&doc_level, scene.as_str(), None, None, scene.clone());
             return true;
         }
-        let next = if up {
-            self.sections.iter().take(ix).rposition(lowest)
-        } else {
-            self.sections.iter().skip(ix + 1).position(lowest).map(|n| ix + 1 + n)
-        };
-        let Some(next) = next else { return false };
-        self.unplace(scene);
-        if let Some(section) = self.sections.get_mut(next) {
-            let at = if up { section.scenes.len() } else { 0 };
-            section.scenes.insert(at, scene.clone());
-        }
-        true
+        false
     }
 }
 

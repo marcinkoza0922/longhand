@@ -19,6 +19,8 @@ use crate::ui_state::BinderTab;
 /// Selection, drag state, theme colors and cover settings remain live.
 pub(in crate::workspace) struct RowData {
     pub(super) manuscripts: HashSet<SharedString>,
+    pub(super) excluded: HashSet<SharedString>,
+    pub(super) direct_excluded: HashSet<SharedString>,
     pub(super) roles: HashMap<SharedString, SharedString>,
     pub(super) mistakes: HashMap<SharedString, SharedString>,
     pub(super) icons: HashMap<SharedString, SharedString>,
@@ -27,31 +29,39 @@ pub(in crate::workspace) struct RowData {
 
 impl RowData {
     pub(super) fn new(ws: &Workspace) -> Rc<Self> {
-        let manuscripts = ws.project.manuscripts().map(|s| {
-            if s.is_file(ws.project.levels()) && let [scene_id] = s.scenes.as_slice() {
-                BinderRef::Scene(scene_id.clone()).id()
-            } else {
-                BinderRef::Section(s.id.clone()).id()
-            }
-        }).collect();
         let levels = ws.project.levels();
-        let roles = ws.project.structure.sections.iter().filter_map(|item| {
-            let role = item.role(levels);
-            if !item.prints_heading(levels) || item.is_manuscript(levels)
-                || role == longhand_core::structure::SectionRole::Plain {
-                return None;
-            }
-            let row = if item.is_file(levels) {
-                BinderRef::Scene(item.scenes.first()?.clone())
+        let row_id = |item: &longhand_core::structure::Section| -> Option<SharedString> {
+            if item.is_file(levels) {
+                Some(BinderRef::Scene(item.scenes.first()?.clone()).id())
             } else {
-                BinderRef::Section(item.id.clone())
-            };
-            let name = ws.project.level_name(item);
-            let redundant = item.title.split_whitespace().next().is_some_and(|s| s.eq_ignore_ascii_case(&name));
-            (!redundant).then(|| (row.id(), SharedString::from(name)))
-        }).collect();
+                Some(BinderRef::Section(item.id.clone()).id())
+            }
+        };
+        let manuscripts = ws.project.manuscripts().filter_map(row_id).collect();
+        let mask = ws.project.structure.excluded_mask();
+        let mut excluded = HashSet::new();
+        let mut direct_excluded = HashSet::new();
+        let mut roles = HashMap::new();
+        for (item, &is_ex) in ws.project.structure.sections.iter().zip(&mask) {
+            let Some(id) = row_id(item) else { continue };
+            if is_ex {
+                excluded.insert(id.clone());
+            }
+            if item.excluded {
+                direct_excluded.insert(id.clone());
+            }
+            if let Some(hint) = item.hint {
+                let name = hint.name();
+                let redundant = item.title.split_whitespace().next().is_some_and(|s| s.eq_ignore_ascii_case(name));
+                if !redundant {
+                    roles.insert(id, SharedString::from(name));
+                }
+            }
+        }
         Rc::new(Self {
             manuscripts,
+            excluded,
+            direct_excluded,
             roles,
             mistakes: ws.misplaced_sections(),
             icons: ws.binder_icons(),

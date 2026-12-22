@@ -50,14 +50,15 @@ use that selection. Reset removes an override and restores inheritance.
 
 - **Novel**: Title, Author · Startup view (overrides the
   writer's Startup setting).
-- **Schemas** lists [manuscript roles](../sections/manuscript-levels.md#changing-the-schema)
-  and [Codex types](../sections/codex.md) on the left. Add, edit,
-  drag to reorder or delete [fields](../improvements/manuscript-fields.md)
-  on the right. The manuscript list includes Document and Folder and
-  preserves existing field targets. The binder controls manuscript order.
-  Codex types retain their hierarchy. Use **+** for a subtype and drag
-  types to move them. **Type details…** edits the name, plural and icon.
-  Subtypes can disable inherited fields. Only empty types can be deleted.
+- **Schemas** lists **Folder** and **Document**
+  [planning fields](../improvements/manuscript-fields.md) alongside
+  [Codex types](../sections/codex.md) on the left (there is no manuscript
+  level schema; see [Manuscript folders, documents and hints](../sections/manuscript-levels.md#planning-fields-and-views)).
+  Add, edit, drag to reorder or delete fields on the right. Legacy field
+  targets already on disk stay readable. Codex types retain their hierarchy.
+  Use **+** for a subtype and drag types to move them. **Type details…**
+  edits the name, plural and icon. Subtypes can disable inherited fields.
+  Only empty types can be deleted.
 - [Templates](../improvements/chapter-and-scene-templates.md) lists shared chapter and scene templates and opens a modal dialog to create or edit a template with a live preview of headings, first-scene choices, marker and POV defaults. Each manuscript can offer a different selection.
 - **Language**: Dialect · Dictionary (a list; the same words as "Add to
   dictionary") · Grammar rules: every Harper rule with a switch, its

@@ -53,8 +53,14 @@ impl Workspace {
 
     pub(super) fn has_section_fields(&self) -> bool {
         let Some(BinderRef::Section(id)) = self.pane.target() else { return false };
-        self.project.structure.section(id).is_some_and(|s|
-            self.project.manifest.manuscript.fields.iter().any(|f| f.on_level(&s.level)))
+        self.project.structure.section(id).is_some_and(|s| {
+            self.project
+                .manifest
+                .manuscript
+                .fields
+                .iter()
+                .any(|f| f.on_level(&s.level) || f.target == "level:folder")
+        })
     }
 
     fn answers(&self, target: &BinderRef) -> Option<(String, Option<longhand_core::Slug>, &Values)> {
@@ -78,7 +84,13 @@ impl Workspace {
         let Some(target) = self.inspected() else { return vec![] };
         let Some((kind, leaf, values)) = self.answers(&target) else { return vec![] };
         let is_scene = leaf.is_some() || kind == "scene";
-        let matches = |f: &&Field| if is_scene { f.matches_leaf(leaf.as_ref()) } else { f.target == kind };
+        let matches = |f: &&Field| {
+            if is_scene {
+                f.matches_leaf(leaf.as_ref())
+            } else {
+                f.target == kind || f.target == "level:folder"
+            }
+        };
         self.project.manifest.manuscript.fields.iter().filter(matches).map(|f| {
             let value = values.get(&f.key);
             let error = value.and_then(|v| f.validate(&self.project, v).err()).map(|e| e.to_string());

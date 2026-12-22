@@ -7,13 +7,14 @@ brings the same values to cards, columns and filters.
 
 ## Define and fill in a field
 
-In **Project settings › Schemas**, choose Scene or one of the project's
-[manuscript levels](../sections/manuscript-levels.md), including the
-manuscript level in a series. Define a name, stable key, kind, optional
-help and display order. Show a sample control while editing. The
-inspector for that kind of item shows the controls in the chosen order.
-A chapter's answer belongs to the chapter. Its scenes have their own
-answers only for fields defined on scenes.
+In **Project settings › Schemas**, choose **Document** or **Folder**
+(replacing per-level manuscript schemas in
+[format 11](../sections/manuscript-levels.md#planning-fields-and-views);
+existing legacy level field targets remain preserved on disk). Define a
+name, stable key, kind, optional help and display order. Show a sample
+control while editing. The inspector for that kind of item shows the
+controls in the chosen order. A folder's answer belongs to the folder.
+Documents have their own answers only for fields defined on documents.
 
 Share the [Codex field editor](../file-formats/entity-sheets.md), pickers
 and validation. Support text, long text, numbers with optional bounds,

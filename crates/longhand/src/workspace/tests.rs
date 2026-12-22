@@ -346,5 +346,6 @@ mod writing;
 mod zoom;
 mod templates;
 mod fields;
+mod collate;
 mod leaf_and_combined;
 mod toolbar;

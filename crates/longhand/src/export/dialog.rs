@@ -95,6 +95,7 @@ pub struct DialogInit {
     pub include: Option<SceneStatus>,
     pub previews: Vec<Preview>,
     pub active: Option<Slug>,
+    pub collation: Option<longhand_core::collation::CollationOverrides>,
     /// What its chapters are called.
     pub level: Level,
 }
@@ -105,6 +106,7 @@ pub struct ExportDialog {
     #[cfg(feature = "pdf")]
     page_view: pages::PageView,
     workspace: WeakEntity<crate::workspace::Workspace>,
+    collation: Option<longhand_core::collation::CollationOverrides>,
     state: ExportState,
     include: Option<SceneStatus>,
     preset: Preset,
@@ -149,7 +151,7 @@ impl EventEmitter<ExportEvent> for ExportDialog {}
 
 impl ExportDialog {
     pub fn new(init: DialogInit, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let DialogInit { workspace, root, config, state, include, previews, active, level } = init;
+        let DialogInit { workspace, root, config, state, include, previews, active, collation, level } = init;
         let choices: Vec<_> = previews.iter().map(|p| BookChoice { id: p.id.clone(), title: p.title.clone() }).collect();
         let selector = cx.new(|cx| {
             let selected = choices.iter().find(|c| c.id == active).or_else(|| choices.first()).and_then(|c| c.id.clone());
@@ -185,6 +187,7 @@ impl ExportDialog {
         cx.observe(&contact, |_, _, cx| cx.notify()).detach();
         Self {
             workspace,
+            collation,
             #[cfg(feature = "pdf")]
             designer: None,
             #[cfg(feature = "pdf")]
@@ -359,6 +362,7 @@ impl ExportDialog {
             limit: self.limit.read(cx).value().trim().to_owned(),
             record: self.record,
             book_id: self.book_id(cx),
+            collation: self.collation.clone(),
             snapshot: (!name.trim().is_empty()).then(|| name.trim().to_owned()),
             format: self.format,
             min_status: self.min_status(cx),

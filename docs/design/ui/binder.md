@@ -9,18 +9,21 @@ Editing an item in the tree requires a visible row that supports the command. A 
 or empty result cannot pass a move, rename or deletion to an
 open document. A right-click menu resolves its own row by ID again when
 the writer chooses a command. Opening the menu leaves navigation alone.
-Right-click menus stay lean: each manuscript folder or Codex type offers only
-the **New** commands for its direct children (e.g. **New part** on Manuscript,
-**New chapter** on a part, **New scene** on a chapter, **New character…** on
-Characters), along with **Rename…**, **Move to…**, **Edit … schema…**,
-item-specific actions and **Delete…** (omitting **Change ID…**, **Move up/down**
-and **New type…** from rows).
+Right-click menus stay lean: every manuscript folder offers
+**New document** and **New folder**, while Codex types offer **New …**
+for their entries, along with **Exclude from draft** / **Include in draft**,
+**Collation hint…**, **Rename…**, **Move to…**, **Convert to folder**
+(on documents), item-specific actions and **Delete…** (omitting **Change
+ID…**, **Move up/down** and **New type…** from rows).
 
-**Manuscript fields…** opens the list of field targets. **Change role…** assigns a role to one document or folder. **Convert to folder** keeps the document as its first child. **Manage schemas…**
-on Codex opens [Schemas](novel-settings.md#the-pages). Scenes, sections,
-types, groups and entries offer **Edit … schema…** for their specific
-level or type. Enter on a type opens the same dialog above the current
-document. It keeps both panes in place.
+**Manuscript fields…** opens the Folder and Document planning fields.
+**Collation hint…** sets or clears an optional non-enforcing
+[hint](../sections/manuscript-levels.md#collation-hints) on a folder or
+document. **Exclude from draft** toggles subtree exclusion without deleting
+the item or clearing its hint. **Convert to folder** keeps the document as
+its first child. **Manage schemas…** on Codex opens
+[Schemas](novel-settings.md#the-pages). Enter on a Codex type opens the same
+dialog above the current document. It keeps both panes in place.
 
 Typing a filter highlights a match without previewing it. Enter takes
 the keyboard to the results when there are any. Ctrl+Enter opens a
@@ -31,17 +34,17 @@ reveal it by clearing the filter.
 ## "+"
 
 - **Beside Filter** on the Manuscript tab, a permanent **+** offers
-  **New manuscript…** and **New top-level folder…**. Both add a sibling
-  of the current work [at the top of the tree](../sections/manuscript-levels.md#from-one-novel-to-several).
+  **New document** and **New folder** at the top of the
+  [manuscript tree](../sections/manuscript-levels.md#folders-and-documents).
   The selection and filter have no effect on the destination.
-- **On a row** that can hold something: Manuscript, its sections, the
+- **On a row** that can hold something: any manuscript folder, the
   Codex, its types and subtypes (including Events), Calendars, Notes and its
   folders, and [Research](../improvements/research-and-history.md) and its
   folders. It shows with the pointer on the row and on the selected row, at
   the right of the count.
 - It adds to *that* row, whatever was selected: pressing it selects the row
-  first, then runs the row's own "New…" command. A manuscript folder offers new
-  documents and folders, plus roles allowed by the enclosing boundaries.
+  first, then runs the row's own "New…" command. A manuscript folder offers
+  **New document** and **New folder**.
 - **Codex** opens [New entry…](../sections/codex.md#types-with-no-entries)
   directly. The project header keeps the title, gear and collapse button.
   [Milestone 30](../improvements/binder-and-menus.md) removed its **+**
@@ -55,8 +58,8 @@ reveal it by clearing the filter.
 
 | Dragged | Lands |
 |---|---|
-| A scene, also an unplaced one | Before or after a scene, by the half of the row the pointer is on; at the end of a chapter, on the chapter's row |
-| A section | Beside another, or at the end of one that can hold it, where the novel's [levels](../sections/manuscript-levels.md) allow |
+| A document, also an unplaced one | Before or after any item, or into any folder |
+| A folder | Before or after any item, or into any other folder (except its own descendants) |
 | An entry | In a subtype of its type, or in none, on the type's row |
 | A note or a folder | In a folder, or at the top of Notes |
 

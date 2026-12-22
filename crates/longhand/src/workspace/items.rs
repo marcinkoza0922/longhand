@@ -3,10 +3,13 @@
 
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::structure::SectionRole;
+use longhand_core::structure::{CollationHint, SectionRole};
 use longhand_core::templates::{Kind, NumberStyle};
 
-use super::{ChangeRole, MakeFolder, NewDocument, NewManuscriptFolder, NewSection, NewSectionOfLevel, Workspace};
+use super::{
+    ChangeRole, MakeFolder, NewDocument, NewManuscriptFolder, NewSection, NewSectionOfLevel, SetHint, ToggleExcluded,
+    Workspace,
+};
 use crate::binder::BinderRef;
 use crate::picker::{Picker, PickerItem};
 
@@ -186,20 +189,53 @@ impl Workspace {
         );
     }
 
-    /// Insert inside a folder, or immediately after the closest ancestor
-    /// that would otherwise put a chapter inside a chapter, etc.
+    /// Insert plain documents and folders directly inside the selected folder
+    /// (or beside a selected document). For shortcut commands like New chapter
+    /// or New part, step past equal-or-lower hinted containers so Chapter 2
+    /// appears beside Chapter 1 rather than inside it.
     fn insertion(&self, near: Option<&Slug>, role: SectionRole) -> (Option<Slug>, Option<usize>) {
         let order = &self.project.structure;
+        let levels = self.project.levels();
         let mut parent = near;
         let mut after = None;
-        // External edits can leave a broken or cyclic parent reference.
         for _ in 0..order.sections.len() {
             let Some(id) = parent else { break };
-            if order.check_parent(Some(id), role, self.project.levels()).is_ok() {
+            let Some(sec) = order.section(id) else { break };
+            let fits_shortcut = if role == SectionRole::Plain {
+                !sec.is_file(levels)
+            } else {
+                !sec.is_file(levels) && {
+                    let outer = sec
+                        .hint
+                        .and_then(|h| match h {
+                            CollationHint::Volume | CollationHint::Book => Some(SectionRole::Book),
+                            CollationHint::Part => Some(SectionRole::Part),
+                            CollationHint::Act => Some(SectionRole::Act),
+                            CollationHint::Chapter => Some(SectionRole::Chapter),
+                            CollationHint::Scene => Some(SectionRole::Scene),
+                            CollationHint::Group
+                            | CollationHint::Dedication
+                            | CollationHint::Foreword
+                            | CollationHint::Preface
+                            | CollationHint::Introduction
+                            | CollationHint::Prologue
+                            | CollationHint::Interlude
+                            | CollationHint::Denouement
+                            | CollationHint::Epilogue
+                            | CollationHint::Afterword
+                            | CollationHint::Acknowledgments
+                            | CollationHint::Appendix
+                            | CollationHint::Glossary => None,
+                        })
+                        .unwrap_or_else(|| sec.role(levels));
+                    outer == SectionRole::Plain || outer.allows(role)
+                }
+            };
+            if fits_shortcut {
                 break;
             }
             after = order.section_index(id);
-            parent = order.section(id).and_then(|s| s.parent.as_ref());
+            parent = sec.parent.as_ref();
         }
         let index = after
             .and_then(|i| order.direct_children(parent).iter().position(|ix| *ix == i))
@@ -259,9 +295,16 @@ impl Workspace {
                 let parent = parent.as_ref();
                 let pov = parent.and_then(|id| ws.project.initial_pov(id, choice.as_ref()));
                 let result = match item {
-                    NewItem::Document | NewItem::Scene => {
+                    NewItem::Document => {
                         ws.project
-                            .create_document(role, crate::scene_title::stored(title), parent, index, "", |m| {
+                            .new_document(crate::scene_title::stored(title), parent, index, None, "", |m| {
+                                m.template.clone_from(&choice);
+                                m.pov = pov;
+                            })
+                    }
+                    NewItem::Scene => {
+                        ws.project
+                            .new_document(crate::scene_title::stored(title), parent, index, Some(CollationHint::Scene), "", |m| {
                                 m.template.clone_from(&choice);
                                 m.pov = pov;
                             })
@@ -270,14 +313,11 @@ impl Workspace {
                         ws.project.start_chapter(title, parent, index, choice.clone())
                     }
                     NewItem::Folder(role) => {
+                        let hint = CollationHint::from_legacy_role(role);
                         let id = ws
                             .project
-                            .create_folder_at(role, title, parent, index)
+                            .new_folder(title, parent, index, hint)
                             .map_err(|e| e.to_string())?;
-                        if role == SectionRole::Manuscript {
-                            ws.reveal_new_root(id, window, cx);
-                            return Ok(());
-                        }
                         ws.structure_changed(cx);
                         if let Some(doc) = ws.manuscript().filter(|doc| doc.has_scenes()).cloned() {
                             doc.reveal_section(&id, cx);
@@ -294,51 +334,72 @@ impl Workspace {
         );
     }
 
-    pub(super) fn on_change_role(&mut self, _: &ChangeRole, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn on_toggle_excluded(&mut self, _: &ToggleExcluded, _: &mut Window, cx: &mut Context<Self>) {
         let (Some(item), Some(id)) = (self.target(cx), self.target_section(cx)) else {
-            return self.report("Select a document or folder in the manuscript.".into(), cx);
+            return self.report("Select a folder or document in the manuscript.".into(), cx);
         };
-        let order = &self.project.structure;
-        let Some(section) = order.section(&id) else { return };
-        let levels = self.project.levels();
-        let current = section.role(levels);
-        let mut choices = SectionRole::ALL;
-        choices.sort_by_key(|role| *role != current);
-        let (roles, options) = choices
-            .into_iter()
-            .filter(|role| order.check_role(&id, *role, levels).is_ok())
-            .map(|role| {
-                let detail = if role == current {
-                    "Current role"
-                } else {
-                    match role {
-                        SectionRole::Plain => "No printed heading or numbering",
-                        SectionRole::Manuscript => "Export separately with its own title and settings",
-                        SectionRole::Book | SectionRole::Part | SectionRole::Act => "Print the title as a division",
-                        SectionRole::Chapter => "Start a chapter and use its heading template",
-                        SectionRole::Scene => "Scene within the current work",
-                    }
-                };
-                (role, PickerItem::new(role.name()).detail(detail))
+        let Some(section) = self.project.structure.section(&id) else { return };
+        let next = !section.excluded;
+        let verb = if next { "Excluded" } else { "Included" };
+        let Ok(change) = self
+            .capture_change(&item, verb, false)
+            .map_err(|e| self.report_error(e, cx))
+        else {
+            return;
+        };
+        match self.project.set_section_excluded(&id, next) {
+            Ok(()) => {
+                self.structure_changed(cx);
+                self.select_in_binder(&item, cx);
+                self.record_change(change, cx);
+            }
+            Err(e) => self.report_error(e, cx),
+        }
+    }
+
+    pub(super) fn on_set_hint(&mut self, _: &SetHint, window: &mut Window, cx: &mut Context<Self>) {
+        let (Some(item), Some(id)) = (self.target(cx), self.target_section(cx)) else {
+            return self.report("Select a folder or document in the manuscript.".into(), cx);
+        };
+        let Some(section) = self.project.structure.section(&id) else { return };
+        let current = section.hint;
+        let mut choices: Vec<Option<CollationHint>> = std::iter::once(None)
+            .chain(CollationHint::ALL.into_iter().map(Some))
+            .collect();
+        choices.sort_by_key(|h| *h != current);
+        let options: Vec<PickerItem> = choices
+            .iter()
+            .map(|hint| match hint {
+                None => {
+                    let detail = if current.is_none() {
+                        "Current · Auto-detect from folder hierarchy"
+                    } else {
+                        "Auto-detect from folder hierarchy"
+                    };
+                    PickerItem::new("Auto (no hint)").detail(detail)
+                }
+                Some(h) => {
+                    let prefix = if *hint == current { "Current · " } else { "" };
+                    let detail = format!("{prefix}{} — {}", h.category().label(), h.description());
+                    PickerItem::new(h.name()).detail(detail)
+                }
             })
-            .unzip::<_, _, Vec<_>, Vec<_>>();
+            .collect();
         let this = cx.entity().downgrade();
-        let title = format!("Change role of “{}”", section.title);
+        let title = format!("Collation hint for “{}”", section.title);
         Picker::open(
             title,
             options,
             move |ix, _, cx| {
-                let Some(role) = roles.get(ix).copied().filter(|r| *r != current) else {
-                    return;
-                };
+                let Some(hint) = choices.get(ix).copied() else { return };
                 this.update(cx, |ws, cx| {
                     let Ok(change) = ws
-                        .capture_change(&item, "Changed role of", false)
+                        .capture_change(&item, "Changed collation hint of", false)
                         .map_err(|e| ws.report_error(e, cx))
                     else {
                         return;
                     };
-                    match ws.project.set_section_role(&id, role) {
+                    match ws.project.set_section_hint(&id, hint) {
                         Ok(()) => {
                             ws.structure_changed(cx);
                             ws.select_in_binder(&item, cx);
@@ -347,11 +408,15 @@ impl Workspace {
                         Err(e) => ws.report_error(e, cx),
                     }
                 })
-                .ok(); // The project window may have closed.
+                .ok();
             },
             window,
             cx,
         );
+    }
+
+    pub(super) fn on_change_role(&mut self, _: &ChangeRole, window: &mut Window, cx: &mut Context<Self>) {
+        self.on_set_hint(&SetHint, window, cx);
     }
 
     pub(super) fn on_make_folder(&mut self, _: &MakeFolder, _: &mut Window, cx: &mut Context<Self>) {

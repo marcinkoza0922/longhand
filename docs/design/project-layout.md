@@ -54,9 +54,7 @@ and their assignments. Format 8 adds [custom manuscript fields](improvements/man
 and section values. Format 9 moves events and facts under `codex/events/` (as
 first-class Codex Markdown sheets) and `codex/facts/`, adds Codex `Facts`,
 `Knowledge`, `Time`, and `Thread` field kinds plus `metadata` field flags, and
-adds section-level `threads` in `structure.toml`. Format 10 adds per-item roles for [folders and documents](sections/manuscript-levels.md). Longhand opens formats 4 through 10. The first write of a style or formatted
-prose upgrades the manifest before saving data that older readers cannot
-understand. Opening a project leaves its format alone.
+adds section-level `threads` in `structure.toml`. Format 10 added per-item roles. Format 11 replaces roles and the manuscript schema with plain folders and documents, subtree `excluded` flags, non-enforcing [collation hints](sections/manuscript-levels.md) and a dedicated [Collation](sections/collation.md) step. Longhand opens formats 4 through 11. The first write of a style, formatted prose, exclusion or hint upgrades the manifest before saving data that older readers cannot understand. Opening a project leaves its format alone.
 
 [Print editions](improvements/book-layout.md) live in `longhand.toml`
 under `editions.<id>` or `manuscript.books.<book>.editions.<id>`. Each
@@ -75,28 +73,32 @@ edition carries its own version. Builds without PDF preserve these tables.
 ```toml
 # manuscript/structure.toml
 [[section]]
-id = "arrival"
-title = "The Arrival"
-level = "chapter"
-role = "chapter"
+id = "act-one"
+title = "Act One"
+level = "folder"
+hint = "act"
 
 [[section]]
-id = "letters"
-title = "Letters"
+id = "arrival"
+title = "The Arrival"
 level = "folder"
-role = "none"
-in = "arrival"
+in = "act-one"
 
 [[section]]
 id = "dockside"
 title = "At the docks"
 level = "document"
-role = "none"
-in = "letters"
+in = "arrival"
 scenes = ["dockside"]
+
+[[section]]
+id = "set-aside"
+title = "Set Aside"
+level = "folder"
+excluded = true
 ```
 
-The chapter contains one document inside an ordinary folder. Its prose stays in the same file when the folder moves.
+The binder holds ordered folders and documents with optional exclusions and collation hints. Prose stays in the same file when a folder moves.
 
 ## Outside the project (XDG)
 

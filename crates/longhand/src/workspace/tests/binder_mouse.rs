@@ -216,19 +216,17 @@ fn an_unplaced_scene_is_dragged_into_the_manuscript(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn sections_are_dragged_where_their_level_allows(cx: &mut TestAppContext) {
+fn sections_are_dragged_freely_in_the_binder(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
-    // Into a part: at its end.
+    // Into another folder: at its end.
     drag_and_drop("section:alpha", "section:two", 0.5, cx);
     assert_eq!(manuscript(&workspace, cx), "one() one/beta(b1) two() two/gamma(c1) two/alpha(a1 a2)");
-    // Before a chapter, and after one by way of a scene in it.
+    // Before a sibling folder.
     drag_and_drop("section:alpha", "section:beta", 0.2, cx);
     assert_eq!(manuscript(&workspace, cx), AS_MADE);
-    drag_and_drop("section:alpha", "scene:b1", 0.2, cx);
-    assert_eq!(manuscript(&workspace, cx), "one() one/beta(b1) one/alpha(a1 a2) two() two/gamma(c1)");
-    // A part goes among the parts, with its chapters.
+    // Any folder can also be placed before a top-level folder with its children.
     drag_and_drop("section:two", "section:one", 0.2, cx);
-    assert_eq!(manuscript(&workspace, cx), "two() two/gamma(c1) one() one/beta(b1) one/alpha(a1 a2)");
+    assert_eq!(manuscript(&workspace, cx), "two() two/gamma(c1) one() one/alpha(a1 a2) one/beta(b1)");
 }
 
 #[gpui::test]
@@ -369,11 +367,11 @@ fn add_to(row: &str, cx: &mut VisualTestContext) {
 #[gpui::test]
 fn the_plus_of_a_row_adds_to_that_row(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
-    // A chapter: a scene in it. A part: a chapter in it, with its first scene.
-    add_to("section:beta", cx); click("menu-item-New scene…", cx); cx.simulate_keystrokes("enter"); cx.run_until_parked();
+    // Every manuscript folder offers plain documents and folders.
+    add_to("section:beta", cx); click("menu-item-New document…", cx); cx.simulate_keystrokes("enter"); cx.run_until_parked();
     assert_eq!(manuscript(&workspace, cx), "one() one/alpha(a1 a2) one/beta(b1 untitled-scene) two() two/gamma(c1)");
-    add_to("section:one", cx); click("menu-item-New chapter…", cx); cx.simulate_keystrokes("enter"); cx.run_until_parked();
-    let made = "one() one/alpha(a1 a2) one/beta(b1 untitled-scene) one/chapter-4(untitled-scene-2) two() two/gamma(c1)";
+    add_to("section:one", cx); click("menu-item-New folder…", cx); answer("Chapter 4", cx);
+    let made = "one() one/alpha(a1 a2) one/beta(b1 untitled-scene) one/chapter-4() two() two/gamma(c1)";
     assert_eq!(manuscript(&workspace, cx), made);
 
     // A subtype of a type: an entry in it.

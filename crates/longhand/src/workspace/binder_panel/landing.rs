@@ -74,7 +74,6 @@ impl Workspace {
         let moving_leaf = structure.section_of(scene).filter(|s| s.is_file(levels));
         if let Some(item) = moving_leaf
             && matches!(at, BinderRef::Section(_))
-            && structure.has_roles()
         {
             return self.section_landing(&item.id, &at, over, cx);
         }
@@ -82,7 +81,7 @@ impl Workspace {
             let section = structure.section(&id)?;
             if section.is_file(levels)
                 || moving_leaf.is_some_and(|m| !structure.can_move_into(&m.id, Some(&id), levels))
-                || (moving_leaf.is_none() && !structure.has_roles() && !levels.has_leaf_child(&section.level)) {
+            {
                 return None;
             }
             let children = structure.direct_children(Some(&id));
@@ -165,10 +164,7 @@ impl Workspace {
         let on_own_row = beside == Some(&row.id);
         let center = (0.25..0.8).contains(&over.down);
         let allowed = own.is_some() && structure.can_move_into(moving, Some(&row.id), levels);
-        if own.is_some() && center && !allowed && structure.has_roles() {
-            return None;
-        }
-        let into = !on_own_row || center || (over.down >= 0.8 && !structure.has_roles());
+        let into = !on_own_row || center;
         let landing = if allowed && into {
             let last = structure.sections.iter().rfind(|s| s.parent.as_ref() == Some(&row.id));
             let stays = parent.as_ref() == Some(&row.id) && last.is_some_and(|s| &s.id == moving);

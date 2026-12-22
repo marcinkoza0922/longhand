@@ -130,17 +130,18 @@ fn binder_context_menus_scope_new_items_and_omit_change_id(cx: &mut TestAppConte
     cx.run_until_parked();
 
     right_click_row(cx, "binder-row-group:manuscript");
-    assert!(cx.debug_bounds("menu-item-New part…").is_some());
-    assert!(cx.debug_bounds("menu-item-New chapter…").is_some());
-    assert!(cx.debug_bounds("menu-item-New scene…").is_some());
+    assert!(cx.debug_bounds("menu-item-New document…").is_some());
+    assert!(cx.debug_bounds("menu-item-New folder…").is_some());
+    assert!(cx.debug_bounds("menu-item-Collate…").is_some());
     assert!(cx.debug_bounds("menu-item-Change ID…").is_none());
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
 
     right_click_row(cx, "binder-row-section:part-1");
-    assert!(cx.debug_bounds("menu-item-New chapter…").is_some());
-    assert!(cx.debug_bounds("menu-item-New part…").is_none());
-    assert!(cx.debug_bounds("menu-item-New scene…").is_some());
+    assert!(cx.debug_bounds("menu-item-New document…").is_some());
+    assert!(cx.debug_bounds("menu-item-New folder…").is_some());
+    assert!(cx.debug_bounds("menu-item-Exclude from draft").is_some());
+    assert!(cx.debug_bounds("menu-item-Collation hint…").is_some());
     assert!(cx.debug_bounds("menu-item-Change ID…").is_none());
     assert!(cx.debug_bounds("menu-item-Move up").is_none());
     assert!(cx.debug_bounds("menu-item-Move down").is_none());
@@ -148,9 +149,8 @@ fn binder_context_menus_scope_new_items_and_omit_change_id(cx: &mut TestAppConte
     cx.run_until_parked();
 
     right_click_row(cx, "binder-row-section:chapter-1");
-    assert!(cx.debug_bounds("menu-item-New scene…").is_some());
-    assert!(cx.debug_bounds("menu-item-New part…").is_none());
-    assert!(cx.debug_bounds("menu-item-New chapter…").is_none());
+    assert!(cx.debug_bounds("menu-item-New document…").is_some());
+    assert!(cx.debug_bounds("menu-item-New folder…").is_some());
     assert!(cx.debug_bounds("menu-item-Change ID…").is_none());
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();

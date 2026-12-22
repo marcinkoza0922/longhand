@@ -29,6 +29,7 @@ impl Request {
 
     pub fn same_selection(&self, other: &Self) -> bool {
         self.book_id == other.book_id
+            && self.collation == other.collation
             && self.chapters == other.chapters
             && self.limit == other.limit
             && self.min_status == other.min_status
@@ -62,11 +63,16 @@ impl Request {
             highlights: self.highlights,
             standard: self.standard(),
         };
-        let result = if let Some(edition) = self.edition.as_ref().map_err(Clone::clone)? {
-            let styles = edition.print_styles(&project.manifest.styles);
-            Sample::with_styles(project, self.book_id.as_ref(), &selection, &styles)
+        let styles = if let Some(edition) = self.edition.as_ref().map_err(Clone::clone)? {
+            std::borrow::Cow::Owned(edition.print_styles(&project.manifest.styles))
         } else {
-            Sample::new(project, self.book_id.as_ref(), &selection)
+            std::borrow::Cow::Borrowed(&project.manifest.styles)
+        };
+        let result = if let Some(overrides) = &self.collation {
+            let plan = longhand_core::collation::CollationPlan::build(project, overrides);
+            Sample::from_collation_with_styles(project, &plan, &selection, &styles)
+        } else {
+            Sample::with_styles(project, self.book_id.as_ref(), &selection, &styles)
         };
         result.map_err(|e| e.to_string())
     }

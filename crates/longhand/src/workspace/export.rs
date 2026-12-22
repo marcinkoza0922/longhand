@@ -34,10 +34,19 @@ impl Workspace {
     }
 
     pub(super) fn on_export(&mut self, _: &Export, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_export_with_collation(None, window, cx);
+    }
+
+    pub(super) fn open_export_with_collation(
+        &mut self,
+        collation: Option<longhand_core::collation::CollationOverrides>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if !self.ready_to_export(cx) {
             return;
         }
-        let init = match self.export_dialog_init(cx) {
+        let init = match self.export_dialog_init(collation, cx) {
             Ok(init) => init,
             Err(e) => return self.report_error(e, cx),
         };
@@ -106,14 +115,21 @@ impl Workspace {
 
     /// What the Export dialog starts from: the writer's config, the
     /// project's `[export]`, the choices remembered, and every scene.
-    fn export_dialog_init(&self, cx: &Context<Self>) -> longhand_core::Result<DialogInit> {
+    fn export_dialog_init(
+        &self,
+        collation: Option<longhand_core::collation::CollationOverrides>,
+        cx: &Context<Self>,
+    ) -> longhand_core::Result<DialogInit> {
         self.project.check_book_boundaries()?;
         let preview = |id: Option<&longhand_core::Slug>| -> longhand_core::Result<export::Preview> {
             let cover = self.project.book_cover(id).map(|c| (c.to_owned(), self.project.root().join(c)));
             let title = self.project.book_section(id)?.map_or(self.project.title(), |s| &s.title);
             Ok(export::Preview { id: id.cloned(), title: title.to_owned(), cover })
         };
-        let previews = if self.project.manuscripts().next().is_some() {
+        let scope_root = collation.as_ref().and_then(|c| c.root.clone());
+        let previews = if let Some(root) = scope_root.as_ref() {
+            vec![preview(Some(root))?]
+        } else if self.project.manuscripts().next().is_some() {
             self.project.manuscripts().map(|s| preview(Some(&s.id))).collect::<longhand_core::Result<_>>()?
         } else {
             vec![preview(None)?]
@@ -125,7 +141,8 @@ impl Workspace {
             state: self.export_state.clone(),
             include: self.project.manifest.export.include,
             previews,
-            active: self.active_book(cx),
+            active: scope_root.or_else(|| self.active_book(cx)),
+            collation,
             level: self.project.levels().chapter_level().clone(),
         })
     }
@@ -168,7 +185,8 @@ impl Workspace {
     }
 
     fn refresh_export(&mut self, dialog: Entity<ExportDialog>, window: &mut Window, cx: &mut Context<Self>) {
-        match self.export_dialog_init(cx) {
+        let collation = dialog.read(cx).request(cx).collation;
+        match self.export_dialog_init(collation, cx) {
             Ok(init) => {
                 #[cfg(feature = "pdf")]
                 dialog.update(cx, |d, cx| d.refresh_edition(&self.project, window, cx));

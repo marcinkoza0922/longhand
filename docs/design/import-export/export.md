@@ -34,11 +34,14 @@ one manuscript before filtering scenes and numbering chapters and notes.
 It starts with the active book. Misplaced chapters block export. Archives
 include everything.
 
-The export follows [binder order and roles](../sections/manuscript-levels.md#export-and-import).
-Ordinary folders are transparent. Books, parts and acts print division
-headings. Chapter documents and folders each get one opening. Prose
-outside chapters stays in order without an automatic chapter title.
-Unplaced scenes stay outside the export. A **status filter**
+The export builds its `Book` through [Collation](../sections/collation.md),
+walking non-excluded binder items in reading order (or the writer's
+ephemeral Collate choices when launched from Collate).
+[Hints](../sections/manuscript-levels.md#collation-hints) and hierarchy
+auto-detection determine divisions, numbered chapters, unnumbered special
+sections (Prologue, Interlude, Epilogue, etc.) and scene breaks; `group`
+folders are transparent. Unplaced scenes stay outside the export. A
+**status filter**
 leaves out scenes below a status (default: none left out; "Final only",
 "Revised and up" are the common choices). The default heading is the chapter title.
 Scene titles are not exported (they are the writer's labels), and

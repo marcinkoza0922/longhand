@@ -1,0 +1,237 @@
+//! Hint-guided manuscript collation with smart hierarchy auto-detection and
+//! ephemeral per-run overrides (`docs/design/sections/collation.md`).
+//!
+//! [`CollationPlan`] walks the binder in canonical reading order, filters out
+//! excluded subtrees, unwraps transparent `Group` folders, honors explicit
+//! [`CollationHint`] values (including arbitrary nesting such as `Act` inside
+//! `Act`), and auto-detects clean folder hierarchies for unhinted items.
+//! Per-item overrides live only in [`CollationOverrides`] during an interactive
+//! collation session and are never persisted to `structure.toml`.
+
+use std::collections::HashMap;
+
+use crate::Slug;
+use crate::structure::CollationHint;
+
+mod plan;
+#[cfg(test)]
+mod tests;
+
+/// Base rule applied to unhinted items during collation.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum CollationRule {
+    /// Detect clean folder hierarchies automatically while honoring hints.
+    #[default]
+    Auto,
+    /// Unhinted folders become chapters; unhinted documents become scenes.
+    ChaptersAndScenes,
+    /// Unhinted outer folders become parts, inner folders chapters, documents scenes.
+    PartsChaptersScenes,
+    /// Every unhinted document becomes its own chapter; unhinted folders are transparent groups.
+    EveryDocumentChapter,
+    /// All unhinted documents flow in one untitled run; unhinted folders are transparent groups.
+    SingleRun,
+}
+
+impl CollationRule {
+    pub const ALL: [Self; 5] = [
+        Self::Auto,
+        Self::ChaptersAndScenes,
+        Self::PartsChaptersScenes,
+        Self::EveryDocumentChapter,
+        Self::SingleRun,
+    ];
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Auto => "Auto-detect",
+            Self::ChaptersAndScenes => "Folders as Chapters",
+            Self::PartsChaptersScenes => "Parts › Chapters › Scenes",
+            Self::EveryDocumentChapter => "Every Document as Chapter",
+            Self::SingleRun => "Single Continuous Draft",
+        }
+    }
+}
+
+/// Effective structural designation of an item in a collation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CollationRole {
+    /// Major division (`Volume`, `Book`, `Part`, `Act`).
+    Division(CollationHint),
+    /// Numbered chapter opening.
+    Chapter,
+    /// Unnumbered special section (`Prologue`, `Interlude`, `Epilogue`, etc.).
+    Special(CollationHint),
+    /// Unit of prose separated from the preceding scene by a scene break.
+    Scene,
+    /// Unit of prose merged seamlessly into the preceding scene with no break.
+    Continue,
+    /// Transparent organizational folder that prints no heading.
+    Group,
+}
+
+impl CollationRole {
+    pub const fn from_hint(hint: CollationHint) -> Self {
+        match hint {
+            CollationHint::Volume | CollationHint::Book | CollationHint::Part | CollationHint::Act => {
+                Self::Division(hint)
+            }
+            CollationHint::Chapter => Self::Chapter,
+            CollationHint::Scene => Self::Scene,
+            CollationHint::Group => Self::Group,
+            CollationHint::Dedication
+            | CollationHint::Foreword
+            | CollationHint::Preface
+            | CollationHint::Introduction
+            | CollationHint::Prologue
+            | CollationHint::Interlude
+            | CollationHint::Denouement
+            | CollationHint::Epilogue
+            | CollationHint::Afterword
+            | CollationHint::Acknowledgments
+            | CollationHint::Appendix
+            | CollationHint::Glossary => Self::Special(hint),
+        }
+    }
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Division(hint) | Self::Special(hint) => hint.name(),
+            Self::Chapter => "Chapter",
+            Self::Scene => "Scene",
+            Self::Continue => "Continue (no break)",
+            Self::Group => "Group (no heading)",
+        }
+    }
+
+    pub const fn is_chapter_like(self) -> bool {
+        matches!(self, Self::Chapter | Self::Special(_))
+    }
+
+    pub const fn is_division(self) -> bool {
+        matches!(self, Self::Division(_))
+    }
+
+    /// Choices offered for ephemeral per-item overrides in the Collate UI.
+    pub fn override_choices(is_document: bool) -> Vec<Self> {
+        let mut out = Vec::new();
+        if !is_document {
+            out.push(Self::Division(CollationHint::Volume));
+            out.push(Self::Division(CollationHint::Book));
+            out.push(Self::Division(CollationHint::Part));
+            out.push(Self::Division(CollationHint::Act));
+            out.push(Self::Chapter);
+            out.push(Self::Group);
+        } else {
+            out.push(Self::Chapter);
+            out.push(Self::Scene);
+            out.push(Self::Continue);
+        }
+        for hint in CollationHint::FRONT_MATTER
+            .into_iter()
+            .chain(CollationHint::BODY_SPECIAL)
+            .chain(CollationHint::BACK_MATTER)
+        {
+            out.push(Self::Special(hint));
+        }
+        out
+    }
+}
+
+/// Where an item's effective [`CollationRole`] came from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DesignationSource {
+    Auto,
+    Hint,
+    Override,
+}
+
+impl DesignationSource {
+    pub const fn tag(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Hint => "hint",
+            Self::Override => "override",
+        }
+    }
+}
+
+/// Ephemeral per-session collation tweaks. Never saved to `structure.toml`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CollationOverrides {
+    /// Optional folder scoping the collation to one subtree (e.g. one book).
+    pub root: Option<Slug>,
+    /// Base rule for unhinted items.
+    pub rule: CollationRule,
+    /// Per-item include (`true`) or exclude (`false`) overrides.
+    pub include: HashMap<Slug, bool>,
+    /// Per-item designation overrides.
+    pub designations: HashMap<Slug, CollationRole>,
+}
+
+impl CollationOverrides {
+    pub fn for_root(root: Option<Slug>) -> Self {
+        Self { root, ..Self::default() }
+    }
+
+    pub fn is_default(&self) -> bool {
+        self.rule == CollationRule::Auto && self.include.is_empty() && self.designations.is_empty()
+    }
+
+    pub fn reset_overrides(&mut self) {
+        self.rule = CollationRule::Auto;
+        self.include.clear();
+        self.designations.clear();
+    }
+}
+
+/// One binder item as resolved for the Collate workspace tree.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CollatedItem {
+    pub id: Slug,
+    pub parent: Option<Slug>,
+    pub title: String,
+    pub depth: usize,
+    pub is_document: bool,
+    pub excluded: bool,
+    pub binder_excluded: bool,
+    pub role: CollationRole,
+    pub source: DesignationSource,
+    /// 1-based chapter number when this item opens a numbered chapter.
+    pub chapter_number: Option<usize>,
+    /// Words contributed by this item (own prose or included descendants).
+    pub words: usize,
+}
+
+/// One document placed inside a [`CollatedChapter`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CollatedScene {
+    pub id: Slug,
+    /// When `true`, join blocks directly onto the preceding scene with no break.
+    pub continue_prev: bool,
+}
+
+/// One chapter, special section, or untitled run assembled by collation.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CollatedChapter {
+    pub id: Slug,
+    pub title: String,
+    /// `Some(n)` for numbered chapters; `None` for special sections and untitled runs.
+    pub numbered: Option<usize>,
+    /// Whether the section's title/opening should be printed.
+    pub print_title: bool,
+    /// Enclosing divisions `(id, title, depth 1..=4)`, outermost first.
+    pub divisions: Vec<(Slug, String, u8)>,
+    pub scenes: Vec<CollatedScene>,
+}
+
+/// The resolved collation plan, shared by the Collate UI, `Book` builder and live views.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CollationPlan {
+    pub root: Option<Slug>,
+    pub rule: CollationRule,
+    pub items: Vec<CollatedItem>,
+    pub chapters: Vec<CollatedChapter>,
+    pub total_words: usize,
+    pub included_documents: usize,
+}

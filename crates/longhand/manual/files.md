@@ -5,7 +5,7 @@ A Longhand project is an ordinary folder of text files. Everything that
 matters is in it, in formats you can read and edit with any text editor,
 and Longhand keeps it all under version control so nothing is lost.
 
-This version opens single novels in **format 4** and [series](structure.md#writing-a-series) in **format 5**. Both use HTML scenes. Format 6 adds [draft formatting](writing.md#draft-formatting), format 7 adds [templates](structure.md#templates), format 8 adds [planning fields](structure.md#planning-fields), and **format 9** stores events and facts under `codex/events/` and `codex/facts/`. **Format 10** adds [roles for documents and folders](structure.md#levels). Opening a project or changing your screen font leaves the format alone. It cannot open or convert earlier project formats. Changing the number in `longhand.toml` won’t convert the files.
+This version opens single novels in **format 4** and [series](structure.md#writing-a-series) in **format 5**. Both use HTML scenes. Format 6 adds [draft formatting](writing.md#draft-formatting), format 7 adds [templates](structure.md#templates), format 8 adds [planning fields](structure.md#planning-fields), and **format 9** stores events and facts under `codex/events/` and `codex/facts/`. **Format 10** added roles for documents and folders. **Format 11** replaces roles and manuscript schemas with plain folders and documents, subtree `excluded` flags, non-enforcing [collation hints](structure.md#levels) and interactive collation. Opening a project or changing your screen font leaves the format alone. It cannot open or convert earlier project formats. Changing the number in `longhand.toml` won’t convert the files.
 
 ## The project folder
 <!-- keywords: folder structure, directory layout, where is my novel saved -->
@@ -57,29 +57,34 @@ moving a scene changes one file.
 
 ```toml
 [[section]]
-id = "arrival"
-title = "The Arrival"
-level = "chapter"
-role = "chapter"
+id = "act-one"
+title = "Act One"
+level = "folder"
+hint = "act"
 
 [[section]]
-id = "letters"
-title = "Letters"
+id = "arrival"
+title = "The Arrival"
 level = "folder"
-role = "none"
-in = "arrival"
+in = "act-one"
 
 [[section]]
 id = "dockside"
 title = "At the docks"
 level = "document"
-role = "none"
-in = "letters"
+in = "arrival"
 scenes = ["dockside"]
+
+[[section]]
+id = "set-aside"
+title = "Set Aside"
+level = "folder"
+excluded = true
 ```
 
-`role` marks a [structural boundary](structure.md#levels). Older items use
-their original level settings. `level` selects the planning fields and
+`excluded = true` excludes an item and its subtree from the active draft.
+`hint` gives an optional non-enforcing [collation hint](structure.md#levels).
+`level` selects the planning fields (`folder` or `document` on new items) and
 `in` gives the parent folder's ID. A document lists its prose file's ID in
 `scenes`. A scene file outside the order is an unplaced scene.
 

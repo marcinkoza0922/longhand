@@ -20,6 +20,7 @@
 pub mod agent;
 pub mod autocorrect;
 pub mod annotation;
+pub mod collation;
 pub mod dataset;
 pub mod diff;
 pub mod document;

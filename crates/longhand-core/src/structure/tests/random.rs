@@ -191,6 +191,8 @@ fn hand_made_lists_keep_everything() {
         for ix in 0..count {
             s.sections.push(Section {
                 role: None,
+                excluded: false,
+                hint: None,
                 template: None,
                 custom: Default::default(),
                 level: slug(&format!("l{}", random.below(5))),

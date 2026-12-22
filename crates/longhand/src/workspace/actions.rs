@@ -11,6 +11,12 @@ actions!(
         NewManuscript,
         NewTopLevelFolder,
         ChangeRole,
+        /// Exclude or include the selected folder or document (and its subtree) in the draft.
+        ToggleExcluded,
+        /// Set or clear an optional collation hint on the selected folder or document.
+        SetHint,
+        /// Open the Collate workspace to assemble and preview the draft before exporting.
+        OpenCollate,
         MakeFolder,
         /// Make a section of the manuscript's lowest level (a chapter), with a first scene in it.
         NewSection,

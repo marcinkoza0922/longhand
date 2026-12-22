@@ -18,7 +18,9 @@ use serde::{Deserialize, Serialize};
 use crate::levels::Levels;
 use crate::{Error, Result, Slug};
 
+mod hints;
 mod roles;
+pub use hints::{CollationHint, HintCategory};
 pub use roles::SectionRole;
 pub mod moves;
 pub mod naming;
@@ -56,10 +58,16 @@ impl From<File> for Structure {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Section {
-    /// The role is explicit on new items. Older sections inherit it from their level.
+    /// Legacy Format 10 role. Read for backward compatibility; new items use `hint`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub role: Option<SectionRole>,
-    /// Field definition target. Also supplies the defaults for legacy sections.
+    /// Excluded from the active draft (inherited by descendants).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub excluded: bool,
+    /// Optional non-enforcing collation hint.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hint: Option<CollationHint>,
+    /// Field definition target (`folder` or `document` on new items). Also supplies defaults for legacy sections.
     pub level: Slug,
     pub id: Slug,
     /// The section it is in, as the file says: it may name one that isn't
@@ -149,6 +157,8 @@ impl Structure {
                     };
                     let leaf_sec = Section {
                         role: None,
+                        excluded: false,
+                        hint: None,
                         level: leaf.id.clone(),
                         id,
                         parent: Some(parent_id.clone()),
@@ -272,7 +282,8 @@ impl Structure {
         let Some((ix, s)) = self.position(scene) else { return false };
         let drop_section = if let Some(section) = self.sections.get_mut(ix) {
             section.scenes.remove(s);
-            section.scenes.is_empty() && (section.role.is_some() || levels.is_leaf(&section.level))
+            section.scenes.is_empty()
+                && (section.level.as_str() == "document" || section.role.is_some() || levels.is_leaf(&section.level))
         } else {
             false
         };
@@ -299,50 +310,11 @@ impl Structure {
         Ok(())
     }
 
-    /// Broken references and disallowed nesting, in reading order.
+    /// Broken tree references (missing/cyclic parents, items inside a document,
+    /// or a document holding more than one prose file). Hints and nesting depth
+    /// are never errors.
     pub fn mistakes(&self, levels: &Levels) -> Vec<Mistake> {
-        if self.has_roles() {
-            return self.role_mistakes(levels);
-        }
-        let parents = self.parents();
-        (self.sections.iter().zip(parents))
-            .filter_map(|(section, parent)| {
-                let parent = parent.and_then(|ix| self.sections.get(ix));
-                let message = self.mistake(section, parent, levels)?;
-                Some(Mistake { section: section.id.clone(), message })
-            })
-            .collect()
-    }
-
-    fn mistake(&self, section: &Section, parent: Option<&Section>, levels: &Levels) -> Option<String> {
-        let id = &section.id;
-        let Some(level) = levels.get(&section.level) else {
-            return Some(format!("section {id} is of the level {}, which longhand.toml doesn't have", section.level));
-        };
-        let name = level.lower();
-        if let (Some(named), None) = (&section.parent, parent) {
-            return Some(match self.section(named) {
-                Some(_) => format!("the {name} {id} is in {named}, which is inside it"),
-                None => format!("the {name} {id} is in {named}, but there is no such section"),
-            });
-        }
-        if let Some(parent) = parent
-            && let Some(other) = levels.get(&parent.level)
-            && !levels.ancestors(&section.level).iter().any(|a| a.id == other.id)
-        {
-            return Some(format!("the {name} {id} is in {}, a {}, which isn't a higher level", parent.id, other.lower()));
-        }
-        // One in an unknown level is marked by that section's own mistake.
-        let known = parent.is_none_or(|p| levels.get(&p.level).is_some());
-        if known && !levels.allows(parent.map(|p| &p.level), &section.level) {
-            let missing = levels.manuscript_ancestor(&section.level)?;
-            return Some(format!("the {name} {id} must be in a {}", missing.lower()));
-        }
-        if !section.scenes.is_empty() && !levels.is_lowest(&section.level) {
-            let target = levels.lowest_under(&section.level);
-            return Some(format!("the {name} {id} holds scenes itself; they belong in a {}", target.lower()));
-        }
-        None
+        self.tree_mistakes(levels)
     }
 
     /// Put the list in reading order, keeping the order of the sections in

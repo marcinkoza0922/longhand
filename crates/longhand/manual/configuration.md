@@ -312,10 +312,11 @@ modes (`codex/travel/modes.toml`). See [Units and travel](codex.md#units-and-tra
 <!-- keywords: parts, acts, levels, structure -->
 
 Existing projects can define legacy levels here. Items without an explicit
-role still use their original settings. Use **Project settings › Schemas › Manuscript fields**
-to edit shared fields. Use **Change role…** in the binder to assign a
-[role](structure.md#levels) to an individual document or folder. Longhand
-stores these assignments in [structure.toml](files.md#the-manuscripts-structure).
+hint still use their original settings. Use **Project settings › Schemas › Manuscript fields**
+to edit shared Folder and Document fields. Use **Collation hint…** in the binder
+to assign an optional [hint](structure.md#levels) to an individual document or
+folder, or **Exclude from draft** to set it aside. Longhand stores these in
+[structure.toml](files.md#the-manuscripts-structure).
 
 Project settings writes individual book overrides under the manuscript’s section ID. Omit any value to inherit the project default. An empty cover string leaves a book without a cover. Longhand keeps the EPUB identifier in `epub_id` when you change a manuscript ID.
 

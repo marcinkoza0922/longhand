@@ -14,7 +14,23 @@ impl Workspace {
     }
 
     pub(super) fn on_new_top_level_folder(&mut self, _: &NewTopLevelFolder, window: &mut Window, cx: &mut Context<Self>) {
-        self.prompt_top_level(SectionRole::Plain, window, cx);
+        self.prompt(
+            "New folder",
+            "Title *",
+            String::new(),
+            "Create",
+            move |ws, title, window, cx| {
+                let title = title.trim();
+                if title.is_empty() {
+                    return Err("Give the folder a title.".into());
+                }
+                let id = ws.project.new_folder(title, None, None, None).map_err(|e| e.to_string())?;
+                ws.reveal_new_root(id, window, cx);
+                Ok(())
+            },
+            window,
+            cx,
+        );
     }
 
     pub(super) fn prompt_top_level(&mut self, role: SectionRole, window: &mut Window, cx: &mut Context<Self>) {

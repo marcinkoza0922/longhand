@@ -46,102 +46,51 @@ fn submit(cx: &mut VisualTestContext, title: &str) {
 }
 
 #[gpui::test]
-fn a_sequel_is_a_peer_from_any_selection_and_undo_restores_one_novel(cx: &mut TestAppContext) {
-    let (_dir, root, ws, cx) = setup_with_root(cx);
+fn top_level_plus_adds_folders_and_documents_without_schema_ceremony(cx: &mut TestAppContext) {
+    let (_dir, root, _ws, cx) = setup_with_root(cx);
     let files = || ["longhand.toml", "manuscript/structure.toml"].map(|path| fs::read(root.join(path)).unwrap());
     let original = files();
     click(cx, "binder-add-top-level");
-    click(cx, "menu-item-New manuscript…");
+    click(cx, "menu-item-New folder…");
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     assert_eq!(files(), original);
     click(cx, "binder-add-top-level");
-    click(cx, "menu-item-New manuscript…");
+    click(cx, "menu-item-New folder…");
     submit(cx, "Sequel");
     let p = Project::open(&root).unwrap();
-    assert_eq!(p.scene_manuscript(&slug("untitled-scene")).unwrap().title, "Novel");
-    assert_eq!(p.manuscripts().count(), 2);
-    assert!(cx.debug_bounds("binder-group:manuscript").is_none());
-    let first = cx.debug_bounds("binder-section:novel").unwrap();
-    let second = cx.debug_bounds("binder-section:sequel").unwrap();
-    assert_eq!(first.left(), second.left());
-    assert!(first.top() < second.top());
-    ws.read_with(cx, |ws, cx| assert_eq!(ws.active_book(cx), Some(slug("sequel"))));
-    click(cx, "binder-tab-manuscript");
-    ws.read_with(cx, |ws, cx| {
-        assert!(matches!(ws.pane.target(), Some(BinderRef::Manuscript(_))));
-        assert_eq!(ws.active_book(cx), None);
-    });
-    cx.dispatch_action(UndoBinder);
-    cx.run_until_parked();
-    assert_eq!(files(), original);
-    assert!(cx.debug_bounds("binder-group:manuscript").is_some());
-}
-
-#[gpui::test]
-fn a_parallel_folder_offers_a_manuscript_inside_it(cx: &mut TestAppContext) {
-    let (_dir, root, ws, cx) = setup_with_root(cx);
-    click(cx, "binder-add-top-level");
-    click(cx, "menu-item-New top-level folder…");
-    submit(cx, "Extras");
-    click(cx, "reading-empty-new");
-    submit(cx, "Interlude");
-    let p = Project::open(&root).unwrap();
-    let story = p.manuscript(&slug("interlude")).unwrap();
-    assert_eq!(story.parent, Some(slug("extras")));
-    assert_eq!(p.structure.direct_children(None).len(), 2);
-    ws.read_with(cx, |ws, cx| assert_eq!(ws.active_book(cx), Some(slug("interlude"))));
-    click(cx, "reading-empty-new");
-    let p = Project::open(&root).unwrap();
-    assert_eq!(p.structure.scenes_in(&story.id).count(), 1);
-    assert_eq!(p.structure.scenes_in(&slug("novel")).count(), 1);
-}
-
-#[gpui::test]
-fn the_folder_plus_adds_another_work_inside_the_folder(cx: &mut TestAppContext) {
-    let (_dir, root, ws, cx) = setup_with_root(cx);
-    click(cx, "binder-add-top-level");
-    click(cx, "menu-item-New top-level folder…");
-    submit(cx, "Novellas");
-    click(cx, "binder-add-section:novellas");
-    click(cx, "menu-item-New manuscript…");
-    submit(cx, "Storm");
-    ws.read_with(cx, |ws, cx| assert_eq!(ws.active_book(cx), Some(slug("storm"))));
-    let p = Project::open(&root).unwrap();
-    assert_eq!(p.manuscript(&slug("storm")).unwrap().parent, Some(slug("novellas")));
-    let over = cx.debug_bounds("binder-section:novel").unwrap().center();
-    cx.simulate_mouse_move(over, None, gpui::Modifiers::none());
-    cx.run_until_parked();
-    click(cx, "binder-add-section:novel");
-    assert!(cx.debug_bounds("menu-item-New manuscript…").is_none());
-    click(cx, "menu-item-New scene…");
+    assert_eq!(p.structure.section(&slug("sequel")).unwrap().parent, None);
+    click(cx, "binder-add-section:sequel");
+    click(cx, "menu-item-New document…");
     submit(cx, "Opening");
     let p = Project::open(&root).unwrap();
-    assert_eq!(p.scene_manuscript(&slug("opening")).unwrap().id, slug("novel"));
-    assert_eq!(p.structure.scenes_in(&slug("storm")).count(), 0);
+    assert_eq!(p.scene_parent(&slug("opening")).unwrap().id, slug("sequel"));
 }
 
 #[gpui::test]
-fn conversion_asks_and_cancel_preserves_both_files(cx: &mut TestAppContext) {
+fn collation_hint_cancel_preserves_files_and_undo_reverts_hint(cx: &mut TestAppContext) {
     let (_dir, root, ws, cx) = setup_with_root(cx);
     let read = || ["longhand.toml", "manuscript/structure.toml"].map(|path| fs::read(root.join(path)).unwrap());
     let before = read();
     cx.simulate_keystrokes("ctrl-1");
     ws.update(cx, |ws, cx| ws.select_in_binder(&BinderRef::Section(slug("chapter-1")), cx));
     for key in ["escape", "enter"] {
-        cx.dispatch_action(crate::workspace::ChangeRole);
+        cx.dispatch_action(crate::workspace::SetHint);
         cx.run_until_parked();
-        cx.simulate_input("manuscript");
+        cx.simulate_input("volume");
         assert_eq!(before, read());
         cx.simulate_keystrokes(key);
         cx.run_until_parked();
     }
     let saved = Project::open(&root).unwrap();
-    assert_eq!(saved.manifest.format, 10);
-    assert_eq!(saved.scene_manuscript(&slug("untitled-scene")).unwrap().title, "Chapter 1");
+    assert_eq!(saved.manifest.format, 11);
+    assert_eq!(
+        saved.structure.section(&slug("chapter-1")).unwrap().hint,
+        Some(longhand_core::structure::CollationHint::Volume)
+    );
     cx.dispatch_action(UndoBinder);
     cx.run_until_parked();
-    assert_eq!(Project::open(&root).unwrap().manuscripts().count(), 0);
+    assert_eq!(Project::open(&root).unwrap().structure.section(&slug("chapter-1")).unwrap().hint, None);
 }
 
 #[gpui::test]

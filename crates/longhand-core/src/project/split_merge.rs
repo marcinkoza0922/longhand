@@ -74,7 +74,11 @@ impl Project {
         let new = if let Some((_, Some(role), parent, pos)) = leaf_place {
             self.create_document(role, title, parent.as_ref(), Some(pos), second.text(), fill)?
         } else if let Some((level, None, parent, pos)) = leaf_place {
-            self.create_leaf_item(&level, title, parent.as_ref(), Some(pos), second.text(), fill)?
+            if level.as_str() == "document" || self.levels().get(&level).is_none() {
+                self.new_document(title, parent.as_ref(), Some(pos), None, second.text(), fill)?
+            } else {
+                self.create_leaf_item(&level, title, parent.as_ref(), Some(pos), second.text(), fill)?
+            }
         } else {
             let place = self.structure.section_of(id).map(|s| s.id.clone()).zip(self.structure.position(id));
             match place {
