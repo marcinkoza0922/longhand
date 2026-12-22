@@ -33,6 +33,7 @@ mod export;
 mod fuzzy;
 #[cfg(all(test, target_os = "linux"))]
 mod headless;
+mod history_view;
 #[cfg(all(test, target_os = "linux"))]
 mod perf_bench;
 mod import;

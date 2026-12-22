@@ -14,7 +14,8 @@ use super::super::SceneEditor;
 use super::super::links::Target;
 use super::super::revision::is_mark;
 use super::{
-    ApplySuggestion, DeleteAnnotation, RejectSuggestion, RemoveLinkOverride, ReplyToComment, ResolveComment, is_open_note,
+    ApplySuggestion, ClearDraftMark, DeleteAnnotation, RejectSuggestion, RemoveLinkOverride, ReplyToComment,
+    ResolveComment, is_open_note,
 };
 
 /// How an author is shown: "You", "Harper", "claude (agent)".
@@ -105,7 +106,7 @@ impl SceneEditor {
         let range = self.annotations.annotations.range(id)?;
         let theme = cx.theme();
         let (muted, border) = (theme.muted_foreground, theme.border);
-        let (danger, success) = (theme.danger, theme.success);
+        let (danger, success, warning, cyan) = (theme.danger, theme.success, theme.warning, theme.cyan);
         let byline = |a: &Annotation| {
             h_flex()
                 .gap_2()
@@ -189,6 +190,49 @@ impl SceneEditor {
                     cx,
                     move |this, _, cx| this.remove_annotation(&id, cx),
                 ))),
+            Kind::Todo | Kind::Provisional => {
+                let is_todo = a.kind == Kind::Todo;
+                let (label, accent, other_label, other_kind) = if is_todo {
+                    ("TODO", warning, "Mark provisional", Kind::Provisional)
+                } else {
+                    ("Provisional", cyan, "Mark TODO", Kind::Todo)
+                };
+                let badge = div()
+                    .px_1p5()
+                    .py_0p5()
+                    .rounded_sm()
+                    .bg(accent.opacity(0.22))
+                    .text_xs()
+                    .font_semibold()
+                    .text_color(accent)
+                    .child(label);
+                let note_hint = if is_todo {
+                    "Included in the collated draft with a warning."
+                } else {
+                    "Provisional wording — included in the collated draft with a warning."
+                };
+                let id_switch = id.clone();
+                let buttons = h_flex()
+                    .pt_1()
+                    .gap_1()
+                    .child(self.card_button("annotation-clear-draft", "Clear mark", &ClearDraftMark, window, cx, {
+                        let id = id.clone();
+                        move |this, _, cx| this.remove_annotation(&id, cx)
+                    }))
+                    .child(
+                        Button::new("annotation-switch-draft")
+                            .xsmall()
+                            .ghost()
+                            .label(other_label)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.switch_draft_mark(&id_switch, other_kind.clone(), cx);
+                            })),
+                    );
+                card.child(h_flex().gap_2().items_center().child(badge).child(byline(&a)))
+                    .when(!a.body.is_empty(), |card| card.child(body_text(&a.body)))
+                    .child(div().text_xs().text_color(muted).child(note_hint))
+                    .child(buttons)
+            }
             Kind::Link | Kind::NextTime | Kind::Cut | Kind::SceneVersion | Kind::Bookmark | Kind::ReaderHighlight | Kind::Other(_) => return None,
         };
         Some(card.into_any_element())

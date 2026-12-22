@@ -326,6 +326,7 @@ impl Workspace {
             | Doc::Findings(_)
             | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
             | Doc::Settings(_)
+            | Doc::History(_)
             | Doc::Progress(_)
             | Doc::Manuscript(_)
             | Doc::Import(_) => return None,
@@ -390,6 +391,7 @@ impl Workspace {
             | Doc::Findings(_)
             | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
             | Doc::Settings(_)
+            | Doc::History(_)
             | Doc::Progress(_)
             | Doc::Manuscript(_)
             | Doc::Import(_) => return None,

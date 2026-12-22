@@ -13,7 +13,7 @@ use super::super::{SceneEditor, SceneEditorEvent};
 use super::super::links::Target;
 use super::super::revision::is_mark;
 use super::{
-    ApplySuggestion, DeleteAnnotation, DontLinkHere, LinkSelectionToEntity, NextAnnotation, Placed,
+    ApplySuggestion, ClearDraftMark, DeleteAnnotation, DontLinkHere, LinkSelectionToEntity, NextAnnotation, Placed,
     PreviousAnnotation, RejectSuggestion, RemoveLinkOverride, ResolveComment, StatusChange, excerpt,
     is_comment_thread, is_deletable, is_link_override, is_open_suggestion,
 };
@@ -134,6 +134,12 @@ impl SceneEditor {
     fn on_delete_annotation(&mut self, _: &DeleteAnnotation, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(id) = self.annotation_for_command(is_deletable, cx) {
             self.delete_annotation(&id, window, cx);
+        }
+    }
+
+    fn on_clear_draft_mark(&mut self, _: &ClearDraftMark, _: &mut Window, cx: &mut Context<Self>) {
+        if let Some(id) = self.annotation_for_command(|a| a.status.is_open() && a.is_draft_mark(), cx) {
+            self.remove_annotation(&id, cx);
         }
     }
 
@@ -285,6 +291,7 @@ impl SceneEditor {
             .on_action(cx.listener(Self::on_apply_suggestion))
             .on_action(cx.listener(Self::on_reject_suggestion))
             .on_action(cx.listener(Self::on_delete_annotation))
+            .on_action(cx.listener(Self::on_clear_draft_mark))
             .on_action(cx.listener(Self::on_remove_link_override))
             .on_action(cx.listener(Self::on_next_annotation))
             .on_action(cx.listener(Self::on_previous_annotation))

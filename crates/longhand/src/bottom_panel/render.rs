@@ -8,7 +8,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{BottomPanel, CONTEXT, Tab};
-use crate::workspace::{FindInProject, ShowHistory, ShowReview, ToggleBottomPanel};
+use crate::workspace::{FindInProject, ShowReview, ToggleBottomPanel};
 
 /// Theme colors used while rendering, copied out so `cx` stays free.
 #[derive(Clone, Copy)]
@@ -28,7 +28,7 @@ pub(crate) struct Colors {
 }
 
 impl Colors {
-    pub(super) fn new(cx: &App) -> Self {
+    pub(crate) fn new(cx: &App) -> Self {
         let theme = cx.theme();
         Self {
             fg: theme.foreground,
@@ -116,7 +116,6 @@ impl BottomPanel {
                     &ShowReview,
                     cx,
                 ),
-                Tab::History => crate::keys::tooltip("Commits of the open document or the whole project", &ShowHistory, cx),
                 Tab::Search => crate::keys::tooltip("Find and replace in the whole novel", &FindInProject, cx),
             };
             h_flex()
@@ -151,7 +150,6 @@ impl BottomPanel {
             .border_b_1()
             .border_color(c.border)
             .child(tab(Tab::Review, "Project review", review_count, cx))
-            .child(tab(Tab::History, "History", 0, cx))
             .child(tab(Tab::Search, "Search", self.search.as_ref().map_or(0, |s| s.read(cx).results().total), cx))
             .child(div().flex_1())
             .child(
@@ -168,7 +166,7 @@ impl BottomPanel {
 
 }
 
-pub(super) fn empty(message: &'static str, c: Colors) -> AnyElement {
+pub(crate) fn empty(message: &'static str, c: Colors) -> AnyElement {
     div().px_3().py_2().text_sm().text_color(c.muted).child(message).into_any_element()
 }
 
@@ -186,7 +184,7 @@ pub(super) fn group_header(title: String, c: Colors) -> AnyElement {
 }
 
 /// A selectable row: highlighted when selected, more so with focus.
-pub(super) fn list_row(id: impl Into<ElementId>, selected: bool, focused: bool, c: Colors) -> Stateful<Div> {
+pub(crate) fn list_row(id: impl Into<ElementId>, selected: bool, focused: bool, c: Colors) -> Stateful<Div> {
     div()
         .id(id)
         .mx_1()
@@ -209,7 +207,6 @@ impl Render for BottomPanel {
         let tabs = self.render_tabs(c, cx);
         let body = match self.tab {
             Tab::Review => self.render_review(focused, c, cx),
-            Tab::History => self.render_history(focused, c, cx),
             Tab::Search => match &self.search {
                 Some(search) => search.clone().into_any_element(),
                 None => empty("", c),
@@ -223,7 +220,7 @@ impl Render for BottomPanel {
             // its fields.
             .when(self.tab != Tab::Search, |this| this.key_context(CONTEXT))
             .track_focus(&self.focus)
-            .when(self.compact && matches!(self.tab, Tab::Review | Tab::History), |panel| {
+            .when(self.compact && self.tab == Tab::Review, |panel| {
                 panel.on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
                     if event.keystroke.key == "backspace" {
                         this.browsing = true;
@@ -239,8 +236,6 @@ impl Render for BottomPanel {
             .on_action(cx.listener(Self::on_activate))
             .on_action(cx.listener(Self::on_next_tab))
             .on_action(cx.listener(Self::on_previous_tab))
-            .on_action(cx.listener(Self::on_toggle_history_scope))
-            .on_action(cx.listener(Self::on_toggle_history_compare))
             .size_full()
             .bg(theme.sidebar)
             .text_color(theme.foreground)

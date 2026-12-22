@@ -59,6 +59,8 @@ pub enum MarkLayer {
 /// color, never color alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MarkKind {
+    Todo,
+    Provisional,
     Comment,
     Suggestion,
     /// A passage of an open finding, by its kind, in the findings' color
@@ -74,12 +76,14 @@ pub enum MarkKind {
 
 impl MarkKind {
     /// Which kind a row's one icon shows when several marks start there:
-    /// the highest. Open annotations first (someone wrote them for the
-    /// writer), then findings, then the checker's issues, then closed
-    /// annotations. Revision marks, which a pass leaves many of, come after
-    /// the checker's issues.
+    /// the highest. TODO and provisional passages lead (unfinished draft
+    /// text), then open annotations, then findings, then the checker's
+    /// issues, then closed annotations. Revision marks come after the
+    /// checker's issues.
     pub fn importance(self) -> u8 {
         match self {
+            Self::Todo => 9,
+            Self::Provisional => 8,
             Self::Comment => 7,
             Self::Suggestion => 6,
             Self::Finding(..) => 5,
@@ -93,18 +97,22 @@ impl MarkKind {
     /// Where a kind is counted in a row ([`Self::ALL`]'s order).
     fn slot(self) -> usize {
         match self {
-            Self::Comment => 0,
-            Self::Suggestion => 1,
-            Self::Grammar => 2,
-            Self::Spelling => 3,
-            Self::Revision(_) => 4,
-            Self::Closed => 5,
-            Self::Finding(..) => 6,
+            Self::Todo => 0,
+            Self::Provisional => 1,
+            Self::Comment => 2,
+            Self::Suggestion => 3,
+            Self::Grammar => 4,
+            Self::Spelling => 5,
+            Self::Revision(_) => 6,
+            Self::Closed => 7,
+            Self::Finding(..) => 8,
         }
     }
 
     fn icon(self) -> IconName {
         match self {
+            Self::Todo => IconName::TriangleAlert,
+            Self::Provisional => IconName::CircleDashed,
             Self::Comment => IconName::MessageSquareText,
             Self::Suggestion => IconName::PencilLine,
             Self::Finding(kind, _) => finding_icon(kind),
@@ -117,6 +125,8 @@ impl MarkKind {
 
     fn color(self, theme: &Theme) -> Hsla {
         match self {
+            Self::Todo => theme.warning,
+            Self::Provisional => theme.cyan,
             Self::Comment => theme.blue,
             Self::Suggestion => theme.success,
             Self::Finding(_, color) => color,
@@ -129,6 +139,10 @@ impl MarkKind {
 
     fn noun(self, count: usize) -> &'static str {
         match (self, count == 1) {
+            (Self::Todo, true) => "TODO",
+            (Self::Todo, false) => "TODOs",
+            (Self::Provisional, true) => "provisional passage",
+            (Self::Provisional, false) => "provisional passages",
             (Self::Comment, true) => "comment",
             (Self::Comment, false) => "comments",
             (Self::Suggestion, true) => "suggestion",
@@ -149,7 +163,9 @@ impl MarkKind {
     /// Every kind, in [`Self::slot`]'s order; a revision mark's color and a
     /// finding's kind and color are placeholders (a row keeps its first
     /// one's).
-    const ALL: [Self; 7] = [
+    const ALL: [Self; 9] = [
+        Self::Todo,
+        Self::Provisional,
         Self::Comment,
         Self::Suggestion,
         Self::Grammar,

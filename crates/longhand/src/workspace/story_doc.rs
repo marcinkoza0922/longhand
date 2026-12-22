@@ -148,6 +148,7 @@ impl Workspace {
             | Doc::Calendar(_)
             | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
             | Doc::Settings(_)
+            | Doc::History(_)
             | Doc::Import(_) => {}
         }
     }
@@ -176,6 +177,7 @@ impl Workspace {
             | Doc::Calendar(_)
             | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
             | Doc::Settings(_)
+            | Doc::History(_)
             | Doc::Progress(_)
             | Doc::Import(_) => None,
         }
@@ -218,6 +220,7 @@ impl Workspace {
                         | BinderRef::Editorial(_)
                         | BinderRef::Manual
                         | BinderRef::Settings
+                        | BinderRef::History
                         | BinderRef::Import
                 );
             self.open_item(row.clone(), focus_pane, window, cx);

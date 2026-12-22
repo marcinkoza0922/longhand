@@ -33,6 +33,10 @@ pub enum Kind {
     Bookmark,
     /// Private to Reader mode, independent of any draft formatting.
     ReaderHighlight,
+    /// Draft text marked as still to be written or checked (included in collation).
+    Todo,
+    /// Draft text marked as provisional wording or placeholder (included in collation).
+    Provisional,
     /// A kind this version doesn't know; kept as written.
     #[serde(untagged)]
     Other(String),
@@ -176,6 +180,12 @@ impl Annotation {
 
     pub fn is_cut(&self) -> bool {
         matches!(self.kind, Kind::Cut | Kind::SceneVersion)
+    }
+
+    /// Draft text marked as TODO or provisional: stays in the prose and
+    /// appears in the collated manuscript, flagged with a warning.
+    pub fn is_draft_mark(&self) -> bool {
+        matches!(self.kind, Kind::Todo | Kind::Provisional)
     }
 }
 

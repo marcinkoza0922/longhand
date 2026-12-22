@@ -299,6 +299,7 @@ pub(super) fn tab_for(item: &BinderRef) -> Option<BinderTab> {
         | BinderRef::Finding(_)
         | BinderRef::Manual
         | BinderRef::Settings
+        | BinderRef::History
         | BinderRef::Import => None,
     }
 }

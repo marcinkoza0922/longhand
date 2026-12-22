@@ -130,6 +130,7 @@ impl Workspace {
             | Doc::Calendar(_)
             | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
             | Doc::Settings(_)
+            | Doc::History(_)
             | Doc::Progress(_)
             | Doc::Manuscript(_) => None,
         }

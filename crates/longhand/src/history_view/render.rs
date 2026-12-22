@@ -1,5 +1,6 @@
-//! Drawing the History tab: the scope switch, the commits, and the selected
-//! commit's detail with Restore and Undo this agent task.
+//! Drawing the full-page History view: its header and scope switch, the
+//! commits, and the selected commit's detail with Restore and Undo this agent
+//! task.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::DropdownMenu as _;
@@ -11,33 +12,63 @@ use jiff::tz::TimeZone;
 use jiff::{Timestamp, ZonedDateTime as Zoned};
 use longhand_core::vcs::history::{ChangeKind, CommitInfo};
 
-use super::history::{Compare, Detail, DiffKind, HistoryScope, LIMIT};
-use super::{BottomPanel, BottomPanelEvent, Colors, ToggleHistoryCompare, ToggleHistoryScope, diff_view, empty, list_row};
+use super::{Compare, Detail, DiffKind, HistoryEvent, HistoryScope, HistoryView, LIMIT};
+use crate::bottom_panel::{CONTEXT, Colors, ToggleHistoryCompare, ToggleHistoryScope, diff_view, empty, list_row};
 use crate::empty_state::{Empty, Room};
 use crate::workspace::{RestoreVersion, SaveSnapshot, ShowSnapshots, UndoAgentTask};
 
-impl BottomPanel {
-    pub(super) fn render_history(&mut self, focused: bool, c: Colors, cx: &mut Context<Self>) -> AnyElement {
-        self.load_history(cx);
+impl Render for HistoryView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.load(cx);
+        let c = Colors::new(cx);
+        let focused = self.focus.contains_focused(window, cx);
         let switch = self.render_scope_switch(c, cx);
-        let body = match (&self.history.scope, &self.history.doc, &self.history.log) {
-            (HistoryScope::Document, None, _) => Empty::History.render(Room::Panel, cx),
+        let body = match (&self.scope, &self.doc, &self.log) {
+            (HistoryScope::Document, None, _) => Empty::History.render(Room::View, cx),
             (_, _, None) => empty("Reading the history…", c),
             (_, _, Some(Err(e))) => div()
-                .px_3()
-                .py_2()
+                .px_4()
+                .py_3()
                 .text_sm()
                 .text_color(c.danger)
                 .child(format!("The history can't be read: {e}"))
                 .into_any_element(),
-            (_, _, Some(Ok(log))) if log.commits.is_empty() => Empty::Commits.render(Room::Panel, cx),
-            (_, _, Some(Ok(_))) => self.render_history_list(focused, c, cx),
+            (_, _, Some(Ok(log))) if log.commits.is_empty() => Empty::Commits.render(Room::View, cx),
+            (_, _, Some(Ok(_))) => self.render_list(focused, c, cx),
         };
-        v_flex().size_full().child(switch).child(div().flex_1().min_h_0().child(body)).into_any_element()
+        let theme = cx.theme();
+        v_flex()
+            .id("history-view")
+            .debug_selector(|| "history-view".into())
+            .key_context(CONTEXT)
+            .track_focus(&self.focus)
+            .when(self.compact, |view| {
+                view.on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                    if event.keystroke.key == "backspace" {
+                        this.browsing = true;
+                        cx.stop_propagation();
+                        cx.notify();
+                    }
+                }))
+            })
+            .on_action(cx.listener(Self::on_select_next))
+            .on_action(cx.listener(Self::on_select_previous))
+            .on_action(cx.listener(Self::on_select_first))
+            .on_action(cx.listener(Self::on_select_last))
+            .on_action(cx.listener(Self::on_activate))
+            .on_action(cx.listener(Self::on_toggle_scope))
+            .on_action(cx.listener(Self::on_toggle_compare))
+            .size_full()
+            .bg(theme.background)
+            .text_color(theme.foreground)
+            .child(switch)
+            .child(div().flex_1().min_h_0().child(body))
     }
+}
 
+impl HistoryView {
     fn render_scope_switch(&self, c: Colors, cx: &mut Context<Self>) -> AnyElement {
-        let scope = self.history.scope;
+        let scope = self.scope;
         let button = |id: &'static str, label: &'static str, this_scope: HistoryScope, cx: &mut Context<Self>| {
             let active = scope == this_scope;
             Button::new(id)
@@ -47,60 +78,77 @@ impl BottomPanel {
                 .when(!active, |b| b.ghost())
                 .tooltip(crate::keys::tooltip("Switch between the open document and the whole project", &ToggleHistoryScope, cx))
                 .on_click(cx.listener(move |this, _, window, cx| {
-                    this.set_history_scope(this_scope, cx);
+                    this.set_scope(this_scope, cx);
                     this.focus(window, cx);
                 }))
         };
-        let doc = match (scope, &self.history.doc) {
+        let doc = match (scope, &self.doc) {
             (HistoryScope::Document, Some(doc)) => Some(doc.label.clone()),
             (HistoryScope::Document, None) | (HistoryScope::Project, _) => None,
         };
         let bar = h_flex()
             .flex_none()
-            .px_2()
-            .py_1()
-            .gap_1()
+            .px_4()
+            .py_2()
+            .gap_2()
+            .items_center()
             .border_b_1()
             .border_color(c.border)
             .child(button("history-scope-document", "This document", HistoryScope::Document, cx))
             .child(button("history-scope-project", "Whole project", HistoryScope::Project, cx));
         if self.compact {
             let focus = self.focus.clone();
-            return bar.child(Button::new("history-actions").xsmall().ghost().label("Snapshots")
-                .dropdown_caret(true)
-                .dropdown_menu(move |menu, _, _| {
-                    menu.action_context(focus.clone())
-                        .menu("Save snapshot…", SaveSnapshot.boxed_clone())
-                        .menu("Snapshots and backups…", ShowSnapshots.boxed_clone())
-                }))
+            return bar
+                .child(div().flex_1())
+                .child(
+                    Button::new("history-actions")
+                        .xsmall()
+                        .ghost()
+                        .label("Snapshots")
+                        .dropdown_caret(true)
+                        .dropdown_menu(move |menu, _, _| {
+                            menu.action_context(focus.clone())
+                                .menu("Save snapshot…", SaveSnapshot.boxed_clone())
+                                .menu("Snapshots and backups…", ShowSnapshots.boxed_clone())
+                        }),
+                )
                 .into_any_element();
         }
-        bar
-            .child(Button::new("history-save-snapshot").xsmall().ghost().label("Save snapshot…")
-                .on_click(|_, window, cx| window.dispatch_action(SaveSnapshot.boxed_clone(), cx)))
-            .child(Button::new("history-snapshots").xsmall().ghost().label("Snapshots and backups…")
-                .on_click(|_, window, cx| window.dispatch_action(ShowSnapshots.boxed_clone(), cx)))
-            .children(doc.map(|label| div().ml_2().text_xs().text_color(c.muted).truncate().child(label)))
+        bar.children(doc.map(|label| div().ml_1().text_xs().text_color(c.muted).truncate().child(label)))
+            .child(div().flex_1())
+            .child(
+                Button::new("history-save-snapshot")
+                    .xsmall()
+                    .ghost()
+                    .label("Save snapshot…")
+                    .on_click(|_, window, cx| window.dispatch_action(SaveSnapshot.boxed_clone(), cx)),
+            )
+            .child(
+                Button::new("history-snapshots")
+                    .xsmall()
+                    .ghost()
+                    .label("Snapshots and backups…")
+                    .on_click(|_, window, cx| window.dispatch_action(ShowSnapshots.boxed_clone(), cx)),
+            )
             .into_any_element()
     }
 
-    fn render_history_list(&mut self, focused: bool, c: Colors, cx: &mut Context<Self>) -> AnyElement {
+    fn render_list(&mut self, focused: bool, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         let now = Timestamp::now().to_zoned_datetime(TimeZone::system());
-        let truncated = matches!(&self.history.log, Some(Ok(log)) if log.truncated);
+        let truncated = matches!(&self.log, Some(Ok(log)) if log.truncated);
         let rows: Vec<AnyElement> = self
-            .history
             .commits()
             .iter()
             .enumerate()
             .map(|(ix, commit)| {
-                let selected = ix == self.history.selected;
+                let selected = ix == self.selected;
                 list_row(("history-row", ix), selected, focused, c)
                     .debug_selector(move || format!("history-row-{ix}"))
                     .child(commit_row(commit, &now, c))
                     .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                         this.focus(window, cx);
                         this.browsing = false;
-                        this.select_history(ix, cx);
+                        this.select(ix, cx);
                         cx.notify();
                     }))
                     .into_any_element()
@@ -123,15 +171,62 @@ impl BottomPanel {
             .children(rows)
             .children(more)
             .vertical_scrollbar(&self.list_scroll);
-        let detail = match self.history.selected_commit().cloned() {
+        let detail = match self.selected_commit().cloned() {
             Some(commit) => self.render_commit(&commit, c, cx),
             None => empty("", c),
         };
-        self.comparison(list, detail, (self.history.selected, self.history.commits().len()), c, cx)
+        let content = div()
+            .id("comparison")
+            .debug_selector(|| "comparison".into())
+            .size_full()
+            .overflow_y_scroll()
+            .track_scroll(&self.detail_scroll)
+            .child(detail)
+            .vertical_scrollbar(&self.detail_scroll);
+        if !self.compact {
+            return h_flex()
+                .size_full()
+                .items_start()
+                .child(
+                    div()
+                        .h_full()
+                        .w(relative(0.32))
+                        .min_w(px(260.))
+                        .max_w(px(460.))
+                        .border_r_1()
+                        .border_color(c.border)
+                        .child(list),
+                )
+                .child(div().h_full().flex_1().min_w_0().child(content))
+                .into_any_element();
+        }
+        let len = self.commits().len();
+        if self.browsing || len == 0 {
+            return list.into_any_element();
+        }
+        let back = Button::new("back-to-list")
+            .xsmall()
+            .ghost()
+            .label("← Back to list")
+            .tooltip("Show the list (Backspace)")
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.browsing = true;
+                this.focus(window, cx);
+                cx.notify();
+            }));
+        let bar = h_flex()
+            .flex_none()
+            .px_2()
+            .gap_2()
+            .text_xs()
+            .text_color(c.muted)
+            .child(div().debug_selector(|| "back-to-list".into()).child(back))
+            .child(format!("{} of {len}", self.selected + 1));
+        v_flex().size_full().child(bar).child(div().flex_1().min_h_0().child(content)).into_any_element()
     }
 
     fn render_commit(&self, commit: &CommitInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
-        let doc = self.history.listed_doc().cloned();
+        let doc = self.listed_doc().cloned();
         let byline = format!("{} · {} · {}", commit.author.name, full_time(commit.time), short_id(&commit.id));
         let restore = doc.as_ref().map(|_| {
             div().debug_selector(|| "history-restore".into()).child(
@@ -164,24 +259,18 @@ impl BottomPanel {
         let header = v_flex()
             .gap_1()
             .child(div().text_sm().font_semibold().child(commit.summary.clone()))
-            .child(
-                h_flex()
-                    .flex_wrap()
-                    .gap_2()
-                    .children(restore)
-                    .children(undo),
-            )
+            .child(h_flex().flex_wrap().gap_2().children(restore).children(undo))
             .child(div().text_xs().text_color(c.muted).child(byline))
             .children(path);
         let compare = doc.as_ref().map(|_| self.render_compare_switch(c, cx));
-        let body = match self.history.detail.as_ref().map(|(_, d)| d) {
+        let body = match self.detail.as_ref().map(|(_, d)| d) {
             None => empty("Reading…", c),
             Some(Detail::Failed(e)) => div().text_sm().text_color(c.danger).child(e.clone()).into_any_element(),
             Some(Detail::File(changes)) => div().text_sm().child(changes.clone()).into_any_element(),
             Some(Detail::Missing(message)) => div().text_sm().text_color(c.muted).child(*message).into_any_element(),
             Some(Detail::Diff(diff, note)) => {
                 let is_lines = doc.as_ref().is_some_and(|d| d.kind == DiffKind::Lines);
-                let no_changes = match self.history.compare {
+                let no_changes = match self.compare {
                     Compare::Commit => "This commit didn't change the document's text.",
                     Compare::Now => "No changes: the document is as it was in this version.",
                 };
@@ -210,7 +299,7 @@ impl BottomPanel {
                         .child(div().w(px(10.)).text_color(c.muted).child(marker))
                         .child(div().flex_1().min_w_0().truncate().child(change.path.clone()))
                         .child(div().text_color(c.muted).child(label))
-                        .on_click(cx.listener(move |_, _, _, cx| cx.emit(BottomPanelEvent::OpenFile(path.clone()))))
+                        .on_click(cx.listener(move |_, _, _, cx| cx.emit(HistoryEvent::OpenFile(path.clone()))))
                 });
                 v_flex()
                     .gap_2()
@@ -219,11 +308,11 @@ impl BottomPanel {
                     .into_any_element()
             }
         };
-        v_flex().p_3().gap_3().child(header).children(compare).child(body).into_any_element()
+        v_flex().p_4().gap_3().child(header).children(compare).child(body).into_any_element()
     }
 
     fn render_compare_switch(&self, c: Colors, cx: &mut Context<Self>) -> AnyElement {
-        let current = self.history.compare;
+        let current = self.compare;
         let button = |id: &'static str, label: &'static str, compare: Compare, cx: &mut Context<Self>| {
             let active = current == compare;
             Button::new(id)
@@ -233,8 +322,8 @@ impl BottomPanel {
                 .when(!active, |b| b.ghost())
                 .tooltip(crate::keys::tooltip("Switch what the diff compares", &ToggleHistoryCompare, cx))
                 .on_click(cx.listener(move |this, _, _, cx| {
-                    if this.history.compare != compare {
-                        this.toggle_history_compare(cx);
+                    if this.compare != compare {
+                        this.toggle_compare(cx);
                     }
                 }))
         };
@@ -265,7 +354,7 @@ fn commit_row(commit: &CommitInfo, now: &Zoned, c: Colors) -> AnyElement {
             .child(Icon::new(IconName::Bot).xsmall())
             .child("agent")
     });
-    v_flex()
+        v_flex()
         .min_w_0()
         .child(div().text_sm().truncate().child(commit.summary.clone()))
         .child(
@@ -288,7 +377,7 @@ fn zoned(seconds: i64) -> Option<Zoned> {
 
 /// "5 min ago" or "14:03" today, "12 Dec, 14:03" this year, else
 /// "12 Dec 2025".
-pub(super) fn when(seconds: i64, now: &Zoned) -> String {
+fn when(seconds: i64, now: &Zoned) -> String {
     let Some(at) = zoned(seconds) else { return String::new() };
     let ago = now.timestamp().as_second() - seconds;
     if at.date() == now.date() {
@@ -307,7 +396,7 @@ pub(super) fn when(seconds: i64, now: &Zoned) -> String {
 }
 
 /// "12 Dec 2026, 14:03".
-pub(crate) fn full_time(seconds: i64) -> String {
+pub fn full_time(seconds: i64) -> String {
     zoned(seconds).map(|at| at.strftime("%-d %b %Y, %H:%M").to_string()).unwrap_or_default()
 }
 

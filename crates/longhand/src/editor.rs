@@ -60,7 +60,6 @@ pub use visibility::MarkSettings;
 pub const CONTEXT: &str = "SceneEditor";
 
 use derived::longhand_core_position;
-pub use diagnostics::NextDiagnostic;
 use style::render_token;
 pub(crate) use style::{paragraph_spacing, prose_column_width, prose_font, prose_size, style_for};
 

@@ -16,7 +16,10 @@ use gpui_kit::*;
 use longhand_core::language::{DiagnosticKind, Fix};
 use longhand_core::scene::can_split;
 
-use super::annotations::{AddComment, AddSuggestion, DontLinkHere, LinkSelectionToEntity};
+use super::annotations::{
+    AddComment, AddProvisionalText, AddSuggestion, AddTodoText, DontLinkHere, LinkSelectionToEntity, MarkAsProvisional,
+    MarkAsTodo,
+};
 use super::diagnostics::{AddWordToDictionary, IgnoreDiagnostic};
 use super::{GoToEntity, GoToEntityToSide, SceneEditor};
 use super::to_codex::{AddAlias, AddToCodex};
@@ -74,6 +77,11 @@ impl SceneEditor {
         if prose.scene {
             notes.push(("Add comment…".into(), Box::new(AddComment)));
             notes.push(("Suggest a replacement…".into(), Box::new(AddSuggestion)));
+            notes.push(("Mark as TODO…".into(), Box::new(MarkAsTodo)));
+            notes.push(("Mark as provisional…".into(), Box::new(MarkAsProvisional)));
+        } else if annotations {
+            notes.push(("Add TODO text…".into(), Box::new(AddTodoText)));
+            notes.push(("Add provisional text…".into(), Box::new(AddProvisionalText)));
         }
         if annotations && self.annotation_range(cx).is_some() {
             notes.push(("New finding from selection…".into(), Box::new(NewFinding)));

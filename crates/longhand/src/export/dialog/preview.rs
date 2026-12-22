@@ -193,6 +193,23 @@ impl ExportDialog {
         };
         column = column.child(note(cover.into()));
         column = column.child(note("Comments, suggestions, cuts and revision marks stay private.".into()));
+        if let Some(workspace) = self.workspace.upgrade() {
+            let project = workspace.read(cx).project();
+            let mut counts = longhand_core::collation::DraftMarkCounts::default();
+            for chapter in &book.chapters {
+                for scene in &chapter.scenes {
+                    counts.add(longhand_core::collation::scene_draft_marks(project, &scene.id));
+                }
+            }
+            if !counts.is_empty() {
+                column = column.child(
+                    div().text_color(cx.theme().warning).child(format!(
+                        "Warning: includes {}. This text appears in the exported file.",
+                        counts.summary()
+                    )),
+                );
+            }
+        }
         if self.format != Format::Pdf {
             column = column.child(note("Approximate layout · Line and page breaks depend on the reader.".into()));
         }

@@ -15,9 +15,9 @@ use longhand_core::story::RecordKind;
 use longhand_core::vcs::history;
 use longhand_core::vcs::undo::{self, UndoAction, UndoPlan};
 
-use super::Workspace;
+use super::{Doc, OpenDoc, Workspace};
 use crate::binder::BinderRef;
-use crate::bottom_panel::{DiffKind, HistoryDoc, Tab, full_time};
+use crate::history_view::{DiffKind, HistoryDoc, HistoryEvent, HistoryView, full_time};
 
 actions!(
     workspace,
@@ -41,6 +41,13 @@ impl Workspace {
         self.history_item(target)
     }
 
+    pub(super) fn current_history_doc(&self, cx: &App) -> Option<HistoryDoc> {
+        if matches!(self.pane.open.as_ref().map(|o| &o.doc), Some(Doc::History(_))) {
+            return self.history_view.read(cx).doc().cloned();
+        }
+        self.history_doc()
+    }
+
     pub(super) fn history_item(&self, target: &BinderRef) -> Option<HistoryDoc> {
         let (path, kind) = match target {
             BinderRef::Scene(id) => (self.project.scene_path(id), DiffKind::Scene),
@@ -55,7 +62,7 @@ impl Workspace {
             BinderRef::Note(path) => (self.project.note_file(path), DiffKind::Entity),
             BinderRef::Research(path) => (self.project.root().join(path), DiffKind::Research),
             BinderRef::NoteFolder(_) | BinderRef::ResearchFolder(_) => return None,
-            BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Editorial(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {
+            BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Editorial(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::History | BinderRef::Import => {
                 return None;
             }
         };
@@ -72,7 +79,7 @@ impl Workspace {
             BinderRef::Note(_) => "Note",
             BinderRef::Research(_) => "Research",
             BinderRef::NoteFolder(_) | BinderRef::ResearchFolder(_) => "",
-            BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Editorial(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => "",
+            BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Editorial(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::History | BinderRef::Import => "",
         };
         let title = self.title_of(target).unwrap_or_else(|| path.clone());
         let label = if kind_label.is_empty() { title } else { format!("{kind_label} {title}") };
@@ -92,8 +99,8 @@ impl Workspace {
             let mut last: Option<Option<String>> = None;
             loop {
                 cx.background_executor().timer(HEAD_POLL).await;
-                let Ok(shown) = this.update(cx, |this, cx| {
-                    this.show_bottom_panel && this.bottom_panel.read(cx).tab() == Tab::History
+                let Ok(shown) = this.update(cx, |this, _| {
+                    matches!(this.pane.open.as_ref().map(|o| &o.doc), Some(Doc::History(_)))
                 }) else {
                     break;
                 };
@@ -114,19 +121,82 @@ impl Workspace {
 
     /// A commit was made or the folder changed: History reads again.
     pub(super) fn history_changed(&mut self, cx: &mut Context<Self>) {
-        self.bottom_panel.update(cx, |panel, cx| panel.history_changed(cx));
+        self.history_view.update(cx, |view, cx| view.history_changed(cx));
+    }
+
+    pub(super) fn on_history_event(
+        &mut self,
+        _: &Entity<HistoryView>,
+        event: &HistoryEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match event {
+            HistoryEvent::OpenFile(path) => self.open_history_file(path, window, cx),
+            HistoryEvent::OpenCommit(id) => self.open_history_commit(id, window, cx),
+            HistoryEvent::ScopeChanged(_) => self.persist_ui_state(cx),
+        }
     }
 
     pub(super) fn on_show_history(&mut self, _: &ShowHistory, window: &mut Window, cx: &mut Context<Self>) {
-        self.history_changed(cx);
-        self.show_bottom_panel_at(Tab::History, window, cx);
+        if self.pane.target() == Some(&BinderRef::History) {
+            self.leave_history(window, cx);
+        } else {
+            self.open_history(true, window, cx);
+        }
+    }
+
+    /// Back to what was open before History, else the most recent document.
+    fn leave_history(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.travel(true, true, window, cx) != super::places::Travel::Nowhere {
+            return;
+        }
+        let previous = self
+            .recent_items
+            .iter()
+            .filter_map(|id| BinderRef::parse(id))
+            .find(|item| *item != BinderRef::History && self.exists(item));
+        match previous {
+            Some(item) => self.open_item(item, true, window, cx),
+            None => {
+                self.close_open(cx);
+                self.on_focus_binder(&super::FocusBinder, window, cx);
+            }
+        }
+    }
+
+    /// Open the full-page History view in the editor area, remembering the
+    /// document that was open before it so `This document` continues to list
+    /// its commits.
+    pub(super) fn open_history(&mut self, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.show_open(&BinderRef::History, window, cx) {
+            self.history_changed(cx);
+            if focus {
+                self.focus_open(window, cx);
+            }
+            return;
+        }
+        if !self.may_open(move |this, window, cx| this.open_history(focus, window, cx), window, cx) {
+            return;
+        }
+        let doc = self.history_doc();
+        self.history_view.update(cx, |view, cx| {
+            view.set_document(doc, cx);
+            view.history_changed(cx);
+        });
+        let view = self.history_view.clone();
+        let subscription = cx.observe(&view, |_, _, cx| cx.notify());
+        self.set_open(OpenDoc { target: BinderRef::History, doc: Doc::History(view), _subscription: subscription }, cx);
+        if focus {
+            self.focus_open(window, cx);
+        }
     }
 
     pub(super) fn on_restore_version(&mut self, _: &RestoreVersion, window: &mut Window, cx: &mut Context<Self>) {
         if self.vcs.is_none() {
             return self.report("This project isn't under version control.".into(), cx);
         }
-        let selected = self.bottom_panel.read(cx).selected_history();
+        let selected = self.history_view.read(cx).selected_history();
         let Some((commit, Some(doc))) = selected else {
             return self.report("Select a version of the open document in History (This document).".into(), cx);
         };
@@ -148,7 +218,7 @@ impl Workspace {
     /// Commit, write `doc` as it was in `commit`, reload it, and commit that.
     /// If the first commit fails, nothing is restored.
     pub(super) fn restore_version(&mut self, commit: &str, doc: &HistoryDoc, when: &str, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.save_all_to_leave(cx) || self.history_doc().as_ref() != Some(doc) {
+        if !self.save_all_to_leave(cx) || self.current_history_doc(cx).as_ref() != Some(doc) {
             return self.report("The document changed or has unsaved edits. Nothing was restored.".into(), cx);
         }
         if !self.commit_first(&format!("{} wasn't restored", doc.label), cx) {
@@ -184,7 +254,7 @@ impl Workspace {
         if self.vcs.is_none() {
             return self.report("This project isn't under version control.".into(), cx);
         }
-        let selected = self.bottom_panel.read(cx).selected_history();
+        let selected = self.history_view.read(cx).selected_history();
         let Some((commit, _)) = selected.filter(|(c, _)| c.agent.is_some()) else {
             return self.report("Select an agent's commit in History to undo its task.".into(), cx);
         };

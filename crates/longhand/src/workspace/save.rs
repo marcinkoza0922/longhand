@@ -166,6 +166,7 @@ impl Workspace {
             | Doc::Calendar(_)
             | Doc::Research(_) | Doc::Manual(_)
             | Doc::Settings(_)
+            | Doc::History(_)
             | Doc::Progress(_)
             | Doc::Manuscript(_)
             | Doc::Import(_) => {
@@ -222,6 +223,7 @@ impl Workspace {
             | BinderRef::Calendar(_)
             | BinderRef::Editorial(_) | BinderRef::Manual
             | BinderRef::Settings
+            | BinderRef::History
             | BinderRef::Import
             | BinderRef::Research(_) | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => Ok(()),
         };
@@ -300,6 +302,7 @@ impl Workspace {
             | Doc::Calendar(_)
             | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
             | Doc::Settings(_)
+            | Doc::History(_)
             | Doc::Progress(_)
             | Doc::Manuscript(_)
             | Doc::Import(_) => Ok(()),
@@ -338,7 +341,7 @@ impl Workspace {
             show_empty_types: self.show_empty_types,
             show_more_fields: self.inspector.read(cx).shows_more(),
             inspector_collapsed: self.inspector.read(cx).collapsed_overrides(),
-            history_scope: Some(self.bottom_panel.read(cx).history_scope().key().to_owned()),
+            history_scope: Some(self.history_view.read(cx).scope().key().to_owned()),
             recent_commands: self.recent_commands.clone(),
             last_type: self.last_type.as_ref().map(ToString::to_string),
             recent: self.recent_items.clone(),
@@ -377,6 +380,7 @@ impl Workspace {
                 | Doc::Record(_)
                 | Doc::Calendar(_)
                 | Doc::Progress(_)
+                | Doc::History(_)
                 | Doc::Research(_)
                 | Doc::Editorial(_)
                 | Doc::Import(_) => continue,

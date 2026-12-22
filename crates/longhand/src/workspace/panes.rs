@@ -40,6 +40,7 @@ impl Workspace {
             Some(Doc::Manual(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::Editorial(doc)) => doc.focus(window, cx),
             Some(Doc::Settings(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
+            Some(Doc::History(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::Progress(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::Import(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::Manuscript(doc)) => doc.focus(window, cx),
@@ -84,6 +85,7 @@ impl Workspace {
             Some(Doc::Manual(v)) => v.clone().into_any_element(),
             Some(Doc::Editorial(doc)) => doc.element(),
             Some(Doc::Settings(v)) => v.clone().into_any_element(),
+            Some(Doc::History(v)) => v.clone().into_any_element(),
             Some(Doc::Progress(v)) => v.clone().into_any_element(),
             Some(Doc::Import(v)) => v.clone().into_any_element(),
             Some(Doc::Manuscript(doc)) => doc.element(),
@@ -205,6 +207,10 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_compare_returned_draft))
             .on_action(cx.listener(Self::on_add_comment))
             .on_action(cx.listener(Self::on_add_suggestion))
+            .on_action(cx.listener(Self::on_mark_as_todo))
+            .on_action(cx.listener(Self::on_mark_as_provisional))
+            .on_action(cx.listener(Self::on_add_todo_text))
+            .on_action(cx.listener(Self::on_add_provisional_text))
             .on_action(cx.listener(Self::on_reply_to_comment))
             .on_action(cx.listener(Self::on_new_entity))
             .on_action(cx.listener(Self::on_new_entity_type))

@@ -149,11 +149,4 @@ pub enum BottomPanelEvent {
     SelectPlans(String),
     Accept(String),
     Reject(String),
-    /// History: open a file a commit changed (relative to the project root).
-    OpenFile(String),
-    /// History, in Whole project: open the first file the commit changed
-    /// that the app can open.
-    OpenCommit(String),
-    /// History's scope changed (kept in UI state).
-    HistoryScopeChanged(super::HistoryScope),
 }

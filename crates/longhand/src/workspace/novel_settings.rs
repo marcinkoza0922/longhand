@@ -67,7 +67,7 @@ impl Workspace {
             BinderRef::Entity(id) => codex(&self.project.entity(id)?.meta().kind),
             BinderRef::Group(_) | BinderRef::View(_) | BinderRef::Manuscript(_)
             | BinderRef::Editorial(_) | BinderRef::Calendar(_) | BinderRef::Event(_) | BinderRef::Fact(_)
-            | BinderRef::Thread(_) | BinderRef::Finding(_) | BinderRef::Manual | BinderRef::Settings
+            | BinderRef::Thread(_) | BinderRef::Finding(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::History
             | BinderRef::Import | BinderRef::Note(_) | BinderRef::NoteFolder(_) | BinderRef::Research(_)
             | BinderRef::ResearchFolder(_) => None,
         }

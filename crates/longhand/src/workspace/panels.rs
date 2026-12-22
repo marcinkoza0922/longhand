@@ -167,6 +167,7 @@ impl Workspace {
                 | Doc::Calendar(_)
                 | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
                 | Doc::Settings(_)
+                | Doc::History(_)
                 | Doc::Progress(_)
                 | Doc::Import(_),
             )
@@ -349,6 +350,7 @@ impl Workspace {
     /// The editor, with the bottom panel under it when it's shown.
     fn render_center(&mut self, width: Pixels, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         self.bottom_panel.update(cx, |panel, cx| panel.set_width(width, cx));
+        self.history_view.update(cx, |view, cx| view.set_width(width, cx));
         let (height, max) = self.bottom_height(window);
         let collapsing = self.panels.rows.read(cx).collapsing_panel() == Some(BOTTOM_IX);
         let bottom = resizable_panel()

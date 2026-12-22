@@ -10,7 +10,7 @@ use longhand_core::Slug;
 use longhand_core::vcs::{Author, Vcs};
 
 use super::{SCENE, init, open_with_root as open};
-use crate::bottom_panel::HistoryScope;
+use crate::history_view::HistoryScope;
 use crate::ui_state::UiStateStore;
 use crate::workspace::{ShowHistory, UndoAgentTask, Workspace};
 
@@ -122,7 +122,7 @@ fn nothing_is_restored_if_the_commit_before_fails(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     cx.dispatch_action(ShowHistory);
     cx.run_until_parked();
-    let (commit, doc) = workspace.read_with(cx, |ws, cx| ws.bottom_panel.read(cx).selected_history()).unwrap();
+    let (commit, doc) = workspace.read_with(cx, |ws, cx| ws.history_view.read(cx).selected_history()).unwrap();
     let doc = doc.expect("This document lists the scene");
     let notice = while_locked(&root, &workspace, cx, |ws, window, cx| {
         ws.restore_version(&commit.id, &doc, "then", window, cx);
@@ -142,7 +142,7 @@ fn an_agents_task_isnt_undone_if_the_commit_before_fails(cx: &mut TestAppContext
     vcs.commit_paths(&["codex/characters/ivo.md"], "Build the Codex", &agent, None, &limits).unwrap();
     workspace.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
     cx.dispatch_action(ShowHistory);
-    workspace.update(cx, |ws, cx| ws.bottom_panel.update(cx, |p, cx| p.set_history_scope(HistoryScope::Project, cx)));
+    workspace.update(cx, |ws, cx| ws.history_view.update(cx, |p, cx| p.set_scope(HistoryScope::Project, cx)));
     cx.run_until_parked();
 
     let notice = while_locked(&root, &workspace, cx, |ws, window, cx| ws.on_undo_agent_task(&UndoAgentTask, window, cx));

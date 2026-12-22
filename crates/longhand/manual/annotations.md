@@ -107,6 +107,30 @@ lost: it is **orphaned**. The inspector lists orphans under **Orphaned**,
 with the text they were on. To attach one again, select the right text in
 the editor and click **Place at selection**; or delete it.
 
+## TODO and provisional text
+<!-- keywords: todo, provisional, placeholder, tentative, unfinished, draft mark -->
+
+Unlike comments, **TODO** and **provisional** marks label actual text in
+your scene that stays in the collated manuscript and exported files. They
+are highlighted clearly in the editor—even when **Clean page** is on—so
+you can spot unfinished passages while writing or reviewing:
+
+- **TODO** text uses a warning tint and wavy underline.
+- **Provisional** text uses a cyan tint and solid underline.
+
+To mark existing text, select it in the scene and choose **Mark as TODO…**
+or **Mark as provisional…** from the context menu or command palette (with
+an optional note). To insert new marked text at the cursor, choose
+**Add TODO text…** or **Add provisional text…**.
+
+Hover a marked passage to switch between **TODO** and **Provisional**, or
+choose **Clear mark** ({scene_editor::ClearDraftMark}) to keep the text
+and remove the label. Both kinds appear in **Comments & suggestions** in
+the inspector.
+
+When you collate or export a draft containing TODO or provisional text,
+Longhand shows a warning listing how many passages are included.
+
 ## Link overrides
 <!-- keywords: unlink, wrong link, not a name, ignore name, disambiguate -->
 

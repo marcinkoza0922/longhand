@@ -19,6 +19,12 @@ Kinds:
 - `link`: a manual entity link.
 - `no-link`: suppresses an automatic link.
 - `revision`: a revision-pass mark (see [Revision tools](../revision-tools.md)).
+- `todo` and `provisional`: draft marks on scene prose that stay in the
+  collated manuscript and exports, flagged with a warning in Collate and
+  Export. Clearly distinguished in the editor (amber wavy underline and
+  tint for `todo`, cyan underline and tint for `provisional`) even on a
+  clean page unless explicitly hidden. Clearing the mark removes the
+  annotation and leaves the prose intact.
 - `bookmark` and `reader-highlight` are writer-owned [Reader mode](../improvements/reader-mode.md)
   selections. Both use the normal source range and quote selector. Keep
   them outside draft formatting, exports and agent annotation lists.

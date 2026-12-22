@@ -10,8 +10,9 @@
 
 use std::collections::HashMap;
 
-use crate::Slug;
+use crate::annotation::Kind;
 use crate::structure::CollationHint;
+use crate::{Project, Slug};
 
 mod plan;
 #[cfg(test)]
@@ -185,6 +186,36 @@ impl CollationOverrides {
     }
 }
 
+/// Counts of TODO and provisional passages in a scene, section or collation.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DraftMarkCounts {
+    pub todo: usize,
+    pub provisional: usize,
+}
+
+impl DraftMarkCounts {
+    pub fn is_empty(self) -> bool {
+        self.todo == 0 && self.provisional == 0
+    }
+
+    pub fn add(&mut self, other: Self) {
+        self.todo += other.todo;
+        self.provisional += other.provisional;
+    }
+
+    /// Human-readable summary like `"2 TODO and 1 provisional passage"`.
+    pub fn summary(self) -> String {
+        match (self.todo, self.provisional) {
+            (0, 0) => String::new(),
+            (t, 0) => format!("{t} TODO"),
+            (0, 1) => "1 provisional passage".into(),
+            (0, p) => format!("{p} provisional passages"),
+            (t, 1) => format!("{t} TODO and 1 provisional passage"),
+            (t, p) => format!("{t} TODO and {p} provisional passages"),
+        }
+    }
+}
+
 /// One binder item as resolved for the Collate workspace tree.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CollatedItem {
@@ -201,6 +232,8 @@ pub struct CollatedItem {
     pub chapter_number: Option<usize>,
     /// Words contributed by this item (own prose or included descendants).
     pub words: usize,
+    /// TODO and provisional passages in this item (own prose or included descendants).
+    pub draft_marks: DraftMarkCounts,
 }
 
 /// One document placed inside a [`CollatedChapter`].
@@ -234,4 +267,71 @@ pub struct CollationPlan {
     pub chapters: Vec<CollatedChapter>,
     pub total_words: usize,
     pub included_documents: usize,
+    /// Total TODO and provisional passages across included documents.
+    pub draft_marks: DraftMarkCounts,
+}
+
+/// Count open TODO and provisional annotations in a single scene.
+pub fn scene_draft_marks(project: &Project, scene: &Slug) -> DraftMarkCounts {
+    let mut counts = DraftMarkCounts::default();
+    for (annotation, _) in project.annotations(scene).iter() {
+        if annotation.status.is_open() && !annotation.is_reply() {
+            match annotation.kind {
+                Kind::Todo => counts.todo += 1,
+                Kind::Provisional => counts.provisional += 1,
+                Kind::Comment
+                | Kind::Suggestion
+                | Kind::Link
+                | Kind::NoLink
+                | Kind::Revision
+                | Kind::NextTime
+                | Kind::Cut
+                | Kind::SceneVersion
+                | Kind::Bookmark
+                | Kind::ReaderHighlight
+                | Kind::Other(_) => {}
+            }
+        }
+    }
+    counts
+}
+
+/// Sum TODO and provisional passages for every scoped item (including
+/// non-excluded descendants) and the overall included total.
+pub(crate) fn compute_draft_marks(
+    project: &Project,
+    scoped: &[crate::structure::Section],
+    children: &[Vec<usize>],
+    excluded: &[bool],
+) -> (Vec<DraftMarkCounts>, DraftMarkCounts) {
+    let mut item_marks = vec![DraftMarkCounts::default(); scoped.len()];
+    for ix in (0..scoped.len()).rev() {
+        let mut own = DraftMarkCounts::default();
+        if let Some(section) = scoped.get(ix) {
+            for id in &section.scenes {
+                own.add(scene_draft_marks(project, id));
+            }
+        }
+        if let Some(kids) = children.get(ix) {
+            for &k in kids {
+                if !excluded.get(k).copied().unwrap_or(false)
+                    && let Some(&child) = item_marks.get(k)
+                {
+                    own.add(child);
+                }
+            }
+        }
+        if let Some(slot) = item_marks.get_mut(ix) {
+            *slot = own;
+        }
+    }
+    let mut total = DraftMarkCounts::default();
+    for (ix, section) in scoped.iter().enumerate() {
+        if !excluded.get(ix).copied().unwrap_or(false) {
+            for id in &section.scenes {
+                total.add(scene_draft_marks(project, id));
+            }
+        }
+    }
+    (item_marks, total)
 }
