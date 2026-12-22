@@ -205,10 +205,28 @@ impl Workspace {
             self.click_manuscript_row(window, cx);
         } else if !row.opens() {
             self.select_in_current_tab(&row, cx);
+            self.binder.update(cx, |tree, cx| tree.focus(window, cx));
         } else {
-            self.open_item(row.clone(), true, window, cx);
+            // Single-clicking a file keeps focus in the binder so arrow keys
+            // and hjkl continue moving between items; double-click (like Enter)
+            // and clicking a view focus the open pane.
+            let focus_pane = click_count >= 2
+                || matches!(
+                    row,
+                    BinderRef::View(_)
+                        | BinderRef::Manuscript(_)
+                        | BinderRef::Editorial(_)
+                        | BinderRef::Manual
+                        | BinderRef::Settings
+                        | BinderRef::Import
+                );
+            self.open_item(row.clone(), focus_pane, window, cx);
             if self.is_open(&row) {
+                self.pane.places.visited();
                 self.select_open_in_binder(cx);
+                if !focus_pane {
+                    self.binder.update(cx, |tree, cx| tree.focus(window, cx));
+                }
             }
         }
     }

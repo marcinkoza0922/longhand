@@ -412,24 +412,66 @@ impl TreeState {
 
     // The arrow toward the end edge expands and the one toward the start
     // collapses: Right and Left in LTR, Left and Right in RTL.
+    // longhand: When a folder is already expanded or collapsed (or on a leaf),
+    // also move to its first enabled child or its parent, as in a file tree.
     fn on_action_left(&mut self, _: &SelectLeft, _: &mut Window, cx: &mut Context<Self>) {
-        let expand = LayoutDirection::global(cx).is_rtl();
-        self.set_selected_expanded(expand, cx);
+        if LayoutDirection::global(cx).is_rtl() {
+            self.move_toward_end(cx);
+        } else {
+            self.move_toward_start(cx);
+        }
     }
 
     fn on_action_right(&mut self, _: &SelectRight, _: &mut Window, cx: &mut Context<Self>) {
-        let expand = !LayoutDirection::global(cx).is_rtl();
-        self.set_selected_expanded(expand, cx);
+        if LayoutDirection::global(cx).is_rtl() {
+            self.move_toward_start(cx);
+        } else {
+            self.move_toward_end(cx);
+        }
     }
 
-    fn set_selected_expanded(&mut self, expanded: bool, cx: &mut Context<Self>) {
-        if let Some(ix) = self.selected_ix
-            && self
-                .entries
-                .get(ix)
-                .is_some_and(|entry| entry.is_folder() && entry.is_expanded() != expanded)
-        {
+    fn move_toward_start(&mut self, cx: &mut Context<Self>) {
+        let Some(ix) = self.selected_ix else { return };
+        let Some(entry) = self.entries.get(ix) else { return };
+        if entry.is_folder() && entry.is_expanded() {
             self.toggle_expand(ix, cx);
+            cx.notify();
+            return;
+        }
+        let depth = entry.depth();
+        if depth == 0 {
+            return;
+        }
+        if let Some(parent) = (0..ix)
+            .rev()
+            .find(|&i| self.entries.get(i).is_some_and(|e| e.depth() < depth && !e.is_disabled()))
+        {
+            self.selected_ix = Some(parent);
+            self.scroll_handle
+                .scroll_to_item(parent, gpui::ScrollStrategy::Top);
+            cx.notify();
+        }
+    }
+
+    fn move_toward_end(&mut self, cx: &mut Context<Self>) {
+        let Some(ix) = self.selected_ix else { return };
+        let Some(entry) = self.entries.get(ix) else { return };
+        if !entry.is_folder() {
+            return;
+        }
+        if !entry.is_expanded() {
+            self.toggle_expand(ix, cx);
+            cx.notify();
+            return;
+        }
+        let depth = entry.depth();
+        if let Some(child) = (ix + 1..self.entries.len())
+            .take_while(|&i| self.entries.get(i).is_some_and(|e| e.depth() > depth))
+            .find(|&i| self.entries.get(i).is_some_and(|e| !e.is_disabled()))
+        {
+            self.selected_ix = Some(child);
+            self.scroll_handle
+                .scroll_to_item(child, gpui::ScrollStrategy::Bottom);
             cx.notify();
         }
     }

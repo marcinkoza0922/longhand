@@ -148,4 +148,126 @@ fn vim_keys_move_in_the_binder(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("j j");
     cx.run_until_parked();
     assert_eq!(selected(&workspace, cx), last);
+    // h moves to parent, collapses on the next h; l expands, then moves to first child.
+    cx.simulate_keystrokes("h");
+    cx.run_until_parked();
+    assert_eq!(selected(&workspace, cx).as_deref(), Some("section:chapter-1"));
+    cx.simulate_keystrokes("h");
+    cx.run_until_parked();
+    assert_eq!(selected(&workspace, cx).as_deref(), Some("section:chapter-1"));
+    assert_eq!(workspace.read_with(cx, |ws, cx| ws.binder.read(cx).index_of(&"scene:untitled-scene".into())), None);
+    cx.simulate_keystrokes("l");
+    cx.run_until_parked();
+    assert!(workspace.read_with(cx, |ws, cx| ws.binder.read(cx).index_of(&"scene:untitled-scene".into()).is_some()));
+    cx.simulate_keystrokes("l");
+    cx.run_until_parked();
+    assert_eq!(selected(&workspace, cx).as_deref(), Some("scene:untitled-scene"));
+}
+
+#[gpui::test]
+fn arrow_keys_navigate_in_the_binder(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    let selected = |workspace: &Entity<Workspace>, cx: &mut VisualTestContext| {
+        workspace.read_with(cx, |ws, cx| ws.binder.read(cx).selected_item().map(|i| i.id.to_string()))
+    };
+    cx.simulate_keystrokes("ctrl-1 home");
+    cx.run_until_parked();
+    assert_eq!(selected(&workspace, cx).as_deref(), Some("group:manuscript"));
+    // Right enters the expanded group; Down moves to its scene; Left returns to the parent, then collapses.
+    cx.simulate_keystrokes("right");
+    cx.run_until_parked();
+    assert_eq!(selected(&workspace, cx).as_deref(), Some("section:chapter-1"));
+    cx.simulate_keystrokes("right");
+    cx.run_until_parked();
+    assert_eq!(selected(&workspace, cx).as_deref(), Some("scene:untitled-scene"));
+    cx.simulate_keystrokes("left");
+    cx.run_until_parked();
+    assert_eq!(selected(&workspace, cx).as_deref(), Some("section:chapter-1"));
+    cx.simulate_keystrokes("left");
+    cx.run_until_parked();
+    assert_eq!(workspace.read_with(cx, |ws, cx| ws.binder.read(cx).index_of(&"scene:untitled-scene".into())), None);
+    cx.simulate_keystrokes("right down");
+    cx.run_until_parked();
+    assert_eq!(selected(&workspace, cx).as_deref(), Some("scene:untitled-scene"));
+    cx.simulate_keystrokes("up");
+    cx.run_until_parked();
+    assert_eq!(selected(&workspace, cx).as_deref(), Some("section:chapter-1"));
+
+    // Clicking a binder tab focuses the binder tree so arrow keys work immediately.
+    let codex_tab = cx.debug_bounds("binder-tab-codex").unwrap().center();
+    cx.simulate_click(codex_tab, gpui::Modifiers::none());
+    cx.run_until_parked();
+    cx.simulate_keystrokes("home down");
+    cx.run_until_parked();
+    assert_ne!(selected(&workspace, cx).as_deref(), Some("group:codex"));
+    assert!(selected(&workspace, cx).is_some());
+}
+
+#[gpui::test]
+fn helix_keys_move_in_the_binder(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        let config = crate::config::Config {
+            keymap: crate::config::KeymapConfig { preset: crate::config::Preset::Helix, ..Default::default() },
+            ..Default::default()
+        };
+        crate::app::init_with(config, None, cx);
+    });
+    let dir = tempfile::tempdir().unwrap();
+    let root = Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
+    let (workspace, cx) = open(cx, &root, UiStateStore::none());
+    let selected = |workspace: &Entity<Workspace>, cx: &mut VisualTestContext| {
+        workspace.read_with(cx, |ws, cx| ws.binder.read(cx).selected_item().map(|i| i.id.to_string()))
+    };
+    cx.simulate_keystrokes("ctrl-1 g g");
+    cx.run_until_parked();
+    assert_eq!(selected(&workspace, cx).as_deref(), Some("group:manuscript"));
+    cx.simulate_keystrokes("l");
+    cx.run_until_parked();
+    assert_eq!(selected(&workspace, cx).as_deref(), Some("section:chapter-1"));
+    cx.simulate_keystrokes("j");
+    cx.run_until_parked();
+    assert_eq!(selected(&workspace, cx).as_deref(), Some("scene:untitled-scene"));
+    cx.simulate_keystrokes("h");
+    cx.run_until_parked();
+    assert_eq!(selected(&workspace, cx).as_deref(), Some("section:chapter-1"));
+    cx.simulate_keystrokes("k");
+    cx.run_until_parked();
+    assert_eq!(selected(&workspace, cx).as_deref(), Some("group:manuscript"));
+    cx.simulate_keystrokes("g e");
+    cx.run_until_parked();
+    assert_eq!(selected(&workspace, cx).as_deref(), Some("scene:untitled-scene"));
+}
+
+#[gpui::test]
+fn clicking_a_file_in_the_binder_keeps_focus_for_arrow_navigation(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    workspace.update(cx, |ws, cx| {
+        let ch = ws.project.structure.sections[0].id.clone();
+        ws.project.create_scene(&ch, "Second").unwrap();
+        ws.refresh_binder(cx);
+    });
+    cx.run_until_parked();
+
+    let second = cx.debug_bounds("binder-row-scene:second").unwrap().center();
+    cx.simulate_click(second, gpui::Modifiers::none());
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, cx| {
+        assert_eq!(ws.open_scene_id().unwrap().as_str(), "second");
+        assert_eq!(ws.binder.read(cx).selected_item().unwrap().id.as_ref(), "scene:second");
+    });
+
+    cx.simulate_keystrokes("up");
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, cx| {
+        assert_eq!(ws.binder.read(cx).selected_item().unwrap().id.as_ref(), "scene:untitled-scene");
+        assert_eq!(ws.open_scene_id().unwrap().as_str(), "untitled-scene");
+    });
+
+    cx.simulate_keystrokes("down");
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, cx| {
+        assert_eq!(ws.binder.read(cx).selected_item().unwrap().id.as_ref(), "scene:second");
+        assert_eq!(ws.open_scene_id().unwrap().as_str(), "second");
+    });
 }

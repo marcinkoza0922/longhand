@@ -388,7 +388,7 @@ In a Codex entry, **Edit or view entry** ({entity_sheet::ToggleEditMode}) switch
 | **Delete…** | {workspace::DeleteItem} |
 | **Undo binder change** | {workspace::UndoBinder} |
 
-`Up` and `Down` move (`j` and `k` in Helix and Vim), `Left` and `Right` collapse and expand (`h` and `l`). In the filter field, `Escape` clears it and `Down` moves into the tree. See [the binder](structure.md#the-binder).
+`Up` and `Down` move (`j` and `k` in Helix and Vim), `Left` and `Right` collapse/expand or move to the parent/first child (`h` and `l`). In the filter field, `Escape` clears it and `Down` moves into the tree. See [the binder](structure.md#the-binder).
 
 ### Corkboard, Outline and Continuous draft
 
