@@ -386,7 +386,7 @@ fn vim_keys_in_review(cx: &mut TestAppContext) {
     run(cx, "g g x");
     assert!(!root.join(Proposal::file_path("p-1a2b")).exists(), "x rejects");
     run(cx, "l");
-    workspace.read_with(cx, |ws, cx| assert_eq!(ws.bottom_panel.read(cx).tab(), Tab::History));
+    workspace.read_with(cx, |ws, cx| assert_eq!(ws.bottom_panel.read(cx).tab(), Tab::Search));
 }
 
 #[gpui::test]
@@ -426,15 +426,15 @@ fn the_panel_and_its_tab_are_remembered(cx: &mut TestAppContext) {
     let state = dir.path().join("ui.toml");
     {
         let (_, cx) = open(cx, &root, UiStateStore::at(state.clone()));
-        run(cx, "ctrl-shift-h");
+        run(cx, "ctrl-shift-f");
     }
     let restored = UiStateStore::at(state.clone()).load();
     assert!(restored.show_bottom_panel);
-    assert_eq!(restored.bottom_tab.as_deref(), Some("history"));
+    assert_eq!(restored.bottom_tab.as_deref(), Some("search"));
     let (workspace, cx) = open(cx, &root, UiStateStore::at(state));
     workspace.read_with(cx, |ws, cx| {
         assert!(ws.show_bottom_panel);
-        assert_eq!(ws.bottom_panel.read(cx).tab(), Tab::History);
+        assert_eq!(ws.bottom_panel.read(cx).tab(), Tab::Search);
     });
 }
 

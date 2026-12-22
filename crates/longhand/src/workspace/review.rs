@@ -60,10 +60,8 @@ impl Workspace {
     /// status bar counts proposals even while the panel is hidden).
     pub(super) fn sync_bottom_panel(&mut self, cx: &mut Context<Self>) {
         let editor = self.prose_editor(cx);
-        let doc = self.history_doc();
         self.bottom_panel.update(cx, |panel, cx| {
             panel.set_editor(editor, cx);
-            panel.set_history_document(doc, cx);
         });
         if self.review_dirty {
             self.refresh_review(cx);
@@ -202,9 +200,6 @@ impl Workspace {
             BottomPanelEvent::SelectPlans(id) => self.plan_selection(id,window,cx),
             BottomPanelEvent::Accept(id) => self.accept_proposal(id.clone(), window, cx),
             BottomPanelEvent::Reject(id) => self.reject_proposal(id, cx),
-            BottomPanelEvent::OpenFile(path) => self.open_history_file(path, window, cx),
-            BottomPanelEvent::OpenCommit(id) => self.open_history_commit(id, window, cx),
-            BottomPanelEvent::HistoryScopeChanged(_) => self.persist_ui_state(cx),
         }
     }
 

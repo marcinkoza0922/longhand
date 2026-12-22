@@ -117,7 +117,12 @@ impl SceneEditor {
     fn preview_detail(&self, mark: &Mark, title: &mut String) -> Option<String> {
         let range = &mark.range;
         match mark.kind {
-            MarkKind::Comment | MarkKind::Suggestion | MarkKind::Closed | MarkKind::Revision(_) => {
+            MarkKind::Todo
+            | MarkKind::Provisional
+            | MarkKind::Comment
+            | MarkKind::Suggestion
+            | MarkKind::Closed
+            | MarkKind::Revision(_) => {
                 let (note, _) = self.annotations.annotations.iter().find(|(a, r)| {
                     *r == Some(range)
                         && !a.is_reply()

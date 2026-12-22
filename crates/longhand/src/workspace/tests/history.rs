@@ -7,7 +7,8 @@ use gpui::{Entity, TestAppContext, VisualTestContext};
 use longhand_core::vcs::{Author, Vcs};
 
 use super::{SCENE, editor_text, head_summary, setup};
-use crate::bottom_panel::HistoryScope;
+use crate::binder::BinderRef;
+use crate::history_view::HistoryScope;
 use crate::workspace::{ShowHistory, Workspace};
 
 fn type_and_commit(text: &str, workspace: &Entity<Workspace>, cx: &mut VisualTestContext) {
@@ -18,11 +19,11 @@ fn type_and_commit(text: &str, workspace: &Entity<Workspace>, cx: &mut VisualTes
 }
 
 fn summaries(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Vec<String> {
-    workspace.read_with(cx, |ws, cx| ws.bottom_panel.read(cx).history_commits().iter().map(|c| c.summary.clone()).collect())
+    workspace.read_with(cx, |ws, cx| ws.history_view.read(cx).history_commits().iter().map(|c| c.summary.clone()).collect())
 }
 
 fn select(index: usize, workspace: &Entity<Workspace>, cx: &mut VisualTestContext) {
-    workspace.update(cx, |ws, cx| ws.bottom_panel.update(cx, |panel, cx| panel.select_history(index, cx)));
+    workspace.update(cx, |ws, cx| ws.history_view.update(cx, |view, cx| view.select(index, cx)));
     cx.run_until_parked();
 }
 
@@ -34,7 +35,7 @@ fn narrow_history_shows_a_full_width_comparison(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("ctrl-alt-i");
     cx.run_until_parked();
     type_and_commit("Harbour.", &workspace, cx);
-    cx.simulate_resize(size(px(1024.), px(690.)));
+    cx.simulate_resize(size(px(800.), px(690.)));
     cx.dispatch_action(ShowHistory);
     cx.run_until_parked();
     let comparison = cx.debug_bounds("comparison").unwrap();
@@ -64,7 +65,7 @@ fn history_lists_the_open_scene_and_the_whole_project(cx: &mut TestAppContext) {
     assert_eq!(scene.len(), 2, "the note's commit didn't change the scene: {scene:?}");
     assert_eq!(scene.last().map(String::as_str), Some("Created project"));
 
-    workspace.update(cx, |ws, cx| ws.bottom_panel.update(cx, |p, cx| p.set_history_scope(HistoryScope::Project, cx)));
+    workspace.update(cx, |ws, cx| ws.history_view.update(cx, |v, cx| v.set_scope(HistoryScope::Project, cx)));
     cx.run_until_parked();
     let all = summaries(&workspace, cx);
     assert_eq!(all.len(), 3);
@@ -81,18 +82,22 @@ fn restoring_an_earlier_version(cx: &mut TestAppContext) {
     cx.dispatch_action(ShowHistory);
     cx.run_until_parked();
     select(1, &workspace, cx);
-    let (commit, doc) = workspace.read_with(cx, |ws, cx| ws.bottom_panel.read(cx).selected_history()).unwrap();
+    let (commit, doc) = workspace.read_with(cx, |ws, cx| ws.history_view.read(cx).selected_history()).unwrap();
     let doc = doc.expect("This document lists the scene");
     assert_eq!(doc.path, SCENE);
     workspace.update_in(cx, |ws, window, cx| ws.restore_version(&commit.id, &doc, "then", window, cx));
     cx.run_until_parked();
 
-    let text = editor_text(&workspace, cx);
-    assert!(text.ends_with("The ship came in."), "the editor shows the restored version: {text}");
     assert!(fs::read_to_string(root.join(SCENE)).unwrap().contains("The ship came in.</p>"));
     assert_eq!(head_summary(&root), "Restored scene Untitled scene to then");
     // The version restored over is kept: it's the commit before.
     assert_eq!(summaries(&workspace, cx).len(), 4, "{:?}", summaries(&workspace, cx));
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.open_item(BinderRef::Scene(longhand_core::Slug::new("untitled-scene").unwrap()), true, window, cx);
+    });
+    cx.run_until_parked();
+    let text = editor_text(&workspace, cx);
+    assert!(text.ends_with("The ship came in."), "the editor shows the restored version: {text}");
 }
 
 #[gpui::test]
@@ -109,9 +114,9 @@ fn undoing_an_agent_task(cx: &mut TestAppContext) {
     workspace.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
 
     cx.dispatch_action(ShowHistory);
-    workspace.update(cx, |ws, cx| ws.bottom_panel.update(cx, |p, cx| p.set_history_scope(HistoryScope::Project, cx)));
+    workspace.update(cx, |ws, cx| ws.history_view.update(cx, |v, cx| v.set_scope(HistoryScope::Project, cx)));
     cx.run_until_parked();
-    let (commit, _) = workspace.read_with(cx, |ws, cx| ws.bottom_panel.read(cx).selected_history()).unwrap();
+    let (commit, _) = workspace.read_with(cx, |ws, cx| ws.history_view.read(cx).selected_history()).unwrap();
     assert_eq!(commit.agent.as_deref(), Some("claude-code"));
 
     let plan = longhand_core::vcs::undo::plan(&root, &commit.id).unwrap();
@@ -169,7 +174,7 @@ fn note_history_follows_moves_through_three_folders(cx: &mut TestAppContext) {
     cx.dispatch_action(ShowHistory);
     cx.run_until_parked();
     workspace.read_with(cx, |ws, cx| {
-        let rows = ws.bottom_panel.read(cx).history_commits();
+        let rows = ws.history_view.read(cx).history_commits();
         assert_eq!(rows.len(), 4);
         assert_eq!(rows.last().unwrap().summary, "Original note");
         assert!(rows[0].message.contains("Longhand-Move:"));
@@ -193,13 +198,15 @@ fn restore_across_id_changes_reloads_the_open_scene(cx: &mut TestAppContext) {
     cx.dispatch_action(ShowHistory);
     cx.run_until_parked();
     select(3, &workspace, cx);
-    let (row, doc) = workspace.read_with(cx, |ws, cx| ws.bottom_panel.read(cx).selected_history()).unwrap();
+    let (row, doc) = workspace.read_with(cx, |ws, cx| ws.history_view.read(cx).selected_history()).unwrap();
     assert_eq!(row.version.unwrap().path, SCENE);
     let doc = doc.unwrap();
     assert_eq!(doc.path, "manuscript/scenes/quay.html");
     workspace.update_in(cx, |ws, window, cx| ws.restore_version(&row.id, &doc, "then", window, cx));
     cx.run_until_parked();
-    assert_eq!(editor_text(&workspace, cx), "The original.");
     assert!(!root.join(SCENE).exists());
     assert!(fs::read_to_string(root.join(&doc.path)).unwrap().contains("id: quay"));
+    workspace.update_in(cx, |ws, window, cx| ws.open_item(BinderRef::Scene(slug("quay")), true, window, cx));
+    cx.run_until_parked();
+    assert_eq!(editor_text(&workspace, cx), "The original.");
 }

@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use super::{
     CollatedChapter, CollatedItem, CollatedScene, CollationOverrides, CollationPlan, CollationRole, CollationRule,
-    DesignationSource,
+    DesignationSource, compute_draft_marks,
 };
 use crate::structure::{CollationHint, Section, SectionRole};
 use crate::{Project, Slug};
@@ -139,6 +139,8 @@ impl CollationPlan {
             .map(|id| project.scene_word_count(id))
             .sum();
 
+        let (item_marks, draft_marks) = compute_draft_marks(project, scoped, &children, &excluded);
+
         let items = scoped
             .iter()
             .enumerate()
@@ -154,6 +156,7 @@ impl CollationPlan {
                 source: sources.get(ix).copied().unwrap_or(DesignationSource::Auto),
                 chapter_number: chapter_numbers.get(ix).copied().flatten(),
                 words: item_words.get(ix).copied().unwrap_or(0),
+                draft_marks: item_marks.get(ix).copied().unwrap_or_default(),
             })
             .collect();
 
@@ -164,6 +167,7 @@ impl CollationPlan {
             chapters,
             total_words,
             included_documents,
+            draft_marks,
         }
     }
 }

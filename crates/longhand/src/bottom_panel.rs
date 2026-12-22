@@ -1,11 +1,10 @@
 //! The bottom panel, under the editor (`docs/design/ui/README.md#layout`):
-//! three tabs — **Review**, **History** and **Search**.
+//! two tabs — **Project review** and **Search**.
 //!
 //! Review unifies open proposals (with diff beside the list), open story
 //! findings, open comments and suggestions not written by the writer (grouped
 //! by scene in reading order), live spelling and grammar issues for the open
-//! document, and stale records. History lists commits of the open document or
-//! the whole project (`history`). Search is Find and Replace in Project, a
+//! document, and stale records. Search is Find and Replace in Project, a
 //! view of its own (`crate::search_panel`) with its own key contexts.
 //!
 //! Keyboard: the panel is one focus stop with a selected row. Up and Down
@@ -18,16 +17,14 @@ use crate::editor::SceneEditor;
 
 mod diagnostics;
 pub(crate) mod diff_view;
-mod history;
-mod history_view;
 mod items;
 mod render;
 mod review;
 
-pub use history::{DiffKind, HistoryDoc, HistoryScope};
-pub(crate) use history_view::full_time;
+pub(crate) use crate::history_view::full_time;
 pub use items::{BottomPanelEvent, DiagnosticItem, FindingItem, NoteItem, ProposalItem, ReviewItem, StaleItem};
-use render::{Colors, empty, group_header, list_row};
+pub(crate) use render::{Colors, empty, list_row};
+use render::group_header;
 
 pub const CONTEXT: &str = "BottomPanel";
 
@@ -55,7 +52,6 @@ actions!(
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tab {
     Review,
-    History,
     Search,
 }
 
@@ -63,7 +59,6 @@ impl Tab {
     pub fn key(self) -> &'static str {
         match self {
             Self::Review => "review",
-            Self::History => "history",
             Self::Search => "search",
         }
     }
@@ -71,7 +66,6 @@ impl Tab {
     pub fn from_key(key: &str) -> Option<Self> {
         match key {
             "review" | "diagnostics" => Some(Self::Review),
-            "history" => Some(Self::History),
             "search" => Some(Self::Search),
             _ => None,
         }
@@ -93,7 +87,6 @@ pub struct BottomPanel {
     stepped: bool,
     /// The prose editor whose live spelling and grammar issues are folded into Review.
     editor: Option<Entity<SceneEditor>>,
-    history: history::History,
     /// The Search tab, once the workspace has made it.
     search: Option<Entity<crate::search_panel::SearchPanel>>,
     focus: FocusHandle,
@@ -115,7 +108,7 @@ impl Focusable for BottomPanel {
 }
 
 impl BottomPanel {
-    pub fn new(tab: Tab, history_scope: HistoryScope, cx: &mut Context<Self>) -> Self {
+    pub fn new(tab: Tab, cx: &mut Context<Self>) -> Self {
         Self {
             tab,
             project_review: Vec::new(),
@@ -124,7 +117,6 @@ impl BottomPanel {
             review_selected: 0,
             stepped: false,
             editor: None,
-            history: history::History::new(history_scope),
             search: None,
             focus: cx.focus_handle(),
             list_scroll: ScrollHandle::new(),
@@ -151,9 +143,6 @@ impl BottomPanel {
 
     pub fn set_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {
         if self.tab != tab {
-            if tab == Tab::History {
-                self.history_changed(cx);
-            }
             self.tab = tab;
             self.browsing = false;
             cx.notify();
@@ -303,12 +292,6 @@ impl BottomPanel {
     fn move_selection(&mut self, to: impl Fn(usize, usize) -> usize, cx: &mut Context<Self>) {
         match self.tab {
             Tab::Review => self.select_review(to(self.review_selected, self.review.len()), cx),
-            Tab::History => {
-                let len = self.history.commits().len();
-                if len > 0 {
-                    self.select_history(to(self.history.selected.min(len - 1), len), cx);
-                }
-            }
             // The Search tab handles its own keys.
             Tab::Search => {}
         }
@@ -339,53 +322,27 @@ impl BottomPanel {
                 Some(item) => cx.emit(BottomPanelEvent::Activate(Box::new(item))),
                 None => {}
             },
-            // In This document the diff is the point: switch what it
-            // compares. In Whole project, open what the commit changed.
-            Tab::History => match self.history.scope {
-                HistoryScope::Document => self.toggle_history_compare(cx),
-                HistoryScope::Project => {
-                    if let Some(commit) = self.history.selected_commit() {
-                        cx.emit(BottomPanelEvent::OpenCommit(commit.id.clone()));
-                    }
-                }
-            },
             Tab::Search => {}
         }
     }
 
     fn on_next_tab(&mut self, _: &NextTab, window: &mut Window, cx: &mut Context<Self>) {
-        self.switch_tab(true, cx);
+        self.switch_tab(cx);
         // Search's list has the keyboard in its tab, the panel elsewhere.
         self.focus(window, cx);
     }
 
     fn on_previous_tab(&mut self, _: &PreviousTab, window: &mut Window, cx: &mut Context<Self>) {
-        self.switch_tab(false, cx);
+        self.switch_tab(cx);
         self.focus(window, cx);
     }
 
-    fn switch_tab(&mut self, forward: bool, cx: &mut Context<Self>) {
-        let tab = match (self.tab, forward) {
-            (Tab::Review, true) | (Tab::Search, false) => Tab::History,
-            (Tab::History, true) | (Tab::Review, false) => Tab::Search,
-            (Tab::Search, true) | (Tab::History, false) => Tab::Review,
+    fn switch_tab(&mut self, cx: &mut Context<Self>) {
+        let tab = match self.tab {
+            Tab::Review => Tab::Search,
+            Tab::Search => Tab::Review,
         };
         self.set_tab(tab, cx);
-    }
-
-    fn on_toggle_history_scope(&mut self, _: &ToggleHistoryScope, _: &mut Window, cx: &mut Context<Self>) {
-        self.set_tab(Tab::History, cx);
-        let scope = match self.history.scope {
-            HistoryScope::Document => HistoryScope::Project,
-            HistoryScope::Project => HistoryScope::Document,
-        };
-        self.set_history_scope(scope, cx);
-    }
-
-    fn on_toggle_history_compare(&mut self, _: &ToggleHistoryCompare, _: &mut Window, cx: &mut Context<Self>) {
-        if self.tab == Tab::History {
-            self.toggle_history_compare(cx);
-        }
     }
 
     /// The child index in the list of Review row `index`: headers come

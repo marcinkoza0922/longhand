@@ -53,6 +53,7 @@ impl Workspace {
             | Doc::Calendar(_)
             | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
             | Doc::Settings(_)
+            | Doc::History(_)
             | Doc::Progress(_)
             | Doc::Import(_) => Some(open.target.clone()),
         }
@@ -76,6 +77,7 @@ impl Workspace {
             | BinderRef::Thread(_)
             | BinderRef::Editorial(_) | BinderRef::Manual
             | BinderRef::Settings
+            | BinderRef::History
             | BinderRef::Import
             | BinderRef::Note(_)
             | BinderRef::Research(_) | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => None,
@@ -247,7 +249,7 @@ impl Workspace {
             BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::Scene(_) | BinderRef::EntityType(_)
             | BinderRef::Entity(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Finding(_)
             | BinderRef::Calendar(_) | BinderRef::Editorial(_) | BinderRef::Manual
-            | BinderRef::Settings | BinderRef::Import | BinderRef::Note(_) | BinderRef::Research(_)
+            | BinderRef::Settings | BinderRef::History | BinderRef::Import | BinderRef::Note(_) | BinderRef::Research(_)
             | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => return None,
         };
         Some(RecordInfo {
@@ -328,7 +330,7 @@ pub(super) fn record_ref(item: &BinderRef) -> Option<RecordRef> {
         BinderRef::Thread(id) => RecordRef::Thread(id.clone()),
         BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::Scene(_) | BinderRef::EntityType(_)
         | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Finding(_) | BinderRef::Calendar(_)
-        | BinderRef::Editorial(_) | BinderRef::Manual | BinderRef::Settings
+        | BinderRef::Editorial(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::History
         | BinderRef::Import | BinderRef::Note(_) | BinderRef::Research(_)
         | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => return None,
     })

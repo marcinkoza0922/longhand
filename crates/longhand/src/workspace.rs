@@ -13,7 +13,8 @@ use longhand_core::{Project, Slug};
 
 use crate::codex::{self as codex_data, Cards};
 use crate::{binder, inspector::Inspector};
-use crate::bottom_panel::{self, BottomPanel};
+use crate::bottom_panel::BottomPanel;
+use crate::history_view::{self, HistoryView};
 use crate::editor::SceneEditor;
 use crate::ui_state::{BinderTab, UiStateStore};
 use crate::zoom::Zoom;
@@ -88,6 +89,7 @@ pub struct Workspace {
     inspector_dirty: bool,
     /// Under the editor: Review and Diagnostics (`review`).
     bottom_panel: Entity<BottomPanel>,
+    history_view: Entity<HistoryView>,
     show_bottom_panel: bool,
     /// The sizes of the three panels around the editor.
     panels: panels::Panels,
@@ -220,20 +222,18 @@ impl Workspace {
         let scope = restored
             .history_scope
             .as_deref()
-            .and_then(bottom_panel::HistoryScope::from_key)
-            .unwrap_or(bottom_panel::HistoryScope::Document);
+            .and_then(history_view::HistoryScope::from_key)
+            .unwrap_or(history_view::HistoryScope::Document);
         let root = project.root().to_path_buf();
-        let bottom_panel = cx.new(|cx| {
-            let mut panel = BottomPanel::new(tab, scope, cx);
-            panel.set_history_root(&root);
-            panel
-        });
+        let bottom_panel = cx.new(|cx| BottomPanel::new(tab, cx));
+        let history_view = cx.new(|cx| HistoryView::new(&root, scope, cx));
         let subscriptions = vec![
             cx.observe_in(&binder, window, Self::on_binder_changed),
             cx.on_focus_in(&binder.focus_handle(cx), window, |this, _, _| this.binder_active = true),
             cx.subscribe_in(&binder_filter, window, Self::on_binder_filter_event),
             cx.subscribe_in(&inspector, window, Self::on_inspector_event),
             cx.subscribe_in(&bottom_panel, window, Self::on_bottom_panel_event),
+            cx.subscribe_in(&history_view, window, Self::on_history_event),
             cx.on_app_quit(|this, cx| {
                 this.shutdown(cx);
                 async {}
@@ -271,6 +271,7 @@ impl Workspace {
             inspector,
             inspector_dirty: true,
             bottom_panel,
+            history_view,
             show_bottom_panel: restored.show_bottom_panel,
             panels: panels::Panels::new(&restored, cx),
             review_dirty: true,
@@ -488,7 +489,7 @@ pub use novel_settings::OpenNovelSettings;
 pub use pane::{ClosePane, OpenToSide};
 pub use places::{Back, Forward};
 pub use research::LargeFiles;
-pub use review::{AcceptProposal, RejectProposal, ShowReview, ToggleBottomPanel};
+pub use review::{AcceptProposal, RejectProposal, ShowDiagnostics, ShowReview, ToggleBottomPanel};
 pub use search::FindInProject;
 pub use snapshots::{SaveSnapshot, ShowSnapshots};
 pub use split_merge::{MergeWithNextScene, SplitScene};

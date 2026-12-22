@@ -11,7 +11,9 @@ use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind};
 use super::{Doc, Workspace};
 use crate::binder::BinderRef;
 use crate::editor::{ProseSelection, SceneEditor};
-use crate::editor::annotations::{AddComment, AddSuggestion, ReplyToComment, excerpt};
+use crate::editor::annotations::{
+    AddComment, AddProvisionalText, AddSuggestion, AddTodoText, MarkAsProvisional, MarkAsTodo, ReplyToComment, excerpt,
+};
 use crate::inspector::{AnnotationList, AnnotationRequest};
 
 /// How much of the annotated text a reply prompt quotes.
@@ -82,6 +84,7 @@ impl Workspace {
             | Doc::Calendar(_)
             | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
             | Doc::Settings(_)
+            | Doc::History(_)
             | Doc::Progress(_)
             | Doc::Manuscript(_)
             | Doc::Import(_) => None,
@@ -139,6 +142,62 @@ impl Workspace {
             let mut suggestion = Annotation::new(Kind::Suggestion, AUTHOR_HUMAN);
             suggestion.replacement = Some(replacement);
             passage.attach(suggestion, this, cx)
+        }, window, cx);
+    }
+
+    pub(super) fn on_mark_as_todo(&mut self, _: &MarkAsTodo, window: &mut Window, cx: &mut Context<Self>) {
+        self.mark_draft_passage(Kind::Todo, window, cx);
+    }
+
+    pub(super) fn on_mark_as_provisional(&mut self, _: &MarkAsProvisional, window: &mut Window, cx: &mut Context<Self>) {
+        self.mark_draft_passage(Kind::Provisional, window, cx);
+    }
+
+    fn mark_draft_passage(&mut self, kind: Kind, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(passage) = self.passage(window, cx) else {
+            self.add_draft_text(kind, window, cx);
+            return;
+        };
+        let (title, button) = if kind == Kind::Todo {
+            ("Mark as TODO", "Mark TODO")
+        } else {
+            ("Mark as provisional", "Mark provisional")
+        };
+        let detail = format!("On “{}” (optional note)", passage.quote);
+        self.prompt_text(title, detail, String::new(), button, move |this, body, _, cx| {
+            let mut mark = Annotation::new(kind.clone(), AUTHOR_HUMAN);
+            mark.body = body.trim().to_owned();
+            passage.attach(mark, this, cx)
+        }, window, cx);
+    }
+
+    pub(super) fn on_add_todo_text(&mut self, _: &AddTodoText, window: &mut Window, cx: &mut Context<Self>) {
+        self.add_draft_text(Kind::Todo, window, cx);
+    }
+
+    pub(super) fn on_add_provisional_text(&mut self, _: &AddProvisionalText, window: &mut Window, cx: &mut Context<Self>) {
+        self.add_draft_text(Kind::Provisional, window, cx);
+    }
+
+    fn add_draft_text(&mut self, kind: Kind, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(editor) = self.editor_for_annotations(cx) else { return };
+        let (title, detail, button) = if kind == Kind::Todo {
+            ("Add TODO text", "Inserted into the scene and included in the collated draft with a warning.", "Insert TODO")
+        } else {
+            (
+                "Add provisional text",
+                "Inserted into the scene and included in the collated draft with a warning.",
+                "Insert provisional",
+            )
+        };
+        self.prompt_text(title, detail, String::new(), button, move |_, text, window, cx| {
+            if text.trim().is_empty() {
+                return Err("Enter the text to insert.".into());
+            }
+            editor.update(cx, |editor, cx| {
+                editor.insert_draft_marked_text(text, kind.clone(), String::new(), window, cx);
+            });
+            Ok(())
         }, window, cx);
     }
 

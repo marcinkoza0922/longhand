@@ -217,6 +217,23 @@ impl CollateDialog {
             .chapter_number
             .map(|n| div().flex_none().text_xs().text_color(theme.primary).child(format!("Ch. {n}")));
 
+        let draft_badge = (!excluded && !item.draft_marks.is_empty()).then(|| {
+            let label = match (item.draft_marks.todo, item.draft_marks.provisional) {
+                (t, 0) => format!("{t} TODO"),
+                (0, p) => format!("{p} prov."),
+                (t, p) => format!("{t} TODO · {p} prov."),
+            };
+            let color = if item.draft_marks.todo > 0 { theme.warning } else { theme.cyan };
+            div()
+                .flex_none()
+                .px_1()
+                .rounded_sm()
+                .bg(color.opacity(0.18))
+                .text_xs()
+                .text_color(color)
+                .child(label)
+        });
+
         let words_text = (item.words > 0).then(|| {
             div()
                 .flex_none()
@@ -261,6 +278,7 @@ impl CollateDialog {
                     .child(item.title.clone()),
             )
             .children(chapter_badge)
+            .children(draft_badge)
             .when(!excluded, |row| row.child(role_button))
             .children(words_text)
             .into_any_element()
@@ -294,6 +312,12 @@ impl Render for CollateDialog {
             )
         };
         let has_overrides = !self.overrides.is_default();
+        let draft_warning = (!plan.draft_marks.is_empty()).then(|| {
+            format!(
+                "Warning: contains {}. This text will be included in the collated draft.",
+                plan.draft_marks.summary()
+            )
+        });
         let rows: Vec<AnyElement> = plan.items.iter().map(|item| self.render_item_row(item, cx)).collect();
         let preview = self.render_preview(&plan, cx);
         let theme = cx.theme();
@@ -333,6 +357,20 @@ impl Render for CollateDialog {
                             .child(summary),
                     ),
             )
+            .children(draft_warning.map(|msg| {
+                h_flex()
+                    .w_full()
+                    .items_center()
+                    .gap_2()
+                    .px_3()
+                    .py_1p5()
+                    .rounded_md()
+                    .bg(theme.warning.opacity(0.14))
+                    .border_1()
+                    .border_color(theme.warning.opacity(0.4))
+                    .child(Icon::new(LucideIcon::TriangleAlert).xsmall().text_color(theme.warning))
+                    .child(div().text_xs().text_color(theme.warning).child(msg))
+            }))
             .child(
                 h_flex()
                     .flex_1()

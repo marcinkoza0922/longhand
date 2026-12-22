@@ -112,6 +112,8 @@ pub fn kind_name(kind: &Kind) -> &str {
         Kind::SceneVersion => "scene version",
         Kind::Bookmark => "bookmark",
         Kind::ReaderHighlight => "reader highlight",
+        Kind::Todo => "TODO",
+        Kind::Provisional => "provisional",
         Kind::Other(other) => other,
     }
 }

@@ -79,6 +79,16 @@ actions!(
         RemoveLinkOverride,
         /// Delete the comment, suggestion or link override under the cursor.
         DeleteAnnotation,
+        /// Mark the selection as TODO text (included in the collated draft).
+        MarkAsTodo,
+        /// Mark the selection as provisional text (included in the collated draft).
+        MarkAsProvisional,
+        /// Insert new text marked as TODO at the cursor.
+        AddTodoText,
+        /// Insert new text marked as provisional at the cursor.
+        AddProvisionalText,
+        /// Remove the TODO or provisional mark under the cursor, keeping the text.
+        ClearDraftMark,
     ]
 );
 
@@ -225,6 +235,41 @@ impl SceneEditor {
     pub fn remove_annotation(&mut self, id: &str, cx: &mut Context<Self>) {
         self.annotations.annotations.remove(id);
         self.annotations_changed(cx);
+    }
+
+    /// Switch a TODO or provisional mark between the two kinds.
+    pub(super) fn switch_draft_mark(&mut self, id: &str, kind: Kind, cx: &mut Context<Self>) {
+        if self.annotations.annotations.update(id, |a| a.kind = kind) {
+            self.annotations_changed(cx);
+        }
+    }
+
+    /// Insert `text` at the cursor and attach a TODO or provisional mark to it.
+    pub fn insert_draft_marked_text(
+        &mut self,
+        text: String,
+        kind: Kind,
+        note: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.annotations.enabled || text.is_empty() {
+            return;
+        }
+        let at = self.selection(cx).start;
+        let end = at + text.len();
+        self.apply(
+            longhand_core::format::Edit { range: at..at, text, selection: end..end },
+            window,
+            cx,
+        );
+        // `apply` updates `self.text` and shifts existing annotations via the
+        // input's edit event, so attach the mark once that lands.
+        cx.defer_in(window, move |this, _, cx| {
+            let mut mark = Annotation::new(kind, longhand_core::annotation::AUTHOR_HUMAN);
+            mark.body = note;
+            this.add_annotation(mark, Some(at..end), cx);
+        });
     }
 
     /// Delete an annotation, asking first when that would lose replies or

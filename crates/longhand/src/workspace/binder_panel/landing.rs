@@ -217,6 +217,7 @@ impl Workspace {
             | BinderRef::Finding(_)
             | BinderRef::Manual
             | BinderRef::Settings
+            | BinderRef::History
             | BinderRef::Import
             | BinderRef::Note(_)
             | BinderRef::NoteFolder(_)

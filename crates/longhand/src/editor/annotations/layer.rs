@@ -52,10 +52,12 @@ impl AnnotationLayer {
         self.enabled
     }
 
-    /// Backgrounds for comment ranges, underlines for suggestions.
+    /// Backgrounds and underlines for comments, suggestions, TODOs and provisional text.
     pub(in crate::editor) fn decorations(&self, theme: &Theme, visible: MarkSettings) -> Vec<TextDecoration> {
         let comment = comment_style(theme);
         let suggestion = suggestion_style(theme);
+        let todo = todo_style(theme);
+        let provisional = provisional_style(theme);
         self.annotations
             .iter()
             .filter(|(a, _)| visible.annotation(&a.kind))
@@ -64,6 +66,8 @@ impl AnnotationLayer {
                 match a.kind {
                     Kind::Comment => Some(TextDecoration::new(range.clone(), comment)),
                     Kind::Suggestion => Some(TextDecoration::new(range.clone(), suggestion)),
+                    Kind::Todo => Some(TextDecoration::new(range.clone(), todo)),
+                    Kind::Provisional => Some(TextDecoration::new(range.clone(), provisional)),
                     Kind::Link | Kind::NoLink | Kind::Revision | Kind::NextTime | Kind::Cut
                     | Kind::SceneVersion | Kind::Bookmark | Kind::ReaderHighlight | Kind::Other(_) => None,
                 }
@@ -88,6 +92,8 @@ impl AnnotationLayer {
 
     pub(in crate::editor) fn note_kind(a: &Annotation) -> Option<MarkKind> {
         match (&a.kind, a.status.is_open()) {
+            (Kind::Todo, true) => Some(MarkKind::Todo),
+            (Kind::Provisional, true) => Some(MarkKind::Provisional),
             (Kind::Comment, true) => Some(MarkKind::Comment),
             (Kind::Suggestion, true) => Some(MarkKind::Suggestion),
             (Kind::Comment | Kind::Suggestion, false) => Some(MarkKind::Closed),
@@ -119,9 +125,9 @@ impl AnnotationLayer {
     }
 }
 
-/// An open comment (not a reply) or suggestion: what has a card and a mark.
+/// An open comment (not a reply), suggestion, TODO or provisional mark.
 pub(super) fn is_open_note(a: &Annotation) -> bool {
-    a.status.is_open() && !a.is_reply() && matches!(a.kind, Kind::Comment | Kind::Suggestion)
+    a.status.is_open() && !a.is_reply() && matches!(a.kind, Kind::Comment | Kind::Suggestion | Kind::Todo | Kind::Provisional)
 }
 
 pub(in crate::editor) fn is_comment_thread(a: &Annotation) -> bool {
@@ -152,6 +158,22 @@ fn comment_style(theme: &Theme) -> HighlightStyle {
 fn suggestion_style(theme: &Theme) -> HighlightStyle {
     HighlightStyle {
         underline: Some(UnderlineStyle { thickness: px(2.), color: Some(theme.green.opacity(0.8)), wavy: false }),
+        ..Default::default()
+    }
+}
+
+fn todo_style(theme: &Theme) -> HighlightStyle {
+    HighlightStyle {
+        background_color: Some(theme.warning.opacity(0.24)),
+        underline: Some(UnderlineStyle { thickness: px(2.), color: Some(theme.warning.opacity(0.95)), wavy: true }),
+        ..Default::default()
+    }
+}
+
+fn provisional_style(theme: &Theme) -> HighlightStyle {
+    HighlightStyle {
+        background_color: Some(theme.cyan.opacity(0.18)),
+        underline: Some(UnderlineStyle { thickness: px(2.), color: Some(theme.cyan.opacity(0.9)), wavy: false }),
         ..Default::default()
     }
 }

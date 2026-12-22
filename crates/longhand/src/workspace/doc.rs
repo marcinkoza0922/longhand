@@ -33,6 +33,8 @@ pub(super) enum Doc {
     Manual(Entity<ManualView>),
     /// The writer's settings (`settings`).
     Settings(Entity<crate::settings::SettingsView>),
+    /// Full-page version history (`history_view`).
+    History(Entity<crate::history_view::HistoryView>),
     /// Goals, words a day and sessions (`progress`).
     Progress(Entity<ProgressView>),
     /// The corkboard, the outline or the pages to read (`manuscript`).
@@ -56,6 +58,7 @@ impl Doc {
             Self::Calendar(v) => v.entity_id(),
             Self::Manual(v) => v.entity_id(),
             Self::Settings(v) => v.entity_id(),
+            Self::History(v) => v.entity_id(),
             Self::Progress(v) => v.entity_id(),
             Self::Manuscript(doc) => doc.entity_id(),
             Self::Import(v) => v.entity_id(),
@@ -95,6 +98,7 @@ impl OpenDoc {
             | Doc::Calendar(_)
             | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
             | Doc::Settings(_)
+            | Doc::History(_)
             | Doc::Progress(_)
             | Doc::Manuscript(_)
             | Doc::Import(_) => None,

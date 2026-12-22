@@ -49,3 +49,55 @@ fn problem_counts_open_the_list_of_problems(cx: &mut TestAppContext) {
     assert!(cx.update(|window, cx| window.has_active_dialog(cx)), "the list opens");
     assert!(cx.debug_bounds("problems-list").is_some());
 }
+
+#[gpui::test]
+fn issues_button_opens_bottom_panel_to_project_review(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    cx.simulate_input("Nobody was waitng.");
+    cx.executor().advance_clock(std::time::Duration::from_secs(2));
+    cx.run_until_parked();
+    let issues = cx.debug_bounds("diagnostic-count").expect("the issues button is drawn");
+    cx.simulate_click(issues.center(), Modifiers::none());
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, cx| {
+        assert!(ws.show_bottom_panel);
+        assert_eq!(ws.bottom_panel.read(cx).tab(), crate::bottom_panel::Tab::Review);
+        assert!(matches!(
+            ws.bottom_panel.read(cx).selected_review(),
+            Some(crate::bottom_panel::ReviewItem::Diagnostic(_))
+        ));
+    });
+}
+
+#[gpui::test]
+fn search_button_opens_bottom_panel_to_search(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    let search = cx.debug_bounds("search-open").expect("the search button is drawn");
+    cx.simulate_click(search.center(), Modifiers::none());
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, cx| {
+        assert!(ws.show_bottom_panel);
+        assert_eq!(ws.bottom_panel.read(cx).tab(), crate::bottom_panel::Tab::Search);
+    });
+}
+
+#[gpui::test]
+fn history_button_opens_full_page_history_view(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    let previous = workspace.read_with(cx, |ws, _| ws.pane.target().cloned());
+    let history = cx.debug_bounds("history-open").expect("the history button is drawn");
+    cx.simulate_click(history.center(), Modifiers::none());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("history-view").is_some(), "full-page History is shown");
+    assert!(cx.debug_bounds("bottom-tab-history").is_none(), "History tab is removed from bottom panel");
+    workspace.read_with(cx, |ws, _| {
+        assert_eq!(ws.pane.target(), Some(&crate::binder::BinderRef::History));
+    });
+    let history = cx.debug_bounds("history-open").expect("the history button is still drawn");
+    cx.simulate_click(history.center(), Modifiers::none());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("history-view").is_none(), "clicking History again closes it");
+    workspace.read_with(cx, |ws, _| {
+        assert_eq!(ws.pane.target(), previous.as_ref());
+    });
+}

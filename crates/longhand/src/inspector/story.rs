@@ -397,6 +397,7 @@ impl Inspector {
             | BinderRef::Editorial(_)
             | BinderRef::Manual
             | BinderRef::Settings
+            | BinderRef::History
             | BinderRef::Import
             | BinderRef::Note(_)
             | BinderRef::Research(_)

@@ -162,6 +162,7 @@ impl Workspace {
                     | BinderRef::Thread(_)
                     | BinderRef::Manual
                     | BinderRef::Settings
+                    | BinderRef::History
                     | BinderRef::Import
                     | BinderRef::Note(_)
                     | BinderRef::Research(_)
@@ -297,6 +298,7 @@ impl Workspace {
             BinderRef::Finding(id) => self.project.finding(id).map(|f| f.finding().summary.clone()),
             BinderRef::Manual => Some("Manual".to_owned()),
             BinderRef::Settings => Some("Settings".to_owned()),
+            BinderRef::History => Some("History".to_owned()),
             BinderRef::Import => self.import.as_ref().map(|i| format!("Import: {}", i.name)),
             BinderRef::Note(path) => self.project.note(path).map(|_| path.name().to_owned()),
             BinderRef::Research(path) | BinderRef::ResearchFolder(path) => path.rsplit('/').next().map(str::to_owned),

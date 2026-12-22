@@ -1,12 +1,12 @@
-//! The History tab's state (`docs/design/version-control/milestone-9.md#history`):
-//! the commits of the open document or of the whole project, read in the
-//! background, and the selected commit's detail, a diff of the document or
-//! the files it changed.
+//! Full-page History view (`docs/design/version-control/milestone-9.md#history`):
+//! the commits of a document or of the whole project, read in the background,
+//! and the selected commit's detail, a diff of the document or the files it
+//! changed.
 //!
-//! The workspace says which document is open and when the history may have
-//! changed ([`BottomPanel::set_history_document`],
-//! [`BottomPanel::history_changed`]); the tab reads it again the next time
-//! it is drawn.
+//! Opened from the History button in the status bar or `ShowHistory`. The
+//! workspace tells it which document to list ([`HistoryView::set_document`])
+//! and when history may have changed ([`HistoryView::history_changed`]); the
+//! view reads again the next time it is drawn.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -15,12 +15,19 @@ use gpui_kit::*;
 use longhand_core::diff::{self, Diff};
 use longhand_core::vcs::history::{self, CommitInfo, FileChange, Log};
 
-use super::BottomPanel;
+use crate::bottom_panel::{
+    Activate, SelectFirst, SelectLast, SelectNext, SelectPrevious, ToggleHistoryCompare,
+    ToggleHistoryScope,
+};
+
+mod render;
+
+pub use render::full_time;
 
 /// The most commits listed.
 pub const LIMIT: usize = 1000;
 
-/// The open document, as History shows it.
+/// The document whose history is listed in `This document`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HistoryDoc {
     /// Relative to the project root, with `/` separators.
@@ -66,7 +73,7 @@ impl HistoryScope {
 
 /// What the document's diff compares.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Compare {
+pub(super) enum Compare {
     /// The commit's parent's version → the commit's.
     Commit,
     /// The commit's version → the file now.
@@ -85,33 +92,59 @@ pub(super) enum Detail {
     Failed(String),
 }
 
+/// What the History view asks the workspace to do.
+#[derive(Debug, Clone, PartialEq)]
+pub enum HistoryEvent {
+    /// Open a file a commit changed (relative to the project root).
+    OpenFile(String),
+    /// In Whole project: open the first file the commit changed that the app
+    /// can open.
+    OpenCommit(String),
+    /// History's scope changed (kept in UI state).
+    ScopeChanged(HistoryScope),
+}
+
 /// What a detail was read for: the commit, the scope, the comparison and
 /// the document.
 type DetailKey = (String, HistoryScope, Compare, Option<String>);
 
-pub(super) struct History {
+pub struct HistoryView {
     root: Option<PathBuf>,
-    pub scope: HistoryScope,
-    pub doc: Option<HistoryDoc>,
+    scope: HistoryScope,
+    doc: Option<HistoryDoc>,
     /// `None` while reading.
-    pub log: Option<Result<Log, String>>,
+    log: Option<Result<Log, String>>,
     /// Which scope and document `log` is for.
     log_key: Option<(HistoryScope, Option<String>)>,
-    pub selected: usize,
-    pub compare: Compare,
-    pub detail: Option<(DetailKey, Detail)>,
+    selected: usize,
+    compare: Compare,
+    detail: Option<(DetailKey, Detail)>,
     /// The history may have changed since `log` was read.
     stale: bool,
+    /// Narrow windows alternate between a full-width comparison and the list.
+    compact: bool,
+    browsing: bool,
+    focus: FocusHandle,
+    list_scroll: ScrollHandle,
+    detail_scroll: ScrollHandle,
     /// The detail being read, so drawing again doesn't restart it.
     loading_detail: Option<DetailKey>,
     _loading_log: Option<Task<()>>,
     _loading_detail: Option<Task<()>>,
 }
 
-impl History {
-    pub fn new(scope: HistoryScope) -> Self {
+impl EventEmitter<HistoryEvent> for HistoryView {}
+
+impl Focusable for HistoryView {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+impl HistoryView {
+    pub fn new(root: &Path, scope: HistoryScope, cx: &mut Context<Self>) -> Self {
         Self {
-            root: None,
+            root: Some(root.to_path_buf()),
             scope,
             doc: None,
             log: None,
@@ -120,25 +153,81 @@ impl History {
             compare: Compare::Commit,
             detail: None,
             stale: true,
+            compact: false,
+            browsing: false,
+            focus: cx.focus_handle(),
+            list_scroll: ScrollHandle::new(),
+            detail_scroll: ScrollHandle::new(),
             loading_detail: None,
             _loading_log: None,
             _loading_detail: None,
         }
     }
 
-    pub fn commits(&self) -> &[CommitInfo] {
+    pub fn focus(&self, window: &mut Window, cx: &mut Context<Self>) {
+        self.focus.focus(window, cx);
+    }
+
+    pub fn scope(&self) -> HistoryScope {
+        self.scope
+    }
+
+    pub fn set_scope(&mut self, scope: HistoryScope, cx: &mut Context<Self>) {
+        if self.scope != scope {
+            self.scope = scope;
+            self.selected = 0;
+            self.browsing = false;
+            cx.emit(HistoryEvent::ScopeChanged(scope));
+            cx.notify();
+        }
+    }
+
+    pub fn doc(&self) -> Option<&HistoryDoc> {
+        self.doc.as_ref()
+    }
+
+    /// The document to list in `This document` (`None`: nothing with a file).
+    pub fn set_document(&mut self, doc: Option<HistoryDoc>, cx: &mut Context<Self>) {
+        if self.doc != doc {
+            self.doc = doc;
+            self.browsing = false;
+            if self.scope == HistoryScope::Document {
+                cx.notify();
+            }
+        }
+    }
+
+    /// A commit was made, or files changed: read history again when shown.
+    pub fn history_changed(&mut self, cx: &mut Context<Self>) {
+        self.stale = true;
+        self.detail = None;
+        self.loading_detail = None;
+        self._loading_detail = None;
+        cx.notify();
+    }
+
+    pub fn set_width(&mut self, width: Pixels, cx: &mut Context<Self>) {
+        let compact = width < px(620.);
+        if compact != self.compact {
+            self.compact = compact;
+            self.browsing = false;
+            cx.notify();
+        }
+    }
+
+    pub(super) fn commits(&self) -> &[CommitInfo] {
         match &self.log {
             Some(Ok(log)) => &log.commits,
             Some(Err(_)) | None => &[],
         }
     }
 
-    pub fn selected_commit(&self) -> Option<&CommitInfo> {
+    pub(super) fn selected_commit(&self) -> Option<&CommitInfo> {
         self.commits().get(self.selected)
     }
 
     /// The document whose history is listed, if the scope is the document.
-    pub fn listed_doc(&self) -> Option<&HistoryDoc> {
+    pub(super) fn listed_doc(&self) -> Option<&HistoryDoc> {
         match self.scope {
             HistoryScope::Document => self.doc.as_ref(),
             HistoryScope::Project => None,
@@ -148,152 +237,164 @@ impl History {
     fn wanted_key(&self) -> (HistoryScope, Option<String>) {
         (self.scope, self.listed_doc().map(|d| d.path.clone()))
     }
-}
-
-impl BottomPanel {
-    /// The project whose history to read.
-    pub fn set_history_root(&mut self, root: &Path) {
-        self.history.root = Some(root.to_path_buf());
-        self.history.stale = true;
-    }
-
-    /// The open document (`None`: nothing with a file is open).
-    pub fn set_history_document(&mut self, doc: Option<HistoryDoc>, cx: &mut Context<Self>) {
-        if self.history.doc != doc {
-            self.history.doc = doc;
-            if self.history.scope == HistoryScope::Document {
-                cx.notify();
-            }
-        }
-    }
-
-    /// A commit was made, or files changed: read history again when shown.
-    pub fn history_changed(&mut self, cx: &mut Context<Self>) {
-        self.history.stale = true;
-        self.history.detail = None;
-        // A detail being read may already be out of date: read it again.
-        self.history.loading_detail = None;
-        self.history._loading_detail = None;
-        if self.tab == super::Tab::History {
-            cx.notify();
-        }
-    }
-
-    pub fn history_scope(&self) -> HistoryScope {
-        self.history.scope
-    }
-
-    pub fn set_history_scope(&mut self, scope: HistoryScope, cx: &mut Context<Self>) {
-        if self.history.scope != scope {
-            self.history.scope = scope;
-            self.history.selected = 0;
-            cx.emit(super::BottomPanelEvent::HistoryScopeChanged(scope));
-            cx.notify();
-        }
-    }
 
     /// The selected commit, and the document listed (in This document).
-    /// `None` when the list shown was read for another scope or document
-    /// (the panel was hidden, or is reading), so a commit is never paired
-    /// with a document it wasn't listed for.
+    /// `None` when the list shown was read for another scope or document, so
+    /// a commit is never paired with a document it wasn't listed for.
     pub fn selected_history(&self) -> Option<(CommitInfo, Option<HistoryDoc>)> {
-        if self.history.log_key.as_ref() != Some(&self.history.wanted_key()) {
+        if self.log_key.as_ref() != Some(&self.wanted_key()) {
             return None;
         }
-        let commit = self.history.selected_commit()?.clone();
-        Some((commit, self.history.listed_doc().cloned()))
+        let commit = self.selected_commit()?.clone();
+        Some((commit, self.listed_doc().cloned()))
     }
 
-    /// The commits listed (empty while reading).
     #[cfg(test)]
     pub fn history_commits(&self) -> &[CommitInfo] {
-        self.history.commits()
+        self.commits()
     }
 
-    pub(super) fn toggle_history_compare(&mut self, cx: &mut Context<Self>) {
-        self.history.compare = match self.history.compare {
+    pub(super) fn toggle_compare(&mut self, cx: &mut Context<Self>) {
+        self.compare = match self.compare {
             Compare::Commit => Compare::Now,
             Compare::Now => Compare::Commit,
         };
         cx.notify();
     }
 
-    pub fn select_history(&mut self, index: usize, cx: &mut Context<Self>) {
-        if index < self.history.commits().len() {
-            if index != self.history.selected {
+    pub fn select(&mut self, index: usize, cx: &mut Context<Self>) {
+        if index < self.commits().len() {
+            if index != self.selected {
                 self.detail_scroll.set_offset(point(px(0.), px(0.)));
             }
-            self.history.selected = index;
+            self.selected = index;
             self.list_scroll.scroll_to_item(index);
             cx.notify();
         }
     }
 
     /// Start reading the log or the selected commit's detail if what is
-    /// shown is out of date. Called while drawing the tab.
-    pub(super) fn load_history(&mut self, cx: &mut Context<Self>) {
-        let Some(root) = self.history.root.clone() else { return };
-        let key = self.history.wanted_key();
+    /// shown is out of date. Called while drawing the view.
+    pub(super) fn load(&mut self, cx: &mut Context<Self>) {
+        let Some(root) = self.root.clone() else { return };
+        let key = self.wanted_key();
         let wants_doc = key.0 == HistoryScope::Document;
         if wants_doc && key.1.is_none() {
             return;
         }
-        if self.history.stale || self.history.log_key.as_ref() != Some(&key) {
-            self.history.stale = false;
-            let same_list = self.history.log_key.as_ref() == Some(&key);
-            self.history.log_key = Some(key.clone());
+        if self.stale || self.log_key.as_ref() != Some(&key) {
+            self.stale = false;
+            let same_list = self.log_key.as_ref() == Some(&key);
+            self.log_key = Some(key.clone());
             if !same_list {
-                self.history.log = None;
-                self.history.selected = 0;
+                self.log = None;
+                self.selected = 0;
             }
             let path = key.1.clone();
             let task = cx.background_spawn(async move { history::log(&root, path.as_deref(), LIMIT) });
-            self.history._loading_log = Some(cx.spawn(async move |this, cx| {
+            self._loading_log = Some(cx.spawn(async move |this, cx| {
                 let log = task.await.map_err(|e| e.to_string());
                 this.update(cx, |this, cx| {
-                    let kept = this.history.selected_commit().map(|c| c.id.clone());
-                    this.history.log = Some(log);
-                    let commits = this.history.commits();
-                    this.history.selected = kept
+                    let kept = this.selected_commit().map(|c| c.id.clone());
+                    this.log = Some(log);
+                    let commits = this.commits();
+                    this.selected = kept
                         .and_then(|id| commits.iter().position(|c| c.id == id))
                         .unwrap_or(0)
                         .min(commits.len().saturating_sub(1));
-                    this.history.detail = None;
-                    this.history.loading_detail = None;
-                    this.history._loading_detail = None;
+                    this.detail = None;
+                    this.loading_detail = None;
+                    this._loading_detail = None;
                     cx.notify();
                 })
                 .ok();
             }));
             return;
         }
-        let Some(commit) = self.history.selected_commit().cloned() else { return };
-        let doc = self.history.listed_doc().cloned();
-        let detail_key: DetailKey = (commit.id.clone(), key.0, self.history.compare, doc.as_ref().map(|d| d.path.clone()));
-        if self.history.detail.as_ref().is_some_and(|(k, _)| k == &detail_key)
-            || self.history.loading_detail.as_ref() == Some(&detail_key)
+        let Some(commit) = self.selected_commit().cloned() else { return };
+        let doc = self.listed_doc().cloned();
+        let detail_key: DetailKey = (commit.id.clone(), key.0, self.compare, doc.as_ref().map(|d| d.path.clone()));
+        if self.detail.as_ref().is_some_and(|(k, _)| k == &detail_key)
+            || self.loading_detail.as_ref() == Some(&detail_key)
         {
             return;
         }
-        let Some(root) = self.history.root.clone() else { return };
-        let compare = self.history.compare;
+        let Some(root) = self.root.clone() else { return };
+        let compare = self.compare;
         let task = cx.background_spawn(async move { read_detail(&root, &commit, doc.as_ref(), compare) });
         let wanted = detail_key.clone();
-        self.history.loading_detail = Some(detail_key.clone());
-        self.history._loading_detail = Some(cx.spawn(async move |this, cx| {
+        self.loading_detail = Some(detail_key.clone());
+        self._loading_detail = Some(cx.spawn(async move |this, cx| {
             let detail = task.await;
             this.update(cx, |this, cx| {
-                this.history.loading_detail = None;
-                this.history.detail = Some((wanted, detail));
+                this.loading_detail = None;
+                this.detail = Some((wanted, detail));
                 cx.notify();
             })
             .ok();
         }));
         // Keep showing the previous detail until this one is read, unless it
         // was for another commit.
-        if self.history.detail.as_ref().is_some_and(|(k, _)| k.0 != detail_key.0) {
-            self.history.detail = None;
+        if self.detail.as_ref().is_some_and(|(k, _)| k.0 != detail_key.0) {
+            self.detail = None;
         }
+    }
+
+    // ---- Actions ----------------------------------------------------------
+
+    fn on_select_next(&mut self, _: &SelectNext, _: &mut Window, cx: &mut Context<Self>) {
+        let len = self.commits().len();
+        if len > 0 {
+            self.select((self.selected.min(len - 1) + 1).min(len - 1), cx);
+        }
+    }
+
+    fn on_select_previous(&mut self, _: &SelectPrevious, _: &mut Window, cx: &mut Context<Self>) {
+        let len = self.commits().len();
+        if len > 0 {
+            self.select(self.selected.min(len - 1).saturating_sub(1), cx);
+        }
+    }
+
+    fn on_select_first(&mut self, _: &SelectFirst, _: &mut Window, cx: &mut Context<Self>) {
+        if !self.commits().is_empty() {
+            self.select(0, cx);
+        }
+    }
+
+    fn on_select_last(&mut self, _: &SelectLast, _: &mut Window, cx: &mut Context<Self>) {
+        let len = self.commits().len();
+        if len > 0 {
+            self.select(len - 1, cx);
+        }
+    }
+
+    fn on_activate(&mut self, _: &Activate, _: &mut Window, cx: &mut Context<Self>) {
+        if self.compact && self.browsing {
+            self.browsing = false;
+            cx.notify();
+            return;
+        }
+        match self.scope {
+            HistoryScope::Document => self.toggle_compare(cx),
+            HistoryScope::Project => {
+                if let Some(commit) = self.selected_commit() {
+                    cx.emit(HistoryEvent::OpenCommit(commit.id.clone()));
+                }
+            }
+        }
+    }
+
+    fn on_toggle_scope(&mut self, _: &ToggleHistoryScope, _: &mut Window, cx: &mut Context<Self>) {
+        let scope = match self.scope {
+            HistoryScope::Document => HistoryScope::Project,
+            HistoryScope::Project => HistoryScope::Document,
+        };
+        self.set_scope(scope, cx);
+    }
+
+    fn on_toggle_compare(&mut self, _: &ToggleHistoryCompare, _: &mut Window, cx: &mut Context<Self>) {
+        self.toggle_compare(cx);
     }
 }
 

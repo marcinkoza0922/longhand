@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{
-    ActiveTheme as _, Icon, Selectable as _, Sizable as _, StyledExt as _, h_flex,
+    ActiveTheme as _, Icon, IconName, Selectable as _, Sizable as _, StyledExt as _, h_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -100,6 +100,7 @@ impl Workspace {
                 | Doc::Manual(_)
                 | Doc::Settings(_)
                 | Doc::Progress(_)
+                | Doc::History(_)
                 | Doc::Import(_) => {}
             }
         }
@@ -156,6 +157,7 @@ impl Workspace {
                 | Doc::Manual(_)
                 | Doc::Settings(_)
                 | Doc::Progress(_)
+                | Doc::History(_)
                 | Doc::Import(_) => None,
             })
         });
@@ -210,7 +212,8 @@ impl Workspace {
         let mode = self.prose_editor(cx).and_then(|editor| editor.read(cx).mode_label(cx));
         h_flex()
             .h(px(26.))
-            .px_3()
+            .pl_3()
+            .pr_1()
             .gap_4()
             .flex_none()
             .bg(theme.status_bar)
@@ -295,7 +298,6 @@ impl Workspace {
             .children(self.render_push_status(cx))
             .children(self.render_zoom(cx))
             .children(self.agent_button(window, cx))
-            .child(self.render_bottom_panel_toggle(cx))
             .when(matches!(self.pane.save_state, SaveState::Conflict), |this| {
                 this.child(
                     Button::new("conflict-reload")
@@ -315,11 +317,47 @@ impl Workspace {
                 )
             })
             .children(save_status.map(|(label, color)| div().text_color(color).child(label)))
+            .child(self.render_history_button(cx))
+            .child(self.render_search_button(cx))
+            .child(self.render_bottom_panel_toggle(cx))
     }
 }
 
 impl Workspace {
-    /// Visible button in the status bar to show or hide the bottom panel.
+    /// Open the full-page History view, or return to the document if it is open.
+    fn render_history_button(&self, cx: &App) -> impl IntoElement + use<> {
+        let active = self.pane.target() == Some(&BinderRef::History);
+        let tip = if active { "Return to document" } else { "Open History" };
+        div().debug_selector(|| "history-open".into()).flex_none().child(
+            Button::new("history-open")
+                .ghost()
+                .xsmall()
+                .tab_stop(false)
+                .selected(active)
+                .icon(Icon::empty().path("icons/clock.svg"))
+                .label("History")
+                .tooltip(crate::keys::tooltip(tip, &super::ShowHistory, cx))
+                .on_click(|_, window, cx| window.dispatch_action(super::ShowHistory.boxed_clone(), cx)),
+        )
+    }
+
+    /// Open the bottom panel directly to the Search tab.
+    fn render_search_button(&self, cx: &App) -> impl IntoElement + use<> {
+        let active = self.show_bottom_panel && self.bottom_panel.read(cx).tab() == crate::bottom_panel::Tab::Search;
+        div().debug_selector(|| "search-open".into()).flex_none().child(
+            Button::new("search-open")
+                .ghost()
+                .xsmall()
+                .tab_stop(false)
+                .selected(active)
+                .icon(Icon::new(IconName::Search))
+                .tooltip(crate::keys::tooltip("Find and replace in the whole novel", &super::FindInProject, cx))
+                .on_click(|_, window, cx| window.dispatch_action(super::FindInProject.boxed_clone(), cx)),
+        )
+    }
+
+    /// Visible button in the status bar to show or hide the bottom panel,
+    /// aligned with the panel's close button.
     fn render_bottom_panel_toggle(&self, cx: &App) -> impl IntoElement + use<> {
         let shown = self.show_bottom_panel;
         let icon = if shown { "icons/panel-bottom-close.svg" } else { "icons/panel-bottom-open.svg" };
@@ -331,7 +369,6 @@ impl Workspace {
                 .tab_stop(false)
                 .selected(shown)
                 .icon(Icon::empty().path(icon))
-                .label("Panel")
                 .tooltip(crate::keys::tooltip(tip, &super::ToggleBottomPanel, cx))
                 .on_click(|_, window, cx| window.dispatch_action(super::ToggleBottomPanel.boxed_clone(), cx)),
         )

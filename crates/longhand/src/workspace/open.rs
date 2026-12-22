@@ -46,6 +46,7 @@ impl Workspace {
             BinderRef::Calendar(id) => self.open_calendar(id, focus, window, cx),
             BinderRef::Manual => self.open_manual(None, focus, window, cx),
             BinderRef::Settings => self.open_settings(None, focus, window, cx),
+            BinderRef::History => self.open_history(focus, window, cx),
             BinderRef::Import => {}
             BinderRef::Research(path) => self.open_research(path, focus, window, cx),
             BinderRef::Note(path) => self.open_note(path, focus, window, cx),
@@ -75,7 +76,7 @@ impl Workspace {
             BinderRef::Fact(id) => self.project.record::<Fact>(id).is_some(),
             BinderRef::Thread(id) => self.project.record::<Thread>(id).is_some(),
             BinderRef::Finding(id) => self.project.finding(id).is_some(),
-            BinderRef::Manual | BinderRef::Settings | BinderRef::Editorial(_) => true,
+            BinderRef::Manual | BinderRef::Settings | BinderRef::History | BinderRef::Editorial(_) => true,
             // The split view's manuscript isn't kept.
             BinderRef::Import => false,
             BinderRef::Note(path) => self.project.note(path).is_some(),
@@ -361,6 +362,7 @@ impl Workspace {
                 | Doc::Calendar(_)
                 | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
                 | Doc::Settings(_)
+                | Doc::History(_)
                 | Doc::Progress(_)
                 | Doc::Manuscript(_)
                 | Doc::Import(_) => self.story_changed(cx),

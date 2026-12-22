@@ -184,11 +184,11 @@ impl Workspace {
                 (self.vcs.is_some(), "in a project under version control")
             }
             "workspace::RestoreVersion" => {
-                let selected = self.bottom_panel.read(cx).selected_history();
+                let selected = self.history_view.read(cx).selected_history();
                 (selected.is_some_and(|(_, doc)| doc.is_some()), "on a version of this document selected in History")
             }
             "workspace::UndoAgentTask" => {
-                let selected = self.bottom_panel.read(cx).selected_history();
+                let selected = self.history_view.read(cx).selected_history();
                 (selected.is_some_and(|(c, _)| c.agent.is_some()), "on an agent's version selected in History")
             }
             "workspace::DismissFinding"
@@ -276,6 +276,7 @@ impl Workspace {
             | BinderRef::Finding(_)
             | BinderRef::Manual
             | BinderRef::Settings
+            | BinderRef::History
             | BinderRef::Import => false,
         }
     }

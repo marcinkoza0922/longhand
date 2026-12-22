@@ -22,6 +22,8 @@ pub struct MarkSettings {
     pub hide_diagnostics: bool,
     pub hide_revision_marks: bool,
     pub hide_findings: bool,
+    /// Hide TODO and provisional passage marks (shown by default even on a clean page).
+    pub hide_draft_marks: bool,
 }
 
 impl Global for MarkSettings {}
@@ -48,14 +50,15 @@ impl MarkSettings {
     }
 
     pub(super) fn annotation(self, kind: &Kind) -> bool {
-        !self.clean_page
-            && match kind {
-                Kind::Comment => !self.hide_comments,
-                Kind::Suggestion => !self.hide_suggestions,
-                Kind::NoLink | Kind::Link => !self.hide_links,
-                Kind::Revision => !self.hide_revision_marks,
-                Kind::NextTime | Kind::Cut | Kind::SceneVersion | Kind::Bookmark | Kind::ReaderHighlight | Kind::Other(_) => false,
-            }
+        match kind {
+            // Draft marks stay visible even on a clean page unless explicitly hidden.
+            Kind::Todo | Kind::Provisional => !self.hide_draft_marks,
+            Kind::Comment => !self.clean_page && !self.hide_comments,
+            Kind::Suggestion => !self.clean_page && !self.hide_suggestions,
+            Kind::NoLink | Kind::Link => !self.clean_page && !self.hide_links,
+            Kind::Revision => !self.clean_page && !self.hide_revision_marks,
+            Kind::NextTime | Kind::Cut | Kind::SceneVersion | Kind::Bookmark | Kind::ReaderHighlight | Kind::Other(_) => false,
+        }
     }
 
     pub fn checked(self, command: &str) -> bool {

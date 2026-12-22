@@ -35,6 +35,8 @@ pub enum BinderRef {
     Manual,
     /// Settings, open in the editor area (not in the binder).
     Settings,
+    /// Full-page History view, open in the editor area (not in the binder).
+    History,
     /// A manuscript being imported, in the split view (not in the binder).
     Import,
     /// A note, and a folder of notes, by where they are in `notes/`.
@@ -202,6 +204,7 @@ impl BinderRef {
             Self::Finding(id) => format!("finding:{id}").into(),
             Self::Manual => "manual:".into(),
             Self::Settings => "settings:".into(),
+            Self::History => "history:".into(),
             Self::Import => "import:".into(),
             Self::Research(path) => format!("research:{}", path.strip_prefix("research/").unwrap_or(path)).into(),
             Self::ResearchFolder(path) => {
@@ -230,6 +233,7 @@ impl BinderRef {
             "finding" => Self::Finding(slug()?),
             "manual" => Self::Manual,
             "settings" => Self::Settings,
+            "history" => Self::History,
             "import" => Self::Import,
             "research" | "research-folder" => {
                 let path = format!("research/{rest}");
@@ -267,6 +271,7 @@ impl BinderRef {
             | Self::Finding(_)
             | Self::Manual
             | Self::Settings
+            | Self::History
             | Self::Research(_)
             | Self::Note(_) => true,
             Self::Group(_)
