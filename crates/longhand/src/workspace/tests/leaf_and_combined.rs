@@ -45,13 +45,15 @@ fn combined_parent_view_edits_multiple_children_and_saves_each_file(cx: &mut Tes
     let root = project.root().to_path_buf();
 
     let (ws, cx) = open_with_root(cx, &root, UiStateStore::none());
+    cx.update(|window, _| window.activate_window());
     cx.simulate_resize(size(px(1400.), px(960.)));
     cx.run_until_parked();
 
     // Clicking a parent section opens its combined editable view with inline editors for all children.
     click(cx, "binder-row-section:chapter-1");
-    ws.read_with(cx, |ws, _| {
+    ws.read_with(cx, |ws, cx| {
         assert_eq!(ws.pane.target(), Some(&BinderRef::Section(ch1.clone())));
+        assert_eq!(ws.binder.read(cx).selected_item().map(|i| i.id.as_ref()), Some("section:chapter-1"));
     });
     assert!(cx.debug_bounds("reading-editor-untitled-scene").is_some(), "first child editor mounted");
     assert!(cx.debug_bounds("reading-editor-second").is_some(), "second child editor mounted");
@@ -84,7 +86,28 @@ fn combined_parent_view_edits_multiple_children_and_saves_each_file(cx: &mut Tes
     // Opening an empty parent shows the "New <child>" button and creates a child inside it.
     let ch2_row: &'static str = Box::leak(format!("binder-row-section:{ch2}").into_boxed_str());
     click(cx, ch2_row);
+    ws.read_with(cx, |ws, cx| {
+        assert_eq!(ws.binder.read(cx).selected_item().map(|i| i.id.as_ref()), Some(format!("section:{ch2}").as_str()));
+    });
     assert!(cx.debug_bounds("reading-empty-new").is_some(), "empty parent offers a New child button");
+
+    // Reopening the first folder highlights the folder itself, not the last child edited in it.
+    click(cx, "binder-section:chapter-1");
+    ws.read_with(cx, |ws, cx| {
+        assert_eq!(ws.binder.read(cx).selected_item().map(|i| i.id.as_ref()), Some("section:chapter-1"));
+    });
+
+    // Clicking a child editor updates the highlight; clicking the already-open folder moves it back.
+    click(cx, "reading-editor-untitled-scene");
+    ws.read_with(cx, |ws, cx| {
+        assert_eq!(ws.binder.read(cx).selected_item().map(|i| i.id.as_ref()), Some("scene:untitled-scene"));
+    });
+    click(cx, "binder-section:chapter-1");
+    ws.read_with(cx, |ws, cx| {
+        assert_eq!(ws.binder.read(cx).selected_item().map(|i| i.id.as_ref()), Some("section:chapter-1"));
+    });
+
+    click(cx, ch2_row);
     click(cx, "reading-empty-new");
     let reopened = Project::open(&root).unwrap();
     assert_eq!(reopened.structure.scenes_in(&ch2).count(), 1, "created a child text file inside the empty parent");
@@ -102,6 +125,7 @@ fn convert_one_document_to_a_folder_preserving_its_prose(cx: &mut TestAppContext
     let root = project.root().to_path_buf();
 
     let (ws, cx) = open_with_root(cx, &root, UiStateStore::none());
+    cx.update(|window, _| window.activate_window());
     cx.simulate_resize(size(px(1400.), px(960.)));
     let id = project.structure.section_of(&first).unwrap().id.clone();
     cx.simulate_keystrokes("ctrl-1");

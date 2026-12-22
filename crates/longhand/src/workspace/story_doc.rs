@@ -226,7 +226,11 @@ impl Workspace {
             self.open_item(row.clone(), focus_pane, window, cx);
             if self.is_open(&row) {
                 self.pane.places.visited();
-                self.select_open_in_binder(cx);
+                if matches!(row, BinderRef::Section(_)) {
+                    self.select_in_current_tab(&row, cx);
+                } else {
+                    self.select_open_in_binder(cx);
+                }
                 if !focus_pane {
                     self.binder.update(cx, |tree, cx| tree.focus(window, cx));
                 }
