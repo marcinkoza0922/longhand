@@ -174,7 +174,7 @@ impl Field {
 
     /// Whether this field applies to a text file belonging to `leaf_level`.
     pub fn matches_leaf(&self, leaf_level: Option<&Slug>) -> bool {
-        if self.target == "scene" {
+        if self.target == "scene" || self.target == "level:document" {
             return true;
         }
         leaf_level.is_some_and(|level| self.on_level(level))

@@ -54,12 +54,18 @@ impl Project {
     pub(super) fn styled_opening(
         &self, section: &Section, first: Option<&Slug>, highlights: bool, styles: &crate::draft::Styles,
     ) -> Option<Opening> {
+        self.styled_opening_numbered(section, self.chapter_number(section), first, highlights, styles)
+    }
+
+    pub(super) fn styled_opening_numbered(
+        &self, section: &Section, number: usize, first: Option<&Slug>, highlights: bool, styles: &crate::draft::Styles,
+    ) -> Option<Opening> {
         let template = self.chapter_template(section);
         if template.heading == Heading::Title && template.style.is_none() {
             return None;
         }
         let pov = first.and_then(|id| self.scene(id)).and_then(|s| s.meta().pov.as_ref());
-        let text = template.heading_text(self.chapter_number(section), &section.title, self.pov_name(pov));
+        let text = template.heading_text(number, &section.title, self.pov_name(pov));
         let mut inlines = Vec::new();
         for (index, line) in text.trim().split('\n').enumerate() {
             if index > 0 {

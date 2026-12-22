@@ -121,8 +121,13 @@ impl Project {
         self.calendars().iter().map(|(id, _)| id.to_string()).collect::<Vec<_>>().join(", ")
     }
 
-    /// The placed scenes that exist, in reading order.
+    /// The non-excluded placed documents that exist, in reading order.
     pub fn reading_order(&self) -> Vec<Slug> {
-        self.structure.scenes().filter(|s| self.scenes.contains_key(*s)).cloned().collect()
+        self.structure
+            .included_scenes()
+            .into_iter()
+            .filter(|s| self.scenes.contains_key(*s))
+            .cloned()
+            .collect()
     }
 }

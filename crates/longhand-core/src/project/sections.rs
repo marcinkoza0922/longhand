@@ -117,9 +117,11 @@ impl Project {
         self.structure.ancestors(id).iter().map(|s| s.title.as_str()).collect::<Vec<_>>().join(" › ")
     }
 
-    /// What a section's level is called ("Chapter"); its id, if the novel
-    /// has no such level.
+    /// What a section's hint or level is called ("Chapter", "Act", "Folder").
     pub fn level_name(&self, section: &Section) -> String {
+        if let Some(hint) = section.hint {
+            return hint.name().to_owned();
+        }
         self.levels().field_type(&section.level).map_or_else(|| section.level.to_string(), |l| l.name.clone())
     }
 
@@ -299,7 +301,9 @@ impl Project {
     /// Write `structure`, and have it in memory once it is written.
     pub(super) fn set_structure(&mut self, structure: Structure) -> Result<()> {
         structure.validate()?;
-        if structure.has_roles() {
+        if structure.has_format_11() {
+            self.ensure_format(crate::manifest::COLLATION_FORMAT)?;
+        } else if structure.has_roles() {
             self.ensure_format(crate::manifest::ITEM_FORMAT)?;
         } else if structure.sections.iter().any(|s| !s.custom.is_empty()) {
             self.ensure_format(crate::manifest::FIELDS_FORMAT)?;
@@ -460,12 +464,12 @@ impl Project {
 
     pub(super) fn write_structure_and_manifest(&mut self, next: &Structure, text: &str, edited: &str) -> Result<()> {
         let path = self.root.join(MANIFEST_FILE);
-        // Include the item format upgrade in this same manifest write. A
-        // separate ensure_format would invalidate the on-disk check below.
+        // Include any format upgrade in this same manifest write so the on-disk check stays valid.
+        let min_format = next.has_format_11().then_some(crate::manifest::COLLATION_FORMAT)
+            .or_else(|| next.has_roles().then_some(crate::manifest::ITEM_FORMAT));
         let upgraded;
-        let edited = if next.has_roles() && self.manifest.format < crate::manifest::ITEM_FORMAT {
-            let version = i64::from(crate::manifest::ITEM_FORMAT);
-            upgraded = crate::manifest::edit::set_key(edited, "format", Some(&version.into())).map_err(Error::Invalid)?;
+        let edited = if let Some(min) = min_format.filter(|&min| self.manifest.format < min) {
+            upgraded = crate::manifest::edit::set_key(edited, "format", Some(&i64::from(min).into())).map_err(Error::Invalid)?;
             &upgraded
         } else {
             edited

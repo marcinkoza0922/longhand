@@ -66,7 +66,9 @@ impl Workspace {
             } else {
                 None
             };
-            if remove && self.project.book_settings(section).is_some() {
+            if (remove && self.project.book_settings(section).is_some())
+                || self.project.manifest.format < longhand_core::manifest::COLLATION_FORMAT
+            {
                 order.include(Edit::rewriting(root, longhand_core::manifest::MANIFEST_FILE.to_owned())?);
             }
             rewriting = Some(order);

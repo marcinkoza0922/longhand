@@ -45,28 +45,23 @@ impl Project {
         self.manuscript_of(&self.structure.section_of(scene)?.id)
     }
 
-    /// An explicit destination for a series, never an implicit whole-series export.
+    /// Resolve an optional folder/book scope.
     pub fn book_section(&self, id: Option<&Slug>) -> Result<Option<&Section>> {
         match id {
             Some(id) => self
-                .manuscript(id)
+                .structure
+                .section(id)
                 .map(Some)
-                .ok_or_else(|| Error::Invalid(format!("there is no manuscript “{id}” in this project"))),
+                .ok_or_else(|| Error::Invalid(format!("there is no section “{id}” in this project"))),
             None if self.manuscripts().next().is_none() => Ok(None),
             None => Err(Error::Invalid("choose a manuscript in this series first".into())),
         }
     }
 
     pub fn check_book_boundaries(&self) -> Result<()> {
-        if !self.structure.has_roles() && !self.levels().has_manuscripts() {
-            return Ok(());
-        }
         if let Some(mistake) = self.structure.mistakes(self.levels()).first() {
             let title = self.structure.section(&mistake.section).map_or("", |s| s.title.as_str());
             return Err(Error::Invalid(format!("Check “{title}” in Project before exporting. {}", mistake.message)));
-        }
-        if !self.structure.has_roles() && self.manuscripts().next().is_none() {
-            return Err(Error::Invalid("add a manuscript to the project before exporting".into()));
         }
         Ok(())
     }

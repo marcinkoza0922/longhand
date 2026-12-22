@@ -111,6 +111,7 @@ pub const MENUS: &[Menu] = &[
                 ],
             },
             cmd("Add Research…", "workspace::AddResearch"),
+            cmd("Collate…", "workspace::OpenCollate"),
             Item::Submenu {
                 label: "Export",
                 items: &[
@@ -357,7 +358,8 @@ pub const MENUS: &[Menu] = &[
                 ],
             },
             SEP,
-            cmd("Change Role…", "workspace::ChangeRole"),
+            cmd("Exclude / Include in Draft", "workspace::ToggleExcluded"),
+            cmd("Collation Hint…", "workspace::SetHint"),
             cmd("Convert to Folder", "workspace::MakeFolder"),
             cmd("Manuscript Fields…", "workspace::EditStructure"),
             cmd("Manage Schemas…", "workspace::ManageSchemas"),

@@ -139,7 +139,11 @@ impl Section {
     }
 
     pub fn is_file(&self, levels: &Levels) -> bool {
-        if self.role.is_some() {
+        if self.level.as_str() == "document" {
+            true
+        } else if self.level.as_str() == "folder" {
+            false
+        } else if self.role.is_some() || self.hint.is_some() {
             !self.scenes.is_empty()
         } else {
             levels.is_leaf(&self.level)
@@ -151,13 +155,22 @@ impl Section {
     }
 
     pub fn is_chapter(&self, levels: &Levels) -> bool {
-        self.role.map_or_else(
-            || levels.is_chapter_level(&self.level) || (!levels.is_leaf(&self.level) && !self.scenes.is_empty()),
-            |role| role == SectionRole::Chapter,
-        )
+        if let Some(hint) = self.hint {
+            return hint == super::CollationHint::Chapter || hint.is_special_section();
+        }
+        if let Some(role) = self.role {
+            return role == SectionRole::Chapter;
+        }
+        if matches!(self.level.as_str(), "folder" | "document") {
+            return false;
+        }
+        levels.is_chapter_level(&self.level) || (!levels.is_leaf(&self.level) && !self.scenes.is_empty())
     }
 
     pub fn prints_heading(&self, levels: &Levels) -> bool {
+        if let Some(hint) = self.hint {
+            return hint.is_division() || hint == super::CollationHint::Chapter || hint.is_special_section();
+        }
         match self.role {
             None => levels.get(&self.level).is_some_and(|l| l.in_book || l.role.is_some()),
             Some(SectionRole::Plain | SectionRole::Scene | SectionRole::Manuscript) => false,
@@ -190,7 +203,7 @@ impl Structure {
             .unwrap_or(SectionRole::Plain)
     }
 
-    pub fn check_parent(&self, parent: Option<&Slug>, role: SectionRole, levels: &Levels) -> Result<()> {
+    pub fn check_folder_parent(&self, parent: Option<&Slug>, levels: &Levels) -> Result<()> {
         if let Some(id) = parent {
             let section = self.section(id).ok_or_else(|| super::moves::no_section(id))?;
             if section.is_file(levels) {
@@ -200,42 +213,15 @@ impl Structure {
                 )));
             }
         }
-        let outer = self.enclosing_role(parent, levels);
-        if !outer.allows(role) {
-            return Err(Error::Invalid(format!(
-                "{} cannot go inside {}.",
-                role.name(),
-                outer.name()
-            )));
-        }
         Ok(())
     }
 
-    pub fn check_role(&self, id: &Slug, role: SectionRole, levels: &Levels) -> Result<()> {
-        let section = self.section(id).ok_or_else(|| super::moves::no_section(id))?;
-        self.check_parent(section.parent.as_ref(), role, levels)?;
-        let range = self.subtree(id).ok_or_else(|| super::moves::no_section(id))?;
-        self.check_contents(
-            role,
-            self.sections.get(range).unwrap_or_default().iter().skip(1),
-            levels,
-        )
+    pub fn check_parent(&self, parent: Option<&Slug>, _role: SectionRole, levels: &Levels) -> Result<()> {
+        self.check_folder_parent(parent, levels)
     }
 
-    fn check_contents<'a>(
-        &self,
-        outer: SectionRole,
-        mut items: impl Iterator<Item = &'a Section>,
-        levels: &Levels,
-    ) -> Result<()> {
-        if let Some(item) = items.find(|s| !outer.allows(s.role(levels))) {
-            return Err(Error::Invalid(format!(
-                "“{}” is a {} and cannot go inside {}.",
-                item.title,
-                item.role(levels).name().to_lowercase(),
-                outer.name()
-            )));
-        }
+    pub fn check_role(&self, id: &Slug, _role: SectionRole, _levels: &Levels) -> Result<()> {
+        let _ = self.section(id).ok_or_else(|| super::moves::no_section(id))?;
         Ok(())
     }
 
@@ -254,27 +240,20 @@ impl Structure {
     }
 
     pub(super) fn fits(&self, items: &[Section], parent: Option<&Slug>, levels: &Levels) -> bool {
-        let Some(first) = items.first() else { return false };
-        let target = parent.and_then(|id| self.section(id));
-        if !self.has_roles() && !items.iter().any(|s| s.role.is_some()) {
-            return levels.allows(target.map(|s| &s.level), &first.level);
-        }
-        if parent.is_some() && target.is_none_or(|s| s.is_file(levels)) {
+        if items.is_empty() {
             return false;
         }
-        self.check_contents(self.enclosing_role(parent, levels), items.iter(), levels)
-            .is_ok()
+        let target = parent.and_then(|id| self.section(id));
+        parent.is_none() || target.is_some_and(|s| !s.is_file(levels))
     }
 
-    pub(super) fn role_mistakes(&self, levels: &Levels) -> Vec<Mistake> {
-        let mut enclosing = Vec::with_capacity(self.sections.len());
+    /// Pure tree integrity checks: missing/cyclic parents, items inside a
+    /// document, or a Format 10/11 document holding more than one prose file.
+    /// Hints and arbitrary nesting depth are never mistakes.
+    pub(super) fn tree_mistakes(&self, levels: &Levels) -> Vec<Mistake> {
         let mut problems = Vec::new();
         for (s, parent) in self.sections.iter().zip(self.parents()) {
-            let outer = parent
-                .and_then(|ix| enclosing.get(ix).copied())
-                .unwrap_or(SectionRole::Plain);
-            let role = s.role(levels);
-            enclosing.push(if role == SectionRole::Plain { outer } else { role });
+            let modern_doc = s.level.as_str() == "document" || s.role.is_some();
             let message = if s.parent.is_some() && parent.is_none() {
                 "Choose an existing parent outside this item.".into()
             } else if parent
@@ -282,11 +261,7 @@ impl Structure {
                 .is_some_and(|p| p.is_file(levels))
             {
                 "Move this item out of the document.".into()
-            } else if !outer.allows(role) {
-                format!("{} cannot go inside {}.", role.name(), outer.name())
-            } else if s.role.is_none() && levels.get(&s.level).is_none() {
-                format!("Unknown level {}.", s.level)
-            } else if s.role.is_some() && s.scenes.len() > 1 {
+            } else if modern_doc && s.scenes.len() > 1 {
                 "A document can only hold one prose file.".into()
             } else {
                 continue;

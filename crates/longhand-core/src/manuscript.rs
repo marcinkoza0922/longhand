@@ -17,7 +17,6 @@ use crate::{Project, Slug};
 
 mod parse;
 mod opening;
-mod groups;
 pub mod sample;
 pub mod visible;
 pub use opening::Opening;
@@ -186,23 +185,50 @@ impl Book {
         options: &BookOptions,
         highlights: bool,
     ) -> crate::Result<Book> {
-        Self::build(project, manuscript, options, highlights, &project.manifest.styles, None)
+        let plan = crate::collation::CollationPlan::default_for(project, manuscript);
+        Self::build(project, &plan, options, highlights, &project.manifest.styles, None)
+    }
+
+    /// Build a [`Book`] from a resolved [`crate::collation::CollationPlan`],
+    /// including any ephemeral overrides from the Collate workspace.
+    pub fn from_collation(
+        project: &Project,
+        plan: &crate::collation::CollationPlan,
+        options: &BookOptions,
+        highlights: bool,
+    ) -> crate::Result<Book> {
+        Self::build(project, plan, options, highlights, &project.manifest.styles, None)
+    }
+
+    /// Build a [`Book`] from a [`crate::collation::CollationPlan`] with custom print styles.
+    pub fn from_collation_with_styles(
+        project: &Project,
+        plan: &crate::collation::CollationPlan,
+        options: &BookOptions,
+        highlights: bool,
+        styles: &crate::draft::Styles,
+    ) -> crate::Result<Book> {
+        Self::build(project, plan, options, highlights, styles, None)
     }
 
     fn build(
         project: &Project,
-        manuscript: Option<&Slug>,
+        plan: &crate::collation::CollationPlan,
         options: &BookOptions,
         highlights: bool,
         styles: &crate::draft::Styles,
         mut sample: Option<&mut sample::Builder>,
     ) -> crate::Result<Book> {
         project.check_book_boundaries()?;
-        let scope = project.book_section(manuscript)?;
-        let sections = match scope {
-            Some(book) => project.structure.subtree(&book.id).and_then(|range| project.structure.sections.get(range))
-                .ok_or_else(|| crate::Error::Invalid(format!("missing manuscript {}", book.id)))?,
-            None => &project.structure.sections,
+        let manuscript = plan.root.as_ref();
+        let scope = match manuscript {
+            Some(id) => Some(
+                project
+                    .structure
+                    .section(id)
+                    .ok_or_else(|| crate::Error::Invalid(format!("there is no folder “{id}” in this project")))?,
+            ),
+            None => project.book_section(None)?,
         };
         let manifest = &project.manifest;
         let settings = &manifest.export;
@@ -219,15 +245,20 @@ impl Book {
             divisions: Vec::new(),
             notes: Vec::new(),
         };
-        // The level of each division, as its place in the schema.
         let mut depths: Vec<usize> = Vec::new();
-        for (chapter, scene_ids) in groups::reading_order(project, sections) {
-            if let Some(sample) = &mut sample && !sample.includes(&chapter.id) {
+        for collated in &plan.chapters {
+            if let Some(sample) = &mut sample && !sample.includes(&collated.id) {
                 continue;
             }
-            let template = project.template(crate::templates::Kind::Chapter, manuscript, chapter.template.as_ref());
-            let mut scenes = Vec::new();
-            for id in &scene_ids {
+            let section = project.structure.section(&collated.id);
+            let template = project.template(
+                crate::templates::Kind::Chapter,
+                manuscript,
+                section.and_then(|s| s.template.as_ref()),
+            );
+            let mut scenes: Vec<Scene> = Vec::new();
+            for item in &collated.scenes {
+                let id = &item.id;
                 let Some(file) = project.scene(id) else {
                     if sample.is_some() {
                         return Err(crate::Error::Invalid(format!("Check the missing scene “{id}” before exporting.")));
@@ -240,7 +271,7 @@ impl Book {
                     continue;
                 }
                 let (mut content, words) = if let Some(sample) = &mut sample {
-                    let Some(scene) = sample.scene(&chapter.id, id, file.prose(), highlights) else { continue };
+                    let Some(scene) = sample.scene(&collated.id, id, file.prose(), highlights) else { continue };
                     scene
                 } else {
                     let prose = crate::draft::output::reader_text(file.prose(), highlights);
@@ -251,48 +282,51 @@ impl Book {
                 let offset = book.notes.len();
                 let index = book.chapters.len();
                 book.notes.extend(content.notes.into_iter().map(|mut blocks| {
-                    // A note may refer to another of the scene's notes.
                     renumber_notes(&mut blocks, offset);
                     Note { chapter: index, blocks }
                 }));
                 let mut blocks = content.blocks;
                 renumber_notes(&mut blocks, offset);
-                scenes.push(Scene {
-                    marker: project.scene_marker(template, manuscript, meta).map(str::to_owned),
-                    id: id.clone(),
-                    title: meta.title.clone(),
-                    status: meta.status,
-                    blocks,
-                    words,
-                });
+                if item.continue_prev && let Some(prev) = scenes.last_mut() {
+                    prev.blocks.extend(blocks);
+                    prev.words += words;
+                } else {
+                    scenes.push(Scene {
+                        marker: project.scene_marker(template, manuscript, meta).map(str::to_owned),
+                        id: id.clone(),
+                        title: meta.title.clone(),
+                        status: meta.status,
+                        blocks,
+                        words,
+                    });
+                }
             }
             if !scenes.is_empty() {
                 let first = scenes.iter().find(|s| !s.blocks.is_empty()).map(|s| &s.id);
-                let heading = chapter.is_chapter(project.levels());
-                let opening = heading.then(|| project.styled_opening(chapter, first, highlights, styles)).flatten();
-                let title = if heading || chapter.prints_heading(project.levels()) {
-                    chapter.title.clone()
+                let opening = match (collated.numbered, section) {
+                    (Some(number), Some(sec)) => {
+                        project.styled_opening_numbered(sec, number, first, highlights, styles)
+                    }
+                    _ => None,
+                };
+                let title = if collated.print_title {
+                    collated.title.clone()
                 } else {
                     String::new()
                 };
-                book.chapters.push(Chapter { opening, id: chapter.id.clone(), title, scenes });
+                book.chapters.push(Chapter { opening, id: collated.id.clone(), title, scenes });
                 let end = book.chapters.len();
-                let ancestors = project.structure.ancestors(&chapter.id);
-                let inside = match scope {
-                    Some(book_sec) => match ancestors.iter().position(|s| s.id == book_sec.id) {
-                        Some(pos) => ancestors.get(pos + 1..).unwrap_or_default(),
-                        None => &[],
-                    },
-                    None => ancestors.as_slice(),
-                };
-                for (depth, section) in inside.iter().filter(|s| s.prints_heading(project.levels())
-                    && !s.is_manuscript(project.levels())).enumerate() {
-                    if let Some(division) = book.divisions.iter_mut().find(|d| d.id == section.id) {
+                for (depth, (div_id, div_title, _)) in collated.divisions.iter().enumerate() {
+                    if let Some(division) = book.divisions.iter_mut().find(|d| &d.id == div_id) {
                         division.chapters.end = end;
                         continue;
                     }
-                    let (id, title) = (section.id.clone(), section.title.clone());
-                    book.divisions.push(Division { id, title, level: 1, chapters: end - 1..end });
+                    book.divisions.push(Division {
+                        id: div_id.clone(),
+                        title: div_title.clone(),
+                        level: 1,
+                        chapters: end - 1..end,
+                    });
                     depths.push(depth);
                 }
             }

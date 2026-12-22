@@ -458,6 +458,7 @@ mod returned;
 mod review;
 pub(crate) mod revision;
 mod save;
+mod collate;
 mod search;
 mod sections;
 mod items;

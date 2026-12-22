@@ -125,17 +125,18 @@ fn free_folders_and_documents_in_a_chapter(cx: &mut TestAppContext) {
     let project = longhand_core::Project::open(&root).unwrap();
     let item = project.structure.section_of(&slug("home")).unwrap();
     assert_eq!(item.parent, Some(slug("letters")));
-    assert_eq!(item.role, Some(longhand_core::structure::SectionRole::Plain));
+    assert_eq!(item.level, slug("document"));
+    assert_eq!(item.hint, None);
 }
 
 #[gpui::test]
-fn a_section_where_the_levels_dont_allow_it_is_marked(cx: &mut TestAppContext) {
+fn a_section_with_missing_parent_is_marked(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup_with_root(cx);
     let before = workspace.read_with(cx, |ws, _| ws.binder_rows.get().cloned().expect("drawn binder"));
     write_structure(
         &root,
-        "[[section]]\nlevel = \"chapter\"\nid = \"chapter-1\"\ntitle = \"C\"\nscenes = [\"untitled-scene\"]\n\n\
-         [[section]]\nlevel = \"part\"\nid = \"one\"\nin = \"chapter-1\"\ntitle = \"One\"\n",
+        "[[section]]\nlevel = \"folder\"\nid = \"chapter-1\"\ntitle = \"C\"\n\n\
+         [[section]]\nlevel = \"folder\"\nid = \"one\"\nin = \"missing-parent\"\ntitle = \"One\"\n",
     );
     workspace.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
     workspace.read_with(cx, |ws, _| {
@@ -158,9 +159,7 @@ fn the_page_works_from_the_keyboard(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert!(workspace.read_with(cx, |ws, _| ws.novel_settings_view()).is_some(), "Enter doesn't close the dialog");
-    assert!(cx.debug_bounds("schema-level:part").is_some(), "opened the unified Schemas tree");
-
+    assert!(cx.debug_bounds("schema-level:folder").is_some(), "opened the unified Schemas tree");
     assert!(cx.debug_bounds("schema-level:document").is_some());
-    assert!(cx.debug_bounds("schema-level:act").is_some());
     assert!(cx.debug_bounds("tree-add-top-level").is_none());
 }

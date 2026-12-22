@@ -237,29 +237,13 @@ impl Project {
     /// `Scene`), or a leaf section itself.
     pub(super) fn scene_holder(&self, id: &Slug) -> Result<(&Section, Option<Slug>)> {
         let section = self.structure.section(id).ok_or_else(|| no_section(id))?;
-        if self.structure.has_roles() {
-            self.structure.check_parent(Some(id), SectionRole::Plain, self.levels())?;
-            return Ok((section, Some(SectionRole::Scene.field_id(true))));
-        }
         if let Some(leaf) = self.levels().leaf_child(Some(&section.level)) {
             return Ok((section, Some(leaf.id.clone())));
         }
         if section.is_file(self.levels()) {
             return Ok((section, None));
         }
-        let scene = SectionRole::Scene.field_id(true);
-        if self.levels().allows(Some(&section.level), &scene) {
-            return Ok((section, Some(scene)));
-        }
-        let target = self
-            .levels()
-            .children(Some(&section.level))
-            .into_iter()
-            .next()
-            .unwrap_or_else(|| self.levels().lowest_under(&section.level))
-            .lower();
-        let title = &section.title;
-        Err(Error::Invalid(format!("“{title}” can't hold scenes itself; they go in a {target}")))
+        Ok((section, Some(Slug::new("document").expect("valid slug"))))
     }
 
     /// Create a new leaf-level text file (both its `SceneFile` and its leaf
@@ -330,6 +314,9 @@ impl Project {
         }
         let leaf = self.scene_holder(chapter)?.1;
         if let Some(leaf_level) = leaf {
+            if leaf_level.as_str() == "document" || self.levels().get(&leaf_level).is_none() {
+                return self.new_document(title, Some(chapter), Some(index), None, prose, fill);
+            }
             return self.create_leaf_item(&leaf_level, title, Some(chapter), Some(index), prose, fill);
         }
         let pov = self.initial_pov(chapter, None);
@@ -430,8 +417,8 @@ impl Project {
         self.words.get(id).copied().unwrap_or(0)
     }
 
-    /// Words in all placed scenes.
+    /// Words in all included (non-excluded) placed documents.
     pub fn manuscript_word_count(&self) -> usize {
-        self.structure.scenes().map(|s| self.scene_word_count(s)).sum()
+        self.structure.included_scenes().into_iter().map(|s| self.scene_word_count(s)).sum()
     }
 }

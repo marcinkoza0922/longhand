@@ -4,15 +4,15 @@
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::*;
 use longhand_core::levels::Levels;
-use longhand_core::structure::SectionRole;
 
 use super::super::{
-    ChangeRole, MakeFolder, DeleteItem, DismissFinding, EditEntityType, EditSchema, EditStructure, ManageSchemas, MergeWithNextScene,
-    MoveNote, MoveTo, MoveToCodex, MoveToGroup, MoveToNotes, NewCalendar, NewEvent, NewFinding, OpenCorkboard,
-    OpenFindings, OpenItem, OpenKnowledge, OpenOutline, OpenReading, OpenThreads, OpenTimeline, OpenToSide,
-    RenameItem, ReopenFinding, ResolveFinding, SetNoteTemplate, ToggleEmptyTypes, TrackCodexFact, Workspace,
+    DeleteItem, DismissFinding, EditEntityType, EditSchema, EditStructure, MakeFolder, ManageSchemas,
+    MergeWithNextScene, MoveNote, MoveTo, MoveToCodex, MoveToGroup, MoveToNotes, NewCalendar, NewEvent, NewFinding,
+    OpenCollate, OpenCorkboard, OpenFindings, OpenItem, OpenKnowledge, OpenOutline, OpenReading, OpenThreads,
+    OpenTimeline, OpenToSide, RenameItem, ReopenFinding, ResolveFinding, SetHint, SetNoteTemplate, ToggleEmptyTypes,
+    ToggleExcluded, TrackCodexFact, Workspace,
 };
-use super::adding::{Addition, in_codex, in_entity_type, in_notes, in_section};
+use super::adding::{Addition, in_codex, in_entity_type, in_manuscript, in_notes};
 use crate::binder::{self, BinderRef};
 
 pub(super) struct RowMenu {
@@ -23,9 +23,8 @@ pub(super) struct RowMenu {
 
 struct RowContext {
     schema: String,
-    section_level: Option<SectionRole>,
-    scene_level_name: String,
     placed: bool,
+    excluded: bool,
     codex_type_name: Option<String>,
     is_event_type: bool,
     calendar_renamable: bool,
@@ -37,7 +36,7 @@ impl RowMenu {
         Self { menu, workspace, row: row.clone() }
     }
 
-    pub(super) fn build(self, levels: &Levels, empty_types: bool, split: &'static str, cx: &App) -> PopupMenu {
+    pub(super) fn build(self, _levels: &Levels, empty_types: bool, split: &'static str, cx: &App) -> PopupMenu {
         let row = self.row.clone();
         let parsed = BinderRef::parse(&row);
         let ctx = self.workspace.upgrade().map(|ws| {
@@ -45,18 +44,18 @@ impl RowMenu {
             let schema = parsed
                 .as_ref()
                 .and_then(|item| ws.schema_for(item))
-                .map(|(_, name)| format!("Edit {} schema…", name.to_lowercase()))
-                .unwrap_or_else(|| "Edit schema…".into());
-            let section_level = match &parsed {
-                Some(BinderRef::Section(id)) => Some(ws.project.parent_role(Some(id))),
-                _ => None,
-            };
-            let scene_level_name = match &parsed {
-                Some(BinderRef::Scene(id)) => ws
-                    .project
-                    .scene_level(id)
-                    .map_or_else(|| levels.lowest().lower(), |l| l.lower()),
-                _ => levels.lowest().lower(),
+                .map(|(_, name)| format!("Edit {} fields…", name.to_lowercase()))
+                .unwrap_or_else(|| "Edit fields…".into());
+            let (placed, excluded) = match &parsed {
+                Some(BinderRef::Section(id)) => (
+                    true,
+                    ws.project.structure.section(id).is_some_and(|s| s.excluded),
+                ),
+                Some(BinderRef::Scene(id)) => match ws.project.structure.section_of(id) {
+                    Some(sec) => (true, sec.excluded),
+                    None => (false, false),
+                },
+                _ => (false, false),
             };
             let (codex_type_name, is_event_type) = match &parsed {
                 Some(BinderRef::EntityType(id)) => {
@@ -70,9 +69,8 @@ impl RowMenu {
             };
             RowContext {
                 schema,
-                section_level,
-                scene_level_name,
-                placed: matches!(&parsed, Some(BinderRef::Scene(id)) if ws.project.structure.section_of(id).is_some()),
+                placed,
+                excluded,
                 codex_type_name,
                 is_event_type,
                 calendar_renamable,
@@ -80,10 +78,9 @@ impl RowMenu {
             }
         });
         let ctx = ctx.unwrap_or_else(|| RowContext {
-            schema: "Edit schema…".into(),
-            section_level: None,
-            scene_level_name: levels.lowest().lower(),
+            schema: "Edit fields…".into(),
             placed: false,
+            excluded: false,
             codex_type_name: None,
             is_event_type: false,
             calendar_renamable: false,
@@ -97,17 +94,14 @@ impl RowMenu {
         let row = self.row.clone();
         let item = PopupMenuItem::new(label).action(action.boxed_clone()).on_click(move |_, window, cx| {
             let (workspace, row, action) = (workspace.clone(), row.clone(), action.boxed_clone());
-            // Let the menu restore focus before opening a picker or another pane.
             window.defer(cx, move |window, cx| {
                 let Some(ws) = workspace.upgrade() else { return };
                 let focus = ws.update(cx, |ws, cx| {
-                    // A project refresh could have removed the row while the menu was open.
                     ws.binder.read(cx).index_of(&row)?;
                     ws.context_row = Some(row);
                     Some(ws.focus.clone())
                 });
                 if let Some(focus) = focus {
-                    // Dispatch on the handle synchronously so the override is scoped to this action.
                     focus.dispatch_action(action.as_ref(), window, cx);
                     ws.update(cx, |ws, _| ws.context_row = None);
                 }
@@ -140,6 +134,7 @@ fn row_menu(
         true => menu.menu(split, Box::new(OpenToSide)).separator(),
         false => menu,
     };
+    let exclude_label = if ctx.excluded { "Include in draft" } else { "Exclude from draft" };
     match item {
         Some(BinderRef::Editorial(_) | BinderRef::Manuscript(_) | BinderRef::Research(_)) => {
             menu.menu("Open", Box::new(OpenItem))
@@ -147,26 +142,27 @@ fn row_menu(
         Some(BinderRef::Scene(_)) => {
             let menu = menu.menu("Rename…", Box::new(RenameItem)).menu("Move to…", Box::new(MoveTo));
             let menu = if ctx.placed {
-                menu.menu("Change role…", Box::new(ChangeRole))
+                menu.menu(exclude_label, Box::new(ToggleExcluded))
+                    .menu("Collation hint…", Box::new(SetHint))
                     .menu("Convert to folder", Box::new(MakeFolder))
             } else {
                 menu
             };
-            menu.menu(format!("Merge with next {}…", ctx.scene_level_name), Box::new(MergeWithNextScene))
+            menu.menu("Merge with next document…", Box::new(MergeWithNextScene))
                 .menu(ctx.schema, Box::new(EditSchema))
                 .separator()
                 .menu("Delete…", Box::new(DeleteItem))
         }
-        Some(BinderRef::Section(_)) => {
-            let additions = ctx.section_level.map(in_section).unwrap_or_default();
-            let menu = if additions.is_empty() { menu } else { add_items(menu, &additions).separator() };
-            menu.menu("Rename…", Box::new(RenameItem))
-                .menu("Move to…", Box::new(MoveTo))
-                .menu("Change role…", Box::new(ChangeRole))
-                .menu(ctx.schema, Box::new(EditSchema))
-                .separator()
-                .menu("Delete…", Box::new(DeleteItem))
-        }
+        Some(BinderRef::Section(_)) => add_items(menu, &in_manuscript())
+            .separator()
+            .menu(exclude_label, Box::new(ToggleExcluded))
+            .menu("Collation hint…", Box::new(SetHint))
+            .separator()
+            .menu("Rename…", Box::new(RenameItem))
+            .menu("Move to…", Box::new(MoveTo))
+            .menu(ctx.schema, Box::new(EditSchema))
+            .separator()
+            .menu("Delete…", Box::new(DeleteItem)),
         Some(BinderRef::Entity(_)) => menu
             .menu("Rename…", Box::new(RenameItem))
             .menu("Change type…", Box::new(MoveToGroup))
@@ -230,7 +226,9 @@ fn row_menu(
             menu.menu = menu.menu.menu_with_check("Show empty types", empty_types, Box::new(ToggleEmptyTypes));
             menu
         }
-        _ if *row == binder::MANUSCRIPT.id() => add_items(menu, &in_section(SectionRole::Manuscript))
+        _ if *row == binder::MANUSCRIPT.id() => add_items(menu, &in_manuscript())
+            .separator()
+            .menu("Collate…", Box::new(OpenCollate))
             .menu("Manuscript fields…", Box::new(EditStructure))
             .separator()
             .menu("Corkboard", Box::new(OpenCorkboard))

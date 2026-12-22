@@ -133,38 +133,50 @@ Saving templates or explicit assignments switches the project to
 [format 7](files.md#the-project-folder). Older versions cannot open it.
 
 ## Levels
-<!-- keywords: roles, parts, acts, books, volumes, prologue, sequence, hierarchy, manuscript structure, schema -->
+<!-- keywords: hints, roles, collate, exclude, set aside, parts, acts, books, volumes, prologue, interlude, denouement, epilogue, appendix, glossary, sequence, hierarchy, manuscript structure -->
 
-Arrange documents and folders in the order you want readers to see them.
-A plain folder groups drafts without printing its name. Click it to work on
-all its documents together in [Continuous draft](planning.md#continuous-draft).
+The binder is an ordered tree of **folders** and **documents** to any depth,
+with no schema enforcement. Drag any folder or document anywhere in the tree
+(even placing an Act-hinted folder inside another Act-hinted folder).
 
-Right-click a document or folder and choose **Change role…**. Choose
-**None** to remove its role. A title such as *Chapter 3* by itself has no
-effect on the printed book.
+**Exclude from draft.** Right-click any folder or document and choose
+**Exclude from draft** ({workspace::ToggleExcluded}) to set it aside without
+deleting it. Excluded items appear muted in the binder and stay out of word
+counts, Progress goals, Story continuity and the default collation, while
+remaining editable and linked to the Codex. Exclusion is inherited by a
+folder’s descendants and stored independently of hints, so dragging a
+chapter into an excluded `Set Aside` folder preserves its hint.
 
-| Choose | When you want |
-|---|---|
-| **Manuscript** | A work you can export separately |
-| **Book** | A large division within one work |
-| **Part** or **Act** | A division with a printed title |
-| **Chapter** | One chapter heading for a single document or a whole folder |
-| **Scene** | A scene without a printed title |
+**Collation hints.** Right-click any folder or document and choose
+**Collation hint…** ({workspace::SetHint}) to give the collator a hint
+(or clear it back to **Auto**). Hints never block binder edits.
 
-Skip any levels you like. A role can contain only roles farther down the
-table, even with plain folders in between. For example, you can put scenes
-inside a chapter, but another chapter or an act must go outside it. **Change
-role…** offers choices that fit both the parent and the contents.
+| Category | Hints | Default effect when collating |
+|---|---|---|
+| **Structure** | **Volume**, **Book**, **Part**, **Act** | Major division heading or divider page |
+| | **Chapter** | Numbered chapter opening |
+| | **Scene** | Prose unit separated by a scene break |
+| | **Group** | Transparent organizing folder — no heading printed |
+| **Front matter** | **Dedication**, **Foreword**, **Preface**, **Introduction**, **Prologue** | Unnumbered opening section |
+| **Body** | **Interlude** | Unnumbered special section within the body |
+| **Closing & back** | **Denouement**, **Epilogue**, **Afterword**, **Acknowledgments**, **Appendix**, **Glossary** | Unnumbered closing or back-matter section |
 
-To draft a chapter in one file, choose **New document…**, give it a title
-and change its role to **Chapter**. To divide it later, choose **Convert to
-folder**. The chapter keeps its title and your original text becomes its first
-child. **Split scene here** does this automatically when splitting a chapter
-or manuscript document. Use binder undo to undo a role change or conversion.
+**Collating the manuscript.** Choose **File › Collate…** ({workspace::OpenCollate})
+to assemble the binder into a complete draft. Collation walks non-excluded
+items in binder reading order, applies your hints, and auto-detects clean
+hierarchies for unhinted folders (for example `Folder › Folder › Document`
+becomes `Part › Chapter › Scene`). Inside **Collate**, you can override
+inclusions, designations (including **Continue** for seamless no-break joins)
+and scope for that session, inspect the assembled outline, and click
+**Export collated draft…** — without saving brittle per-item overrides back
+to the binder.
 
-Longhand saves these changes in [format 10](files.md#the-project-folder).
-Older versions cannot open the updated project. If an outside edit leaves a
-misplaced item, point at its binder warning and move it or change its role.
+To draft a chapter in one document and split it later, choose **Convert to
+folder** ({workspace::MakeFolder}). The folder keeps its title, hint and
+exclusion state, and your original text becomes its first child document.
+
+Longhand saves exclusions and hints in [format 11](files.md#the-project-folder).
+Older versions cannot open the upgraded project.
 
 ## Writing a series
 <!-- keywords: volume, books, multiple manuscripts, shared codex, anthology, sequel -->
@@ -180,8 +192,9 @@ To group several works, choose **New top-level folder…** from the same
 You can also drag existing manuscripts into it. To see all works together,
 click the **Manuscript** tab again while it’s selected.
 
-If your volumes already have their own folders, choose **Change role… ›
-Manuscript** on each folder. A single document can also be a manuscript.
+If your volumes already have their own folders, you can hint each with
+**Collation hint… › Book** (or **Volume**) and choose its folder in
+**File › Collate…** when assembling a draft.
 
 Each manuscript has its own title, chapter numbering, export, cover and
 goals. All share the Codex. Select a manuscript before importing into it.
@@ -234,8 +247,8 @@ Rest on a collapsed row to open it, or near the top or bottom of the binder to s
 
 Right-click a row for its commands. The menu leaves your current page in place. **Open in right pane** or **Open in left pane** opens the item [in the other pane](getting-started.md#two-documents-side-by-side). Each folder offers only the **New** commands for the roles or entry type it can contain, along with **Rename…**, **Move to…**, **Edit … schema…** and **Delete…**.
 
-- **Manuscript** offers its top-level **New** items, **Manuscript fields…**, and links to **Corkboard**, **Outline**, **Threads** and **Continuous draft**.
-- A placed document offers **Change role…**, **Convert to folder**, **Rename…**, **Move to…**, **Merge with next …**, **Edit … schema…** and **Delete…**.
+- **Manuscript** offers **New document…**, **New folder…**, **Collate…**, **Manuscript fields…**, and links to **Corkboard**, **Outline**, **Threads** and **Continuous draft**.
+- A placed folder or document offers **Exclude from draft** / **Include in draft**, **Collation hint…**, **Convert to folder** (on documents), **Rename…**, **Move to…**, **Merge with next document…** (on documents), **Edit … fields…** and **Delete…**.
 - **Codex** offers **New entry…**, **Manage schemas…** and **Show empty types**. A Codex type or subtype offers **New \<type\>…**, **Edit … schema…** and **Delete…** (and **Events** also offers **Open timeline**). An entry offers **Rename…**, **Change type…**, **Edit … schema…**, **Move to Notes…** and **Delete…**. **Timeline** and **Knowledge Matrix** offer quick shortcuts to open their view or create an event or fact.
 - **Editorial** includes **Findings** (showing the open findings count).
 - The rows of **Notes** have [their own commands](notes.md#making-and-arranging-notes).

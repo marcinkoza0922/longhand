@@ -18,6 +18,7 @@ mod app;
 mod assets;
 mod choice_select;
 mod codex;
+mod collation;
 mod bottom_panel;
 mod binder;
 mod commands;

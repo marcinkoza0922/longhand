@@ -91,25 +91,32 @@ impl Sample {
     pub fn with_styles(
         project: &Project, manuscript: Option<&Slug>, selection: &Selection, styles: &crate::draft::Styles,
     ) -> Result<Self> {
+        let plan = crate::collation::CollationPlan::default_for(project, manuscript);
+        Self::from_collation_with_styles(project, &plan, selection, styles)
+    }
+
+    /// Build a reader sample from an explicit [`crate::collation::CollationPlan`].
+    pub fn from_collation_with_styles(
+        project: &Project,
+        plan: &crate::collation::CollationPlan,
+        selection: &Selection,
+        styles: &crate::draft::Styles,
+    ) -> Result<Self> {
         project.check_book_boundaries()?;
-        let scope = project.book_section(manuscript)?;
-        let sections = scope.and_then(|book| project.structure.subtree(&book.id))
-            .and_then(|range| project.structure.sections.get(range)).unwrap_or(&project.structure.sections);
-        let available: Vec<_> = super::groups::reading_order(project, sections)
-            .into_iter().map(|(s, _)| s).collect();
+        let available: Vec<&Slug> = plan.chapters.iter().map(|c| &c.id).collect();
         let chosen = choose(&selection.chapters, available.len())?;
         let mut builder = Builder {
             selected: available
                 .iter()
                 .enumerate()
                 .filter(|(i, _)| chosen.contains(&(i + 1)))
-                .map(|(_, s)| s.id.clone())
+                .map(|(_, id)| (*id).clone())
                 .collect(),
             remaining: selection.limit.unwrap_or(usize::MAX),
             ..Builder::default()
         };
         let options = BookOptions { min_status: selection.min_status };
-        let mut book = Book::build(project, manuscript, &options, selection.highlights, styles, Some(&mut builder))?;
+        let mut book = Book::build(project, plan, &options, selection.highlights, styles, Some(&mut builder))?;
         // Document properties should only name the writer by the public byline.
         book.author.clone_from(&book.byline);
         if builder.stopped.is_some() && book.word_count() == 0 {
@@ -122,7 +129,7 @@ impl Sample {
         let mut chapters = Vec::new();
         for (index, chapter) in book.chapters.iter().enumerate() {
             let number =
-                available.iter().position(|s| s.id == chapter.id).expect("only selected chapters are built") + 1;
+                available.iter().position(|id| *id == &chapter.id).expect("only selected chapters are built") + 1;
             let mut scenes = Vec::new();
             for (i, scene) in chapter.scenes.iter().enumerate() {
                 let cut = maps.next().expect("one map per included scene");

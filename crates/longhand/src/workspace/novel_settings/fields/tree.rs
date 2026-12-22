@@ -40,13 +40,21 @@ impl Page {
         rows.push(project_root.into_any_element());
 
         if project_open {
-            for level in levels.field_types() {
+            // Standard manuscript planning targets are Folder and Document, plus any
+            // legacy level target that already has custom fields defined on disk.
+            let visible_levels: Vec<_> = levels
+                .field_types()
+                .filter(|level| {
+                    matches!(level.id.as_str(), "folder" | "document")
+                        || p.manifest.manuscript.fields.iter().any(|f| f.on_level(&level.id))
+                })
+                .collect();
+            for level in visible_levels {
                 let id = level.id.clone();
                 let key = format!("level:{id}");
                 let count = self.definitions_for(&key, p).len();
                 let icon = match id.as_str() {
                     "folder" => LucideIcon::Folder,
-                    "manuscript" => LucideIcon::BookMarked,
                     "document" | "scene" => LucideIcon::FileText,
                     _ => LucideIcon::BookOpen,
                 };

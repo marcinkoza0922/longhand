@@ -139,11 +139,11 @@ pub fn apply(project: &mut Project, plan: &ImportPlan, source: &str) -> Result<I
 /// Append to the selected book. A missing or stale destination fails before
 /// writing the first chapter.
 pub fn apply_into(project: &mut Project, plan: &ImportPlan, source: &str, manuscript: Option<&Slug>) -> Result<ImportSummary> {
-    use crate::structure::SectionRole;
+    use crate::structure::CollationHint;
     if project.book_section(manuscript)?.is_some_and(|s| s.is_file(project.levels())) {
-        return Err(Error::Invalid("Convert this manuscript to a folder before importing into it.".into()));
+        return Err(Error::Invalid("Convert this document to a folder before importing into it.".into()));
     }
-    let explicit = project.structure.has_roles();
+    let modern = project.structure.has_format_11() || project.structure.has_roles() || project.structure.sections.is_empty();
     // Check every path before writing anything, so a bad plan writes nothing.
     let notes: Vec<(PathBuf, &str)> =
         plan.notes.iter().map(|n| Ok((safe_relative(&n.path)?, n.text.as_str()))).collect::<Result<_>>()?;
@@ -170,13 +170,14 @@ pub fn apply_into(project: &mut Project, plan: &ImportPlan, source: &str, manusc
                 continue;
             }
             let title = non_empty(&section.title, "Untitled");
-            let id = if explicit {
-                let role = match section.up {
-                    1 => SectionRole::Part,
-                    2 => SectionRole::Book,
-                    _ => SectionRole::Plain,
+            let id = if modern {
+                let hint = match section.up {
+                    1 => Some(CollationHint::Part),
+                    2 => Some(CollationHint::Book),
+                    3 => Some(CollationHint::Volume),
+                    _ => None,
                 };
-                project.create_folder(role, title, inside.as_ref())?
+                project.new_folder(title, inside.as_ref(), None, hint)?
             } else {
                 let divisions = levels.divisions();
                 let Some(level) = divisions.iter().nth_back(section.up.saturating_sub(1)) else { continue };
@@ -187,21 +188,35 @@ pub fn apply_into(project: &mut Project, plan: &ImportPlan, source: &str, manusc
             summary.sections += 1;
         }
         let title = non_empty(&chapter.title, "Untitled chapter");
-        let chapter_id = if explicit {
-            project.create_folder(SectionRole::Chapter, title, inside.as_ref())?
+        let chapter_id = if modern {
+            project.new_folder(title, inside.as_ref(), None, Some(CollationHint::Chapter))?
         } else {
             project.append_section(&levels.chapter_level().id, title, inside.as_ref())?
         };
         summary.chapters += 1;
         for (index, scene) in chapter.scenes.iter().enumerate() {
             let title = non_empty(&scene.title, crate::scene::UNTITLED);
-            let id = project.create_scene_with(&chapter_id, index, title, &scene.prose, |meta| {
-                meta.synopsis = scene.synopsis.clone();
-                if let Some(status) = scene.status {
-                    meta.status = status;
-                }
-                meta.extra.extend(scene.extra.iter().map(|(k, v)| (k.clone(), v.clone())));
-            })?;
+            let compile_off = scene.extra.get("compile").and_then(serde_json::Value::as_bool) == Some(false);
+            let id = if modern {
+                project.new_document(title, Some(&chapter_id), Some(index), None, &scene.prose, |meta| {
+                    meta.synopsis = scene.synopsis.clone();
+                    if let Some(status) = scene.status {
+                        meta.status = status;
+                    }
+                    meta.extra.extend(scene.extra.iter().map(|(k, v)| (k.clone(), v.clone())));
+                })?
+            } else {
+                project.create_scene_with(&chapter_id, index, title, &scene.prose, |meta| {
+                    meta.synopsis = scene.synopsis.clone();
+                    if let Some(status) = scene.status {
+                        meta.status = status;
+                    }
+                    meta.extra.extend(scene.extra.iter().map(|(k, v)| (k.clone(), v.clone())));
+                })?
+            };
+            if compile_off && let Some(sec_id) = project.structure.section_of(&id).map(|s| s.id.clone()) {
+                project.set_section_excluded(&sec_id, true)?;
+            }
             summary.scenes += 1;
             if let Some(text) = scene.notes.as_deref().filter(|t| !t.trim().is_empty()) {
                 let label = title.replace('[', "\\[").replace(']', "\\]");

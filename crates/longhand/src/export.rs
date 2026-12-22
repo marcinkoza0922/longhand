@@ -115,6 +115,8 @@ pub struct Request {
     pub record: bool,
     pub highlights: bool,
     pub book_id: Option<longhand_core::Slug>,
+    /// Ephemeral collation overrides when launched from Collate.
+    pub collation: Option<longhand_core::collation::CollationOverrides>,
     /// A fresh, optional name for the full project at export time.
     pub snapshot: Option<String>,
     pub format: Format,

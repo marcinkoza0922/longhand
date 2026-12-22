@@ -51,6 +51,8 @@ fn read(text: &str) -> Structure {
             scene if scenes => sections.last_mut().unwrap().scenes.push(slug(scene)),
             id => sections.push(Section {
                 role: None,
+                excluded: false,
+                hint: None,
                 template: None, custom: Default::default(),
                 level: slug(level_of(id)),
                 id: slug(id),
@@ -137,19 +139,17 @@ fn a_file_with_unknown_tables_is_refused() {
 }
 
 #[test]
-fn mistakes_are_shown_where_the_file_has_them() {
+fn mistakes_report_only_tree_integrity_errors() {
     let default = levels("Part Chapter");
+    // Arbitrary folder nesting (unknown level, part inside part, etc.) is allowed.
     let s = read("a1[c1(a)] c2(b)");
-    assert_eq!(mistakes(&s, &default), ["section a1 is of the level act, which longhand.toml doesn't have"]);
-    assert_eq!(mistakes(&read("c1[c2(a)]"), &default), ["the chapter c2 is in c1, a chapter, which isn't a higher level"]);
-    assert_eq!(mistakes(&read("p1(a)[c1]"), &default), ["the part p1 holds scenes itself; they belong in a chapter"]);
-    let ms = levels("Part* Chapter");
-    assert_eq!(mistakes(&read("c1(a) p1[c2]"), &ms), ["the chapter c1 must be in a part"]);
+    assert_eq!(mistakes(&s, &default), [""; 0]);
+    assert_eq!(mistakes(&read("p1[p2[c1(a)]]"), &default), [""; 0]);
 
     let mut ghost = read("p1[c1(a)] c2(b)");
     ghost.sections[2].parent = Some(slug("nowhere"));
     assert_eq!(show(&ghost), "p1[c1(a)] c2(b)");
-    assert_eq!(mistakes(&ghost, &default), ["the chapter c2 is in nowhere, but there is no such section"]);
+    assert_eq!(mistakes(&ghost, &default), ["Choose an existing parent outside this item."]);
 }
 
 #[test]
@@ -162,8 +162,7 @@ fn sections_inside_each_other_are_kept() {
     s.arrange();
     assert_eq!(show(&s), "p1[p2[c1(a)]] c2(b)");
     let found = mistakes(&s, &levels("Part Chapter"));
-    assert_eq!(found[0], "the part p1 is in p2, which is inside it");
-    assert_eq!(found.len(), 3, "{found:?}");
+    assert_eq!(found.len(), 2, "{found:?}");
     let again: Structure = toml::from_str(&toml::to_string(&s).unwrap()).unwrap();
     assert_eq!(again, s);
 }
@@ -205,23 +204,20 @@ fn walk(text: &str, id: &str, up: bool, levels: &Levels) -> Vec<String> {
 }
 
 #[test]
-fn a_chapter_steps_through_parts_and_between_them() {
+fn a_chapter_steps_among_siblings() {
     let optional = Levels::default();
     let down = walk("c1 p1[c2] p2[]", "c1", false, &optional);
-    assert_eq!(down, ["p1[c1 c2] p2", "p1[c2 c1] p2", "p1[c2] c1 p2", "p1[c2] p2[c1]", "p1[c2] p2 c1"]);
+    assert_eq!(down, ["p1[c2] c1 p2", "p1[c2] p2 c1"]);
     let up = walk("p1[c2] p2 c1", "c1", true, &optional);
-    assert_eq!(up, ["p1[c2] p2[c1]", "p1[c2] c1 p2", "p1[c2 c1] p2", "p1[c1 c2] p2", "c1 p1[c2] p2"]);
+    assert_eq!(up, ["p1[c2] c1 p2", "c1 p1[c2] p2"]);
     let ms = levels("Part* Chapter");
-    assert_eq!(walk("p1[c1 c2] p2[c3]", "c2", false, &ms), ["p1[c1] p2[c2 c3]", "p1[c1] p2[c3 c2]"]);
+    assert_eq!(walk("p1[c1 c2] p2[c3]", "c1", false, &ms), ["p1[c2 c1] p2[c3]"]);
 }
 
 #[test]
 fn a_part_takes_its_chapters_along() {
     let steps = walk("p1[c1(a) c2] c3 p2[c4]", "p1", false, &levels("Part Chapter"));
     assert_eq!(steps, ["c3 p1[c1(a) c2] p2[c4]", "c3 p2[c4] p1[c1(a) c2]"]);
-    // Into the next part, past the book between the two.
-    let deep = levels("Book Part* Chapter");
-    assert_eq!(walk("p1[c1] b1[p2[c2]]", "c1", false, &deep), ["p1 b1[p2[c1 c2]]", "p1 b1[p2[c2 c1]]"]);
 }
 
 #[test]
@@ -239,16 +235,15 @@ fn walk_unknown(text: &str, id: &str) -> Vec<String> {
 }
 
 #[test]
-fn moving_to_a_section_of_the_writers_choice() {
+fn moving_to_any_folder_of_the_writers_choice() {
     let optional = Levels::default();
     let mut s = read("p1[c1(a) c2] p2[c3]");
     let places = |s: &Structure, id: &str, levels: &Levels| -> Vec<String> {
         let name = |p: Option<Slug>| p.map_or("-".into(), |p| p.to_string());
         s.section_places(&slug(id), levels).into_iter().map(name).collect()
     };
-    assert_eq!(places(&s, "c1", &optional), ["-", "p1", "p2"]);
-    assert_eq!(places(&s, "c1", &levels("Part* Chapter")), ["p1", "p2"]);
-    assert_eq!(places(&s, "p1", &optional), ["-"]);
+    assert_eq!(places(&s, "c1", &optional), ["-", "p1", "c2", "p2", "c3"]);
+    assert_eq!(places(&s, "p1", &optional), ["-", "p2", "c3"]);
 
     s.move_section(&slug("c1"), Some(&slug("p2")), &optional).unwrap();
     assert_eq!(show(&s), "p1[c2] p2[c3 c1(a)]");
@@ -256,9 +251,9 @@ fn moving_to_a_section_of_the_writers_choice() {
     assert_eq!(show(&s), "p1 c2 p2[c3 c1(a)]");
     s.move_section(&slug("c2"), None, &optional).unwrap();
     assert_eq!(show(&s), "p1 c2 p2[c3 c1(a)]", "already on its own");
-    let refused = s.move_section(&slug("p1"), Some(&slug("c3")), &optional).unwrap_err().to_string();
-    assert!(refused.contains("a part can't be in c3"), "{refused}");
-    assert!(s.move_section(&slug("c3"), None, &levels("Part* Chapter")).is_err());
+    // Folders can be nested inside any other folder (e.g. part inside chapter).
+    s.move_section(&slug("p1"), Some(&slug("c3")), &optional).unwrap();
+    assert_eq!(show(&s), "c2 p2[c3[p1] c1(a)]");
 }
 
 #[test]
@@ -277,8 +272,8 @@ fn moving_beside_a_section() {
     assert_eq!(moved(text, "c1", "p1", false), "c1(a) p1[c2(b)] p2[c3(c)] c4(d)", "a chapter can stand alone");
     assert_eq!(moved(text, "p2", "p1", false), "p2[c3(c)] p1[c1(a) c2(b)] c4(d)", "with its chapters");
     assert_eq!(moved(text, "p1", "p2", true), "p2[c3(c)] p1[c1(a) c2(b)] c4(d)", "after what it holds");
-    assert!(moved(text, "p2", "c1", true).contains("can't be in"));
-    assert!(moved(text, "p1", "p1", true).contains("into itself"));
+    assert_eq!(moved(text, "p2", "c1", true), "p1[c1(a) p2[c3(c)] c2(b)] c4(d)", "nesting any folder is allowed");
+    assert!(moved(text, "p1", "p1", true).contains("can't be in") || moved(text, "p1", "p1", true).contains("into itself"));
 }
 
 #[test]
@@ -317,9 +312,8 @@ fn deleting_keeps_what_a_section_holds() {
     assert_eq!(delete("p1[c1(a b) c2(c)]", "c1", &optional).unwrap(), ("p1[c2(c)]".into(), 2));
     assert_eq!(delete("c0 p1[c1(a) c2] c3(b)", "p1", &optional).unwrap(), ("c0 c1(a) c2 c3(b)".into(), 0));
     let ms = levels("Part* Chapter");
-    assert_eq!(delete("p1[c1(a)] p2[c2(b) c3]", "p2", &ms).unwrap().0, "p1[c1(a) c2(b) c3]");
-    assert_eq!(delete("p1[c1(a) c2(b)] p2[c3(c)]", "p1", &ms).unwrap().0, "p2[c1(a) c2(b) c3(c)]");
+    assert_eq!(delete("p1[c1(a)] p2[c2(b) c3]", "p2", &ms).unwrap().0, "p1[c1(a)] c2(b) c3");
+    assert_eq!(delete("p1[c1(a) c2(b)] p2[c3(c)]", "p1", &ms).unwrap().0, "c1(a) c2(b) p2[c3(c)]");
     assert_eq!(delete("p1", "p1", &ms).unwrap().0, "");
-    let refused = delete("p1[c1(a)]", "p1", &ms).unwrap_err().to_string();
-    assert!(refused.contains("“p1” is the only part"), "{refused}");
+    assert_eq!(delete("p1[c1(a)]", "p1", &ms).unwrap().0, "c1(a)");
 }

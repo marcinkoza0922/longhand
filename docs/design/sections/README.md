@@ -4,7 +4,8 @@ The novel's own material is in three top-level sections of the binder, with
 different rules. Designed 2026-12-15, from the [Backlog](../backlog.md);
 built in milestones 15 to 17.
 
-- [Manuscript folders, documents and roles](manuscript-levels.md) covers binder order, structural boundaries and export.
+- [Manuscript folders, documents and hints](manuscript-levels.md) covers binder order, exclusions and non-enforcing collation hints.
+- [Collating the manuscript](collation.md) covers turning binder folders and documents into a finished book with auto-detection and ephemeral overrides.
 - [The Codex](codex.md): the story bible renamed, writer-defined groups, and calendars (milestone 15).
 - [Notes](notes.md): free folders and notes, notes with an entity type's fields, moving between Notes and the Codex (milestone 17).
 
@@ -13,7 +14,7 @@ built in milestones 15 to 17.
 | | Project | Codex | Notes |
 |---|---|---|---|
 | Holds | the prose | what is canonical: entities and calendars | anything |
-| Organised by | ordered documents and folders with optional roles | entity types, and the writer's groups in each | folders, to any depth |
+| Organised by | ordered folders and documents with optional exclusions and hints | entity types, and the writer's groups in each | folders, to any depth |
 | The organisation is kept in | `structure.toml`, `longhand.toml` | `codex/types/`, each sheet's `group` | the folders themselves |
 | Order | the writer's | by type, then group | alphabetical |
 | Linked in the prose, in the inspector | — | yes | no |
@@ -30,9 +31,10 @@ organized by type. Notes folders mirror directories on disk.
   all three. Opening an item from another domain switches to its tab.
   Editorial documents and Findings are reached through menus and pickers
   rather than the sidebar tree.
-- **Manuscript roots** show one draft or the named works and folders
-  side by side in the tree. [Add a sequel](manuscript-levels.md#from-one-novel-to-several)
-  from the **+** beside the filter. The project title stays above the tabs.
+- **Manuscript tree** shows the project's folders and documents in
+  reading order, with excluded items muted. Use **+** beside the filter to
+  add a top-level folder or document, and open [Collate](collation.md) to
+  assemble a complete draft. The project title stays above the tabs.
 - **Calm rows**: tree rows omit per-row word counts and inline stale text
   so titles do not truncate.
 - **Icons**: each section's row has its own icon: an open book for

@@ -1,115 +1,126 @@
-# Manuscript folders, documents and roles
+# Manuscript folders, documents and hints
 
-Writers choose reading order in the binder. A document contains prose. A
-folder holds other items in any combination, to any depth. Opening a folder
-shows its descendants together in Continuous draft. The Codex keeps its
-[types and subtypes](codex.md) across all the project's manuscripts.
+The manuscript binder is a plain ordered tree of **folders** and
+**documents**, nested to any depth. There is no manuscript schema and no
+hierarchy enforcement. Assembling folders and documents into a finished book
+happens in [Collation](collation.md).
 
-## The schema
+## Folders and documents
 
-Each item can have one role. All levels are optional. A role applies to
-exactly the document or the whole folder where it is assigned.
+- **A document** holds prose (one scene file under `manuscript/scenes/`).
+  Documents are leaves and cannot contain children directly; **Convert to
+  folder** turns a document into a folder with its original prose as the
+  first child when needed.
+- **A folder** holds any combination of folders and documents, to any depth.
+  Opening a folder shows its descendants in Continuous draft, Corkboard or
+  Outline.
+- **Reading order** is the binder's top-to-bottom preorder. Reordering and
+  moving items anywhere in the tree is always allowed, except cycles.
+- **Two creation actions**: **New document** and **New folder**. No schema
+  levels, no role-restricted menus and no blocked drop targets.
 
-| Role | Meaning |
-|---|---|
-| None | A working folder or document. Its title stays out of print. |
-| Manuscript | An independent work with a title, export, goals and settings. |
-| Book | A titled division of one work. |
-| Part or Act | A titled division within a book or directly in the work. |
-| Chapter | A chapter with its own opening, numbering and template. |
-| Scene | A unit of prose within the current work. |
+## Excluding from the draft
 
-A named role can only occur below roles higher in the table. Part and Act
-are peers. Ignore ordinary folders when checking ancestry. A scene folder
-can group plain documents. For example, a chapter can be a document, or it
-can have twenty scenes under several ordinary folders. A manuscript cannot
-start partway through that chapter.
+Any folder or document can be marked **Excluded from draft** (`excluded =
+true`). Exclusion is inherited by the entire subtree.
 
-Check the destination and the contents of an entire moving subtree, including
-when a folder's own role changes. Reject cycles, children of documents and
-crossed boundaries. Offer only valid choices in the binder. A malformed
-hand edit stays visible for repair. Mark the affected item and block export
-of an invalid hierarchy.
+- Excluded folders and documents appear subtly muted in the binder so what
+  is set aside stays visible at a glance.
+- Moving a chapter folder into an excluded `Set Aside` folder removes it
+  from the active draft without deleting it or stripping its hint,
+  annotations or Codex links. Dragging it back into an included folder
+  restores it at its new position.
+- Excluded items remain editable, searchable and linked to the Codex, but
+  stay out of **word counts**, **Progress goals**, **Story continuity**
+  (Reader Knowledge, Timeline, Thread Graph) and the default
+  [Collation](collation.md).
+
+## Collation hints
+
+Any folder or document may carry an optional **hint** (`hint = "..."`).
+Hints are visible in the binder and inspector and shape the default
+[Collation](collation.md), but they **never enforce structure** in the
+binder. A writer may freely place an `Act`-hinted folder inside another
+`Act`-hinted folder, put a `Chapter` document inside a plain folder, or
+leave every item unhinted.
+
+| Category | Hints | Default effect in Collation |
+|---|---|---|
+| *(none)* | *(Auto)* | Inferred from folder hierarchy |
+| **Structure** | `volume`, `book`, `part`, `act` | Major division heading / divider page |
+| | `chapter` | Numbered chapter opening; descendant prose joins this chapter |
+| | `scene` | Prose unit within the current chapter (separated by a scene break) |
+| | `group` | Transparent organizational folder — prints no heading |
+| **Front matter** | `dedication`, `foreword`, `preface`, `introduction`, `prologue` | Unnumbered opening section |
+| **Body special** | `interlude` | Unnumbered special section within the body |
+| **Closing / Back** | `denouement`, `epilogue`, `afterword`, `acknowledgments`, `appendix`, `glossary` | Unnumbered closing or back-matter section |
+
+Exclusion is stored independently from `hint`, so setting an item aside and
+bringing it back preserves its hint.
 
 ## Where the structure lives
 
-`manuscript/structure.toml` lists items in preorder. Each `in` refers to
-its parent's stable section ID. A document names one scene file. A folder
-has no file. Moves, renames and role assignments keep prose at its existing
-path under `manuscript/scenes/`.
+`manuscript/structure.toml` lists binder items in preorder. Each `in` refers
+to its parent's stable section ID. A document names one scene file; a folder
+has no `scenes` entry. Moves, renames, exclusions and hint changes never
+move prose files under `manuscript/scenes/`.
 
 ```toml
 [[section]]
-id = "arrival"
-title = "The Arrival"
-level = "chapter"
-role = "chapter"
+id = "prologue"
+title = "The Storm"
+level = "document"
+hint = "prologue"
+scenes = ["the-storm"]
 
 [[section]]
-id = "letters"
-title = "Letters"
+id = "act-one"
+title = "Act One"
 level = "folder"
-role = "none"
-in = "arrival"
+hint = "act"
+
+[[section]]
+id = "arrival"
+title = "The Arrival"
+level = "folder"
+in = "act-one"
 
 [[section]]
 id = "dockside"
 title = "At the docks"
 level = "document"
-role = "none"
-in = "letters"
+in = "arrival"
 scenes = ["dockside"]
+
+[[section]]
+id = "set-aside"
+title = "Set Aside"
+level = "folder"
+excluded = true
 ```
 
-Format 10 records an explicit `role` on each new or reclassified item.
-`level` identifies the planning fields. Ordinary items use `document` or
-`folder`. Older items without a role retain the manuscript, chapter,
-leaf and heading behavior of their original level in `longhand.toml`.
-Opening a project requires no rewrite. A legacy level named Book alone
-does not imply an independent work.
+Format 11 adds optional `excluded` and `hint` fields on `[[section]]` and
+removes the manuscript level schema from editing. New items use
+`level = "folder"` or `level = "document"` and omit `role`. Opening an older
+project (formats 4 through 10) requires no rewrite: legacy `role` or
+`level` definitions map onto default collation hints in memory, while
+existing custom field data stays intact. The first write of `excluded` or
+`hint` upgrades the manifest to format 11.
 
-## Changing the schema
+## Planning fields and views
 
-The writer chooses **New document…** or **New folder…** from a binder row
-and can use **Change role…** later. **New chapter…** starts a folder with
-its first scene. **Convert to folder** keeps a document's boundary and
-section ID, placing its original prose in the first child. Splitting a
-single-document chapter or manuscript does this automatically. Binder undo
-covers role changes and conversion.
-
-### From one novel to several
-
-A single implicit manuscript appears as **Manuscript**. **New manuscript…**
-and **New top-level folder…** beside the binder filter always add a peer,
-regardless of selection. On the first addition, give the original draft
-a manuscript folder with the project title. Keep its existing item IDs,
-order, EPUB ID and shared Codex. Leave unplaced scenes unplaced. Undo
-restores the previous order and manifest together.
-
-As soon as a manuscript is explicit, show the actual roots directly,
-including any folders that group works. A folder outside the manuscripts
-offers **New manuscript** in Continuous draft. A folder inside a work
-offers **New scene**. The selected **Manuscript** tab opens the combined
-view of all works.
-
-### Settings and presets
-
-Project settings offers shared [planning fields](../improvements/manuscript-fields.md)
-for roles, documents, folders and legacy types. Project presets provide a
-starting point. The writer can introduce any role later. Codex types remain
-editable independently.
-
-## Export and import
-
-With no designated manuscript the project exports as one work. With
-designated manuscripts the writer chooses one for export or import. Only
-that item and its descendants belong to that work. Flag documents outside
-all manuscripts in the binder. An unplaced scene remains outside the order.
-
-Traverse the selected work in binder order. Book, Part and Act titles
-introduce divisions. A chapter combines all its prose under one opening.
-Consecutive documents outside chapters form an untitled run until a
-division or chapter intervenes. Ordinary folders add no break or heading.
-The submission selector uses the same grouping. Imports into an explicit
-manuscript folder append divisions, chapters and their scenes. A manuscript
-document must be converted to a folder before importing into it.
+- **Planning fields**: Project settings offers shared
+  [planning fields](../improvements/manuscript-fields.md) for **Folders**
+  and **Documents** alongside Codex types (preserving any legacy level field
+  keys already on disk).
+- **Live story views & word counts**: Word counts, Progress, Timeline,
+  Knowledge Matrix, Thread Graph and Findings follow the active draft —
+  all non-excluded documents in binder order, grouped by the default
+  [Collation](collation.md).
+- **Agents**: `list_structure` returns the binder tree with each item's
+  `kind` (`folder` or `document`), `excluded` state and optional `hint`,
+  alongside the default collated chapter grouping.
+- **Imports**: Scrivener, DOCX, ODT and Markdown imports create plain
+  folders and documents in reading order, applying hints (`part`, `chapter`,
+  and `excluded` for Scrivener items with `IncludeInCompile = No`) where the
+  source supplies them.

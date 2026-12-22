@@ -352,7 +352,13 @@ impl Workspace {
                             .child("misplaced")
                             .tooltip(crate::keys::tip(message))
                     });
-                    let note = notes.get(&item.id).or_else(|| rows.roles.get(&item.id).filter(|_| misplaced.is_none())).cloned();
+                    let is_excluded = rows.excluded.contains(&item.id);
+                    let excluded_tag = rows.direct_excluded.contains(&item.id).then(|| SharedString::from("excluded"));
+                    let note = notes
+                        .get(&item.id)
+                        .or(excluded_tag.as_ref())
+                        .or_else(|| rows.roles.get(&item.id).filter(|_| misplaced.is_none()))
+                        .cloned();
                     let rename_input = renaming.as_ref().filter(|(id, _)| *id == item.id).map(|(_, input)| input.clone());
                     // Every openable row opens in the last-focused pane on click.
                     // Folder rows (and rows with a **+** button) open from their
@@ -390,19 +396,29 @@ impl Workspace {
                         })
                     };
                     let icon = rows.icons.get(&item.id).map(|path| {
-                        Icon::empty().path(path.clone()).small().when_some(color, |icon, color| icon.text_color(color))
+                        Icon::empty()
+                            .path(path.clone())
+                            .small()
+                            .when(is_excluded, |icon| icon.text_color(muted))
+                            .when(!is_excluded, |icon| {
+                                icon.when_some(color, |icon, color| icon.text_color(color))
+                            })
                     });
-                    let name = name.when_some(color, |name, color| {
-                        if item.id == binder::MANUSCRIPT.id() || item.id == binder::CODEX.id() {
-                            name.text_color(color).font_weight(FontWeight::BOLD)
-                        } else if is_book {
-                            name.text_color(color).font_weight(FontWeight::SEMIBOLD)
-                        } else if entry.depth() <= 1 {
-                            name.font_weight(FontWeight::SEMIBOLD)
-                        } else {
-                            name.font_weight(FontWeight::MEDIUM)
-                        }
-                    });
+                    let name = name
+                        .when(is_excluded, |name| name.text_color(muted))
+                        .when(!is_excluded, |name| {
+                            name.when_some(color, |name, color| {
+                                if item.id == binder::MANUSCRIPT.id() || item.id == binder::CODEX.id() {
+                                    name.text_color(color).font_weight(FontWeight::BOLD)
+                                } else if is_book {
+                                    name.text_color(color).font_weight(FontWeight::SEMIBOLD)
+                                } else if entry.depth() <= 1 {
+                                    name.font_weight(FontWeight::SEMIBOLD)
+                                } else {
+                                    name.font_weight(FontWeight::MEDIUM)
+                                }
+                            })
+                        });
                     let name_el = match rename_input {
                         Some(input) => this
                             .upgrade()

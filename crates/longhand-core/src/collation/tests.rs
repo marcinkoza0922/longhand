@@ -1,0 +1,163 @@
+//! Tests for hint-guided collation, hierarchy auto-detection, exclusions,
+//! arbitrary hint nesting and ephemeral overrides.
+
+use super::*;
+use crate::Project;
+use crate::manuscript::BookOptions;
+use crate::structure::CollationHint;
+
+fn temp_project() -> (tempfile::TempDir, Project) {
+    let dir = tempfile::tempdir().unwrap();
+    let project = Project::create(dir.path(), "Collation Test").unwrap();
+    (dir, project)
+}
+
+fn empty_project() -> (tempfile::TempDir, Project) {
+    let (dir, mut p) = temp_project();
+    let ids: Vec<Slug> = p.structure.sections.iter().map(|s| s.id.clone()).collect();
+    for id in ids {
+        if p.structure.section(&id).is_some() {
+            p.delete_section(&id).unwrap();
+        }
+    }
+    (dir, p)
+}
+
+#[test]
+fn auto_detects_clean_act_chapter_scene_hierarchy() {
+    let (_dir, mut p) = empty_project();
+    let act1 = p.new_folder("Act One", None, None, None).unwrap();
+    let ch1 = p.new_folder("Arrival", Some(&act1), None, None).unwrap();
+    let s1 = p.new_document("Dockside", Some(&ch1), None, None, "Ship arrives.", |_| {}).unwrap();
+    let s2 = p.new_document("Customs", Some(&ch1), None, None, "Papers checked.", |_| {}).unwrap();
+    let ch2 = p.new_folder("Departure", Some(&act1), None, None).unwrap();
+    let s3 = p.new_document("Sailing", Some(&ch2), None, None, "Out to sea.", |_| {}).unwrap();
+
+    let plan = CollationPlan::default_for(&p, None);
+    assert_eq!(plan.chapters.len(), 2);
+    assert_eq!(plan.chapters[0].title, "Arrival");
+    assert_eq!(plan.chapters[0].numbered, Some(1));
+    assert_eq!(plan.chapters[0].divisions, vec![(act1.clone(), "Act One".into(), 1)]);
+    assert_eq!(plan.chapters[0].scenes.iter().map(|s| &s.id).collect::<Vec<_>>(), vec![&s1, &s2]);
+    assert_eq!(plan.chapters[1].title, "Departure");
+    assert_eq!(plan.chapters[1].numbered, Some(2));
+    assert_eq!(plan.chapters[1].scenes.iter().map(|s| &s.id).collect::<Vec<_>>(), vec![&s3]);
+}
+
+#[test]
+fn special_hints_do_not_increment_chapter_numbers() {
+    let (_dir, mut p) = empty_project();
+    p.new_document("Prologue", None, None, Some(CollationHint::Prologue), "Before it began.", |_| {}).unwrap();
+    let ch1 = p.new_folder("One", None, None, Some(CollationHint::Chapter)).unwrap();
+    p.new_document("Opening", Some(&ch1), None, None, "First words.", |_| {}).unwrap();
+    p.new_document("Interlude", None, None, Some(CollationHint::Interlude), "Meanwhile.", |_| {}).unwrap();
+    let ch2 = p.new_folder("Two", None, None, Some(CollationHint::Chapter)).unwrap();
+    p.new_document("Next", Some(&ch2), None, None, "Second words.", |_| {}).unwrap();
+    p.new_document("Epilogue", None, None, Some(CollationHint::Epilogue), "Aftermath.", |_| {}).unwrap();
+
+    let plan = CollationPlan::default_for(&p, None);
+    let summary: Vec<(&str, Option<usize>, bool)> =
+        plan.chapters.iter().map(|c| (c.title.as_str(), c.numbered, c.print_title)).collect();
+    assert_eq!(
+        summary,
+        vec![
+            ("Prologue", None, true),
+            ("One", Some(1), true),
+            ("Interlude", None, true),
+            ("Two", Some(2), true),
+            ("Epilogue", None, true),
+        ]
+    );
+}
+
+#[test]
+fn act_inside_act_nests_without_errors() {
+    let (_dir, mut p) = empty_project();
+    let outer = p.new_folder("Act I", None, None, Some(CollationHint::Act)).unwrap();
+    let inner = p.new_folder("Act I-B", Some(&outer), None, Some(CollationHint::Act)).unwrap();
+    let ch = p.new_folder("Chapter", Some(&inner), None, None).unwrap();
+    p.new_document("Scene", Some(&ch), None, None, "Nested prose.", |_| {}).unwrap();
+
+    assert!(p.structure.mistakes(p.levels()).is_empty());
+    let plan = CollationPlan::default_for(&p, None);
+    assert_eq!(plan.chapters.len(), 1);
+    assert_eq!(
+        plan.chapters[0].divisions,
+        vec![
+            (outer, "Act I".into(), 1),
+            (inner, "Act I-B".into(), 2),
+        ]
+    );
+}
+
+#[test]
+fn volume_hint_creates_top_division() {
+    let (_dir, mut p) = empty_project();
+    let vol = p.new_folder("Volume I", None, None, Some(CollationHint::Volume)).unwrap();
+    let ch = p.new_folder("Opening", Some(&vol), None, None).unwrap();
+    p.new_document("First", Some(&ch), None, None, "Hello world.", |_| {}).unwrap();
+
+    let plan = CollationPlan::default_for(&p, None);
+    assert_eq!(plan.chapters[0].divisions, vec![(vol, "Volume I".into(), 1)]);
+}
+
+#[test]
+fn excluded_folder_drops_subtree_from_counts_reading_order_and_collation_while_keeping_hints() {
+    let (_dir, mut p) = empty_project();
+    let keep = p.new_folder("Keep", None, None, Some(CollationHint::Chapter)).unwrap();
+    let s1 = p.new_document("S1", Some(&keep), None, None, "one two three", |_| {}).unwrap();
+    let aside = p.new_folder("Set Aside", None, None, None).unwrap();
+    p.set_section_excluded(&aside, true).unwrap();
+    let cut = p.new_folder("Cut Chapter", Some(&aside), None, Some(CollationHint::Chapter)).unwrap();
+    let _s2 = p.new_document("S2", Some(&cut), None, None, "four five six seven", |_| {}).unwrap();
+
+    assert_eq!(p.manuscript_word_count(), 3);
+    assert_eq!(p.reading_order(), vec![s1.clone()]);
+    let plan = CollationPlan::default_for(&p, None);
+    assert_eq!(plan.total_words, 3);
+    assert_eq!(plan.chapters.len(), 1);
+    assert_eq!(p.structure.section(&cut).unwrap().hint, Some(CollationHint::Chapter));
+
+    // Move the chapter back out of Set Aside: it regains inclusion automatically.
+    p.move_section(&cut, None).unwrap();
+    assert_eq!(p.manuscript_word_count(), 7);
+    assert_eq!(CollationPlan::default_for(&p, None).chapters.len(), 2);
+}
+
+#[test]
+fn ephemeral_overrides_and_continue_joins_do_not_mutate_structure() {
+    let (_dir, mut p) = empty_project();
+    let ch = p.new_folder("One", None, None, None).unwrap();
+    let _s1 = p.new_document("Beat A", Some(&ch), None, None, "First paragraph.", |_| {}).unwrap();
+    let s2 = p.new_document("Beat B", Some(&ch), None, None, "Second paragraph.", |_| {}).unwrap();
+    let before = p.structure.clone();
+
+    let mut overrides = CollationOverrides::default();
+    overrides.designations.insert(s2.clone(), CollationRole::Continue);
+    let plan = CollationPlan::build(&p, &overrides);
+    assert_eq!(plan.chapters.len(), 1);
+    assert_eq!(plan.chapters[0].scenes.len(), 2);
+    assert!(!plan.chapters[0].scenes[0].continue_prev);
+    assert!(plan.chapters[0].scenes[1].continue_prev);
+
+    let book = crate::manuscript::Book::from_collation(&p, &plan, &BookOptions::default(), false).unwrap();
+    assert_eq!(book.chapters.len(), 1);
+    // Continue merges Beat B directly onto Beat A so no scene break is emitted between them.
+    assert_eq!(book.chapters[0].scenes.len(), 1);
+    assert_eq!(book.chapters[0].scenes[0].blocks.len(), 2);
+    assert_eq!(p.structure, before);
+}
+
+#[test]
+fn group_hint_is_transparent() {
+    let (_dir, mut p) = empty_project();
+    let seq = p.new_folder("Heist Sequence", None, None, Some(CollationHint::Group)).unwrap();
+    let ch1 = p.new_folder("Planning", Some(&seq), None, None).unwrap();
+    p.new_document("Map", Some(&ch1), None, None, "Staring at blueprints.", |_| {}).unwrap();
+
+    let plan = CollationPlan::default_for(&p, None);
+    assert_eq!(plan.chapters.len(), 1);
+    assert!(plan.chapters[0].divisions.is_empty());
+    assert_eq!(plan.chapters[0].title, "Planning");
+    assert_eq!(plan.chapters[0].numbered, Some(1));
+}

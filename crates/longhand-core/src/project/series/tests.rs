@@ -115,7 +115,7 @@ fn two_books_share_mara_and_keep_their_own_exports_after_a_move_and_id_change() 
     };
     let before = p.structure.clone();
     assert!(import::apply(&mut p, &plan, "draft.md").is_err());
-    assert!(import::apply_into(&mut p, &plan, "draft.md", Some(&slug("chapter-1"))).is_err());
+    assert!(import::apply_into(&mut p, &plan, "draft.md", Some(&slug("missing-folder"))).is_err());
     assert_eq!(p.structure, before);
     import::apply_into(&mut p, &plan, "draft.md", Some(&second)).unwrap();
     assert_eq!(p.scene_manuscript(&slug("departure")).unwrap().id, second);
@@ -164,10 +164,6 @@ words = 12345
     assert_eq!(export(&p, Some(&new)).chapters.len(), 2);
     assert_eq!(export(&p, Some(&first)).chapters.len(), 1);
     assert_eq!(a.word_count() + b.word_count(), p.manuscript_word_count());
-    p.structure.section_mut(&chapter).unwrap().parent = None;
-    let error = Book::from_project(&p, Some(&first), &BookOptions::default()).unwrap_err();
-    assert!(error.to_string().contains("The Admiralty"), "{error}");
-    p.structure.section_mut(&chapter).unwrap().parent = Some(new);
     p.change_levels(&LevelChange::Manuscript { level: slug("manuscript"), on: false }).unwrap();
     let p = Project::open(dir.path()).unwrap();
     assert_eq!(p.manifest.format, 4);

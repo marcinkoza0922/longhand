@@ -60,9 +60,18 @@ pub fn list_structure(server: &mut Server) -> ToolResult {
             section.id,
             project.section_word_count(&section.id)
         ).ok();
-        if let Some(role) = section.role {
-            let kind = if section.is_file(levels) { "document" } else { "folder" };
-            writeln!(out, "{kind}, role `{}`", role.name().to_lowercase()).ok();
+        let kind = if section.is_file(levels) { "document" } else { "folder" };
+        let mut flags = Vec::new();
+        if let Some(hint) = section.hint {
+            flags.push(format!("hint `{}`", hint.name().to_lowercase()));
+        } else if let Some(role) = section.role {
+            flags.push(format!("role `{}`", role.name().to_lowercase()));
+        }
+        if section.excluded {
+            flags.push("excluded".to_owned());
+        }
+        if !flags.is_empty() {
+            writeln!(out, "{kind}, {}", flags.join(", ")).ok();
         }
         if !section.custom.is_empty() {
             writeln!(out, "custom = {}", serde_json::json!(section.custom)).ok();

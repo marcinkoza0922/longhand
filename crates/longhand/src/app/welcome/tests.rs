@@ -159,8 +159,8 @@ fn start_writing_has_the_keyboard_and_a_rail_for_details(cx: &mut TestAppContext
     cx.simulate_keystrokes("ctrl-s");
     cx.run_until_parked();
     let project = Project::open(&root).unwrap();
-    let names: Vec<_> = project.structure.sections.iter().map(|s| s.role(project.levels()).name()).collect();
-    assert_eq!(names, ["Act", "Chapter", "Scene"]);
+    let hints: Vec<_> = project.structure.sections.iter().map(|s| s.hint.map(|h| h.name())).collect();
+    assert_eq!(hints, [Some("Act"), Some("Chapter"), None]);
     let first = project.structure.scenes().next().unwrap();
     assert_eq!(project.scene(first).unwrap().prose(), "Mara waited.");
     assert_eq!(project.title(), "Quiet");
@@ -205,10 +205,12 @@ fn new_project_dialog_uses_documents_dir_and_supports_presets_and_special_leaves
         cx,
     );
     let project = Project::open(&root).unwrap();
-    assert_eq!(project.manifest.format, 10);
-    let names: Vec<_> = project.structure.sections.iter().map(|s| s.role(project.levels()).name()).collect();
-    assert_eq!(names, ["Manuscript", "Chapter", "Chapter", "Act", "Chapter", "Scene", "Chapter"]);
-    assert_eq!(project.manuscripts().count(), 1);
+    assert_eq!(project.manifest.format, 11);
+    let hints: Vec<_> = project.structure.sections.iter().map(|s| s.hint.map(|h| h.name())).collect();
+    assert_eq!(
+        hints,
+        [Some("Book"), Some("Foreword"), Some("Preface"), Some("Act"), Some("Chapter"), None, Some("Afterword")]
+    );
     let titles: Vec<&str> = project.structure.sections.iter().map(|s| s.title.as_str()).collect();
     assert_eq!(titles, ["Trilogy", "Foreword", "Preface", "Act 1", "Chapter 1", "Untitled scene", "Afterword"]);
 }

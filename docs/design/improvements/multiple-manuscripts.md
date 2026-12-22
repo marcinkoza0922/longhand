@@ -5,11 +5,12 @@ Each has its own title, Chapter 1 and export. A writer starting a single
 novel still goes straight to the first scene.
 
 The following milestone describes the original format 5 implementation.
-[Manuscript folders, documents and roles](../sections/manuscript-levels.md)
-supersedes its level editor and conversion workflow in format 10.
-Independent works can now be individual files or folders. The
-[updated binder](../sections/manuscript-levels.md#from-one-novel-to-several)
-lists them directly and omits the old Project row.
+[Manuscript folders, documents and hints](../sections/manuscript-levels.md)
+and [Collation](../sections/collation.md) supersede the manuscript level
+schema and binder roles in format 11: the binder holds plain ordered folders
+and documents with optional non-enforcing hints (`book`, `act`, `chapter`,
+etc.) and exclusions, and Collation scopes to a whole project or any chosen
+folder.
 
 ## What the writer sees
 
