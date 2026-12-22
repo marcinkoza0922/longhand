@@ -214,6 +214,7 @@ impl Workspace {
                                         this.click_manuscript_row(window, cx);
                                     } else {
                                         this.set_binder_tab(tab, cx);
+                                        this.binder.update(cx, |tree, cx| tree.focus(window, cx));
                                     }
                                 })),
                         )

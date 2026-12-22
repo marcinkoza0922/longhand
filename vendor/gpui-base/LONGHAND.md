@@ -257,6 +257,12 @@ Each is marked with a `// longhand:` comment.
     Files: `src/input/base/tab_stops.rs`, `src/text/inline.rs`,
     `src/input/base/state.rs` and `src/number_input.rs`.
 
+26. **Tree Left/Right move to parent and first child.** When the selected
+    folder is already expanded, pressing the key toward the end edge
+    (`Right` in LTR, `Left` in RTL) moves to its first enabled child; when
+    collapsed or on a leaf, pressing the key toward the start edge moves to
+    its parent (skipping disabled rows). File: `src/tree.rs`.
+
 ## Upstream
 
 Not yet proposed upstream. A cursor-shape option would help any modal
