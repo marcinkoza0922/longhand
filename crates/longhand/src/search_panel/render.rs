@@ -2,6 +2,7 @@
 //! results grouped by document under their chapter or kind.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{
@@ -9,7 +10,7 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use longhand_core::search::{DocRef, Field, Hit, Options, Scope};
+use longhand_core::search::{DocRef, Field, Hit, Options, SearchIn};
 
 use super::{
     CONTEXT, CycleScope, QUERY_CONTEXT, REPLACE_CONTEXT, RESULTS_CONTEXT, Replace, ReplaceAll, SearchEvent,
@@ -70,35 +71,64 @@ impl SearchPanel {
             .into_any_element()
     }
 
+    fn area_button(
+        &self,
+        id: &'static str,
+        label: &'static str,
+        on: bool,
+        tip: &'static str,
+        flip: fn(&mut SearchIn),
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        div()
+            .debug_selector(move || format!("search-in-{id}"))
+            .child(
+                Button::new(format!("search-in-{id}"))
+                    .ghost()
+                    .xsmall()
+                    .label(label)
+                    .selected(on)
+                    .tooltip(crate::keys::tooltip(tip, &CycleScope, cx))
+                    .on_click(cx.listener(move |this, _, _, cx| this.toggle_area(flip, cx))),
+            )
+            .into_any_element()
+    }
+
     fn render_fields(&self, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         let Options { match_case, whole_word, regex, preserve_case } = self.options;
-        let scopes = Scope::ALL.map(|scope| {
-            let selected = scope == self.scope;
-            let contents = match scope {
-                Scope::Manuscript => "Scene prose in reading order, then unplaced scenes",
-                Scope::Codex => "Entries, events, facts and threads",
-                Scope::Everything => "Manuscript, Codex, notes and saved editorial guidance",
-                Scope::Planning => "Scene and section field labels and answers",
-                Scope::Editorial => "Saved style sheet, standing instructions and your agent instructions",
-            };
-            Button::new(scope.key())
-                .ghost()
-                .xsmall()
-                .label(scope.label())
-                .selected(selected)
-                .tooltip(crate::keys::tooltip(contents, &CycleScope, cx))
-                .on_click(cx.listener(move |this, _, _, cx| this.set_scope(scope, cx)))
-        });
+        let areas = [
+            self.area_button(
+                "manuscript",
+                "Manuscript",
+                self.areas.manuscript,
+                "Scenes, folders and titles in reading order",
+                |a| a.manuscript = !a.manuscript,
+                cx,
+            ),
+            self.area_button(
+                "codex",
+                "Codex",
+                self.areas.codex,
+                "Entries, events, facts and threads",
+                |a| a.codex = !a.codex,
+                cx,
+            ),
+            self.area_button(
+                "notes",
+                "Notes",
+                self.areas.notes,
+                "Notes, their file names and folders",
+                |a| a.notes = !a.notes,
+                cx,
+            ),
+        ];
         let no_results = self.results.total == self.results.guide_matches;
-        let read_only = match self.scope() {
-            Scope::Planning => Some("Open a match to edit its planning field"),
-            Scope::Editorial => Some("Open an editorial document to edit it"),
-            Scope::Everything | Scope::Codex | Scope::Manuscript => None,
-        };
         let selected_guide = self.selected().is_some_and(|(_, doc, _)| matches!(doc.doc, DocRef::Guide(_)));
         let replace_all_tip = match no_results {
             true => "No editable matches".into(),
-            false if self.results.guide_matches > 0 => "Replace editable matches only. Editorial guidance stays unchanged.".into(),
+            false if self.results.guide_matches > 0 => {
+                "Replace editable matches only. Editorial guidance stays unchanged.".into()
+            }
             false => crate::keys::tooltip("Replace every match, after asking", &ReplaceAll, cx),
         };
         let replace_tip = match self.selected() {
@@ -139,57 +169,98 @@ impl SearchPanel {
                         crate::keys::tooltip("Regular expression", &ToggleRegex, cx),
                         |o| o.regex = !o.regex,
                         cx,
-                    ))
-            )
-            .child(
-                h_flex().gap_1().flex_wrap().children(scopes)
+                    )),
             )
             .child(
                 h_flex()
-                    .gap_1()
+                    .gap_3()
+                    .items_center()
                     .child(
-                        div().key_context(REPLACE_CONTEXT).flex_1().min_w_0().child(Input::new(&self.replace).small()),
-                    )
-                    .child(div().opacity(if match_case { 0.5 } else { 1. }).child(self.option_button(
-                        "preserve-case",
-                        "AB",
-                        preserve_case && !match_case,
-                        crate::keys::tooltip(
-                            "Matching case: a match in capitals or capitalised gets the replacement so",
-                            &TogglePreserveCase,
-                            cx,
-                        ),
-                        |o| o.preserve_case = !o.preserve_case,
-                        cx,
-                    )))
-                    .child(
-                        div().debug_selector(|| "search-replace".into()).child(
-                            Button::new("search-replace")
-                                .outline()
-                                .xsmall()
+                        div().debug_selector(|| "search-show-replace".into()).child(
+                            Checkbox::new("search-show-replace")
                                 .label("Replace")
-                                .disabled(read_only.is_some() || selected_guide || self.selected().is_none())
-                                .tooltip(if selected_guide { "Open the editorial document to edit it".into() }
-                                    else { read_only.map_or(replace_tip, SharedString::from) })
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    if this.selected().is_some() {
-                                        cx.emit(SearchEvent::Replace(this.selected));
-                                    }
+                                .checked(self.show_replace)
+                                .on_click(cx.listener(|this, checked: &bool, _, cx| {
+                                    this.set_show_replace(*checked, cx);
                                 })),
                         ),
                     )
                     .child(
-                        div().debug_selector(|| "search-replace-all".into()).child(
-                            Button::new("search-replace-all")
-                                .outline()
-                                .xsmall()
-                                .label("Replace all")
-                                .disabled(read_only.is_some() || no_results)
-                                .tooltip(read_only.map_or(replace_all_tip, SharedString::from))
-                                .on_click(cx.listener(|_, _, _, cx| cx.emit(SearchEvent::ReplaceAll))),
+                        div().debug_selector(|| "search-entire-project".into()).child(
+                            Checkbox::new("search-entire-project")
+                                .label("Entire project")
+                                .checked(self.entire_project)
+                                .on_click(cx.listener(|this, checked: &bool, window, cx| {
+                                    this.set_entire_project(*checked, window, cx);
+                                })),
                         ),
                     ),
             )
+            .when(self.entire_project, |this| {
+                this.child(
+                    h_flex()
+                        .gap_1()
+                        .flex_wrap()
+                        .items_center()
+                        .child(div().text_xs().text_color(c.muted).pr_1().child("Search in:"))
+                        .children(areas),
+                )
+            })
+            .when(self.show_replace, |this| {
+                this.child(
+                    h_flex()
+                        .gap_1()
+                        .child(
+                            div()
+                                .key_context(REPLACE_CONTEXT)
+                                .flex_1()
+                                .min_w_0()
+                                .child(Input::new(&self.replace).small()),
+                        )
+                        .child(div().opacity(if match_case { 0.5 } else { 1. }).child(self.option_button(
+                            "preserve-case",
+                            "AB",
+                            preserve_case && !match_case,
+                            crate::keys::tooltip(
+                                "Matching case: a match in capitals or capitalised gets the replacement so",
+                                &TogglePreserveCase,
+                                cx,
+                            ),
+                            |o| o.preserve_case = !o.preserve_case,
+                            cx,
+                        )))
+                        .child(
+                            div().debug_selector(|| "search-replace".into()).child(
+                                Button::new("search-replace")
+                                    .outline()
+                                    .xsmall()
+                                    .label("Replace")
+                                    .disabled(selected_guide || self.selected().is_none())
+                                    .tooltip(if selected_guide {
+                                        "Open the editorial document to edit it".into()
+                                    } else {
+                                        replace_tip
+                                    })
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        if this.selected().is_some() {
+                                            cx.emit(SearchEvent::Replace(this.selected));
+                                        }
+                                    })),
+                            ),
+                        )
+                        .child(
+                            div().debug_selector(|| "search-replace-all".into()).child(
+                                Button::new("search-replace-all")
+                                    .outline()
+                                    .xsmall()
+                                    .label("Replace all")
+                                    .disabled(no_results)
+                                    .tooltip(replace_all_tip)
+                                    .on_click(cx.listener(|_, _, _, cx| cx.emit(SearchEvent::ReplaceAll))),
+                            ),
+                        ),
+                )
+            })
             .child(
                 div()
                     .text_xs()

@@ -27,7 +27,7 @@ impl Project {
         }
         match doc {
             DocRef::Scene(id) => self.replace_in_scene(id, edits, pass)?,
-            DocRef::Section(_) => return Err(Error::Invalid("Edit planning fields individually.".into())),
+            DocRef::Section(id) => self.replace_in_section(id, edits)?,
             DocRef::Entity(id) => self.replace_in_entity(id, edits)?,
             DocRef::Event(id) => {
                 let mut event = self.record::<Event>(id).cloned().ok_or_else(|| no_record("event", id))?;
@@ -78,43 +78,63 @@ impl Project {
                 self.save_record(thread)?;
             }
             DocRef::Note(path) => self.replace_in_note(path, edits)?,
+            DocRef::NoteFolder(path) => self.replace_in_note_folder(path, edits)?,
             DocRef::Guide(_) => return Err(Error::Invalid("Open the editorial document to edit it.".into())),
         }
         Ok(edits.len())
     }
 
     fn replace_in_scene(&mut self, id: &Slug, edits: &[Replacement], pass: Option<&str>) -> Result<()> {
-        if let Some(other) = edits.iter().find(|e| e.field != Field::Prose) {
+        let (title_edits, prose_edits): (Vec<&Replacement>, Vec<&Replacement>) =
+            edits.iter().partition(|e| e.field == Field::Title);
+        if let Some(other) = prose_edits.iter().find(|e| e.field != Field::Prose) {
             return Err(Error::Invalid(format!("a scene has no field {:?}", other.field)));
         }
-        let mut text = self.scene(id).ok_or_else(|| no_scene(id))?.prose().to_owned();
-        let before = text.clone();
+        if !prose_edits.is_empty() {
+            let mut text = self.scene(id).ok_or_else(|| no_scene(id))?.prose().to_owned();
+            let before = text.clone();
+            let done = search::apply(&mut text, &prose_edits).map_err(Error::Invalid)?;
+            // Replay the edits (last first) on the annotations, as the editor
+            // follows edits.
+            let mut annotations = self.annotations(id);
+            let mut passages = self.scene_passages(id);
+            let mut current = before;
+            for (range, with) in done {
+                for passage in &mut passages {
+                    passage.apply_edit(&range, with.len());
+                }
+                match pass {
+                    Some(pass) => {
+                        annotations.mark_edit(&current, range.clone(), &with, pass);
+                    }
+                    None => {
+                        annotations.apply_edit(range.clone(), with.len());
+                    }
+                }
+                current.replace_range(range, &with);
+            }
+            self.save_scene_prose(id, &text)?;
+            if !annotations.is_empty() || !self.annotations(id).is_empty() {
+                self.set_annotations(id, annotations)?;
+            }
+            self.save_passages(id, &passages)?;
+        }
+        if !title_edits.is_empty() {
+            let mut title = self.scene(id).ok_or_else(|| no_scene(id))?.meta().title.clone();
+            search::apply(&mut title, &title_edits).map_err(Error::Invalid)?;
+            self.rename_scene(id, &title)?;
+        }
+        Ok(())
+    }
+
+    fn replace_in_section(&mut self, id: &Slug, edits: &[Replacement]) -> Result<()> {
+        if let Some(other) = edits.iter().find(|e| e.field != Field::Title) {
+            return Err(Error::Invalid(format!("a section cannot replace field {:?}", other.field)));
+        }
+        let mut title = self.structure.section(id).ok_or_else(|| Error::Invalid(format!("no section {id}")))?.title.clone();
         let refs: Vec<&Replacement> = edits.iter().collect();
-        let done = search::apply(&mut text, &refs).map_err(Error::Invalid)?;
-        // Replay the edits (last first) on the annotations, as the editor
-        // follows edits.
-        let mut annotations = self.annotations(id);
-        let mut passages = self.scene_passages(id);
-        let mut current = before;
-        for (range, with) in done {
-            for passage in &mut passages {
-                passage.apply_edit(&range, with.len());
-            }
-            match pass {
-                Some(pass) => {
-                    annotations.mark_edit(&current, range.clone(), &with, pass);
-                }
-                None => {
-                    annotations.apply_edit(range.clone(), with.len());
-                }
-            }
-            current.replace_range(range, &with);
-        }
-        self.save_scene_prose(id, &text)?;
-        if !annotations.is_empty() || !self.annotations(id).is_empty() {
-            self.set_annotations(id, annotations)?;
-        }
-        self.save_passages(id, &passages)
+        search::apply(&mut title, &refs).map_err(Error::Invalid)?;
+        self.rename_section(id, &title)
     }
 
     fn replace_in_entity(&mut self, id: &Slug, edits: &[Replacement]) -> Result<()> {
@@ -128,15 +148,45 @@ impl Project {
     fn replace_in_note(&mut self, path: &str, edits: &[Replacement]) -> Result<()> {
         let found = NotePath::from_project(path).and_then(|path| Some((self.note(&path)?.clone(), path)));
         let (note, path) = found.ok_or_else(|| Error::Invalid(format!("{path} isn't a note")))?;
-        let mut prose = note.prose().to_owned();
-        let Some(meta) = note.meta() else {
-            replace_fields(&mut prose, edits, |text, field| (*field == Field::Prose).then_some(text))?;
-            return self.save_note(&path, None, &prose);
-        };
-        let mut sheet = (meta.as_entity(path.name()), prose);
-        replace_fields(&mut sheet, edits, sheet_text)?;
-        let (fields, prose) = sheet;
-        self.save_note(&path, Some(&meta.with_fields(&fields)), &prose)
+        let (name_edits, content_edits): (Vec<Replacement>, Vec<Replacement>) =
+            edits.iter().cloned().partition(|e| e.field == Field::Name);
+        if !content_edits.is_empty() {
+            let mut prose = note.prose().to_owned();
+            match note.meta() {
+                None => {
+                    replace_fields(&mut prose, &content_edits, |text, field| (*field == Field::Prose).then_some(text))?;
+                    self.save_note(&path, None, &prose)?;
+                }
+                Some(meta) => {
+                    let mut sheet = (meta.as_entity(path.name()), prose);
+                    replace_fields(&mut sheet, &content_edits, sheet_text)?;
+                    let (fields, prose) = sheet;
+                    self.save_note(&path, Some(&meta.with_fields(&fields)), &prose)?;
+                }
+            }
+        }
+        if !name_edits.is_empty() {
+            let mut name = path.name().to_owned();
+            let refs: Vec<&Replacement> = name_edits.iter().collect();
+            search::apply(&mut name, &refs).map_err(Error::Invalid)?;
+            self.rename_note(&path, &name)?;
+        }
+        Ok(())
+    }
+
+    fn replace_in_note_folder(&mut self, path: &str, edits: &[Replacement]) -> Result<()> {
+        let folder = NotePath::from_project(path).ok_or_else(|| Error::Invalid(format!("{path} isn't a folder")))?;
+        if !self.has_note_folder(&folder) {
+            return Err(Error::Invalid(format!("{path} isn't a note folder")));
+        }
+        if let Some(other) = edits.iter().find(|e| e.field != Field::Name) {
+            return Err(Error::Invalid(format!("a note folder has no field {:?}", other.field)));
+        }
+        let mut name = folder.file_name().to_owned();
+        let refs: Vec<&Replacement> = edits.iter().collect();
+        search::apply(&mut name, &refs).map_err(Error::Invalid)?;
+        self.rename_note(&folder, &name)?;
+        Ok(())
     }
 }
 

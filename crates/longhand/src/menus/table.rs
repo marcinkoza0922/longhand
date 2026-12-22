@@ -136,7 +136,7 @@ pub const MENUS: &[Menu] = &[
             cmd("Paste", "input::Paste"),
             cmd("Select All", "input::SelectAll"),
             SEP,
-            cmd("Find", "input::Search"),
+            cmd("Find", "workspace::Find"),
             cmd("Find in Project", "workspace::FindInProject"),
             cmd("Replace in Project", "workspace::ReplaceInProject"),
             SEP,

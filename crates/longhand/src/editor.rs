@@ -262,7 +262,7 @@ impl SceneEditor {
                 .smart_indent(false)
                 .active_line(false)
                 .soft_wrap(true)
-                .searchable(true)
+                .searchable(false)
                 .default_value(prose_owned.clone());
             state.set_token_renderer(Some(render_token));
             state.set_scrollbar_renderer(Some(marks::scrollbar(editor)));

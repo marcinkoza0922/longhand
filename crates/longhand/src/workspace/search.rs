@@ -4,7 +4,7 @@
 
 use gpui_kit::*;
 use longhand_core::note::NotePath;
-use longhand_core::search::{Corpus, Doc as SearchDoc, DocRef, Field, Scope};
+use longhand_core::search::{Corpus, Doc as SearchDoc, DocRef, Field, SearchIn};
 
 use super::{Doc, Workspace};
 use crate::binder::BinderRef;
@@ -16,6 +16,8 @@ use crate::ui_state::SearchUiState;
 actions!(
     workspace,
     [
+        /// Search in the current file using the bottom Search tab.
+        Find,
         /// Search the whole novel: the Search tab, with the selection (or
         /// the word at the cursor) in its field.
         FindInProject,
@@ -36,15 +38,21 @@ pub(super) struct SearchState {
 
 impl SearchState {
     pub(super) fn new(restored: &SearchUiState, window: &mut Window, cx: &mut Context<Workspace>) -> Self {
-        let (options, scope) = (restored.options, restored.scope);
-        let panel = cx.new(|cx| SearchPanel::new(options, scope, window, cx));
+        let (options, areas, show_replace, entire_project) =
+            (restored.options, restored.areas, restored.show_replace, restored.entire_project);
+        let panel = cx.new(|cx| SearchPanel::new(options, areas, show_replace, entire_project, window, cx));
         Self { panel, scheduled: None }
     }
 
-    /// What the UI state keeps: the options and the scope.
+    /// What the UI state keeps: the options, areas and toggles.
     pub(super) fn ui_state(&self, cx: &App) -> SearchUiState {
         let panel = self.panel.read(cx);
-        SearchUiState { options: panel.options(), scope: panel.scope() }
+        SearchUiState {
+            options: panel.options(),
+            areas: panel.areas(),
+            show_replace: panel.show_replace(),
+            entire_project: panel.entire_project(),
+        }
     }
 }
 
@@ -57,7 +65,8 @@ impl Workspace {
     }
 
     pub(super) fn search_actions(div: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
-        div.on_action(cx.listener(Self::on_find_in_project))
+        div.on_action(cx.listener(Self::on_find))
+            .on_action(cx.listener(Self::on_find_in_project))
             .on_action(cx.listener(Self::on_replace_in_project))
             .on_action(cx.listener(Self::on_next_search_result))
             .on_action(cx.listener(Self::on_previous_search_result))
@@ -100,13 +109,13 @@ impl Workspace {
     pub(super) fn run_search(&mut self, cx: &mut Context<Self>) {
         self.search.scheduled = None;
         let panel = self.search.panel.clone();
-        let (compiled, scope) = {
+        let (compiled, areas, entire_project) = {
             let panel = panel.read(cx);
-            (panel.compiled(cx), panel.scope())
+            (panel.compiled(cx), panel.areas(), panel.entire_project())
         };
         match compiled {
             Ok(Some(query)) => {
-                let corpus = self.search_corpus(scope, cx);
+                let corpus = self.search_corpus(areas, entire_project, cx);
                 panel.update(cx, |panel, cx| panel.run(corpus, query, cx));
             }
             Ok(None) => panel.update(cx, |panel, cx| panel.clear(None, cx)),
@@ -114,47 +123,88 @@ impl Workspace {
         }
     }
 
-    /// The documents in `scope`, with the open one as it is in the editor.
-    pub(super) fn search_corpus(&self, scope: Scope, cx: &App) -> Corpus {
-        let mut corpus = Corpus::build(&self.project, scope);
-        let Some(open) = &self.pane.open else { return corpus };
+    /// The open document as a search [`SearchDoc`], reflecting unsaved edits.
+    fn open_search_doc(&self, cx: &App) -> Option<SearchDoc> {
+        let open = self.pane.open.as_ref()?;
         match (&open.target, &open.doc) {
             (BinderRef::Scene(id), Doc::Scene(editor)) => {
-                corpus.set_text(&DocRef::Scene(id.clone()), &Field::Prose, editor.read(cx).text(cx));
+                let title = self
+                    .project
+                    .scene(id)
+                    .map(|s| s.meta().title.clone())
+                    .unwrap_or_else(|| id.to_string());
+                let group = self
+                    .project
+                    .chapter_places()
+                    .get(id)
+                    .map(|c| c.section.title.clone())
+                    .unwrap_or_else(|| "Unplaced scenes".into());
+                Some(SearchDoc {
+                    target: DocRef::Scene(id.clone()),
+                    title: title.clone(),
+                    group,
+                    fields: vec![(Field::Title, title), (Field::Prose, editor.read(cx).text(cx))],
+                })
             }
             (_, Doc::Entity(sheet)) => {
                 let sheet = sheet.read(cx);
-                corpus.replace_doc(SearchDoc::entity(&self.project, &sheet.meta(cx), &sheet.prose(cx)));
+                Some(SearchDoc::entity(&self.project, &sheet.meta(cx), &sheet.prose(cx)))
             }
             (BinderRef::Note(path), Doc::Note(note)) => {
                 let (fields, prose) = note.content(cx);
-                corpus.replace_doc(SearchDoc::note(&self.project, path, fields.as_ref(), &prose));
+                Some(SearchDoc::note(&self.project, path, fields.as_ref(), &prose))
             }
-            (_, Doc::Record(sheet)) => corpus.replace_doc(match sheet.read(cx).record(cx) {
+            (_, Doc::Record(sheet)) => Some(match sheet.read(cx).record(cx) {
                 AnyRecord::Event(event) => SearchDoc::event(&event),
                 AnyRecord::Fact(fact) => SearchDoc::fact(&fact),
                 AnyRecord::Thread(thread) => SearchDoc::thread(&thread),
             }),
-            _ => {}
+            _ => None,
+        }
+    }
+
+    /// The documents in `areas` (or just the open file if `!entire_project`),
+    /// with the open one as it is in the editor.
+    pub(super) fn search_corpus(&self, areas: SearchIn, entire_project: bool, cx: &App) -> Corpus {
+        if !entire_project {
+            return Corpus { docs: self.open_search_doc(cx).into_iter().collect() };
+        }
+        let mut corpus = Corpus::build_in(&self.project, areas);
+        if let Some(doc) = self.open_search_doc(cx) {
+            corpus.replace_doc(doc);
         }
         corpus
     }
 
+    fn on_find(&mut self, _: &Find, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_search(false, false, window, cx);
+    }
+
     fn on_find_in_project(&mut self, _: &FindInProject, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_search(false, window, cx);
+        self.open_search(false, true, window, cx);
     }
 
     fn on_replace_in_project(&mut self, _: &ReplaceInProject, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_search(true, window, cx);
+        self.open_search(true, true, window, cx);
     }
 
     /// Show the Search tab with the selection (or the word at the cursor)
     /// in its query, and the keyboard in the query field, or in the
     /// replacement field for Replace in Project.
-    pub(super) fn open_search(&mut self, replace: bool, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn open_search(
+        &mut self,
+        replace: bool,
+        entire_project: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let seed = self.search_seed(cx);
         self.show_bottom_panel_at(Tab::Search, window, cx);
         let panel = self.search.panel.clone();
+        panel.update(cx, |panel, cx| {
+            panel.set_entire_project(entire_project, window, cx);
+            panel.set_show_replace(replace, cx);
+        });
         if let Some(seed) = seed {
             panel.update(cx, |panel, cx| panel.set_query(&seed, window, cx));
             self.run_search(cx);
@@ -242,6 +292,15 @@ impl Workspace {
                 Some(path) => BinderRef::Note(path),
                 None => return,
             },
+            DocRef::NoteFolder(path) => {
+                if let Some(folder) = NotePath::from_project(path) {
+                    self.select_in_binder(&BinderRef::NoteFolder(folder), cx);
+                }
+                if keep_panel {
+                    self.bottom_panel.update(cx, |panel, cx| panel.focus(window, cx));
+                }
+                return;
+            }
         };
         if !self.exists(&item) {
             self.search_changed(cx);

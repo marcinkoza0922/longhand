@@ -22,7 +22,7 @@ mod query;
 #[cfg(test)]
 mod tests;
 
-pub use corpus::{Corpus, Doc, DocRef, Field, Scope};
+pub use corpus::{Corpus, Doc, DocRef, Field, Scope, SearchIn};
 pub use query::{Options, Query, QueryError, matching_case};
 
 /// Most matches a search lists. Replacing all still replaces every match.
@@ -156,7 +156,10 @@ pub fn plan_doc(doc: &Doc, query: &Query, with: &str) -> Vec<Replacement> {
     }
     let mut out = Vec::new();
     for (field, text) in &doc.fields {
-        if matches!(doc.target, DocRef::Scene(_) | DocRef::Section(_)) && field != &Field::Prose {
+        if matches!(doc.target, DocRef::Scene(_)) && !matches!(field, Field::Prose | Field::Title) {
+            continue;
+        }
+        if matches!(doc.target, DocRef::Section(_)) && field != &Field::Title {
             continue;
         }
         let markers = crate::draft::markers(text);

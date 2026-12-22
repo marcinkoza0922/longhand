@@ -61,6 +61,29 @@ impl Scope {
     }
 }
 
+/// Multi-select search areas for Find and Replace in the app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SearchIn {
+    pub manuscript: bool,
+    pub codex: bool,
+    pub notes: bool,
+}
+
+impl Default for SearchIn {
+    fn default() -> Self {
+        Self { manuscript: true, codex: false, notes: false }
+    }
+}
+
+impl SearchIn {
+    pub const ALL: Self = Self { manuscript: true, codex: true, notes: true };
+
+    pub fn is_empty(self) -> bool {
+        !self.manuscript && !self.codex && !self.notes
+    }
+}
+
 /// A document a search can find text in.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum DocRef {
@@ -72,6 +95,8 @@ pub enum DocRef {
     Thread(Slug),
     /// A note, by its path from the project root (`notes/ideas.md`).
     Note(String),
+    /// A note folder, by its path from the project root (`notes/old`).
+    NoteFolder(String),
     /// Saved guidance is searchable but never a replace target.
     Guide(Guide),
 }
@@ -193,13 +218,22 @@ impl Doc {
     /// A note with this prose and, if it has a template, these fields (an
     /// open note's, not saved yet, or the project's).
     pub fn note(project: &Project, path: &NotePath, meta: Option<&NoteMeta>, prose: &str) -> Self {
-        let mut fields = Vec::new();
+        let mut fields = vec![(Field::Name, path.name().to_owned())];
         if let Some(meta) = meta {
             let ty = meta.kind().and_then(|kind| project.resolved_entity_type(&kind));
             fields.extend(sheet_fields(ty.as_ref(), &meta.as_entity(path.name())));
         }
         fields.push((Field::Prose, prose.to_owned()));
         Self { target: DocRef::Note(path.to_project()), title: path.to_string(), group: "Notes".into(), fields }
+    }
+
+    pub fn note_folder(path: &NotePath) -> Self {
+        Self {
+            target: DocRef::NoteFolder(path.to_project()),
+            title: path.to_string(),
+            group: "Notes".into(),
+            fields: vec![(Field::Name, path.file_name().to_owned())],
+        }
     }
 
     /// A field's text.
@@ -215,6 +249,24 @@ pub struct Corpus {
 }
 
 impl Corpus {
+    /// The project's documents in the selected multi-select areas, as last loaded or saved.
+    /// Includes file and folder names (scenes, sections, notes, note folders) and Codex items,
+    /// exempting hardcoded Codex categories.
+    pub fn build_in(project: &Project, areas: SearchIn) -> Self {
+        let mut docs = Vec::new();
+        if areas.manuscript {
+            manuscript_with_titles(project, &mut docs);
+        }
+        if areas.codex {
+            codex(project, &mut docs);
+        }
+        if areas.notes {
+            docs.extend(project.note_folders().into_iter().map(Doc::note_folder));
+            docs.extend(project.notes().map(|(path, note)| Doc::note(project, path, note.meta(), note.prose())));
+        }
+        Self { docs }
+    }
+
     /// The project's documents in `scope`, as last loaded or saved.
     pub fn build(project: &Project, scope: Scope) -> Self {
         let mut docs = Vec::new();
@@ -277,6 +329,37 @@ impl Corpus {
             *slot = doc;
         }
     }
+}
+
+fn manuscript_with_titles(project: &Project, docs: &mut Vec<Doc>) {
+    let scene_doc = |id: &Slug, group: &str| {
+        let scene = project.scene(id)?;
+        let title = scene.meta().title.clone();
+        Some(Doc {
+            target: DocRef::Scene(id.clone()),
+            title: title.clone(),
+            group: group.to_owned(),
+            fields: vec![(Field::Title, title), (Field::Prose, scene.prose().to_owned())],
+        })
+    };
+    let places = project.chapter_places();
+    for section in &project.structure.sections {
+        if !section.is_file(project.levels()) {
+            docs.push(Doc {
+                target: DocRef::Section(section.id.clone()),
+                title: section.title.clone(),
+                group: "Folders".into(),
+                fields: vec![(Field::Title, section.title.clone())],
+            });
+        }
+        docs.extend(section.scenes.iter().filter_map(|id| {
+            let group = places.get(id).map_or(section.title.as_str(), |c| c.section.title.as_str());
+            scene_doc(id, group)
+        }));
+    }
+    let mut unplaced: Vec<&Slug> = project.unplaced_scenes();
+    unplaced.sort();
+    docs.extend(unplaced.into_iter().filter_map(|id| scene_doc(id, "Unplaced scenes")));
 }
 
 fn manuscript(project: &Project, docs: &mut Vec<Doc>, planning: bool) {
