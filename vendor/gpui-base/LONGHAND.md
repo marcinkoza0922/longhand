@@ -263,6 +263,17 @@ Each is marked with a `// longhand:` comment.
     collapsed or on a leaf, pressing the key toward the start edge moves to
     its parent (skipping disabled rows). File: `src/tree.rs`.
 
+27. **Rounded corners and horizontal padding on `RangeDecoration`.**
+    Added `with_corner_radius(Pixels)` / `corner_radius()` and
+    `with_padding(Pixels)` / `padding()` on `RangeDecoration` (both default to
+    `0`). `layout_range_decorations` uses a closed orthogonal outline builder
+    with quadratic-curve corners (collapsing duplicate and collinear vertices
+    across wrapped lines) for both `Fill` and `Frame` styles. Range
+    decoration fills and frames are not clipped against the empty `gap` margin
+    when a code editor has no line numbers, folding, or gutter decorations, so
+    left-edge padding and rounded corners are never cut off. Files:
+    `src/input/editor/decorations.rs`, `src/input/base/element.rs`.
+
 ## Upstream
 
 Not yet proposed upstream. A cursor-shape option would help any modal

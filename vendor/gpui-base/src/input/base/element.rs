@@ -1896,7 +1896,32 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
                     let color = decoration
                         .color()
                         .unwrap_or(state.editor_style.foreground.opacity(0.12));
-                    if let Some(path) =
+                    // longhand: support rounded corners and horizontal padding on fills.
+                    let radius = decoration.corner_radius();
+                    let padding = decoration.padding();
+                    if radius > px(0.) || padding > px(0.) {
+                        let Some(corners) =
+                            Self::layout_range_corners(decoration.range(), last_layout)
+                        else {
+                            continue;
+                        };
+                        let origin = bounds.origin + point(last_layout.text_origin_x, px(0.));
+                        let corners = if padding > px(0.) {
+                            pad_frame_corners(&corners, padding)
+                        } else {
+                            corners
+                        };
+                        let points = frame_outline_points(&corners)
+                            .into_iter()
+                            .map(|point| origin + point)
+                            .collect::<Vec<_>>();
+                        let mut builder = gpui::PathBuilder::fill();
+                        if build_rounded_outline_path(&mut builder, &points, radius) {
+                            if let Ok(path) = builder.build() {
+                                fills.push((path, color));
+                            }
+                        }
+                    } else if let Some(path) =
                         Self::layout_match_range(decoration.range().clone(), last_layout, bounds)
                     {
                         fills.push((path, color));
@@ -1909,7 +1934,14 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
                         continue;
                     };
                     let origin = bounds.origin + point(last_layout.text_origin_x, px(0.));
-                    let corners = pad_frame_corners(&corners, px(1.));
+                    // longhand: respect custom padding and corner radius when provided.
+                    let padding = if decoration.padding() > px(0.) {
+                        decoration.padding()
+                    } else {
+                        px(1.)
+                    };
+                    let radius = decoration.corner_radius();
+                    let corners = pad_frame_corners(&corners, padding);
                     let points = frame_outline_points(&corners)
                         .into_iter()
                         .map(|point| origin + point)
@@ -1917,17 +1949,11 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
                     let (stroke_width, points) =
                         snap_frame_outline(&points, px(1.), window.scale_factor());
                     let points = clamp_frame_to_content_mask(points, stroke_width, content_mask);
-                    let Some(first) = points.first().copied() else {
-                        continue;
-                    };
                     let mut builder = gpui::PathBuilder::stroke(stroke_width);
-                    builder.move_to(first);
-                    for point in points.iter().skip(1) {
-                        builder.line_to(*point);
-                    }
-                    builder.close();
-                    if let Ok(path) = builder.build() {
-                        frames.push((path, color));
+                    if build_rounded_outline_path(&mut builder, &points, radius) {
+                        if let Ok(path) = builder.build() {
+                            frames.push((path, color));
+                        }
                     }
                 }
             }
@@ -4030,6 +4056,105 @@ fn pad_frame_corners(
         .collect()
 }
 
+// longhand: emit a closed orthogonal polygon path with optional rounded corners.
+fn build_rounded_outline_path(
+    builder: &mut gpui::PathBuilder,
+    raw_points: &[Point<Pixels>],
+    radius: Pixels,
+) -> bool {
+    let mut pts: Vec<Point<Pixels>> = Vec::with_capacity(raw_points.len());
+    for &p in raw_points {
+        if pts
+            .last()
+            .is_some_and(|prev| (prev.x - p.x).abs() < px(0.01) && (prev.y - p.y).abs() < px(0.01))
+        {
+            continue;
+        }
+        pts.push(p);
+    }
+    if pts.len() > 1
+        && pts
+            .first()
+            .zip(pts.last())
+            .is_some_and(|(a, b)| (a.x - b.x).abs() < px(0.01) && (a.y - b.y).abs() < px(0.01))
+    {
+        pts.pop();
+    }
+    if pts.len() < 3 {
+        return false;
+    }
+
+    if radius <= px(0.25) {
+        let Some(&first) = pts.first() else {
+            return false;
+        };
+        builder.move_to(first);
+        for &p in pts.iter().skip(1) {
+            builder.line_to(p);
+        }
+        builder.close();
+        return true;
+    }
+
+    // Collapse collinear vertices so straight edges across wrapped lines don't get pinched.
+    let mut simplified: Vec<Point<Pixels>> = Vec::with_capacity(pts.len());
+    let n = pts.len();
+    for i in 0..n {
+        let prev = pts[(i + n - 1) % n];
+        let curr = pts[i];
+        let next = pts[(i + 1) % n];
+        let same_x = (prev.x - curr.x).abs() < px(0.01) && (curr.x - next.x).abs() < px(0.01);
+        let same_y = (prev.y - curr.y).abs() < px(0.01) && (curr.y - next.y).abs() < px(0.01);
+        if !(same_x || same_y) {
+            simplified.push(curr);
+        }
+    }
+    if simplified.len() < 3 {
+        return false;
+    }
+
+    let unit_and_len = |from: Point<Pixels>, to: Point<Pixels>| -> (f32, f32, f32) {
+        let dx = (to.x - from.x).as_f32();
+        let dy = (to.y - from.y).as_f32();
+        let len = (dx * dx + dy * dy).sqrt();
+        if len <= 1e-4 {
+            (0., 0., 0.)
+        } else {
+            (dx / len, dy / len, len)
+        }
+    };
+
+    let m = simplified.len();
+    let r_max = radius.as_f32();
+    let mut started = false;
+    for i in 0..m {
+        let prev = simplified[(i + m - 1) % m];
+        let curr = simplified[i];
+        let next = simplified[(i + 1) % m];
+        let (ix, iy, in_len) = unit_and_len(prev, curr);
+        let (ox, oy, out_len) = unit_and_len(curr, next);
+        let r = r_max.min(in_len * 0.5).min(out_len * 0.5);
+        if r > 0.25 {
+            let start = point(curr.x - px(ix * r), curr.y - px(iy * r));
+            let end = point(curr.x + px(ox * r), curr.y + px(oy * r));
+            if !started {
+                builder.move_to(start);
+                started = true;
+            } else {
+                builder.line_to(start);
+            }
+            builder.curve_to(end, curr);
+        } else if !started {
+            builder.move_to(curr);
+            started = true;
+        } else {
+            builder.line_to(curr);
+        }
+    }
+    builder.close();
+    started
+}
+
 fn snap_frame_outline(
     points: &[Point<Pixels>],
     stroke_width: Pixels,
@@ -5184,7 +5309,18 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> Element for TextElement<M, R
             ),
         });
 
-        let cursor_row_y = window.with_content_mask(text_mask, |window| {
+        // longhand: when a code editor has no line numbers, folding or gutter
+        // decorations, `line_number_width` is only an empty `gap` margin. Don't
+        // clip padded range decorations (fills/frames) against that empty edge.
+        let has_gutter = {
+            let state = self.state.read(cx);
+            state.mode.line_number()
+                || state.mode.is_folding()
+                || Self::gutter_decorations_width(state) > px(0.)
+        };
+        let decoration_mask = has_gutter.then_some(text_mask).flatten();
+
+        window.with_content_mask(text_mask, |window| {
             // Paint glyph backgrounds
             //
             // gpui's `paint` only draws glyphs, underlines, and strikethroughs, so decoration
@@ -5217,15 +5353,19 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> Element for TextElement<M, R
             if let Some(path) = prepaint.indent_guides_path.take() {
                 window.paint_path(path, editor_style.border.opacity(0.85));
             }
+        });
 
-            // Application decorations sit below the user's selection.
+        // Application decorations sit below the user's selection.
+        window.with_content_mask(decoration_mask, |window| {
             for (path, color) in &prepaint.range_decoration_fills {
                 window.paint_path(path.clone(), *color);
             }
             for (path, color) in &prepaint.range_decoration_frames {
                 window.paint_path(path.clone(), *color);
             }
+        });
 
+        let cursor_row_y = window.with_content_mask(text_mask, |window| {
             // Paint selections
             if window.is_window_active() {
                 let secondary_selection = Hsla {

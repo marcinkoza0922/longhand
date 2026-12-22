@@ -115,18 +115,28 @@ your scene that stays in the collated manuscript and exported files. They
 are highlighted clearly in the editor—even when **Clean page** is on—so
 you can spot unfinished passages while writing or reviewing:
 
-- **TODO** text uses a warning tint and wavy underline.
-- **Provisional** text uses a cyan tint and solid underline.
+- **TODO** text is enclosed in a rounded warning-colored box.
+- **Provisional** text is enclosed in a rounded cyan box.
+
+Text color adjusts automatically if needed to stay readable against the
+box fill in your theme. Neither mark underlines text, so spelling and
+grammar underlines appear normally inside them.
+
+Text cannot be marked as both **TODO** and **provisional** at the same
+time. Marking a passage with the opposite kind replaces any overlapping
+draft mark.
 
 To mark existing text, select it in the scene and choose **Mark as TODO…**
 or **Mark as provisional…** from the context menu or command palette (with
 an optional note). To insert new marked text at the cursor, choose
 **Add TODO text…** or **Add provisional text…**.
 
-Hover a marked passage to switch between **TODO** and **Provisional**, or
-choose **Clear mark** ({scene_editor::ClearDraftMark}) to keep the text
-and remove the label. Both kinds appear in **Comments & suggestions** in
-the inspector.
+To unmark text while keeping the prose, right-click it and choose
+**Clear TODO mark** or **Clear provisional mark**, hover the passage and
+click **Clear mark**, click **Clear mark** on its row in
+**Comments & suggestions** in the inspector, or run **Clear mark**
+({scene_editor::ClearDraftMark}) from the command palette. Hover a marked
+passage to switch between **TODO** and **Provisional**.
 
 When you collate or export a draft containing TODO or provisional text,
 Longhand shows a warning listing how many passages are included.

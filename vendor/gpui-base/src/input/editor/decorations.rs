@@ -24,6 +24,9 @@ pub struct RangeDecoration {
     range: Range<usize>,
     style: RangeDecorationStyle,
     color: Option<Hsla>,
+    // longhand: rounded corners and horizontal padding for pill/box highlights.
+    corner_radius: Pixels,
+    padding: Pixels,
 }
 
 impl RangeDecoration {
@@ -33,6 +36,8 @@ impl RangeDecoration {
             range,
             style: RangeDecorationStyle::default(),
             color: None,
+            corner_radius: Pixels::default(),
+            padding: Pixels::default(),
         }
     }
 
@@ -60,6 +65,32 @@ impl RangeDecoration {
     /// Override the editor foreground fallback with an application-owned color.
     pub fn with_color(mut self, color: Hsla) -> Self {
         self.color = Some(color);
+        self
+    }
+
+    /// Corner radius for rounded box/fill outlines.
+    // longhand: rounded corners for range decorations.
+    pub fn corner_radius(&self) -> Pixels {
+        self.corner_radius
+    }
+
+    /// Extra horizontal padding on each edge of the range box.
+    // longhand: horizontal padding for range decorations.
+    pub fn padding(&self) -> Pixels {
+        self.padding
+    }
+
+    /// Set the corner radius for rounded box/fill outlines.
+    // longhand: rounded corners for range decorations.
+    pub fn with_corner_radius(mut self, radius: Pixels) -> Self {
+        self.corner_radius = radius;
+        self
+    }
+
+    /// Set extra horizontal padding on each edge of the range box.
+    // longhand: horizontal padding for range decorations.
+    pub fn with_padding(mut self, padding: Pixels) -> Self {
+        self.padding = padding;
         self
     }
 }
