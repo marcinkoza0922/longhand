@@ -159,6 +159,7 @@ context = "Picker > Input"
 context = "SceneEditor"
 
 [section.bindings]
+"ctrl-f" = "workspace::Find"
 "ctrl-i" = "scene_editor::ToggleItalic"
 "ctrl-b" = "scene_editor::ToggleBold"
 "ctrl-shift-enter" = "scene_editor::InsertSceneBreak"

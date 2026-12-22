@@ -178,13 +178,26 @@ impl UiState {
     }
 }
 
-/// Find in Project's options and scope, kept between sessions
+/// Find in Project's options, areas and toggles, kept between sessions
 /// (`docs/design/editor/find-replace.md`).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SearchUiState {
     pub options: longhand_core::search::Options,
-    pub scope: longhand_core::search::Scope,
+    pub areas: longhand_core::search::SearchIn,
+    pub show_replace: bool,
+    pub entire_project: bool,
+}
+
+impl Default for SearchUiState {
+    fn default() -> Self {
+        Self {
+            options: longhand_core::search::Options::default(),
+            areas: longhand_core::search::SearchIn::default(),
+            show_replace: false,
+            entire_project: true,
+        }
+    }
 }
 
 impl SearchUiState {

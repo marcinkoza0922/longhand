@@ -12,6 +12,7 @@
 
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
+use longhand_core::note::NotePath;
 use longhand_core::search::{self, DocRef, Field, Replacement};
 
 use super::{Doc, Workspace};
@@ -22,17 +23,21 @@ use crate::search_panel::short_count;
 #[derive(Default)]
 struct Changed {
     scenes: bool,
+    sections: bool,
     codex: bool,
     story: bool,
+    notes: bool,
 }
 
 impl Changed {
     fn add(&mut self, doc: &DocRef) {
         match doc {
             DocRef::Scene(_) => self.scenes = true,
+            DocRef::Section(_) => self.sections = true,
             DocRef::Entity(_) => self.codex = true,
             DocRef::Event(_) | DocRef::Fact(_) | DocRef::Thread(_) => self.story = true,
-            DocRef::Note(_) | DocRef::Section(_) | DocRef::Guide(_) => {}
+            DocRef::Note(_) | DocRef::NoteFolder(_) => self.notes = true,
+            DocRef::Guide(_) => {}
         }
     }
 }
@@ -40,13 +45,10 @@ impl Changed {
 impl Workspace {
     /// Replace the listed match at `index`, then select the next.
     pub(super) fn replace_one(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
-        if self.search.panel.read(cx).scope() == search::Scope::Planning {
-            return self.report("Open a match to edit its planning field.".into(), cx);
-        }
         let panel = self.search.panel.clone();
-        let (query, with, scope) = {
+        let (query, with, areas, entire_project) = {
             let panel = panel.read(cx);
-            (panel.compiled(cx), panel.replacement(cx), panel.scope())
+            (panel.compiled(cx), panel.replacement(cx), panel.areas(), panel.entire_project())
         };
         let Ok(Some(query)) = query else { return };
         let Some((doc, field, range)) =
@@ -58,7 +60,7 @@ impl Workspace {
             return self.report("Open the editorial document to edit it.".into(), cx);
         }
         // The match as the document is now (the results may be stale).
-        let corpus = self.search_corpus(scope, cx);
+        let corpus = self.search_corpus(areas, entire_project, cx);
         let text = corpus.doc(&doc).and_then(|d| d.text(&field)).unwrap_or_default();
         if !query.find(text).contains(&range) {
             self.report("That match changed since the search; searching again.".into(), cx);
@@ -82,13 +84,10 @@ impl Workspace {
     /// Ask, then replace every match.
     pub(super) fn confirm_replace_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let panel = self.search.panel.read(cx);
-        if panel.scope() == search::Scope::Planning {
-            return self.report("Open a match to edit its planning field.".into(), cx);
-        }
         let Ok(Some(query)) = panel.compiled(cx) else { return };
         let results = panel.results().clone();
         let editable = results.total - results.guide_matches;
-        if editable == 0 || panel.scope() == search::Scope::Editorial {
+        if editable == 0 {
             return self.report("No editable matches.".into(), cx);
         }
         let all_scenes = results.docs.iter().all(|d| matches!(d.doc, DocRef::Scene(_)));
@@ -120,16 +119,10 @@ impl Workspace {
     /// Replace every match in the search's scope, save, and commit it as
     /// one checkpoint ("Replace “Calder” with “Kader”: 42 in 17 scenes").
     pub(super) fn replace_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.search.panel.read(cx).scope() == search::Scope::Editorial {
-            return self.report("Open the editorial document to edit it.".into(), cx);
-        }
-        if self.search.panel.read(cx).scope() == search::Scope::Planning {
-            return self.report("Open a match to edit its planning field.".into(), cx);
-        }
         let panel = self.search.panel.clone();
-        let (query, with, scope) = {
+        let (query, with, areas, entire_project) = {
             let panel = panel.read(cx);
-            (panel.compiled(cx), panel.replacement(cx), panel.scope())
+            (panel.compiled(cx), panel.replacement(cx), panel.areas(), panel.entire_project())
         };
         let Ok(Some(query)) = query else { return };
         // What was there before is a commit of its own, so this one is
@@ -137,11 +130,25 @@ impl Workspace {
         if !self.commit_first("Nothing was replaced", cx) {
             return;
         }
-        let corpus = self.search_corpus(scope, cx);
+        let corpus = self.search_corpus(areas, entire_project, cx);
         let mut changed = Changed::default();
         let (mut made, mut docs, mut all_scenes) = (0, 0, true);
         let mut failed = Vec::new();
-        for (doc, edits) in search::plan(&corpus, &query, &with) {
+        let mut planned = search::plan(&corpus, &query, &with);
+        // Rename note folders after notes, and deepest folders first, so
+        // earlier renames never invalidate later paths.
+        planned.sort_by_key(|(doc, _)| match doc {
+            DocRef::NoteFolder(path) => (1, std::cmp::Reverse(path.matches('/').count())),
+            DocRef::Scene(_)
+            | DocRef::Section(_)
+            | DocRef::Entity(_)
+            | DocRef::Event(_)
+            | DocRef::Fact(_)
+            | DocRef::Thread(_)
+            | DocRef::Note(_)
+            | DocRef::Guide(_) => (0, std::cmp::Reverse(0)),
+        });
+        for (doc, edits) in planned {
             match self.apply_replacements(&doc, &edits, window, cx) {
                 Ok(n) => {
                     made += n;
@@ -180,16 +187,48 @@ impl Workspace {
     ) -> Result<usize, String> {
         let pass = self.revision_pass.clone();
         if !self.open_is(doc) {
-            return self.project.replace_text(doc, edits, pass.as_deref()).map_err(|e| e.to_string());
+            let old_note = match doc {
+                DocRef::Note(path) | DocRef::NoteFolder(path) => NotePath::from_project(path),
+                DocRef::Scene(_)
+                | DocRef::Section(_)
+                | DocRef::Entity(_)
+                | DocRef::Event(_)
+                | DocRef::Fact(_)
+                | DocRef::Thread(_)
+                | DocRef::Guide(_) => None,
+            };
+            let n = self.project.replace_text(doc, edits, pass.as_deref()).map_err(|e| e.to_string())?;
+            if let Some(old) = old_note
+                && let Some(new_path) = renamed_note_path(doc, &old, edits)
+            {
+                self.note_moved(&old, &new_path, cx);
+            }
+            return Ok(n);
         }
         let (prose, fields): (Vec<&Replacement>, Vec<&Replacement>) =
             edits.iter().partition(|e| e.field == Field::Prose);
         if !fields.is_empty() {
-            // A sheet's fields, a note's or a record: saved, changed in the project,
-            // and shown again.
+            // A sheet's fields, a note's, a record's, or a scene's title:
+            // saved, changed in the project, and shown again.
             self.save_now(cx);
+            let old_note = match doc {
+                DocRef::Note(path) => NotePath::from_project(path),
+                DocRef::Scene(_)
+                | DocRef::Section(_)
+                | DocRef::Entity(_)
+                | DocRef::Event(_)
+                | DocRef::Fact(_)
+                | DocRef::Thread(_)
+                | DocRef::NoteFolder(_)
+                | DocRef::Guide(_) => None,
+            };
             let fields: Vec<Replacement> = fields.into_iter().cloned().collect();
             self.project.replace_text(doc, &fields, pass.as_deref()).map_err(|e| e.to_string())?;
+            if let Some(old) = old_note
+                && let Some(new_path) = renamed_note_path(doc, &old, &fields)
+            {
+                self.note_moved(&old, &new_path, cx);
+            }
             let focused = self.prose_editor(cx).is_some_and(|editor| editor.read(cx).is_focused(window, cx));
             self.reopen(focused, window, cx);
         }
@@ -226,8 +265,13 @@ impl Workspace {
         if changed.story {
             self.story_changed(cx);
         }
-        if changed.scenes {
+        if changed.sections {
+            self.structure_changed(cx);
+        } else if changed.scenes {
             self.update_stale(cx);
+            self.refresh_binder(cx);
+        }
+        if changed.notes {
             self.refresh_binder(cx);
         }
         self.inspector_dirty = true;
@@ -283,4 +327,26 @@ impl Workspace {
         }
         Ok(count)
     }
+}
+
+/// Compute the destination [`NotePath`] when `edits` rename a note or note folder.
+fn renamed_note_path(doc: &DocRef, old: &NotePath, edits: &[Replacement]) -> Option<NotePath> {
+    let name_edits: Vec<&Replacement> = edits.iter().filter(|e| e.field == Field::Name).collect();
+    if name_edits.is_empty() {
+        return None;
+    }
+    let is_folder = matches!(doc, DocRef::NoteFolder(_));
+    let mut name = if is_folder { old.file_name().to_owned() } else { old.name().to_owned() };
+    search::apply(&mut name, &name_edits).ok()?;
+    let trimmed = name.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let ext = old.file_name().strip_prefix(old.name()).unwrap_or("");
+    let file_name = if is_folder { trimmed.to_owned() } else { format!("{trimmed}{ext}") };
+    let project_path = match old.parent() {
+        Some(parent) => format!("{}/{file_name}", parent.to_project()),
+        None => format!("notes/{file_name}"),
+    };
+    NotePath::from_project(&project_path)
 }

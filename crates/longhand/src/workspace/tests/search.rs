@@ -158,7 +158,13 @@ fn replacing_one_match_in_the_open_scene_is_undoable(cx: &mut TestAppContext) {
     cx.update(|window, cx| panel.update(cx, |p, cx| p.set_replacement("kader", window, cx)));
     // Into the replacement field; Enter replaces the selected match, in
     // its case, and selects the next.
-    workspace.update_in(cx, |ws, window, cx| ws.search.panel.update(cx, |p, cx| p.focus_replace(window, cx)));
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.search.panel.update(cx, |p, cx| {
+            p.set_show_replace(true, cx);
+            p.focus_replace(window, cx);
+        });
+    });
+    cx.run_until_parked();
     run(cx, "enter");
     settle(cx);
     assert_eq!(open_scene(&workspace, cx).1, "Kader waited. calder slept.");
@@ -246,53 +252,59 @@ fn replacing_in_the_open_entity_sheet(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn planning_hit_opens_the_field_editor_and_replacement_leaves_it_untouched(cx: &mut TestAppContext) {
-    use longhand_core::fields::{Field, FieldKind};
+fn ctrl_f_searches_current_file_only_and_replace_toggles_bar(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
-    workspace.update(cx, |ws, cx| {
-        ws.project.set_fields(vec![Field::new("scene", "cue", "Cue", FieldKind::Text)]).unwrap();
-        ws.project.set_scene_field(&slug("dockside"), "cue", Some("Seagull".into())).unwrap();
-        ws.search.panel.update(cx, |panel, cx| panel.set_scope(Scope::Planning, cx));
-    });
-    find(&workspace, "The gull", "Seagull", cx);
-    assert_eq!(summary(&workspace, cx), "1 match in 1 scene");
-    workspace.update_in(cx, |ws, window, cx| {
-        ws.replace_one(0, window, cx);
-        ws.replace_all(window, cx);
-        assert_eq!(ws.project.scene(&slug("dockside")).unwrap().meta().custom["cue"], "Seagull");
-        ws.open_search_hit(0, true, window, cx);
-    });
+    cx.simulate_input("Calder waited.");
     cx.run_until_parked();
-    cx.simulate_input("Bell");
-    run(cx, "enter");
+
+    // Ctrl+F opens the bottom Search bar scoped to the current file, find-only.
+    run(cx, "ctrl-f");
+    let panel = panel(&workspace, cx);
+    cx.update(|window, cx| panel.update(cx, |p, cx| p.set_query("calder", window, cx)));
     settle(cx);
-    workspace.read_with(cx, |ws, _| {
-        let scene = ws.project.scene(&slug("dockside")).unwrap();
-        assert_eq!(scene.meta().custom["cue"], "Bell");
-        assert_eq!(scene.prose(), DOCKSIDE);
+    workspace.read_with(cx, |ws, cx| {
+        assert!(ws.show_bottom_panel);
+        assert_eq!(ws.bottom_panel.read(cx).tab(), Tab::Search);
+        let p = ws.search.panel.read(cx);
+        assert!(!p.entire_project());
+        assert!(!p.show_replace());
     });
-    assert_eq!(summary(&workspace, cx), "No matches");
+    assert_eq!(summary(&workspace, cx), "1 match in 1 scene", "only the open file");
+
+    // Enabling Entire project searches both scenes.
+    cx.update(|window, cx| panel.update(cx, |p, cx| p.set_entire_project(true, window, cx)));
+    settle(cx);
+    assert_eq!(summary(&workspace, cx), "3 matches in 2 scenes");
+
+    // Enabling Replace unhides the replacement field.
+    cx.update(|_, cx| panel.update(cx, |p, cx| p.set_show_replace(true, cx)));
+    assert!(cx.read(|cx| panel.read(cx).show_replace()));
 }
 
 #[gpui::test]
-fn search_opens_guidance_and_excludes_it_from_replace_all(cx: &mut TestAppContext) {
-    use crate::binder::{BinderRef, Editorial};
-    use longhand_core::editorial::Guide;
+fn replace_all_renames_scenes_sections_notes_and_note_folders(cx: &mut TestAppContext) {
+    use longhand_core::search::SearchIn;
     let (_dir, root, workspace, cx) = setup(cx);
-    Guide::Style.save(&root, None, "Calder is a place").unwrap();
+    fs::create_dir_all(root.join("notes/Calder Notes")).unwrap();
+    fs::write(root.join("notes/Calder Notes/Calder log.md"), "Met Calder.").unwrap();
+    workspace.update(cx, |ws, cx| {
+        ws.project.refresh();
+        let chapter = ws.project.structure.sections[0].id.clone();
+        ws.project.rename_section(&chapter, "Calder Arrives").unwrap();
+        ws.project.rename_scene(&slug("dockside"), "Calder Dockside").unwrap();
+        ws.search.panel.update(cx, |p, cx| p.set_areas(SearchIn::ALL, cx));
+    });
     find(&workspace, "", "Calder", cx);
     let panel = panel(&workspace, cx);
-    panel.update(cx, |p, cx| p.set_scope(Scope::Everything, cx));
-    settle(cx);
-    assert_eq!(summary(&workspace, cx), "3 matches in 2 documents");
-    cx.update(|w, cx| panel.update(cx, |p, cx| p.set_replacement("Kader", w, cx)));
-    workspace.update_in(cx, |ws, w, cx| ws.replace_all(w, cx));
-    settle(cx);
-    assert_eq!(summary(&workspace, cx), "1 match in 1 document");
-    workspace.update_in(cx, |ws, w, cx| ws.open_search_hit(0, true, w, cx));
+    cx.update(|window, cx| panel.update(cx, |p, cx| p.set_replacement("Kader", window, cx)));
+    workspace.update_in(cx, |ws, window, cx| ws.replace_all(window, cx));
     cx.run_until_parked();
-    let guide = BinderRef::Editorial(Editorial::Guide(Guide::Style));
-    assert!(workspace.read_with(cx, |ws, _| ws.is_open(&guide)));
-    workspace.update_in(cx, |ws, w, cx| ws.replace_one(0, w, cx));
-    assert_eq!(Guide::Style.read(&root).unwrap().unwrap(), "Calder is a place");
+    settle(cx);
+
+    let project = Project::open(&root).unwrap();
+    assert_eq!(project.structure.sections[0].title, "Kader Arrives");
+    assert_eq!(project.scene(&slug("dockside")).unwrap().meta().title, "Kader Dockside");
+    assert!(root.join("notes/Kader Notes/Kader log.md").exists());
+    assert!(!root.join("notes/Calder Notes").exists());
+    assert_eq!(fs::read_to_string(root.join("notes/Kader Notes/Kader log.md")).unwrap(), "Met Kader.");
 }

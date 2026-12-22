@@ -528,6 +528,7 @@ pub(super) const KEYWORDS: &[(&str, &[&str])] = &[
     ("longhand::UseHelixKeymap", &["modal editing", "kakoune"]),
     ("longhand::ReloadKeymaps", &["key bindings", "shortcuts", "config"]),
     ("workspace::OpenSettings", &["preferences", "options", "configure", "config", "setup"]),
+    ("workspace::Find", &["search", "find in file", "look for"]),
     ("workspace::FindInProject", &["search", "grep", "look for", "everywhere", "all scenes"]),
     ("workspace::ReplaceInProject", &["rename", "find and replace", "search and replace", "substitute"]),
     ("longhand::ImportScrivener", &["scrivx", "migrate"]),

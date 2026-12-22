@@ -17,7 +17,7 @@ use std::time::Duration;
 
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
-use longhand_core::search::{self, Corpus, DocHits, DocRef, Hit, Options, Query, QueryError, Results, Scope};
+use longhand_core::search::{self, Corpus, DocHits, DocRef, Hit, Options, Query, QueryError, Results, Scope, SearchIn};
 
 use crate::bottom_panel::{Activate, SelectFirst, SelectLast, SelectNext, SelectPrevious};
 
@@ -64,7 +64,9 @@ pub struct SearchPanel {
     query: Entity<InputState>,
     replace: Entity<InputState>,
     options: Options,
-    scope: Scope,
+    areas: SearchIn,
+    show_replace: bool,
+    entire_project: bool,
     results: Rc<Results>,
     /// Why the query can't be searched for (an invalid regular expression).
     error: Option<String>,
@@ -86,8 +88,16 @@ pub struct SearchPanel {
 impl EventEmitter<SearchEvent> for SearchPanel {}
 
 impl SearchPanel {
-    pub fn new(options: Options, scope: Scope, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let query = cx.new(|cx| InputState::new(window, cx).placeholder("Find in project"));
+    pub fn new(
+        options: Options,
+        areas: SearchIn,
+        show_replace: bool,
+        entire_project: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let placeholder = if entire_project { "Find in project" } else { "Find in file" };
+        let query = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         let replace = cx.new(|cx| InputState::new(window, cx).placeholder("Replace with"));
         let subscriptions = vec![cx.subscribe(&query, |_, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
@@ -98,7 +108,9 @@ impl SearchPanel {
             query,
             replace,
             options,
-            scope,
+            areas,
+            show_replace,
+            entire_project,
             results: Rc::default(),
             error: None,
             searching: false,
@@ -116,8 +128,16 @@ impl SearchPanel {
         self.options
     }
 
-    pub fn scope(&self) -> Scope {
-        self.scope
+    pub fn areas(&self) -> SearchIn {
+        self.areas
+    }
+
+    pub fn show_replace(&self) -> bool {
+        self.show_replace
+    }
+
+    pub fn entire_project(&self) -> bool {
+        self.entire_project
     }
 
     pub fn query_text(&self, cx: &App) -> String {
@@ -161,12 +181,45 @@ impl SearchPanel {
         }
     }
 
-    pub fn set_scope(&mut self, scope: Scope, cx: &mut Context<Self>) {
-        if scope != self.scope {
-            self.scope = scope;
+    pub fn set_areas(&mut self, areas: SearchIn, cx: &mut Context<Self>) {
+        if areas != self.areas {
+            self.areas = areas;
             cx.emit(SearchEvent::Changed);
             cx.notify();
         }
+    }
+
+    pub fn set_scope(&mut self, scope: Scope, cx: &mut Context<Self>) {
+        let areas = match scope {
+            Scope::Manuscript | Scope::Planning => SearchIn { manuscript: true, codex: false, notes: false },
+            Scope::Codex => SearchIn { manuscript: false, codex: true, notes: false },
+            Scope::Everything | Scope::Editorial => SearchIn::ALL,
+        };
+        self.set_areas(areas, cx);
+    }
+
+    pub fn set_show_replace(&mut self, show: bool, cx: &mut Context<Self>) {
+        if show != self.show_replace {
+            self.show_replace = show;
+            cx.emit(SearchEvent::Changed);
+            cx.notify();
+        }
+    }
+
+    pub fn set_entire_project(&mut self, entire: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if entire != self.entire_project {
+            self.entire_project = entire;
+            let placeholder = if entire { "Find in project" } else { "Find in file" };
+            self.query.update(cx, |input, cx| input.set_placeholder(placeholder, window, cx));
+            cx.emit(SearchEvent::Changed);
+            cx.notify();
+        }
+    }
+
+    pub(super) fn toggle_area(&mut self, flip: fn(&mut SearchIn), cx: &mut Context<Self>) {
+        let mut areas = self.areas;
+        flip(&mut areas);
+        self.set_areas(areas, cx);
     }
 
     pub fn focus_query(&self, window: &mut Window, cx: &mut Context<Self>) {
@@ -176,7 +229,11 @@ impl SearchPanel {
         });
     }
 
-    pub fn focus_replace(&self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn focus_replace(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.show_replace {
+            self.show_replace = true;
+            cx.notify();
+        }
         self.replace.update(cx, |input, cx| {
             input.focus(window, cx);
             input.select_all(window, cx);
@@ -356,14 +413,13 @@ impl SearchPanel {
     }
 
     fn on_cycle_scope(&mut self, _: &CycleScope, _: &mut Window, cx: &mut Context<Self>) {
-        let next = match self.scope {
-            Scope::Manuscript => Scope::Codex,
-            Scope::Codex => Scope::Everything,
-            Scope::Everything => Scope::Planning,
-            Scope::Planning => Scope::Editorial,
-            Scope::Editorial => Scope::Manuscript,
+        let next = match (self.areas.manuscript, self.areas.codex, self.areas.notes) {
+            (true, false, false) => SearchIn { manuscript: false, codex: true, notes: false },
+            (false, true, false) => SearchIn { manuscript: false, codex: false, notes: true },
+            (false, false, true) => SearchIn::ALL,
+            _ => SearchIn { manuscript: true, codex: false, notes: false },
         };
-        self.set_scope(next, cx);
+        self.set_areas(next, cx);
     }
 
     /// The list's child index of listed match `index`: each group and each

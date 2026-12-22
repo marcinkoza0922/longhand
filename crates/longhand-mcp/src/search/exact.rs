@@ -94,6 +94,7 @@ fn place(doc: &DocRef, hit: &Hit, paras: &[std::ops::Range<usize>], project: &lo
         DocRef::Fact(id) => format!("fact `{id}`"),
         DocRef::Thread(id) => format!("thread `{id}`"),
         DocRef::Note(path) => format!("note `{path}`"),
+        DocRef::NoteFolder(path) => format!("folder `{path}`"),
         DocRef::Guide(guide) => format!("editorial `{}`", guide.path()),
     };
     let field = match &hit.field {
