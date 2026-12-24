@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use super::{FILES, create, create_with_problems};
+use super::{BINARY_FILES, FILES, create, create_with_problems};
 use crate::{Project, Slug};
 
 /// Every file in the folder is built in, and nothing else.
@@ -23,7 +23,11 @@ fn every_file_is_listed() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("sample");
     let mut found = BTreeSet::new();
     walk(&root, &root, &mut found);
-    let listed: BTreeSet<String> = FILES.iter().map(|(path, _)| (*path).to_owned()).collect();
+    let listed: BTreeSet<String> = FILES
+        .iter()
+        .map(|(path, _)| (*path).to_owned())
+        .chain(BINARY_FILES.iter().map(|(path, _)| (*path).to_owned()))
+        .collect();
     assert_eq!(listed, found);
 }
 
