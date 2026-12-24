@@ -26,7 +26,8 @@ pub enum ImageAlign {
 }
 
 /// How an image fills a plate or spread frame.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum FitMode {
     #[default]
     Contain,
@@ -52,7 +53,8 @@ pub enum SpineMode {
 }
 
 /// Per-spread spine setting, inheriting the edition's default or overriding it.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum SpreadSpine {
     #[default]
     Edition,

@@ -5,7 +5,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 use super::{MANIFEST_FILE, Manifest, check_file_unchanged};
-use crate::{Error, Project, Result, Slug, draft};
+use crate::manuscript::{FitMode, SpineMode, SpreadSpine};
+use crate::{Error, Project, Result, Slug, draft, media};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -21,6 +22,10 @@ pub struct Edition {
     pub top: f64,
     pub bottom: f64,
     pub gutter: f64,
+    #[serde(default)]
+    pub bleed: f64,
+    #[serde(default)]
+    pub spread_spine: SpineMode,
     pub font: String,
     pub points: f64,
     /// Typst's gap between lines, in em.
@@ -64,7 +69,34 @@ pub enum Matter {
     Title,
     Contents,
     Blank,
-    Text { title: String, body: String },
+    Text {
+        title: String,
+        body: String,
+    },
+    Plate {
+        path: String,
+        #[serde(default)]
+        alt: String,
+        #[serde(default)]
+        caption: String,
+        #[serde(default)]
+        fit: FitMode,
+        #[serde(default)]
+        bleed: bool,
+    },
+    Spread {
+        path: String,
+        #[serde(default)]
+        alt: String,
+        #[serde(default)]
+        caption: String,
+        #[serde(default)]
+        spine: SpreadSpine,
+        #[serde(default)]
+        fit: FitMode,
+        #[serde(default)]
+        bleed: bool,
+    },
 }
 
 /// The empty mapping follows the draft. A reset starts with the edition
@@ -90,6 +122,8 @@ impl Default for Edition {
             top: 0.8,
             bottom: 0.75,
             gutter: 0.,
+            bleed: 0.,
+            spread_spine: SpineMode::Continuous,
             font: "Libertinus Serif".into(),
             points: 11.,
             leading: 0.62,
@@ -131,6 +165,16 @@ impl Edition {
                 "Use margins of at least ¼ in and nonnegative gutter and title space. Leave at least 1½ × 2 in for text.".into(),
             ));
         }
+        if !(0.0..=0.5).contains(&self.bleed) {
+            return Err(Error::Invalid("Use a bleed of 0–0.5 in.".into()));
+        }
+        for item in self.front.iter().chain(&self.back) {
+            if let Matter::Plate { path, .. } | Matter::Spread { path, .. } = item
+                && !media::valid_path(path)
+            {
+                return Err(Error::Invalid(format!("Use a valid media/ image path for “{path}”.")));
+            }
+        }
         if !(6.0..=36.).contains(&self.points) || !(0.0..=3.).contains(&self.leading) {
             return Err(Error::Invalid("Use a body size of 6–36 pt and leading of 0–3 em.".into()));
         }
@@ -146,6 +190,17 @@ impl Edition {
             }
         }
         Ok(())
+    }
+
+    /// Whether saving this edition requires manifest format 12.
+    pub fn needs_image_format(&self) -> bool {
+        self.bleed > 0.0
+            || self.spread_spine != SpineMode::Continuous
+            || self
+                .front
+                .iter()
+                .chain(&self.back)
+                .any(|item| matches!(item, Matter::Plate { .. } | Matter::Spread { .. }))
     }
 
     pub fn print_styles(&self, draft: &draft::Styles) -> draft::Styles {
@@ -218,9 +273,14 @@ impl Project {
         let prefix = book.map(|id| format!("manuscript.books.{id}.")).unwrap_or_default();
         let table = |e: &Edition| toml::Table::try_from(e).map_err(|e| Error::serialize("print edition", e));
         let before = entries.get(&key).map(table).transpose()?.unwrap_or_default();
-        let edited =
+        let mut edited =
             crate::manifest::edit::section(&text, &format!("{prefix}editions.{key}"), &before, &table(edition)?)
                 .map_err(|e| Error::parse(&path, e))?;
+        if edition.needs_image_format() && disk.format < crate::manifest::IMAGE_FORMAT {
+            let v = toml::Value::Integer(i64::from(crate::manifest::IMAGE_FORMAT));
+            edited = crate::manifest::set_key(&edited, "format", Some(&v))
+                .map_err(|e| Error::parse(&path, e))?;
+        }
         check_file_unchanged(&path, &text)?;
         self.write_manifest_text(&edited)?;
         Ok(key)

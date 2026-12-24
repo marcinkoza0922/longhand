@@ -356,3 +356,19 @@ A scene without a heading is called after its chapter ("Arrival – 2"). The lin
 DOCX and ODT bring across supported character and paragraph formatting, including fonts, sizes, colors and indents. Check the import preview for warnings about unsupported styles. Both formats bring across paragraphs, headings, italics, bold, quotes, centered paragraphs, line breaks and footnotes. Endnotes become footnotes. Page layout, images, comments and revision history stay in the original document. Keep that file if you need them. Longhand skips its own generated cover and closing “END” when their paragraph styles are intact. Check the preview for text before the first chapter, which becomes a chapter of its own with a warning.
 
 Press `Enter` in the preview or {import_view::Import} from any field to confirm the split. **Cancel** ({import_view::Cancel}) closes the view without importing. `Tab` moves between the rules and the buttons, {import_view::FocusRules} goes to the pattern, and `Escape` there leaves it. `Up`, `Down`, `Page Up` and `Page Down` scroll the result (`j`, `k`, `Ctrl+D` and `Ctrl+U` in Helix and Vim).
+
+## Images, spreads and print guides
+
+How manuscript images export depends on the format:
+
+- **Standard Manuscript Format (DOCX, ODT, Manuscript PDF):** Defaults to centered bracketed placeholders such as `[Two-page spread: Harbour map]`. Turn on **Embed images** in Export to include the image files instead.
+- **Draft DOCX/ODT, EPUB 3, Book PDF and Review mode:** Embed images by default. EPUB 3 keeps panoramic spreads unsplit on their own page so readers can zoom cleanly.
+- **Markdown:** Copies referenced `media/` files into a sibling `media/` folder beside the exported `.md` file.
+
+In a print edition (**Book PDF** › **New print edition…** or open a saved edition):
+
+- **Paper › Bleed:** Extra ink area on the outer, top and bottom edges (`0.125 in` for full-bleed print; `0` for standard trim).
+- **Paper › Spread spine:** Controls how panoramic spreads cross the binding — **Continuous** (exact 50/50 split), **Gutter-safe** (keeps art inside the margins on both pages), or **Binding overlap** (repeats a narrow center strip to offset glue creep).
+- **Matter:** Add **+ Plate** and **+ Two-page spread** items to **Front matter** or **Back matter**. Use **Choose file…** to pick an existing image or copy one into `media/`.
+- **Facing preview:** Joins verso and recto pages flush at the spine. Toggle **Print guides** to overlay dashed trim lines (when **Bleed** is above `0`) and a spine-safe band.
+- **Preflight notes:** Expand the collapsible notes strip above the preview to check low print DPI warnings (under 300 DPI for raster images), missing `media/` files, paired-spread text overflow, blank rectos before spreads, or spreads rendered as single pages while facing pages are off.

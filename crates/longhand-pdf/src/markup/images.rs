@@ -5,6 +5,8 @@
 use longhand_core::manuscript::{
     Figure, FitMode, ImageAlign, InlineImage, PlateImage, SpineMode, SpreadSide, SpreadSpine,
 };
+use longhand_core::media::MediaKind;
+use longhand_core::num::LossyFrom as _;
 
 use super::{Writer, lit};
 
@@ -171,6 +173,9 @@ impl Writer<'_> {
                     self.out.push_str(&format!("#lh-missing({}, {})", lit(alt), lit(path)));
                     return;
                 }
+                let text_w = (self.geo.trim_w - self.geo.inside - self.geo.outside - self.geo.gutter).max(0.5);
+                let printed_w = text_w * f64::from((*width_pct).clamp(10, 100)) / 100.0;
+                self.check_dpi(path, printed_w);
                 let align = match align {
                     ImageAlign::Left => "left",
                     ImageAlign::Center => "center",
@@ -201,7 +206,7 @@ impl Writer<'_> {
         self.emit_plate(image, false);
     }
 
-    fn emit_plate(&mut self, image: &PlateImage, break_before: bool) {
+    pub(super) fn emit_plate(&mut self, image: &PlateImage, break_before: bool) {
         if break_before {
             self.line("#pagebreak(weak: true)");
         }
@@ -212,6 +217,12 @@ impl Writer<'_> {
             self.line("#pagebreak()");
             return;
         }
+        let printed_w = if image.bleed && !self.manuscript {
+            self.geo.trim_w + self.geo.bleed
+        } else {
+            (self.geo.trim_w - self.geo.inside - self.geo.outside - self.geo.gutter).max(0.5)
+        };
+        self.check_dpi(&image.path, printed_w);
         let fit = match image.fit {
             FitMode::Contain => "\"contain\"",
             FitMode::Cover => "\"cover\"",
@@ -231,9 +242,9 @@ impl Writer<'_> {
         self.line("#pagebreak()");
     }
 
-    fn emit_panoramic_spread(&mut self, image: &PlateImage, spine: SpreadSpine) {
+    pub(super) fn emit_panoramic_spread(&mut self, image: &PlateImage, spine: SpreadSpine) {
         if !self.geo.facing {
-            self.warnings.push("Panoramic spread rendered as a single page because facing pages are turned off.".to_owned());
+            self.warnings.push("Two-page spreads print as single pages while Facing pages is off.".to_owned());
             self.emit_plate(image, true);
             return;
         }
@@ -253,6 +264,7 @@ impl Writer<'_> {
             image.bleed,
             spine,
         );
+        self.check_dpi(&image.path, clip.draw_w);
         self.line("#pagebreak(to: \"even\", weak: true)");
         for (is_verso, dx) in [(true, clip.dx_verso), (false, clip.dx_recto)] {
             self.line("#metadata(none) <lh-spread>");
@@ -291,6 +303,25 @@ impl Writer<'_> {
         }
     }
 
+    fn check_dpi(&mut self, path: &str, printed_width_in: f64) {
+        if self.manuscript || printed_width_in <= 0.0 {
+            return;
+        }
+        let Some(asset) = self.book.assets.get(path) else { return };
+        if asset.metrics.kind == MediaKind::Svg {
+            return;
+        }
+        let dpi = f64::from(asset.metrics.width) / printed_width_in;
+        if dpi < 300.0 {
+            let rounded = u32::lossy_from(dpi.round().max(0.0));
+            let level = if dpi < 150.0 { "Caution: " } else { "" };
+            self.warnings.push(format!(
+                "{level}`{path}` prints at {rounded} DPI in {} (300 DPI recommended for print).",
+                self.edition_name
+            ));
+        }
+    }
+
     fn emit_paired_spread(&mut self, verso: &SpreadSide, recto: &SpreadSide) {
         let idx = self.paired_count;
         self.paired_count += 1;
@@ -319,6 +350,12 @@ impl Writer<'_> {
                     self.line(&format!("#lh-missing({}, {})", lit(&img.alt), lit(&img.path)));
                     return;
                 }
+                let printed_w = if img.bleed && !self.manuscript {
+                    self.geo.trim_w + self.geo.bleed
+                } else {
+                    (self.geo.trim_w - self.geo.inside - self.geo.outside - self.geo.gutter).max(0.5)
+                };
+                self.check_dpi(&img.path, printed_w);
                 let fit = match img.fit {
                     FitMode::Contain => "\"contain\"",
                     FitMode::Cover => "\"cover\"",

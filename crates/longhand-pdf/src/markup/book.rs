@@ -1,7 +1,7 @@
 //! Reading copies and named print editions share the page template.
 //! Controls produce only lengths, booleans, fixed keywords and quoted text.
 
-use longhand_core::manuscript::{Block, Figure, Inline, Item, SpineMode};
+use longhand_core::manuscript::{Block, Figure, Inline, Item, PlateImage};
 use longhand_core::project::edition::{Edition, Folios, Matter, Restart};
 use unicode_segmentation::UnicodeSegmentation as _;
 
@@ -25,7 +25,8 @@ impl Writer<'_> {
             Some(Trim::A5) => (148.0 / 25.4, 210.0 / 25.4),
             Some(Trim::Digest) | None => (e.width, e.height),
         };
-        let bleed = 0.0_f64;
+        let bleed = e.bleed.clamp(0.0, 0.5);
+        self.edition_name = e.name.clone();
         self.geo = PageGeometry {
             trim_w,
             trim_h,
@@ -37,7 +38,7 @@ impl Writer<'_> {
             bottom: e.bottom,
             facing: e.facing,
             recto: e.recto,
-            spread_spine: SpineMode::Continuous,
+            spread_spine: e.spread_spine,
         };
         self.line("// Longhand: book layout");
         let face = self.face(e.font.trim());
@@ -131,6 +132,31 @@ impl Writer<'_> {
 
     fn matter(&mut self, items: &[Matter]) {
         for item in items {
+            match item {
+                Matter::Plate { path, alt, caption, fit, bleed } => {
+                    let image = PlateImage {
+                        path: path.clone(),
+                        alt: alt.clone(),
+                        caption: (!caption.trim().is_empty()).then(|| caption.clone()),
+                        fit: *fit,
+                        bleed: *bleed,
+                    };
+                    self.emit_plate(&image, true);
+                    continue;
+                }
+                Matter::Spread { path, alt, caption, spine, fit, bleed } => {
+                    let image = PlateImage {
+                        path: path.clone(),
+                        alt: alt.clone(),
+                        caption: (!caption.trim().is_empty()).then(|| caption.clone()),
+                        fit: *fit,
+                        bleed: *bleed,
+                    };
+                    self.emit_panoramic_spread(&image, *spine);
+                    continue;
+                }
+                Matter::Title | Matter::Contents | Matter::Text { .. } | Matter::Blank => {}
+            }
             self.line("\n#page(header: none, footer: none)[");
             self.line("#set par(first-line-indent: 0pt, justify: false)");
             match item {
@@ -159,7 +185,7 @@ impl Writer<'_> {
                         }
                     }
                 }
-                Matter::Blank => {}
+                Matter::Blank | Matter::Plate { .. } | Matter::Spread { .. } => {}
             }
             self.line("#metadata(none) <lh-end>\n]");
         }

@@ -130,7 +130,7 @@ fn book_pdf_renders_all_image_forms_without_error() {
             placement: Placement::Break,
         }),
     ];
-    let book = book_with_blocks(blocks, vec![png_asset("media/a.png", 100, 50)]);
+    let book = book_with_blocks(blocks, vec![png_asset("media/a.png", 3600, 1800)]);
     let result = preview(&book, &Layout::Book { trim: Trim::Digest }).unwrap();
     assert!(result.bytes.starts_with(b"%PDF"));
     assert!(result.warnings.is_empty(), "{:?}", result.warnings);

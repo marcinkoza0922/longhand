@@ -43,9 +43,16 @@ struct Mapping {
     size: Field,
 }
 
+struct MediaFields {
+    path: Field,
+    alt: Field,
+    caption: Field,
+}
+
 struct Leaf {
     kind: Matter,
     text: Option<(Field, Entity<TextareaState>)>,
+    media: Option<MediaFields>,
 }
 
 pub(super) struct Designer {
@@ -61,6 +68,7 @@ pub(super) struct Designer {
     top: Field,
     bottom: Field,
     gutter: Field,
+    bleed: Field,
     font: Field,
     points: Field,
     leading: Field,
@@ -99,6 +107,7 @@ impl Designer {
             top: field(e.top, "Top", window, cx),
             bottom: field(e.bottom, "Bottom", window, cx),
             gutter: field(e.gutter, "Gutter", window, cx),
+            bleed: field(e.bleed, "0", window, cx),
             font: field(&e.font, "Font family", window, cx),
             points: field(e.points, "Size", window, cx),
             leading: field(e.leading, "Leading", window, cx),
@@ -131,6 +140,7 @@ impl Designer {
             top: number(&self.top, "top margin")?,
             bottom: number(&self.bottom, "bottom margin")?,
             gutter: number(&self.gutter, "gutter")?,
+            bleed: number(&self.bleed, "bleed")?,
             font: value(&self.font, cx),
             points: number(&self.points, "body size")?,
             leading: number(&self.leading, "leading")?,
