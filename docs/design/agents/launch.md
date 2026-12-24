@@ -44,7 +44,7 @@ with either pane active and the binder closed.
 
 Use existing ghost buttons and menu focus behavior. Keep the two targets
 separately named for keyboard and assistive access. Escape returns focus.
-Hide the button on Welcome, in Focus mode and in Reader mode. Give save
+Hide the button on Welcome and in Focus mode. Give save
 errors and conflict actions priority in a crowded bar. If the button no
 longer fits, keep the menu and palette paths.
 

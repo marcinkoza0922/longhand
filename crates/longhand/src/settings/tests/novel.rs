@@ -11,8 +11,9 @@
 use longhand_core::Slug;
 use longhand_core::levels::{Levels, ManuscriptSettings};
 use longhand_core::manifest::{
-    ExportSettings, SINGLE_FORMAT, Goals, IgnoredDiagnostic, LanguageSettings, Manifest, RevisionPass,
-    RevisionSettings, StartupOpen, StartupSettings, TimelineSettings, Versioning,
+    AgentSettings, ExportSettings, Goals, IgnoredDiagnostic, LanguageSettings, Manifest,
+    NarrationStyle, NarrativeTense, QuoteStyle, RevisionPass, RevisionSettings, SINGLE_FORMAT,
+    StyleSettings, ThoughtStyle, TimelineSettings, Versioning, WorldType,
 };
 use longhand_core::research::{Convert, Downscale, ImageOverrides};
 use longhand_core::scene::SceneStatus;
@@ -48,6 +49,21 @@ fn full_manifest() -> Manifest {
         manuscript: ManuscriptSettings {
             levels: levels(),
             fields: vec![longhand_core::fields::Field::new("scene", "tags", "Tags", longhand_core::fields::FieldKind::List)],
+            style: StyleSettings {
+                narration: Some(NarrationStyle::ThirdLimited),
+                tense: Some(NarrativeTense::Past),
+                world_type: Some(WorldType::Historical),
+                setting: Some("1920s London".into()),
+                quotes: Some(QuoteStyle::Single),
+                thoughts: Some(ThoughtStyle::Plain),
+                tone: Some("Dry, restrained".into()),
+                extra: toml::Table::new(),
+            },
+            agent: AgentSettings {
+                guidelines: Some(vec!["anachronisms".into()]),
+                instructions: Some("Keep it tight.".into()),
+                extra: toml::Table::new(),
+            },
             ..ManuscriptSettings::default()
         },
         language: LanguageSettings {
@@ -56,6 +72,7 @@ fn full_manifest() -> Manifest {
             disabled_rules: vec!["Dashes".into()],
             enabled_rules: vec!["AvoidCurses".into()],
             ignored: vec![IgnoredDiagnostic { rule: "AnA".into(), text: "a apple".into() }],
+            check_tense: false,
         },
         timeline: TimelineSettings { calendar: Some(slug("reckoning")), extra: toml::Table::new() },
         goals: Goals {
@@ -88,7 +105,6 @@ fn full_manifest() -> Manifest {
             quality: Some(80),
             extra: toml::Table::new(),
         },
-        startup: StartupSettings { open: Some(StartupOpen::Progress), extra: toml::Table::new() },
         extra: toml::Table::new(),
     }
 }
@@ -189,10 +205,10 @@ fn defaults_choices_and_bounds_are_what_longhand_toml_takes() {
                     }
                 }
             }
-            Control::Rules { .. } | Control::Lines { .. } => {
+            Control::Rules { .. } | Control::Lines { .. } | Control::Guidelines => {
                 assert!(with_value(s.key, Some(toml::Value::Array(vec!["x".into()]))).is_ok(), "{}", s.key);
             }
-            Control::Cover | Control::Text { .. } | Control::Line { .. } | Control::Date | Control::Options { .. } => {
+            Control::Cover | Control::Text { .. } | Control::Line { .. } | Control::Multiline { .. } | Control::Date | Control::Options { .. } => {
                 assert!(with_value(s.key, Some("x".into())).is_ok(), "{}", s.key);
             }
             Control::Switch => assert!(with_value(s.key, Some(true.into())).is_ok(), "{}", s.key),
@@ -220,7 +236,7 @@ fn defaults_choices_and_bounds_are_what_longhand_toml_takes() {
 #[test]
 fn overrides_have_the_writers_key() {
     // "My default" names the writer's value by finding the same key.
-    for key in ["startup.open", "images.convert", "images.downscale", "images.quality"] {
+    for key in ["images.convert", "images.downscale", "images.quality"] {
         assert!(registry::find(Scope::Novel, key).is_some(), "{key}");
         assert!(registry::find(Scope::Config, key).is_some(), "{key}");
     }

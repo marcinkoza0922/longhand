@@ -349,7 +349,7 @@ fn palette(theme: &Theme) -> [Hsla; 8] {
     longhand_theme::semantic::palette(theme).map(hsla)
 }
 
-fn hsla(c: longhand_theme::Color) -> Hsla {
+pub(crate) fn hsla(c: longhand_theme::Color) -> Hsla {
     Rgba { r: c.r, g: c.g, b: c.b, a: c.a }.into()
 }
 

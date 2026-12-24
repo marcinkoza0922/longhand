@@ -29,9 +29,7 @@ pub enum Kind {
     Cut,
     /// A named copy of a scene's prose.
     SceneVersion,
-    /// A private marker placed in Reader mode.
-    Bookmark,
-    /// Private to Reader mode, independent of any draft formatting.
+    /// Private to Review mode, independent of any draft formatting.
     ReaderHighlight,
     /// Draft text marked as still to be written or checked (included in collation).
     Todo,
@@ -175,7 +173,7 @@ impl Annotation {
 
     /// Shown with the scene, outside comment lists and the agent's tools.
     pub fn is_writing_aid(&self) -> bool {
-        matches!(self.kind, Kind::NextTime | Kind::Cut | Kind::SceneVersion | Kind::Bookmark | Kind::ReaderHighlight)
+        matches!(self.kind, Kind::NextTime | Kind::Cut | Kind::SceneVersion | Kind::ReaderHighlight)
     }
 
     pub fn is_cut(&self) -> bool {

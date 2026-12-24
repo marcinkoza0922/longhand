@@ -102,9 +102,6 @@ impl Workspace {
 
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if self.in_reader() {
-            return self.render_reader(window, cx);
-        }
         self.sync_panes(window, cx);
         // A missing synopsis has just been filled in. Keep the selection
         // through autosaves, until the keyboard leaves the actual field.

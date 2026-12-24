@@ -56,10 +56,8 @@ pub enum Editorial {
 }
 
 impl Editorial {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 3] = [
         Self::Guide(Guide::Style),
-        Self::Guide(Guide::Standing),
-        Self::Guide(Guide::Agents),
         Self::Checks,
         Self::Rules,
     ];
@@ -67,8 +65,6 @@ impl Editorial {
     fn key(self) -> &'static str {
         match self {
             Self::Guide(Guide::Style) => "style",
-            Self::Guide(Guide::Standing) => "standing",
-            Self::Guide(Guide::Agents) => "agents",
             Self::Checks => "checks",
             Self::Rules => "rules",
         }
@@ -77,8 +73,6 @@ impl Editorial {
     pub fn label(self) -> &'static str {
         match self {
             Self::Guide(Guide::Style) => "Style sheet",
-            Self::Guide(Guide::Standing) => "Standing instructions",
-            Self::Guide(Guide::Agents) => "Agent instructions",
             Self::Checks => "Checks",
             Self::Rules => "Rules",
         }

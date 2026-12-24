@@ -125,11 +125,20 @@ impl Workspace {
 
     /// The open scene's annotations for the inspector, live from its editor.
     pub(super) fn annotation_list(&self, cx: &App) -> Option<AnnotationList> {
+        if self.in_review_mode() {
+            let scene = self.review_mode_active_scene()?;
+            let file = self.project.scene(&scene)?;
+            let notes = self.project.annotations(&scene);
+            return Some(AnnotationList::new(&notes, file.prose()).with_passes(&self.pass_infos()));
+        }
         let editor = self.annotated_editor(cx)?.read(cx);
         Some(AnnotationList::new(editor.annotations(), &editor.text(cx)).with_passes(&self.pass_infos()))
     }
 
     pub(super) fn on_add_comment(&mut self, _: &AddComment, window: &mut Window, cx: &mut Context<Self>) {
+        if self.in_review_mode() {
+            return self.review_mode_comment(window, cx);
+        }
         let Some(passage) = self.passage(window, cx) else {
             return self.report("Select text in the scene to comment on it.".into(), cx);
         };
@@ -146,6 +155,9 @@ impl Workspace {
     }
 
     pub(super) fn on_add_suggestion(&mut self, _: &AddSuggestion, window: &mut Window, cx: &mut Context<Self>) {
+        if self.in_review_mode() {
+            return self.review_mode_suggest(window, cx);
+        }
         let Some(passage) = self.passage(window, cx) else {
             return self.report("Select text in the scene to suggest a replacement.".into(), cx);
         };

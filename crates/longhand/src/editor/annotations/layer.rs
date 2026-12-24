@@ -107,7 +107,7 @@ impl AnnotationLayer {
                     Kind::Todo => Some(TextDecoration::new(range.clone(), todo)),
                     Kind::Provisional => Some(TextDecoration::new(range.clone(), provisional)),
                     Kind::Link | Kind::NoLink | Kind::Revision | Kind::NextTime | Kind::Cut
-                    | Kind::SceneVersion | Kind::Bookmark | Kind::ReaderHighlight | Kind::Other(_) => None,
+                    | Kind::SceneVersion | Kind::ReaderHighlight | Kind::Other(_) => None,
                 }
             })
             .collect()
@@ -130,7 +130,7 @@ impl AnnotationLayer {
                 Kind::Todo => todo,
                 Kind::Provisional => provisional,
                 Kind::Comment | Kind::Suggestion | Kind::Link | Kind::NoLink | Kind::Revision
-                | Kind::NextTime | Kind::Cut | Kind::SceneVersion | Kind::Bookmark
+                | Kind::NextTime | Kind::Cut | Kind::SceneVersion
                 | Kind::ReaderHighlight | Kind::Other(_) => continue,
             };
             out.push(

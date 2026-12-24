@@ -74,10 +74,10 @@ fn view_reopens_panels_and_typing_returns_to_the_scene(cx: &mut TestAppContext) 
 fn view_returns_to_the_workspace_with_nothing_open(cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().unwrap();
     let root = novel(dir.path());
-    let path = root.join("longhand.toml");
-    let text = std::fs::read_to_string(&path).unwrap();
-    std::fs::write(path, format!("{text}\n[startup]\nopen = \"none\"\n")).unwrap();
-    let (app, cx) = open(Preset::Standard, Some(&root), cx);
+    let mut config = crate::config::Config::default();
+    config.keymap.preset = Preset::Standard;
+    config.startup.open = longhand_core::manifest::StartupOpen::None;
+    let (app, cx) = super::open_with_config(config, Some(&root), cx);
     cx.simulate_resize(size(px(1280.), px(820.)));
     for mouse in [true, false] {
         for (focus, item) in [("ctrl-1", 0), ("ctrl-3", 1), ("ctrl-4", 2)] {

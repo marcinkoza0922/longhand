@@ -153,7 +153,7 @@ fn the_page_works_from_the_keyboard(cx: &mut TestAppContext) {
     cx.simulate_resize(gpui::size(gpui::px(1400.), gpui::px(920.)));
     cx.simulate_keystrokes("ctrl-k ,");
     cx.run_until_parked();
-    cx.simulate_input("levels");
+    cx.simulate_input("manuscript fields");
     // Enter moves to the search hit; Enter again opens the unified Schemas page.
     cx.simulate_keystrokes("enter");
     cx.simulate_keystrokes("enter");

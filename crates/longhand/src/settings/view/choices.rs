@@ -70,7 +70,7 @@ struct FontNames(std::rc::Rc<Vec<String>>);
 
 impl Global for FontNames {}
 
-fn font_names(cx: &mut App) -> std::rc::Rc<Vec<String>> {
+pub(crate) fn font_names(cx: &mut App) -> std::rc::Rc<Vec<String>> {
     if let Some(names) = cx.try_global::<FontNames>() {
         return names.0.clone();
     }
@@ -228,7 +228,8 @@ impl SettingsView {
             | Control::Key
             | Control::Rules { .. }
             | Control::Cover
-            | Control::Fields | Control::Templates | Control::Levels | Control::World => {}
+            | Control::Fields | Control::Templates | Control::Levels | Control::World
+            | Control::Multiline { .. } | Control::Guidelines => {}
         }
         let mut selected = match &setting.control {
             Control::Font { absent } if current.and_then(toml::Value::as_str) == Some(*absent) => Some(0),
@@ -245,7 +246,8 @@ impl SettingsView {
             | Control::Options { .. }
             | Control::Rules { .. }
             | Control::Cover
-            | Control::Fields | Control::Templates | Control::Levels | Control::World => values.iter().position(|(_, _, value)| same(value.as_ref(), current)),
+            | Control::Fields | Control::Templates | Control::Levels | Control::World
+            | Control::Multiline { .. } | Control::Guidelines => values.iter().position(|(_, _, value)| same(value.as_ref(), current)),
         };
         if selected.is_none()
             && let Some(current) = current
@@ -285,7 +287,8 @@ impl SettingsView {
             | Control::Options { .. }
             | Control::Rules { .. }
             | Control::Cover
-            | Control::Fields | Control::Templates | Control::Levels | Control::World => (px(200.), px(240.)),
+            | Control::Fields | Control::Templates | Control::Levels | Control::World
+            | Control::Multiline { .. } | Control::Guidelines => (px(200.), px(240.)),
         };
         div()
             .w(width)

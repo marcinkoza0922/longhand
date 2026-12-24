@@ -150,9 +150,9 @@ pub struct Workspace {
     focus: FocusHandle,
     /// Follows changes to the project folder made outside the app.
     folder_watcher: Option<external::FolderWatcher>,
-    /// What each story view remembers (order, lanes…), by view key; kept
-    /// in UI state.
-    reader: reader::State,
+    /// What Review mode remembers (font, size, margins, theme, marks, place);
+    /// kept in UI state.
+    review_mode: review_mode::State,
     view_states: BTreeMap<String, toml::Table>,
     /// The Story document: the dropdown between its views, and the views kept.
     story_doc: story_doc::StoryDoc,
@@ -309,7 +309,7 @@ impl Workspace {
             recent_items: restored.recent.clone(),
             focus: cx.focus_handle(),
             folder_watcher: None,
-            reader: Default::default(),
+            review_mode: Default::default(),
             view_states: restored.views.clone(),
             story_doc,
             manuscript_doc: views::Views::new(restored.manuscript_view.as_deref()),
@@ -426,7 +426,7 @@ mod focus;
 mod groups;
 mod cuts;
 mod reading;
-pub(crate) mod reader;
+pub(crate) mod review_mode;
 mod reminders;
 mod history;
 mod import;

@@ -1,11 +1,15 @@
-//! Page turns and scrolling share measured line breaks. On reflow, keep
-//! the previous top line's first byte in view. Page numbers are ephemeral.
+//! Page turns and scrolling share measured line breaks sized to the center
+//! pane. Margins use explicit em-based column measures so every choice
+//! visibly changes line length.
 
-use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 use longhand_core::num::LossyFrom;
 
-use super::{Place, Reader};
+use super::{MARGINS, Place, ReviewSession};
+
+/// Chrome inside Review mode: top bar (36) + progress (3) + bottom bar (36) + vertical padding (32).
+const CHROME_HEIGHT: Pixels = px(107.);
+const HORIZONTAL_PADDING: Pixels = px(48.);
 
 #[derive(Default)]
 pub(super) struct Pages {
@@ -60,23 +64,23 @@ impl Pages {
     }
 }
 
-impl Reader {
-    pub(super) fn layout(&mut self, window: &Window, cx: &App) {
-        let font = if self.settings.sans {
-            cx.theme().font_family.clone()
-        } else {
-            crate::assets::BOOK_FONT.into()
-        };
+impl ReviewSession {
+    pub(super) fn layout(&mut self, pane_width: Pixels, pane_height: Pixels, window: &Window) {
+        let font: SharedString = self
+            .settings
+            .font
+            .clone()
+            .unwrap_or_else(|| crate::assets::BOOK_FONT.to_owned())
+            .into();
         let size = px(f32::from(self.settings.size));
         let height = (size * 1.55).ceil();
-        let viewport = window.viewport_size();
-        let fraction = [0.94, 0.78, 0.60]
+        let ems = MARGINS
             .get(usize::from(self.settings.margins))
-            .copied()
-            .unwrap_or(0.78);
-        let width = ((viewport.width - px(28.)) * fraction).clamp(px(100.), size * 39.);
+            .map_or(36., |(_, m)| *m);
+        let available = (pane_width - HORIZONTAL_PADDING).max(px(160.));
+        let width = (size * ems).min(available).max(px(160.));
         let pages = &mut self.pages;
-        let count = usize::lossy_from((viewport.height - px(150.)) / height).max(1);
+        let count = usize::lossy_from((pane_height - CHROME_HEIGHT) / height).max(1);
         pages.count = count;
         if (pages.width, pages.height, &pages.font) != (width, height, &font) {
             self.pending.get_or_insert_with(|| pages.top());
@@ -89,13 +93,24 @@ impl Reader {
                 ..Default::default()
             };
             for (row, p) in self.content.rows.iter().enumerate() {
-                if row > 0 {
+                if row > 0 && p.delimiter.is_none() {
                     let previous = row - 1;
-                    let byte = self.content.rows.get(previous).map_or(0, |r| r.text.len());
+                    if let Some(prev) = self.content.rows.get(previous)
+                        && prev.delimiter.is_none()
+                    {
+                        let byte = prev.text.len();
+                        pages.lines.push(Line {
+                            point: Place { row: previous, byte },
+                            end: byte,
+                        });
+                    }
+                }
+                if p.delimiter.is_some() {
                     pages.lines.push(Line {
-                        point: Place { row: previous, byte },
-                        end: byte,
+                        point: Place { row, byte: 0 },
+                        end: 0,
                     });
+                    continue;
                 }
                 let runs: Vec<_> = p
                     .styles

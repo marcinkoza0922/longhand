@@ -15,16 +15,12 @@ pub use review::{Attribution, Brief, Evidence};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Guide {
     Style,
-    Standing,
-    Agents,
 }
 
 impl Guide {
     pub fn path(self) -> &'static str {
         match self {
             Self::Style => "editorial/style.md",
-            Self::Standing => "editorial/instructions.md",
-            Self::Agents => generated::AGENTS_FILE,
         }
     }
 
@@ -32,19 +28,10 @@ impl Guide {
         read_optional(root, self.path())
     }
 
-    /// Only the regions outside both markers are editable. Reject even
-    /// an otherwise valid paste that adds a second marker.
     pub fn save(self, root: &Path, before: Option<&str>, text: &str) -> Result<()> {
         let path = root.join(self.path());
         if self.read(root)?.as_deref() != before {
             return Err(Error::ChangedOnDisk(path));
-        }
-        if self == Self::Agents {
-            let (_, block, _) = generated::regions(text).map_err(Error::Invalid)?;
-            let (_, original, _) = generated::regions(before.unwrap_or_default()).map_err(Error::Invalid)?;
-            if block != original {
-                return Err(Error::Invalid("Edit only the text outside Longhand’s markers.".into()));
-            }
         }
         if before != Some(text) {
             write_checked(&path, before, text)?;
@@ -195,7 +182,14 @@ impl Project {
     fn rebuild_guidance(&mut self) -> Result<bool> {
         let path = self.root().join(generated::AGENTS_FILE);
         self.problems.retain(|p| p.path != path);
-        let result = generated::refresh_agents(self.root(), &index(&self.checks));
+        let guidelines = match generated::sync_manuscript_guidelines(self) {
+            Ok(text) => text,
+            Err(error) => {
+                self.problems.push(Problem { path: self.root().join(generated::MANUSCRIPT_GUIDELINES_DIR), message: error.to_string() });
+                String::new()
+            }
+        };
+        let result = generated::refresh_agents_with_guidelines(self.root(), &index(&self.checks), &guidelines);
         if let Err(error) = &result {
             self.problems.push(Problem { path, message: error.to_string() });
         }

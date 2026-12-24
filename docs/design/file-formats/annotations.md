@@ -30,9 +30,9 @@ Kinds:
   placing an overlapping mark of the opposite kind replaces the existing
   one. Clearing the mark from the hover card, context menu or inspector
   removes the annotation and leaves the prose intact.
-- `bookmark` and `reader-highlight` are writer-owned [Reader mode](../improvements/reader-mode.md)
-  selections. Both use the normal source range and quote selector. Keep
-  them outside draft formatting, exports and agent annotation lists.
+- `reader-highlight` is a writer-owned [Review mode](../improvements/review-mode.md)
+  selection using the normal source range and quote selector. Keep it
+  outside draft formatting, exports and agent annotation lists.
 - `next-time`, `cut` and `scene-version` belong to the writer
   ([milestone 26](../improvements/coming-back-tomorrow.md)). Each marks
   a point. A reminder's `body` is its text. A cut's `body` is a standalone

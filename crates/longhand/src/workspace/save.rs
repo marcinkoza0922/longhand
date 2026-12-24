@@ -365,7 +365,7 @@ impl Workspace {
     /// The story views' remembered modes, the open view's as it is now.
     pub(super) fn current_view_states(&self, cx: &App) -> std::collections::BTreeMap<String, toml::Table> {
         let mut states = self.view_states.clone();
-        self.save_reader_place(&mut states);
+        self.save_review_mode_place(&mut states);
         for open in self.panes().filter_map(|pane| pane.open.as_ref()) {
             let (key, state) = match &open.doc {
                 Doc::Timeline(v) => (StoryView::Timeline.key(), v.read(cx).view_state()),

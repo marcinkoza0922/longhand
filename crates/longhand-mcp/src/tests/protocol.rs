@@ -102,8 +102,14 @@ fn editorial_guidance_is_read_only_and_current() {
     assert!(h.ok("get_style_sheet", json!({})).contains("No style sheet"));
     let dir = h.root.join("editorial");
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("instructions.md"), "The narrator misremembers dates.").unwrap();
     std::fs::write(dir.join("style.md"), "**One word** for harbourmaster.").unwrap();
+    let manifest_path = h.root.join(longhand_core::manifest::MANIFEST_FILE);
+    let manifest = std::fs::read_to_string(&manifest_path).unwrap();
+    std::fs::write(
+        &manifest_path,
+        format!("{manifest}\n[manuscript.agent]\ninstructions = \"The narrator misremembers dates.\"\n"),
+    )
+    .unwrap();
     let response = h.request("initialize", json!({}));
     let instructions = response["result"]["instructions"].as_str().unwrap();
     assert!(instructions.contains("misremembers dates"));
@@ -112,6 +118,9 @@ fn editorial_guidance_is_read_only_and_current() {
     let matches = h.ok("search", json!({ "query": "harbourmaster", "scope": "editorial" }));
     assert!(matches.contains("editorial `editorial/style.md`"), "{matches}");
     assert!(h.err("get_style_sheet", json!({"path": "AGENTS.md"})).contains("takes no arguments"));
-    std::fs::write(dir.join("instructions.md"), "Dates are reliable now.").unwrap();
+    let updated = std::fs::read_to_string(&manifest_path)
+        .unwrap()
+        .replace("The narrator misremembers dates.", "Dates are reliable now.");
+    std::fs::write(&manifest_path, updated).unwrap();
     assert!(h.ok("project_info", json!({})).contains("Dates are reliable now."));
 }

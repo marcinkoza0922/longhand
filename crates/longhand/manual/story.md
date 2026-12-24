@@ -166,7 +166,7 @@ When edited in TOML mode, comments and layout are kept as you typed them.
 <!-- keywords: real dates, standard calendar -->
 
 Dates are shown in the project's **default calendar**, set on the
-Timeline page of [Project settings](settings.md#project-settings), or in
+Timeline page of [Manuscript settings](settings.md#manuscript-settings), or in
 `longhand.toml`:
 
 ```toml
@@ -633,7 +633,7 @@ or in the Findings view:
 ### Noting your own
 
 Select the text in a scene and choose **New finding from selection…** (in
-the context menu, or **Story › Findings**), pick the kind, and write what is
+[Review mode](planning.md#review-mode), or **Story › Findings**), pick the kind, and write what is
 wrong. **Add selection to finding…** adds the selected text to an open
 finding as another passage. **New…** at the top of the Findings view asks
 which scene the finding is about first, and opens it for you to select the

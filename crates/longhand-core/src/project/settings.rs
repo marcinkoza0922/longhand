@@ -19,13 +19,30 @@ impl Project {
     /// hundred milliseconds while Harper loads its dictionary.
     pub fn language_checker_builder(&self) -> impl FnOnce() -> crate::language::Checker + Send + 'static {
         let settings = self.manifest.language.clone();
+        let style = self.effective_style(None);
         let names: Vec<String> = self
             .entities
             .values()
             .flat_map(|e| std::iter::once(&e.meta().name).chain(&e.meta().aliases))
             .cloned()
             .collect();
-        move || crate::language::Checker::new(&settings, names.iter().map(String::as_str))
+        move || crate::language::Checker::new_with_style(&settings, &style, names.iter().map(String::as_str))
+    }
+
+    /// Build a checker using the effective style of the manuscript owning `scene`.
+    pub fn language_checker_builder_for_scene(
+        &self,
+        scene: &crate::Slug,
+    ) -> impl FnOnce() -> crate::language::Checker + Send + 'static {
+        let settings = self.manifest.language.clone();
+        let style = self.manuscript_style_for_scene(scene);
+        let names: Vec<String> = self
+            .entities
+            .values()
+            .flat_map(|e| std::iter::once(&e.meta().name).chain(&e.meta().aliases))
+            .cloned()
+            .collect();
+        move || crate::language::Checker::new_with_style(&settings, &style, names.iter().map(String::as_str))
     }
 
     /// Accept `word` as correctly spelled in this project: add it to

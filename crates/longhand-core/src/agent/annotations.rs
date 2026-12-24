@@ -104,7 +104,7 @@ impl Project {
                 annotation.target = Some(target.clone());
             }
             Kind::Comment | Kind::NoLink | Kind::Revision | Kind::NextTime | Kind::Cut
-            | Kind::SceneVersion | Kind::Bookmark | Kind::ReaderHighlight | Kind::Todo | Kind::Provisional
+            | Kind::SceneVersion | Kind::ReaderHighlight | Kind::Todo | Kind::Provisional
             | Kind::Other(_) => {}
         }
 
@@ -147,7 +147,7 @@ impl Project {
                 set.update(id, |a| a.status = Status::Rejected);
             }
             other @ (Kind::Link | Kind::NoLink | Kind::Revision | Kind::NextTime | Kind::Cut
-            | Kind::SceneVersion | Kind::Bookmark | Kind::ReaderHighlight | Kind::Todo | Kind::Provisional
+            | Kind::SceneVersion | Kind::ReaderHighlight | Kind::Todo | Kind::Provisional
             | Kind::Other(_)) => {
                 return Err(invalid(format!(
                     "{id} is a {}; only comments and suggestions can be resolved",
@@ -170,8 +170,7 @@ fn kind_name(kind: &Kind) -> &str {
         Kind::NextTime => "reminder",
         Kind::Cut => "cut",
         Kind::SceneVersion => "scene version",
-        Kind::Bookmark => "bookmark",
-        Kind::ReaderHighlight => "reader highlight",
+        Kind::ReaderHighlight => "review highlight",
         Kind::Todo => "TODO",
         Kind::Provisional => "provisional",
         Kind::Other(other) => other,

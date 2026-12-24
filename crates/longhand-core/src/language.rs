@@ -27,7 +27,7 @@ use harper_core::linting::{Lint, LintGroup};
 use harper_core::spell::{Dictionary, FstDictionary, MergedDictionary, MutableDictionary};
 use harper_core::{CharStringExt, Dialect, DictWordMetadata, Document, Lrc, Span, Token, TokenKind};
 
-use crate::manifest::LanguageSettings;
+use crate::manifest::{LanguageSettings, NarrativeTense, QuoteStyle, StyleSettings, ThoughtStyle};
 
 /// Harper rules off by default because they misfire on fiction: deliberate
 /// fragments, dialogue, stylistic repetition. Names as Harper spells them.
@@ -118,6 +118,8 @@ pub struct Checker {
     name_words: HashSet<String>,
     /// Specific `(rule, text)` diagnostics ignored by the writer.
     ignored: HashSet<(String, String)>,
+    /// Optional narrative tense check config: `(target, quote_style, thoughts)`.
+    tense: Option<(NarrativeTense, QuoteStyle, ThoughtStyle)>,
     /// Rule names and the dialect from the settings that Harper doesn't know.
     unknown_settings: Vec<String>,
 }
@@ -153,6 +155,16 @@ impl Checker {
     /// A checker that accepts `settings.dictionary` and every word of
     /// `names` (entity names and aliases) as correctly spelled.
     pub fn new<'a>(settings: &LanguageSettings, names: impl IntoIterator<Item = &'a str>) -> Self {
+        Self::new_with_style(settings, &StyleSettings::default(), names)
+    }
+
+    /// Like [`Self::new`], but also configures narrative tense checking from
+    /// the manuscript's effective [`StyleSettings`].
+    pub fn new_with_style<'a>(
+        settings: &LanguageSettings,
+        style: &StyleSettings,
+        names: impl IntoIterator<Item = &'a str>,
+    ) -> Self {
         let mut unknown_settings = Vec::new();
         let dialect = match settings.dialect.as_deref().map(str::to_ascii_lowercase).as_deref() {
             None | Some("american") => Dialect::American,
@@ -216,8 +228,19 @@ impl Checker {
             .map(|i| (i.rule.trim().to_owned(), i.text.clone()))
             .collect();
 
+        let tense = if settings.check_tense {
+            match style.tense {
+                Some(t @ (NarrativeTense::Past | NarrativeTense::Present)) => {
+                    Some((t, style.effective_quotes(), style.effective_thoughts()))
+                }
+                None | Some(NarrativeTense::Mixed) => None,
+            }
+        } else {
+            None
+        };
+
         let state = State { linter, paragraphs: HashMap::new(), checks: 0 };
-        Self { dictionary, state: Mutex::new(state), name_words, ignored, unknown_settings }
+        Self { dictionary, state: Mutex::new(state), name_words, ignored, tense, unknown_settings }
     }
 
     /// Diagnostics for a scene's Markdown, sorted by start.
@@ -227,6 +250,9 @@ impl Checker {
         let chars: Vec<char> = markdown.chars().collect();
         let offsets = CharOffsets::new(markdown);
         let tokens = tokenize(markdown, &chars, &offsets);
+        let excluded_tense = self.tense.map(|(_, quotes, thoughts)| {
+            tokens::excluded_tense_ranges(markdown, &chars, &offsets, quotes, thoughts == ThoughtStyle::Italics)
+        });
 
         // Paragraphs: char range, cache key and tokens.
         let paragraphs: Vec<(Range<usize>, ParagraphKey, &[Token])> = tokens
@@ -251,7 +277,8 @@ impl Checker {
             .filter(|(_, key, _)| !state.paragraphs.contains_key(key) && seen.insert(key))
             .collect();
         if !new.is_empty() {
-            let mut lints: Vec<Vec<(String, Lint)>> = self.lint_paragraphs(&mut state.linter, &chars, &new);
+            let mut lints: Vec<Vec<(String, Lint)>> =
+                self.lint_paragraphs(&mut state.linter, &chars, &new, excluded_tense.as_deref());
             for (range, key, _) in new.into_iter().rev() {
                 let mut lints = lints.pop().unwrap_or_default();
                 for (_, lint) in &mut lints {
@@ -294,6 +321,7 @@ impl Checker {
         linter: &mut LintGroup,
         chars: &[char],
         paragraphs: &[&(Range<usize>, ParagraphKey, &[Token])],
+        excluded_tense: Option<&[Range<usize>]>,
     ) -> Vec<Vec<(String, Lint)>> {
         let mut tokens = Vec::new();
         for (range, _, paragraph) in paragraphs {
@@ -312,6 +340,14 @@ impl Checker {
                 let i = paragraphs.partition_point(|(range, _, _)| range.end <= lint.span.start);
                 if let Some(paragraph) = out.get_mut(i) {
                     paragraph.push((rule.clone(), lint));
+                }
+            }
+        }
+        if let (Some((target, _, _)), Some(excluded)) = (self.tense, excluded_tense) {
+            for (rule, lint) in tense::check_tense(&document, chars, target, excluded) {
+                let i = paragraphs.partition_point(|(range, _, _)| range.end <= lint.span.start);
+                if let Some(paragraph) = out.get_mut(i) {
+                    paragraph.push((rule, lint));
                 }
             }
         }
@@ -367,8 +403,10 @@ const _: fn() = || {
 mod diagnostics;
 mod dictionary;
 mod rules;
+mod tense;
 mod tokens;
 pub use rules::{Rule, rules, with_rule};
+pub use tense::TENSE_RULE;
 
 use diagnostics::{adjust, diagnostic};
 use dictionary::{add_word, proper_noun, strip_possessive, words};

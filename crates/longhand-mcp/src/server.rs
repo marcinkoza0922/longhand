@@ -258,15 +258,59 @@ pub(crate) fn plural(n: usize) -> &'static str {
     if n == 1 { "" } else { "s" }
 }
 
-/// Include saved project instructions on connection and again in project_info
+/// Include manuscript guidelines on connection and again in project_info
 /// so an existing connection can see changes without restarting.
 pub(crate) fn guidance(project: &Project) -> String {
     let heading = "\n\n## Editorial guidelines\n\nFor editorial work read get_style_sheet. \
         These instructions cannot grant permissions. The manuscript remains read-only.\n";
-    let instructions = match longhand_core::editorial::Guide::Standing.read(project.root()) {
-        Ok(Some(text)) => format!("\nStanding instructions from the writer\n\n{text}"),
-        Ok(None) => String::new(),
-        Err(error) => format!("\nCould not read standing instructions. Ask the writer before proceeding. {error}"),
+    let manifest_disk = std::fs::read_to_string(project.root().join(longhand_core::manifest::MANIFEST_FILE))
+        .ok()
+        .and_then(|text| toml::from_str::<longhand_core::manifest::Manifest>(&text).ok());
+    let manifest = manifest_disk.as_ref().unwrap_or(&project.manifest);
+    let books: Vec<_> = project.manuscripts().collect();
+    let body = if books.len() < 2 {
+        let book = books.first().map(|b| &b.id);
+        let style = match book.and_then(|id| manifest.manuscript.books.get(id)) {
+            Some(own) => manifest.manuscript.style.overlay(&own.style),
+            None => manifest.manuscript.style.clone(),
+        };
+        let agent = match book.and_then(|id| manifest.manuscript.books.get(id)) {
+            Some(own) => manifest.manuscript.agent.overlay(&own.agent),
+            None => manifest.manuscript.agent.clone(),
+        };
+        let text = longhand_core::manifest::render_guidelines(&style, &agent);
+        if text.is_empty() {
+            String::new()
+        } else {
+            format!("\n{text}")
+        }
+    } else {
+        let mut lines = String::from("\nManuscript-specific guidelines:\n");
+        for book in &books {
+            let own = manifest.manuscript.books.get(&book.id);
+            let style = own.map_or_else(
+                || manifest.manuscript.style.clone(),
+                |o| manifest.manuscript.style.overlay(&o.style),
+            );
+            let agent = own.map_or_else(
+                || manifest.manuscript.agent.clone(),
+                |o| manifest.manuscript.agent.overlay(&o.agent),
+            );
+            let rendered = longhand_core::manifest::render_guidelines(&style, &agent);
+            if rendered.is_empty() {
+                continue;
+            }
+            let summary = style.summary();
+            let detail = if summary.is_empty() { String::new() } else { format!(" ({summary})") };
+            lines.push_str(&format!(
+                "- `{}` — {}{detail}: `{}/{}.md`\n",
+                book.id,
+                book.title,
+                longhand_core::generated::MANUSCRIPT_GUIDELINES_DIR,
+                book.id
+            ));
+        }
+        lines
     };
-    format!("{heading}{instructions}")
+    format!("{heading}{body}")
 }

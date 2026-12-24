@@ -1,29 +1,34 @@
-# Project settings
+# Manuscript settings
 
-This novel's settings (milestone 11), from its `longhand.toml` and Codex types, travel
-with the book, are committed with it, and apply whoever opens it. They are
-kept apart from the writer's own [Settings](settings.md), which apply to
-every novel, so it is always clear which one a change affects.
+This manuscript's settings (milestone 11; refocused in
+[Manuscript settings, agent guidelines and tense checking](../improvements/manuscript-settings.md)),
+from its `longhand.toml` and Codex types, travel with the book, are committed
+with it, and apply whoever opens it. They are kept apart from the writer's own
+[Settings](settings.md), which apply to every novel, so it is always clear
+which one a change affects.
 
 ## Opening it
 
 - **The gear.** A gear button sits right after the novel's title, at the
-  top of the binder (tooltip: "Project settings (keys)"). Clicking the
+  top of the binder (tooltip: "Manuscript settings (keys)"). Clicking the
   title opens it too.
-- **Project Settings…** (`workspace::OpenNovelSettings`, `Ctrl+K ,` in every
+- **Manuscript Settings…** (`workspace::OpenNovelSettings`, `Ctrl+K ,` in every
   preset, as `Ctrl+K Ctrl+T` is the theme picker) in the File menu,
   under Settings, and in the palette.
+- **Agent Instructions…** (`workspace::OpenAgentInstructions`) in
+  **Story › Editorial** opens it at the **Agent instructions** page.
 - **Version Control Settings…** (`workspace::VersionControlSettings`, kept
   for keymaps and muscle memory) opens it at the Version control page.
   Today's Version Control Settings dialog goes away.
 
 ## The dialog
 
-In a [series](../improvements/multiple-manuscripts.md), the footer selects
-project defaults or one manuscript. Byline, Cover, Goals and the list of templates to offer
-use that selection. Reset removes an override and restores inheritance.
+In a [series](../improvements/multiple-manuscripts.md), the left rail puts a
+book selector at the top of **This manuscript**. Style, Agent instructions,
+Byline, Cover, Goals and the list of templates to offer use that selection.
+Reset removes an override and restores inheritance.
 
-- A modal dialog over the window, titled "Project settings — *The Title*",
+- A modal dialog over the window, titled "Manuscript settings — *The Title*",
   large enough for its pages (about two thirds of the window), closed with
   Escape or Close.
 - It is laid out like Settings, so nothing has to be learned twice: search

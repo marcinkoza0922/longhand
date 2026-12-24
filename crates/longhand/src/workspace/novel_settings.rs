@@ -14,8 +14,8 @@ mod world;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use gpui_kit::component::{Sizable as _, WindowExt as _, h_flex};
-use gpui_kit::component::select::{Select, SelectState};
+use gpui_kit::component::WindowExt as _;
+use gpui_kit::component::select::SelectState;
 use crate::export::BookChoice;
 use gpui_kit::component::dialog::{DialogClose, DialogFooter};
 use gpui_kit::*;
@@ -186,7 +186,6 @@ impl Workspace {
                     id: Some(s.id.clone()), title: s.title.clone(),
                 }));
             }
-            let series = choices.len() > 1;
             if choices != *options.borrow() {
                 books.update(cx, |list, cx| {
                     list.set_items(choices.clone(), window, cx);
@@ -196,12 +195,6 @@ impl Workspace {
                 });
                 *options.borrow_mut() = choices;
             }
-            let scope = series.then(|| {
-                h_flex().gap_2().flex_1().text_xs()
-                    .child("Byline, cover, goals and templates")
-                    .child(div().w(px(220.)).debug_selector(|| "settings-manuscript".into()).child(Select::new(&books).small().menu_width(px(300.))))
-                    .child("Reset a book’s value to use the project default.")
-            });
             let size = window.viewport_size();
             let this = this.clone();
             let width = (size.width * 0.78).max(px(900.)).min((size.width - px(40.)).max(px(760.)));
@@ -212,7 +205,7 @@ impl Workspace {
                 .pb_3()
                 .close_button(false)
                 .child(div().h(height).child(view.clone()))
-                .footer(DialogFooter::new().px_4().children(scope).child(DialogClose::new().trigger(|button| button.label("Close"))))
+                .footer(DialogFooter::new().px_4().child(DialogClose::new().trigger(|button| button.label("Close"))))
                 // Enter doesn't close the dialog: it is the fields' and the
                 // rows', or the focused button's, which needs it passed on.
                 .on_ok(|_, _, cx| {
@@ -269,7 +262,18 @@ impl Workspace {
         let section = key.split_once('.').map_or("", |(section, _)| section);
         match section {
             "language" => self.language_changed(cx),
-            "goals" | "manuscript" => self.refresh_progress(cx),
+            "goals" => self.refresh_progress(cx),
+            "manuscript" => {
+                self.refresh_progress(cx);
+                if key.contains(".style.") || key.contains(".agent.") {
+                    if let Err(err) = self.project.refresh_guidance() {
+                        self.report_error(err, cx);
+                    }
+                    if key.contains(".style.") {
+                        self.language_changed(cx);
+                    }
+                }
+            }
             "export" if key == "export.scene_break" => self.refresh_styles(cx),
             "timeline" => self.story_changed(cx),
             // Read when they are used: opening the project, exporting,
@@ -315,7 +319,7 @@ impl Workspace {
     }
 }
 
-/// "Project settings — Harbour".
+/// "Manuscript settings — Harbour".
 fn dialog_title(title: &str) -> String {
-    format!("Project settings — {title}")
+    format!("Manuscript settings — {title}")
 }

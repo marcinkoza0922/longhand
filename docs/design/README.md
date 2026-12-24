@@ -56,7 +56,7 @@ All interview questions are resolved. Known technical risks are listed under
 
 ## Planned milestones
 
-All 51 numbered milestones and the initial spike are complete.
+Next: [Manuscript settings, agent guidelines and tense checking](improvements/manuscript-settings.md) (milestones 0–51 and [Review mode](improvements/review-mode.md) complete).
 
 ## Completed milestones
 

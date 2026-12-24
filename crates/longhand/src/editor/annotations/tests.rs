@@ -468,7 +468,7 @@ fn the_context_menu_offers_what_applies_at_the_cursor(cx: &mut TestAppContext) {
         groups.get(1).map(|g| g.iter().map(|(label, _)| label.to_string()).collect::<Vec<_>>()).unwrap_or_default()
     };
     set_cursor(&editor, cx, 2);
-    let on_text = ["Add TODO text…", "Add provisional text…", "New finding from selection…", "Add selection to finding…"];
+    let on_text = ["Add TODO text…", "Add provisional text…"];
     assert_eq!(notes(&editor, cx), [&on_text[..], &["Link to entry…", "Don't link here", "Go to entry", "Open entry to the side"]].concat());
     set_cursor(&editor, cx, 15);
     let on_word = [&on_text[..], &["Add “boatman” to Codex…", "Another name for…", "Link to entry…"]].concat();

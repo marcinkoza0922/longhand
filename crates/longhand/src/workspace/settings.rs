@@ -59,15 +59,9 @@ impl Workspace {
         }
     }
 
-    /// What opens with the project (`[startup] open`): the novel's choice,
-    /// else the writer's.
+    /// What opens with the project (`[startup] open` in the writer's config).
     pub(super) fn startup(&self, cx: &App) -> StartupOpen {
-        self.project
-            .manifest
-            .startup
-            .open
-            .or_else(|| cx.try_global::<crate::config::Config>().map(|c| c.startup.open))
-            .unwrap_or_default()
+        cx.try_global::<crate::config::Config>().map(|c| c.startup.open).unwrap_or_default()
     }
 
     pub(super) fn on_open_settings(&mut self, _: &OpenSettings, window: &mut Window, cx: &mut Context<Self>) {

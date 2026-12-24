@@ -250,7 +250,7 @@ for example `pandoc Harbour.md -o Harbour.html`.
 ## Export settings
 <!-- keywords: page size, legal name, title page -->
 
-The project's own export settings are on the Export page of [Project settings](settings.md#project-settings), and in `longhand.toml` under `[export]`. They travel with the book. All are optional:
+The project's own export settings are on the Export page of [Manuscript settings](settings.md#manuscript-settings), and in `longhand.toml` under `[export]`. They travel with the book. All are optional:
 
 ```toml
 [export]

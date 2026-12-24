@@ -280,21 +280,15 @@ impl Corpus {
             docs.extend(project.notes().map(|(path, note)| Doc::note(project, path, note.meta(), note.prose())));
         }
         if matches!(scope, Scope::Everything | Scope::Editorial) {
-            for (guide, title) in [
-                (Guide::Style, "Style sheet"),
-                (Guide::Standing, "Standing instructions"),
-                (Guide::Agents, "Agent instructions"),
-            ] {
-                // Optional guides are independent. An unreadable file should
-                // not block the rest of a search or create a blank guide.
-                if let Ok(Some(text)) = guide.read(project.root()) {
-                    docs.push(Doc {
-                        target: DocRef::Guide(guide),
-                        title: title.into(),
-                        group: "Editorial · Read only in search".into(),
-                        fields: vec![(Field::Prose, text)],
-                    });
-                }
+            // Optional guides are independent. An unreadable file should
+            // not block the rest of a search or create a blank guide.
+            if let Ok(Some(text)) = Guide::Style.read(project.root()) {
+                docs.push(Doc {
+                    target: DocRef::Guide(Guide::Style),
+                    title: "Style sheet".into(),
+                    group: "Editorial · Read only in search".into(),
+                    fields: vec![(Field::Prose, text)],
+                });
             }
         }
         Self { docs }

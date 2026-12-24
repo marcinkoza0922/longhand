@@ -205,11 +205,11 @@ scene, as do `Ctrl+K [` and `Ctrl+K ]`. **Return to continuous draft** (`Ctrl+K 
 returns to the same page, bringing the edited paragraph into view if
 needed. Back still works.
 
-**[Reader mode](../../improvements/reader-mode.md)** opens from the Continuous draft
-header, View and the palette. The compiled book temporarily fills the window.
-Escape restores the workspace. Its type, status filter and place are
-device settings stored per book. The page and continuous layouts share
-the same shaped lines and source mappings.
+**[Review mode](../../improvements/review-mode.md)** opens from the Continuous draft
+header, View and the palette. The collated book renders in the center pane
+with the workspace sidebars, menu bar and status bar live. Escape returns
+to the previous view. Its font, size, margins, reading theme, marks toggle
+and place are device settings stored per book.
 
 ## How it works
 

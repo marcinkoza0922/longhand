@@ -19,7 +19,6 @@ fn missing_guides_and_external_changes() {
     assert!(!root.join("editorial").exists());
     let text = "Spell **harbour** with a u.\r\n";
     Guide::Style.save(root, None, text).unwrap();
-    Guide::Standing.save(root, None, "Treat clock errors as intentional.").unwrap();
     let read = Guide::Style.read(root).unwrap();
     let copy = dir.path().join("style copy.md");
     copy_style_sheet(root, &copy, read.as_deref().unwrap()).unwrap();
@@ -33,7 +32,7 @@ fn missing_guides_and_external_changes() {
     let bundle = root.join("book.longhand");
     archive::write(root, &bundle, Default::default()).unwrap();
     let restored = archive::unpack(&bundle, &root.join("restored")).unwrap();
-    assert_eq!(Guide::Standing.read(&restored).unwrap(), Guide::Standing.read(root).unwrap());
+    assert_eq!(Guide::Style.read(&restored).unwrap(), Guide::Style.read(root).unwrap());
 }
 
 #[test]
@@ -51,12 +50,6 @@ fn regenerate_only_inside_the_markers_and_never_on_a_conflict() {
         let updated = format!("{prefix}{managed}{suffix}");
         assert_eq!(fs::read_to_string(&path).unwrap(), updated);
         assert!(!project.refresh_guidance().unwrap());
-        assert!(Guide::Agents.save(root, Some(&updated), &old).is_err());
-        assert!(Guide::Agents.save(root, Some(&old), &old).is_err());
-        let edited = format!("New {updated} tail");
-        Guide::Agents.save(root, Some(&updated), &edited).unwrap();
-        assert!(!project.refresh_guidance().unwrap());
-        assert_eq!(fs::read_to_string(&path).unwrap(), edited);
     }
 }
 
@@ -77,7 +70,7 @@ fn malformed_markers_are_reported_and_retry_is_safe() {
         assert_eq!(fs::read_to_string(&path).unwrap(), broken);
         assert_eq!(project.problems.iter().filter(|p| p.path == path).count(), 1);
     }
-    Guide::Standing.save(root, None, "Still usable").unwrap();
+    Guide::Style.save(root, None, "Still usable").unwrap();
     fs::write(&path, "Own text.  \n").unwrap();
     project.refresh_guidance().unwrap();
     assert!(project.problems.is_empty());
@@ -115,9 +108,9 @@ fn guidance_never_follows_symlinks() {
     let root = dir.path().join("novel");
     Project::create(&root, "Novel").unwrap();
     std::os::unix::fs::symlink(dir.path(), root.join("editorial")).unwrap();
-    assert!(Guide::Standing.save(&root, None, "no").is_err());
-    assert!(Guide::Standing.read(&root).is_err());
-    assert!(!dir.path().join("instructions.md").exists());
+    assert!(Guide::Style.save(&root, None, "no").is_err());
+    assert!(Guide::Style.read(&root).is_err());
+    assert!(!dir.path().join("style.md").exists());
 }
 
 #[test]

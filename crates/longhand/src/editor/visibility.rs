@@ -58,7 +58,7 @@ impl MarkSettings {
             Kind::Suggestion => !self.clean_page && !self.hide_suggestions,
             Kind::NoLink | Kind::Link => !self.clean_page && !self.hide_links,
             Kind::Revision => !self.clean_page && !self.hide_revision_marks,
-            Kind::Cut | Kind::SceneVersion | Kind::Bookmark | Kind::ReaderHighlight | Kind::Other(_) => false,
+            Kind::Cut | Kind::SceneVersion | Kind::ReaderHighlight | Kind::Other(_) => false,
         }
     }
 

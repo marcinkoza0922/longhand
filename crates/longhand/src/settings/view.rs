@@ -25,8 +25,10 @@ use super::search::{self, Hit};
 use super::source::SettingsSource;
 
 mod bindings_page;
-mod choices;
+pub(crate) mod choices;
+mod chrome;
 mod controls;
+mod guidelines;
 mod render;
 mod rules;
 
@@ -340,10 +342,15 @@ impl SettingsView {
                 self.open_dropdown(setting, window, cx);
             }
             // Its switches are reached with Tab.
-            Control::Templates | Control::World | Control::Rules { .. } => {}
+            Control::Templates | Control::World | Control::Rules { .. } | Control::Guidelines => {}
             Control::Levels | Control::Fields => self.show_page("Schemas", window, cx),
             Control::Cover => self.choose_cover(setting, cx),
-            Control::Number(_) | Control::Text { .. } | Control::Line { .. } | Control::Lines { .. } | Control::Date => {
+            Control::Number(_)
+            | Control::Text { .. }
+            | Control::Line { .. }
+            | Control::Lines { .. }
+            | Control::Multiline { .. }
+            | Control::Date => {
                 if let Some(focus) = self.fields.get(setting.key).map(|f| f.focus_handle(cx)) {
                     focus.focus(window, cx);
                 }
@@ -413,6 +420,8 @@ impl SettingsView {
             | Control::Text { .. }
             | Control::Line { .. }
             | Control::Lines { .. }
+            | Control::Multiline { .. }
+            | Control::Guidelines
             | Control::Date
             | Control::Key
             | Control::Theme { .. }

@@ -39,6 +39,9 @@ impl Workspace {
     /// What the inspector shows: the open document, or what is selected in
     /// the open story view.
     pub(super) fn inspected(&self) -> Option<BinderRef> {
+        if self.in_review_mode() {
+            return self.review_mode_active_scene().map(BinderRef::Scene);
+        }
         let open = self.pane.open.as_ref()?;
         match &open.doc {
             Doc::Timeline(_) | Doc::Knowledge(_) | Doc::Findings(_) | Doc::Manuscript(_) => {
