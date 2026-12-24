@@ -139,7 +139,7 @@ struct State {
 #[derive(Clone, PartialEq, Eq, Hash)]
 struct ParagraphKey {
     text: Box<str>,
-    tokens: Box<[(u32, u32, u8)]>,
+    tokens: Box<[u8]>,
 }
 
 struct CachedParagraph {
@@ -152,6 +152,12 @@ struct CachedParagraph {
 const CACHED_PARAGRAPHS: usize = 20_000;
 
 impl Checker {
+    /// Prepare the shared dictionary on a worker during window creation.
+    /// Subsequent checkers reuse the same process-wide dictionary.
+    pub fn warm_dictionary() {
+        drop(FstDictionary::curated());
+    }
+
     /// A checker that accepts `settings.dictionary` and every word of
     /// `names` (entity names and aliases) as correctly spelled.
     pub fn new<'a>(settings: &LanguageSettings, names: impl IntoIterator<Item = &'a str>) -> Self {

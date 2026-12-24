@@ -17,7 +17,7 @@ use crate::{CharString, CharStringExt, DictWordMetadata};
 pub struct FstDictionary {
     /// Underlying [`super::MutableDictionary`] used for everything except fuzzy finding
     mutable_dict: Arc<MutableDictionary>,
-    /// Used for fuzzy-finding the WordId of words or metadata
+    // longhand: indexes the canonical rows in the immutable dictionary.
     word_map: FstMap<Vec<u8>>,
 }
 
@@ -48,27 +48,26 @@ impl FstDictionary {
     pub fn from_mutable(mutable_dict: Arc<MutableDictionary>) -> Self {
         let count = mutable_dict.word_count();
         let mut buf = String::with_capacity(count.saturating_mul(10));
-        let mut entries: Vec<(u32, u32, u64)> = Vec::with_capacity(count);
-        for word_chars in mutable_dict.words_iter() {
+        let mut entries = Vec::with_capacity(count);
+        // longhand: store the row number, avoiding a second hash of every
+        // word and two dictionary lookups per fuzzy match.
+        for (index, word_chars) in mutable_dict.words_iter().enumerate() {
             let start = buf.len() as u32;
             for &ch in word_chars {
                 buf.push(ch);
             }
             let len = (buf.len() as u32) - start;
-            let id: u64 = CanonicalWordId::from_word_chars(word_chars).into();
-            entries.push((start, len, id));
+            let index = u32::try_from(index).expect("WordMap indexes fit in u32");
+            entries.push((start, len, index));
         }
         entries.sort_unstable_by(|&(s1, l1, _), &(s2, l2, _)| {
             buf[s1 as usize..(s1 + l1) as usize].cmp(&buf[s2 as usize..(s2 + l2) as usize])
         });
-        entries.dedup_by(|&mut (s1, l1, _), &mut (s2, l2, _)| {
-            buf[s1 as usize..(s1 + l1) as usize] == buf[s2 as usize..(s2 + l2) as usize]
-        });
 
         let mut builder = fst::MapBuilder::memory();
-        for (start, len, id) in entries {
+        for (start, len, index) in entries {
             builder
-                .insert(&buf[start as usize..(start + len) as usize], id)
+                .insert(&buf[start as usize..(start + len) as usize], u64::from(index))
                 .expect("Insertion not in lexicographical order!");
         }
 
@@ -87,24 +86,10 @@ impl FstDictionary {
         words.sort_unstable_by(|(a, _), (b, _)| a.cmp(b));
         words.dedup_by(|(a, _), (b, _)| a == b);
 
-        let mut builder = fst::MapBuilder::memory();
-        for (word_chars, _) in words.iter() {
-            let word = word_chars.iter().collect::<String>();
-            builder
-                .insert(word, CanonicalWordId::from_word_chars(word_chars).into())
-                .expect("Insertion not in lexicographical order!");
-        }
-
+        // longhand: both constructors must use the same row numbering.
         let mut mutable_dict = MutableDictionary::new();
-        mutable_dict.extend_words(words.iter().cloned());
-
-        let fst_bytes = builder.into_inner().unwrap();
-        let word_map = FstMap::new(fst_bytes).expect("Unable to build FST map.");
-
-        FstDictionary {
-            mutable_dict: Arc::new(mutable_dict),
-            word_map,
-        }
+        mutable_dict.extend_words(words);
+        Self::from_mutable(Arc::new(mutable_dict))
     }
 }
 
@@ -120,7 +105,7 @@ fn build_dfa(max_distance: u8, query: &str) -> DFA {
         .build_dfa(query)
 }
 
-/// Consumes a DFA stream and emits the WordID-edit distance pairs it produces.
+/// Consumes a DFA stream and emits the row and edit distance for each hit.
 fn stream_distances_vec(stream: &mut StreamWithState<&DFA>, dfa: &DFA) -> Vec<(u64, u8)> {
     let mut word_id_pairs = Vec::new();
     while let Some((_, v, s)) = stream.next() {
@@ -130,7 +115,7 @@ fn stream_distances_vec(stream: &mut StreamWithState<&DFA>, dfa: &DFA) -> Vec<(u
     word_id_pairs
 }
 
-/// Merges WordID-distance pairs, keeping the smallest distance for each word.
+/// Merges row-distance pairs, keeping the smallest distance for each word.
 fn merge_best_distances(
     best_distances: &mut HashMap<u64, u8>,
     distances: impl IntoIterator<Item = (u64, u8)>,
@@ -209,9 +194,9 @@ impl Dictionary for FstDictionary {
         }
 
         let mut merged = Vec::with_capacity(best_distances.len());
-        for (word_id, edit_distance) in best_distances {
-            let word = self.mutable_dict.get_word_from_id(&word_id.into()).unwrap();
-            let metadata = self.mutable_dict.get_word_metadata_exact(word).unwrap();
+        for (index, edit_distance) in best_distances {
+            let index = usize::try_from(index).expect("FST index came from this dictionary");
+            let (metadata, word) = self.mutable_dict.entry_at(index);
             merged.push(FuzzyMatchResult {
                 word,
                 edit_distance,

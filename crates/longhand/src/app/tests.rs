@@ -35,8 +35,8 @@ fn launch_reads_the_last_project_but_an_explicit_path_takes_priority(cx: &mut Te
         crate::recent_projects::opened(&project, cx);
         super::Startup::begin(None, cx)
     });
-    let super::Startup::Opening(worker) = startup else { panic!("expected a background open") };
-    assert_eq!(worker.join().unwrap().unwrap().manifest.id, project.manifest.id);
+    let super::Startup::Opening(opening) = startup else { panic!("expected a background open") };
+    assert_eq!(opening.recv().unwrap().unwrap().manifest.id, project.manifest.id);
 
     let missing = dir.path().join("missing");
     let startup = cx.update(|cx| super::Startup::begin(Some(missing), cx));

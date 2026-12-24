@@ -137,29 +137,40 @@ impl Parser for Tokens {
 
 impl ParagraphKey {
     pub(super) fn new(text: &str, tokens: &[Token], start: usize) -> Self {
-        let tokens = tokens
-            .iter()
-            .map(|t| {
-                let kind = match t.kind {
-                    TokenKind::Unlintable => 1,
-                    TokenKind::HeadingStart => 2,
-                    TokenKind::Newline(n) => 2 + u8::lossy_from(n.min(250)),
-                    TokenKind::Word(_)
-                    | TokenKind::Punctuation(_)
-                    | TokenKind::Decade
-                    | TokenKind::Number(_)
-                    | TokenKind::Space(_)
-                    | TokenKind::EmailAddress
-                    | TokenKind::Url
-                    | TokenKind::Hostname
-                    | TokenKind::ParagraphBreak
-                    | TokenKind::Regexish => 0,
-                };
-                let relative = |at: usize| u32::lossy_from(at.saturating_sub(start));
-                (relative(t.span.start), relative(t.span.end), kind)
-            })
-            .collect();
-        Self { text: text.into(), tokens }
+        // Ordinary adjacent tokens need just their length. Zero escapes
+        // to a fixed-size record for gaps, special kinds and unusual lengths.
+        // This keeps the exact token boundaries in the key, including for
+        // paragraphs that look identical but have different Markdown context.
+        let mut layout = Vec::with_capacity(tokens.len());
+        let mut previous = start;
+        for t in tokens {
+            let kind = match t.kind {
+                TokenKind::Unlintable => 1,
+                TokenKind::HeadingStart => 2,
+                TokenKind::Newline(n) => 2 + u8::lossy_from(n.min(250)),
+                TokenKind::Word(_)
+                | TokenKind::Punctuation(_)
+                | TokenKind::Decade
+                | TokenKind::Number(_)
+                | TokenKind::Space(_)
+                | TokenKind::EmailAddress
+                | TokenKind::Url
+                | TokenKind::Hostname
+                | TokenKind::ParagraphBreak
+                | TokenKind::Regexish => 0,
+            };
+            if kind == 0 && t.span.start == previous
+                && let Ok(len @ 1..) = u8::try_from(t.span.len())
+            {
+                layout.push(len);
+            } else {
+                layout.extend([0, kind]);
+                layout.extend(t.span.start.saturating_sub(start).to_ne_bytes());
+                layout.extend(t.span.end.saturating_sub(start).to_ne_bytes());
+            }
+            previous = t.span.end;
+        }
+        Self { text: text.into(), tokens: layout.into_boxed_slice() }
     }
 }
 

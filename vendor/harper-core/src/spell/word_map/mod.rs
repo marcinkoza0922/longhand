@@ -198,6 +198,12 @@ impl WordMap {
         self.case_folded.reserve(additional);
     }
 
+    // longhand: fetch spelling and metadata together, in iter() order.
+    pub(super) fn entry_at(&self, index: usize) -> (&DictWordMetadata, &[char]) {
+        let (_, word) = self.canonical.get_index(index).expect("FST row in its source map");
+        (&word.metadata, self.spelling(word))
+    }
+
     /// Iterate through the canonical spellings and metadata of the words in the map.
     pub fn iter(&self) -> impl ExactSizeIterator<Item = (&DictWordMetadata, &[char])> {
         self.canonical

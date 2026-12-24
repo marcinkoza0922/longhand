@@ -107,33 +107,25 @@ impl Workspace {
         self.shown_scene_words.set(open_scene_words);
         let scene = |id: &Slug| live.get(id).copied().unwrap_or_else(|| self.project.scene_word_count(id));
         let sections = &self.project.structure.sections;
-        let scene_count = self.project.scenes().count();
-        let mut by_item = HashMap::with_capacity(sections.len() + scene_count + 1);
         let mut manuscript = 0;
-        let mut placed_count = 0usize;
         let mut totals = vec![0; sections.len()];
-        // From the last to the first: what is in a section is counted before
-        // it is.
+        // Children precede parents in this walk. Keep the totals by section
+        // index so a redraw never needs a string key for every scene.
         for (ix, (section, parent)) in sections.iter().zip(self.project.structure.parents()).enumerate().rev() {
-            let mut total = totals.get(ix).copied().unwrap_or_default();
-            placed_count += section.scenes.len();
-            for id in &section.scenes {
-                let words = scene(id);
-                total += words;
-                by_item.insert(BinderRef::Scene(id.clone()).id(), words);
-            }
+            let sum = totals.get_mut(ix).expect("one total per section");
+            *sum += section.scenes.iter().map(scene).sum::<usize>();
+            let total = *sum;
             match parent.and_then(|parent| totals.get_mut(parent)) {
                 Some(around) => *around += total,
                 None => manuscript += total,
             }
-            by_item.insert(BinderRef::Section(section.id.clone()).id(), total);
         }
-        if placed_count < scene_count {
-            for id in self.project.unplaced_scenes() {
-                by_item.insert(BinderRef::Scene(id.clone()).id(), scene(id));
-            }
-        }
-        by_item.insert(crate::binder::MANUSCRIPT.id(), manuscript);
+        let section_words = |id: &Slug| totals.get(self.project.structure.section_index(id)?).copied();
+        #[cfg(test)]
+        let by_item = sections.iter().zip(&totals)
+            .map(|(s, &words)| (BinderRef::Section(s.id.clone()).id(), words))
+            .chain([(crate::binder::MANUSCRIPT.id(), manuscript)])
+            .collect();
         let open_scene = self.open_scene_id().cloned().or_else(|| {
             self.pane.open.as_ref().and_then(|o| match &o.doc {
                 Doc::Manuscript(crate::manuscript::ManuscriptDoc::Reading(reading)) => {
@@ -163,7 +155,7 @@ impl Workspace {
         });
         let mut label = if self.project.manuscripts().next().is_some() { "Project".to_owned() } else { "Manuscript".to_owned() };
         if let Some(id) = self.open_book() && let Some(book) = self.project.manuscript(id) {
-            manuscript = by_item.get(&BinderRef::Section(id.clone()).id()).copied().unwrap_or_default();
+            manuscript = section_words(id).unwrap_or_default();
             label = if self.pane.target() == Some(&BinderRef::Section(id.clone())) {
                 self.project.level_name(book)
             } else {
@@ -177,7 +169,7 @@ impl Workspace {
                 .as_ref()
                 .and_then(|id| self.project.scene_parent(id))
                 .and_then(|c| {
-                    let words = by_item.get(&BinderRef::Section(c.id.clone()).id()).copied()?;
+                    let words = section_words(&c.id)?;
                     Some((self.project.level_name(c), words))
                 }),
             manuscript,

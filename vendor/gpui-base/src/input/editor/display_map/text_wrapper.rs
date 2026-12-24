@@ -315,7 +315,7 @@ fn measured_wrap_ranges(
 /// How many leading candidates fit, by exponential then binary search over `fits(index)`.
 ///
 /// `None` when a probe returns `None`, which a caller uses to bound how far it measures.
-fn fitting_count(count: usize, mut fits: impl FnMut(usize) -> Option<bool>) -> Option<usize> {
+pub(crate) fn fitting_count(count: usize, mut fits: impl FnMut(usize) -> Option<bool>) -> Option<usize> {
     let mut low = 0;
     let mut high = 1;
     while high <= count && fits(high - 1)? {
@@ -582,7 +582,7 @@ pub(crate) struct TextWrapper {
 
     inline_metrics: Rc<[(Range<usize>, Pixels)]>,
     // longhand: use the same typography for wrapping and drawing.
-    rich: Rc<[crate::input::RichRun]>,
+    pub(super) rich: Rc<[crate::input::RichRun]>,
     /// Sorted, disjoint ranges drawn in another weight or style than `font`.
     font_spans: Rc<[FontSpan]>,
     /// Exact native widths avoid reshaping the same prefix when a drag crosses wrap thresholds.
@@ -1474,29 +1474,62 @@ impl TextWrapper {
             .collect();
     }
 
-    /// Set the ranges drawn in another weight or style than the font, sorted and disjoint,
-    /// and wrap again the lines whose spans changed.
-    pub(super) fn set_rich_runs(&mut self, rich: Rc<[crate::input::RichRun]>, cx: &mut App) {
-        self.rich = rich;
-        if self._initialized && self.wrap_width.is_some() {
-            self.update_all(&self.text.clone(), cx);
+    // longhand: a change near the start can shift thousands of later runs
+    // without changing a single line break in those paragraphs.
+    pub(super) fn adjust_rich_runs(&mut self, edits: &[(Range<usize>, usize)]) {
+        use crate::input::decorations::{adjust_range_for_edit, adjust_range_for_edits, prefix_deltas};
+        let (Some(last), Some((first, _))) = (self.rich.last(), edits.first()) else { return };
+        if first.start >= last.range.end {
+            return;
         }
+        let prefix = if edits.len() > 1 { prefix_deltas(edits) } else { Vec::new() };
+        let mut end = 0;
+        self.rich = self.rich.iter().filter_map(|run| {
+            let mut range = match edits {
+                [(edit, len)] => adjust_range_for_edit(&run.range, edit, *len),
+                _ => adjust_range_for_edits(&run.range, edits, &prefix),
+            };
+            // A replacement crossing styles can give multiple runs the
+            // inserted bytes. Keep them disjoint until the host restyles.
+            range.start = range.start.max(end);
+            if range.is_empty() {
+                return None;
+            }
+            end = range.end;
+            Some(crate::input::RichRun { range, ..run.clone() })
+        }).collect();
+    }
+
+    pub(super) fn set_rich_runs(&mut self, rich: Rc<[crate::input::RichRun]>, cx: &mut App) {
+        let old = std::mem::replace(&mut self.rich, rich.clone());
+        self.rewrap_changed_spans(&old, &rich, |run| &run.range, cx);
     }
 
     pub(crate) fn set_font_spans(&mut self, spans: Rc<[FontSpan]>, cx: &mut App) {
         if self.font_spans == spans {
             return;
         }
-        let old = std::mem::replace(&mut self.font_spans, spans);
+        let old = std::mem::replace(&mut self.font_spans, spans.clone());
+        self.rewrap_changed_spans(&old, &spans, |span| &span.range, cx);
+    }
+
+    // longhand: merge the two sorted lists and splice only rows touched by
+    // their difference. No rope copies or intermediate edits are needed.
+    fn rewrap_changed_spans<T: PartialEq>(
+        &mut self,
+        old: &[T],
+        new: &[T],
+        range: impl Fn(&T) -> &Range<usize>,
+        cx: &mut App,
+    ) {
         // Before the first layout there are no rows yet; that layout wraps with the spans.
         if !self._initialized || self.wrap_width.is_none() {
             return;
         }
         // The spans in only one of the two lists are the ones that changed.
-        let new = self.font_spans.clone();
         let (mut old, mut new) = (old.iter().peekable(), new.iter().peekable());
         let text = self.text.clone();
-        let mut rows: Vec<Range<usize>> = Vec::new();
+        let mut rows: Vec<(usize, usize, usize, usize)> = Vec::new();
         loop {
             let changed = match (old.peek(), new.peek()) {
                 (Some(a), Some(b)) if a == b => {
@@ -1504,34 +1537,27 @@ impl TextWrapper {
                     new.next();
                     continue;
                 }
-                (Some(a), Some(b)) if a.range.start <= b.range.start => old.next(),
+                (Some(a), Some(b)) if range(a).start <= range(b).start => old.next(),
                 (_, Some(_)) => new.next(),
                 (Some(_), None) => old.next(),
                 (None, None) => break,
             };
             let Some(span) = changed else { break };
-            let start = text.offset_to_point(span.range.start.min(text.len())).row;
-            let end = text.offset_to_point(span.range.end.min(text.len())).row + 1;
-            rows.push(start..end);
-        }
-        rows.sort_unstable_by_key(|rows| rows.start);
-        let mut merged: Vec<Range<usize>> = Vec::with_capacity(rows.len());
-        for row in rows {
-            match merged.last_mut() {
-                Some(last) if last.end >= row.start => last.end = last.end.max(row.end),
-                _ => merged.push(row),
+            let start = text.offset_to_point(range(span).start.min(text.len())).row;
+            let end = text.offset_to_point(range(span).end.min(text.len())).row;
+            match rows.last_mut() {
+                Some(last) if last.1 + 1 >= start => {
+                    last.1 = last.1.max(end);
+                    last.3 = last.1;
+                }
+                _ => rows.push((start, end, start, end)),
             }
         }
-        let edits: Vec<(Range<usize>, Rope)> = merged
-            .into_iter()
-            .map(|rows| {
-                let range = text.line_start_offset(rows.start)..text.line_end_offset(rows.end - 1);
-                let new_text = Rope::from(text.slice(range.clone()));
-                (range, new_text)
-            })
-            .collect();
-        // The font is unchanged, so the cached plain widths stay valid.
-        self.update_wrapped_ranges(&text, &edits, Reuse::Measurements, cx);
+        if !rows.is_empty() {
+            self.with_wrap_line(Reuse::Measurements, cx, |this, wrap_line| {
+                this.splice_row_ranges(&text, &rows, wrap_line);
+            });
+        }
     }
 
     /// Keep the existing synthetic edit tests independent of native glyph measurement.

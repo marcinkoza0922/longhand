@@ -186,13 +186,18 @@ impl Project {
     pub(crate) fn load_notes(&mut self, problems: &mut Vec<Problem>) {
         let Listing { notes, folders } = list(&self.root);
         self.notes.folders = folders;
-        for path in notes {
+        let loaded = super::map_batch(notes.into_iter().collect(), |path| {
             let file = self.note_file(&path);
-            match read_to_string(&file) {
-                Ok(text) => {
-                    self.notes.notes.insert(path.clone(), Note::parse(&path, &text));
+            read_to_string(&file)
+                .map(|text| (Note::parse(&path, &text), path))
+                .map_err(|e| Problem { path: file, message: e.to_string() })
+        });
+        for result in loaded {
+            match result {
+                Ok((note, path)) => {
+                    self.notes.notes.insert(path, note);
                 }
-                Err(e) => problems.push(Problem { path: file, message: e.to_string() }),
+                Err(problem) => problems.push(problem),
             }
         }
     }
@@ -243,6 +248,14 @@ fn list_in(root: &Path, dir: &Path, folder: Option<&NotePath>, within: &mut Vec<
         };
         let file = entry.path();
         let Ok(kind) = entry.file_type() else { continue };
+        // Only links and directories need a resolved path for containment
+        // and cycle checks. This walk also runs on each folder refresh.
+        if kind.is_file() {
+            if path.is_note() {
+                out.notes.insert(path);
+            }
+            continue;
+        }
         let Some(real) = file.canonicalize().ok().filter(|real| !kind.is_symlink() || real.starts_with(root)) else {
             continue;
         };

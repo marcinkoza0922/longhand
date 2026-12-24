@@ -101,7 +101,8 @@ pub(crate) fn wrap(
         };
         let mut extra = px(0.);
         let mut pos = range.start;
-        for (r, w) in tokens.iter().skip_while(|(r, _)| r.end <= range.start).take_while(|(r, _)| r.start < range.end) {
+        let first = tokens.partition_point(|(r, _)| r.end <= range.start);
+        for (r, w) in tokens.iter().skip(first).take_while(|(r, _)| r.start < range.end) {
             section(pos..r.start);
             extra += *w;
             pos = r.end;
@@ -109,6 +110,11 @@ pub(crate) fn wrap(
         section(pos..range.end);
         total + extra
     };
+    // longhand: short lines often need only one measurement. Cap the
+    // probe so a long paragraph never has to be shaped in full.
+    if text.len() <= 128 && measure(0..text.len()) <= para.edges(width, true).1 {
+        return Vec::new();
+    }
     let ends: Vec<_> = text
         .grapheme_indices(true)
         .map(|(i, c)| i + c.len())
@@ -127,18 +133,27 @@ pub(crate) fn wrap(
         if rest.is_empty() {
             break;
         }
-        let mut upper = 1;
-        while upper < rest.len() && rest.get(upper - 1).is_some_and(|&end| measure(at..end) <= available) {
-            upper *= 2;
+        // longhand: probe legal word boundaries before individual graphemes.
+        // Fall back for oversized words, including ones with no early break.
+        let words = breaks.get(breaks.partition_point(|&end| end <= at)..).unwrap_or_default();
+        let limit = rest.get(255).copied().unwrap_or(text.len());
+        let count = super::display_map::fitting_count(words.len(), |i| {
+            let end = *words.get(i)?;
+            (end <= limit).then(|| measure(at..end) <= available)
+        });
+        if let Some(&end) = count.and_then(|n| n.checked_sub(1)).and_then(|i| words.get(i)) {
+            at = end;
+        } else {
+            let count = super::display_map::fitting_count(rest.len(), |i| {
+                Some(measure(at..*rest.get(i)?) <= available)
+            }).unwrap_or_default();
+            let Some(&fit) = rest.get(count.saturating_sub(1)) else { break };
+            let candidate = words.partition_point(|&i| i <= fit);
+            at = candidate.checked_sub(1).and_then(|i| words.get(i)).copied().unwrap_or(fit);
         }
-        let candidates = rest.get(..upper).unwrap_or(rest);
-        let n = candidates.partition_point(|&end| measure(at..end) <= available);
-        let Some(&fit) = candidates.get(n.saturating_sub(1)) else { break };
-        if fit >= text.len() {
+        if at >= text.len() {
             break;
         }
-        let candidate = breaks.partition_point(|&i| i <= fit);
-        at = candidate.checked_sub(1).and_then(|i| breaks.get(i)).copied().filter(|&i| i > at).unwrap_or(fit);
         boundaries.push(gpui::Boundary { ix: at, next_indent: 0 });
     }
     boundaries

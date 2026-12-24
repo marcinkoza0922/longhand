@@ -438,3 +438,45 @@ fn draft_mixed_rows_wrap_hit_test_and_scroll(cx: &mut TestAppContext) {
     assert!(caret(&editor, cx).top() >= px(0.));
     assert_eq!(cursor(&editor, cx), t.len());
 }
+
+#[gpui::test]
+fn shifted_draft_runs_wrap_like_a_fresh_layout(cx: &mut TestAppContext) {
+    let text = format!(
+        "Lead.\n\n{}\n\nMiddle.\n\n[{}]{{.run size=31}}\n\nEnd.",
+        "[Wide letters and words]{.run size=26} ".repeat(20),
+        "è".repeat(300)
+    );
+    let (editor, cx) = editor(cx, ProseKind::Formatted, &text);
+    let rows = |cx: &mut VisualTestContext| {
+        draw(cx);
+        editor.read_with(cx, |e, cx| {
+            let map = e.state.read(cx).display_map();
+            e.text.char_indices().map(|(i, _)| map.offset_to_display_row(i, false)).collect::<Vec<_>>()
+        })
+    };
+    let check = |cx: &mut VisualTestContext| {
+        let incremental = rows(cx);
+        editor.update(cx, |e, cx| {
+            e.state.update(cx, |state, cx| state.set_rich_runs(Vec::new(), cx));
+            e.sync_spacing(cx);
+        });
+        assert_eq!(rows(cx), incremental);
+    };
+    let initial = rows(cx);
+    editor.update_in(cx, |e, w, cx| e.set_cursor(1, w, cx));
+    cx.simulate_input("é");
+    check(cx);
+    let current = editor.read_with(cx, |e, cx| e.text(cx));
+    let first = current.find("Wide").unwrap();
+    let middle = current.find("Middle").unwrap();
+    editor.update_in(cx, |e, w, cx| {
+        e.state.update(cx, |state, cx| {
+            state.replace_ranges(&[(first..first + 4, "Narrower".into()), (middle..middle + 6, "One\n\nTwo".into())], w, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(editor.read_with(cx, |e, cx| e.text(cx)).contains("One\n\nTwo"));
+    check(cx);
+    cx.simulate_keystrokes("ctrl-z ctrl-z");
+    assert_eq!(rows(cx), initial);
+}

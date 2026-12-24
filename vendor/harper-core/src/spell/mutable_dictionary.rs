@@ -38,6 +38,12 @@ fn uncached_inner_new() -> Arc<MutableDictionary> {
 static DICT: LazyLock<Arc<MutableDictionary>> = LazyLock::new(uncached_inner_new);
 
 impl MutableDictionary {
+    // longhand: the FST records positions in words_iter() on this same
+    // immutable dictionary, so every index names an existing row.
+    pub(super) fn entry_at(&self, index: usize) -> (&DictWordMetadata, &[char]) {
+        self.word_map.entry_at(index)
+    }
+
     pub fn new() -> Self {
         Self {
             word_map: WordMap::default(),

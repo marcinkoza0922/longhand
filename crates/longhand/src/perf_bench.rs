@@ -342,6 +342,38 @@ fn run_project_bench(label: &str, project_root: &Path, cx: &mut HeadlessAppConte
     let (r_avg, _, _) = stats_ms(&real_move_draw);
     println!("  [Real 1-draw] Left 30x (longest): avg={avg:6.2} ms  p95={p95:6.2} ms  max={max:6.2} ms  (input={d_avg:.2} flush+draw={r_avg:.2})");
 
+    // A body style gives every paragraph rich runs. Inserting near the
+    // beginning shifts the byte offsets of nearly all of them.
+    let editor = cx.update(|cx| ws.read(cx).scene_editor().unwrap().clone());
+    let before = cx.update(|cx| editor.read(cx).text_str().len());
+    let mut properties = longhand_core::draft::Properties::default();
+    assert!(properties.set("first", "12"));
+    assert!(properties.set("size", "14"));
+    let body = longhand_core::draft::Style { name: "Body".into(), paragraph: true, properties };
+    let styles = [("body".into(), body)].into();
+    let t0 = Instant::now();
+    cx.update_window(window, |_, window, cx| {
+        editor.update(cx, |e, cx| {
+            e.set_styles(&styles, cx);
+            e.focus_at(0, window, cx);
+        });
+    })
+    .unwrap();
+    println!("  Apply body style (longest):       {:7.2} ms", ms(t0.elapsed()));
+    let mut styled = Vec::new();
+    let phrase = "a light on the water";
+    for ch in phrase.chars() {
+        let key = if ch == ' ' { "space".to_owned() } else { ch.to_string() };
+        let ks = gpui::Keystroke { key, key_char: Some(ch.to_string()), modifiers: Default::default() };
+        let t0 = Instant::now();
+        cx.update_window(window, |_, window, cx| window.dispatch_keystroke(ks, cx)).unwrap();
+        styled.push(t0.elapsed());
+    }
+    assert_eq!(cx.update(|cx| editor.read(cx).text_str().len()), before + phrase.len());
+    let (avg, p95, max) = stats_ms(&styled);
+    println!("  [Real 1-draw] Type with style:    avg={avg:6.2} ms  p95={p95:6.2} ms  max={max:6.2} ms");
+    drop(editor);
+
     // Close window
     cx.update_window(window, |_, window, _| window.remove_window()).unwrap();
     cx.run_until_parked();
@@ -371,6 +403,12 @@ fn profile_app() {
     let t0 = Instant::now();
     cx.update(|cx| {
         crate::app::init(cx);
+        // The benchmark dispatches printable keys as text. Don't depend
+        // on the writer's modal preset or change their saved settings.
+        if cx.global::<crate::config::Config>().keymap.preset != crate::config::Preset::Standard {
+            cx.global_mut::<crate::config::Config>().keymap.preset = crate::config::Preset::Standard;
+            crate::keymap::reload(cx);
+        }
         cx.set_reduce_motion(true);
         cx.remove_global::<WatchFiles>();
     });
@@ -383,7 +421,7 @@ fn profile_app() {
     let t0 = Instant::now();
     let welcome_win = cx
         .open_window(size(px(1280.), px(820.)), move |window, cx| {
-            let app = cx.new(|cx| LonghandApp::new(None, window, cx));
+            let app = cx.new(|cx| LonghandApp::start(crate::app::Startup::Welcome, window, cx));
             cx.new(|cx| gpui_kit::base::Root::new(app, window, cx))
         })
         .unwrap();

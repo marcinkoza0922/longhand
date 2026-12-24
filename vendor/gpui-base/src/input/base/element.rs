@@ -401,9 +401,8 @@ impl<M: InputModeKind> InputBaseState<M> {
     // longhand: one sorted list of disjoint runs for painting, wrapping
     // and the fragment-based bidirectional mapping between x and byte.
     pub fn set_rich_runs(&mut self, runs: Vec<crate::input::RichRun>, cx: &mut gpui::Context<Self>) {
-        if self.rich_runs.as_ref() != runs.as_slice() {
-            self.rich_runs = runs.into();
-            self.display_map.set_rich_runs(self.rich_runs.clone(), cx);
+        if self.display_map.rich_runs().as_ref() != runs.as_slice() {
+            self.display_map.set_rich_runs(runs.into(), cx);
             cx.notify();
         }
     }
@@ -963,7 +962,7 @@ impl LinesLayoutKey {
             && self.tab_size == state.mode.tab_size().tab_size
             && self.multi_line == multi_line
             && self.tokens_visible == state.tokens_visible()
-            && Rc::ptr_eq(&self.rich_runs, &state.rich_runs)
+            && Rc::ptr_eq(&self.rich_runs, state.display_map.rich_runs())
             && match (&self.inline_metrics, inline_metrics) {
                 (Some(a), Some(b)) => Rc::ptr_eq(a, b),
                 (None, None) => true,
@@ -3465,7 +3464,7 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
         use crate::input::display_map::{InlineFragment, InputLine};
         let spans = state.token_spans();
         let cache = state.token_layout_cache.as_ref();
-        let rich = &state.rich_runs;
+        let rich = state.display_map.rich_runs();
         let run_index = RunIndex::new(runs);
         let mut run_offset = 0;
         last_layout
@@ -3761,7 +3760,7 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
         window: &mut Window,
     ) -> Vec<LineLayout> {
         let is_single_line = state.is_single_line();
-        if state.tokens_visible() || !state.rich_runs.is_empty() {
+        if state.tokens_visible() || !state.display_map.rich_runs().is_empty() {
             return Self::layout_token_lines(state, last_layout, font_size, runs, window);
         }
 
@@ -5134,7 +5133,7 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> Element for TextElement<M, R
                         multi_line,
                         tokens_visible: state.tokens_visible(),
                         row_heights: last_layout.row_heights.clone(),
-                        rich_runs: state.rich_runs.clone(),
+                        rich_runs: state.display_map.rich_runs().clone(),
                         inline_metrics: state.token_layout_cache.as_ref().map(|c| c.metrics.clone()),
                     }),
                     lines: lines.clone(),
