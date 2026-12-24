@@ -46,6 +46,7 @@ pub struct InputGroup {
     invalid: bool,
     focus_ring: bool,
     aria_label: Option<SharedString>,
+    accessibility_id: Option<SharedString>,
 }
 
 impl InputGroup {
@@ -61,6 +62,7 @@ impl InputGroup {
             invalid: false,
             focus_ring: true,
             aria_label: None,
+            accessibility_id: None,
         }
     }
 
@@ -97,6 +99,12 @@ impl InputGroup {
     /// Set a name for the group. Name its text control separately with `aria_label`.
     pub fn aria_label(mut self, label: impl Into<SharedString>) -> Self {
         self.aria_label = Some(label.into());
+        self
+    }
+
+    /// Sets the author-provided identifier exposed to accessibility clients (AXIdentifier on macOS, AutomationId on Windows, AT-SPI id on Linux).
+    pub fn accessibility_id(mut self, id: impl Into<SharedString>) -> Self {
+        self.accessibility_id = Some(id.into());
         self
     }
 }
@@ -211,6 +219,7 @@ impl RenderOnce for InputGroup {
             .test_support()
             .role(Role::Group)
             .when_some(self.aria_label, |this, label| this.aria_label(label))
+            .when_some(self.accessibility_id, |this, id| this.accessibility_id(id))
             .relative()
             .w_full()
             .min_w_0()

@@ -300,6 +300,9 @@ impl AppMenu {
                         .with_menu_items(items, window, cx)
                 });
                 popup_menu.update(cx, |menu, cx| {
+                    // Like a context menu, a menu bar menu holds commands, and
+                    // its checks are toggles: keep the first command in view.
+                    menu.set_opens_on_checked_item(false);
                     menu.set_action_context(action_context.clone(), cx);
                     // longhand: grey out what can't run where the menu dispatches.
                     menu.disable_unavailable(action_context.as_ref(), window, cx);
@@ -458,7 +461,7 @@ impl Render for AppMenu {
                                     .child(self.build_popup_menu(window, cx)),
                             ),
                     )
-                    .extend_beyond_window(),
+                    .extend_beyond_window(cx),
                 )
             })
     }

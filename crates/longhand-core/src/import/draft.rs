@@ -106,53 +106,53 @@ pub(super) fn css(p: &mut Properties, key: &str, value: &str) -> bool {
 
 pub(super) fn word(p: &mut Properties, e: &quick_xml::events::BytesStart<'_>) {
     use super::docx::{attr, bool_val};
-    let val = attr(e, b"val").unwrap_or_default();
+    let val = attr(e, "val").unwrap_or_default();
     let toggle = if bool_val(e) { "yes" } else { "no" };
-    let mut scaled = |key: &str, field: &[u8], divisor: f32| {
+    let mut scaled = |key: &str, field: &str, divisor: f32| {
         if let Some(n) = attr(e, field).and_then(|v| v.parse::<f32>().ok()) {
             p.set(key, &(n / divisor).to_string());
         }
     };
     match e.local_name().as_ref() {
-        b"sz" => scaled("size", b"val", 2_f32),
-        b"ind" => {
-            scaled("first", b"firstLine", 20.);
-            scaled("first", b"hanging", -20.);
-            scaled("left", b"left", 20.);
-            scaled("right", b"right", 20.);
+        "sz" => scaled("size", "val", 2_f32),
+        "ind" => {
+            scaled("first", "firstLine", 20.);
+            scaled("first", "hanging", -20.);
+            scaled("left", "left", 20.);
+            scaled("right", "right", 20.);
         }
-        b"spacing" => {
-            scaled("above", b"before", 20.);
-            scaled("below", b"after", 20.);
-            if attr(e, b"lineRule").is_none_or(|v| v == "auto") {
-                scaled("line", b"line", 240.);
+        "spacing" => {
+            scaled("above", "before", 20.);
+            scaled("below", "after", 20.);
+            if attr(e, "lineRule").is_none_or(|v| v == "auto") {
+                scaled("line", "line", 240.);
             }
         }
-        b"jc" => {
+        "jc" => {
             p.set("align", if val == "both" { "justify" } else { &val });
         }
-        b"u" => {
+        "u" => {
             p.set("underline", if val == "none" { "no" } else { toggle });
         }
-        b"strike" => {
+        "strike" => {
             p.set("strike", toggle);
         }
-        b"smallCaps" => {
+        "smallCaps" => {
             p.set("caps", toggle);
         }
-        b"color" => {
+        "color" => {
             p.set("color", &format!("#{val}"));
         }
-        b"shd" => {
-            if let Some(v) = attr(e, b"fill") {
+        "shd" => {
+            if let Some(v) = attr(e, "fill") {
                 p.set("highlight", &format!("#{v}"));
             }
         }
-        b"highlight" => {
+        "highlight" => {
             css(p, "background", &val);
         }
-        b"rFonts" => {
-            if let Some(v) = attr(e, b"ascii").or_else(|| attr(e, b"hAnsi")) {
+        "rFonts" => {
+            if let Some(v) = attr(e, "ascii").or_else(|| attr(e, "hAnsi")) {
                 p.set("font", &v);
             }
         }

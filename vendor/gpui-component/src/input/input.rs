@@ -335,7 +335,7 @@ impl Input {
     ///
     /// `Textarea` and `Editor` render through this. Application code uses
     /// [`Input::new`], [`super::Textarea`], or [`super::Editor`].
-    pub(crate) fn from_state(state: impl Into<TextInputState>) -> Self {
+    pub(super) fn from_state(state: impl Into<TextInputState>) -> Self {
         Self::with_state(state.into())
     }
 
@@ -379,7 +379,7 @@ impl Input {
     /// Set the developer-assigned identifier exposed to accessibility clients.
     /// The state this input renders; a compound control reads focus and
     /// presentation from it.
-    pub(crate) fn state(&self) -> &TextInputState {
+    pub(super) fn state(&self) -> &TextInputState {
         &self.state
     }
 
@@ -652,7 +652,7 @@ impl Input {
     ) -> impl IntoElement {
         v_flex().size_full().children(search_panel).child(
             div().relative().flex_1().child(match input_state {
-                TextInputState::Editor(state) => BaseEditor::new(&state)
+                TextInputState::Editor { state, .. } => BaseEditor::new(&state)
                     .with_line_number_renderer(gutter_style)
                     .into_any_element(),
                 state => state.into_any_element(),
@@ -736,6 +736,13 @@ impl RenderOnce for Input {
                         .rounded(ButtonRounded::Small)
                         .size(px(14.))
                         .selected(is_folded)
+                        // Icon only: without a name a screen reader says
+                        // "button" for every foldable block in the gutter.
+                        .accessibility_label(if is_folded {
+                            t!("Input.Unfold")
+                        } else {
+                            t!("Input.Fold")
+                        })
                         .into_any_element()
                 })),
             },
@@ -814,13 +821,24 @@ impl RenderOnce for Input {
         let is_multi_line = presentation.is_multi_line();
         // Without a content type, a masked input is a password field to screen
         // readers, so they announce it as one.
-        let accessibility_role = accessibility_role(
-            is_multi_line,
-            content_type.or(presentation
-                .is_masked()
-                .then_some(InputContentType::Password)),
-            self.role,
-        );
+        // An input with a list is a combo box, which tells whether its popup
+        // is open, as an HTML `<input list>` is.
+        let list_expanded = list_popup.as_ref().map(|popup| popup.is_visible());
+        let accessibility_role = match (list_expanded, self.role) {
+            // The editor is the control for an editable field with a list, so
+            // assistive technology reaches its text and popup on one node.
+            (Some(_), RoleOverride::Implicit) if presentation.is_editable() => {
+                Some(Role::EditableComboBox)
+            }
+            (Some(_), RoleOverride::Implicit) => Some(Role::ComboBox),
+            _ => accessibility_role(
+                is_multi_line,
+                content_type.or(presentation
+                    .is_masked()
+                    .then_some(InputContentType::Password)),
+                self.role,
+            ),
+        };
         let input_focused =
             presentation.focus_handle().is_focused(window) && !presentation.is_disabled();
         if input_focused {
@@ -878,6 +896,7 @@ impl RenderOnce for Input {
                 .with_label(aria_label)
                 .with_placeholder(placeholder)
                 .with_accessibility_id(self.accessibility_id)
+                .with_expanded(list_expanded)
                 .with_value_exposed(exposes_accessibility_value(content_type)),
             cx,
         );
@@ -885,6 +904,10 @@ impl RenderOnce for Input {
             .id
             .unwrap_or_else(|| ("input", state.entity_id()).into());
         BaseInput::new(id)
+            // The editor owns text semantics. Delegating `semantic_owner` keeps
+            // this frame presentational while scoping addon controls, custom
+            // IDs and focus styling without registering the editor's
+            // FocusHandle a second time.
             .semantic_owner(state.entity_id())
             .focused(focused)
             .disabled(disabled)
@@ -923,10 +946,6 @@ impl RenderOnce for Input {
                     )
                 })
             })
-            // The editor owns text semantics. The frame still scopes addon
-            // controls, custom IDs and focus styling without registering the
-            // editor's FocusHandle a second time.
-            .role(RoleOverride::Presentational)
             .flex_row_dir(cx)
             .size_full()
             .line_height(relative(LINE_HEIGHT))
@@ -1005,7 +1024,19 @@ impl RenderOnce for Input {
                 )
             })
             .relative()
-            .children(overlays.floating)
+            // Floating popovers place themselves from window geometry in
+            // their deferred prepaint. Keep them out of the row's flow so the
+            // row's gap does not narrow the text area while one is shown.
+            .when(!overlays.floating.is_empty(), |this| {
+                this.child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .size_0()
+                        .children(overlays.floating),
+                )
+            })
             .when_some(list_popup, |this, popup| popup.attach(this, cx))
             .when_some(paste_handler, |this, handler| {
                 this.capture_action(move |_: &gpui_base::input::Paste, window, cx| {
@@ -1248,7 +1279,7 @@ mod tests {
                 }
             })
         });
-        let window = cx.executor().block_test(window).unwrap();
+        let window = cx.foreground_executor().block_test(window).unwrap();
         let editor = editor_slot.take();
         let mut cx = gpui::VisualTestContext::from_window(window.into(), cx);
         cx.update(|window, cx| {
@@ -1611,7 +1642,7 @@ mod tests {
                 }
             })
         });
-        let window = cx.executor().block_test(window).unwrap();
+        let window = cx.foreground_executor().block_test(window).unwrap();
         let editor = editor_slot.take();
         let input = input_slot.take();
         let other_focus = other_focus_slot.take();
@@ -1695,7 +1726,7 @@ mod tests {
                 }
             })
         });
-        let window = cx.executor().block_test(window).unwrap();
+        let window = cx.foreground_executor().block_test(window).unwrap();
         let input = input_slot.take();
         let other_focus = other_focus_slot.take();
         let probe_entity = probe_entity_slot.take();

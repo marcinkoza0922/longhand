@@ -116,20 +116,20 @@ impl<'s> Body<'s> {
                 }
                 Event::Text(t) if skip == 0 => {
                     if let Some((text, _)) = body.text.as_mut() {
-                        text.push_str(&t.xml10_content().map_err(|e| invalid_xml(part, &e.into()))?);
+                        text.push_str(&t.xml10_content());
                     }
                 }
                 Event::CData(t) if skip == 0 => {
                     if let Some((text, _)) = body.text.as_mut() {
-                        text.push_str(&String::from_utf8_lossy(&t));
+                        text.push_str(t.as_ref());
                     }
                 }
                 Event::GeneralRef(r) if skip == 0 => {
                     if let Some((text, _)) = body.text.as_mut() {
-                        let name = r.decode().map_err(|e| invalid_xml(part, &e.into()))?;
+                        let name = r.as_ref();
                         match r.resolve_char_ref() {
                             Ok(Some(c)) => text.push(c),
-                            _ => match quick_xml::escape::resolve_predefined_entity(&name) {
+                            _ => match quick_xml::escape::resolve_predefined_entity(name) {
                                 Some(s) => text.push_str(s),
                                 None => text.push_str(&format!("&{name};")),
                             },
@@ -154,18 +154,18 @@ impl<'s> Body<'s> {
     }
 
     /// Check even inside skipped elements, such as a comment in a text box.
-    fn warn(&mut self, name: &[u8]) {
+    fn warn(&mut self, name: &str) {
         match name {
-            b"commentRangeStart" | b"commentRangeEnd" | b"commentReference" => self.warnings.comments(),
-            b"ins" | b"del" | b"delText" | b"moveFrom" | b"moveTo" | b"rPrChange" | b"pPrChange"
-            | b"sectPrChange" | b"tblPrChange" | b"trPrChange" | b"tcPrChange" | b"numberingChange" => {
+            "commentRangeStart" | "commentRangeEnd" | "commentReference" => self.warnings.comments(),
+            "ins" | "del" | "delText" | "moveFrom" | "moveTo" | "rPrChange" | "pPrChange"
+            | "sectPrChange" | "tblPrChange" | "trPrChange" | "tcPrChange" | "numberingChange" => {
                 self.warnings.changes();
             }
-            b"drawing" | b"pict" | b"object" | b"txbxContent" | b"altChunk" | b"AlternateContent" => {
+            "drawing" | "pict" | "object" | "txbxContent" | "altChunk" | "AlternateContent" => {
                 self.warnings.objects();
             }
-            b"vertAlign" | b"effect" | b"shadow" | b"emboss" | b"outline" | b"bdr" | b"pBdr" | b"caps" => self.warnings.formatting(),
-            b"tbl" => self.warnings.table(),
+            "vertAlign" | "effect" | "shadow" | "emboss" | "outline" | "bdr" | "pBdr" | "caps" => self.warnings.formatting(),
+            "tbl" => self.warnings.table(),
             _ => {}
         }
     }
@@ -183,7 +183,7 @@ impl<'s> Body<'s> {
             (Element::P, _) => self.paras.push(Para::default()),
             (Element::PStyle, Some(Element::PPr)) => {
                 if let Some(para) = self.paras.last_mut() {
-                    para.style = attr(e, b"val");
+                    para.style = attr(e, "val");
                 }
             }
             (Element::Jc | Element::OutlineLvl | Element::PageBreakBefore | Element::Other, Some(Element::PPr)) => {
@@ -200,13 +200,13 @@ impl<'s> Body<'s> {
                 if let Some(para) = self.paras.last_mut() {
                     // Continuous and column breaks stay on the page.
                     para.section =
-                        Some(attr(e, b"val").is_none_or(|v| matches!(v.as_str(), "nextPage" | "evenPage" | "oddPage")));
+                        Some(attr(e, "val").is_none_or(|v| matches!(v.as_str(), "nextPage" | "evenPage" | "oddPage")));
                 }
             }
             (Element::R, _) => self.run = Some(Run::default()),
             (Element::RStyle, Some(Element::RPr)) => {
                 if let Some(run) = self.run.as_mut() {
-                    run.style = attr(e, b"val");
+                    run.style = attr(e, "val");
                 }
             }
             (Element::B | Element::I | Element::Vanish | Element::Other, Some(Element::RPr)) => {
@@ -215,13 +215,13 @@ impl<'s> Body<'s> {
                 }
             }
             (Element::T, Some(Element::R)) => {
-                let preserve = attr(e, b"xml:space").is_some_and(|v| v == "preserve");
+                let preserve = attr(e, "xml:space").is_some_and(|v| v == "preserve");
                 self.text = Some((String::new(), preserve));
             }
             (Element::Tab | Element::PTab, Some(Element::R)) => self.push_text(" ".into()),
             (Element::NoBreakHyphen, Some(Element::R)) => self.push_text("-".into()),
             (Element::Br | Element::Cr, Some(Element::R)) => {
-                let piece = match attr(e, b"type").as_deref() {
+                let piece = match attr(e, "type").as_deref() {
                     Some("page") => Piece::PageBreak,
                     Some("column") => Piece::Text(" ".into(), Fmt::default()),
                     _ => Piece::Break,
@@ -234,7 +234,7 @@ impl<'s> Body<'s> {
                 }
             }
             (Element::Footnote | Element::Endnote, _) => {
-                let separator = attr(e, b"type").is_some_and(|t| t != "normal");
+                let separator = attr(e, "type").is_some_and(|t| t != "normal");
                 self.footnote = Some(note_label(element, e).filter(|_| !separator));
                 self.blocks.clear();
             }
@@ -383,7 +383,7 @@ impl<'s> Body<'s> {
 /// A note's label, from its definition or a reference to it. Word numbers
 /// footnotes and endnotes separately, so an endnote's says which it is.
 fn note_label(element: Element, e: &BytesStart) -> Option<String> {
-    let id = attr(e, b"id").filter(|id| !id.is_empty())?;
+    let id = attr(e, "id").filter(|id| !id.is_empty())?;
     let endnote = matches!(element, Element::Endnote | Element::EndnoteReference);
     Some(if endnote { format!("endnote-{id}") } else { id })
 }

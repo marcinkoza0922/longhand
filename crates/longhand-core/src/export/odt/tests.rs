@@ -18,7 +18,7 @@ fn unzip(bytes: &[u8]) -> BTreeMap<String, String> {
         let mut file = archive.by_index(i).unwrap();
         let mut text = String::new();
         file.read_to_string(&mut text).unwrap();
-        parts.insert(file.name().to_owned(), text);
+        parts.insert(file.name().unwrap().into_owned(), text);
     }
     parts
 }
@@ -106,7 +106,7 @@ fn mimetype_comes_first_stored_with_no_extra_field() {
     assert_eq!(&bytes[38..38 + MIME_TYPE.len()], MIME_TYPE.as_bytes());
 
     let mut archive = zip::ZipArchive::new(Cursor::new(&bytes)).unwrap();
-    let names: Vec<String> = (0..archive.len()).map(|i| archive.by_index(i).unwrap().name().to_owned()).collect();
+    let names: Vec<String> = (0..archive.len()).map(|i| archive.by_index(i).unwrap().name().unwrap().into_owned()).collect();
     assert_eq!(names, PARTS);
     assert_eq!(archive.by_index(0).unwrap().compression(), CompressionMethod::Stored);
     assert_eq!(archive.by_name("content.xml").unwrap().compression(), CompressionMethod::Deflated);

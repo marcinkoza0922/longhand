@@ -17,7 +17,7 @@ fn unzip(bytes: &[u8]) -> BTreeMap<String, String> {
         }
         let mut text = String::new();
         file.read_to_string(&mut text).unwrap();
-        parts.insert(file.name().to_owned(), text);
+        parts.insert(file.name().unwrap().into_owned(), text);
     }
     parts
 }

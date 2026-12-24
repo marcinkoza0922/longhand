@@ -18,7 +18,7 @@ fn define(p: &mut Project, kind: Kind, t: Template) {
 
 fn xml(bytes: Vec<u8>, suffix: &str) -> String {
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
-    let path = zip.file_names().find(|name| name.ends_with(suffix)).unwrap().to_owned();
+    let path = zip.file_names().flatten().find(|name| name.ends_with(suffix)).unwrap().into_owned();
     let text = std::io::read_to_string(zip.by_name(&path).unwrap()).unwrap();
     roxmltree::Document::parse(&text.replace("<!DOCTYPE html>", "")).unwrap();
     text

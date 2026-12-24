@@ -174,7 +174,7 @@ fn change_a_style_once_and_keep_highlights_private() {
         }
         let epub = export::epub(book, &Default::default()).unwrap();
         let mut zip = zip::ZipArchive::new(std::io::Cursor::new(epub)).unwrap();
-        let path = zip.file_names().find(|n| n.ends_with("chapter-1.xhtml")).unwrap().to_owned();
+        let path = zip.file_names().flatten().find(|n| n.ends_with("chapter-1.xhtml")).unwrap().into_owned();
         let chapter = std::io::read_to_string(zip.by_name(&path).unwrap()).unwrap();
         assert!(chapter.contains("font-size:17pt"), "{chapter}");
         assert_eq!(chapter.contains("#FFDDAA"), highlights);

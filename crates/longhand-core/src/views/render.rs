@@ -210,11 +210,17 @@ impl Graphic {
     }
 
     pub fn png(&self, palette: &Palette) -> Result<Vec<u8>, String> {
-        let mut options = usvg::Options::default();
-        options
-            .fontdb_mut()
-            .load_font_data(include_bytes!("../../../longhand/fonts/SourceSerif4-Regular.ttf").to_vec());
-        let tree = usvg::Tree::from_str(&self.svg(palette), &options).map_err(|e| e.to_string())?;
+        let font_resolver = usvg::FontdbResolver::new(|| {
+            let mut db = usvg::fontdb::Database::new();
+            db.load_font_data(include_bytes!("../../../longhand/fonts/SourceSerif4-Regular.ttf").to_vec());
+            db
+        });
+        let options = usvg::Options::default();
+        let resolvers = usvg::Resolvers {
+            font: &font_resolver,
+            ..usvg::Resolvers::default()
+        };
+        let tree = usvg::Tree::from_str(&self.svg(palette), &options, &resolvers).map_err(|e| e.to_string())?;
         let mut pixmap = tiny_skia::Pixmap::new(1500, 780).ok_or("Cannot allocate the chart preview.")?;
         resvg::render(&tree, tiny_skia::Transform::from_scale(1.5, 1.5), &mut pixmap.as_mut());
         pixmap.encode_png().map_err(|e| e.to_string())

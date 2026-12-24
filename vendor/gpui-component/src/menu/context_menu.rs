@@ -31,6 +31,21 @@ pub(crate) fn init(cx: &mut App) {
 /// Where a trigger is, as last painted, for the keyboard to open its menu.
 pub(crate) type KeyboardTrigger = Rc<RefCell<Option<Rc<Trigger>>>>;
 
+/// Open the menu of `trigger` from the keyboard at `at`, a window position inside it, as a right click there would.
+/// Whether it had been painted, and so could be opened.
+pub(crate) fn open_at_position(
+    trigger: &KeyboardTrigger,
+    at: Point<Pixels>,
+    window: &mut Window,
+    cx: &mut App,
+) -> bool {
+    let Some(trigger) = trigger.borrow().clone() else {
+        return false;
+    };
+    open_menu(&trigger, at, window, cx);
+    true
+}
+
 /// Open the menu of `trigger` from the keyboard, at its bottom start corner
 /// (a pixel up, inside it: the trigger that holds the position draws the
 /// menu). Whether it had been painted, and so could be opened.
@@ -43,7 +58,15 @@ pub(crate) fn open_from_keyboard(
         return false;
     };
     let bounds = trigger.hitbox.bounds;
-    let at = point(bounds.left(), (bounds.bottom() - px(1.)).max(bounds.top()));
+    // The menu's anchor corner is logical (`TopLeft` in LTR, `TopRight` in
+    // RTL), so open it from the trigger's start corner and the menu grows in
+    // the reading direction. The right edge is exclusive: stay a pixel inside.
+    let x = if gpui_base::LayoutDirection::global(cx).is_rtl() {
+        (bounds.right() - px(1.)).max(bounds.left())
+    } else {
+        bounds.left()
+    };
+    let at = point(x, (bounds.bottom() - px(1.)).max(bounds.top()));
     open_menu(&trigger, at, window, cx);
     true
 }
@@ -238,25 +261,27 @@ struct DeferredMenu {
 
 impl DeferredMenu {
     #[cfg(not(feature = "gpui-fast"))]
-    fn build_menu(&self, window: &mut Window) -> AnyElement {
+    fn build_menu(&self, window: &mut Window, _: &App) -> AnyElement {
         deferred(anchored().child(self.scroll_blocker(window).child(self.menu())))
-            .with_priority(gpui_base::POPUP_PRIORITY)
+            .with_priority(gpui_base::layer_priority(gpui_base::POPUP_PRIORITY))
             .into_any()
     }
 
     /// The menu is shown beyond the window, in a layer of its own; the scroll
     /// blocker stays over the window in another.
     #[cfg(feature = "gpui-fast")]
-    fn build_menu(&self, window: &mut Window) -> AnyElement {
+    fn build_menu(&self, window: &mut Window, cx: &App) -> AnyElement {
+        use crate::beyond_window::ExtendBeyondWindow as _;
+
         div()
             .child(
                 deferred(anchored().child(self.scroll_blocker(window)))
-                    .with_priority(gpui_base::POPUP_PRIORITY),
+                    .with_priority(gpui_base::layer_priority(gpui_base::POPUP_PRIORITY)),
             )
             .child(
                 deferred(self.menu())
-                    .with_priority(gpui_base::POPUP_PRIORITY)
-                    .beyond_window(),
+                    .with_priority(gpui_base::layer_priority(gpui_base::POPUP_PRIORITY))
+                    .extend_beyond_window(cx),
             )
             .into_any_element()
     }
@@ -322,7 +347,7 @@ impl Element for DeferredMenu {
         if !self.draws.get() {
             return;
         }
-        let mut menu = self.build_menu(window);
+        let mut menu = self.build_menu(window, cx);
         menu.prepaint_as_root(bounds.origin, window.viewport_size().into(), window, cx);
         self.menu = Some(menu);
     }
@@ -607,6 +632,9 @@ fn open_menu(trigger: &Rc<Trigger>, position: Point<Pixels>, window: &mut Window
             }
             let trigger_focus_handle = shared_state.borrow().trigger_focus_handle.clone();
             menu.update(cx, |menu, cx| {
+                // Its checks are toggles, not a value to open on: keep the
+                // first command in view.
+                menu.set_opens_on_checked_item(false);
                 menu.set_trigger_focus(trigger_focus_handle, cx);
                 menu.set_previous_focus(previous_focus_handle, cx);
             });
@@ -1225,7 +1253,7 @@ mod tests {
                 cx.new(|cx| crate::Root::new(view, window, cx))
             })
         });
-        let window = cx.executor().block_test(window).unwrap();
+        let window = cx.foreground_executor().block_test(window).unwrap();
         let cx = &mut VisualTestContext::from_window(window.into(), cx);
         _ = tooltip_painted(cx);
 
@@ -1244,5 +1272,66 @@ mod tests {
             !tooltip_painted(cx),
             "and it stays hidden while the menu is open"
         );
+    }
+
+    /// A keyboard-opened context menu hangs from the trigger's start corner.
+    /// The anchor corner is logical, so in RTL the menu must open from the
+    /// trigger's right edge; from the left edge it opens outside the trigger.
+    #[gpui::test]
+    fn shift_f10_opens_the_menu_from_the_triggers_start_corner_in_rtl(cx: &mut TestAppContext) {
+        use gpui_base::{LayoutDirection, TestSupportExt as _, test_support::find};
+
+        struct StartCornerRoot {
+            field: FocusHandle,
+        }
+
+        impl Render for StartCornerRoot {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                div().size_full().p(px(200.)).child(
+                    div()
+                        .id("tab")
+                        .test_support()
+                        .w(px(100.))
+                        .h(px(30.))
+                        .context_menu(|menu, _, _| menu.menu("Close", Box::new(RemoveTab)))
+                        .child(div().id("field").size_full().track_focus(&self.field)),
+                )
+            }
+        }
+
+        cx.update(crate::init);
+        for direction in [LayoutDirection::Ltr, LayoutDirection::Rtl] {
+            cx.update(|cx| direction.set_global(cx));
+            let (_, cx) = cx.add_window_view(|window, cx| {
+                let field = cx.focus_handle();
+                field.focus(window, cx);
+                StartCornerRoot { field }
+            });
+            cx.update(|window, cx| window.draw(cx).clear(cx));
+
+            cx.simulate_keystrokes("shift-f10");
+            cx.run_until_parked();
+            cx.update(|window, cx| window.draw(cx).clear(cx));
+
+            cx.update(|window, _| {
+                let trigger = find(window, &[], &"tab".into())
+                    .expect("the trigger")
+                    .bounds();
+                let menu = find(window, &[], &"popup-menu".into())
+                    .expect("Shift+F10 must open the menu")
+                    .bounds();
+                // The menu's anchor corner is its top start corner: the left
+                // edge in LTR, the right edge (one pixel inside) in RTL.
+                let (menu_start, trigger_start) = if direction.is_rtl() {
+                    (menu.right(), trigger.right() - px(1.))
+                } else {
+                    (menu.left(), trigger.left())
+                };
+                assert_eq!(
+                    menu_start, trigger_start,
+                    "{direction:?}: the menu {menu:?} must open at the trigger's start edge {trigger:?}"
+                );
+            });
+        }
     }
 }

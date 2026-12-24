@@ -1,8 +1,8 @@
 # gpui-base (vendored)
 
 - Upstream: [gpui-kit](https://github.com/longbridge/gpui-kit), crate
-  `crates/base`, published as `gpui-base` **0.13.0** (git
-  `24bbe05a8345e463355792e6d070f2269aec2e7a`, from `.cargo_vcs_info.json`).
+  `crates/base`, published as `gpui-base` **1.1.0** (updated from
+  0.13.0 by 3-way merge preserving Longhand's changes).
 - Copied unmodified from crates.io; the workspace uses it through
   `[patch.crates-io]` in the root `Cargo.toml`.
 - License: Apache-2.0 (`LICENSE-APACHE`).

@@ -17,9 +17,9 @@ longhand-theme.workspace = true
 # PDF export through Typst (`docs/design/import-export/export.md`); the `pdf` feature.
 longhand-pdf = { workspace = true, optional = true }
 anyhow.workspace = true
-gpui-kit = "0.13"
+gpui-kit = "1.1"
 # Vendored (vendor/gpui-base); used directly for what gpui-kit doesn't re-export.
-gpui-base = "0.13"
+gpui-base = "1.1"
 serde.workspace = true
 serde_json.workspace = true
 percent-encoding = "2"
@@ -47,14 +47,14 @@ toml.workspace = true
 [dev-dependencies]
 # GPUI's headless test platform. `gpui` must name the same crate gpui-kit uses,
 # because the `#[gpui::test]` macro refers to it by that name.
-gpui = { package = "gpui-pre", version = "0.3.16", features = ["test-support"] }
-gpui-kit = { version = "0.13", features = ["test-support"] }
+gpui = { version = "0.3.0", features = ["test-support"] }
+gpui-kit = { version = "1.1", features = ["test-support"] }
 gix.workspace = true
 # Test images for adding research.
 image.workspace = true
 # Return a Word document with comments and tracked edits in workspace tests.
-zip = { version = "8.6", default-features = false, features = ["deflate"] }
+zip = { version = "9.10", default-features = false, features = ["deflate"] }
 
 # Linux's text system, for screenshots without a window (`src/headless.rs`).
 [target.'cfg(target_os = "linux")'.dev-dependencies]
-gpui_wgpu = { package = "gpui-pre-wgpu", version = "0.3.16", features = ["test-support"] }
+gpui_wgpu = { package = "gpui_renderer_wgpu", version = "0.3.0", features = ["test-support"] }

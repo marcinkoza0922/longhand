@@ -139,13 +139,30 @@ pub struct TextViewState {
     pub(super) table_actions: Option<std::sync::Arc<TableActionsFn>>,
     pub(super) image_source: Option<std::sync::Arc<super::text_view::ImageSourceFn>>,
     pub(super) link_click_handler: Option<std::sync::Arc<LinkClickHandlerFn>>,
+    // Only views with a selection handler build reports.
+    reports_selection: bool,
+    /// A selection settled or was cleared since the last paint.
+    pub(super) selection_report_pending: bool,
+    /// Whether the last report was a selection, so clearing it is reported.
+    reported_selection: bool,
     pub(super) link_hook: Option<std::sync::Arc<LinkFn>>,
     pub(super) link_tooltip: Option<std::sync::Arc<super::text_view::LinkTooltipFn>>,
     pub(super) hovered_link_tooltip: Option<(SharedString, gpui::AnyView)>,
+    pub(super) link_hover: Option<std::sync::Arc<super::text_view::LinkHoverFn>>,
     /// The link under the pointer and the rendering it is in. Two renderings
     /// of one document share a paragraph's state, so its key alone does not
     /// tell them apart; their bounds do.
     pub(super) link_tooltip_target: Option<((usize, Bounds<gpui::Pixels>), SharedString)>,
+    /// Whether the link under the pointer was painted under it this frame:
+    /// a painted view that leaves it unset has lost the link, as when it
+    /// scrolled out, and reports `None` to `link_hover`.
+    pub(super) link_hover_painted: bool,
+    /// Marks this frame's painting of the view, released in the first frame
+    /// that does not paint it, as when it is removed or scrolled out.
+    pub(super) link_hover_marker: Option<gpui::WeakEntity<super::text_view::LinkHoverMarker>>,
+    /// Reports `None` to `link_hover` when the marker of the view the
+    /// hovered link is in is released.
+    pub(super) link_hover_watch: Option<gpui::Subscription>,
     pub(super) task_toggle_handler: Option<std::sync::Arc<TaskToggleHandlerFn>>,
     pub(super) markdown_extensions: Arc<MarkdownExtensions>,
 
@@ -258,10 +275,17 @@ impl TextViewState {
             code_block_highlighter: None,
             table_actions: None,
             link_click_handler: None,
+            reports_selection: false,
+            selection_report_pending: false,
+            reported_selection: false,
             link_hook: None,
             link_tooltip: None,
             hovered_link_tooltip: None,
+            link_hover: None,
             link_tooltip_target: None,
+            link_hover_painted: false,
+            link_hover_marker: None,
+            link_hover_watch: None,
             task_toggle_handler: None,
             image_source: None,
             markdown_extensions: Arc::default(),
@@ -883,6 +907,19 @@ impl TextViewState {
         self.committed_revision
     }
 
+    /// Whether the text was replaced and the background parse of the new text
+    /// has not landed yet: the view still lays out the previous document (an
+    /// empty one for a new state), so its height is not final.
+    ///
+    /// Only large full replacements are parsed in the background; small ones
+    /// and appends are parsed at once and never count. It is set as soon as
+    /// [`Self::set_text`] returns, so a host can check it in the same frame.
+    /// A failed parse does not count either: the view then shows the error,
+    /// and its height is final.
+    pub fn is_parsing(&self) -> bool {
+        self.committed_revision < self.full_update_revision && self.parsed_error.is_none()
+    }
+
     /// Remove all range highlights.
     pub fn clear_range_highlights(&mut self, cx: &mut Context<Self>) {
         if self.range_highlights.take().is_some() {
@@ -1021,6 +1058,10 @@ impl TextViewState {
     }
 
     pub(super) fn reset_selection(&mut self) {
+        // A programmatic reset clears any selection the handler saw.
+        if self.reported_selection {
+            self.mark_selection_for_report();
+        }
         self.preserve_inline_selection = false;
         self.multi_click_selection = None;
         self.selected_text_override = None;
@@ -1058,6 +1099,8 @@ impl TextViewState {
         self.selected_text_override = None;
         self.select_all = true;
         self.is_selecting = false;
+        // Select-all settles at once.
+        self.mark_selection_for_report();
         self.auto_scroll.stop();
         self.selection_adapter.set_local_selection(true, cx);
         cx.notify();
@@ -1085,6 +1128,8 @@ impl TextViewState {
         self.selected_text_override = Some(selected_text);
         self.select_all = false;
         self.is_selecting = false;
+        // Report the word or paragraph once it has painted.
+        self.mark_selection_for_report();
         self.auto_scroll.stop();
         self.selection_adapter.set_local_selection(true, cx);
         let click_count = match kind {
@@ -1180,6 +1225,24 @@ impl TextViewState {
         self.select_all(cx);
     }
 
+    /// Forgets the link under the pointer, which is no longer painted under
+    /// it, and reports `None` to `link_hover` after this paint.
+    pub(super) fn report_link_hover_gone(
+        &mut self,
+        window: gpui::AnyWindowHandle,
+        cx: &mut Context<Self>,
+    ) {
+        if self.link_tooltip_target.take().is_none() {
+            return;
+        }
+        self.link_hover_painted = false;
+        if let Some(hover) = self.link_hover.clone() {
+            cx.defer(move |cx| {
+                let _ = window.update(cx, |_, window, cx| hover(None, window, cx));
+            });
+        }
+    }
+
     pub(crate) fn is_selectable(&self) -> bool {
         self.selectable
     }
@@ -1190,8 +1253,74 @@ impl TextViewState {
         self.hover_cursor.is_none() || self.is_selecting
     }
 
+    /// Whether the [`super::TextView`] asked for the text cursor
+    /// (`cursor_text`): it shows over its text, as a browser shows it, even
+    /// when the view is not selectable on its own.
+    pub(crate) fn text_cursor_requested(&self) -> bool {
+        self.hover_cursor == Some(gpui::CursorStyle::IBeam)
+    }
+
     pub(crate) fn is_all_selected(&self) -> bool {
         self.select_all
+    }
+
+    // Attach or detach selection reporting with the handler.
+    pub(super) fn set_selection_reporting(&mut self, enabled: bool) {
+        let attached = enabled && !self.reports_selection;
+        self.reports_selection = enabled;
+        if attached {
+            // Report a selection made before the handler was attached.
+            self.mark_selection_for_report();
+        } else if !enabled {
+            self.selection_report_pending = false;
+            self.reported_selection = false;
+        }
+    }
+
+    // Queue a report for this view's next paint.
+    pub(super) fn mark_selection_for_report(&mut self) {
+        self.selection_report_pending = self.reports_selection;
+    }
+
+    /// The settled selection to report, once painting has resolved it
+    /// (a double or triple click is only turned into a range while its text
+    /// paints). `None` when there is nothing new to report, `Some(None)` when
+    /// a reported selection was cleared.
+    pub(super) fn take_selection_report(
+        &mut self,
+        cx: &App,
+    ) -> Option<Option<super::text_view::TextViewSelection>> {
+        if !std::mem::take(&mut self.selection_report_pending) {
+            return None;
+        }
+        let selection = if self.selectable && !self.is_selecting {
+            let copied = self.selection_adapter.selected_text(self, cx);
+            let text = copied.trim();
+            (!text.is_empty()).then(|| super::text_view::TextViewSelection {
+                text: text.to_owned(),
+                // A large replacement can still be parsing while the old
+                // document is visible. Its offsets belong to the old source.
+                source_range: if self.committed_revision >= self.full_update_revision {
+                    self.selected_source_range()
+                } else {
+                    None
+                },
+                position: if self.select_all {
+                    None
+                } else {
+                    self.selection_points(cx)
+                        .map(|(_, cursor)| cursor)
+                        .or_else(|| self.multi_click_selection().map(|click| click.pos))
+                },
+            })
+        } else {
+            None
+        };
+        if selection.is_none() && !self.reported_selection {
+            return None;
+        }
+        self.reported_selection = selection.is_some();
+        Some(selection)
     }
 
     pub(crate) fn multi_click_selection(&self) -> Option<TextViewMultiClickSelection> {
@@ -1337,7 +1466,6 @@ impl Render for TextViewState {
             foregrounds: Default::default(),
             reveal,
             body_font_size,
-            hit_testable: self.hit_testable,
         };
 
         let content = v_flex()
@@ -1892,6 +2020,40 @@ mod tests {
         }
 
         #[gpui::test]
+        fn large_update_compresses_stagger_instead_of_fading_as_one_chunk(cx: &mut TestAppContext) {
+            let stagger = Duration::from_secs(4);
+            let state = fading_state("hello", cx);
+            state.update(cx, |state, _| {
+                state.set_motion(
+                    TextViewMotion::default()
+                        .with_stream_fade(FADE)
+                        .with_stream_fade_stagger(stagger)
+                        .with_stream_fade_easing(Easing::Linear),
+                )
+            });
+            // 3 gaps * 4 s = 12 s span > 10 s fade, so the stagger compresses to 10 s / 3.
+            state.update(cx, |state, cx| state.push_str(" one two three four", cx));
+            cx.run_until_parked();
+
+            state.update(cx, |state, _| {
+                let frame = state
+                    .stream_fade
+                    .frame(Instant::now() + FADE - Duration::from_secs(1), false)
+                    .expect("words still fading");
+                let fades = frame.fades(TextLeafKey::block(0)).expect("paragraph fades");
+                let ranges: Vec<_> = fades.iter().map(|(range, _)| range.clone()).collect();
+                assert_eq!(ranges, vec![5..10, 10..14, 14..20, 20..24]);
+                assert!(
+                    fades[0].1 < fades[1].1 && fades[1].1 < fades[2].1 && fades[2].1 < fades[3].1,
+                    "{fades:?}"
+                );
+                // The last word starts within one fade, so the whole burst finishes within 2 * FADE.
+                let done = Instant::now() + FADE * 2 + Duration::from_secs(1);
+                assert!(state.stream_fade.frame(done, false).is_none());
+            });
+        }
+
+        #[gpui::test]
         fn a_new_paragraph_fades_as_a_whole(cx: &mut TestAppContext) {
             let state = fading_state("first", cx);
             state.update(cx, |state, cx| state.push_str("\n\nsecond", cx));
@@ -2024,6 +2186,7 @@ mod tests {
         });
 
         markdown_state.read_with(cx, |state, _| {
+            assert!(state.is_parsing());
             assert_eq!(state.text.as_str(), markdown.as_str());
             assert!(state.source().as_str().is_empty());
             assert!(state.parsed_content.document.blocks.is_empty());
@@ -2037,6 +2200,7 @@ mod tests {
         cx.run_until_parked();
 
         markdown_state.read_with(cx, |state, _| {
+            assert!(!state.is_parsing());
             assert_eq!(state.source().as_str(), markdown.as_str());
             assert!(!state.parsed_content.document.blocks.is_empty());
         });
@@ -2044,6 +2208,22 @@ mod tests {
             assert_eq!(state.source().as_str(), html.as_str());
             assert!(!state.parsed_content.document.blocks.is_empty());
         });
+    }
+
+    /// `is_parsing` is set only while a large replacement's background parse
+    /// is pending.
+    #[gpui::test]
+    fn is_parsing_covers_only_pending_large_replacements(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let state = cx.update(|cx| cx.new(|cx| TextViewState::markdown("# small", cx)));
+        state.read_with(cx, |state, _| assert!(!state.is_parsing()));
+        state.update(cx, |state, cx| state.push_str("\n\nmore", cx));
+        state.read_with(cx, |state, _| assert!(!state.is_parsing()));
+        let large = "# x\n\n".repeat(MAX_SYNC_FULL_REPLACE_BYTES / 5 + 1);
+        state.update(cx, |state, cx| state.set_text(&large, cx));
+        state.read_with(cx, |state, _| assert!(state.is_parsing()));
+        cx.run_until_parked();
+        state.read_with(cx, |state, _| assert!(!state.is_parsing()));
     }
 
     #[gpui::test]

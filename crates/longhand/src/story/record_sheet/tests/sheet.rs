@@ -117,8 +117,10 @@ fn single_line_inputs_never_clip_descenders_with_real_fonts() {
     }
 
     impl gpui::Render for Harness {
-        fn render(&mut self, _window: &mut gpui::Window, _cx: &mut gpui::Context<Self>) -> impl IntoElement {
+        fn render(&mut self, _window: &mut gpui::Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
+            let ui_font = gpui_kit::component::ActiveTheme::theme(&**cx).font_family.clone();
             v_flex()
+                .font_family(ui_font)
                 .gap_2()
                 .p_4()
                 .child(Input::new(&self.heading).appearance(false).large().px_0().text_2xl().font_semibold())
