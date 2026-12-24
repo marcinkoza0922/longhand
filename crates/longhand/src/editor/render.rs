@@ -214,7 +214,7 @@ impl Render for SceneEditor {
         }
         v_flex().size_full()
             .when(!self.embedded && !self.focus_mode && self.kind == ProseKind::Formatted, |this| {
-                this.child(self.toolbar(cx))
+                this.child(self.toolbar(window, cx))
             })
             .child(
                 div()

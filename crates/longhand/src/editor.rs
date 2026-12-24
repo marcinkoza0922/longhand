@@ -160,6 +160,7 @@ pub struct SceneEditor {
     style_history: std::collections::BTreeMap<u64, draft::StyleEdit>,
     resolved_runs: std::cell::OnceCell<Vec<longhand_core::draft::edit::Run>>,
     toolbar_state: Option<draft::Current>,
+    font_picker: Option<toolbar::ToolbarFontPicker>,
     draft_size: (Pixels, u32, SharedString),
     kind: ProseKind,
     /// The text as of the last change, and what was derived from it.
@@ -307,6 +308,7 @@ impl SceneEditor {
             style_history: Default::default(),
             resolved_runs: Default::default(),
             toolbar_state: None,
+            font_picker: None,
             draft_size: Default::default(),
             kind,
             text: prose_owned,

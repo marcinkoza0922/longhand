@@ -1,6 +1,10 @@
 //! Formatting at the selection. Each control targets its own pane's prose,
 //! even when the title or another pane had keyboard focus.
 
+mod font;
+
+pub(crate) use font::ToolbarFontPicker;
+
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
@@ -92,12 +96,21 @@ impl SceneEditor {
             ))
     }
 
-    pub(crate) fn toolbar(&mut self, cx: &mut Context<Self>) -> Div {
+    pub(crate) fn toolbar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let focus = self.state.read(cx).focus_handle(cx);
         let scene = self.title.is_some();
         // Avoid parsing the scene again on unrelated redraws (e.g. hover).
         if self.toolbar_state.is_none() {
             self.toolbar_state = Some(self.current_format(cx));
+        }
+        let font = prose_font(cx);
+        let size = format!("{:.2}", f32::from(prose_size(cx).0) / super::draft::point(cx));
+        let active_font = {
+            let v = self.toolbar_state.as_ref().expect("computed above").value("font");
+            if v.is_empty() { font.to_string() } else { v.to_owned() }
+        };
+        if scene {
+            self.sync_font_picker(&active_font, window, cx);
         }
         let current = self.toolbar_state.as_ref().expect("computed above");
         let toggle = |id, key, icon, title, action: &dyn Action| {
@@ -173,25 +186,21 @@ impl SceneEditor {
                     .child(div().w(px(width)).truncate().child(value.to_owned())),
             )
         };
-        let font = prose_font(cx);
-        let size = format!("{:.2}", f32::from(prose_size(cx).0) / super::draft::point(cx));
         let value = |key, fallback| match current.value(key) {
             "" => fallback,
             v => v,
+        };
+        let active_size = {
+            let v = current.value("size");
+            if v.is_empty() { size.trim_end_matches('0').trim_end_matches('.').to_owned() } else { v.to_owned() }
         };
         let styles = list("fmt-style", "style", "Style", &current.style, 48.);
         let fonts = h_flex()
             .flex_none()
             .gap_1()
             .px_1()
-            .child(list("fmt-font", "font", "Font family", value("font", &font), 96.))
-            .child(list(
-                "fmt-size",
-                "size",
-                "Font size (pt)",
-                value("size", size.trim_end_matches('0').trim_end_matches('.')),
-                34.,
-            ));
+            .child(control("fmt-font", self.render_font_picker(&active_font)))
+            .child(list("fmt-size", "size", "Font size (pt)", &active_size, 34.));
         let palette = |id, key, icon, title: &'static str| {
             let v = current.value(key);
             let tip = if v.is_empty() { title.to_owned() } else { format!("{title} · {v}") };
@@ -297,17 +306,6 @@ fn choices(mut menu: PopupMenu, key: &str, editor: &Entity<SceneEditor>, cx: &Ap
             menu.separator()
                 .menu("Create from selection…", Box::new(CreateStyle))
                 .menu("Manage styles…", Box::new(ChooseStyle))
-        }
-        "font" => {
-            menu = menu.menu("Find font…", Box::new(FontFamily)).separator();
-            let mut seen = std::collections::BTreeSet::new();
-            let fonts = cx.text_system().all_font_names();
-            for font in Screen::current(cx).fonts.into_iter().chain([crate::assets::BOOK_FONT.into()]).chain(fonts) {
-                if seen.insert(font.clone()) {
-                    menu = option(menu, &font, &font);
-                }
-            }
-            menu.max_w(px(310.))
         }
         "size" => {
             for v in ["8", "9", "10", "11", "12", "14", "16", "18", "20", "24", "28", "36", "48", "72"] {

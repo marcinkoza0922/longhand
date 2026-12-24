@@ -65,22 +65,7 @@ impl SelectItem for Entry {
     }
 }
 
-/// The installed fonts' names, sorted, read once.
-struct FontNames(std::rc::Rc<Vec<String>>);
-
-impl Global for FontNames {}
-
-pub(crate) fn font_names(cx: &mut App) -> std::rc::Rc<Vec<String>> {
-    if let Some(names) = cx.try_global::<FontNames>() {
-        return names.0.clone();
-    }
-    let mut fonts = cx.text_system().all_font_names();
-    fonts.sort();
-    fonts.dedup();
-    let names = std::rc::Rc::new(fonts);
-    cx.set_global(FontNames(names.clone()));
-    names
-}
+pub(crate) use crate::font_picker::font_names;
 
 /// Whether choosing among `setting`'s values previews them.
 fn previews(setting: &Setting) -> bool {

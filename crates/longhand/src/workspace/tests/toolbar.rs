@@ -66,3 +66,18 @@ fn custom_size_changes_only_the_requested_property(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(editor_text(&workspace, cx), "Dear [Mara]{.run size=13.5}");
 }
+
+#[gpui::test]
+fn toolbar_font_combobox_filters_applies_and_returns_focus(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    cx.simulate_input("Dear Mara");
+    select(&workspace, 5..9, cx);
+    click("fmt-font", cx);
+    cx.simulate_keystrokes("down enter");
+    cx.run_until_parked();
+    let text = editor_text(&workspace, cx);
+    assert!(text.starts_with("Dear [Mara]{.run font=") && text.ends_with('}'), "unexpected text: {text}");
+    cx.simulate_keystrokes("ctrl-z");
+    cx.run_until_parked();
+    assert_eq!(editor_text(&workspace, cx), "Dear Mara");
+}
