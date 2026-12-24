@@ -2,8 +2,12 @@
 //! source and no files. Nothing is read from disk or the network, so the
 //! output depends only on the markup and the bundled fonts.
 
+use std::collections::BTreeMap;
+use std::path::Path;
 use std::sync::{LazyLock, OnceLock};
 
+use longhand_core::manuscript::Book;
+use longhand_core::media::{self, Target};
 use longhand_core::num::LossyFrom;
 use typst::diag::{FileError, FileResult, Severity, SourceDiagnostic};
 use typst::foundations::{Bytes, Datetime, Duration};
@@ -53,6 +57,30 @@ static MAIN: LazyLock<FileId> = LazyLock::new(|| {
 
 struct LonghandWorld {
     main: Source,
+    files: BTreeMap<String, Bytes>,
+}
+
+/// Build Typst virtual files from `book.assets`, transcoding BMP/TIFF to PNG.
+/// Never reads from disk or network.
+pub(crate) fn build_files(book: &Book) -> (BTreeMap<String, Bytes>, Vec<String>) {
+    let mut files = BTreeMap::new();
+    let mut warnings = Vec::new();
+    for (path, asset) in &book.assets {
+        let Ok(vpath) = VirtualPath::new(path) else {
+            warnings.push(format!("Invalid image path: {path}"));
+            continue;
+        };
+        let key = vpath.get_with_slash().to_owned();
+        match media::for_target(Path::new(path), &asset.bytes, asset.metrics.kind, Target::Typst, None) {
+            Ok(transcoded) => {
+                files.insert(key, Bytes::new(transcoded.bytes));
+            }
+            Err(err) => {
+                warnings.push(format!("Could not prepare image {path}: {err}"));
+            }
+        }
+    }
+    (files, warnings)
 }
 
 impl World for LonghandWorld {
@@ -73,7 +101,13 @@ impl World for LonghandWorld {
     }
 
     fn file(&self, id: FileId) -> FileResult<Bytes> {
-        if id == self.main.id() { Ok(Bytes::from_string(self.main.text().to_owned())) } else { Err(not_found(id)) }
+        if let Some(bytes) = self.files.get(id.get().vpath().get_with_slash()) {
+            Ok(bytes.clone())
+        } else if id == self.main.id() {
+            Ok(Bytes::from_string(self.main.text().to_owned()))
+        } else {
+            Err(not_found(id))
+        }
     }
 
     fn font(&self, index: usize) -> Option<Font> {
@@ -101,10 +135,11 @@ fn not_found(id: FileId) -> FileError {
     FileError::NotFound(id.get().vpath().get_with_slash().into())
 }
 
-/// Compile `markup` to pages. Warnings are dropped; errors come back as
-/// readable text, one per line, with the markup's line where known.
-pub(crate) fn compile(markup: String) -> Result<PagedDocument, String> {
-    let world = LonghandWorld { main: Source::new(*MAIN, markup) };
+/// Compile `markup` to pages with virtual `files`. Warnings are dropped;
+/// errors come back as readable text, one per line, with the markup's line
+/// where known.
+pub(crate) fn compile(markup: String, files: &BTreeMap<String, Bytes>) -> Result<PagedDocument, String> {
+    let world = LonghandWorld { main: Source::new(*MAIN, markup), files: files.clone() };
     let result = typst::compile::<PagedDocument>(&world).output;
     // Typst memoizes through a global cache; drop what this export left,
     // so a long-running app doesn't keep a book's layout around.

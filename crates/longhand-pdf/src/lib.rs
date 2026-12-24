@@ -22,6 +22,7 @@
     )
 )]
 
+mod float;
 mod markup;
 mod pages;
 pub use pages::PageInfo;
@@ -70,6 +71,7 @@ pub struct Preview {
     /// Zero-based physical page indices, in chapter order.
     pub chapters: Vec<usize>,
     pub substitutions: Vec<String>,
+    pub warnings: Vec<String>,
     document: PagedDocument,
 }
 
@@ -84,11 +86,16 @@ impl Preview {
 }
 
 pub fn preview(book: &Book, layout: &Layout) -> Result<Preview, String> {
-    let (source, substitutions) = markup::render(book, layout);
-    let document = compile_source(source, layout)?;
+    if let Layout::Edition(edition) = layout {
+        edition.validate().map_err(|e| e.to_string())?;
+    }
+    let (files, mut warnings) = world::build_files(book);
+    let (document, substitutions, float_warnings) = float::compile_with_floats(book, layout, &files)?;
+    warnings.extend(float_warnings);
     let bytes = encode(book, &document)?;
-    let (pages, chapters) = pages::describe(&document);
-    Ok(Preview { bytes, document, pages, chapters, substitutions })
+    let (pages, chapters, page_warnings) = pages::describe(&document);
+    warnings.extend(page_warnings);
+    Ok(Preview { bytes, document, pages, chapters, substitutions, warnings })
 }
 
 fn encode(book: &Book, document: &PagedDocument) -> Result<Vec<u8>, String> {
@@ -103,14 +110,12 @@ fn encode(book: &Book, document: &PagedDocument) -> Result<Vec<u8>, String> {
 
 /// The laid-out pages, before PDF export.
 fn compile(book: &Book, layout: &Layout) -> Result<PagedDocument, String> {
-    compile_source(typst_source(book, layout), layout)
-}
-
-fn compile_source(source: String, layout: &Layout) -> Result<PagedDocument, String> {
     if let Layout::Edition(edition) = layout {
         edition.validate().map_err(|e| e.to_string())?;
     }
-    world::compile(source)
+    let (files, _) = world::build_files(book);
+    let (document, _, _) = float::compile_with_floats(book, layout, &files)?;
+    Ok(document)
 }
 
 #[cfg(test)]

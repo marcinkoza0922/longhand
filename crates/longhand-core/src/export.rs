@@ -92,6 +92,7 @@ pub enum ManuscriptFont {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ManuscriptOptions {
     pub draft: bool,
+    pub include_images: bool,
     pub contact: Contact,
     pub page: PageSize,
     pub font: ManuscriptFont,
@@ -128,6 +129,12 @@ pub fn markdown(book: &Book) -> String {
     markdown::write(book)
 }
 
+/// Copy referenced manuscript images into a sibling `media/` folder beside
+/// an exported Markdown file.
+pub fn copy_markdown_media(book: &Book, target_md: &Path) -> Result<()> {
+    markdown::copy_media_beside(book, target_md)
+}
+
 /// DOCX in Standard Manuscript Format.
 pub fn docx(book: &Book, options: &ManuscriptOptions) -> Result<Vec<u8>> {
     docx::write(book, options)
@@ -148,6 +155,8 @@ pub fn write_file(path: &Path, bytes: &[u8]) -> Result<()> {
     crate::fsutil::write_atomic(path, bytes)
 }
 
+#[cfg(test)]
+mod images_tests;
 #[cfg(test)]
 mod tests {
     use super::*;

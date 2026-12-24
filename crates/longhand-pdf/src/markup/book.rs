@@ -1,10 +1,11 @@
 //! Reading copies and named print editions share the page template.
 //! Controls produce only lengths, booleans, fixed keywords and quoted text.
 
-use longhand_core::manuscript::{Block, Inline, Item};
+use longhand_core::manuscript::{Block, Figure, Inline, Item, SpineMode};
 use longhand_core::project::edition::{Edition, Folios, Matter, Restart};
 use unicode_segmentation::UnicodeSegmentation as _;
 
+use super::images::PageGeometry;
 use super::{Writer, lit};
 use crate::Trim;
 
@@ -20,21 +21,39 @@ impl Writer<'_> {
 
     pub(super) fn book_layout(&mut self, e: &Edition, trim: Option<Trim>) {
         self.drop_cap = e.drop_cap;
+        let (trim_w, trim_h) = match trim {
+            Some(Trim::A5) => (148.0 / 25.4, 210.0 / 25.4),
+            Some(Trim::Digest) | None => (e.width, e.height),
+        };
+        let bleed = 0.0_f64;
+        self.geo = PageGeometry {
+            trim_w,
+            trim_h,
+            bleed,
+            gutter: e.gutter,
+            inside: e.inside,
+            outside: e.outside,
+            top: e.top,
+            bottom: e.bottom,
+            facing: e.facing,
+            recto: e.recto,
+            spread_spine: SpineMode::Continuous,
+        };
         self.line("// Longhand: book layout");
         let face = self.face(e.font.trim());
         self.common(face, &format!("{}pt", e.points), true);
         let size = match trim {
-            Some(Trim::A5) => "paper: \"a5\"".into(),
-            Some(Trim::Digest) | None => format!("width: {}in, height: {}in", e.width, e.height),
+            Some(Trim::A5) if bleed == 0.0 => "paper: \"a5\"".into(),
+            _ => format!("width: {}in, height: {}in", trim_w + bleed, trim_h + 2.0 * bleed),
         };
         let (inner, outer) = if e.facing { ("inside", "outside") } else { ("left", "right") };
         self.line(&format!(
             "#set page({size}, margin: ({inner}: {}in, {outer}: {}in, top: {}in, bottom: {}in), \
              header-ascent: 40%, footer-descent: 40%)",
             e.inside + e.gutter,
-            e.outside,
-            e.top,
-            e.bottom
+            e.outside + bleed,
+            e.top + bleed,
+            e.bottom + bleed
         ));
         self.line(&format!(
             "#set par(justify: true, leading: {}em, spacing: {}em, first-line-indent: (amount: 1.3em, all: {}))",
@@ -47,6 +66,14 @@ impl Writer<'_> {
             cost(e.prevent_orphans)
         ));
         self.line(&format!("#let lh-sink = {}in", e.sink));
+        self.line(&format!("#let lh-bleed = {bleed}in"));
+        self.line(&format!("#let lh-trim-w = {trim_w}in"));
+        self.line(&format!("#let lh-trim-h = {trim_h}in"));
+        self.line(&format!("#let lh-gutter = {}in", e.gutter));
+        self.line(&format!("#let lh-inside = {}in", e.inside));
+        self.line(&format!("#let lh-outside = {}in", e.outside));
+        self.line(&format!("#let lh-top = {}in", e.top));
+        self.line(&format!("#let lh-bottom = {}in", e.bottom));
         self.line(&format!("#let lh-facing = {}", e.facing));
         let folio = match e.folios {
             Folios::Center => "center",
@@ -65,9 +92,26 @@ impl Writer<'_> {
         self.line(include_str!("book.typ"));
         self.matter(&e.front);
         let mut first_chapter = true;
-        for (i, (_, item)) in self.book.contents().into_iter().enumerate() {
+        for (ch_idx, (_, item)) in self.book.contents().into_iter().enumerate() {
+            let opening_plate = if e.recto && let Item::Chapter(chapter) = item {
+                chapter.written_scenes().next().and_then(|s| s.blocks.first()).and_then(|b| match b {
+                    Block::Image(Figure::Plate { image, facing_opening: true, .. }) => Some(image),
+                    Block::Paragraph(_)
+                    | Block::Heading { .. }
+                    | Block::Quote(_)
+                    | Block::SceneBreak
+                    | Block::Centered(_)
+                    | Block::Image(_)
+                    | Block::Raw(_) => None,
+                })
+            } else {
+                None
+            };
+            if let Some(plate) = opening_plate {
+                self.emit_facing_opening_plate(plate);
+            }
             self.line(if e.recto { "\n#pagebreak(to: \"odd\", weak: true)" } else { "\n#pagebreak(weak: true)" });
-            if (i == 0 && e.restart == Restart::Body)
+            if (ch_idx == 0 && e.restart == Restart::Body)
                 || (first_chapter && matches!(item, Item::Chapter(_)) && e.restart == Restart::Chapter)
             {
                 self.line("#counter(page).update(1)");
@@ -77,7 +121,7 @@ impl Writer<'_> {
                 Item::Chapter(chapter) => {
                     first_chapter = false;
                     self.line("#metadata(none) <lh-opening>");
-                    self.chapter(chapter);
+                    self.chapter(ch_idx, chapter, opening_plate.is_some());
                 }
             }
             self.line("\n#metadata(none) <lh-end>");

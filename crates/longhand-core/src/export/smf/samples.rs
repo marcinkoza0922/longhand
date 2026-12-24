@@ -100,6 +100,7 @@ pub(in crate::export) fn sample_book_in_parts() -> Book {
 pub(in crate::export) fn sample_options() -> ManuscriptOptions {
     ManuscriptOptions {
         draft: false,
+        include_images: false,
         contact: Contact {
             legal_name: "Mara Kestrel Hale".into(),
             lines: vec!["12 Quay Street".into(), "Portwen, PW1 2AB".into(), "mara@example.com".into()],

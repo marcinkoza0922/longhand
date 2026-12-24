@@ -1,0 +1,141 @@
+//! Pandoc-compatible Markdown formatting for inline images, block figures,
+//! full-page plates, panoramic spreads and paired spreads, plus copying
+//! referenced `media/` assets beside an exported `.md` file.
+
+use std::fmt::Write as _;
+use std::fs;
+use std::path::Path;
+
+use crate::manuscript::parse::images::{escape_alt, format_attr_value};
+use crate::manuscript::{
+    Block, Book, Figure, FitMode, ImageAlign, InlineImage, Placement, PlateImage, SpineMode, SpreadSide, SpreadSpine,
+};
+use crate::{Error, Result};
+
+fn push_attr_block(out: &mut String, attrs: &[String]) {
+    if !attrs.is_empty() {
+        out.push('{');
+        out.push_str(&attrs.join(" "));
+        out.push('}');
+    }
+}
+
+fn push_plate_attrs(attrs: &mut Vec<String>, img: &PlateImage) {
+    if img.fit == FitMode::Cover {
+        attrs.push("fit=cover".to_owned());
+    }
+    if img.bleed {
+        attrs.push("bleed=yes".to_owned());
+    }
+    if let Some(cap) = img.caption.as_deref().filter(|c| !c.is_empty()) {
+        attrs.push(format!("caption={}", format_attr_value(cap)));
+    }
+}
+
+fn format_em(v: f32) -> String {
+    let s = format!("{v:.2}");
+    let s = s.trim_end_matches('0').trim_end_matches('.');
+    s.to_owned()
+}
+
+pub(super) fn inline_image(img: &InlineImage) -> String {
+    let mut out = format!("![{}]({})", escape_alt(&img.alt), img.path);
+    if (img.height_em - 1.0).abs() > f32::EPSILON {
+        write!(out, "{{height={}em}}", format_em(img.height_em.clamp(0.5, 4.0))).ok();
+    }
+    out
+}
+
+pub(super) fn figure(fig: &Figure, render_blocks: impl Fn(&[Block]) -> String) -> String {
+    match fig {
+        Figure::Block { path, alt, caption, width_pct, align } => {
+            let mut out = format!("![{}]({})", escape_alt(alt), path);
+            let mut attrs = Vec::new();
+            let w = (*width_pct).clamp(10, 100);
+            if w != 100 {
+                attrs.push(format!("width={w}%"));
+            }
+            match align {
+                ImageAlign::Left => attrs.push("align=left".to_owned()),
+                ImageAlign::Center => {}
+                ImageAlign::Right => attrs.push("align=right".to_owned()),
+            }
+            if let Some(cap) = caption.as_deref().filter(|c| !c.is_empty()) {
+                attrs.push(format!("caption={}", format_attr_value(cap)));
+            }
+            push_attr_block(&mut out, &attrs);
+            out
+        }
+        Figure::Plate { image, placement, facing_opening } => {
+            let mut out = format!("![{}]({})", escape_alt(&image.alt), image.path);
+            let mut attrs = vec![".plate".to_owned()];
+            push_plate_attrs(&mut attrs, image);
+            if *placement == Placement::Break {
+                attrs.push("placement=break".to_owned());
+            }
+            if *facing_opening {
+                attrs.push("facing=opening".to_owned());
+            }
+            push_attr_block(&mut out, &attrs);
+            out
+        }
+        Figure::PanoramicSpread { image, placement, spine } => {
+            let mut out = format!("![{}]({})", escape_alt(&image.alt), image.path);
+            let mut attrs = vec![".spread".to_owned()];
+            push_plate_attrs(&mut attrs, image);
+            if *placement == Placement::Break {
+                attrs.push("placement=break".to_owned());
+            }
+            match spine {
+                SpreadSpine::Edition => {}
+                SpreadSpine::Override(SpineMode::Continuous) => attrs.push("spine=continuous".to_owned()),
+                SpreadSpine::Override(SpineMode::Gutter) => attrs.push("spine=gutter".to_owned()),
+                SpreadSpine::Override(SpineMode::Overlap) => attrs.push("spine=overlap".to_owned()),
+            }
+            push_attr_block(&mut out, &attrs);
+            out
+        }
+        Figure::PairedSpread { verso, recto, placement } => {
+            let mut out = String::from("::: spread");
+            if *placement == Placement::Break {
+                out.push_str(" {placement=break}");
+            }
+            out.push('\n');
+            out.push_str(&format_side(verso, &render_blocks));
+            out.push_str("\n|||\n");
+            out.push_str(&format_side(recto, &render_blocks));
+            out.push_str("\n:::");
+            out
+        }
+    }
+}
+
+fn format_side(side: &SpreadSide, render_blocks: impl Fn(&[Block]) -> String) -> String {
+    match side {
+        SpreadSide::Image(img) => {
+            let mut out = format!("![{}]({})", escape_alt(&img.alt), img.path);
+            let mut attrs = Vec::new();
+            push_plate_attrs(&mut attrs, img);
+            push_attr_block(&mut out, &attrs);
+            out
+        }
+        SpreadSide::Text(blocks) => render_blocks(blocks),
+    }
+}
+
+/// Copy every referenced asset in `book.assets` into a sibling `media/` folder
+/// beside `target_md`. Skips any asset whose destination is the same file.
+pub(crate) fn copy_media_beside(book: &Book, target_md: &Path) -> Result<()> {
+    if book.assets.is_empty() {
+        return Ok(());
+    }
+    let parent = target_md.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or_else(|| Path::new("."));
+    for (rel, asset) in &book.assets {
+        let dest = parent.join(rel);
+        if let Some(dir) = dest.parent() {
+            fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
+        }
+        crate::fsutil::write_atomic(&dest, &asset.bytes)?;
+    }
+    Ok(())
+}

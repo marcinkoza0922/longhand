@@ -25,6 +25,7 @@ use crate::manuscript::Book;
 use crate::{Error, Result};
 
 mod content;
+mod images;
 mod styles;
 #[cfg(test)]
 mod tests;
@@ -39,6 +40,8 @@ const NAMESPACES: &str = concat!(
     r#"xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" "#,
     r#"xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" "#,
     r#"xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" "#,
+    r#"xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" "#,
+    r#"xmlns:xlink="http://www.w3.org/1999/xlink" "#,
     r#"xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" "#,
     r#"xmlns:dc="http://purl.org/dc/elements/1.1/""#
 );
@@ -67,33 +70,51 @@ mod style {
 }
 
 pub(super) fn write(book: &Book, options: &ManuscriptOptions) -> Result<Vec<u8>> {
+    let (pictures, pic_map) = if options.include_images {
+        images::bundle(book)
+    } else {
+        (Vec::new(), std::collections::BTreeMap::new())
+    };
     let parts = [
-        ("META-INF/manifest.xml", manifest()),
+        ("META-INF/manifest.xml", manifest(&pictures)),
         ("meta.xml", meta(book)),
         ("settings.xml", settings()),
         ("styles.xml", styles::styles(book, options)),
-        ("content.xml", content::content(book, options)),
+        ("content.xml", content::content(book, options, &pictures, &pic_map)),
     ];
     let error = |e: zip::result::ZipError| Error::Serialize { what: "ODT", message: e.to_string() };
     let io_error = |e: std::io::Error| Error::Serialize { what: "ODT", message: e.to_string() };
+    let stored = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
-    zip.start_file("mimetype", SimpleFileOptions::default().compression_method(CompressionMethod::Stored))
-        .map_err(error)?;
+    zip.start_file("mimetype", stored).map_err(error)?;
     zip.write_all(MIME_TYPE.as_bytes()).map_err(io_error)?;
     let deflated = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
     for (name, xml) in parts {
         zip.start_file(name, deflated).map_err(error)?;
         zip.write_all(xml.as_bytes()).map_err(io_error)?;
     }
+    for pic in &pictures {
+        zip.start_file(&pic.href, stored).map_err(error)?;
+        zip.write_all(&pic.bytes).map_err(io_error)?;
+    }
     Ok(zip.finish().map_err(error)?.into_inner())
 }
 
-fn manifest() -> String {
+fn manifest(pictures: &[images::Picture]) -> String {
     let mut xml = format!(
         r#"<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="{VERSION}"><manifest:file-entry manifest:full-path="/" manifest:version="{VERSION}" manifest:media-type="{MIME_TYPE}"/>"#
     );
     for part in ["content.xml", "styles.xml", "meta.xml", "settings.xml"] {
         write!(xml, r#"<manifest:file-entry manifest:full-path="{part}" manifest:media-type="text/xml"/>"#).ok();
+    }
+    for pic in pictures {
+        write!(
+            xml,
+            r#"<manifest:file-entry manifest:full-path="{}" manifest:media-type="{}"/>"#,
+            escape(&pic.href),
+            escape(pic.media_type),
+        )
+        .ok();
     }
     xml.push_str("</manifest:manifest>");
     xml
