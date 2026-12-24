@@ -133,6 +133,7 @@ impl Render for SceneEditor {
         let root = v_flex()
             .size_full()
             .key_context(key_context)
+            .capture_key_down(cx.listener(Self::on_typewriter_key_down))
             .capture_key_down(cx.listener(Self::on_modal_key_down))
             .capture_key_down(cx.listener(Self::on_wrap_key_down))
             .when(self.inline && self.inline_boundaries, |this| {
@@ -176,7 +177,11 @@ impl Render for SceneEditor {
                         .on_modifiers_changed(cx.listener(Self::on_link_modifiers_changed))
                         .on_mouse_move(cx.listener(Self::on_pointer_move))
                         .on_hover(cx.listener(Self::on_text_hover))
+                        .on_scroll(cx.listener(Self::on_typewriter_scroll))
                         .capture_any_mouse_down(cx.listener(Self::on_link_mouse_down))
+                        .capture_any_mouse_down(cx.listener(Self::on_typewriter_mouse_down))
+                        .capture_any_mouse_up(cx.listener(Self::on_typewriter_mouse_up))
+                        .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_typewriter_mouse_up))
                         .child(
                             prose.child(
                                 Editor::new(&self.state)

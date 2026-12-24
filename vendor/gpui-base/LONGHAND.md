@@ -240,9 +240,12 @@ Each is marked with a `// longhand:` comment.
     `InputBaseState::set_smooth_scroll(Option<Duration>)` enables cubic
     ease-out interpolation inside `scroll_to_with_padding` when reduced motion
     is off, so typewriter scrolling and jump commands glide instead of
-    snapping. Manual wheel scrolling, scrollbar dragging, and explicit scroll
-    setters cancel any in-flight animation immediately. File:
-    `src/input/base/state.rs`.
+    snapping. Starting a smooth scroll holds `from_y` on the initial frame and
+    skips `compute_scroll_y`'s instant selection reveal while active so the
+    viewport never teleports to `target_y` and snaps back before the first
+    animation tick. Manual wheel scrolling, scrollbar dragging, and explicit
+    scroll setters cancel any in-flight animation immediately. Files:
+    `src/input/base/state.rs`, `src/input/base/element.rs`.
 
 24. **Use glyph positions to guide proportional wrapping.** For a fresh
     layout of an ordinary paragraph up to 4096 bytes, shape the paragraph

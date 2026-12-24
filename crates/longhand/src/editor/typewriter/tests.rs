@@ -1,9 +1,11 @@
 //! Typewriter scrolling: the cursor's row stays at the middle through
 //! typing, keys, modal motions and clicks; the wheel scrolls away freely.
 
+use std::time::Duration;
+
 use gpui::{
-    Entity, Modifiers, MouseButton, Pixels, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point,
-    px, size,
+    Entity, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, ScrollDelta, ScrollEvent, TestAppContext,
+    VisualTestContext, point, px, size,
 };
 
 use super::super::{SceneEditor, ProseKind};
@@ -170,7 +172,7 @@ fn a_click_centers_its_row_when_the_button_is_released(cx: &mut TestAppContext) 
         released > before + 0.1,
         "waits briefly for a follow-up click before centering: {released}"
     );
-    cx.background_executor.advance_clock(super::RECENTER_DELAY);
+    cx.background_executor.advance_clock(super::SINGLE_CLICK_RECENTER_DELAY);
     draw(cx);
     assert_centered(&editor, cx);
 }
@@ -187,5 +189,158 @@ fn off_the_cursor_only_scrolls_as_far_as_it_must(cx: &mut TestAppContext) {
     cx.update(|_, cx| cx.global_mut::<Config>().editor.typewriter = true);
     editor.update(cx, |_, cx| cx.notify());
     draw(cx);
+    assert_centered(&editor, cx);
+}
+
+#[gpui::test]
+fn double_click_near_viewport_edge_highlights_before_scrolling(cx: &mut TestAppContext) {
+    let (editor, cx) = editor(cx, Preset::Standard, true);
+    editor.update(cx, |e, cx| e.set_smooth_scroll(Some(Duration::from_millis(100)), cx));
+    for _ in 0..20 {
+        keys(cx, "down");
+    }
+    // Wait for any initial smooth scroll to settle.
+    cx.background_executor.advance_clock(Duration::from_millis(150));
+    draw(cx);
+
+    // Pick a word near the very bottom of the visible viewport (within 3 rows
+    // of the edge, where `cursor_surrounding_lines = None` would have jumped).
+    let target = offset_of(&editor, "Paragraph 15", cx);
+    let bounds = editor.read_with(cx, |e, cx| e.state.read(cx).range_to_bounds(&(target..target + 1))).unwrap();
+    let viewport = editor.read_with(cx, |e, cx| e.state.read(cx).prepaint_caret_geometry().unwrap().input_bounds());
+    assert!(viewport.bottom() - bounds.bottom() < bounds.size.height * 3.5, "target should sit near bottom edge");
+
+    let at = point(bounds.left() + px(2.), bounds.center().y);
+    let initial_scroll = scroll_y(&editor, cx);
+
+    // First click places the caret without scrolling through the single-click window.
+    cx.simulate_event(MouseDownEvent { position: at, button: MouseButton::Left, click_count: 1, ..Default::default() });
+    draw(cx);
+    cx.simulate_event(MouseUpEvent { position: at, button: MouseButton::Left, click_count: 1, ..Default::default() });
+    cx.background_executor.advance_clock(Duration::from_millis(200));
+    draw(cx);
+    assert!(
+        (scroll_y(&editor, cx) - initial_scroll).abs() < 1.,
+        "must not scroll before the second click arrives: {} vs {initial_scroll}",
+        scroll_y(&editor, cx)
+    );
+
+    // Second click highlights the word in place with zero jump.
+    cx.simulate_event(MouseDownEvent { position: at, button: MouseButton::Left, click_count: 2, ..Default::default() });
+    draw(cx);
+    let expected = target..target + "Paragraph".len();
+    assert_eq!(editor.read_with(cx, |e, cx| e.selection(cx)), expected, "word should be highlighted");
+    assert!(
+        (scroll_y(&editor, cx) - initial_scroll).abs() < 1.,
+        "must not jump while highlighting on click 2 down: {} vs {initial_scroll}",
+        scroll_y(&editor, cx)
+    );
+    cx.simulate_event(MouseUpEvent { position: at, button: MouseButton::Left, click_count: 2, ..Default::default() });
+    draw(cx);
+    assert_eq!(editor.read_with(cx, |e, cx| e.selection(cx)), expected);
+    assert!(
+        (scroll_y(&editor, cx) - initial_scroll).abs() < 1.,
+        "highlight stays in place before recenter scroll begins"
+    );
+
+    // Only after the double-click delay does the page glide to center the word.
+    cx.background_executor.advance_clock(super::DOUBLE_CLICK_RECENTER_DELAY);
+    draw(cx);
+    assert!(
+        (scroll_y(&editor, cx) - initial_scroll).abs() < 1.,
+        "smooth scroll starts from original offset on frame 0"
+    );
+    cx.background_executor.advance_clock(Duration::from_millis(120));
+    draw(cx);
+    assert_eq!(editor.read_with(cx, |e, cx| e.selection(cx)), expected, "selection kept after centering");
+    assert_centered(&editor, cx);
+}
+
+#[gpui::test]
+fn triple_click_highlights_paragraph_then_smooth_scrolls_without_frame_zero_jump(cx: &mut TestAppContext) {
+    let (editor, cx) = editor(cx, Preset::Standard, true);
+    editor.update(cx, |e, cx| e.set_smooth_scroll(Some(Duration::from_millis(120)), cx));
+    for _ in 0..20 {
+        keys(cx, "down");
+    }
+    cx.background_executor.advance_clock(Duration::from_millis(160));
+    draw(cx);
+
+    let target = offset_of(&editor, "Paragraph 15", cx);
+    let bounds = editor.read_with(cx, |e, cx| e.state.read(cx).range_to_bounds(&(target..target + 1))).unwrap();
+    let at = point(bounds.left() + px(2.), bounds.center().y);
+    let initial_scroll = scroll_y(&editor, cx);
+
+    for click_count in [1, 2] {
+        cx.simulate_event(MouseDownEvent { position: at, button: MouseButton::Left, click_count, ..Default::default() });
+        cx.simulate_event(MouseUpEvent { position: at, button: MouseButton::Left, click_count, ..Default::default() });
+        draw(cx);
+    }
+    // Fast third click (down + up before the next frame): paragraph highlights
+    // in place on frame 0, then glides smoothly to the middle without teleporting.
+    cx.simulate_event(MouseDownEvent { position: at, button: MouseButton::Left, click_count: 3, ..Default::default() });
+    cx.simulate_event(MouseUpEvent { position: at, button: MouseButton::Left, click_count: 3, ..Default::default() });
+    draw(cx);
+
+    let line = "Paragraph 15 of the scene.";
+    assert_eq!(editor.read_with(cx, |e, cx| e.selection(cx)), target..target + line.len());
+    assert!(
+        (scroll_y(&editor, cx) - initial_scroll).abs() < 1.,
+        "frame 0 must not teleport before smooth scroll starts: {} vs {initial_scroll}",
+        scroll_y(&editor, cx)
+    );
+
+    cx.background_executor.advance_clock(Duration::from_millis(32));
+    draw(cx);
+    let mid = scroll_y(&editor, cx);
+    assert!(mid < initial_scroll - 1., "smooth scroll should be gliding: {mid} vs {initial_scroll}");
+
+    cx.background_executor.advance_clock(Duration::from_millis(120));
+    draw(cx);
+    assert!(scroll_y(&editor, cx) < mid, "smooth scroll should finish past midpoint: {} vs {mid}", scroll_y(&editor, cx));
+    assert_centered(&editor, cx);
+}
+
+#[gpui::test]
+fn wheel_during_click_delay_does_not_yank_back(cx: &mut TestAppContext) {
+    let (editor, cx) = editor(cx, Preset::Standard, true);
+    for _ in 0..20 {
+        keys(cx, "down");
+    }
+    let target = offset_of(&editor, "Paragraph 15", cx);
+    let bounds = editor.read_with(cx, |e, cx| e.state.read(cx).range_to_bounds(&(target..target + 1))).unwrap();
+    let at = point(bounds.left() + px(1.), bounds.center().y);
+    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
+    draw(cx);
+
+    let center = editor.read_with(cx, |e, cx| e.state.read(cx).prepaint_caret_geometry().unwrap().input_bounds().center());
+    cx.simulate_event(ScrollEvent {
+        position: center,
+        delta: ScrollDelta::Pixels(point(px(0.), px(-240.))),
+        ..Default::default()
+    });
+    draw(cx);
+    let wheeled = scroll_y(&editor, cx);
+
+    cx.background_executor.advance_clock(super::SINGLE_CLICK_RECENTER_DELAY);
+    draw(cx);
+    assert!((scroll_y(&editor, cx) - wheeled).abs() < 1., "pending click timer must not yank back after wheel scroll");
+}
+
+#[gpui::test]
+fn typing_during_click_delay_recenters_immediately(cx: &mut TestAppContext) {
+    let (editor, cx) = editor(cx, Preset::Standard, true);
+    for _ in 0..20 {
+        keys(cx, "down");
+    }
+    let target = offset_of(&editor, "Paragraph 15", cx);
+    let bounds = editor.read_with(cx, |e, cx| e.state.read(cx).range_to_bounds(&(target..target + 1))).unwrap();
+    let at = point(bounds.left() + px(1.), bounds.center().y);
+    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
+    draw(cx);
+
+    keys(cx, "right");
     assert_centered(&editor, cx);
 }

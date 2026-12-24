@@ -340,3 +340,81 @@ fn focus_mode_shows_word_count_whisper_and_fades_while_typing(cx: &mut TestAppCo
     assert!(cx.debug_bounds("focus-word-count").is_some());
     workspace.read_with(cx, |ws, _| assert!(matches!(ws.pane.open.as_ref().map(|o| &o.doc), Some(Doc::Scene(_)))));
 }
+
+#[gpui::test]
+fn reading_view_double_click_highlights_before_typewriter_scroll(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
+    let first = project.structure.scenes().next().unwrap().clone();
+    let chapter = project.scene_parent(&first).unwrap().id.clone();
+    let second = project.create_scene(&chapter, "Second").unwrap();
+    let body = (1..=3).map(|n| format!("Paragraph {n} of the first scene.")).collect::<Vec<_>>().join("\n\n");
+    project.save_scene_prose(&first, &body).unwrap();
+    project.save_scene_prose(&second, "Lantern glowed across the harbour.\n\nAnother line below.").unwrap();
+    let root = project.root().to_path_buf();
+    let (workspace, cx) = open(cx, &root, UiStateStore::none());
+    cx.update(|window, _| window.activate_window());
+    cx.simulate_resize(size(px(1100.), px(700.)));
+    cx.update(|_, cx| cx.global_mut::<Config>().editor.typewriter = true);
+    // Open the chapter in Continuous draft (ReadingView with mounted inline editors).
+    let chapter_ref = BinderRef::Section(chapter);
+    workspace.update_in(cx, |ws, window, cx| ws.open_item(chapter_ref, true, window, cx));
+    draw(cx);
+
+    let reading_view = workspace.read_with(cx, |ws, _| {
+        let Some(crate::manuscript::ManuscriptDoc::Reading(view)) = ws.manuscript() else {
+            panic!("expected ReadingView");
+        };
+        view.clone()
+    });
+    let selector: &'static str = format!("reading-editor-{second}").leak();
+    let word_bounds = cx.debug_bounds(selector).expect("second inline editor visible");
+    assert!(word_bounds.top() > px(360.) && word_bounds.top() < px(650.), "second editor should sit in lower half: {word_bounds:?}");
+    let at = point(word_bounds.left() + px(crate::editor::TEXT_PADDING + 16.), word_bounds.top() + px(20.));
+    let before_top = word_bounds.top();
+
+    let frame = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.update(|window, cx| {
+            window.simulate_next_frame(cx);
+        });
+        draw(cx);
+    };
+
+    // First click must NOT scroll ReadingView out from under the pointer.
+    cx.simulate_event(gpui::MouseDownEvent { position: at, button: MouseButton::Left, click_count: 1, ..Default::default() });
+    frame(cx);
+    cx.simulate_event(gpui::MouseUpEvent { position: at, button: MouseButton::Left, click_count: 1, ..Default::default() });
+    frame(cx);
+    let after_first_top = cx.debug_bounds(selector).unwrap().top();
+    assert!(
+        (after_first_top - before_top).abs() < px(2.),
+        "first click must not scroll continuous draft before double-click: {after_first_top:?} vs {before_top:?}"
+    );
+
+    // Second click highlights the word before the page scrolls.
+    cx.simulate_event(gpui::MouseDownEvent { position: at, button: MouseButton::Left, click_count: 2, ..Default::default() });
+    frame(cx);
+    cx.simulate_event(gpui::MouseUpEvent { position: at, button: MouseButton::Left, click_count: 2, ..Default::default() });
+    frame(cx);
+    let selected = reading_view.read_with(cx, |view, cx| {
+        let ed = view.active_editor().expect("second editor active");
+        ed.read(cx).text(cx).get(ed.read(cx).selection(cx)).unwrap_or_default().to_owned()
+    });
+    assert!(!selected.is_empty(), "double-click should highlight a word in the inline editor");
+    let after_second_top = cx.debug_bounds(selector).unwrap().top();
+    assert!(
+        (after_second_top - before_top).abs() < px(2.),
+        "word stays in place while highlighted before recentering: {after_second_top:?} vs {before_top:?}"
+    );
+
+    // After the multi-click delay, ReadingView centers the highlighted line.
+    cx.executor().advance_clock(Duration::from_millis(550));
+    frame(cx);
+    let after_center_top = cx.debug_bounds(selector).unwrap().top();
+    assert!(
+        after_center_top < before_top - px(20.),
+        "page should scroll to center after highlight: {after_center_top:?} vs {before_top:?}"
+    );
+}
