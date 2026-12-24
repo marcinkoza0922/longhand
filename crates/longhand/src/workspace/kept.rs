@@ -297,8 +297,9 @@ impl Workspace {
         } else {
             self.links(None)
         };
+        let styles = longhand_core::draft::effective_styles(&self.project.manifest.styles);
         editor.update(cx, |editor, cx| {
-            editor.set_styles(&self.project.manifest.styles, cx);
+            editor.set_styles(&styles, cx);
             editor.set_links(Some(links), cx);
             if let BinderRef::Scene(id) = item
                 && !self.project.annotations_match(id, editor.annotations())

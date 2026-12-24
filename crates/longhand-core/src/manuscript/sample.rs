@@ -84,7 +84,8 @@ impl Paragraph {
 
 impl Sample {
     pub fn new(project: &Project, manuscript: Option<&Slug>, selection: &Selection) -> Result<Self> {
-        Self::with_styles(project, manuscript, selection, &project.manifest.styles)
+        let styles = crate::draft::effective_styles(&project.manifest.styles);
+        Self::with_styles(project, manuscript, selection, &styles)
     }
 
     /// Resolve named styles on the reader copy, including headings and notes.

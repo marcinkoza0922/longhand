@@ -25,7 +25,7 @@ fn toolbar_applies_to_the_selection_and_returns_to_typing(cx: &mut TestAppContex
     cx.run_until_parked();
     assert_eq!(editor_text(&workspace, cx), "Dear Mara");
     select(&workspace, 5..9, cx);
-    click("fmt-size", cx);
+    click("fmt-size-menu", cx);
     cx.simulate_keystrokes("down enter");
     cx.run_until_parked();
     assert_eq!(editor_text(&workspace, cx), "Dear [Mara]{.run size=8}");
@@ -36,6 +36,33 @@ fn toolbar_applies_to_the_selection_and_returns_to_typing(cx: &mut TestAppContex
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     assert_eq!(editor_text(&workspace, cx), "Dear Mara");
+}
+
+#[gpui::test]
+fn toolbar_size_input_accepts_direct_decimal_entry(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    cx.simulate_input("Dear Mara");
+    select(&workspace, 5..9, cx);
+    click("fmt-size", cx);
+    cx.simulate_input("14.25");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(editor_text(&workspace, cx), "Dear [Mara]{.run size=14.25}");
+    cx.simulate_keystrokes("ctrl-z");
+    cx.run_until_parked();
+    assert_eq!(editor_text(&workspace, cx), "Dear Mara");
+}
+
+#[gpui::test]
+fn toolbar_style_menu_includes_default_styles(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    cx.simulate_input("Dear Mara");
+    select(&workspace, 0..9, cx);
+    click("fmt-style", cx);
+    // Arrow down past Body (checked) to Block quote, then Enter.
+    cx.simulate_keystrokes("down down enter");
+    cx.run_until_parked();
+    assert_eq!(editor_text(&workspace, cx), "[]{.para style=block-quote}Dear Mara");
 }
 
 #[gpui::test]

@@ -20,10 +20,11 @@ use crate::editor::{
 
 impl Workspace {
     pub(super) fn refresh_styles(&mut self, cx: &mut Context<Self>) {
+        let styles = longhand_core::draft::effective_styles(&self.project.manifest.styles);
         for pane in self.panes() {
             let Some(open) = &pane.open else { continue };
             if let super::Doc::Scene(editor) = &open.doc {
-                editor.update(cx, |e, cx| e.set_styles(&self.project.manifest.styles, cx));
+                editor.update(cx, |e, cx| e.set_styles(&styles, cx));
             }
             if let super::Doc::Manuscript(doc) = &open.doc {
                 doc.project_changed(&self.project, &self.pending_meta, &self.planning, &open.target, cx);
@@ -49,12 +50,7 @@ impl Workspace {
             return;
         }
         let draft::Current { values: initial, style: current, .. } = editor.read(cx).current_format(cx);
-        let mut styles = self.project.manifest.styles.clone();
-        styles.entry("body".into()).or_insert_with(|| Style {
-            name: "Body".into(),
-            paragraph: true,
-            properties: Properties::default(),
-        });
+        let styles = longhand_core::draft::effective_styles(&self.project.manifest.styles);
         // Include unsaved work in the affected counts for both panes.
         let counts = styles
             .keys()

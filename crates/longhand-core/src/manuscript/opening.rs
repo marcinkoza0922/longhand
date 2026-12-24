@@ -48,7 +48,8 @@ impl Project {
     }
 
     pub fn chapter_opening(&self, section: &Section, first: Option<&Slug>, highlights: bool) -> Option<Opening> {
-        self.styled_opening(section, first, highlights, &self.manifest.styles)
+        let styles = crate::draft::effective_styles(&self.manifest.styles);
+        self.styled_opening(section, first, highlights, &styles)
     }
 
     pub(super) fn styled_opening(

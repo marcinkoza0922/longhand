@@ -201,7 +201,8 @@ impl Book {
         highlights: bool,
     ) -> crate::Result<Book> {
         let plan = crate::collation::CollationPlan::default_for(project, manuscript);
-        Self::build(project, &plan, options, highlights, &project.manifest.styles, None)
+        let styles = crate::draft::effective_styles(&project.manifest.styles);
+        Self::build(project, &plan, options, highlights, &styles, None)
     }
 
     /// Build a [`Book`] from a resolved [`crate::collation::CollationPlan`],
@@ -212,7 +213,8 @@ impl Book {
         options: &BookOptions,
         highlights: bool,
     ) -> crate::Result<Book> {
-        Self::build(project, plan, options, highlights, &project.manifest.styles, None)
+        let styles = crate::draft::effective_styles(&project.manifest.styles);
+        Self::build(project, plan, options, highlights, &styles, None)
     }
 
     /// Build a [`Book`] from a [`crate::collation::CollationPlan`] with custom print styles.

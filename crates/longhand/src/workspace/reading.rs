@@ -65,11 +65,12 @@ impl Workspace {
         let active_pass = self.active_pass().map(|p| p.id.to_string());
         let passages = self.project.scene_passages(scene_id);
         let finding_cards = Rc::new(self.finding_cards(&passages));
+        let styles = longhand_core::draft::effective_styles(&self.project.manifest.styles);
         let editor = cx.new(|cx| {
             SceneEditor::new_with(scene.prose(), ProseKind::Formatted, window, cx, |editor, window, cx| {
                 editor.set_inline(true);
                 editor.set_placeholder("Write…", window, cx);
-                editor.set_styles(&self.project.manifest.styles, cx);
+                editor.set_styles(&styles, cx);
                 editor.set_project_root(Some(self.project.root().to_owned()), cx);
                 editor.set_links(Some(links), cx);
                 editor.set_annotations(annotations, cx);
@@ -250,7 +251,8 @@ impl Workspace {
     fn adjoining_paragraph(&self, id: &Slug, next: bool, width: Pixels, cx: &mut Context<Self>) -> Option<AnyElement> {
         let scene = self.project.scene(id)?;
         let line = scene_edge(scene.prose(), next).and_then(|range| scene.prose().get(range));
-        let block = blocks::formatted(line.unwrap_or_default(), &self.project.manifest.styles).pop();
+        let styles = longhand_core::draft::effective_styles(&self.project.manifest.styles);
+        let block = blocks::formatted(line.unwrap_or_default(), &styles).pop();
         let label = if next { "reading-next" } else { "reading-previous" };
         let tip = if next { "Edit opening" } else { "Edit ending" };
         let (size, height) = prose_size(cx);

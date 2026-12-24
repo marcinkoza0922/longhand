@@ -101,8 +101,8 @@ impl TemplateEditor {
             .find(|s| !s.prose().trim().is_empty())
             .map_or_else(|| "The letter came at dusk.".to_owned(), |s| crate::scene_title::display("", s.prose()));
         let title = template_heading(t, &self.workspace, self.book.as_ref(), p, cx);
-        let props =
-            t.style.as_ref().and_then(|id| p.manifest.styles.get(id)).map(|s| s.properties.clone()).unwrap_or_default();
+        let styles = longhand_core::draft::effective_styles(&p.manifest.styles);
+        let props = t.style.as_ref().and_then(|id| styles.get(id)).map(|s| s.properties.clone()).unwrap_or_default();
         let text = StyledText::new(title.clone()).with_highlights([(0..title.len(), draft::highlight(&props, cx))]);
         let size = px((props.number("size").unwrap_or(14.) * draft::point(cx)).clamp(10., 38.));
         let heading = div()
@@ -246,7 +246,10 @@ impl Render for TemplateEditor {
                     }),
                 ));
             }
-            let styles = p.manifest.styles.iter().map(|(id, s)| (id.clone(), s.name.clone())).collect();
+            let styles = longhand_core::draft::effective_styles(&p.manifest.styles)
+                .into_iter()
+                .map(|(id, s)| (id, s.name))
+                .collect();
             let scenes = p.manifest.templates.scenes.iter().map(|s| (s.id.clone(), s.name.clone())).collect();
             form = form.child(
                 h_flex()

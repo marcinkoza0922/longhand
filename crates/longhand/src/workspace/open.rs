@@ -135,9 +135,10 @@ impl Workspace {
         let meta = self.pending_meta.get(&id).unwrap_or(scene.meta());
         let title = meta.title.clone();
         let chapter = self.project.scene_parent(&id).map(|s| s.title.clone());
+        let styles = longhand_core::draft::effective_styles(&self.project.manifest.styles);
         let editor = cx.new(|cx| {
             SceneEditor::new_with(scene.prose(), crate::editor::ProseKind::Formatted, window, cx, |editor, window, cx| {
-                editor.set_styles(&self.project.manifest.styles, cx);
+                editor.set_styles(&styles, cx);
                 editor.set_project_root(Some(self.project.root().to_owned()), cx);
                 editor.set_links(Some(links), cx);
                 editor.set_annotations(annotations, cx);

@@ -163,6 +163,7 @@ pub struct SceneEditor {
     resolved_runs: std::cell::OnceCell<Vec<longhand_core::draft::edit::Run>>,
     toolbar_state: Option<draft::Current>,
     font_picker: Option<toolbar::ToolbarFontPicker>,
+    size_input: Option<toolbar::ToolbarFontSize>,
     draft_size: (Pixels, u32, SharedString),
     kind: ProseKind,
     /// The text as of the last change, and what was derived from it.
@@ -312,6 +313,7 @@ impl SceneEditor {
             resolved_runs: Default::default(),
             toolbar_state: None,
             font_picker: None,
+            size_input: None,
             draft_size: Default::default(),
             kind,
             text: prose_owned,

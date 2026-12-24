@@ -88,7 +88,8 @@ impl Check<'_> {
     }
 
     fn style(&self, owner: &Slug, id: &str, paragraph: bool) -> Result<()> {
-        if self.0.manifest.styles.get(id).is_none_or(|s| s.paragraph != paragraph) {
+        let styles = draft::effective_styles(&self.0.manifest.styles);
+        if styles.get(id).is_none_or(|s| s.paragraph != paragraph) {
             return Err(vcs(format!("Missing or incompatible style {id} in {owner}")));
         }
         Ok(())
@@ -96,11 +97,12 @@ impl Check<'_> {
 
     fn manuscript(&self) -> Result<()> {
         let p = self.0;
+        let styles = draft::effective_styles(&p.manifest.styles);
         let templates = &p.manifest.templates;
         for t in templates.chapters.iter().chain(&templates.scenes) {
             // Headings can use either kind of style.
             if let Some(id) = &t.style
-                && !p.manifest.styles.contains_key(id)
+                && !styles.contains_key(id)
             {
                 return Err(vcs(format!("Missing heading style {id} in {}", t.name)));
             }
