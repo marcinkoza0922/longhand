@@ -112,6 +112,25 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
             labels(submenu(find(&menus, "Edit"), "Reminder")),
             ["Leave a Reminder…", "Jump to Reminder", "Dismiss Reminder"]
         );
+        let go = find(&menus, "Go");
+        let go_labels = labels(go);
+        assert!(go_labels.contains(&"Open Command Palette".to_owned()), "{go_labels:?}");
+        assert!(go_labels.contains(&"Go to Codex Entry".to_owned()), "{go_labels:?}");
+        assert!(go_labels.contains(&"Next Review Item".to_owned()), "{go_labels:?}");
+        assert!(go_labels.contains(&"Previous Review Item".to_owned()), "{go_labels:?}");
+        assert!(!go_labels.contains(&"Next Spelling or Grammar Issue".to_owned()), "{go_labels:?}");
+        assert!(!go_labels.contains(&"Previous Spelling or Grammar Issue".to_owned()), "{go_labels:?}");
+        let go_to_entry_disabled = |menu: &Menu| {
+            menu.items.iter().find_map(|item| match item {
+                MenuItem::Action { name, disabled, .. } if name.as_ref() == "Go to Codex Entry" => Some(*disabled),
+                _ => None,
+            })
+        };
+        assert_eq!(go_to_entry_disabled(go), Some(true));
+        cx.set_global(crate::editor::ProseSelection { codex_entry: true, ..Default::default() });
+        let menus_on_entry = build(Options { project: true, mnemonics: false }, cx);
+        assert_eq!(go_to_entry_disabled(find(&menus_on_entry, "Go")), Some(false));
+        cx.set_global(crate::editor::ProseSelection::default());
         let story = find(&menus, "Story");
         assert!(labels(story).contains(&"Project Review".to_owned()));
         let view = labels(find(&menus, "View"));
@@ -147,7 +166,7 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
                 "Rules and Prose Statistics", "-", "Open Agent", "Choose Agent…"]
         );
         let help = labels(find(&menus, "Help"));
-        assert_eq!(help, ["Manual", "Search the Manual…", "Keyboard Reference", "-", "Open the Sample Novel", "-", "About Longhand…"]);
+        assert_eq!(help, ["Manual", "Search Manual", "Keyboard Reference", "-", "Open the Sample Novel", "-", "About Longhand…"]);
 
         let marked = build(Options { project: true, mnemonics: true }, cx);
         assert_eq!(marked.first().map(|m| m.name.as_ref()), Some("&File"));
@@ -168,7 +187,7 @@ fn the_welcome_screen_has_file_view_and_help(cx: &mut TestAppContext) {
         assert_eq!(labels(submenu(find(&menus, "File"), "Import")), ["Manuscript…", "Scrivener Project…"]);
         assert_eq!(labels(find(&menus, "View")), ["Color Theme…", "Keymap >"]);
         let help = labels(find(&menus, "Help"));
-        assert_eq!(help, ["Manual", "Search the Manual…", "Keyboard Reference", "-", "Open the Sample Novel", "-", "About Longhand…"]);
+        assert_eq!(help, ["Manual", "Search Manual", "Keyboard Reference", "-", "Open the Sample Novel", "-", "About Longhand…"]);
         let recent = labels(submenu(find(&menus, "File"), "Open Recent"));
         assert_eq!(recent, ["No Recent Projects"]);
     });

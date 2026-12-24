@@ -172,6 +172,14 @@ impl SettingsView {
         self.dropdowns.values().any(|d| d.state.read(cx).is_open()) || self.font_picker_open(cx)
     }
 
+    /// Whether `key`'s dropdown or font picker menu is open. Used so the row
+    /// stays active on the first frame the popup mounts, before its focus
+    /// handle is in the dispatch tree.
+    pub(super) fn row_dropdown_open(&self, key: &str, cx: &App) -> bool {
+        self.dropdowns.get(key).is_some_and(|d| d.state.read(cx).is_open())
+            || self.font_picker_row_open(key, cx)
+    }
+
     /// What the entry at `ix` of `setting`'s dropdown writes.
     fn entry_value(&self, setting: &Setting, ix: usize) -> Option<Option<toml::Value>> {
         let entry = self.dropdowns.get(setting.key)?.entries.get(ix)?;
@@ -291,6 +299,7 @@ impl SettingsView {
         };
         div()
             .w(width)
+            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
             .child(
                 Select::new(&dropdown.state)
                     .small()

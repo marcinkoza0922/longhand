@@ -111,6 +111,7 @@ impl SettingsView {
                 .tooltip(format!("Back to the default: {}", default_label(setting)))
                 .on_click(cx.listener(move |this, _, _, cx| this.reset(setting, cx)))
         });
+        let active = focus.contains_focused(window, cx) || self.row_dropdown_open(setting.key, cx);
         let theme = cx.theme();
         div()
             .id(("settings-row", ix))
@@ -119,8 +120,7 @@ impl SettingsView {
             .px_3()
             .py_2()
             .rounded_md()
-            .when(focus.contains_focused(window, cx), |this| this.bg(theme.list_hover))
-            .when(focus.is_focused(window), |this| this.bg(theme.list_active))
+            .when(active, |this| this.bg(theme.list_active))
             .child(
                 h_flex()
                     .flex_wrap()

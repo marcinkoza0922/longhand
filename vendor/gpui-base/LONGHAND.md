@@ -284,6 +284,13 @@ Each is marked with a `// longhand:` comment.
     for oversized words. Files in `src/input/` include `rich.rs`,
     `base/{element,state}.rs` and `editor/display_map/`.
 
+29. **Fallback cap height for inline code backgrounds.** Fonts with OS/2 v1
+    tables (such as DejaVu Sans Mono) omit `sCapHeight`, so swash reports `0`
+    and `code_background` collapses the rounded pill around the baseline.
+    When `cap_height` is not positive, fall back to
+    `(font_size * 0.7).min(shaped_line.ascent)`. File:
+    `src/text/inline_flow.rs`.
+
 ## Upstream
 
 Not yet proposed upstream. A cursor-shape option would help any modal
