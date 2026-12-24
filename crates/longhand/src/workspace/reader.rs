@@ -227,7 +227,7 @@ impl Workspace {
                     .into(),
                 );
             } else if reader.settings.place.is_none() {
-                let cursor = self.annotated_editor().map_or(0, |e| e.read(cx).cursor(cx));
+                let cursor = self.annotated_editor(cx).map_or(0, |e| e.read(cx).cursor(cx));
                 if cursor > 0 {
                     reader.pending = reader.content.locate(id, cursor);
                 }

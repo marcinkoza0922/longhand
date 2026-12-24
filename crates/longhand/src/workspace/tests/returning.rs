@@ -28,7 +28,7 @@ fn click(cx: &mut VisualTestContext, selector: &'static str) {
 }
 
 fn cursor(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> usize {
-    ws.read_with(cx, |ws, cx| ws.annotated_editor().unwrap().read(cx).cursor(cx))
+    ws.read_with(cx, |ws, cx| ws.annotated_editor(cx).unwrap().read(cx).cursor(cx))
 }
 
 #[gpui::test]
@@ -98,7 +98,7 @@ fn transition_edits_stay_in_the_chapter_and_undo_in_their_own_scene(cx: &mut Tes
 
 fn comment(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> Option<std::ops::Range<usize>> {
     ws.read_with(cx, |ws, cx| {
-        let notes = ws.annotated_editor().unwrap().read(cx).annotations();
+        let notes = ws.annotated_editor(cx).unwrap().read(cx).annotations();
         let (note, range) = notes.iter().find(|(a, _)| a.kind == Kind::Comment).unwrap();
         assert_eq!(note.body, "Keep this image.");
         range.cloned()
@@ -169,7 +169,7 @@ fn a_stale_comparison_cannot_replace_new_prose(cx: &mut TestAppContext) {
     keys(window, "ctrl-k c enter");
     ws.update_in(window, |ws, window, cx| {
         let edit = (0..3, "The".to_owned(), "They".to_owned());
-        ws.annotated_editor().unwrap().update(cx, |editor, cx| assert!(editor.replace_matches(&[edit], window, cx)));
+        ws.annotated_editor(cx).unwrap().update(cx, |editor, cx| assert!(editor.replace_matches(&[edit], window, cx)));
     });
     window.run_until_parked();
     click(window, "restore-cut");
@@ -207,7 +207,7 @@ fn undo_the_cut_reanchors_a_comment_and_keeps_the_copy(cx: &mut TestAppContext) 
     assert_eq!(editor_text(&ws, window), "The boat sank.");
     assert_eq!(comment(&ws, window), Some(4..8));
     ws.read_with(window, |ws, cx| {
-        let editor = ws.annotated_editor().unwrap().read(cx);
+        let editor = ws.annotated_editor(cx).unwrap().read(cx);
         assert_eq!(editor.annotations().iter().find_map(|(a, _)| a.cut_text()), Some("boat "));
     });
 }

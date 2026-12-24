@@ -25,11 +25,11 @@ impl Workspace {
     }
 
     pub(super) fn reminder<'a>(&self, cx: &'a App) -> Option<&'a Annotation> {
-        latest(self.annotated_editor()?.read(cx))
+        latest(self.annotated_editor(cx)?.read(cx))
     }
 
     fn on_next_time(&mut self, _: &NextTime, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(editor) = self.annotated_editor() else {
+        let Some(editor) = self.annotated_editor(cx) else {
             return self.report("Open a scene to leave a reminder.".into(), cx);
         };
         let at = editor.read(cx).cursor(cx);
@@ -46,7 +46,7 @@ impl Workspace {
                 if body.is_empty() || body.contains(['\n', '\r']) {
                     return Err("Write one line for next time.".into());
                 }
-                if this.annotated_editor().as_ref() != Some(&editor)
+                if this.annotated_editor(cx).as_ref() != Some(&editor)
                     || this.reminder(cx) != before.as_ref()
                     || editor.read(cx).cursor(cx) != at
                 {
@@ -69,7 +69,7 @@ impl Workspace {
     }
 
     fn on_jump_to_reminder(&mut self, _: &JumpToReminder, window: &mut Window, cx: &mut Context<Self>) {
-        let (Some(editor), Some(note)) = (self.annotated_editor(), self.reminder(cx)) else {
+        let (Some(editor), Some(note)) = (self.annotated_editor(cx), self.reminder(cx)) else {
             return self.report("This scene has no reminder.".into(), cx);
         };
         let Some(place) = editor.read(cx).annotations().range(&note.id) else {
@@ -84,7 +84,7 @@ impl Workspace {
     }
 
     fn on_dismiss_reminder(&mut self, _: &DismissReminder, window: &mut Window, cx: &mut Context<Self>) {
-        let (Some(editor), Some(note)) = (self.annotated_editor(), self.reminder(cx)) else {
+        let (Some(editor), Some(note)) = (self.annotated_editor(cx), self.reminder(cx)) else {
             return self.report("This scene has no reminder.".into(), cx);
         };
         let id = note.id.clone();

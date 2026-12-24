@@ -108,23 +108,23 @@ impl Workspace {
         let (has, needs) = match name {
             // With no scene open it asks which.
             "workspace::NewFinding" => {
-                (self.annotated_editor().is_none() || self.has_passage(cx), "on some text in a scene")
+                (self.annotated_editor(cx).is_none() || self.has_passage(cx), "on some text in a scene")
             }
             "workspace::AddToFinding" => {
                 let open = self.project.findings().into_iter().any(|f| f.finding().status.is_open());
                 (open && self.has_passage(cx), "on some text in a scene, once a finding is open")
             }
             "scene_editor::ReplyToComment" => {
-                let editor = self.annotated_editor();
+                let editor = self.annotated_editor(cx);
                 (editor.is_some_and(|e| e.read(cx).comment_for_reply(cx).is_some()), "on a comment in a scene")
             }
             "picker::Annotations" => (self.has_annotations(cx), "in a scene with comments or suggestions"),
-            "workspace::NextTime" | "workspace::SaveSceneVersion" => (self.annotated_editor().is_some(), "in a scene"),
+            "workspace::NextTime" | "workspace::SaveSceneVersion" => (self.annotated_editor(cx).is_some(), "in a scene"),
             "workspace::JumpToReminder" | "workspace::DismissReminder" => {
                 (self.reminder(cx).is_some(), "in a scene with a reminder")
             }
             "workspace::ShowCuts" => (
-                self.annotated_editor().is_some_and(|e| e.read(cx).annotations().iter().any(|(a, _)| a.is_cut())),
+                self.annotated_editor(cx).is_some_and(|e| e.read(cx).annotations().iter().any(|(a, _)| a.is_cut())),
                 "in a scene with cuts or alternate versions",
             ),
             "workspace::ContinueReading" | "workspace::EditNextScene" | "workspace::EditPreviousScene" => {
@@ -232,7 +232,7 @@ impl Workspace {
 
     /// Whether a finding has a passage (a selection or word at the cursor).
     fn has_passage(&self, cx: &App) -> bool {
-        self.annotated_editor().is_some_and(|editor| editor.read(cx).annotation_range(cx).is_some())
+        self.annotated_editor(cx).is_some_and(|editor| editor.read(cx).annotation_range(cx).is_some())
     }
 
     /// Whether Go to annotation… has any to list.

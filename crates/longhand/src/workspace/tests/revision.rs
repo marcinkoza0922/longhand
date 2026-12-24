@@ -62,12 +62,12 @@ fn draw(cx: &mut VisualTestContext) {
 }
 
 fn text(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> String {
-    workspace.read_with(cx, |ws, cx| ws.annotated_editor().unwrap().read(cx).text(cx))
+    workspace.read_with(cx, |ws, cx| ws.annotated_editor(cx).unwrap().read(cx).text(cx))
 }
 
 fn set_cursor(workspace: &Entity<Workspace>, at: usize, cx: &mut VisualTestContext) {
     workspace.update(cx, |ws, cx| {
-        let editor = ws.annotated_editor().unwrap();
+        let editor = ws.annotated_editor(cx).unwrap();
         editor.update(cx, |editor, cx| editor.state().update(cx, |s, cx| s.set_selected_range(at..at, cx)));
     });
     cx.run_until_parked();
@@ -76,7 +76,7 @@ fn set_cursor(workspace: &Entity<Workspace>, at: usize, cx: &mut VisualTestConte
 /// The open scene's revision marks: (text now, original, pass).
 fn marks(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Vec<(String, String, String)> {
     workspace.read_with(cx, |ws, cx| {
-        let editor = ws.annotated_editor().unwrap().read(cx);
+        let editor = ws.annotated_editor(cx).unwrap().read(cx);
         let text = editor.text(cx);
         (editor.annotations().iter())
             .filter(|(a, _)| a.is_revision())
@@ -133,7 +133,7 @@ fn a_pass_started_by_name_marks_edits_and_is_remembered(cx: &mut TestAppContext)
         run(cx, "ctrl-shift-o");
         cx.simulate_input("Not yet");
         run(cx, "enter");
-        let cursor = workspace.read_with(cx, |ws, cx| ws.annotated_editor().unwrap().read(cx).cursor(cx));
+        let cursor = workspace.read_with(cx, |ws, cx| ws.annotated_editor(cx).unwrap().read(cx).cursor(cx));
         assert_eq!(cursor, PROSE.len());
         workspace.update(cx, |ws, cx| ws.shutdown(cx));
     }

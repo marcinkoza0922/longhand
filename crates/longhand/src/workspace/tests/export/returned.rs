@@ -66,7 +66,7 @@ fn count(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> usize {
 }
 
 fn text(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> String {
-    ws.read_with(cx, |ws, cx| ws.annotated_editor().unwrap().read(cx).text(cx))
+    ws.read_with(cx, |ws, cx| ws.annotated_editor(cx).unwrap().read(cx).text(cx))
 }
 
 #[gpui::test]

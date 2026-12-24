@@ -52,7 +52,7 @@ fn saved_table_has_group_controls_and_opens_the_linked_words(cx: &mut TestAppCon
     press("dataset-open-0", cx);
     ws.read_with(cx, |ws, cx| {
         assert_eq!(ws.open_scene_id(), Some(&scene));
-        assert_eq!(ws.annotated_editor().unwrap().read(cx).selection(cx), expected);
+        assert_eq!(ws.annotated_editor(cx).unwrap().read(cx).selection(cx), expected);
         assert_eq!(scene, Slug::new("untitled-scene").unwrap());
     });
 }

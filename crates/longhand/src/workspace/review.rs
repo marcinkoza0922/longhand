@@ -134,10 +134,9 @@ impl Workspace {
     /// and in each, by place in the text (orphans last). The open scene's
     /// come live from its editor.
     fn note_items(&self, cx: &App) -> Vec<NoteItem> {
-        let open = self.open_scene_id().cloned();
-        let live = self.annotated_editor().map(|editor| {
+        let live = self.annotated_scene(cx).map(|(id, editor)| {
             let editor = editor.read(cx);
-            (editor.annotations().clone(), editor.text(cx))
+            (id, editor.annotations().clone(), editor.text(cx))
         });
         let mut unplaced: Vec<Slug> = self.project.unplaced_scenes().into_iter().cloned().collect();
         unplaced.sort();
@@ -145,8 +144,8 @@ impl Workspace {
         let mut out = Vec::new();
         for scene in scenes {
             let saved;
-            let (annotations, text) = match (&open, &live) {
-                (Some(id), Some((annotations, text))) if *id == scene => (annotations, text.as_str()),
+            let (annotations, text) = match &live {
+                Some((id, annotations, text)) if *id == scene => (annotations, text.as_str()),
                 _ => {
                     saved = self.project.annotations(&scene);
                     (&saved, self.project.scene(&scene).map_or("", |s| s.prose()))

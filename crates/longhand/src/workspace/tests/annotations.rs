@@ -45,14 +45,14 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspa
 
 fn select(workspace: &Entity<Workspace>, range: std::ops::Range<usize>, cx: &mut VisualTestContext) {
     workspace.update(cx, |ws, cx| {
-        let editor = ws.annotated_editor().unwrap();
+        let editor = ws.annotated_editor(cx).unwrap();
         editor.update(cx, |editor, cx| editor.state().update(cx, |s, cx| s.set_selected_range(range, cx)));
     });
     cx.run_until_parked();
 }
 
 fn text(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> String {
-    workspace.read_with(cx, |ws, cx| ws.annotated_editor().unwrap().read(cx).text(cx))
+    workspace.read_with(cx, |ws, cx| ws.annotated_editor(cx).unwrap().read(cx).text(cx))
 }
 
 /// An annotation as the tests look at it: id, kind, status, range, body.
@@ -61,7 +61,7 @@ type Row = (String, Kind, Status, Option<std::ops::Range<usize>>, String);
 /// Every annotation of the open scene.
 fn annotations(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Vec<Row> {
     workspace.read_with(cx, |ws, cx| {
-        let editor = ws.annotated_editor().unwrap();
+        let editor = ws.annotated_editor(cx).unwrap();
         let all = editor.read(cx).annotations();
         all.iter().map(|(a, r)| (a.id.clone(), a.kind.clone(), a.status, r.cloned(), a.body.clone())).collect()
     })
@@ -127,7 +127,7 @@ fn a_comment_follows_edits_and_is_anchored_after_reopening(cx: &mut TestAppConte
     assert_eq!(comment.3, Some(20..28));
     assert_eq!(&text(&workspace, cx)[20..28], "Dockside");
     run(cx, "ctrl-alt-h");
-    let marks = workspace.read_with(cx, |ws, cx| ws.annotated_editor().unwrap().read(cx).marks());
+    let marks = workspace.read_with(cx, |ws, cx| ws.annotated_editor(cx).unwrap().read(cx).marks());
     assert_eq!(marks.len(), 1, "its mark is set once marks are shown");
 }
 
@@ -160,7 +160,7 @@ fn suggestions_apply_as_one_undo_step_and_ask_when_the_text_changed(cx: &mut Tes
     run(cx, "ctrl-z");
 
     // A suggestion whose text was edited since asks before applying.
-    workspace.update(cx, |ws, cx| ws.annotated_editor().unwrap().update(cx, |e, cx| e.remove_annotation(&id, cx)));
+    workspace.update(cx, |ws, cx| ws.annotated_editor(cx).unwrap().update(cx, |e, cx| e.remove_annotation(&id, cx)));
     select(&workspace, 15..23, cx);
     run(cx, "ctrl-alt-shift-m");
     cx.simulate_input("the docks");
@@ -184,7 +184,7 @@ fn dont_link_here_unlinks_the_name_and_the_mention_after_saving(cx: &mut TestApp
     assert_eq!(mentions(&workspace, cx), vec![(slug("mara-voss"), 2)]);
     select(&workspace, 1..1, cx);
     run(cx, "ctrl-alt-shift-k");
-    let linked = workspace.read_with(cx, |ws, cx| ws.annotated_editor().unwrap().read(cx).mention_at(1));
+    let linked = workspace.read_with(cx, |ws, cx| ws.annotated_editor(cx).unwrap().read(cx).mention_at(1));
     assert_eq!(linked, None, "the editor stops linking it at once");
     run(cx, "ctrl-s");
     assert_eq!(mentions(&workspace, cx), vec![(slug("mara-voss"), 1)], "the mention index follows on save");
@@ -195,7 +195,7 @@ fn dont_link_here_unlinks_the_name_and_the_mention_after_saving(cx: &mut TestApp
     run(cx, "ctrl-alt-k");
     cx.simulate_input("Mara");
     run(cx, "enter");
-    let linked = workspace.read_with(cx, |ws, cx| ws.annotated_editor().unwrap().read(cx).mention_at(17));
+    let linked = workspace.read_with(cx, |ws, cx| ws.annotated_editor(cx).unwrap().read(cx).mention_at(17));
     assert_eq!(linked, Some(slug("mara-voss")));
     run(cx, "ctrl-s");
     assert_eq!(mentions(&workspace, cx), vec![(slug("mara-voss"), 2)]);
@@ -238,14 +238,14 @@ fn orphans_are_placed_from_the_inspector(cx: &mut TestAppContext) {
 
     // Jumping from the inspector puts the cursor there.
     request(cx, AnnotationRequest::Jump("b2".into()));
-    assert_eq!(workspace.read_with(cx, |ws, cx| ws.annotated_editor().unwrap().read(cx).cursor(cx)), 32);
+    assert_eq!(workspace.read_with(cx, |ws, cx| ws.annotated_editor(cx).unwrap().read(cx).cursor(cx)), 32);
 
     // So does the annotation picker.
     select(&workspace, 0..0, cx);
     run(cx, "ctrl-shift-o");
     cx.simulate_input("Cut");
     run(cx, "enter");
-    assert_eq!(workspace.read_with(cx, |ws, cx| ws.annotated_editor().unwrap().read(cx).cursor(cx)), 15);
+    assert_eq!(workspace.read_with(cx, |ws, cx| ws.annotated_editor(cx).unwrap().read(cx).cursor(cx)), 15);
 
     // Someone else's comment: deleting it asks first.
     request(cx, AnnotationRequest::Delete("a1".into()));
@@ -349,4 +349,67 @@ fn deleting_a_thread_asks_first(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(!dialog_open(cx));
     assert!(annotations(&workspace, cx).is_empty());
+}
+
+#[gpui::test]
+fn annotates_a_scene_directly_in_continuous_draft(cx: &mut TestAppContext) {
+    use crate::binder::BinderRef;
+    use crate::editor::annotations::{AddComment, MarkAsTodo, ReplyToComment};
+
+    let (_dir, root, workspace, cx) = setup(cx);
+    // Add a second scene in the same chapter so Continuous draft mounts two inline editors.
+    let chapter = workspace.read_with(cx, |ws, _| ws.project.chapters().next().unwrap().id.clone());
+    let second = workspace.update(cx, |ws, _| {
+        let id = ws.project.create_scene(&chapter, "Harbour").unwrap();
+        ws.project.save_scene_prose(&id, "The harbour lights blinked in the fog.").unwrap();
+        id
+    });
+
+    // Open the chapter in Continuous draft and focus the second scene's inline editor.
+    workspace.update_in(cx, |ws, window, cx| ws.open_item(BinderRef::Section(chapter), true, window, cx));
+    cx.run_until_parked();
+    assert_eq!(second.as_str(), "harbour");
+    let bounds = cx.debug_bounds("reading-scene-harbour").expect("second scene rendered");
+    cx.simulate_click(bounds.center(), gpui::Modifiers::default());
+    cx.run_until_parked();
+
+    // Select "harbour" in the second scene and add a comment.
+    select(&workspace, 4..11, cx);
+    cx.dispatch_action(AddComment);
+    cx.run_until_parked();
+    cx.simulate_input("Check the lighting.");
+    run(cx, "ctrl-enter");
+    assert_eq!(notice(&workspace, cx), None);
+
+    // Reply to the comment and mark another passage as TODO.
+    select(&workspace, 6..6, cx);
+    cx.dispatch_action(ReplyToComment);
+    cx.run_until_parked();
+    cx.simulate_input("Confirmed.");
+    run(cx, "ctrl-enter");
+    assert_eq!(notice(&workspace, cx), None);
+
+    select(&workspace, 12..18, cx);
+    cx.dispatch_action(MarkAsTodo);
+    cx.run_until_parked();
+    cx.simulate_input("Describe the fog");
+    run(cx, "enter");
+    assert_eq!(notice(&workspace, cx), None);
+
+    let all = annotations(&workspace, cx);
+    assert_eq!(all.len(), 3);
+    assert_eq!((all[0].1.clone(), all[0].3.clone()), (Kind::Comment, Some(4..11)));
+    assert_eq!((all[1].1.clone(), all[1].3.clone()), (Kind::Comment, None));
+    assert_eq!((all[2].1.clone(), all[2].3.clone()), (Kind::Todo, Some(12..18)));
+
+    // Inspector lists the active inline scene's annotations live.
+    let list = workspace.read_with(cx, |ws, cx| ws.annotation_list(cx)).unwrap();
+    assert_eq!(list.open.len(), 2);
+
+    // Saving writes the annotations to the second scene's file, not the first's.
+    run(cx, "ctrl-s");
+    let saved = fs::read_to_string(root.join(format!("annotations/{second}.jsonl"))).unwrap();
+    assert!(saved.contains(r#""quote":"harbour""#), "{saved}");
+    assert!(saved.contains("Describe the fog"), "{saved}");
+    assert!(!root.join(NOTES).exists(), "first scene was not touched");
 }

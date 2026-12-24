@@ -26,7 +26,7 @@ impl Workspace {
     pub(super) fn sync_findings(&mut self, cx: &mut Context<Self>) {
         let open = self.project.open_findings();
         self.story_doc.set_open_findings(open, cx);
-        let (Some(editor), Some(id)) = (self.annotated_editor(), self.open_scene_id().cloned()) else { return };
+        let Some((id, editor)) = self.annotated_scene(cx) else { return };
         let mut passages = self.project.scene_passages(&id);
         let editor_ref = editor.read(cx);
         let text = editor_ref.text_str();

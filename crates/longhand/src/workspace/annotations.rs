@@ -6,6 +6,7 @@
 //! (`editor/annotations.rs`).
 
 use gpui_kit::*;
+use longhand_core::Slug;
 use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind};
 
 use super::{Doc, Workspace};
@@ -15,6 +16,7 @@ use crate::editor::annotations::{
     AddComment, AddProvisionalText, AddSuggestion, AddTodoText, MarkAsProvisional, MarkAsTodo, ReplyToComment, excerpt,
 };
 use crate::inspector::{AnnotationList, AnnotationRequest};
+use crate::manuscript::ManuscriptDoc;
 
 /// How much of the annotated text a reply prompt quotes.
 const QUOTE_CHARS: usize = 60;
@@ -29,7 +31,7 @@ struct Passage {
 impl Passage {
     fn attach(&self, note: Annotation, ws: &Workspace, cx: &mut App) -> Result<(), String> {
         let editor = self.editor.read(cx);
-        if ws.annotated_editor().as_ref() != Some(&self.editor)
+        if ws.annotated_editor(cx).as_ref() != Some(&self.editor)
             || editor.passage_range(cx) != self.range
             || editor.text(cx).get(self.range.clone()) != Some(self.source.as_str())
         {
@@ -64,17 +66,23 @@ impl Workspace {
         if !self.prose_selection(window, cx).scene {
             return None;
         }
-        let editor = self.annotated_editor()?;
+        let editor = self.annotated_editor(cx)?;
         let range = editor.read(cx).passage_range(cx);
         let source = editor.read(cx).text(cx).get(range.clone())?.to_owned();
         let quote = editor.read(cx).quote(range.clone())?;
         Some(Passage { editor, range, source, quote })
     }
 
-    /// The open scene's editor: the only one that takes annotations.
-    pub(super) fn annotated_editor(&self) -> Option<Entity<SceneEditor>> {
-        match &self.pane.open.as_ref()?.doc {
-            Doc::Scene(editor) => Some(editor.clone()),
+    /// The scene currently taking annotations — either a single open scene or
+    /// the active inline scene in Continuous draft — together with its editor.
+    pub(super) fn annotated_scene(&self, cx: &App) -> Option<(Slug, Entity<SceneEditor>)> {
+        let open = self.pane.open.as_ref()?;
+        match &open.doc {
+            Doc::Scene(editor) => Some((open.scene_id()?.clone(), editor.clone())),
+            Doc::Manuscript(ManuscriptDoc::Reading(view)) => {
+                let view = view.read(cx);
+                Some((view.active_scene()?.clone(), view.active_editor()?))
+            }
             Doc::Entity(_)
             | Doc::Note(_)
             | Doc::Timeline(_)
@@ -82,7 +90,9 @@ impl Workspace {
             | Doc::Findings(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
-            | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
+            | Doc::Research(_)
+            | Doc::Editorial(_)
+            | Doc::Manual(_)
             | Doc::Settings(_)
             | Doc::History(_)
             | Doc::Progress(_)
@@ -91,9 +101,14 @@ impl Workspace {
         }
     }
 
+    /// The active scene's editor: the only one that takes annotations.
+    pub(super) fn annotated_editor(&self, cx: &App) -> Option<Entity<SceneEditor>> {
+        self.annotated_scene(cx).map(|(_, editor)| editor)
+    }
+
     /// The open scene's editor, or a note in the status bar.
     fn editor_for_annotations(&mut self, cx: &mut Context<Self>) -> Option<Entity<SceneEditor>> {
-        let editor = self.annotated_editor();
+        let editor = self.annotated_editor(cx);
         if editor.is_none() {
             self.report("Comments and suggestions belong to scenes: open a scene first.".into(), cx);
         }
@@ -110,7 +125,7 @@ impl Workspace {
 
     /// The open scene's annotations for the inspector, live from its editor.
     pub(super) fn annotation_list(&self, cx: &App) -> Option<AnnotationList> {
-        let editor = self.annotated_editor()?.read(cx);
+        let editor = self.annotated_editor(cx)?.read(cx);
         Some(AnnotationList::new(editor.annotations(), &editor.text(cx)).with_passes(&self.pass_infos()))
     }
 

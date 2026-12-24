@@ -138,7 +138,7 @@ impl Workspace {
             }
         }
         let selection =
-            self.open_scene_id().cloned().zip(self.annotated_editor().map(|e| e.read(cx).passage_range(cx)));
+            self.annotated_scene(cx).map(|(id, e)| (id, e.read(cx).passage_range(cx)));
         let name = file_name(&path);
         self.report_info(format!("Comparing {name}…").into(), None, cx);
         let task = cx.background_spawn(async move {

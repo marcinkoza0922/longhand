@@ -44,7 +44,7 @@ fn preview_then_save_suggest_and_undo_without_losing_emphasis(cx: &mut TestAppCo
     click(cx, "rule-suggest");
     assert_eq!(editor_text(&ws, cx), text);
     ws.read_with(cx, |ws, cx| {
-        let editor = ws.annotated_editor().unwrap().read(cx);
+        let editor = ws.annotated_editor(cx).unwrap().read(cx);
         let (note, range) = editor.annotations().iter().next().unwrap();
         assert_eq!(note.replacement.as_deref(), Some("harbourmaster"));
         assert_eq!(&text[range.unwrap().clone()], "harbour master");
@@ -97,7 +97,7 @@ fn stats_work_without_rules_and_the_optional_scene_check_obeys_clean_page(cx: &m
     }
     click(cx, "rule-live");
     click(cx, "rule-stat-0");
-    ws.read_with(cx, |ws, cx| assert_eq!(ws.annotated_editor().unwrap().read(cx).selection(cx), 0..18));
+    ws.read_with(cx, |ws, cx| assert_eq!(ws.annotated_editor(cx).unwrap().read(cx).selection(cx), 0..18));
     cx.executor().advance_clock(Duration::from_secs(1));
     cx.run_until_parked();
     assert!(cx.debug_bounds("rule-status").is_some());
@@ -149,7 +149,7 @@ fn external_edit_between_preview_and_click_cannot_receive_a_stale_suggestion(cx:
     cx.run_until_parked();
     assert_eq!(editor_text(&ws, cx), "A captain.");
     ws.read_with(cx, |ws, cx| {
-        assert!(ws.annotated_editor().unwrap().read(cx).annotations().iter().next().is_none());
+        assert!(ws.annotated_editor(cx).unwrap().read(cx).annotations().iter().next().is_none());
     });
 }
 
@@ -189,7 +189,7 @@ fn frequent_phrase_opens_its_sentence_after_emphasis(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     ws.read_with(cx, |ws, cx| {
-        let range = ws.annotated_editor().unwrap().read(cx).selection(cx);
+        let range = ws.annotated_editor(cx).unwrap().read(cx).selection(cx);
         assert_eq!(&text[range], "Long night, long night.");
     });
 }

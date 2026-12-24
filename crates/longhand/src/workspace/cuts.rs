@@ -40,7 +40,7 @@ impl Workspace {
     }
 
     fn on_move_to_cuts(&mut self, _: &MoveToCuts, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(editor) = self.annotated_editor() else {
+        let Some(editor) = self.annotated_editor(cx) else {
             return self.report("Open a scene to set a passage aside.".into(), cx);
         };
         if !self.prose_selection(window, cx).scene {
@@ -64,7 +64,7 @@ impl Workspace {
     }
 
     fn on_save_version(&mut self, _: &SaveSceneVersion, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(editor) = self.annotated_editor() else {
+        let Some(editor) = self.annotated_editor(cx) else {
             return self.report("Open a scene to save a version.".into(), cx);
         };
         self.prompt(
@@ -73,7 +73,7 @@ impl Workspace {
             String::new(),
             "Save",
             move |this, name, _, cx| {
-                if this.annotated_editor().as_ref() != Some(&editor) {
+                if this.annotated_editor(cx).as_ref() != Some(&editor) {
                     return Err("The open scene changed.".into());
                 }
                 if name.trim().is_empty() {
@@ -96,7 +96,7 @@ impl Workspace {
     }
 
     pub(super) fn show_cuts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(editor) = self.annotated_editor() else {
+        let Some(editor) = self.annotated_editor(cx) else {
             return self.report("Open a scene to see its cuts.".into(), cx);
         };
         let mut cuts: Vec<_> = editor.read(cx).annotations().iter().filter(|(a, _)| a.is_cut()).collect();
@@ -129,7 +129,7 @@ impl Workspace {
 
     fn preview_cut(&mut self, editor: &Entity<SceneEditor>, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         let live = editor.read(cx);
-        let Some(cut) = live.annotations().get(id).filter(|_| self.annotated_editor().as_ref() == Some(editor)) else {
+        let Some(cut) = live.annotations().get(id).filter(|_| self.annotated_editor(cx).as_ref() == Some(editor)) else {
             return self.report("The scene or its cuts changed. Open Cuts again.".into(), cx);
         };
         let Some(copy) = cut.cut_text().map(str::to_owned) else {
@@ -237,7 +237,7 @@ impl Workspace {
         let editor = preview.editor.read(cx);
         let notes = editor.annotations();
         let id = &preview.cut.id;
-        if self.annotated_editor().as_ref() != Some(&preview.editor)
+        if self.annotated_editor(cx).as_ref() != Some(&preview.editor)
             || editor.text(cx) != preview.draft
             || notes.get(id) != Some(&preview.cut)
             || notes.restore_cut(id, &preview.draft) != preview.edit
