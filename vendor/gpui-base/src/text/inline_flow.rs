@@ -1530,6 +1530,13 @@ fn code_background(
             window.text_system().cap_height(font, font_size)
         })
         .fold(Pixels::ZERO, Pixels::max);
+    // longhand: OS/2 v1 fonts such as DejaVu Sans Mono omit sCapHeight, so
+    // swash reports 0 and the pill collapses around the baseline.
+    let cap_height = if cap_height > Pixels::ZERO {
+        cap_height
+    } else {
+        (font_size * 0.7).min(shaped_line.ascent)
+    };
     let vertical_padding = font_size * 0.125 + shaped_line.descent / 2.;
     let color = highlights
         .iter()

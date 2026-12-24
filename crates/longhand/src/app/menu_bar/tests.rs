@@ -242,7 +242,7 @@ fn the_welcome_screens_help_menu_opens_the_manual(cx: &mut TestAppContext) {
     let (app, cx) = open(Preset::Standard, None, cx);
     cx.simulate_keystrokes("alt-h");
     let items = open_menu(&app, cx).expect("Alt+H opens Help");
-    for label in ["Manual", "Search the Manual…", "Keyboard Reference", "About Longhand…"] {
+    for label in ["Manual", "Search Manual", "Keyboard Reference", "About Longhand…"] {
         assert!(enabled(&items, label), "{label}: {items:?}");
     }
     cx.simulate_keystrokes("enter");

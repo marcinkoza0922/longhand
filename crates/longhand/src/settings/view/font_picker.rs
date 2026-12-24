@@ -118,6 +118,10 @@ impl SettingsView {
         self.font_pickers.values().any(|p| p.state.read(cx).is_open())
     }
 
+    pub(super) fn font_picker_row_open(&self, key: &str, cx: &App) -> bool {
+        self.font_pickers.get(key).is_some_and(|p| p.state.read(cx).is_open())
+    }
+
     pub(super) fn open_font_picker(
         &mut self,
         setting: &'static Setting,
@@ -137,6 +141,7 @@ impl SettingsView {
         let Some(picker) = self.font_pickers.get(setting.key) else { return div().into_any_element() };
         div()
             .w(px(240.))
+            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
             .child(
                 Combobox::new(&picker.state)
                     .small()

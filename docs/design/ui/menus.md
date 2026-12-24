@@ -87,12 +87,11 @@ Grammar, Zoom ▸ Zoom In (`Ctrl+=`), Zoom Out (`Ctrl+-`), Reset Zoom
 (checked: the active one).
 
 **Go.** Back (`Alt+Left`), Forward (`Alt+Right`), Previous Scene, Next Scene
-· Command Palette (`Ctrl+Shift+P`), Scene… (`Ctrl+P`), Entry…
+· Open Command Palette (`Ctrl+Shift+P`), Scene… (`Ctrl+P`), Entry…
 (`Ctrl+Shift+E`), Anything… (`Ctrl+T`), Recent (`Ctrl+R`), Annotations…
-(`Ctrl+Shift+O`) · Go to Entry (`F12`), Next and Previous Review Item
-(`F7`, `Shift+F7`), Next and Previous Spelling or Grammar Issue (`F8`,
-`Shift+F8`) · Focus Binder, Editor, Other Pane (`F6`), Inspector, Bottom
-Panel (`Ctrl+1`–`Ctrl+4`).
+(`Ctrl+Shift+O`) · Go to Codex Entry (`F12`, enabled when the cursor is on a
+linked name), Next and Previous Review Item (`F7`, `Shift+F7`) · Focus Binder,
+Editor, Other Pane (`F6`), Inspector, Bottom Panel (`Ctrl+1`–`Ctrl+4`).
 
 **Story.** Replaces the former Project, Codex and Revise menus: New Entry
 (`Ctrl+Alt+E`), New Type, New Event, New Fact, New Thread, New Calendar ·
@@ -107,7 +106,7 @@ Editorial ▸ (Style Sheet, Standing Instructions, Agent Instructions, Checks
 and Review Brief, Rules and Prose Statistics · Open Agent, Choose Agent…) · Edit Structure…, Manage
 Schemas…, Explore Manuscript Datasets….
 
-**Help.** Manual (`F1`), Search the Manual (`Shift+F1`), Keyboard Reference
+**Help.** Manual (`F1`), Search Manual (`Shift+F1`), Keyboard Reference
 (the manual's Keyboard chapter) · Open the Sample Novel · About Longhand.
 
 Replace in Project opens the same Search tab as Find in Project, with the

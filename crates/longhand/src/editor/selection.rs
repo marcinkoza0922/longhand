@@ -11,6 +11,7 @@ use super::SceneEditor;
 pub(crate) struct ProseSelection {
     pub scene: bool,
     pub nonblank: bool,
+    pub codex_entry: bool,
 }
 
 impl Global for ProseSelection {}
@@ -27,6 +28,7 @@ impl ProseSelection {
             }
             "workspace::MoveToCuts" if !self.scene || !self.nonblank => Some("with prose selected in a scene"),
             "workspace::SendSelectionToNotes" if !self.nonblank => Some("with prose selected"),
+            "scene_editor::GoToEntity" if !self.codex_entry => Some("on a linked name"),
             _ => None,
         }
     }
@@ -35,10 +37,11 @@ impl ProseSelection {
 impl SceneEditor {
     /// For the context menu, and for the workspace when the prose has focus.
     pub(crate) fn selected_prose(&self, cx: &App) -> ProseSelection {
+        let codex_entry = self.target_at(self.selection(cx).start).is_some_and(|t| t.is_name());
         let Some(text) = self.text.get(self.passage_range(cx)).filter(|t| !t.is_empty()) else {
-            return ProseSelection::default();
+            return ProseSelection { codex_entry, ..ProseSelection::default() };
         };
-        ProseSelection { scene: self.annotations.enabled(), nonblank: !text.trim().is_empty() }
+        ProseSelection { scene: self.annotations.enabled(), nonblank: !text.trim().is_empty(), codex_entry }
     }
 
     /// Quote what was highlighted, omitting the formatting hidden by this
