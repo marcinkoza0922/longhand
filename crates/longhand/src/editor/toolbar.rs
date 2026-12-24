@@ -103,7 +103,7 @@ impl SceneEditor {
 
     pub(crate) fn toolbar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let focus = self.state.read(cx).focus_handle(cx);
-        let scene = self.title.is_some();
+        let scene = self.title.is_some() || self.inline_boundaries;
         // Avoid parsing the scene again on unrelated redraws (e.g. hover).
         if self.toolbar_state.is_none() {
             self.toolbar_state = Some(self.current_format(cx));

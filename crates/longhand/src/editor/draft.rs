@@ -186,7 +186,7 @@ impl SceneEditor {
     }
 
     pub(super) fn draft_actions(&self, root: Div, cx: &mut Context<Self>) -> Div {
-        if self.title.is_none() {
+        if self.title.is_none() && !self.inline_boundaries {
             return root;
         }
         root.on_action(cx.listener(|this, _: &DraftFormat, w, cx| this.draft_action("character", w, cx)))

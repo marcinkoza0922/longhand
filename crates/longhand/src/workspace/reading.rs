@@ -101,6 +101,24 @@ impl Workspace {
                 | SceneEditorEvent::BoundaryDown => {}
             }
         });
+        cx.subscribe_in(&editor, window, |this, _, event: &crate::editor::draft::StyleEdit, window, cx| {
+            if this.project.manifest.styles.get(&event.id) != event.before.as_ref() {
+                return this.report("The style changed elsewhere. Kept the newer definition.".into(), cx);
+            }
+            match this.project.update_style(&event.id, event.after.clone()) {
+                Err(e) => this.report_error(e, cx),
+                Ok(()) => {
+                    this.refresh_styles(cx);
+                    this.schedule_save(window, cx);
+                }
+            }
+        })
+        .detach();
+        cx.subscribe_in(&editor, window, |this, editor, event: &crate::editor::draft::Request, window, cx| {
+            this.lead_from(editor.entity_id(), window, cx);
+            this.draft_dialog(editor.clone(), event.0, window, cx);
+        })
+        .detach();
         view.update(cx, |v, cx| v.mount_editor(scene_id, editor, ws_sub, focus_at, window, cx));
     }
 
