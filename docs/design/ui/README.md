@@ -128,6 +128,46 @@ The app, its messages and the manual say (milestone 19):
   the settings, the places keys apply and the manual, and fail on an old
   word.
 
+### Action verbs
+
+| Action | Use | Notes |
+|---|---|---|
+| Move to a location or passage in text | **Jump to** | Cuts, reminders, rule results, passage previews. |
+| Open a picker or named destination | **Go to …** | `Go to scene…`, `Go to entry…`, `Go to anything…`. |
+| Move keyboard focus to a panel or pane | **Focus** | `Focus binder`, `Focus editor`, `Focus other pane`. |
+| Un-hide a filtered item | **Reveal** | Clearing the binder filter to show an item. |
+| Open an item, document, or view | **Open** | Prefer `Open entry` to `Open sheet`. |
+| Permanently delete an item | **Delete** / **Delete…** | Add `…` when a confirmation dialog opens. |
+| Detach without deleting the underlying item | **Remove** | E.g. export cover, link override, thread link (`Remove from thread`). |
+| Empty a filter, selection, or mark | **Clear** | `Clear filter`, `Clear mark`, `Clear selection`. |
+| Drop unsaved edits or a draft | **Discard** | `Discard changes`. |
+| Approve or turn down a proposal | **Accept** / **Reject** | In Project review. |
+| Approve or turn down a suggestion | **Apply** / **Reject** | In annotation cards and Scene review. |
+| Approve or undo a revision-pass mark | **Accept** / **Revert** | In the revision bar. |
+| Close out a comment or fixed finding | **Resolve** | Findings that aren't a problem use **Dismiss**. |
+| Mark an agent-authored item as checked | **Mark reviewed** | `workspace::MarkConfirmed` (`agent` → `confirmed`). |
+| Clear staleness after checking changed scenes | **Mark up to date** | `workspace::MarkUpToDate` (distinct from **Mark reviewed**). |
+| Bring back a saved version or cut | **Restore** | `Restore passage`, `Restore version`, `Restore from History`. |
+| Step back an edit, binder action, or agent task | **Undo** | `Undo binder change`, `Undo this agent task`. |
+| Return defaults or sample novel to initial state | **Reset** | `Reset sample novel…`. |
+| Create a binder item, view, finding, or entry | **New** / **New …** | Use **Create** for full projects (`Create project`) and **Add** for attaching to an existing container (`Add comment…`, `Add to dictionary`). |
+| Search text across the project or open document | **Find** | `Find in project`, `Replace in project`. |
+| Narrow a shown list or tree | **Filter** | `Filter binder`, `Filter commands`, `Filter mentions and references…`. |
+| Search a picker or dropdown list | **Search** | `Search icons`, `Search the manual…`. |
+
+### Formatting
+
+- **Ellipsis (`…`)**: Unicode `…`, never ASCII `...`. Add `…` when a command
+  or button opens a dialog, picker, or follow-up step; omit when it acts
+  immediately.
+- **Capitalization**: Menu bar items use Title Case; palette commands, buttons,
+  tabs, tooltips, placeholders, and panel headers use sentence case.
+- **Separators**: Use `›` for menu and settings paths (`File › Customize
+  Project…`, `Project settings › Export`), never `→`. Use `:` for area-scoped
+  command prefixes in the palette (`Editorial: style sheet`).
+- **Conjunctions & spelling**: Write `and` instead of `&` (`Spelling and
+  grammar`). Use US English (`capitalized`, not `capitalised`).
+
 ## Startup
 
 When creating a project, **Start writing** opens the first document. When
