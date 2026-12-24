@@ -74,11 +74,7 @@ impl ReadingView {
         // The column, centred on the sheet. Inline editors supply their own
         // TEXT_PADDING so their text aligns with rendered paragraphs.
         let is_last = ix + 1 == self.rows.len();
-        let bottom_pad = if is_last && self.typewriter_on {
-            px((self.list.viewport_bounds().size.height.as_f32() * 0.5).max(0.))
-        } else {
-            px(0.)
-        };
+        let bottom_pad = if is_last { self.typewriter_pad.unwrap_or(px(0.)) } else { px(0.) };
         let col = div()
             .w_full()
             .max_w(self.column)
@@ -182,9 +178,15 @@ fn combine(styles: Vec<(std::ops::Range<usize>, HighlightStyle)>) -> Vec<(std::o
 impl Render for ReadingView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let typewriter_on = crate::editor::typewriter::enabled(cx);
-        let became_typewriter = typewriter_on && !self.typewriter_on;
-        if self.typewriter_on != typewriter_on {
-            self.typewriter_on = typewriter_on;
+        let became_typewriter = typewriter_on && self.typewriter_pad.is_none();
+        let next_pad = typewriter_on.then(|| px((self.list.viewport_bounds().size.height.as_f32() * 0.5).max(0.)));
+        let pad_changed = match (self.typewriter_pad, next_pad) {
+            (Some(a), Some(b)) => (a - b).abs() > px(0.5),
+            (None, None) => false,
+            (Some(_), None) | (None, Some(_)) => true,
+        };
+        if pad_changed {
+            self.typewriter_pad = next_pad;
             self.list.remeasure();
         }
         if became_typewriter {

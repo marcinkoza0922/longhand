@@ -486,7 +486,7 @@ impl PrepaintCaretGeometry {
 type InteractiveEdit = fn(&str, Range<usize>, &str, Option<bool>) -> (Range<usize>, String, usize);
 
 // longhand: in-flight vertical smooth scroll animation state.
-struct SmoothScroll {
+pub(super) struct SmoothScroll {
     target_y: f64,
     _task: gpui::Task<()>,
 }
@@ -633,7 +633,7 @@ pub struct InputBaseState<M: InputModeKind> {
     pub(crate) deferred_scroll_y_f64: Option<f64>,
     // longhand: optional vertical scroll easing for cursor reveals.
     smooth_scroll_duration: Option<std::time::Duration>,
-    smooth_scroll: Option<SmoothScroll>,
+    pub(super) smooth_scroll: Option<SmoothScroll>,
     // longhand: byte, wrap affinity and viewport y to keep through one reflow.
     pub(super) reflow_anchor: Option<(usize, bool, f64)>,
     pub(crate) last_synced_handle_y: Cell<Pixels>,
@@ -3848,6 +3848,11 @@ impl<M: InputModeKind> InputBaseState<M> {
         duration: std::time::Duration,
         cx: &mut Context<Self>,
     ) {
+        // longhand: hold `from_y` on the frame that starts the smooth scroll so
+        // `TextElement::compute_scroll_y` doesn't snap to `target_y` before the
+        // first animation tick fires (which would teleport and then snap back).
+        self.deferred_scroll_offset = Some(point(x, px(from_y as f32)));
+        self.deferred_scroll_y_f64 = Some(from_y);
         let start = cx.background_executor().now();
         let frame = std::time::Duration::from_millis(16);
         let task = cx.spawn(async move |this, cx| {

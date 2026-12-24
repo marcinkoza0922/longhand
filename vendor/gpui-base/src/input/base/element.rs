@@ -1712,7 +1712,12 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
         let is_selected_all = selected_range.len() == state.text.len();
         let selection_changed = state.last_selected_range != Some(selected_range);
         let auto_scrolling = state.auto_scroll.is_active();
-        if (selection_changed || reveal_on_resize) && !is_selected_all && !auto_scrolling {
+        // longhand: don't snap to the revealed row while a smooth scroll owns the transition.
+        if (selection_changed || reveal_on_resize)
+            && !is_selected_all
+            && !auto_scrolling
+            && state.smooth_scroll.is_none()
+        {
             let display_row_for = |offset: usize| -> usize {
                 if state.masked {
                     let row = state.text.offset_to_point(offset).row;
