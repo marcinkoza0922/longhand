@@ -9,7 +9,7 @@ use gpui_kit::component::input::Input;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -179,12 +179,15 @@ impl KeyBindingsView {
                         n => format!("{n} commands customized."),
                     })
                     .child(
-                        div()
+                        h_flex()
                             .id("bindings-manual")
+                            .items_center()
+                            .gap_1()
                             .text_color(theme.link)
                             .cursor_pointer()
                             .hover(|this| this.underline())
                             .child("Manual: Changing keys")
+                            .child(Icon::empty().path(IconName::ArrowUpRight.path()).xsmall())
                             .on_click(cx.listener(|_, _, _, cx| {
                                 cx.emit(KeyBindingsEvent::OpenManual("keyboard.md#changing-keys"));
                             })),

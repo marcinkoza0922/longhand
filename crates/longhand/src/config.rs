@@ -5,6 +5,10 @@
 //! a broken one is reported and the defaults are used, because a typo in the
 //! config must never stop the writer from opening their novel.
 
+mod template;
+
+pub use template::ensure_default;
+
 use std::path::{Path, PathBuf};
 
 use gpui_kit::Global;

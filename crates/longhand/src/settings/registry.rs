@@ -25,7 +25,7 @@ pub enum Scope {
 }
 
 impl Scope {
-    /// The file's name, as a row's tooltip names it.
+    /// The file's name.
     pub fn file(self) -> &'static str {
         match self {
             Self::Config => "config.toml",
@@ -77,14 +77,6 @@ pub struct Setting {
 pub const GIT_REMOTE: &str = "remote.origin.url";
 
 impl Setting {
-    /// `config.toml: prose.size`, for the row's tooltip.
-    pub fn file_key(&self) -> String {
-        if self.key == GIT_REMOTE {
-            return format!("git config: {GIT_REMOTE}");
-        }
-        format!("{}: {}", self.scope.file(), self.key)
-    }
-
     /// Whether `value` makes it differ from its default, so it is marked
     /// and can be reset. One the file must have is never "changed".
     pub fn is_changed(&self, value: Option<&toml::Value>) -> bool {
