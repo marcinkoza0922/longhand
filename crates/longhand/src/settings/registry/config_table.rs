@@ -174,7 +174,7 @@ pub(super) const SETTINGS: &[Setting] = &[
         key: "focus.clean_page",
         page: EDITOR,
         group: "Focus mode",
-        name: "Clean page in focus mode",
+        name: "Hide all marks in focus mode",
         description: "Hide marks in the prose when entering focus mode.",
         keywords: &["links", "comments", "suggestions", "spelling", "findings", "revision"],
         control: Control::Switch,

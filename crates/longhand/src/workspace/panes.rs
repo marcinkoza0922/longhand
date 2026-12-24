@@ -64,6 +64,21 @@ impl Workspace {
         cx.notify();
     }
 
+    /// Keep the menu bar's View toggle checkmarks in sync with the workspace.
+    pub(super) fn sync_menu_toggles(&self, cx: &mut Context<Self>) {
+        let toggles = crate::menus::MenuToggles {
+            binder: self.show_binder,
+            inspector: self.inspector_shown(),
+            bottom_panel: self.show_bottom_panel,
+            focus_mode: self.in_focus_mode(),
+            review_mode: self.in_review_mode(),
+            typewriter: cx.try_global::<crate::config::Config>().is_some_and(|c| c.editor.typewriter),
+        };
+        if cx.try_global::<crate::menus::MenuToggles>() != Some(&toggles) {
+            cx.set_global(toggles);
+        }
+    }
+
     /// What a pane shows.
     pub(super) fn render_doc(&self, open: Option<&OpenDoc>, cx: &mut Context<Self>) -> AnyElement {
         match open.map(|open| &open.doc) {
@@ -134,6 +149,7 @@ impl Render for Workspace {
         }
         self.sync_bottom_panel(cx);
         self.sync_selection(window, cx);
+        self.sync_menu_toggles(cx);
         let counts = self.word_counts(cx);
         let main = self.render_columns(window, cx);
         let root = Self::finding_actions(Self::story_doc_actions(v_flex().id("workspace"), cx), cx);

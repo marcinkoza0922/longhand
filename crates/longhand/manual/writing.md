@@ -53,10 +53,10 @@ and shortcut. [Focus mode](appearance.md#focus-mode) hides the toolbar.
 Codex entries and Markdown notes have a shorter toolbar for emphasis,
 quotes and scene breaks. Plain text notes keep all punctuation visible.
 
-## Clean page
+## Hide all marks
 <!-- keywords: marks hidden, hide annotations, underlines, gutter, ruler -->
 
-Press {workspace::ToggleCleanPage} or choose **View › Marks › Clean Page**
+Press {workspace::ToggleCleanPage} or choose **View › Marks › Hide All Marks**
 to hide or show entry links, comments, suggestions, findings, revision marks
 and spelling and grammar marks in both panes. New projects start with Clean
 page on so you can write without distraction. The icons beside the text and
@@ -64,7 +64,7 @@ the ticks on the scrollbar disappear while it is on; marks still follow your
 edits, and an active revision pass keeps marking them.
 
 **View › Marks** also has a switch for each kind. Choosing a kind on a clean
-page shows it and leaves Clean page.
+page shows it and leaves Hide all marks.
 
 ## Markdown in scenes
 <!-- keywords: markup, syntax, rich text, underline, emphasis -->

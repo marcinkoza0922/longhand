@@ -28,6 +28,7 @@ mod bindings_page;
 pub(crate) mod choices;
 mod chrome;
 mod controls;
+mod font_picker;
 mod guidelines;
 mod render;
 mod rules;
@@ -97,8 +98,10 @@ pub struct SettingsView {
     other_hits: Vec<Hit>,
     show_other: bool,
     fields: HashMap<&'static str, Field>,
-    /// Choices, options, themes and fonts: each one's dropdown.
+    /// Choices, options and themes: each one's dropdown.
     dropdowns: HashMap<&'static str, choices::Dropdown>,
+    /// Fonts: each one's grouped, searchable combobox.
+    font_pickers: HashMap<&'static str, font_picker::FontPicker>,
     /// Each row's focus handle, made when it is first drawn.
     rows: HashMap<&'static str, FocusHandle>,
     /// Key fields' focus handles: focused, they record the next key.
@@ -142,6 +145,7 @@ impl SettingsView {
             show_other: false,
             fields: HashMap::new(),
             dropdowns: HashMap::new(),
+            font_pickers: HashMap::new(),
             rows: HashMap::new(),
             key_fields: HashMap::new(),
             errors: HashMap::new(),

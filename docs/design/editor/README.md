@@ -141,7 +141,7 @@ each command's name and shortcut in the tooltip.
 
 ## Clean page
 
-**View › Marks › Clean Page** (`Ctrl+Alt+H`) temporarily hides entry links,
+**View › Marks › Hide All Marks** (`Ctrl+Alt+H`) temporarily hides entry links,
 comments, suggestions, findings, revision marks and spelling and grammar.
 This covers the text decorations, hover targets, empty revision carets,
 gutter icons and ruler ticks. The status bar says **Marks hidden**. A click

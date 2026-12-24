@@ -114,7 +114,7 @@ pass and showing the original text struck through, with **Accept** and
 
 **View › Marks › Revision Marks** hides or shows the marks. They are
 shown by default. A pass keeps marking your edits even on a
-[clean page](writing.md#clean-page).
+[Hide all marks](writing.md#hide-all-marks).
 
 <!-- m7: check against implementation -->
 ### Accepting and reverting

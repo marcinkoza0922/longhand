@@ -165,6 +165,13 @@ fn a_click_centers_its_row_when_the_button_is_released(cx: &mut TestAppContext) 
     assert!(pressed > before + 0.1, "not moved under the pointer while the button is down: {pressed}");
     cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
     draw(cx);
+    let (released, _) = caret_at(&editor, cx);
+    assert!(
+        released > before + 0.1,
+        "waits briefly for a follow-up click before centering: {released}"
+    );
+    cx.background_executor.advance_clock(super::RECENTER_DELAY);
+    draw(cx);
     assert_centered(&editor, cx);
 }
 

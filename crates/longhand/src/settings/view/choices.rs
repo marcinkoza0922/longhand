@@ -91,6 +91,10 @@ impl SettingsView {
     /// Make `setting`'s dropdown if it has none, and keep it to the
     /// setting's value and values, unless its menu is open.
     pub(super) fn sync_dropdown(&mut self, setting: &'static Setting, window: &mut Window, cx: &mut Context<Self>) {
+        if let Control::Font { absent } = setting.control {
+            self.sync_font_picker(setting, absent, window, cx);
+            return;
+        }
         let current = self.value(setting, cx);
         let (entries, selected) = self.entries(setting, current.as_ref(), cx);
         let Some(dropdown) = self.dropdowns.get_mut(setting.key) else {
@@ -170,6 +174,9 @@ impl SettingsView {
     /// What `key`'s dropdown shows chosen.
     #[cfg(test)]
     pub fn dropdown_title(&self, key: &str, cx: &App) -> Option<SharedString> {
+        if let Some(title) = self.font_picker_title(key, cx) {
+            return Some(title);
+        }
         let dropdown = self.dropdowns.get(key)?;
         let ix = *dropdown.state.read(cx).selected_value()?;
         Some(dropdown.entries.get(ix)?.label.clone())
@@ -177,7 +184,7 @@ impl SettingsView {
 
     /// Whether a dropdown's menu is open.
     pub(super) fn dropdown_open(&self, cx: &App) -> bool {
-        self.dropdowns.values().any(|d| d.state.read(cx).is_open())
+        self.dropdowns.values().any(|d| d.state.read(cx).is_open()) || self.font_picker_open(cx)
     }
 
     /// What the entry at `ix` of `setting`'s dropdown writes.
@@ -262,6 +269,10 @@ impl SettingsView {
 
     /// Open `setting`'s dropdown, as Enter on its row does.
     pub(super) fn open_dropdown(&mut self, setting: &'static Setting, window: &mut Window, cx: &mut Context<Self>) {
+        if let Control::Font { absent } = setting.control {
+            self.open_font_picker(setting, absent, window, cx);
+            return;
+        }
         if !self.dropdowns.contains_key(setting.key) {
             self.sync_dropdown(setting, window, cx);
         }
@@ -272,6 +283,9 @@ impl SettingsView {
 
     /// `setting`'s dropdown, as its row shows it.
     pub(super) fn render_dropdown(&self, setting: &'static Setting, read_only: bool) -> AnyElement {
+        if matches!(setting.control, Control::Font { .. }) {
+            return self.render_font_picker(setting, read_only);
+        }
         let Some(dropdown) = self.dropdowns.get(setting.key) else { return div().into_any_element() };
         let (width, menu_width) = match setting.control {
             Control::Theme { .. } => (px(240.), px(360.)),

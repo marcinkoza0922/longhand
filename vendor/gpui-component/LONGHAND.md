@@ -110,6 +110,14 @@ Each is marked with a `// longhand:` comment.
     row after `perform_search`, leaving nothing selected when a synchronous
     delegate went from empty (or unrendered) to non-empty. It now checks the
     delegate's live section/item counts. File: `src/list/list.rs`.
+13. **Keep selection highlight while a menu-bar menu is open.** `AppMenuBar`
+    captures `WindowState::focused_input` when opening a menu, passes the open
+    `PopupMenu`'s focus handle to `AnyInputState::set_selection_focus`, and
+    clears it when closing or reloading, matching `context_menu.rs`. File:
+    `src/menu/app_menu_bar.rs`.
+14. **Open and inspect `ComboboxState` from code.** Added `is_open` and `open`
+    methods mirroring `SelectState`, so settings keyboard navigation can open
+    and query the font combobox. File: `src/combobox.rs`.
 
 The crate's own tests were not run here (its dev-dependencies build a second
 GPUI); the test-only `AppMenuBar` literal was given the new field so it

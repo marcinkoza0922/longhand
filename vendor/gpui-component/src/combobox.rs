@@ -407,6 +407,30 @@ where
         self.state.focus_handle.focus(window, cx);
     }
 
+    // longhand: query and open the combobox from settings keyboard navigation.
+    /// Whether the dropdown list is currently open.
+    pub fn is_open(&self) -> bool {
+        self.state.open
+    }
+
+    /// Open the dropdown list and focus its search/list input.
+    pub fn open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.state.open || self.state.disabled {
+            return;
+        }
+        self.set_open(true, cx);
+        let searchable = self.searchable;
+        let active = self.state.selection.first().map(|(ix, _)| *ix);
+        self.state.list.update(cx, |list, cx| {
+            list.set_searchable(searchable, cx);
+            if let Some(ix) = active {
+                list.set_selected_index(Some(ix), window, cx);
+            }
+        });
+        self.state.list.focus_handle(cx).focus(window, cx);
+        cx.notify();
+    }
+
     /// Returns the search query.
     pub fn query(&self, cx: &App) -> SharedString {
         self.state.list.read(cx).query_input.read(cx).value()

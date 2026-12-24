@@ -84,7 +84,7 @@ See [Prose typography](appearance.md#prose-typography).
 | Key | Default | Meaning | In Settings |
 |---|---|---|---|
 | `fullscreen` | `true` | Make the window fullscreen in focus mode. | Settings › Editor › Fullscreen |
-| `clean_page` | `true` | Hide marks on entering focus mode. | Settings › Editor › Clean page in focus mode |
+| `clean_page` | `true` | Hide marks on entering focus mode. | Settings › Editor › Hide all marks in focus mode |
 | `dim` | `"paragraph"` | Keep the current `"paragraph"` or `"sentence"` bright in focus mode. Use `"none"` for all text. | Settings › Editor › Undimmed text |
 | `measure` | Auto (key omitted) | Auto aims for 120 to 170 characters per line, depending on window width. A longer line length set for the current layout takes precedence. | Settings › Editor › Line length in focus mode |
 | `word_count` | `true` | Show a faint corner word count in focus mode that fades while typing. | Settings › Editor › Word count in focus mode |

@@ -77,6 +77,10 @@ fn enabled(items: &[(SharedString, bool, bool)], label: &str) -> bool {
     items.iter().find(|(l, ..)| l.as_ref() == label).unwrap_or_else(|| panic!("no {label} in {items:?}")).1
 }
 
+fn checked(items: &[(SharedString, bool, bool)], label: &str) -> bool {
+    items.iter().find(|(l, ..)| l.as_ref() == label).unwrap_or_else(|| panic!("no {label} in {items:?}")).2
+}
+
 #[gpui::test]
 fn f10_opens_the_first_menu_and_escape_goes_back(cx: &mut TestAppContext) {
     let (app, cx) = open(Preset::Standard, None, cx);
@@ -363,4 +367,32 @@ fn focus_mode_hides_menu_bar_until_opened_with_f10(cx: &mut TestAppContext) {
     app.read_with(cx, |app, cx| {
         assert!(app.render_menu_bar(cx).is_none(), "closing menu hides menu bar again in focus mode");
     });
+}
+
+#[gpui::test]
+fn view_toggles_show_checkmarks_and_update(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let root = novel(dir.path());
+    let (app, cx) = open(Preset::Standard, Some(&root), cx);
+
+    cx.simulate_keystrokes("alt-v");
+    let items = open_menu(&app, cx).expect("Alt+V opens View");
+    assert!(checked(&items, "Binder"), "binder starts open: {items:?}");
+    assert!(!checked(&items, "Typewriter Scrolling"), "typewriter starts off: {items:?}");
+    assert!(!checked(&items, "Focus Mode"), "focus mode starts off: {items:?}");
+    assert!(!checked(&items, "Review Mode"), "review mode starts off: {items:?}");
+    cx.simulate_keystrokes("escape");
+
+    cx.dispatch_action(crate::workspace::ToggleBinder);
+    cx.update(|window, cx| {
+        let toggle = cx.build_action("workspace::ToggleTypewriterScrolling", None).unwrap();
+        window.dispatch_action(toggle, cx);
+    });
+    cx.run_until_parked();
+
+    cx.simulate_keystrokes("alt-v");
+    let items = open_menu(&app, cx).expect("Alt+V opens View");
+    assert!(!checked(&items, "Binder"), "binder toggled off: {items:?}");
+    assert!(checked(&items, "Typewriter Scrolling"), "typewriter toggled on: {items:?}");
+    cx.simulate_keystrokes("escape");
 }

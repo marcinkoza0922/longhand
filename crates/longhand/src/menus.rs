@@ -14,7 +14,7 @@
 
 use std::rc::Rc;
 
-use gpui_kit::{Action, App, KeyBinding, KeyBindingContextPredicate, Menu, MenuItem, SharedString, actions};
+use gpui_kit::{Action, App, Global, KeyBinding, KeyBindingContextPredicate, Menu, MenuItem, SharedString, actions};
 
 use crate::config::{Config, Preset};
 
@@ -121,6 +121,45 @@ pub fn build(options: Options, cx: &App) -> Vec<Menu> {
         .collect()
 }
 
+/// Live on/off state for View menu toggles outside
+/// [`crate::editor::MarkSettings`] and the keymap preset.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MenuToggles {
+    pub binder: bool,
+    pub inspector: bool,
+    pub bottom_panel: bool,
+    pub focus_mode: bool,
+    pub review_mode: bool,
+    pub typewriter: bool,
+}
+
+impl Global for MenuToggles {}
+
+impl MenuToggles {
+    /// Whether `command` is currently toggled on.
+    pub fn checked(self, command: &str) -> bool {
+        match command {
+            "workspace::ToggleBinder" => self.binder,
+            "workspace::ToggleInspector" => self.inspector,
+            "workspace::ToggleBottomPanel" => self.bottom_panel,
+            "workspace::ToggleFocusMode" => self.focus_mode,
+            "workspace::ReviewMode" => self.review_mode,
+            "workspace::ToggleTypewriterScrolling" => self.typewriter,
+            _ => false,
+        }
+    }
+}
+
+fn is_checked(command: &str, cx: &App) -> bool {
+    if cx.try_global::<crate::editor::MarkSettings>().is_some_and(|m| m.checked(command)) {
+        return true;
+    }
+    if command == "workspace::ToggleTypewriterScrolling" {
+        return cx.try_global::<Config>().is_some_and(|c| c.editor.typewriter);
+    }
+    cx.try_global::<MenuToggles>().is_some_and(|t| t.checked(command))
+}
+
 fn items(items: &[Item], options: Options, cx: &App) -> Vec<MenuItem> {
     let preset = cx.try_global::<Config>().map(|c| c.keymap.preset);
     let mut out = Vec::new();
@@ -128,7 +167,7 @@ fn items(items: &[Item], options: Options, cx: &App) -> Vec<MenuItem> {
         match item {
             Item::Command { label, command, scope } => {
                 if options.project || *scope == Scope::App {
-                    let checked = cx.try_global::<crate::editor::MarkSettings>().is_some_and(|m| m.checked(command));
+                    let checked = is_checked(command, cx);
                     out.extend(command_item(label, command, checked, cx));
                 }
             }

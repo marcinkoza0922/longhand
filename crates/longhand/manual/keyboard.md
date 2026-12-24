@@ -334,7 +334,7 @@ Every command, with its key in your keymap.
 | **Zoom out** | {workspace::ZoomOut} |
 | **Reset zoom** | {workspace::ResetZoom} |
 | **Toggle focus mode** | {workspace::ToggleFocusMode} |
-| **Clean page** | {workspace::ToggleCleanPage} |
+| **Hide all marks** | {workspace::ToggleCleanPage} |
 | **Toggle typewriter scrolling** | {workspace::ToggleTypewriterScrolling} |
 | **Choose theme…** | {picker::Themes} |
 | **Import theme…** | {workspace::ImportTheme} |

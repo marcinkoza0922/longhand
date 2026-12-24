@@ -32,8 +32,22 @@ const CENTERING_LINES: usize = 10_000;
 const COMFORT_LINES: usize = 3;
 /// Vertical smooth-scroll duration for typewriter reveals and jumps.
 const SMOOTH_SCROLL_DURATION: Duration = Duration::from_millis(100);
+/// Wait after a single/double click so a follow-up click hits the same text
+/// before typewriter scrolling moves the line to the middle.
+pub(super) const RECENTER_DELAY: Duration = Duration::from_millis(350);
 
-fn enabled(cx: &App) -> bool {
+/// Typewriter scrolling state kept on [`SceneEditor`].
+#[derive(Default)]
+pub(super) struct State {
+    centered: bool,
+    pointer_down: bool,
+    recenter_task: Option<Task<()>>,
+    applied_surrounding: Option<Option<usize>>,
+    applied_smooth: Option<Option<Duration>>,
+    smooth_scroll_override: Option<Option<Duration>>,
+}
+
+pub(crate) fn enabled(cx: &App) -> bool {
     cx.try_global::<Config>().is_some_and(|config| config.editor.typewriter)
 }
 
@@ -47,29 +61,33 @@ fn smooth_scroll_duration(cx: &App) -> Option<Duration> {
 
 impl SceneEditor {
     /// Whether the cursor is being kept at the middle right now.
-    fn centering(&self, cx: &App) -> bool {
-        enabled(cx) && !self.pointer_down
+    pub(crate) fn centering(&self, cx: &App) -> bool {
+        enabled(cx) && !self.typewriter.pointer_down && self.typewriter.recenter_task.is_none()
     }
 
     /// Apply the typewriter / comfort-margin and smooth-scroll settings to
     /// the engine; called on each render.
     pub(super) fn sync_typewriter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let centering = self.centering(cx);
+        let waiting = self.typewriter.pointer_down || self.typewriter.recenter_task.is_some();
         let lines = if centering {
             Some(CENTERING_LINES)
-        } else if self.pointer_down {
+        } else if waiting {
             None
         } else {
             Some(COMFORT_LINES)
         };
-        let smooth = self.smooth_scroll_override.unwrap_or_else(|| smooth_scroll_duration(cx));
-        if centering == self.centered && self.applied_surrounding == Some(lines) && self.applied_smooth == Some(smooth) {
+        let smooth = self.typewriter.smooth_scroll_override.unwrap_or_else(|| smooth_scroll_duration(cx));
+        if centering == self.typewriter.centered
+            && self.typewriter.applied_surrounding == Some(lines)
+            && self.typewriter.applied_smooth == Some(smooth)
+        {
             return;
         }
-        let became_centered = centering && !self.centered;
-        self.centered = centering;
-        self.applied_surrounding = Some(lines);
-        self.applied_smooth = Some(smooth);
+        let became_centered = centering && !self.typewriter.centered;
+        self.typewriter.centered = centering;
+        self.typewriter.applied_surrounding = Some(lines);
+        self.typewriter.applied_smooth = Some(smooth);
         self.state.update(cx, |state, cx| {
             state.set_cursor_surrounding_lines(lines, window, cx);
             state.set_smooth_scroll(smooth);
@@ -82,14 +100,14 @@ impl SceneEditor {
     /// Override smooth scroll duration (used in tests).
     #[cfg(test)]
     pub(crate) fn set_smooth_scroll(&mut self, duration: Option<Duration>, cx: &mut Context<Self>) {
-        self.smooth_scroll_override = Some(duration);
-        self.applied_smooth = Some(duration);
+        self.typewriter.smooth_scroll_override = Some(duration);
+        self.typewriter.applied_smooth = Some(duration);
         self.state.update(cx, |state, _| state.set_smooth_scroll(duration));
     }
 
     /// After a selection change: bring the cursor to the middle.
     pub(super) fn typewriter_selection_changed(&mut self, cx: &mut Context<Self>) {
-        if self.centered {
+        if self.typewriter.centered {
             self.state.update(cx, |state, cx| state.reveal_cursor(cx));
         }
     }
@@ -98,16 +116,37 @@ impl SceneEditor {
         if event.button != MouseButton::Left || !enabled(cx) {
             return;
         }
-        self.pointer_down = true;
+        self.typewriter.recenter_task = None;
+        self.typewriter.pointer_down = true;
         self.sync_typewriter(window, cx);
     }
 
     pub(super) fn on_typewriter_mouse_up(&mut self, event: &MouseUpEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if event.button != MouseButton::Left || !self.pointer_down {
+        if event.button != MouseButton::Left || !self.typewriter.pointer_down {
             return;
         }
-        self.pointer_down = false;
-        self.sync_typewriter(window, cx);
+        self.typewriter.pointer_down = false;
+        if event.click_count >= 3 || !enabled(cx) {
+            self.typewriter.recenter_task = None;
+            if self.inline {
+                cx.emit(super::SceneEditorEvent::SelectionChanged);
+            } else {
+                self.sync_typewriter(window, cx);
+            }
+            return;
+        }
+        self.typewriter.recenter_task = Some(cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor().timer(RECENTER_DELAY).await;
+            this.update_in(cx, |editor, window, cx| {
+                editor.typewriter.recenter_task = None;
+                if editor.inline {
+                    cx.emit(super::SceneEditorEvent::SelectionChanged);
+                } else {
+                    editor.sync_typewriter(window, cx);
+                }
+            })
+            .ok();
+        }));
     }
 }
 
