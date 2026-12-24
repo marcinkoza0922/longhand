@@ -305,7 +305,11 @@ pub(super) fn paragraphs(blocks: &[Block], ranges: &[Range<usize>], offsets: &[(
         for block in blocks {
             match block {
                 Block::Quote(inner) | Block::Centered(inner) => visit(inner, emit),
-                Block::Heading { .. } | Block::Paragraph(_) | Block::Raw(_) | Block::SceneBreak => emit(block),
+                Block::Heading { .. }
+                | Block::Paragraph(_)
+                | Block::Image(_)
+                | Block::Raw(_)
+                | Block::SceneBreak => emit(block),
             }
         }
     }
@@ -327,6 +331,7 @@ fn paragraph(block: &Block, source: Range<usize>) -> Paragraph {
         for item in items {
             match item {
                 Inline::Text(text) | Inline::Raw(text) => p.text.push_str(text),
+                Inline::Image(_) => {}
                 Inline::LineBreak => p.text.push('\n'),
                 Inline::Note(n) => p.references.push((p.text.len(), *n)),
                 Inline::Styled(_, _, inner)
@@ -340,7 +345,7 @@ fn paragraph(block: &Block, source: Range<usize>) -> Paragraph {
     match block {
         Block::Paragraph(items) | Block::Heading { content: items, .. } => append(items, &mut p),
         Block::Raw(text) => p.text.clone_from(text),
-        Block::SceneBreak | Block::Quote(_) | Block::Centered(_) => {}
+        Block::SceneBreak | Block::Quote(_) | Block::Centered(_) | Block::Image(_) => {}
     }
     p
 }

@@ -161,3 +161,16 @@ fn group_hint_is_transparent() {
     assert_eq!(plan.chapters[0].title, "Planning");
     assert_eq!(plan.chapters[0].numbered, Some(1));
 }
+
+#[test]
+fn plate_hint_opens_unnumbered_untitled_chapter_and_upgrades_format() {
+    let (_dir, mut p) = empty_project();
+    let plate = p.new_document("Harbour Map", None, None, Some(CollationHint::Plate), "![Map](media/map.png){.plate}", |_| {}).unwrap();
+    assert_eq!(p.manifest.format, crate::manifest::IMAGE_FORMAT);
+
+    let plan = CollationPlan::default_for(&p, None);
+    assert_eq!(plan.chapters.len(), 1);
+    assert_eq!(plan.chapters[0].id, plate);
+    assert_eq!(plan.chapters[0].numbered, None);
+    assert!(!plan.chapters[0].print_title);
+}

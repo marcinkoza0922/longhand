@@ -38,6 +38,7 @@ pub(super) fn tokenize(text: &str, source: &[char], offsets: &CharOffsets) -> Ve
     // Whether the innermost open element's text is prose.
     let mut stack: Vec<bool> = Vec::new();
     let mut footnotes = 0usize;
+    let mut images = 0usize;
     let char_span = |range: &Range<usize>| Span::new(offsets.char(range.start), offsets.char(range.end));
     // Tokenize the prose in a byte range with Harper's plain-English parser.
     let prose = |bytes: Range<usize>, tokens: &mut Vec<Token>| {
@@ -65,11 +66,12 @@ pub(super) fn tokenize(text: &str, source: &[char], offsets: &CharOffsets) -> Ve
                 #[expect(clippy::wildcard_enum_match_arm, reason = "pulldown-cmark's many tags: the rest change nothing")]
                 match tag {
                     Tag::FootnoteDefinition(_) => footnotes += 1,
-                    Tag::Heading { .. } if footnotes == 0 => {
+                    Tag::Image { .. } => images += 1,
+                    Tag::Heading { .. } if footnotes == 0 && images == 0 => {
                         paragraph_break(&mut tokens);
                         tokens.push(Token::new(Span::empty(offsets.char(range.start)), TokenKind::HeadingStart));
                     }
-                    Tag::List(_) if footnotes == 0 => paragraph_break(&mut tokens),
+                    Tag::List(_) if footnotes == 0 && images == 0 => paragraph_break(&mut tokens),
                     _ => {}
                 }
                 stack.push(matches!(
@@ -88,13 +90,14 @@ pub(super) fn tokenize(text: &str, source: &[char], offsets: &CharOffsets) -> Ve
                 #[expect(clippy::wildcard_enum_match_arm, reason = "pulldown-cmark's many tags: the rest change nothing")]
                 match end {
                     TagEnd::FootnoteDefinition => footnotes -= 1,
-                    TagEnd::Paragraph | TagEnd::Heading(_) | TagEnd::Item | TagEnd::CodeBlock if footnotes == 0 => {
+                    TagEnd::Image => images -= 1,
+                    TagEnd::Paragraph | TagEnd::Heading(_) | TagEnd::Item | TagEnd::CodeBlock if footnotes == 0 && images == 0 => {
                         paragraph_break(&mut tokens)
                     }
                     _ => {}
                 }
             }
-            _ if footnotes > 0 => {}
+            _ if footnotes > 0 || images > 0 => {}
             Event::Text(_) if stack.last() == Some(&true) => {
                 // The prose, minus Pandoc syntax inside it.
                 let mut start = range.start;
@@ -197,9 +200,24 @@ fn dialect_syntax(text: &str) -> Vec<Range<usize>> {
                     None => break,
                 }
             }
+            // Skip image attribute blocks `){…}` so attribute keys/values
+            // never trigger spelling or grammar warnings.
+            let mut img_from = 0;
+            while let Some(i) = content.get(img_from..).and_then(|rest| rest.find("){")) {
+                let open = img_from + i + 1;
+                let tail = content.get(open..).unwrap_or_default();
+                match crate::manuscript::parse::images::attr_block_end(tail) {
+                    Some(len) => {
+                        out.push(offset + open..offset + open + len);
+                        img_from = open + len;
+                    }
+                    None => break,
+                }
+            }
         }
         offset += line.len();
     }
+    out.sort_by_key(|r| (r.start, r.end));
     out
 }
 

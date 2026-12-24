@@ -10,7 +10,11 @@ fn links_and_images_are_raw_with_their_text() {
             t("See "),
             raw("[the *chart*](charts/tide.png \"Tide\")"),
             t(" and "),
-            raw("![a map](map.png)"),
+            Inline::Image(crate::manuscript::InlineImage {
+                path: "map.png".into(),
+                alt: "a map".into(),
+                height_em: 1.0,
+            }),
             t(" or "),
             raw("<https://example.org>"),
             t("."),
@@ -175,6 +179,7 @@ fn the_sample_scenes_parse_and_show_the_dialect() {
                     walk(b, found);
                 }
                 Block::SceneBreak => found.push("scene break"),
+                Block::Image(_) => found.push("image"),
                 Block::Raw(raw) => panic!("raw {raw:?}"),
             }
         }

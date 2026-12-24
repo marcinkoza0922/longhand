@@ -122,6 +122,7 @@ impl Row {
             let mut nested = style;
             match item {
                 Inline::Text(t) | Inline::Raw(t) => self.push(t, style),
+                Inline::Image(img) => self.push(&format!("[{}]", img.alt), style),
                 Inline::LineBreak => self.push("\n", style),
                 Inline::Note(number) => {
                     let start = self.text.len();
@@ -317,6 +318,7 @@ impl Content {
                     );
                 }
                 Block::Raw(t) => row.push(t, HighlightStyle::default()),
+                Block::Image(_) => continue, // Full rendering in Phase 3.
                 Block::SceneBreak => row = Row::title("⁂", None),
                 Block::Centered(children) | Block::Quote(children) => {
                     self.append(children, id, maps, center || matches!(block, Block::Centered(_)), is_note);

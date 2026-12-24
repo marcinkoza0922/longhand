@@ -191,6 +191,7 @@ impl ChapterWriter<'_> {
                 }
                 self.out.push_str("</div>\n");
             }
+            Block::Image(_) => {} // Rendered in Phase 2.
             Block::Raw(text) => {
                 self.out.push_str("<p class=\"raw\">");
                 raw_lines(&mut self.out, text);
@@ -210,6 +211,7 @@ impl ChapterWriter<'_> {
                 Inline::SmallCaps(c) => self.wrap("<span class=\"smallcaps\">", c, "</span>", in_note),
                 Inline::Note(n) => self.note_ref(*n, in_note),
                 Inline::LineBreak => self.out.push_str("<br/>"),
+                Inline::Image(_) => {} // Rendered in Phase 2.
                 Inline::Raw(text) => self.out.push_str(&esc(text)),
             }
         }
@@ -296,13 +298,25 @@ fn blocks_refer_to(blocks: &[Block], n: usize) -> bool {
         content.iter().any(|i| match i {
             Inline::Note(m) => *m == n,
             Inline::Emphasis(c) | Inline::Strong(c) | Inline::Styled(_, _, c) | Inline::SmallCaps(c) => inlines(c, n),
-            Inline::Text(_) | Inline::LineBreak | Inline::Raw(_) => false,
+            Inline::Text(_) | Inline::Image(_) | Inline::LineBreak | Inline::Raw(_) => false,
         })
     }
     blocks.iter().any(|b| match b {
         Block::Paragraph(c) | Block::Heading { content: c, .. } => inlines(c, n),
         Block::Quote(b) | Block::Centered(b) => blocks_refer_to(b, n),
-        Block::SceneBreak | Block::Raw(_) => false,
+        Block::Image(crate::manuscript::Figure::PairedSpread { verso, recto, .. }) => {
+            [verso, recto].into_iter().any(|side| match side {
+                crate::manuscript::SpreadSide::Text(b) => blocks_refer_to(b, n),
+                crate::manuscript::SpreadSide::Image(_) => false,
+            })
+        }
+        Block::Image(
+            crate::manuscript::Figure::Block { .. }
+            | crate::manuscript::Figure::Plate { .. }
+            | crate::manuscript::Figure::PanoramicSpread { .. },
+        )
+        | Block::SceneBreak
+        | Block::Raw(_) => false,
     })
 }
 

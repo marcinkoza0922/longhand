@@ -89,6 +89,8 @@ fn sample_book() -> Book {
         scene_break: "~ ❦ ~".into(),
         divisions: Vec::new(),
         chapters: vec![one, two],
+        assets: BTreeMap::new(),
+        missing_assets: Vec::new(),
         notes: vec![
             Note {
                 chapter: 0,

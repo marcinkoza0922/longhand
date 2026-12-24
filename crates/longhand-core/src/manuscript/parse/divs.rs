@@ -7,18 +7,31 @@ use std::ops::Range;
 use pulldown_cmark::{Event, Parser, Tag};
 
 use super::helpers::quote_marker;
+use super::images::{ImageAttrs, parse_leading_attrs};
 use super::options;
 
+/// The recognized fenced div kinds.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum DivKind {
+    Centered,
+    Spread(ImageAttrs),
+    Left,
+    Right,
+    Other,
+}
+
 /// A matched pair of div fences.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(super) struct Div {
     /// Where the opening fence starts, after any quote markers.
     pub(super) open: usize,
     /// Where the closing fence starts, after any quote markers.
     pub(super) close: usize,
+    /// End byte offset of the closing fence line (without line break).
+    pub(super) close_end: usize,
     /// How many block quotes the fences are inside.
     pub(super) depth: usize,
-    pub(super) centered: bool,
+    pub(super) kind: DivKind,
 }
 
 /// Find the fenced divs, and blank their fence lines in `text`.
@@ -47,7 +60,7 @@ pub(super) fn find_divs(source: &str, text: &mut [u8]) -> Vec<Div> {
         /// Where the fence starts, after any quote markers.
         blank_from: usize,
         depth: usize,
-        centered: bool,
+        kind: DivKind,
     }
     let mut stack: Vec<Open> = Vec::new();
     let mut divs = Vec::new();
@@ -77,11 +90,16 @@ pub(super) fn find_divs(source: &str, text: &mut [u8]) -> Vec<Div> {
             if let Some(open) = stack.pop_if(|open| open.depth == depth) {
                 blank(text, open.blank_from..open.line.end);
                 blank(text, blank_from..range.end);
-                divs.push(Div { open: open.blank_from, close: blank_from, depth, centered: open.centered });
+                divs.push(Div {
+                    open: open.blank_from,
+                    close: blank_from,
+                    close_end: range.end,
+                    depth,
+                    kind: open.kind,
+                });
             }
-        } else if let Some(classes) = div_classes(after) {
-            let centered = classes.contains(&"centered");
-            stack.push(Open { line: range, blank_from, depth, centered });
+        } else if let Some(kind) = parse_div_kind(after) {
+            stack.push(Open { line: range, blank_from, depth, kind });
         }
     }
     divs.sort_by_key(|d| d.open);
@@ -112,15 +130,41 @@ fn quote_prefix(line: &str) -> (usize, usize) {
     }
 }
 
-/// The classes of an opening fence's attributes: `centered`, or
-/// `{.centered #id key=value}`, optionally followed by more colons.
-fn div_classes(after: &str) -> Option<Vec<&str>> {
+/// Parse an opening fence's class and optional `{…}` attribute block.
+fn parse_div_kind(after: &str) -> Option<DivKind> {
     let after = after.trim_end_matches(':').trim_end();
     if let Some(inner) = after.strip_prefix('{').and_then(|a| a.strip_suffix('}')) {
         let tokens = attributes(inner)?;
-        Some(tokens.into_iter().filter_map(|t| t.strip_prefix('.')).collect())
-    } else if !after.is_empty() && !after.contains(char::is_whitespace) && !after.contains(['{', '}']) {
-        Some(vec![after])
+        let classes: Vec<&str> = tokens.into_iter().filter_map(|t| t.strip_prefix('.')).collect();
+        return if classes.contains(&"centered") {
+            Some(DivKind::Centered)
+        } else if classes.contains(&"left") {
+            Some(DivKind::Left)
+        } else if classes.contains(&"right") {
+            Some(DivKind::Right)
+        } else {
+            Some(DivKind::Other)
+        };
+    }
+    if let Some(rest) = after.strip_prefix("spread") {
+        let rest = rest.trim_start();
+        if rest.is_empty() {
+            return Some(DivKind::Spread(ImageAttrs::default()));
+        }
+        if let Some((attrs, consumed)) = parse_leading_attrs(rest)
+            && consumed == rest.len()
+        {
+            return Some(DivKind::Spread(attrs));
+        }
+        return Some(DivKind::Other);
+    }
+    if !after.is_empty() && !after.contains(char::is_whitespace) && !after.contains(['{', '}']) {
+        Some(match after {
+            "centered" => DivKind::Centered,
+            "left" => DivKind::Left,
+            "right" => DivKind::Right,
+            _ => DivKind::Other,
+        })
     } else {
         None
     }

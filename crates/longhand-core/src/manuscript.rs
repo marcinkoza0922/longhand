@@ -15,11 +15,16 @@ use uuid::Uuid;
 use crate::scene::SceneStatus;
 use crate::{Project, Slug};
 
-mod parse;
+mod image;
+pub(crate) mod parse;
 mod opening;
 pub mod sample;
 pub mod visible;
+pub use image::{
+    BookAsset, Figure, FitMode, ImageAlign, InlineImage, Placement, PlateImage, SpineMode, SpreadSide, SpreadSpine,
+};
 pub use opening::Opening;
+pub use parse::images::prose_has_images;
 
 /// The book to export.
 #[derive(Debug, Clone, PartialEq)]
@@ -43,6 +48,12 @@ pub struct Book {
     /// Footnotes, numbered through the book: [`Inline::Note`]`(n)` refers
     /// to `notes[n - 1]`.
     pub notes: Vec<Note>,
+    /// Loaded manuscript images referenced in this book, keyed by normalized
+    /// project-relative path (`media/...`).
+    pub assets: std::collections::BTreeMap<String, BookAsset>,
+    /// Deduplicated, sorted list of referenced image paths that were missing
+    /// or unreadable on disk.
+    pub missing_assets: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -113,6 +124,8 @@ pub enum Block {
     SceneBreak,
     /// `::: centered` … `:::`.
     Centered(Vec<Block>),
+    /// Inline-promoted block figure, plate, panoramic spread or paired spread.
+    Image(Figure),
     /// Syntax outside the dialect, kept verbatim (lists, tables, HTML…).
     Raw(String),
 }
@@ -126,6 +139,8 @@ pub enum Inline {
     SmallCaps(Vec<Inline>),
     /// True for the empty marker at the beginning of a paragraph.
     Styled(bool, crate::draft::Properties, Vec<Inline>),
+    /// An inline image inside a paragraph.
+    Image(InlineImage),
     /// A footnote reference. After [`parse`], an index into
     /// [`SceneContent::notes`]; in a [`Book`], the note's number (from 1).
     Note(usize),
@@ -244,6 +259,8 @@ impl Book {
             chapters: Vec::new(),
             divisions: Vec::new(),
             notes: Vec::new(),
+            assets: std::collections::BTreeMap::new(),
+            missing_assets: Vec::new(),
         };
         let mut depths: Vec<usize> = Vec::new();
         for collated in &plan.chapters {
@@ -335,6 +352,18 @@ impl Book {
         for (division, depth) in book.divisions.iter_mut().zip(depths) {
             division.level = u8::try_from(used.range(..=depth).count()).unwrap_or(u8::MAX);
         }
+        let mut asset_paths = std::collections::BTreeSet::new();
+        for chapter in &book.chapters {
+            for scene in &chapter.scenes {
+                image::collect_block_paths(&scene.blocks, &mut asset_paths);
+            }
+        }
+        for note in &book.notes {
+            image::collect_block_paths(&note.blocks, &mut asset_paths);
+        }
+        let (assets, missing_assets) = image::load_assets(project, &asset_paths);
+        book.assets = assets;
+        book.missing_assets = missing_assets;
         Ok(book)
     }
 
@@ -394,7 +423,7 @@ pub(crate) fn renumber_notes(blocks: &mut [Block], offset: usize) {
             match inline {
                 Inline::Note(n) => *n += offset + 1,
                 Inline::Emphasis(c) | Inline::Strong(c) | Inline::Styled(_, _, c) | Inline::SmallCaps(c) => inlines(c, offset),
-                Inline::Text(_) | Inline::LineBreak | Inline::Raw(_) => {}
+                Inline::Text(_) | Inline::Image(_) | Inline::LineBreak | Inline::Raw(_) => {}
             }
         }
     }
@@ -402,7 +431,17 @@ pub(crate) fn renumber_notes(blocks: &mut [Block], offset: usize) {
         match block {
             Block::Paragraph(c) | Block::Heading { content: c, .. } => inlines(c, offset),
             Block::Quote(b) | Block::Centered(b) => renumber_notes(b, offset),
-            Block::SceneBreak | Block::Raw(_) => {}
+            Block::Image(Figure::PairedSpread { verso, recto, .. }) => {
+                for side in [verso, recto] {
+                    match side {
+                        SpreadSide::Text(b) => renumber_notes(b, offset),
+                        SpreadSide::Image(_) => {}
+                    }
+                }
+            }
+            Block::Image(Figure::Block { .. } | Figure::Plate { .. } | Figure::PanoramicSpread { .. })
+            | Block::SceneBreak
+            | Block::Raw(_) => {}
         }
     }
 }

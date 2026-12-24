@@ -222,6 +222,7 @@ impl Workspace {
                             | CollationHint::Introduction
                             | CollationHint::Prologue
                             | CollationHint::Interlude
+                            | CollationHint::Plate
                             | CollationHint::Denouement
                             | CollationHint::Epilogue
                             | CollationHint::Afterword

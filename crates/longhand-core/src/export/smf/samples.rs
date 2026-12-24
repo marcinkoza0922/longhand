@@ -58,6 +58,8 @@ pub(in crate::export) fn sample_book() -> Book {
         byline: "M. K. Hale".into(),
         language: "en-GB".into(),
         scene_break: "* * *".into(),
+        assets: std::collections::BTreeMap::new(),
+        missing_assets: Vec::new(),
         chapters: vec![
             Chapter {
                 opening: None,

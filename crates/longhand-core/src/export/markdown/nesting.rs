@@ -33,7 +33,9 @@ fn simplify(content: &[Inline], around: Around, out: &mut Vec<Inline>) {
             Inline::Strong(c) => push(out, Inline::Strong(inner(c, Around { strong: true, ..around }))),
             Inline::Styled(b, p, c) => push(out, Inline::Styled(*b, p.clone(), inner(c, around))),
             Inline::SmallCaps(c) => push(out, Inline::SmallCaps(inner(c, around))),
-            Inline::Text(_) | Inline::Note(_) | Inline::LineBreak | Inline::Raw(_) => push(out, inline.clone()),
+            Inline::Text(_) | Inline::Image(_) | Inline::Note(_) | Inline::LineBreak | Inline::Raw(_) => {
+                push(out, inline.clone())
+            }
         }
     }
 }

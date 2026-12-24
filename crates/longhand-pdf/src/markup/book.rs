@@ -146,6 +146,6 @@ fn take_cap(items: &mut [Inline]) -> Option<String> {
         Inline::Strong(inner) | Inline::Emphasis(inner) | Inline::SmallCaps(inner) | Inline::Styled(_, _, inner) => {
             take_cap(inner)
         }
-        Inline::Note(_) | Inline::LineBreak | Inline::Raw(_) => None,
+        Inline::Image(_) | Inline::Note(_) | Inline::LineBreak | Inline::Raw(_) => None,
     }
 }

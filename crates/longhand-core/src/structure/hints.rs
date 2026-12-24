@@ -49,6 +49,7 @@ pub enum CollationHint {
     Introduction,
     Prologue,
     Interlude,
+    Plate,
     Denouement,
     Epilogue,
     Afterword,
@@ -76,7 +77,7 @@ impl CollationHint {
         Self::Prologue,
     ];
 
-    pub const BODY_SPECIAL: [Self; 1] = [Self::Interlude];
+    pub const BODY_SPECIAL: [Self; 2] = [Self::Interlude, Self::Plate];
 
     pub const BACK_MATTER: [Self; 6] = [
         Self::Denouement,
@@ -87,7 +88,7 @@ impl CollationHint {
         Self::Glossary,
     ];
 
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 20] = [
         Self::Volume,
         Self::Book,
         Self::Part,
@@ -101,6 +102,7 @@ impl CollationHint {
         Self::Introduction,
         Self::Prologue,
         Self::Interlude,
+        Self::Plate,
         Self::Denouement,
         Self::Epilogue,
         Self::Afterword,
@@ -124,6 +126,7 @@ impl CollationHint {
             Self::Introduction => "Introduction",
             Self::Prologue => "Prologue",
             Self::Interlude => "Interlude",
+            Self::Plate => "Plate",
             Self::Denouement => "Denouement",
             Self::Epilogue => "Epilogue",
             Self::Afterword => "Afterword",
@@ -143,6 +146,7 @@ impl CollationHint {
                 "Unnumbered opening section"
             }
             Self::Interlude => "Unnumbered special section within the body",
+            Self::Plate => "Standalone image or spread without a printed heading",
             Self::Denouement
             | Self::Epilogue
             | Self::Afterword
@@ -160,7 +164,7 @@ impl CollationHint {
             Self::Dedication | Self::Foreword | Self::Preface | Self::Introduction | Self::Prologue => {
                 HintCategory::FrontMatter
             }
-            Self::Interlude => HintCategory::BodySpecial,
+            Self::Interlude | Self::Plate => HintCategory::BodySpecial,
             Self::Denouement
             | Self::Epilogue
             | Self::Afterword
@@ -184,6 +188,7 @@ impl CollationHint {
                 | Self::Introduction
                 | Self::Prologue
                 | Self::Interlude
+                | Self::Plate
                 | Self::Denouement
                 | Self::Epilogue
                 | Self::Afterword
@@ -220,6 +225,7 @@ impl CollationHint {
             "introduction" | "intro" => Some(Self::Introduction),
             "prologue" => Some(Self::Prologue),
             "interlude" => Some(Self::Interlude),
+            "plate" => Some(Self::Plate),
             "denouement" => Some(Self::Denouement),
             "epilogue" => Some(Self::Epilogue),
             "afterword" => Some(Self::Afterword),
@@ -277,6 +283,11 @@ impl Structure {
     /// Whether any section uses Format 11 features (`excluded` or `hint`).
     pub fn has_format_11(&self) -> bool {
         self.sections.iter().any(|s| s.excluded || s.hint.is_some())
+    }
+
+    /// Whether any section uses Format 12 features (`CollationHint::Plate`).
+    pub fn has_format_12(&self) -> bool {
+        self.sections.iter().any(|s| s.hint == Some(CollationHint::Plate))
     }
 
     /// For each section index in preorder, whether it or any ancestor is

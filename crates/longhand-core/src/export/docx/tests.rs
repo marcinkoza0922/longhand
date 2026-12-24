@@ -372,6 +372,8 @@ fn an_empty_book_is_a_cover_and_end() {
         divisions: Vec::new(),
         chapters: Vec::new(),
         notes: Vec::new(),
+        assets: BTreeMap::new(),
+        missing_assets: Vec::new(),
     };
     let parts = export(&book, &ManuscriptOptions::default());
     let paras = paragraphs(&parts["word/document.xml"]);

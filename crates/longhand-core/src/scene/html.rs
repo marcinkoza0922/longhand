@@ -8,6 +8,7 @@ use std::path::Path;
 use super::SceneMeta;
 use crate::{Error, Result};
 
+mod images;
 mod read;
 #[cfg(test)]
 mod tests;

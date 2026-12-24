@@ -275,6 +275,7 @@ fn flow<'a>(out: &mut Vec<Para<'a>>, blocks: &'a [Block], depth: usize, centered
             Block::Quote(blocks) => flow(out, blocks, depth + 1, centered),
             Block::SceneBreak => out.push(scene_break(depth)),
             Block::Centered(blocks) => flow(out, blocks, depth, true),
+            Block::Image(_) => {} // Rendered as placeholders in Phase 2.
             Block::Raw(text) => {
                 let role = if centered { Role::Centered } else { Role::Raw };
                 out.push(Para { role, depth, content: Content::Text(text.trim_end_matches('\n')) });

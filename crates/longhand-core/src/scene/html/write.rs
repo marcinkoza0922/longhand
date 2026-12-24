@@ -22,6 +22,30 @@ pub(super) fn encode(yaml: &str, prose: &str) -> String {
     let mut paragraphs = prose.split("\n\n");
     let mut can_close = true;
     while let Some(paragraph) = paragraphs.next() {
+        // A paired spread fence (`::: spread ... :::`) may span several
+        // paragraphs and inner `::: left`/`::: right` fences.
+        if paragraph.starts_with("::: spread") {
+            let mut joined = paragraph.to_owned();
+            let mut depth = fence_depth_delta(paragraph);
+            let mut saved = paragraphs.clone();
+            while depth > 0 {
+                let Some(next) = saved.next() else { break };
+                joined.push_str("\n\n");
+                joined.push_str(next);
+                depth += fence_depth_delta(next);
+            }
+            if depth == 0
+                && let Some((attrs, sides)) = super::images::parse_paired_spread_source(&joined)
+                && sides.len() == 2
+            {
+                let side_refs: Vec<&str> = sides.iter().map(String::as_str).collect();
+                if super::images::encode_paired_spread(&mut out, &attrs, &side_refs, block, inlines) {
+                    paragraphs = saved;
+                    out.push('\n');
+                    continue;
+                }
+            }
+        }
         // A centered fence may span several paragraphs. After an unclosed
         // fence there's no need to scan the rest of the scene again.
         if let Some(first) = paragraph.strip_prefix("::: centered\n")
@@ -47,6 +71,19 @@ pub(super) fn encode(yaml: &str, prose: &str) -> String {
     out
 }
 
+fn fence_depth_delta(chunk: &str) -> isize {
+    let mut delta = 0isize;
+    for line in chunk.lines() {
+        let trimmed = line.trim();
+        if trimmed == ":::" {
+            delta -= 1;
+        } else if trimmed.starts_with("::: ") {
+            delta += 1;
+        }
+    }
+    delta
+}
+
 fn escape(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -55,6 +92,9 @@ fn escape(s: &str) -> String {
 }
 
 fn block(out: &mut String, paragraph: &str) {
+    if super::images::encode_standalone_figure(out, paragraph) {
+        return;
+    }
     if let Some(span) = crate::draft::spans(paragraph).first().filter(|s| s.paragraph && s.outer.start == 0) {
         let attrs = paragraph.get(3..span.outer.end - 1).expect("validated paragraph");
         write!(out, "<p data-format=\"{attrs}\">").ok();
@@ -184,6 +224,17 @@ fn literal(out: &mut String, text: &str) {
             '\\' if let Some((_, next)) = chars.clone().next().filter(|(_, c)| c.is_ascii_punctuation()) => {
                 chars.next();
                 write!(out, "<span data-escaped=\"true\">{}</span>", escape(&next.to_string())).ok();
+            }
+            '!' if rest.starts_with("![") => {
+                if let Some((html, consumed)) = super::images::encode_inline_image(rest) {
+                    out.push_str(&html);
+                    let skip_chars = rest.get(..consumed).map_or(0, |s| s.chars().count());
+                    if skip_chars > 1 {
+                        chars.nth(skip_chars - 2);
+                    }
+                } else {
+                    out.push('!');
+                }
             }
             '[' => {
                 // Stop at another opening bracket as well, keeping a run

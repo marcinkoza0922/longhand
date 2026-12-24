@@ -349,6 +349,7 @@ impl Writer<'_> {
         for inline in inlines {
             p = match inline {
                 Inline::Text(text) | Inline::Raw(text) => text_run(p, text, format, false),
+                Inline::Image(_) => p, // Rendered in Phase 2.
                 Inline::Emphasis(content) => self.inlines(p, content, Format { italic: true, ..format }, in_note),
                 Inline::Strong(content) => self.inlines(p, content, Format { bold: true, ..format }, in_note),
                 Inline::Styled(true, props, _) => if self.draft { paragraph_format(p, props) } else { p },

@@ -245,6 +245,7 @@ impl Writer<'_> {
                 let mark = if self.manuscript { lit("#") } else { lit(&self.book.scene_break) };
                 self.out.push_str(&format!("#lh-break({mark})"));
             }
+            Block::Image(_) => {} // Rendered in Phase 2.
             Block::Raw(text) => {
                 self.out.push_str("#lh-raw[");
                 for (i, line) in text.lines().enumerate() {
@@ -261,6 +262,7 @@ impl Writer<'_> {
     fn inlines(&mut self, content: &[Inline]) {
         for inline in content {
             match inline {
+                Inline::Image(_) => {} // Rendered in Phase 2.
                 Inline::Text(text) | Inline::Raw(text) => {
                     self.out.push_str(&format!("#{};", lit(text)));
                 }
@@ -328,7 +330,7 @@ fn strip_notes(blocks: &[Block]) -> Vec<Block> {
                 Inline::Strong(c) => Inline::Strong(inlines(c)),
                 Inline::Styled(b,p,c) => Inline::Styled(*b,p.clone(),inlines(c)),
                 Inline::SmallCaps(c) => Inline::SmallCaps(inlines(c)),
-                other @ (Inline::Text(_) | Inline::LineBreak | Inline::Raw(_)) => other.clone(),
+                other @ (Inline::Text(_) | Inline::Image(_) | Inline::LineBreak | Inline::Raw(_)) => other.clone(),
             })
             .collect()
     }
@@ -339,7 +341,22 @@ fn strip_notes(blocks: &[Block]) -> Vec<Block> {
             Block::Heading { level, content } => Block::Heading { level: *level, content: inlines(content) },
             Block::Quote(b) => Block::Quote(strip_notes(b)),
             Block::Centered(b) => Block::Centered(strip_notes(b)),
-            other @ (Block::SceneBreak | Block::Raw(_)) => other.clone(),
+            Block::Image(longhand_core::manuscript::Figure::PairedSpread { verso, recto, placement }) => {
+                let side = |s: &longhand_core::manuscript::SpreadSide| match s {
+                    longhand_core::manuscript::SpreadSide::Image(i) => {
+                        longhand_core::manuscript::SpreadSide::Image(i.clone())
+                    }
+                    longhand_core::manuscript::SpreadSide::Text(b) => {
+                        longhand_core::manuscript::SpreadSide::Text(strip_notes(b))
+                    }
+                };
+                Block::Image(longhand_core::manuscript::Figure::PairedSpread {
+                    verso: side(verso),
+                    recto: side(recto),
+                    placement: *placement,
+                })
+            }
+            other @ (Block::Image(_) | Block::SceneBreak | Block::Raw(_)) => other.clone(),
         })
         .collect()
 }

@@ -152,6 +152,7 @@ fn block(block: &Block, dialect: &Dialect) -> String {
             let inner = blocks(content, dialect);
             if inner.is_empty() { String::new() } else { format!("::: centered\n{inner}\n:::") }
         }
+        Block::Image(_) => String::new(), // Rendered in Phase 2.
         Block::Raw(text) => text.trim_end_matches(['\n', '\r']).to_owned(),
     }
 }
@@ -231,6 +232,7 @@ fn inlines(content: &[Inline], line_start: &mut LineStart) -> String {
                 out.push_str("\\\n");
                 *line_start = LineStart::Yes;
             }
+            Inline::Image(_) => {} // Rendered in Phase 2.
             Inline::Raw(text) => {
                 out.push_str(&raw_inline(text));
                 *line_start = LineStart::No;
