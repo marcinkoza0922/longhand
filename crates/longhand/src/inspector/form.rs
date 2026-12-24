@@ -1,5 +1,5 @@
 //! The scene's form: Status, POV and Synopsis (plus Title when inspecting a
-//! scene from a planning or story view), and Goal, Time and Threads tucked
+//! scene from a planning or story view), and Story time and Threads tucked
 //! behind a compact **More** summary row by default.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -8,10 +8,9 @@ use gpui_kit::component::select::Select;
 use gpui_kit::component::{Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use longhand_core::num::LossyFrom;
 use longhand_core::scene::SceneMeta;
 
-use super::{Colors, Inspector, InspectorEvent, SceneInfo, TimeShown, field, thousands};
+use super::{Colors, Inspector, InspectorEvent, SceneInfo, TimeShown, field};
 use crate::binder::BinderRef;
 
 impl Inspector {
@@ -27,7 +26,6 @@ impl Inspector {
     }
 
     pub(super) fn render_form(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
-        let show_goal = self.more || self.goal_error.is_some();
         let show_time = self.more || self.time_error.is_some() || matches!(info.time, TimeShown::Wrong(_));
         let show_threads = self.more;
         v_flex()
@@ -43,13 +41,6 @@ impl Inspector {
                 field("Synopsis", Textarea::new(&self.synopsis).small().aria_label("Synopsis"), None, c)
                     .debug_selector(|| "inspector-synopsis".into()),
             )
-            .when(show_goal, |this| {
-                this.child(
-                    self.render_goal_field(info, c)
-                        .key_context("InspectorValue")
-                        .debug_selector(|| "inspector-goal".into()),
-                )
-            })
             .when(show_time, |this| {
                 this.child(
                     self.render_time_field(info, c, cx)
@@ -90,26 +81,9 @@ impl Inspector {
             })
     }
 
-    /// The word goal, and under it the scene's words against it.
-    fn render_goal_field(&self, info: &SceneInfo, c: Colors) -> Div {
-        let note = self.goal_error.clone().map(|e| (e, c.danger));
-        let input = Input::new(&self.goal)
-            .small()
-            .aria_label("Word goal")
-            .suffix(div().text_xs().text_color(c.muted).child("words"));
-        let progress = info.meta.goal_words.map(|goal| render_progress(info.words, usize::lossy_from(goal), c));
-        let input = div().debug_selector(|| "inspector-goal-input".into()).child(input);
-        field("Goal", v_flex().gap_1().child(input).children(progress), note, c)
-    }
-
-    /// Compact summary of Goal, Time and Threads shown on the collapsed More row.
+    /// Compact summary of Story time and Threads shown on the collapsed More row.
     fn more_summary(info: &SceneInfo) -> Option<String> {
         let mut parts = Vec::new();
-        if let Some(goal) = info.meta.goal_words {
-            let goal = usize::lossy_from(goal);
-            let pct = u32::lossy_from((fraction(info.words, goal) * 100.).floor());
-            parts.push(format!("{pct}% of {}", thousands(goal)));
-        }
         match &info.time {
             TimeShown::Own(date) | TimeShown::FromEvents(date) => parts.push(date.clone()),
             TimeShown::Undated | TimeShown::Wrong(_) => {}
@@ -126,9 +100,9 @@ impl Inspector {
     fn render_more(&self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         let summary = (!self.more).then(|| Self::more_summary(info)).flatten();
         let (label, icon, tip) = match (self.more, &summary) {
-            (true, _) => ("Less", IconName::ChevronUp, "Hide goal, time and threads".to_owned()),
-            (false, Some(s)) => ("More", IconName::ChevronDown, format!("Show goal, time and threads · {s}")),
-            (false, None) => ("More", IconName::ChevronDown, "Show goal, time and threads".to_owned()),
+            (true, _) => ("Less", IconName::ChevronUp, "Hide story time and threads".to_owned()),
+            (false, Some(s)) => ("More", IconName::ChevronDown, format!("Show story time and threads · {s}")),
+            (false, None) => ("More", IconName::ChevronDown, "Show story time and threads".to_owned()),
         };
         h_flex()
             .id("inspector-more")
@@ -154,27 +128,4 @@ impl Inspector {
             .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.toggle_more(cx)))
             .into_any_element()
     }
-}
-
-/// How much of the goal is written, from 0 to 1.
-fn fraction(words: usize, goal: usize) -> f32 {
-    if words >= goal { 1.0 } else { f32::lossy_from(words) / f32::lossy_from(goal) }
-}
-
-/// "1,200 of 2,500 (48%)".
-pub(super) fn progress_text(words: usize, goal: usize) -> String {
-    let (of, percent) = (format!("{} of {}", thousands(words), thousands(goal)), fraction(words, goal) * 100.);
-    if words >= goal { format!("{of} — goal reached") } else { format!("{of} ({}%)", u32::lossy_from(percent.floor())) }
-}
-
-/// The words against the goal, over a bar.
-fn render_progress(words: usize, goal: usize, c: Colors) -> Div {
-    let fill = if words >= goal { c.success } else { c.bar };
-    let written = div().h_full().rounded_full().w(relative(fraction(words, goal))).bg(fill);
-    v_flex()
-        .debug_selector(|| "scene-goal-progress".into())
-        .gap_1()
-        .text_xs()
-        .child(progress_text(words, goal))
-        .child(div().w_full().h(px(3.)).rounded_full().bg(c.bar_track).child(written))
 }

@@ -27,7 +27,9 @@ use crate::mentions::LinkOverride;
 
 mod attach;
 mod cuts;
+mod draft;
 pub use cuts::Places;
+pub use draft::DraftSnapshot;
 mod merge;
 mod record;
 mod revision;

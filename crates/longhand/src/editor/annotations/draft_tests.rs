@@ -190,3 +190,74 @@ fn todo_and_provisional_are_mutually_exclusive(cx: &mut TestAppContext) {
         assert_eq!(kinds.len(), 2);
     });
 }
+
+#[gpui::test]
+fn undo_and_redo_draft_marks(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::app::init_with(crate::config::Config::default(), None, cx);
+    });
+    let (editor, cx) = cx.add_window_view(|window, cx| {
+        SceneEditor::new_with(SAMPLE, ProseKind::Formatted, window, cx, |e, _, cx| {
+            e.set_annotations(SceneAnnotations::default(), cx);
+        })
+    });
+    cx.run_until_parked();
+
+    editor.update(cx, |e, cx| e.state.update(cx, |s, cx| s.set_selected_range(7..7, cx)));
+    cx.update(|window, cx| editor.update(cx, |e, cx| e.focus(window, cx)));
+    cx.run_until_parked();
+
+    let draft_kinds = |e: &SceneEditor| {
+        e.annotations()
+            .iter()
+            .filter(|(a, _)| a.is_draft_mark())
+            .map(|(a, r)| (a.kind.clone(), r.cloned()))
+            .collect::<Vec<_>>()
+    };
+
+    // Add TODO mark, undo removes it, redo restores it.
+    let mut todo_id = String::new();
+    editor.update(cx, |e, cx| {
+        todo_id = e.add_annotation(Annotation::new(Kind::Todo, AUTHOR_HUMAN), Some(5..12), cx).expect("enabled");
+    });
+    cx.run_until_parked();
+    editor.read_with(cx, |e, _| assert_eq!(draft_kinds(e), vec![(Kind::Todo, Some(5..12))]));
+
+    cx.dispatch_action(gpui_kit::component::input::Undo);
+    cx.run_until_parked();
+    editor.read_with(cx, |e, _| assert!(draft_kinds(e).is_empty(), "ctrl-z undoes TODO mark"));
+
+    cx.dispatch_action(gpui_kit::component::input::Redo);
+    cx.run_until_parked();
+    editor.read_with(cx, |e, _| assert_eq!(draft_kinds(e), vec![(Kind::Todo, Some(5..12))]));
+
+    // Switch TODO -> Provisional, undo restores TODO.
+    editor.update(cx, |e, cx| e.switch_draft_mark(&todo_id, Kind::Provisional, cx));
+    cx.run_until_parked();
+    editor.read_with(cx, |e, _| assert_eq!(draft_kinds(e), vec![(Kind::Provisional, Some(5..12))]));
+
+    cx.dispatch_action(gpui_kit::component::input::Undo);
+    cx.run_until_parked();
+    editor.read_with(cx, |e, _| assert_eq!(draft_kinds(e), vec![(Kind::Todo, Some(5..12))]));
+
+    // Remove TODO mark, undo restores it.
+    editor.update(cx, |e, cx| e.remove_annotation(&todo_id, cx));
+    cx.run_until_parked();
+    editor.read_with(cx, |e, _| assert!(draft_kinds(e).is_empty()));
+
+    cx.dispatch_action(gpui_kit::component::input::Undo);
+    cx.run_until_parked();
+    editor.read_with(cx, |e, _| assert_eq!(draft_kinds(e), vec![(Kind::Todo, Some(5..12))]));
+
+    // Overwrite overlapping TODO with Provisional, undo restores the TODO.
+    editor.update(cx, |e, cx| {
+        e.add_annotation(Annotation::new(Kind::Provisional, AUTHOR_HUMAN), Some(5..16), cx);
+    });
+    cx.run_until_parked();
+    editor.read_with(cx, |e, _| assert_eq!(draft_kinds(e), vec![(Kind::Provisional, Some(5..16))]));
+
+    cx.dispatch_action(gpui_kit::component::input::Undo);
+    cx.run_until_parked();
+    editor.read_with(cx, |e, _| assert_eq!(draft_kinds(e), vec![(Kind::Todo, Some(5..12))]));
+}

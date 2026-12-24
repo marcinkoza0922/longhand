@@ -309,6 +309,7 @@ impl Workspace {
             .child(
                 h_flex()
                     .px_2()
+                    .pt_2()
                     .pb_2()
                     .gap_1()
                     .child(div().flex_1().min_w_0().child(Input::new(&self.binder_filter).small()))

@@ -16,13 +16,14 @@
 //!   replacement) are asked for by the workspace (`workspace/annotations.rs`).
 //! - `link` and `no-link` overrides feed the editor's entity links
 //!   (`LinkState::refresh`).
-//! - Applying, rejecting and resolving are steps of the editor's undo
-//!   history: an apply goes with its text edit, a reject or resolve is a
-//!   marker step without text (`EditorState::push_undo_marker`, a vendored
-//!   change). Undo puts the annotation's status and place back; redo makes
-//!   the change again ([`SceneEditor::history_replayed`]).
+//! - Applying, rejecting and resolving, and adding, removing, switching or
+//!   placing TODO/provisional draft marks, are steps of the editor's undo
+//!   history: an apply or marked insertion goes with its text edit, and the
+//!   other changes are marker steps without text (`EditorState::push_undo_marker`,
+//!   a vendored change). Undo puts the annotation's status and place back; redo
+//!   makes the change again ([`SceneEditor::history_replayed`]).
 //! - Deleting a comment with replies, or someone else's note, asks first
-//!   ([`SceneEditor::delete_annotation`]); deletes aren't undo steps.
+//!   ([`SceneEditor::delete_annotation`]); non-draft deletes aren't undo steps.
 //!
 //! Annotations are for scenes: an editor takes them once
 //! [`SceneEditor::set_annotations`] is called (an entity sheet's never is).
@@ -218,7 +219,14 @@ impl SceneEditor {
         if !self.annotations.enabled {
             return None;
         }
+        let tracks_draft = annotation.is_draft_mark();
+        let before = tracks_draft.then(|| self.annotations.annotations.draft_marks());
         let id = self.annotations.annotations.add(annotation, range, &self.text);
+        if let Some(before) = before {
+            let after = self.annotations.annotations.draft_marks();
+            let step = self.state.update(cx, |state, _| state.push_undo_marker());
+            self.annotations.record_draft_change(step, before, after);
+        }
         self.annotations_changed(cx);
         Some(id)
     }
@@ -228,20 +236,38 @@ impl SceneEditor {
         if self.text.get(range.clone()).is_none() {
             return;
         }
+        let tracks_draft = self.annotations.annotations.get(id).is_some_and(Annotation::is_draft_mark);
+        let before = tracks_draft.then(|| self.annotations.annotations.draft_marks());
         self.annotations.annotations.place(id, range, &self.text);
+        if let Some(before) = before {
+            let after = self.annotations.annotations.draft_marks();
+            let step = self.state.update(cx, |state, _| state.push_undo_marker());
+            self.annotations.record_draft_change(step, before, after);
+        }
         self.annotations_changed(cx);
     }
 
     /// Delete an annotation and, for a comment, its replies, without asking
     /// (see [`Self::delete_annotation`]).
     pub fn remove_annotation(&mut self, id: &str, cx: &mut Context<Self>) {
+        let tracks_draft = self.annotations.annotations.get(id).is_some_and(Annotation::is_draft_mark);
+        let before = tracks_draft.then(|| self.annotations.annotations.draft_marks());
         self.annotations.annotations.remove(id);
+        if let Some(before) = before {
+            let after = self.annotations.annotations.draft_marks();
+            let step = self.state.update(cx, |state, _| state.push_undo_marker());
+            self.annotations.record_draft_change(step, before, after);
+        }
         self.annotations_changed(cx);
     }
 
     /// Switch a TODO or provisional mark between the two kinds.
     pub(super) fn switch_draft_mark(&mut self, id: &str, kind: Kind, cx: &mut Context<Self>) {
+        let before = self.annotations.annotations.draft_marks();
         if self.annotations.annotations.switch_draft_mark(id, kind) {
+            let after = self.annotations.annotations.draft_marks();
+            let step = self.state.update(cx, |state, _| state.push_undo_marker());
+            self.annotations.record_draft_change(step, before, after);
             self.annotations_changed(cx);
         }
     }
@@ -260,17 +286,25 @@ impl SceneEditor {
         }
         let at = self.selection(cx).start;
         let end = at + text.len();
+        let last = self.state.read(cx).last_undo_step();
         self.apply(
             longhand_core::format::Edit { range: at..at, text, selection: end..end },
             window,
             cx,
         );
+        let step = self.state.read(cx).last_undo_step().filter(|s| Some(*s) != last);
         // `apply` updates `self.text` and shifts existing annotations via the
         // input's edit event, so attach the mark once that lands.
         cx.defer_in(window, move |this, _, cx| {
+            let before = this.annotations.annotations.draft_marks();
             let mut mark = Annotation::new(kind, longhand_core::annotation::AUTHOR_HUMAN);
             mark.body = note;
-            this.add_annotation(mark, Some(at..end), cx);
+            this.annotations.annotations.add(mark, Some(at..end), &this.text);
+            let after = this.annotations.annotations.draft_marks();
+            if let Some(step) = step {
+                this.annotations.record_draft_change(step, before, after);
+            }
+            this.annotations_changed(cx);
         });
     }
 
@@ -329,21 +363,36 @@ impl SceneEditor {
     }
 
     /// The editor's history undid or redid a step: put back, or make again,
-    /// the status change that went with it. The text is already as it was.
+    /// the status or draft-mark change that went with it. The text is already
+    /// as it was.
     pub(super) fn history_replayed(&mut self, event: &InputHistoryEvent, cx: &mut Context<Self>) {
-        let Some(change) = self.annotations.history.get(&event.step).cloned() else { return };
-        let to = if event.undo { change.before } else { change.after };
-        let all = &mut self.annotations.annotations;
-        if all.get(&change.id).is_none() {
-            return; // Deleted since.
+        let mut changed = false;
+        if let Some(change) = self.annotations.history.get(&event.step).cloned() {
+            let to = if event.undo { change.before } else { change.after };
+            let all = &mut self.annotations.annotations;
+            if all.get(&change.id).is_some() {
+                all.set_status(&change.id, to.status);
+                // Placing it rewrites its quote from the text, so that a suggestion
+                // undone is on its original text and can be applied again.
+                if let Some(range) = to.range.filter(|r| self.text.get(r.clone()).is_some()) {
+                    all.place(&change.id, range, &self.text);
+                }
+                changed = true;
+            }
         }
-        all.set_status(&change.id, to.status);
-        // Placing it rewrites its quote from the text, so that a suggestion
-        // undone is on its original text and can be applied again.
-        if let Some(range) = to.range.filter(|r| self.text.get(r.clone()).is_some()) {
-            all.place(&change.id, range, &self.text);
+        if let Some(change) = self.annotations.draft_history.get(&event.step).cloned() {
+            let marks = if event.undo { &change.before } else { &change.after };
+            let text = &self.text;
+            let marks: Vec<_> = marks
+                .iter()
+                .map(|(a, r)| (a.clone(), r.clone().filter(|r| text.get(r.clone()).is_some())))
+                .collect();
+            self.annotations.annotations.restore_draft_marks(&change.ids, &marks);
+            changed = true;
         }
-        self.annotations_changed(cx);
+        if changed {
+            self.annotations_changed(cx);
+        }
     }
 
     /// Put the cursor at an annotation and show its card. Returns whether

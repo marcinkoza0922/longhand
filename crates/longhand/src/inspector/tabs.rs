@@ -252,8 +252,7 @@ impl Inspector {
 
     /// Scene tabs and the hide button share one header.
     pub(super) fn render_scene_header(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
-        let details_alert = self.goal_error.is_some()
-            || self.time_error.is_some()
+        let details_alert = self.time_error.is_some()
             || matches!(info.time, TimeShown::Wrong(_))
             || self.fields.iter().any(|f| f.error.is_some());
 

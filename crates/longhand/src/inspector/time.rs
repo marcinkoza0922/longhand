@@ -91,7 +91,11 @@ impl Inspector {
         let note = self.time_error.clone().map(|e| (e, c.danger));
         let shown = match (&self.time_error, &info.time) {
             (Some(_), _) => None,
-            (None, TimeShown::Undated) => Some(h_flex().text_color(c.muted).child("Undated")),
+            (None, TimeShown::Undated) => Some(
+                h_flex()
+                    .text_color(c.muted)
+                    .child("Not on the Timeline yet. Set a date or relative time for continuity checks."),
+            ),
             (None, TimeShown::Own(date)) => Some(h_flex().child(date.clone())),
             (None, TimeShown::FromEvents(date)) => Some(
                 h_flex()
@@ -120,7 +124,7 @@ impl Inspector {
                 }),
             ))
             .children(shown.map(|s| div().debug_selector(|| "scene-time-shown".into()).text_xs().child(s)));
-        field("Time", control, note, c)
+        field("Story time", control, note, c)
     }
 }
 

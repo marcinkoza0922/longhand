@@ -106,7 +106,7 @@ impl SceneEditor {
         let range = self.annotations.annotations.range(id)?;
         let theme = cx.theme();
         let (muted, border) = (theme.muted_foreground, theme.border);
-        let (danger, success, warning, cyan) = (theme.danger, theme.success, theme.warning, theme.cyan);
+        let (danger, success, warning, cyan, yellow) = (theme.danger, theme.success, theme.warning, theme.cyan, theme.yellow);
         let byline = |a: &Annotation| {
             h_flex()
                 .gap_2()
@@ -118,6 +118,23 @@ impl SceneEditor {
         let id = a.id.clone();
         let card = match a.kind {
             Kind::Comment => {
+                let accent = yellow;
+                let shadow = vec![
+                    BoxShadow {
+                        color: accent.opacity(0.28),
+                        offset: point(px(0.), px(0.)),
+                        blur_radius: px(12.),
+                        spread_radius: px(0.),
+                        inset: false,
+                    },
+                    BoxShadow {
+                        color: black().opacity(0.18),
+                        offset: point(px(0.), px(4.)),
+                        blur_radius: px(10.),
+                        spread_radius: px(-2.),
+                        inset: false,
+                    },
+                ];
                 let replies: Vec<Annotation> = self.annotations.annotations.replies(&id).cloned().collect();
                 let buttons = h_flex()
                     .pt_1()
@@ -133,7 +150,10 @@ impl SceneEditor {
                         let id = id.clone();
                         move |this, window, cx| this.delete_annotation(&id, window, cx)
                     }));
-                card.child(byline(&a))
+                card.border_1()
+                    .border_color(accent.opacity(0.75))
+                    .shadow(shadow)
+                    .child(byline(&a))
                     .child(body_text(&a.body))
                     .children(replies.iter().map(|reply| {
                         v_flex()
