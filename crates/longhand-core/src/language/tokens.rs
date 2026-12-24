@@ -191,3 +191,188 @@ fn dialect_syntax(text: &str) -> Vec<Range<usize>> {
     }
     out
 }
+
+/// Sorted, merged char ranges that should be skipped by narrative tense
+/// checking: blockquotes, headings, footnotes, code blocks, Pandoc fenced
+/// div blocks, italics (when `skip_italics` is true), and quoted dialogue.
+pub(super) fn excluded_tense_ranges(
+    text: &str,
+    source: &[char],
+    offsets: &CharOffsets,
+    quotes: crate::manifest::QuoteStyle,
+    skip_italics: bool,
+) -> Vec<Range<usize>> {
+    let mut ranges = Vec::new();
+    let mut depth = 0usize;
+    let mut start_stack = Vec::new();
+
+    for (event, range) in pulldown_cmark::Parser::new_ext(text, Options::ENABLE_FOOTNOTES).into_offset_iter() {
+        match event {
+            Event::Start(tag) => {
+                #[expect(clippy::wildcard_enum_match_arm, reason = "pulldown-cmark's many tags: only excluded ones matter")]
+                let exclude = match tag {
+                    Tag::BlockQuote(_)
+                    | Tag::Heading { .. }
+                    | Tag::FootnoteDefinition(_)
+                    | Tag::CodeBlock(_) => true,
+                    Tag::Emphasis => skip_italics,
+                    _ => false,
+                };
+                if exclude {
+                    if depth == 0 {
+                        start_stack.push(offsets.char(range.start));
+                    }
+                    depth += 1;
+                }
+            }
+            Event::End(end) => {
+                #[expect(clippy::wildcard_enum_match_arm, reason = "pulldown-cmark's many tags: only excluded ones matter")]
+                let exclude = match end {
+                    TagEnd::BlockQuote(_)
+                    | TagEnd::Heading(_)
+                    | TagEnd::FootnoteDefinition
+                    | TagEnd::CodeBlock => true,
+                    TagEnd::Emphasis => skip_italics,
+                    _ => false,
+                };
+                if exclude && depth > 0 {
+                    depth -= 1;
+                    if depth == 0
+                        && let Some(start) = start_stack.pop()
+                    {
+                        ranges.push(start..offsets.char(range.end));
+                    }
+                }
+            }
+            Event::Code(_) => ranges.push(offsets.char(range.start)..offsets.char(range.end)),
+            Event::Text(_)
+            | Event::InlineMath(_)
+            | Event::DisplayMath(_)
+            | Event::Html(_)
+            | Event::InlineHtml(_)
+            | Event::FootnoteReference(_)
+            | Event::SoftBreak
+            | Event::HardBreak
+            | Event::Rule
+            | Event::TaskListMarker(_) => {}
+        }
+    }
+
+    // Pandoc fenced div blocks (`::: quote` ... `:::`).
+    let mut offset = 0usize;
+    let mut div_start: Option<usize> = None;
+    for line in text.split_inclusive('\n') {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with(":::") {
+            let is_close = trimmed.trim() == ":::";
+            if is_close {
+                if let Some(start) = div_start.take() {
+                    ranges.push(offsets.char(start)..offsets.char(offset + line.len()));
+                }
+            } else if div_start.is_none() {
+                div_start = Some(offset);
+            }
+        }
+        offset += line.len();
+    }
+
+    // Quoted dialogue spans (supports multi-paragraph speeches left unclosed
+    // with curly quotes; straight quotes close at paragraph end).
+    let allow_single = quotes == crate::manifest::QuoteStyle::Single;
+    let mut in_double: Option<usize> = None;
+    let mut in_single: Option<usize> = None;
+    let mut double_is_straight = false;
+    let mut single_is_straight = false;
+    let mut blank_line_pending = false;
+
+    for (i, &c) in source.iter().enumerate() {
+        let prev = i.checked_sub(1).and_then(|p| source.get(p)).copied();
+        let next = source.get(i + 1).copied();
+        if c == '\n' {
+            if blank_line_pending {
+                // Paragraph break: close straight quotes (keep curly unclosed
+                // speeches open across paragraphs).
+                if double_is_straight && let Some(s) = in_double.take() {
+                    ranges.push(s..i);
+                }
+                if single_is_straight && let Some(s) = in_single.take() {
+                    ranges.push(s..i);
+                }
+            }
+            blank_line_pending = true;
+            continue;
+        }
+        if !c.is_whitespace() {
+            blank_line_pending = false;
+        }
+
+        match c {
+            '“' => {
+                if in_double.is_none() {
+                    in_double = Some(i);
+                    double_is_straight = false;
+                }
+            }
+            '”' => {
+                if let Some(s) = in_double.take() {
+                    ranges.push(s..i + 1);
+                }
+            }
+            '"' => {
+                if let Some(s) = in_double.take() {
+                    ranges.push(s..i + 1);
+                } else {
+                    in_double = Some(i);
+                    double_is_straight = true;
+                }
+            }
+            '‘' if allow_single => {
+                if in_single.is_none() {
+                    in_single = Some(i);
+                    single_is_straight = false;
+                }
+            }
+            '’' if allow_single => {
+                let inside_word = prev.is_some_and(char::is_alphanumeric) && next.is_some_and(char::is_alphanumeric);
+                if !inside_word && let Some(s) = in_single.take() {
+                    ranges.push(s..i + 1);
+                }
+            }
+            '\'' if allow_single => {
+                let inside_word = prev.is_some_and(char::is_alphanumeric) && next.is_some_and(char::is_alphanumeric);
+                if !inside_word {
+                    if let Some(s) = in_single.take() {
+                        ranges.push(s..i + 1);
+                    } else if prev.is_none_or(|p| p.is_whitespace() || matches!(p, '(' | '[' | '—' | '–')) {
+                        in_single = Some(i);
+                        single_is_straight = true;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    if let Some(s) = in_double {
+        ranges.push(s..source.len());
+    }
+    if let Some(s) = in_single {
+        ranges.push(s..source.len());
+    }
+
+    // Sort and merge overlapping ranges.
+    ranges.sort_by_key(|r| (r.start, r.end));
+    let mut merged: Vec<Range<usize>> = Vec::with_capacity(ranges.len());
+    for range in ranges {
+        if range.start >= range.end {
+            continue;
+        }
+        if let Some(last) = merged.last_mut()
+            && range.start <= last.end
+        {
+            last.end = last.end.max(range.end);
+        } else {
+            merged.push(range);
+        }
+    }
+    merged
+}

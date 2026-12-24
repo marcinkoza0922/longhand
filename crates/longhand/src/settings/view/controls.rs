@@ -70,6 +70,13 @@ impl SettingsView {
                 let subscription = cx.subscribe_in(&input, window, move |this, _, event, window, cx| on_event(this, event, window, cx));
                 Field { input: FieldInput::Lines(input), _subscription: subscription }
             }
+            Control::Multiline { placeholder } => {
+                let input = cx.new(|cx| {
+                    TextareaState::new(window, cx).auto_grow(6, 16).placeholder(*placeholder).default_value(text.to_owned())
+                });
+                let subscription = cx.subscribe_in(&input, window, move |this, _, event, window, cx| on_event(this, event, window, cx));
+                Field { input: FieldInput::Lines(input), _subscription: subscription }
+            }
             Control::Switch
             | Control::Choice(_)
             | Control::Key
@@ -78,7 +85,8 @@ impl SettingsView {
             | Control::Options { .. }
             | Control::Cover
             | Control::Fields | Control::Templates | Control::Levels | Control::World
-            | Control::Rules { .. } => return None,
+            | Control::Rules { .. }
+            | Control::Guidelines => return None,
         };
         Some(field)
     }
@@ -105,7 +113,8 @@ impl SettingsView {
                     self.on_leave_field(&super::LeaveField, window, cx);
                 }
             }
-            (Control::Date | Control::Line { .. }, InputEvent::Blur) | (Control::Text { .. }, InputEvent::Change) => {
+            (Control::Date | Control::Line { .. }, InputEvent::Blur)
+            | (Control::Text { .. } | Control::Multiline { .. }, InputEvent::Change) => {
                 self.commit_text(setting, &text, cx);
             }
             (Control::Lines { .. }, InputEvent::Change) => {
@@ -132,7 +141,11 @@ impl SettingsView {
             return;
         }
         // Text is kept as typed; a date or a URL without stray spaces.
-        let value = if matches!(setting.control, Control::Text { .. }) { text.to_owned() } else { trimmed.to_owned() };
+        let value = if matches!(setting.control, Control::Text { .. } | Control::Multiline { .. }) {
+            text.to_owned()
+        } else {
+            trimmed.to_owned()
+        };
         let value = (!value.is_empty() || setting.default != Lit::Absent).then_some(toml::Value::String(value));
         if same(self.value(setting, cx).as_ref(), value.as_ref()) {
             self.errors.remove(setting.key);

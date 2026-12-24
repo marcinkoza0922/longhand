@@ -107,7 +107,7 @@ pub const MENUS: &[Menu] = &[
             },
             SEP,
             app("Settings…", "workspace::OpenSettings"),
-            cmd("Project Settings…", "workspace::OpenNovelSettings"),
+            cmd("Manuscript Settings…", "workspace::OpenNovelSettings"),
             app("Quit", "longhand::Quit"),
         ],
     },
@@ -333,8 +333,7 @@ pub const MENUS: &[Menu] = &[
                 label: "Editorial",
                 items: &[
                     cmd("Style Sheet", "workspace::OpenStyleSheet"),
-                    cmd("Standing Instructions", "workspace::OpenStandingInstructions"),
-                    cmd("Agent Instructions", "workspace::OpenAgentInstructions"),
+                    cmd("Agent Instructions…", "workspace::OpenAgentInstructions"),
                     cmd("Checks and Review Brief", "workspace::OpenEditorialChecks"),
                     cmd("Rules and Prose Statistics", "workspace::OpenRules"),
                     SEP,

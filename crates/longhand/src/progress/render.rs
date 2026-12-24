@@ -144,7 +144,7 @@ impl ProgressView {
         section("Goals", c).child(
             v_flex()
                 .gap_2()
-                .child(div().text_xs().text_color(c.muted).child("Edit project goals here. Set goals for individual books in Project settings."))
+                .child(div().text_xs().text_color(c.muted).child("Edit project goals here. Set goals for individual books in Manuscript settings."))
                 .children(rows),
         )
     }

@@ -72,6 +72,8 @@ fn defaults_and_choices_are_what_config_toml_takes() {
             | Control::Text { .. }
             | Control::Line { .. }
             | Control::Lines { .. }
+            | Control::Multiline { .. }
+            | Control::Guidelines
             | Control::Date
             | Control::Key
             | Control::Theme { .. }

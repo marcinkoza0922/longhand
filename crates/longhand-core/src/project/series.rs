@@ -90,6 +90,32 @@ impl Project {
         goals
     }
 
+    pub fn effective_style(&self, book: Option<&Slug>) -> crate::manifest::StyleSettings {
+        let base = &self.manifest.manuscript.style;
+        match self.book_settings(book) {
+            Some(own) => base.overlay(&own.style),
+            None => base.clone(),
+        }
+    }
+
+    pub fn effective_agent(&self, book: Option<&Slug>) -> crate::manifest::AgentSettings {
+        let base = &self.manifest.manuscript.agent;
+        match self.book_settings(book) {
+            Some(own) => base.overlay(&own.agent),
+            None => base.clone(),
+        }
+    }
+
+    pub fn manuscript_style_for_scene(&self, scene: &Slug) -> crate::manifest::StyleSettings {
+        let book = self.scene_manuscript(scene).map(|s| &s.id);
+        self.effective_style(book)
+    }
+
+    pub fn manuscript_agent_for_scene(&self, scene: &Slug) -> crate::manifest::AgentSettings {
+        let book = self.scene_manuscript(scene).map(|s| &s.id);
+        self.effective_agent(book)
+    }
+
     pub(crate) fn publication_uuid(&self) -> Uuid {
         Uuid::new_v5(&self.manifest.id, b"longhand:publication")
     }

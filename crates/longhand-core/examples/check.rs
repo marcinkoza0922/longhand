@@ -19,13 +19,14 @@ use std::time::Instant;
 
 use longhand_core::Project;
 use longhand_core::language::{Checker, DEFAULT_DISABLED_RULES};
-use longhand_core::manifest::LanguageSettings;
+use longhand_core::manifest::{LanguageSettings, NarrativeTense, StyleSettings};
 
 fn main() {
     let mut args = std::env::args().skip(1);
     let mut path = None;
     let mut names = Vec::new();
     let mut settings = LanguageSettings::default();
+    let mut style = StyleSettings::default();
     let mut project = None;
     let mut count = false;
     let mut only = None;
@@ -37,6 +38,14 @@ fn main() {
             "--disable" => settings.disabled_rules.push(value()),
             "--enable" => settings.enabled_rules.push(value()),
             "--dialect" => settings.dialect = Some(value()),
+            "--tense" => {
+                style.tense = match value().as_str() {
+                    "past" => Some(NarrativeTense::Past),
+                    "present" => Some(NarrativeTense::Present),
+                    "mixed" => Some(NarrativeTense::Mixed),
+                    other => fail(&format!("unknown tense {other} (use past, present or mixed)")),
+                };
+            }
             "--project" => project = Some(value()),
             "--count" => count = true,
             "--only" => only = Some(value()),
@@ -51,7 +60,7 @@ fn main() {
     let start = Instant::now();
     let checker = match project {
         Some(dir) => Project::open(dir).unwrap_or_else(|e| fail(&e.to_string())).language_checker(),
-        None => Checker::new(&settings, names.iter().map(String::as_str)),
+        None => Checker::new_with_style(&settings, &style, names.iter().map(String::as_str)),
     };
     let built = start.elapsed();
     for unknown in checker.unknown_settings() {

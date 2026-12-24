@@ -151,7 +151,7 @@ impl GuideEditor {
             return cx.notify();
         }
         self.preview = None;
-        let fields = [Some(&self.input), self.managed.as_ref(), self.tail.as_ref()];
+        let fields = [Some(&self.input)];
         let mut start = 0;
         for field in fields.into_iter().flatten() {
             let end = start + field.read(cx).value().len();

@@ -213,26 +213,21 @@ fn planning_scope_searches_names_and_display_values_but_never_plans_replacements
 #[test]
 fn guidance_is_searchable_but_never_replaced() {
     use crate::editorial::Guide;
-    use crate::generated::{BEGIN_MARKER, END_MARKER};
 
     let (_dir, mut project) = project();
     let root = project.root().to_owned();
     Guide::Style.save(&root, None, "Calder’s dock").unwrap();
-    Guide::Standing.save(&root, None, "Refer to Calder").unwrap();
-    let agents = format!("Calder\n{BEGIN_MARKER}\nCalder\n{END_MARKER}\nCalder");
-    fs::write(root.join(Guide::Agents.path()), &agents).unwrap();
     let calder = query("Calder");
     let corpus = Corpus::build(&project, Scope::Editorial);
     let results = search(&corpus, &calder);
-    assert_eq!((results.total, results.guide_matches, results.guide_docs), (4, 4, 3));
-    assert_eq!(results.hit(3).unwrap().1.range.start, agents.rfind("Calder").unwrap());
+    assert_eq!((results.total, results.guide_matches, results.guide_docs), (1, 1, 1));
     assert!(plan(&corpus, &calder, "Kader").is_empty());
     let all = Corpus::build(&project, Scope::Everything);
     let results = search(&all, &calder);
-    assert_eq!(results.guide_matches, 4);
+    assert_eq!(results.guide_matches, 1);
     let replacements = plan(&all, &calder, "Kader");
     assert_eq!(replacements.len(), results.total_docs - results.guide_docs);
-    assert_eq!(replacements.iter().map(|(_, edits)| edits.len()).sum::<usize>(), results.total - 4);
+    assert_eq!(replacements.iter().map(|(_, edits)| edits.len()).sum::<usize>(), results.total - 1);
     let edit = Replacement { field: Field::Prose, range: 0..6, found: "Calder".into(), with: "Kader".into() };
     assert!(project.replace_text(&DocRef::Guide(Guide::Style), &[edit], None).is_err());
     assert_eq!(Guide::Style.read(&root).unwrap().unwrap(), "Calder’s dock");

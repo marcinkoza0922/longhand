@@ -282,7 +282,7 @@ agent's commit stays in the history.
 
 To keep a copy of the project elsewhere (GitHub, a server, another
 disk), open **Version control settings…** (the Version control page of
-[Project settings](settings.md#project-settings)) and enter a **Remote**: an
+[Project settings](settings.md#manuscript-settings)) and enter a **Remote**: an
 SSH URL such as `git@github.com:me/novel.git`, an HTTPS URL, or a folder;
 it is set when you press Enter or leave the field. It is the repository's
 `origin`, so git sees it too.
@@ -397,7 +397,7 @@ largest first, and choose for each:
 - **Leave out** adds it to `.gitignore`. It stays in the folder and in
   project archives. Commits, snapshots and pushes leave it out.
 
-Set size limits and **File size exceptions** under [Project settings](settings.md#project-settings)
+Set size limits and **File size exceptions** under [Project settings](settings.md#manuscript-settings)
 › **Version control** or in `longhand.toml`.
 
 ```toml

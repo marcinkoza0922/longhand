@@ -108,7 +108,7 @@ See [Standard manuscript](export.md#standard-manuscript-word-and-opendocument).
 ### [images]
 <!-- keywords: image quality -->
 
-What to do with an image you add to `research/` (see [Adding research](files.md#adding-research)). Each question asks until you answer it with **Don't ask again**, which saves the answer here. A novel can override any of these in its own `[images]` (Project settings › Images).
+What to do with an image you add to `research/` (see [Adding research](files.md#adding-research)). Each question asks until you answer it with **Don't ask again**, which saves the answer here. A novel can override any of these in its own `[images]` (Manuscript settings › Images).
 
 | Key | Default | Meaning | In Settings |
 |---|---|---|---|
@@ -200,7 +200,7 @@ and skipped; the rest still apply. See
 
 Each project's settings are in `longhand.toml` at the top of its folder.
 This file is what makes a folder a Longhand project. Every setting in it
-has a control in [Project settings](settings.md#project-settings), the gear
+has a control in [Manuscript settings](settings.md#manuscript-settings), the gear
 beside the novel's title in the binder; the last column says where.
 
 Longhand changes individual settings and keeps surrounding comments,
@@ -217,10 +217,10 @@ title = "Harbour"
 author = "Mara Voss"
 ```
 
-| Key | Meaning | In Project settings |
+| Key | Meaning | In Manuscript settings |
 |---|---|---|
-| `title` | The novel's title, shown in the window title and the binder. | Project settings › Novel › Title |
-| `author` | Your name. Commits use it if git has no name configured. | Project settings › Novel › Author |
+| `title` | The novel's title, shown in the window title and the binder. | Manuscript settings › Manuscript › Title |
+| `author` | Your name. Commits use it if git has no name configured. | Manuscript settings › Manuscript › Author |
 | `id` | The project's identity. Your place in the project (open item, cursor) is remembered by it. Don't change it. | |
 | `format` | The file format version. Don't change it. | |
 
@@ -246,7 +246,7 @@ first = "12"
 
 ### [templates]
 
-Use Project settings › Templates › Chapter and scene templates to
+Use Manuscript settings › Templates › Chapter and scene templates to
 edit [templates](structure.md#templates). In format 7 each definition
 has a stable ID. The optional `template` key on a chapter in
 `manuscript/structure.toml` or in a scene’s details names that ID.
@@ -278,7 +278,7 @@ An omitted marker inherits the break. An empty marker leaves blank space.
 
 ### [[manuscript.field]]
 
-Project settings › Schemas › Project and Codex schemas controls the Project hierarchy, Codex types, custom questions and
+Manuscript settings › Schemas › Project and Codex schemas controls the Project hierarchy, Codex types, custom questions and
 their display order. The target is `scene` or `level:` followed by a
 level ID. Keys stay the same when you edit a name. Each scene or section
 stores its own answers under `custom`. See [Planning fields](structure.md#planning-fields).
@@ -303,7 +303,7 @@ choices and references. Use `to` to limit a `ref` to a Codex type or a
 
 ### Units, coordinates and travel
 
-Use Project settings › Units & Travel › Units, coordinates and travel to manage
+Use Manuscript settings › Units & Travel › Units, coordinates and travel to manage
 custom measurement units and currencies (`codex/units.toml`), optional 2D,
 globe and 3D coordinate frames (`codex/travel/frames.toml`), and custom travel
 modes (`codex/travel/modes.toml`). See [Units and travel](codex.md#units-and-travel).
@@ -312,7 +312,7 @@ modes (`codex/travel/modes.toml`). See [Units and travel](codex.md#units-and-tra
 <!-- keywords: parts, acts, levels, structure -->
 
 Existing projects can define legacy levels here. Items without an explicit
-hint still use their original settings. Use **Project settings › Schemas › Manuscript fields**
+hint still use their original settings. Use **Manuscript settings › Schemas › Manuscript fields**
 to edit shared Folder and Document fields. Use **Collation hint…** in the binder
 to assign an optional [hint](structure.md#levels) to an individual document or
 folder, or **Exclude from draft** to set it aside. Longhand stores these in
@@ -332,11 +332,19 @@ daily = 700
 session = 400
 ```
 
-### The project's [startup]
+### [manuscript.style] and [manuscript.agent]
 
-| Key | Default | Meaning | In Project settings |
-|---|---|---|---|
-| `open` | yours | Choose a startup view for this project. Use the same values as [`[startup] open`](#startup). Omit the key to use your setting. | Project settings › Novel › Startup view |
+| Key | Meaning | In Manuscript settings |
+|---|---|---|
+| `narration` | Narration style / POV (`first-person`, `second-person`, `third-limited`, `third-omniscient`, `third-objective`, `mixed`). | Manuscript settings › Manuscript › Narration style |
+| `tense` | Narrative tense (`past`, `present`, `mixed`). | Manuscript settings › Manuscript › Narrative tense |
+| `world_type` | Setting category (`contemporary`, `historical`, `fantasy`, `scifi`, `other`). | Manuscript settings › Manuscript › World type |
+| `setting` | Optional era, place or world premise. | Manuscript settings › Manuscript › Era and setting |
+| `quotes` | Dialogue quotation style (`double` or `single`). | Manuscript settings › Manuscript › Dialogue quotes |
+| `thoughts` | Internal thought convention (`italics` or `plain`). | Manuscript settings › Manuscript › Internal thoughts |
+| `tone` | Optional genre, audience and tone note. | Manuscript settings › Manuscript › Genre and tone |
+| `guidelines` | Enabled prebaked review guideline IDs. | Manuscript settings › Agent instructions › Review guidelines |
+| `instructions` | Custom Markdown instructions written into `AGENTS.md`. | Manuscript settings › Agent instructions › Manuscript instructions |
 
 ### [language]
 <!-- keywords: locale -->
@@ -344,12 +352,13 @@ session = 400
 Spelling and grammar settings (see
 [Spelling and grammar](annotations.md#spelling-and-grammar)).
 
-| Key | Default | Meaning | In Project settings |
+| Key | Default | Meaning | In Manuscript settings |
 |---|---|---|---|
-| `dialect` | `"american"` | The English spelling to check against: `"american"`, `"british"`, `"canadian"`, `"australian"` or `"indian"`. | Project settings › Language › Dialect |
-| `dictionary` | empty | Words accepted as spelled right. **Add word to dictionary** adds to it. The names and aliases of Codex entries are accepted without being listed. | Project settings › Language › Dictionary |
-| `disabled_rules` | empty | Grammar rules to turn off, by name, in addition to those off by default. | Project settings › Language › Grammar rules |
-| `enabled_rules` | empty | Rules to turn on: ones off by default, or rules the checker leaves off. `disabled_rules` wins over this. | Project settings › Language › Grammar rules |
+| `dialect` | `"american"` | The English spelling to check against: `"american"`, `"british"`, `"canadian"`, `"australian"` or `"indian"`. | Manuscript settings › Language › Dialect |
+| `dictionary` | empty | Words accepted as spelled right. **Add word to dictionary** adds to it. The names and aliases of Codex entries are accepted without being listed. | Manuscript settings › Language › Dictionary |
+| `check_tense` | `true` | Flag likely tense slips against the manuscript's narrative tense, skipping dialogue, italics and blockquotes. | Manuscript settings › Language › Check narrative tense |
+| `disabled_rules` | empty | Grammar rules to turn off, by name, in addition to those off by default. | Manuscript settings › Language › Grammar rules |
+| `enabled_rules` | empty | Rules to turn on: ones off by default, or rules the checker leaves off. `disabled_rules` wins over this. | Manuscript settings › Language › Grammar rules |
 | `ignored` | empty | Specific issues to ignore, each with a `rule` and exact `text`. **Ignore** adds to it. | — |
 
 ```toml
@@ -364,7 +373,7 @@ enabled_rules = ["OxfordComma"]
 
 | Key | Default | Meaning | In Project settings |
 |---|---|---|---|
-| `calendar` | `"gregorian"` | The id of the default calendar: the one dates are shown in, and typed in when no calendar is named. | Project settings › Timeline › Default calendar |
+| `calendar` | `"gregorian"` | The id of the default calendar: the one dates are shown in, and typed in when no calendar is named. | Manuscript settings › Timeline › Default calendar |
 
 See [Calendars](story.md#calendars).
 
@@ -373,12 +382,12 @@ See [Calendars](story.md#calendars).
 
 | Key | Default | Meaning | In Project settings |
 |---|---|---|---|
-| `max_file_mb` | `10` | Files larger than this, in MB, are held back from commits. | Project settings › Version control › Largest file |
-| `max_binaries_mb` | `200` | Binary files beyond this total, in MB, are held back from commits. | Project settings › Version control › All binary files |
-| `allow_large` | empty | Files to commit even when they exceed a size limit. Paths are relative to the project folder. **Commit anyway** adds files to this list. | Project settings › Version control › File size exceptions |
-| `auto_push` | `false` | Push to the remote after each commit Longhand makes. | Project settings › Version control › Push after each commit |
+| `max_file_mb` | `10` | Files larger than this, in MB, are held back from commits. | Manuscript settings › Version control › Largest file |
+| `max_binaries_mb` | `200` | Binary files beyond this total, in MB, are held back from commits. | Manuscript settings › Version control › All binary files |
+| `allow_large` | empty | Files to commit even when they exceed a size limit. Paths are relative to the project folder. **Commit anyway** adds files to this list. | Manuscript settings › Version control › File size exceptions |
+| `auto_push` | `false` | Push to the remote after each commit Longhand makes. | Manuscript settings › Version control › Push after each commit |
 
-The remote itself isn't here: it is the repository's `origin`, in its git config (Project settings › Version control › Remote sets it). See [Large files](files.md#large-files) and [Remotes and pushing](files.md#remotes-and-pushing).
+The remote itself isn't here: it is the repository's `origin`, in its git config (Manuscript settings › Version control › Remote sets it). See [Large files](files.md#large-files) and [Remotes and pushing](files.md#remotes-and-pushing).
 
 <!-- m7: check against implementation -->
 ### [goals]
@@ -386,10 +395,10 @@ The remote itself isn't here: it is the repository's `origin`, in its git config
 
 | Key | Default | Meaning | In Project settings |
 |---|---|---|---|
-| `words` | none | Target word count for the manuscript. | Project settings › Goals › Manuscript target |
-| `deadline` | none | The date you want to finish, as `"2027-06-30"`. | Project settings › Goals › Deadline |
-| `daily` | none | Words per day. | Project settings › Goals › Daily goal |
-| `session` | none | Default word goal for each new writing session. | Project settings › Goals › Session goal |
+| `words` | none | Target word count for the manuscript. | Manuscript settings › Goals › Manuscript target |
+| `deadline` | none | The date you want to finish, as `"2027-06-30"`. | Manuscript settings › Goals › Deadline |
+| `daily` | none | Words per day. | Manuscript settings › Goals › Daily goal |
+| `session` | none | Default word goal for each new writing session. | Manuscript settings › Goals › Session goal |
 
 See [Goals and progress](goals.md#project-goals).
 
@@ -424,10 +433,10 @@ How the novel is exported (see [Import and export](export.md#export-settings)).
 
 | Key | Default | Meaning | In Project settings |
 |---|---|---|---|
-| `byline` | the `author` | The name on the cover of a manuscript or e-book. | Project settings › Export › Byline |
-| `scene_break` | `"* * *"` | Default break inherited by templates. A standard manuscript always uses `#`. | Project settings › Export › Scene break |
-| `include` | all scenes | Export scenes at or above `"idea"`, `"outline"`, `"draft"`, `"revised"` or `"final"`. You can change the minimum for each export. | Project settings › Export › Minimum scene status |
-| `cover` | none | The EPUB's cover picture, a path in the project such as `"research/cover.jpg"`. | Project settings › Export › Cover |
+| `byline` | the `author` | The name on the cover of a manuscript or e-book. | Manuscript settings › Export › Byline |
+| `scene_break` | `"* * *"` | Default break inherited by templates. A standard manuscript always uses `#`. | Manuscript settings › Export › Scene break |
+| `include` | all scenes | Export scenes at or above `"idea"`, `"outline"`, `"draft"`, `"revised"` or `"final"`. You can change the minimum for each export. | Manuscript settings › Export › Minimum scene status |
+| `cover` | none | The EPUB's cover picture, a path in the project such as `"research/cover.jpg"`. | Manuscript settings › Export › Cover |
 
 ```toml
 [export]
@@ -443,9 +452,9 @@ The novel's own answers to the image questions, each overriding yours
 
 | Key | Default | Meaning | In Project settings |
 |---|---|---|---|
-| `convert` | yours | `"ask"`, `"keep"`, `"webp"` or `"jpeg"`. | Project settings › Images › Format |
-| `downscale` | yours | `"ask"`, `"keep"`, or the most pixels on the long edge. | Project settings › Images › Downscaling |
-| `quality` | yours | WebP and JPEG quality, from 1 to 100. | Project settings › Images › Quality |
+| `convert` | yours | `"ask"`, `"keep"`, `"webp"` or `"jpeg"`. | Manuscript settings › Images › Format |
+| `downscale` | yours | `"ask"`, `"keep"`, or the most pixels on the long edge. | Manuscript settings › Images › Downscaling |
+| `quality` | yours | WebP and JPEG quality, from 1 to 100. | Manuscript settings › Images › Quality |
 
 ## Outside the project
 <!-- keywords: cache, data folder -->

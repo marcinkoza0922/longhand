@@ -221,7 +221,7 @@ impl NewProjectForm {
                     .bg(theme.secondary.opacity(0.4))
                     .text_xs()
                     .text_color(muted)
-                    .child("You can add, edit, or customize Codex types and fields anytime in Project settings › Schemas."),
+                    .child("You can add, edit, or customize Codex types and fields anytime in Manuscript settings › Schemas."),
             )
     }
 }

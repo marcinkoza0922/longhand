@@ -1,22 +1,34 @@
-//! The novel's settings, `longhand.toml`, as Project settings show them
-//! (`docs/design/ui/novel-settings.md#the-pages`). A test checks that this
+//! The manuscript's settings, `longhand.toml`, as Manuscript settings show them
+//! (`docs/design/improvements/manuscript-settings.md`). A test checks that this
 //! table and `longhand_core::manifest::Manifest` name the same keys.
 //!
-//! Settings that override one of the writer's (Startup, Images) have the
-//! same key as the writer's, and no value means "My default": the
-//! source names the writer's value in that choice.
+//! Pages are divided into **This manuscript** (here) and **All manuscripts**
+//! (in [`shared`]).
+
+mod shared;
 
 use super::{Choice, Control, GIT_REMOTE, Lit, NumberRange, Scope, Setting};
 use crate::progress::GoalField;
+use shared::{IMAGES, SCHEMAS, TIMELINE, VERSION_CONTROL, WORLD};
 
-const NOVEL: &str = "Novel";
-const SCHEMAS: &str = "Schemas";
+const MANUSCRIPT: &str = "Manuscript";
+const AGENT: &str = "Agent instructions";
 const LANGUAGE: &str = "Language";
 const GOALS: &str = "Goals";
 const EXPORT: &str = "Export";
-const VERSION_CONTROL: &str = "Version control";
-const IMAGES: &str = "Images";
-const TIMELINE: &str = "Timeline";
+const TEMPLATES: &str = "Templates";
+
+pub const THIS_MANUSCRIPT_SECTION: &str = "This manuscript";
+pub const ALL_MANUSCRIPTS_SECTION: &str = "All manuscripts";
+
+/// Which rail section a page belongs to.
+pub(super) fn page_section(page: &'static str) -> Option<&'static str> {
+    match page {
+        MANUSCRIPT | AGENT | LANGUAGE | GOALS | EXPORT | TEMPLATES => Some(THIS_MANUSCRIPT_SECTION),
+        SCHEMAS | WORLD | TIMELINE | VERSION_CONTROL | IMAGES => Some(ALL_MANUSCRIPTS_SECTION),
+        _ => None,
+    }
+}
 
 /// The page `workspace::VersionControlSettings` opens.
 pub const VERSION_CONTROL_PAGE: &str = VERSION_CONTROL;
@@ -24,118 +36,214 @@ pub const VERSION_CONTROL_PAGE: &str = VERSION_CONTROL;
 const WORDS: NumberRange = NumberRange { min: 1., max: 10_000_000., integer: true, unit: "words" };
 const MEGABYTES: NumberRange = NumberRange { min: 0.1, max: 100_000., integer: false, unit: "MB" };
 
-pub(super) const SETTINGS: &[Setting] = &[
-    // ---- Novel --------------------------------------------------------------
+pub(super) fn settings() -> &'static [Setting] {
+    static ALL: std::sync::OnceLock<Vec<Setting>> = std::sync::OnceLock::new();
+    ALL.get_or_init(|| {
+        let mut list = Vec::new();
+        for s in THIS_MANUSCRIPT.iter().chain(shared::SETTINGS.iter()) {
+            list.push(copy_setting(s));
+        }
+        list
+    })
+}
+
+fn copy_setting(s: &Setting) -> Setting {
+    Setting {
+        scope: s.scope,
+        key: s.key,
+        page: s.page,
+        group: s.group,
+        name: s.name,
+        description: s.description,
+        keywords: s.keywords,
+        control: match &s.control {
+            Control::Switch => Control::Switch,
+            Control::Choice(c) => Control::Choice(c),
+            Control::Number(r) => Control::Number(NumberRange { min: r.min, max: r.max, integer: r.integer, unit: r.unit }),
+            Control::Text { placeholder } => Control::Text { placeholder },
+            Control::Line { placeholder } => Control::Line { placeholder },
+            Control::Lines { placeholder } => Control::Lines { placeholder },
+            Control::Multiline { placeholder } => Control::Multiline { placeholder },
+            Control::Guidelines => Control::Guidelines,
+            Control::Key => Control::Key,
+            Control::Theme { absent, offer_absent } => Control::Theme { absent, offer_absent: *offer_absent },
+            Control::Font { absent } => Control::Font { absent },
+            Control::Date => Control::Date,
+            Control::Options { absent } => Control::Options { absent },
+            Control::Rules { enabled } => Control::Rules { enabled },
+            Control::Levels => Control::Levels,
+            Control::Templates => Control::Templates,
+            Control::Fields => Control::Fields,
+            Control::World => Control::World,
+            Control::Cover => Control::Cover,
+        },
+        default: s.default,
+        manual: s.manual,
+    }
+}
+
+const THIS_MANUSCRIPT: &[Setting] = &[
+    // ---- This manuscript: Manuscript ----------------------------------------
     Setting {
         scope: Scope::Novel,
         key: "title",
-        page: NOVEL,
+        page: MANUSCRIPT,
         group: "The book",
         name: "Title",
         description: "Appears in the title bar and binder.",
-        keywords: &["name", "book title", "rename"],
+        keywords: &["name", "book title", "rename", "project settings", "novel settings"],
         control: Control::Text { placeholder: "The title" },
         default: Lit::Required,
-        manual: "settings.md#project-settings",
+        manual: "settings.md#manuscript-settings",
     },
     Setting {
         scope: Scope::Novel,
         key: "author",
-        page: NOVEL,
+        page: MANUSCRIPT,
         group: "The book",
         name: "Author",
         description: "Used for commits when Git has no author name configured.",
         keywords: &["writer", "name", "pen name"],
         control: Control::Text { placeholder: "Your name" },
         default: Lit::Str(""),
-        manual: "settings.md#project-settings",
+        manual: "settings.md#manuscript-settings",
     },
     Setting {
         scope: Scope::Novel,
-        key: "startup.open",
-        page: NOVEL,
-        group: "Opening the project",
-        name: "Startup view",
-        description: "Choose which view opens with this project.",
-        keywords: &["start", "launch", "restore", "resume", "reopen", "last scene", "what opens with this novel"],
+        key: "manuscript.style.narration",
+        page: MANUSCRIPT,
+        group: "Style and voice",
+        name: "Narration style",
+        description: "Guides agents on POV discipline and head-hopping.",
+        keywords: &["pov", "point of view", "first person", "third person", "omniscient", "limited", "narrator"],
         control: Control::Choice(&[
-            Choice { label: "My default", value: Lit::Absent },
-            Choice { label: "Resume", value: Lit::Str("last-position") },
-            Choice { label: "Progress", value: Lit::Str("progress") },
-            Choice { label: "Timeline", value: Lit::Str("timeline") },
-            Choice { label: "Findings", value: Lit::Str("findings") },
-            Choice { label: "Corkboard", value: Lit::Str("corkboard") },
-            Choice { label: "Outline", value: Lit::Str("outline") },
-            Choice { label: "Nothing", value: Lit::Str("none") },
+            Choice { label: "Unspecified", value: Lit::Absent },
+            Choice { label: "First person", value: Lit::Str("first-person") },
+            Choice { label: "Second person", value: Lit::Str("second-person") },
+            Choice { label: "Third person limited", value: Lit::Str("third-limited") },
+            Choice { label: "Third person omniscient", value: Lit::Str("third-omniscient") },
+            Choice { label: "Third person objective", value: Lit::Str("third-objective") },
+            Choice { label: "Mixed / epistolary", value: Lit::Str("mixed") },
         ]),
         default: Lit::Absent,
-        manual: "settings.md#startup",
-    },
-    // ---- Schemas ------------------------------------------------------------
-    Setting {
-        scope: Scope::Novel,
-        key: "manuscript.level",
-        page: SCHEMAS,
-        group: "Project",
-        name: "Manuscript fields",
-        description: "Choose a role to edit the fields shared by its documents and folders.",
-        keywords: &["project", "manuscript", "series", "part", "chapter", "act", "book", "volume", "structure", "hierarchy", "levels", "sections", "prologue"],
-        control: Control::Levels,
-        default: Lit::Absent,
-        manual: "structure.md#levels",
+        manual: "agents.md#editorial-guidelines",
     },
     Setting {
         scope: Scope::Novel,
-        key: "manuscript.field",
-        page: SCHEMAS,
-        group: "Schemas",
-        name: "Project and Codex schemas",
-        description: "Edit Codex types, subtypes and custom fields.",
-        keywords: &[
-            "project",
-            "codex",
-            "entity",
-            "type",
-            "schema",
-            "custom",
-            "metadata",
-            "planning",
-            "scene",
-            "chapter",
-            "location",
-            "inspector",
-            "group",
-            "delete type",
-        ],
-        control: Control::Fields,
+        key: "manuscript.style.tense",
+        page: MANUSCRIPT,
+        group: "Style and voice",
+        name: "Narrative tense",
+        description: "Guides agents on tense consistency and drives local tense checking.",
+        keywords: &["past", "present", "tense", "grammar", "verb"],
+        control: Control::Choice(&[
+            Choice { label: "Unspecified", value: Lit::Absent },
+            Choice { label: "Past", value: Lit::Str("past") },
+            Choice { label: "Present", value: Lit::Str("present") },
+            Choice { label: "Mixed / intentional shifts", value: Lit::Str("mixed") },
+        ]),
         default: Lit::Absent,
-        manual: "structure.md#planning-fields",
+        manual: "annotations.md#spelling-and-grammar",
     },
     Setting {
         scope: Scope::Novel,
-        key: "templates",
-        page: "Templates",
-        group: "Manuscript",
-        name: "Chapter and scene templates",
-        description: "Edit shared templates and choose which ones to offer here. Saving uses format 7, which older versions cannot open.",
-        keywords: &["heading", "separator", "marker", "ornament", "pov", "number", "Roman numerals", "decimal", "scene break", "style"],
-        control: Control::Templates,
+        key: "manuscript.style.world_type",
+        page: MANUSCRIPT,
+        group: "Style and voice",
+        name: "World type",
+        description: "Grounds anachronism and factual-accuracy reviews.",
+        keywords: &["genre", "historical", "fantasy", "scifi", "contemporary", "setting"],
+        control: Control::Choice(&[
+            Choice { label: "Unspecified", value: Lit::Absent },
+            Choice { label: "Contemporary / real-world", value: Lit::Str("contemporary") },
+            Choice { label: "Historical", value: Lit::Str("historical") },
+            Choice { label: "Secondary-world fantasy", value: Lit::Str("fantasy") },
+            Choice { label: "Science fiction / speculative", value: Lit::Str("scifi") },
+            Choice { label: "Other", value: Lit::Str("other") },
+        ]),
         default: Lit::Absent,
-        manual: "structure.md#templates",
+        manual: "agents.md#editorial-guidelines",
     },
     Setting {
         scope: Scope::Novel,
-        key: "world.travel",
-        page: "Units & Travel",
-        group: "World",
-        name: "Units, coordinates and travel",
-        description: "Define custom measurement units and currencies, coordinate frames, and travel modes (including brachistochrone and non-Euclidean models).",
-        keywords: &["unit", "units", "currency", "currencies", "league", "lightyear", "distance", "route", "travel", "speed", "coordinates", "brachistochrone", "hyperspace"],
-        control: Control::World,
+        key: "manuscript.style.setting",
+        page: MANUSCRIPT,
+        group: "Style and voice",
+        name: "Era and setting",
+        description: "Optional time period, place or world premise.",
+        keywords: &["era", "period", "place", "world", "anachronism"],
+        control: Control::Text { placeholder: "e.g. 1920s London, or pre-industrial secondary world" },
         default: Lit::Absent,
-        manual: "codex.md#units-and-travel",
+        manual: "agents.md#editorial-guidelines",
     },
-    // ---- Language -----------------------------------------------------------
+    Setting {
+        scope: Scope::Novel,
+        key: "manuscript.style.quotes",
+        page: MANUSCRIPT,
+        group: "Style and voice",
+        name: "Dialogue quotes",
+        description: "Quotation mark style used to exclude dialogue during tense checking.",
+        keywords: &["dialogue", "quotation", "single", "double", "uk", "us"],
+        control: Control::Choice(&[
+            Choice { label: "Double quotes (“…”)", value: Lit::Absent },
+            Choice { label: "Single quotes (‘…’)", value: Lit::Str("single") },
+        ]),
+        default: Lit::Absent,
+        manual: "annotations.md#spelling-and-grammar",
+    },
+    Setting {
+        scope: Scope::Novel,
+        key: "manuscript.style.thoughts",
+        page: MANUSCRIPT,
+        group: "Style and voice",
+        name: "Internal thoughts",
+        description: "Whether italics mark internal thoughts skipped by the tense checker.",
+        keywords: &["italics", "thoughts", "interiority", "tense"],
+        control: Control::Choice(&[
+            Choice { label: "Italics", value: Lit::Absent },
+            Choice { label: "Plain text", value: Lit::Str("plain") },
+        ]),
+        default: Lit::Absent,
+        manual: "annotations.md#spelling-and-grammar",
+    },
+    Setting {
+        scope: Scope::Novel,
+        key: "manuscript.style.tone",
+        page: MANUSCRIPT,
+        group: "Style and voice",
+        name: "Genre and tone",
+        description: "Optional audience, genre and register note for agents.",
+        keywords: &["voice", "register", "tone", "audience", "genre"],
+        control: Control::Text { placeholder: "e.g. Adult literary fiction; dry, restrained prose" },
+        default: Lit::Absent,
+        manual: "agents.md#editorial-guidelines",
+    },
+    // ---- This manuscript: Agent instructions --------------------------------
+    Setting {
+        scope: Scope::Novel,
+        key: "manuscript.agent.guidelines",
+        page: AGENT,
+        group: "Prebaked guidelines",
+        name: "Review guidelines",
+        description: "Added automatically to AGENTS.md. Narration style and tense rules are included whenever set on the Manuscript page.",
+        keywords: &["agents", "AGENTS.md", "anachronism", "factual", "earth", "pov", "voice", "repetition", "instructions", "standing"],
+        control: Control::Guidelines,
+        default: Lit::Absent,
+        manual: "agents.md#editorial-guidelines",
+    },
+    Setting {
+        scope: Scope::Novel,
+        key: "manuscript.agent.instructions",
+        page: AGENT,
+        group: "Custom instructions",
+        name: "Manuscript instructions",
+        description: "Written into AGENTS.md for agents reviewing this manuscript.",
+        keywords: &["agents", "AGENTS.md", "prompt", "standing instructions", "editorial", "notes"],
+        control: Control::Multiline { placeholder: "e.g. The narrator is unreliable about dates in 1157 — do not flag contradictions in her memory." },
+        default: Lit::Absent,
+        manual: "agents.md#editorial-guidelines",
+    },
+    // ---- This manuscript: Language ------------------------------------------
     Setting {
         scope: Scope::Novel,
         key: "language.dialect",
@@ -168,6 +276,18 @@ pub(super) const SETTINGS: &[Setting] = &[
     },
     Setting {
         scope: Scope::Novel,
+        key: "language.check_tense",
+        page: LANGUAGE,
+        group: "Grammar",
+        name: "Check narrative tense",
+        description: "Flag likely tense slips in narration against the manuscript’s narrative tense, skipping dialogue, italics and blockquotes.",
+        keywords: &["tense", "past", "present", "verb", "consistency", "grammar", "harper"],
+        control: Control::Switch,
+        default: Lit::Bool(true),
+        manual: "annotations.md#spelling-and-grammar",
+    },
+    Setting {
+        scope: Scope::Novel,
         key: "language.disabled_rules",
         page: LANGUAGE,
         group: "Grammar",
@@ -178,7 +298,7 @@ pub(super) const SETTINGS: &[Setting] = &[
         default: Lit::List(&[]),
         manual: "annotations.md#spelling-and-grammar",
     },
-    // ---- Goals --------------------------------------------------------------
+    // ---- This manuscript: Goals ---------------------------------------------
     Setting {
         scope: Scope::Novel,
         key: "goals.words",
@@ -227,7 +347,7 @@ pub(super) const SETTINGS: &[Setting] = &[
         default: Lit::Absent,
         manual: "goals.md#project-goals",
     },
-    // ---- Export -------------------------------------------------------------
+    // ---- This manuscript: Export --------------------------------------------
     Setting {
         scope: Scope::Novel,
         key: "export.byline",
@@ -283,129 +403,17 @@ pub(super) const SETTINGS: &[Setting] = &[
         default: Lit::Absent,
         manual: "export.md#export-settings",
     },
-    // ---- Version control ----------------------------------------------------
+    // ---- This manuscript: Templates -----------------------------------------
     Setting {
         scope: Scope::Novel,
-        key: GIT_REMOTE,
-        page: VERSION_CONTROL,
-        group: "Remote",
-        name: "Remote",
-        description: "Enter an SSH or HTTPS URL, or a folder. Leave blank for no remote.",
-        keywords: &["git", "github", "gitlab", "origin", "backup", "sync", "url"],
-        control: Control::Line { placeholder: "git@github.com:me/novel.git" },
+        key: "templates",
+        page: TEMPLATES,
+        group: "Manuscript",
+        name: "Chapter and scene templates",
+        description: "Edit shared templates and choose which ones to offer here. Saving uses format 7, which older versions cannot open.",
+        keywords: &["heading", "separator", "marker", "ornament", "pov", "number", "Roman numerals", "decimal", "scene break", "style"],
+        control: Control::Templates,
         default: Lit::Absent,
-        manual: "files.md#remotes-and-pushing",
-    },
-    Setting {
-        scope: Scope::Novel,
-        key: "versioning.auto_push",
-        page: VERSION_CONTROL,
-        group: "Remote",
-        name: "Push after each commit",
-        description: "Push to the remote whenever Longhand commits.",
-        keywords: &["git", "sync", "backup", "upload", "automatic"],
-        control: Control::Switch,
-        default: Lit::Bool(false),
-        manual: "files.md#remotes-and-pushing",
-    },
-    Setting {
-        scope: Scope::Novel,
-        key: "versioning.max_file_mb",
-        page: VERSION_CONTROL,
-        group: "Size limits",
-        name: "Largest file",
-        description: "A file larger than this is held back from commits until you choose what to do with it.",
-        keywords: &["large files", "size limit", "big files", "git lfs"],
-        control: Control::Number(MEGABYTES),
-        default: Lit::Float(10.),
-        manual: "files.md#large-files",
-    },
-    Setting {
-        scope: Scope::Novel,
-        key: "versioning.max_binaries_mb",
-        page: VERSION_CONTROL,
-        group: "Size limits",
-        name: "All binary files",
-        description: "Binary files (images, PDFs) beyond this total are held back from commits.",
-        keywords: &["large files", "size limit", "images", "total"],
-        control: Control::Number(MEGABYTES),
-        default: Lit::Float(200.),
-        manual: "files.md#large-files",
-    },
-    Setting {
-        scope: Scope::Novel,
-        key: "versioning.allow_large",
-        page: VERSION_CONTROL,
-        group: "Size limits",
-        name: "File size exceptions",
-        description: "List one project-relative path per line. Commit anyway adds files to this list.",
-        keywords: &["large files", "commit anyway", "exceptions", "files allowed past the limits"],
-        control: Control::Lines { placeholder: "research/harbour-map.png" },
-        default: Lit::List(&[]),
-        manual: "files.md#large-files",
-    },
-    // ---- Images -------------------------------------------------------------
-    Setting {
-        scope: Scope::Novel,
-        key: "images.convert",
-        page: IMAGES,
-        group: "Adding images to research",
-        name: "Format",
-        description: "Choose how to save new research images.",
-        keywords: &["convert", "compress", "webp", "jpeg", "png", "pictures", "photos"],
-        control: Control::Choice(&[
-            Choice { label: "My default", value: Lit::Absent },
-            Choice { label: "Ask me", value: Lit::Str("ask") },
-            Choice { label: "Original", value: Lit::Str("keep") },
-            Choice { label: "WebP", value: Lit::Str("webp") },
-            Choice { label: "JPEG", value: Lit::Str("jpeg") },
-        ]),
-        default: Lit::Absent,
-        manual: "files.md#adding-research",
-    },
-    Setting {
-        scope: Scope::Novel,
-        key: "images.downscale",
-        page: IMAGES,
-        group: "Adding images to research",
-        name: "Downscaling",
-        description: "Limit the longest edge of new images, in pixels.",
-        keywords: &["resize", "resolution", "smaller", "pixels", "pictures", "photos"],
-        control: Control::Choice(&[
-            Choice { label: "My default", value: Lit::Absent },
-            Choice { label: "Ask me", value: Lit::Str("ask") },
-            Choice { label: "Full size", value: Lit::Str("keep") },
-            Choice { label: "1280 px", value: Lit::Int(1280) },
-            Choice { label: "1920 px", value: Lit::Int(1920) },
-            Choice { label: "2560 px", value: Lit::Int(2560) },
-            Choice { label: "3840 px", value: Lit::Int(3840) },
-        ]),
-        default: Lit::Absent,
-        manual: "files.md#adding-research",
-    },
-    Setting {
-        scope: Scope::Novel,
-        key: "images.quality",
-        page: IMAGES,
-        group: "Adding images to research",
-        name: "Quality",
-        description: "Lower values produce smaller WebP and JPEG files. Leave blank to use your setting.",
-        keywords: &["compression", "file size"],
-        control: Control::Number(NumberRange { min: 1., max: 100., integer: true, unit: "" }),
-        default: Lit::Absent,
-        manual: "files.md#adding-research",
-    },
-    // ---- Timeline -----------------------------------------------------------
-    Setting {
-        scope: Scope::Novel,
-        key: "timeline.calendar",
-        page: TIMELINE,
-        group: "Dates",
-        name: "Default calendar",
-        description: "Longhand displays dates in this calendar and uses it when you enter a date without naming one.",
-        keywords: &["calendar", "dates", "gregorian", "fantasy calendar", "time"],
-        control: Control::Options { absent: "Gregorian" },
-        default: Lit::Absent,
-        manual: "story.md#the-default-calendar",
+        manual: "structure.md#templates",
     },
 ];

@@ -7,7 +7,7 @@ use std::fs;
 use std::path::Path;
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
-use longhand_core::manifest::StartupOpen;
+use longhand_core::research::Convert;
 
 use super::setup_with_root;
 use crate::binder::{BinderRef, StoryView};
@@ -43,7 +43,7 @@ fn ctrl_k_comma_opens_them_and_escape_closes_them(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup_with_root(cx);
     let view = open(&workspace, cx);
     view.read_with(cx, |view, _| {
-        assert_eq!(view.page(), "Novel");
+        assert_eq!(view.page(), "Manuscript");
         assert_eq!(view.visible().first().map(|s| s.key), Some("title"));
     });
     // The search field has the keyboard.
@@ -140,22 +140,21 @@ fn goals_are_the_ones_progress_shows(cx: &mut TestAppContext) {
 #[gpui::test]
 fn overrides_offer_the_writers_setting_first(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup_with_root(cx);
-    cx.update(|_, cx| cx.global_mut::<crate::config::Config>().startup.open = StartupOpen::Progress);
+    cx.update(|_, cx| cx.global_mut::<crate::config::Config>().images.convert = Convert::Webp);
     let view = open(&workspace, cx);
-    let startup = setting("startup.open");
-    view.read_with(cx, |view, cx| assert_eq!(view.label(startup, None, cx), "My default (Progress)"));
+    let convert = setting("images.convert");
+    view.read_with(cx, |view, cx| assert_eq!(view.label(convert, None, cx), "My default (WebP)"));
 
-    write(&view, "startup.open", Some("timeline".into()), cx);
-    workspace.read_with(cx, |ws, _| assert_eq!(ws.project.manifest.startup.open, Some(StartupOpen::Timeline)));
+    write(&view, "images.convert", Some("jpeg".into()), cx);
     let mine = ProjectConfigSource { workspace: workspace.downgrade() };
-    let note = cx.update(|_, cx| mine.overridden("startup.open", cx));
-    assert_eq!(note.as_deref(), Some("This novel uses Timeline"));
+    let note = cx.update(|_, cx| mine.overridden("images.convert", cx));
+    assert_eq!(note.as_deref(), Some("This novel uses JPEG"));
     assert_eq!(cx.update(|_, cx| mine.overridden("prose.size", cx)), None);
 
     // "My default" takes the key out.
-    write(&view, "startup.open", None, cx);
-    assert!(!manifest_text(&root).contains("open ="), "{}", manifest_text(&root));
-    assert_eq!(cx.update(|_, cx| mine.overridden("startup.open", cx)), None);
+    write(&view, "images.convert", None, cx);
+    assert!(!manifest_text(&root).contains("convert ="), "{}", manifest_text(&root));
+    assert_eq!(cx.update(|_, cx| mine.overridden("images.convert", cx)), None);
 }
 
 #[gpui::test]

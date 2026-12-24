@@ -102,13 +102,7 @@ pub fn search(corpus: &Corpus, query: &Query) -> Results {
         let mut hits = Vec::new();
         let mut found = 0;
         for (field, text) in &doc.fields {
-            let mut ranges = query.find(text);
-            if doc.target == DocRef::Guide(crate::editorial::Guide::Agents) {
-                // Keep byte offsets into the actual file for navigation.
-                // A malformed managed block has no safe editable boundary.
-                let Ok((head, _, tail)) = crate::generated::regions(text) else { continue };
-                ranges.retain(|r| r.end <= head.len() || r.start >= text.len() - tail.len());
-            }
+            let ranges = query.find(text);
             found += ranges.len();
             for range in ranges {
                 if listed >= MAX_HITS {

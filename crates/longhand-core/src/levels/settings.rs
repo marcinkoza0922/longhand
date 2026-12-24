@@ -16,6 +16,12 @@ pub struct ManuscriptSettings {
     /// from legacy parentless linear chains.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub level_tree: bool,
+    /// Default stylistic settings (`[manuscript.style]`).
+    #[serde(default, skip_serializing_if = "crate::manifest::StyleSettings::is_default")]
+    pub style: crate::manifest::StyleSettings,
+    /// Default agent guidelines and instructions (`[manuscript.agent]`).
+    #[serde(default, skip_serializing_if = "crate::manifest::AgentSettings::is_default")]
+    pub agent: crate::manifest::AgentSettings,
     /// Overrides keyed by manuscript section id.
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub books: std::collections::BTreeMap<Slug, BookSettings>,
@@ -32,6 +38,8 @@ struct RawManuscriptSettings {
     #[serde(rename = "level")]
     levels: Vec<Level>,
     level_tree: bool,
+    style: crate::manifest::StyleSettings,
+    agent: crate::manifest::AgentSettings,
     books: std::collections::BTreeMap<Slug, BookSettings>,
     #[serde(flatten)]
     extra: toml::Table,
@@ -43,6 +51,8 @@ impl Default for RawManuscriptSettings {
             fields: Vec::new(),
             levels: Vec::new(),
             level_tree: false,
+            style: crate::manifest::StyleSettings::default(),
+            agent: crate::manifest::AgentSettings::default(),
             books: std::collections::BTreeMap::new(),
             extra: toml::Table::new(),
         }
@@ -67,7 +77,15 @@ impl<'de> Deserialize<'de> for ManuscriptSettings {
         }
         let levels = Levels::try_from(raw.levels).map_err(serde::de::Error::custom)?;
         let level_tree = levels.needs_tree_flag();
-        Ok(Self { fields: raw.fields, levels, level_tree, books: raw.books, extra: raw.extra })
+        Ok(Self {
+            fields: raw.fields,
+            levels,
+            level_tree,
+            style: raw.style,
+            agent: raw.agent,
+            books: raw.books,
+            extra: raw.extra,
+        })
     }
 }
 
@@ -83,6 +101,10 @@ pub struct BookSettings {
     pub cover: Option<String>,
     #[serde(skip_serializing_if = "crate::manifest::Goals::is_default")]
     pub goals: crate::manifest::Goals,
+    #[serde(skip_serializing_if = "crate::manifest::StyleSettings::is_default")]
+    pub style: crate::manifest::StyleSettings,
+    #[serde(skip_serializing_if = "crate::manifest::AgentSettings::is_default")]
+    pub agent: crate::manifest::AgentSettings,
     /// Retain the original EPUB identifier across a section id refactor.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub epub_id: Option<uuid::Uuid>,

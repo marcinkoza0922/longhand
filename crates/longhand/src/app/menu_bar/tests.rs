@@ -23,10 +23,18 @@ fn open<'a>(
     project: Option<&Path>,
     cx: &'a mut TestAppContext,
 ) -> (Entity<LonghandApp>, &'a mut VisualTestContext) {
+    let mut config = Config::default();
+    config.keymap.preset = preset;
+    open_with_config(config, project, cx)
+}
+
+fn open_with_config<'a>(
+    config: Config,
+    project: Option<&Path>,
+    cx: &'a mut TestAppContext,
+) -> (Entity<LonghandApp>, &'a mut VisualTestContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
-        let mut config = Config::default();
-        config.keymap.preset = preset;
         crate::app::init_with(config, None, cx);
         cx.set_reduce_motion(true);
     });

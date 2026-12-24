@@ -6,7 +6,7 @@ use longhand_core::Project;
 use longhand_core::manifest::StartupOpen;
 
 use super::{open_with_root, setup_with_root};
-use crate::binder::{BinderRef, StoryView};
+use crate::binder::BinderRef;
 use crate::ui_state::UiStateStore;
 use crate::workspace::{Doc, Workspace};
 
@@ -112,7 +112,7 @@ fn startup_can_open_nothing(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_novel_overrides_the_startup_setting(cx: &mut TestAppContext) {
+fn startup_ignores_project_startup_table(cx: &mut TestAppContext) {
     let opened = open_with_startup(cx, StartupOpen::None, Some(StartupOpen::Timeline));
-    assert_eq!(opened, Some(BinderRef::View(StoryView::Timeline)));
+    assert_eq!(opened, None);
 }

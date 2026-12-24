@@ -8,7 +8,7 @@ take the place of the welcome screen until you press **Back** or Escape.
 
 A novel's own settings, which travel with it (its title, dictionary,
 goals), are kept apart from yours, in the novel's `longhand.toml`: see
-[Project settings](#project-settings).
+[Manuscript settings](#manuscript-settings).
 
 ## The page
 
@@ -99,34 +99,40 @@ again from the defaults.
 Every key and where it is in Settings is listed in
 [Configuration](configuration.md#configtoml).
 
-## Project settings
-<!-- keywords: novel settings, book settings, longhand.toml, title, author -->
+## Manuscript settings
+<!-- keywords: project settings, novel settings, book settings, longhand.toml, title, author, style, tense, narration, agents -->
 
-**Project settings** ({workspace::OpenNovelSettings}, **File › Project Settings…**, or the gear beside the novel's title, at the top of the
-binder; clicking the title opens them too) are this novel's own
-settings. Longhand keeps Codex schemas in `codex/types/` and other project
-settings in `longhand.toml`. They travel with the book, are committed
-with it, and apply whoever opens it.
-**Version control settings…** opens them at the Version control page.
+**Manuscript settings** ({workspace::OpenNovelSettings}, **File › Manuscript Settings…**, or the gear beside the novel's title, at the top of the
+binder; clicking the title opens them too) hold this manuscript's own
+settings alongside project-wide ones. Longhand keeps Codex schemas in
+`codex/types/` and other settings in `longhand.toml`. They travel with the
+book, are committed with it, and apply whoever opens it.
+**Story › Editorial › Agent Instructions…** opens them at the **Agent instructions** page.
+**Version control settings…** opens them at the **Version control** page.
 
 They open in a dialog over the window, laid out as Settings are: the
 search field on top, the pages on the left, the rows on the right, with
-the same controls, **Reset** buttons, manual links and keys. A search that
-also matches your own settings says so under the results ("2 matches in
+the same controls, **Reset** buttons, manual links and keys. The left rail
+is split into **This manuscript** (settings for the active book) and
+**All manuscripts** (settings shared across the project and Codex). A search
+that also matches your own settings says so under the results ("2 matches in
 Settings"); click it to search there instead, and Settings do the same the
 other way. Escape clears the search, then closes the dialog; so does
 **Close**.
 
-In a [series](structure.md#writing-a-series), use the selector beside **Byline, cover, goals and templates** to edit project defaults or just one book. When a book is selected, blank fields inherit project values. Reset a value to restore that default. The other settings still apply to the whole project.
+In a [series](structure.md#writing-a-series), use the selector at the top of
+**This manuscript** to edit project defaults or just one book. When a book is
+selected, blank fields inherit project values. Reset a value to restore that
+default.
 
-The pages:
+The pages under **This manuscript**:
 
-- **Novel** sets the title, author and startup view.
-- [Schemas](structure.md#planning-fields) defines fields on documents, folders,
-  [manuscript roles](structure.md#levels) and [Codex types](codex.md#the-type-editor). Choose a type to edit
-  its details and groups or create a new type.
-- [Templates](structure.md#templates) sets chapter headings and breaks
-  between scenes. Each book can offer its own choices.
+- **Manuscript** sets the title, author, narration style, narrative tense,
+  world type, era and setting, dialogue quotes, internal thought style, and
+  genre and tone.
+- **Agent instructions** toggles prebaked review guidelines and edits your
+  custom manuscript instructions. Longhand writes them automatically into
+  `AGENTS.md` (or `editorial/manuscripts/<id>.md` in a multi-book project).
 - **Language**: the dialect, the dictionary (the words **Add word to
   dictionary** adds), and the grammar rules: every rule the checker knows,
   with a switch, what it looks for, and whether it is on by default (some

@@ -176,11 +176,23 @@ impl Project {
             Quote the supporting words. Describe each concern without proposing fixes or rewriting the draft. \
             Consider fictional exceptions. Distinguish evidence from assumptions, cite only sources consulted and state what is uncertain. \
             Group results by check and report what you read and what you skipped.\n");
-        for (guide, title) in [(Guide::Standing, "Standing instructions"), (Guide::Style, "Style sheet")] {
-            if let Some(body) = guide.read(self.root())? {
-                // Writing to a String cannot fail.
-                writeln!(text, "\n## {title}\n\n{body}").ok();
-            }
+        // Include manuscript guidelines for the requested scope.
+        let books: BTreeSet<_> = scenes
+            .iter()
+            .filter_map(|id| self.scene_manuscript(id).map(|b| b.id.clone()))
+            .collect();
+        let book = (books.len() == 1).then(|| books.first()).flatten();
+        let guidelines = crate::manifest::render_guidelines(
+            &self.effective_style(book),
+            &self.effective_agent(book),
+        );
+        if !guidelines.is_empty() {
+            // Writing to a String cannot fail.
+            writeln!(text, "\n## Manuscript guidelines\n\n{guidelines}").ok();
+        }
+        if let Some(body) = Guide::Style.read(self.root())? {
+            // Writing to a String cannot fail.
+            writeln!(text, "\n## Style sheet\n\n{body}").ok();
         }
         for check in checks {
             writeln!(text, "\n## {} (`{}`)\n\n{}", check.name, check.id, check.instructions()).ok();

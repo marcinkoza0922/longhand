@@ -103,7 +103,7 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
         );
         assert_eq!(file.last().map(String::as_str), Some("Quit"));
         let settings = file.iter().position(|l| l == "Settings…").expect("File has Settings…");
-        assert_eq!(file.get(settings + 1).map(String::as_str), Some("Project Settings…"), "{file:?}");
+        assert_eq!(file.get(settings + 1).map(String::as_str), Some("Manuscript Settings…"), "{file:?}");
         assert_eq!(
             labels(submenu(find(&menus, "File"), "Version Control")),
             ["Checkpoint…", "History", "Save Snapshot…", "Snapshots and Backups…", "Restore Version…", "-", "Check for Changes", "Push", "Large Files…"]
@@ -143,7 +143,7 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
         );
         assert_eq!(
             labels(submenu(story, "Editorial")),
-            ["Style Sheet", "Standing Instructions", "Agent Instructions", "Checks and Review Brief",
+            ["Style Sheet", "Agent Instructions…", "Checks and Review Brief",
                 "Rules and Prose Statistics", "-", "Open Agent", "Choose Agent…"]
         );
         let help = labels(find(&menus, "Help"));

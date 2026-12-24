@@ -11,7 +11,6 @@ use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_fl
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::editorial::{Guide, copy_style_sheet};
-use longhand_core::generated;
 
 use super::Workspace;
 use crate::binder::Editorial;
@@ -19,18 +18,15 @@ use crate::binder::Editorial;
 mod document;
 pub(super) use document::{Dirty, EditorialDoc};
 
-actions!(workspace, [OpenStyleSheet, OpenStandingInstructions, OpenAgentInstructions]);
+actions!(workspace, [OpenStyleSheet, OpenAgentInstructions]);
 
 impl Workspace {
     pub(super) fn editorial_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         root.on_action(
             cx.listener(|ws, _: &OpenStyleSheet, w, cx| ws.open_editorial(Editorial::Guide(Guide::Style), true, w, cx)),
         )
-        .on_action(cx.listener(|ws, _: &OpenStandingInstructions, w, cx| {
-            ws.open_editorial(Editorial::Guide(Guide::Standing), true, w, cx)
-        }))
         .on_action(cx.listener(|ws, _: &OpenAgentInstructions, w, cx| {
-            ws.open_editorial(Editorial::Guide(Guide::Agents), true, w, cx)
+            ws.open_novel_settings(Some("Agent instructions"), None, w, cx)
         }))
         .on_action(cx.listener(|ws, _: &super::checks::OpenEditorialChecks, w, cx| {
             ws.open_editorial(Editorial::Checks, true, w, cx)
@@ -58,8 +54,6 @@ pub(super) struct GuideEditor {
     workspace: WeakEntity<Workspace>,
     before: Option<String>,
     input: Entity<TextareaState>,
-    managed: Option<Entity<TextareaState>>,
-    tail: Option<Entity<TextareaState>>,
     preview: Option<Entity<TextViewState>>,
     blocked: bool,
     message: String,
@@ -80,20 +74,7 @@ impl GuideEditor {
             None
         });
         let text = before.as_deref().unwrap_or_default();
-        let mut head = text;
-        let mut managed = None;
-        let mut tail = None;
-        if guide == Guide::Agents && message.is_empty() {
-            match generated::regions(text) {
-                Ok((prefix, block, suffix)) => {
-                    head = prefix;
-                    managed = Some(cx.new(|cx| TextareaState::new(window, cx).rows(8).default_value(block.to_owned())));
-                    tail = Some(Self::field(suffix, window, cx));
-                }
-                Err(error) => message = error,
-            }
-        }
-        let input = Self::field(head, window, cx);
+        let input = Self::field(text, window, cx);
         Self {
             guide,
             source: None,
@@ -101,8 +82,6 @@ impl GuideEditor {
             workspace,
             before,
             input,
-            managed,
-            tail,
             preview: None,
             blocked: !message.is_empty(),
             message,
@@ -127,14 +106,7 @@ impl GuideEditor {
     }
 
     fn text(&self, cx: &App) -> String {
-        let mut text = self.input.read(cx).value().to_string();
-        if let (Some(original), Some(tail)) = (&self.before, &self.tail)
-            && let Ok((_, block, _)) = generated::regions(original)
-        {
-            text.push_str(block);
-            text.push_str(&tail.read(cx).value());
-        }
-        text
+        self.input.read(cx).value().to_string()
     }
 
     fn changed(&self, cx: &App) -> bool {
@@ -170,33 +142,6 @@ impl GuideEditor {
         }
     }
 
-    fn retry(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.text(cx) != self.before.as_deref().unwrap_or_default() {
-            self.message = "Copy or save your edits before refreshing.".into();
-            cx.notify();
-            return;
-        }
-        let result = self.workspace.update(cx, |ws, cx| {
-            let changed = ws.project.refresh_guidance()?;
-            if changed {
-                ws.schedule_commit(cx);
-            }
-            cx.notify();
-            longhand_core::Result::<()>::Ok(())
-        });
-        match result {
-            Ok(Ok(())) => {
-                *self = Self::new(self.guide, self.root.clone(), self.workspace.clone(), window, cx);
-                if !self.blocked {
-                    self.message = "Agent instructions are up to date.".into();
-                }
-            }
-            Ok(Err(error)) => self.message = error.to_string(),
-            Err(_) => return, // Closed.
-        }
-        cx.notify();
-    }
-
     fn show_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.preview.take().is_none() {
             let text = self.text(cx);
@@ -208,7 +153,7 @@ impl GuideEditor {
         cx.notify();
     }
 
-    fn body(&self, cx: &App) -> AnyElement {
+    fn body(&self, _cx: &App) -> AnyElement {
         if let Some(state) = &self.preview {
             return div()
                 .h_full()
@@ -216,22 +161,6 @@ impl GuideEditor {
                 .child(TextView::new(state).on_link_click(|_, _, _, _| {}))
                 .overflow_y_scrollbar()
                 .id("guide-preview-text")
-                .into_any_element();
-        }
-        if let (Some(block), Some(tail)) = (&self.managed, &self.tail) {
-            return v_flex()
-                .h_full()
-                .gap_1()
-                .text_xs()
-                .text_color(cx.theme().muted_foreground)
-                .child("Your instructions before the generated section")
-                .child(
-                    div().flex_1().min_h_0().child(Textarea::new(&self.input).h_full().aria_label("Before Longhand")),
-                )
-                .child("Longhand manages this section. Use Editorial to change guidance and available checks.")
-                .child(div().h(relative(0.46)).min_h_0().child(Textarea::new(block).h_full().readonly(true)))
-                .child("Your instructions after the generated section")
-                .child(div().flex_1().min_h_0().child(Textarea::new(tail).h_full().aria_label("After Longhand")))
                 .into_any_element();
         }
         Textarea::new(&self.input).h_full().readonly(self.blocked).aria_label(self.guide.path()).into_any_element()
@@ -246,15 +175,7 @@ impl Focusable for GuideEditor {
 
 impl Render for GuideEditor {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let help = match self.guide {
-            Guide::Style => {
-                "Use Markdown for spellings, conventions and exceptions. Language settings control the checker."
-            }
-            Guide::Standing => {
-                "Write Markdown instructions for every task. The project’s MCP server shares these with agents."
-            }
-            Guide::Agents => "Only your text above and below Longhand’s markers is editable.",
-        };
+        let help = "Use Markdown for spellings, conventions and exceptions. Language settings control the checker.";
         let bar = h_flex()
             .flex_wrap()
             .gap_2()
@@ -308,15 +229,6 @@ impl Render for GuideEditor {
                                 .ok();
                         },
                     )),
-                )
-            })
-            .when(self.guide == Guide::Agents, |bar| {
-                bar.child(
-                    Button::new("guide-refresh")
-                        .small()
-                        .outline()
-                        .label("Retry refresh")
-                        .on_click(cx.listener(|this, _, window, cx| this.retry(window, cx))),
                 )
             })
             .child(div().flex_1())

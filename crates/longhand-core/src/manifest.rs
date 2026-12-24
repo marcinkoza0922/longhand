@@ -8,7 +8,12 @@ use crate::num::LossyFrom;
 use crate::research::ImageOverrides;
 
 pub(crate) mod edit;
+pub mod style;
 pub use edit::set_key;
+pub use style::{
+    AgentSettings, NarrationStyle, NarrativeTense, PREBAKED_GUIDELINES, PrebakedGuideline,
+    QuoteStyle, StyleSettings, ThoughtStyle, WorldType, prebaked_guideline, render_guidelines,
+};
 
 pub const MANIFEST_FILE: &str = "longhand.toml";
 
@@ -64,10 +69,6 @@ pub struct Manifest {
     /// (`[images]`), overriding the app's.
     #[serde(default, skip_serializing_if = "ImageOverrides::is_default")]
     pub images: ImageOverrides,
-    /// What opens with the project (`[startup]`), overriding the writer's
-    /// own `[startup]` in `config.toml`.
-    #[serde(default, skip_serializing_if = "StartupSettings::is_default")]
-    pub startup: StartupSettings,
     /// Keys this version doesn't know, kept so they survive a save.
     #[serde(flatten)]
     pub extra: toml::Table,
@@ -117,15 +118,13 @@ impl Manifest {
             revision: RevisionSettings::default(),
             export: ExportSettings::default(),
             images: ImageOverrides::default(),
-            startup: StartupSettings::default(),
             extra: toml::Table::new(),
         }
     }
 }
 
-/// What opens with a project (`docs/design/ui/README.md#startup`):
-/// `[startup] open` in the writer's `config.toml`, or in a project's
-/// `longhand.toml` to override it.
+/// What opens with Longhand (`docs/design/ui/README.md#startup`):
+/// `[startup] open` in the writer's `config.toml`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum StartupOpen {
@@ -144,25 +143,6 @@ pub enum StartupOpen {
     Outline,
     /// Nothing: the editor area is empty.
     None,
-}
-
-/// `[startup]` in `longhand.toml`: the project's own choice of what opens
-/// with it.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct StartupSettings {
-    /// `None`: the writer's own setting.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub open: Option<StartupOpen>,
-    /// Keys this version doesn't know.
-    #[serde(flatten)]
-    pub extra: toml::Table,
-}
-
-impl StartupSettings {
-    pub fn is_default(&self) -> bool {
-        self == &Self::default()
-    }
 }
 
 /// `[timeline]` in `longhand.toml`.
@@ -327,7 +307,7 @@ pub struct IgnoredDiagnostic {
 
 /// `[language]` in `longhand.toml`: the project dictionary and Harper rules
 /// turned off (see `docs/design/editor/language-tools.md`).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct LanguageSettings {
     /// English spelling to check against: `american` (the default),
@@ -348,6 +328,32 @@ pub struct LanguageSettings {
     /// Specific issues to ignore: a Harper rule and the exact flagged text.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub ignored: Vec<IgnoredDiagnostic>,
+    /// Check narrative tense consistency against `[manuscript.style] tense`.
+    /// Defaults to `true`; inactive when tense is unset or `mixed`.
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
+    pub check_tense: bool,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+#[expect(clippy::trivially_copy_pass_by_ref, reason = "skip_serializing_if's signature")]
+fn is_true(value: &bool) -> bool {
+    *value
+}
+
+impl Default for LanguageSettings {
+    fn default() -> Self {
+        Self {
+            dialect: None,
+            dictionary: Vec::new(),
+            disabled_rules: Vec::new(),
+            enabled_rules: Vec::new(),
+            ignored: Vec::new(),
+            check_tense: true,
+        }
+    }
 }
 
 impl LanguageSettings {
@@ -361,13 +367,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn startup_is_read_and_left_out_when_unset() {
+    fn startup_is_no_longer_written_in_manifest() {
         let manifest = Manifest::new("Harbour");
         let text = toml::to_string(&manifest).unwrap();
         assert!(!text.contains("startup"), "{text}");
-        let text = format!("{text}\n[startup]\nopen = \"progress\"\n");
-        let manifest: Manifest = toml::from_str(&text).unwrap();
-        assert_eq!(manifest.startup.open, Some(StartupOpen::Progress));
-        assert!(manifest.extra.is_empty(), "not kept as an unknown key");
+        assert!(!text.contains("check_tense"), "{text}");
     }
 }

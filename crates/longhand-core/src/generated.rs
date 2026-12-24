@@ -8,13 +8,12 @@
 //! markers is Longhand's, `CLAUDE.md` is written only if missing, and
 //! `.mcp.json` only gains a `longhand` server if it has none.
 
-#[cfg(test)]
 use std::fs;
 use std::path::Path;
 
-use crate::editorial::{self, Guide};
-use crate::fsutil::write_checked;
-use crate::{Error, Problem};
+use crate::editorial;
+use crate::fsutil::{checked_path, read_to_string, write_checked};
+use crate::{Error, Problem, Project};
 
 mod setup;
 pub use setup::{AgentSetup, Client};
@@ -22,6 +21,7 @@ pub use setup::{AgentSetup, Client};
 pub const AGENTS_FILE: &str = "AGENTS.md";
 pub const CLAUDE_FILE: &str = "CLAUDE.md";
 pub const MCP_FILE: &str = ".mcp.json";
+pub const MANUSCRIPT_GUIDELINES_DIR: &str = "editorial/manuscripts";
 
 pub const BEGIN_MARKER: &str = "<!-- longhand:begin -->";
 pub const END_MARKER: &str = "<!-- longhand:end -->";
@@ -69,11 +69,107 @@ pub(crate) fn update_client_files(root: &Path) -> Vec<Problem> {
 }
 
 pub(crate) fn refresh_agents(root: &Path, index: &str) -> crate::Result<bool> {
-    let before = Guide::Agents.read(root)?;
-    let block = AGENTS_SECTION.replace("## Layout", &format!("{index}## Layout"));
+    refresh_agents_with_guidelines(root, index, "")
+}
+
+pub(crate) fn refresh_agents_with_guidelines(
+    root: &Path,
+    index: &str,
+    manuscript_guidelines: &str,
+) -> crate::Result<bool> {
+    let before = editorial::read_optional(root, AGENTS_FILE)?;
+    let replacement = format!("{manuscript_guidelines}{index}## Layout");
+    let block = AGENTS_SECTION.replace("## Layout", &replacement);
     let Some(text) = update_section(before.as_deref(), &block).map_err(Error::Invalid)? else { return Ok(false) };
     write_checked(&root.join(AGENTS_FILE), before.as_deref(), &text)?;
     Ok(true)
+}
+
+/// Build the `## Manuscript guidelines` section for `AGENTS.md`.
+///
+/// For single-manuscript projects, the resolved style summary, auto-derived
+/// narration/tense rules, enabled prebaked guidelines, and custom instructions
+/// are inlined directly in `AGENTS.md`.
+///
+/// For multi-manuscript projects (2+ books), each manuscript's resolved
+/// guidelines are written to `editorial/manuscripts/<book-id>.md` (pruning
+/// stale files), and `AGENTS.md` gets a compact one-line-per-book index.
+pub(crate) fn sync_manuscript_guidelines(project: &Project) -> crate::Result<String> {
+    let root = project.root();
+    let books: Vec<_> = project.manuscripts().collect();
+    if books.len() < 2 {
+        let single_id = books.first().map(|b| &b.id);
+        let style = project.effective_style(single_id);
+        let agent = project.effective_agent(single_id);
+        let body = crate::manifest::render_guidelines(&style, &agent);
+        if body.is_empty() {
+            return Ok(String::new());
+        }
+        return Ok(format!("## Manuscript guidelines\n\n{body}\n"));
+    }
+
+    let dir = root.join(MANUSCRIPT_GUIDELINES_DIR);
+    let mut keep = std::collections::BTreeSet::new();
+    let mut index = String::new();
+    for book in &books {
+        let style = project.effective_style(Some(&book.id));
+        let agent = project.effective_agent(Some(&book.id));
+        let body = crate::manifest::render_guidelines(&style, &agent);
+        if body.is_empty() {
+            continue;
+        }
+        let filename = format!("{}.md", book.id);
+        keep.insert(filename.clone());
+        let relative = format!("{MANUSCRIPT_GUIDELINES_DIR}/{filename}");
+        let content = format!(
+            "<!-- Longhand generates this file from Manuscript settings. -->\n\n# {}\n\n{body}",
+            book.title
+        );
+        let before = editorial::read_optional(root, &relative)?;
+        if before.as_deref() != Some(content.as_str()) {
+            let path = root.join(&relative);
+            write_checked(&path, before.as_deref(), &content)?;
+        }
+        let summary = style.summary();
+        let detail = if summary.is_empty() {
+            String::new()
+        } else {
+            format!(" ({summary})")
+        };
+        index.push_str(&format!("- `{}` — {}{detail}: `{relative}`\n", book.id, book.title));
+    }
+
+    // Prune stale generated files for deleted or renamed books.
+    if let Ok(entries) = checked_path(root, MANUSCRIPT_GUIDELINES_DIR).and_then(|p| fs::read_dir(&p).map_err(|e| Error::io(p, e))) {
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            if let Some(name) = name.to_str().filter(|n| n.ends_with(".md"))
+                && !keep.contains(name)
+            {
+                // Ignore errors removing stale generated files.
+                fs::remove_file(entry.path()).ok();
+            }
+        }
+    }
+    let _ = dir;
+
+    if index.is_empty() {
+        Ok(String::new())
+    } else {
+        Ok(format!(
+            "## Manuscript guidelines\n\nRead the file for the manuscript you are working on:\n\n{index}\n"
+        ))
+    }
+}
+
+/// Read the raw text of `AGENTS.md`, if present.
+pub fn read_agents_md(root: &Path) -> crate::Result<Option<String>> {
+    let path = match checked_path(root, AGENTS_FILE) {
+        Ok(p) => p,
+        Err(Error::Io { source, .. }) if source.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    read_to_string(&path).map(Some)
 }
 
 /// The byte-exact regions of an existing file. The line ending after
@@ -202,13 +298,13 @@ mod tests {
     fn new_projects_have_them_committed() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("novel");
-        let project = crate::Project::create(&root, "Novel").unwrap();
+        let project = Project::create(&root, "Novel").unwrap();
         assert!(project.problems.is_empty(), "{:?}", project.problems);
         let mut vcs = crate::vcs::Vcs::open_or_init(&root).unwrap();
         let author = crate::vcs::Author { name: "W".into(), email: String::new() };
         let out = vcs.commit_all(None, &author, &Default::default()).unwrap();
         assert_eq!(out.commit, None, "the first commit has them: {:?}", out.summary);
-        crate::Project::open(&root).unwrap();
+        Project::open(&root).unwrap();
         let out = vcs.commit_all(None, &author, &Default::default()).unwrap();
         assert_eq!(out.commit, None, "opening again changes nothing");
         assert!(fs::read_to_string(root.join(AGENTS_FILE)).unwrap().contains("Never edit the manuscript"));

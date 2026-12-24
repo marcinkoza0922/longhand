@@ -124,9 +124,9 @@ impl Workspace {
     }
 
     /// The novel's title (click to rename inline), and the gear that opens
-    /// Project settings.
+    /// Manuscript settings.
     pub(super) fn render_binder_title(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let tooltip = crate::keys::tooltip("Project settings", &OpenNovelSettings, cx);
+        let tooltip = crate::keys::tooltip("Manuscript settings", &OpenNovelSettings, cx);
         let title_el = if let Some(renaming) = self.renaming.as_ref().filter(|r| r.is_project()) {
             let input = renaming.input().clone();
             self.render_inline_rename_input(&input, "binder-title-input", cx).into_any_element()

@@ -21,6 +21,7 @@ pub trait SettingsSource {
     fn templates(&self) -> Option<gpui_kit::AnyElement> { None }
     fn fields(&self) -> Option<gpui_kit::AnyElement> { None }
     fn world(&self) -> Option<gpui_kit::AnyElement> { None }
+    fn book_selector(&self, _: &App) -> Option<gpui_kit::AnyElement> { None }
 
     fn project_root(&self, _: &App) -> Option<PathBuf> {
         None

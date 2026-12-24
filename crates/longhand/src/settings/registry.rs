@@ -37,7 +37,7 @@ impl Scope {
     pub fn title(self) -> &'static str {
         match self {
             Self::Config => "Settings",
-            Self::Novel => "Project settings",
+            Self::Novel => "Manuscript settings",
         }
     }
 
@@ -102,7 +102,9 @@ impl Setting {
         match &self.control {
             Control::Rules { enabled } => vec![self.key, enabled],
             Control::Templates => vec!["templates.chapters", "templates.scenes", "templates.offer.chapters", "templates.offer.scenes"],
-            Control::Switch
+            Control::Guidelines
+            | Control::Multiline { .. }
+            | Control::Switch
             | Control::Cover
             | Control::Fields
             | Control::Levels
@@ -144,6 +146,10 @@ pub enum Control {
     Line { placeholder: &'static str },
     /// A list of lines, one item each.
     Lines { placeholder: &'static str },
+    /// A full-width multi-line text box written as a single string.
+    Multiline { placeholder: &'static str },
+    /// Prebaked agent guideline switches (`PREBAKED_GUIDELINES`).
+    Guidelines,
     /// A key, recorded by pressing it.
     Key,
     /// A color theme, from the installed ones, previewed as the selection
@@ -258,7 +264,7 @@ pub fn number(value: &toml::Value) -> Option<f64> {
 pub fn settings(scope: Scope) -> &'static [Setting] {
     match scope {
         Scope::Config => config_table::SETTINGS,
-        Scope::Novel => novel_table::SETTINGS,
+        Scope::Novel => novel_table::settings(),
     }
 }
 
@@ -271,6 +277,14 @@ pub fn pages(scope: Scope) -> Vec<&'static str> {
         }
     }
     pages
+}
+
+/// The section heading a page sits under in the left rail, if any.
+pub fn page_section(scope: Scope, page: &'static str) -> Option<&'static str> {
+    match scope {
+        Scope::Config => None,
+        Scope::Novel => novel_table::page_section(page),
+    }
 }
 
 /// The setting with this key.

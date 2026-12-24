@@ -49,6 +49,8 @@ impl NovelSource {
             "export.byline" => "byline",
             "export.cover" => "cover",
             "goals.words" | "goals.deadline" | "goals.daily" | "goals.session" => key,
+            _ if key.starts_with("manuscript.style.") => key.strip_prefix("manuscript.")?,
+            _ if key.starts_with("manuscript.agent.") => key.strip_prefix("manuscript.")?,
             _ => return None,
         };
         Some(format!("manuscript.books.{id}.{field}"))
@@ -74,6 +76,17 @@ impl SettingsSource for NovelSource {
     fn templates(&self) -> Option<AnyElement> { Some(self.templates.clone().into_any_element()) }
     fn fields(&self) -> Option<AnyElement> { Some(self.fields.clone().into_any_element()) }
     fn world(&self) -> Option<AnyElement> { Some(self.world.clone().into_any_element()) }
+    fn book_selector(&self, cx: &App) -> Option<AnyElement> {
+        let count = self.workspace.upgrade()?.read(cx).project.manuscripts().count();
+        (count > 1).then(|| {
+            use gpui_kit::component::Sizable as _;
+            use gpui_kit::component::select::Select;
+            div()
+                .debug_selector(|| "settings-manuscript".into())
+                .child(Select::new(&self.books).small().menu_width(px(280.)))
+                .into_any_element()
+        })
+    }
     fn project_root(&self, cx: &App) -> Option<std::path::PathBuf> {
         Some(self.workspace.upgrade()?.read(cx).project.root().to_owned())
     }

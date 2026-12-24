@@ -103,7 +103,6 @@ Both places, their search and the reset buttons are built from it.
   ([Keymaps](keymaps.md#the-key-binding-editor-milestone-12)).
 - **Startup** has two settings. **Startup view** (`[startup] open`) offers
   Resume, Progress, Timeline, Findings, Corkboard, Outline or Nothing.
-  [Project settings](novel-settings.md) can override the choice.
   **When Longhand starts** (`[startup] launch`) offers Welcome screen
   (the default) or Last project when [starting without a project](README.md#startup).
 - **Agents** holds the [external agent](../agents/launch.md) default, status

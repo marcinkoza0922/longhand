@@ -165,7 +165,7 @@ impl Workspace {
 
     pub(super) fn edit_field(&mut self, target: BinderRef, key: &str, window: &mut Window, cx: &mut Context<Self>) {
         let Some(edit) = self.field_edit(target, key) else {
-            return self.report("This field no longer exists. Check Project settings › Schemas.".into(), cx);
+            return self.report("This field no longer exists. Check Manuscript settings › Schemas.".into(), cx);
         };
         let field = &edit.field;
         let title = field.name.clone();

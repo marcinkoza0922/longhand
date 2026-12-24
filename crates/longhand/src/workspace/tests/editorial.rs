@@ -3,10 +3,9 @@
 use std::fs;
 
 use gpui::{TestAppContext, VisualTestContext};
-use longhand_core::generated::AGENTS_SECTION;
 
 use super::setup_with_root;
-use crate::workspace::editorial::{OpenAgentInstructions, OpenStandingInstructions, OpenStyleSheet};
+use crate::workspace::editorial::{OpenAgentInstructions, OpenStyleSheet};
 
 fn press(selector: &'static str, cx: &mut VisualTestContext) {
     cx.run_until_parked();
@@ -36,26 +35,22 @@ fn write_preview_and_save_style_sheet(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn editorial_opens_from_go_to_anything(cx: &mut TestAppContext) {
-    let (_dir, root, _workspace, cx) = setup_with_root(cx);
-    cx.simulate_keystrokes("ctrl-t");
-    cx.simulate_input("standing instructions");
+fn agent_instructions_opens_manuscript_settings(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    cx.dispatch_action(OpenAgentInstructions);
     cx.run_until_parked();
-    cx.simulate_keystrokes("enter");
-    cx.run_until_parked();
-    cx.simulate_input("Mara is reliable.");
-    press("guide-save", cx);
-    assert_eq!(fs::read_to_string(root.join("editorial/instructions.md")).unwrap(), "Mara is reliable.");
+    let view = workspace.read_with(cx, |ws, _| ws.novel_settings_view());
+    assert!(view.is_some(), "Manuscript settings dialog should open");
 }
 
 #[gpui::test]
 fn conflict_retains_the_editor_and_disk_text(cx: &mut TestAppContext) {
     let (_dir, root, _workspace, cx) = setup_with_root(cx);
-    cx.dispatch_action(OpenStandingInstructions);
+    cx.dispatch_action(OpenStyleSheet);
     cx.run_until_parked();
-    cx.simulate_input("Narrator forgets dates.");
+    cx.simulate_input("Prefer harbour with a u.");
     fs::create_dir_all(root.join("editorial")).unwrap();
-    let file = root.join("editorial/instructions.md");
+    let file = root.join("editorial/style.md");
     fs::write(&file, "Outside edit").unwrap();
     cx.simulate_keystrokes("ctrl-enter");
     cx.run_until_parked();
@@ -63,20 +58,7 @@ fn conflict_retains_the_editor_and_disk_text(cx: &mut TestAppContext) {
     assert_eq!(fs::read_to_string(&file).unwrap(), "Outside edit");
     fs::remove_file(&file).unwrap();
     press("guide-save", cx);
-    assert_eq!(fs::read_to_string(file).unwrap(), "Narrator forgets dates.");
-}
-
-#[gpui::test]
-fn managed_text_and_tail_survive_editing_the_head(cx: &mut TestAppContext) {
-    let (_dir, root, _workspace, cx) = setup_with_root(cx);
-    let path = root.join("AGENTS.md");
-    let original = format!("{AGENTS_SECTION}\r\nKeep my tail.  ");
-    fs::write(&path, &original).unwrap();
-    cx.dispatch_action(OpenAgentInstructions);
-    cx.run_until_parked();
-    cx.simulate_input("My own text");
-    press("guide-save", cx);
-    assert_eq!(fs::read_to_string(path).unwrap(), format!("My own text{original}"));
+    assert_eq!(fs::read_to_string(file).unwrap(), "Prefer harbour with a u.");
 }
 
 #[gpui::test]
@@ -134,7 +116,7 @@ fn guidance_opens_as_a_document_and_repeated_escape_keeps_the_draft(cx: &mut Tes
     cx.simulate_keystrokes("escape escape");
     cx.run_until_parked();
     assert!(!root.join("editorial").exists());
-    cx.dispatch_action(OpenStandingInstructions);
+    cx.dispatch_action(crate::workspace::checks::OpenEditorialChecks);
     cx.run_until_parked();
     assert!(dialog_open(cx));
     cx.simulate_keystrokes("escape escape");
@@ -167,14 +149,14 @@ fn a_draft_in_the_other_pane_blocks_project_close_until_saved(cx: &mut TestAppCo
     cx.run_until_parked();
     assert!(!ws.update(cx, |ws, cx| ws.save_all_to_leave(cx)));
     assert!(!root.join("editorial").exists());
-    cx.dispatch_action(OpenStandingInstructions);
+    cx.dispatch_action(crate::workspace::checks::OpenEditorialChecks);
     cx.run_until_parked();
     assert!(dialog_open(cx));
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert_eq!(fs::read_to_string(root.join("editorial/style.md")).unwrap(), "Style note");
     assert!(ws.update(cx, |ws, cx| ws.save_all_to_leave(cx)));
-    ws.read_with(cx, |ws, _| assert_eq!(ws.pane.target().unwrap().id(), "editorial:standing"));
+    ws.read_with(cx, |ws, _| assert_eq!(ws.pane.target().unwrap().id(), "editorial:checks"));
 }
 
 #[gpui::test]
@@ -183,10 +165,10 @@ fn discard_is_explicit_and_leaves_an_absent_file_absent(cx: &mut TestAppContext)
     cx.dispatch_action(OpenStyleSheet);
     cx.run_until_parked();
     cx.simulate_input("Not ready.");
-    cx.dispatch_action(OpenStandingInstructions);
+    cx.dispatch_action(crate::workspace::checks::OpenEditorialChecks);
     press("editorial-discard", cx);
     assert!(!root.join("editorial").exists());
-    ws.read_with(cx, |ws, _| assert_eq!(ws.pane.target().unwrap().id(), "editorial:standing"));
+    ws.read_with(cx, |ws, _| assert_eq!(ws.pane.target().unwrap().id(), "editorial:checks"));
 }
 
 #[gpui::test]
@@ -214,13 +196,13 @@ fn a_stale_selection_cannot_become_a_finding(cx: &mut TestAppContext) {
 #[gpui::test]
 fn save_failure_cancels_navigation_and_retains_the_unsaved_text(cx: &mut TestAppContext) {
     let (_dir, root, ws, cx) = setup_with_root(cx);
-    cx.dispatch_action(OpenStandingInstructions);
+    cx.dispatch_action(OpenStyleSheet);
     cx.run_until_parked();
     cx.simulate_input("Use a formal tone.");
     fs::create_dir_all(root.join("editorial")).unwrap();
-    let path = root.join("editorial/instructions.md");
+    let path = root.join("editorial/style.md");
     fs::write(&path, "Another editor").unwrap();
-    cx.dispatch_action(OpenStyleSheet);
+    cx.dispatch_action(crate::workspace::checks::OpenEditorialChecks);
     cx.run_until_parked();
     assert!(dialog_open(cx));
     cx.simulate_keystrokes("enter");
