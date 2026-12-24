@@ -402,3 +402,42 @@ fn research_never_descends_into_a_link_even_after_the_binder_was_built() {
     assert!(add_to_research(&root, &original, None).is_err());
     assert!(!dir.path().join("map-2.png").exists());
 }
+
+#[test]
+fn removing_research_deletes_internal_files_and_folders() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("novel");
+    let _project = crate::Project::create(&root, "Novel").unwrap();
+    let source = save(dir.path(), "map.png", opaque(32, 32));
+    let rel = add_to_research(&root, &source, None).unwrap();
+    assert!(!is_symlink(&root, &rel));
+    assert!(!remove(&root, &rel).unwrap());
+    assert!(!root.join(&rel).exists());
+    assert!(source.exists(), "original outside the project is untouched");
+
+    let folder = root.join("research/Ports");
+    fs::create_dir_all(&folder).unwrap();
+    let nested = add_in(&root, "research/Ports", &source, None).unwrap();
+    assert!(!remove(&root, "research/Ports").unwrap());
+    assert!(!root.join(&nested).exists());
+    assert!(!folder.exists());
+    assert!(remove(&root, "research/../map.png").is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn removing_a_research_symlink_keeps_the_external_target() {
+    use std::os::unix::fs::symlink;
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("novel");
+    let _project = crate::Project::create(&root, "Novel").unwrap();
+    let outside = save(dir.path(), "external.png", opaque(32, 32));
+    fs::create_dir_all(root.join("research")).unwrap();
+    let link = root.join("research/linked.png");
+    symlink(&outside, &link).unwrap();
+
+    assert!(is_symlink(&root, "research/linked.png"));
+    assert!(remove(&root, "research/linked.png").unwrap());
+    assert!(!link.exists(), "link is removed from project");
+    assert!(outside.exists(), "external target is not deleted");
+}

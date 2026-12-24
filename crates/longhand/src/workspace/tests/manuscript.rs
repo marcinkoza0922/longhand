@@ -106,14 +106,21 @@ fn the_manuscript_row_opens_the_view_shown_last(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     novel.click("binder-group:manuscript");
     let corkboard = BinderRef::Manuscript(ManuscriptView::Corkboard);
-    assert_eq!(novel.at(), (Some(corkboard), Some(scene("untitled-scene")), Some(scene("untitled-scene"))));
+    assert_eq!(
+        novel.at(),
+        (Some(corkboard), Some(scene("untitled-scene")), None),
+        "Manuscript row stays highlighted in the binder"
+    );
     novel.keys("ctrl-alt-v o");
     let outline = Some(BinderRef::Manuscript(ManuscriptView::Outline));
     assert_eq!(novel.at().0, outline);
     novel.workspace.update_in(novel.cx, |ws, window, cx| ws.open_item(scene("storm"), true, window, cx));
     novel.click("binder-group:manuscript");
-    assert_eq!(novel.at().0, outline);
-    assert_eq!(novel.selected(), Some(scene("storm")), "at the scene the writer comes from");
+    assert_eq!(
+        novel.at(),
+        (outline, Some(scene("storm")), None),
+        "opens at the scene the writer comes from while keeping Manuscript highlighted"
+    );
 }
 
 #[gpui::test]

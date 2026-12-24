@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use gpui_kit::component::button::Button;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::*;
 use longhand_core::research::{self, Entry};
@@ -17,6 +17,7 @@ use crate::research_dialog::size_label;
 
 pub(in crate::workspace) struct ResearchView {
     pub(in crate::workspace) focus: FocusHandle,
+    workspace: WeakEntity<Workspace>,
     root: PathBuf,
     path: String,
     size: String,
@@ -38,7 +39,8 @@ impl Workspace {
             if !self.may_open(move |ws, window, cx| ws.open_research(again, focus, window, cx), window, cx) {
                 return;
             }
-            let view = cx.new(|cx| ResearchView::new(self, path, bytes, cx));
+            let workspace = cx.entity().downgrade();
+            let view = cx.new(|cx| ResearchView::new(self, workspace, path, bytes, cx));
             let subscription = cx.observe(&view, |_, _, _| {});
             self.set_open(OpenDoc { target, doc: Doc::Research(view), _subscription: subscription }, cx);
         }
@@ -62,10 +64,10 @@ impl ResearchView {
         (&self.size, &self.cover, &self.coverage)
     }
 
-    fn new(ws: &Workspace, path: String, bytes: u64, cx: &mut Context<Self>) -> Self {
+    fn new(ws: &Workspace, workspace: WeakEntity<Workspace>, path: String, bytes: u64, cx: &mut Context<Self>) -> Self {
         let root = ws.project.root().to_owned();
         let mut view = Self {
-            focus: cx.focus_handle(), root: root.clone(), path: path.clone(),
+            focus: cx.focus_handle(), workspace, root: root.clone(), path: path.clone(),
             size: size_label(bytes), image: None, cover: String::new(),
             coverage: "Checking snapshot coverage…".into(), checking: None,
         };
@@ -137,12 +139,16 @@ impl Render for ResearchView {
         let muted = cx.theme().muted_foreground;
         let name = self.path.rsplit('/').next().unwrap_or(&self.path).to_owned();
         let (root, path) = (self.root.clone(), self.path.clone());
+        let (workspace, remove_path) = (self.workspace.clone(), self.path.clone());
         v_flex()
             .size_full().p_5().gap_2()
             .debug_selector(|| "research-view".into())
             .track_focus(&self.focus)
             .child(h_flex().gap_2()
                 .child(div().min_w_0().flex_1().font_semibold().truncate().child(name))
+                .child(Button::new("remove-research").small().ghost().label("Remove").on_click(move |_, window, cx| {
+                    workspace.update(cx, |ws, cx| ws.ask_to_remove_research(remove_path.clone(), false, window, cx)).ok();
+                }))
                 .child(Button::new("show-in-folder").small().label("Show in folder").on_click(move |_, _, cx| {
                     if let Ok(file) = research::file_path(&root, &path) {
                         cx.reveal_path(&file);

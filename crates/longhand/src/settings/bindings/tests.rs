@@ -106,7 +106,7 @@ fn conflicts_are_shown_and_escape_saves_nothing(cx: &mut TestAppContext) {
     page.read_with(cx, |page, _| {
         let review = page.recording.as_ref().and_then(|r| r.review.as_ref()).unwrap();
         assert!(
-            review.conflicts.iter().any(|c| matches!(c, Conflict::Takes { command, .. } if command == "workspace::NewScene")),
+            review.conflicts.iter().any(|c| matches!(c, Conflict::Takes { command, .. } if command == "workspace::NewDocument")),
             "{:?}",
             review.conflicts
         );

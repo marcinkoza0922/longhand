@@ -110,14 +110,14 @@ fn conflicts_name_the_command_that_loses_its_keys(cx: &mut TestAppContext) {
     let standard = table(Preset::Standard, "", cx);
     let conflicts = cx.update(|cx| standard.conflicts("workspace::Save", "ctrl-n", Some("Workspace"), None, cx));
     assert!(
-        conflicts.iter().any(|c| matches!(c, Conflict::Takes { command, .. } if command == "workspace::NewScene")),
+        conflicts.iter().any(|c| matches!(c, Conflict::Takes { command, .. } if command == "workspace::NewDocument")),
         "{conflicts:?}"
     );
     // A binding with no context counts as the deepest (GPUI's rule), so
     // everywhere takes the key from every context.
     let conflicts = cx.update(|cx| standard.conflicts("workspace::Save", "ctrl-n", None, None, cx));
     assert!(
-        conflicts.iter().any(|c| matches!(c, Conflict::Takes { command, .. } if command == "workspace::NewScene")),
+        conflicts.iter().any(|c| matches!(c, Conflict::Takes { command, .. } if command == "workspace::NewDocument")),
         "{conflicts:?}"
     );
     // The editor's Ctrl+B is deeper than the project.

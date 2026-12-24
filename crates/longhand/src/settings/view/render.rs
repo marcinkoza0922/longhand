@@ -6,7 +6,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, Textarea};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::switch::Switch;
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -131,13 +131,19 @@ impl SettingsView {
         let ranges = fuzzy::highlight_ranges(setting.name, positions, setting.name.len());
         let name = StyledText::new(setting.name).with_highlights(ranges.into_iter().map(|r| (r, style)));
         let title = h_flex()
-            .gap_2()
+            .items_center()
+            .gap_1p5()
+            .child(div().font_semibold().child(name))
             .child(
                 div()
-                    .id(("settings-name", ix))
-                    .font_semibold()
-                    .child(name)
-                    .tooltip(keys::tip(setting.file_key())),
+                    .id(("settings-name-tip", ix))
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .text_color(muted)
+                    .hover(|s| s.text_color(theme.foreground))
+                    .tooltip(keys::tip(setting.file_key()))
+                    .child(Icon::new(IconName::Info).xsmall()),
             )
             .when(modified, |this| this.child(div().text_xs().text_color(accent).child("Changed")))
             .children(page.map(|p| div().text_xs().text_color(muted).child(format!("{p} › {}", setting.group))));

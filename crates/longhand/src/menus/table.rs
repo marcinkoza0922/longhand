@@ -62,28 +62,14 @@ pub const MENUS: &[Menu] = &[
     Menu {
         name: "&File",
         items: &[
-            app("Customize New Project…", "longhand::NewProject"),
+            app("New Project…", "longhand::NewProject"),
             app("Open Project…", "longhand::OpenProject"),
             Item::Submenu { label: "Open Recent", items: &[Item::RecentProjects] },
             app("Open Archive…", "longhand::OpenArchive"),
-            cmd("Close Project", "longhand::CloseProject"),
             SEP,
-            cmd("New Document…", "workspace::NewDocument"),
+            cmd("New File…", "workspace::NewDocument"),
             cmd("New Folder…", "workspace::NewManuscriptFolder"),
-            cmd("New Scene", "workspace::NewScene"),
-            // With the name of the novel's lowest level.
-            cmd("New Chapter", "workspace::NewSection"),
-            cmd("New Section…", "workspace::NewSectionOfLevel"),
             cmd("New Manuscript…", "workspace::NewManuscript"),
-            cmd("New Top-Level Folder…", "workspace::NewTopLevelFolder"),
-            Item::Submenu {
-                label: "New in Notes",
-                items: &[
-                    cmd("Note…", "workspace::NewNote"),
-                    cmd("Note from Template…", "workspace::NewNoteFromTemplate"),
-                    cmd("Folder…", "workspace::NewNoteFolder"),
-                ],
-            },
             SEP,
             cmd("Save", "workspace::Save"),
             Item::Submenu {
@@ -130,7 +116,6 @@ pub const MENUS: &[Menu] = &[
         items: &[
             cmd("Undo", "input::Undo"),
             cmd("Redo", "input::Redo"),
-            cmd("Undo Binder Change", "workspace::UndoBinder"),
             cmd("Cut", "input::Cut"),
             cmd("Copy", "input::Copy"),
             cmd("Paste", "input::Paste"),
@@ -271,7 +256,7 @@ pub const MENUS: &[Menu] = &[
             SEP,
             cmd("Command Palette", "picker::Commands"),
             cmd("Scene…", "picker::Scenes"),
-            cmd("Entry…", "picker::Entities"),
+            cmd("Codex Entry…", "picker::Entities"),
             cmd("Anything…", "picker::Everything"),
             cmd("Recent…", "picker::Recent"),
             cmd("Annotations…", "picker::Annotations"),

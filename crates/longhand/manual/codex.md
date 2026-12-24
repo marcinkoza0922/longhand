@@ -119,7 +119,7 @@ The kinds of field:
 | Scene reference | a scene | **Multiple** |
 | Section reference | a chapter, part or other section | optional level and **Multiple** |
 | Date | one line: a date such as `2 March 1158` or `1158-03-02`, or chosen with [the button beside it](story.md#choosing-a-date) | |
-| Story time | exact date, range, or relative time (`after the-wedding + 2d`), with the full [date & time panel](story.md#choosing-a-date) | Codex types only |
+| Place on timeline | exact date, range, or relative time (`after the-wedding + 2d`), with the full [date & time panel](story.md#choosing-a-date) | Codex types only |
 | Thread reference | plot thread chips, picked or created inline | Codex types only; **Multiple** |
 | Facts | live list of [facts](story.md#events-facts-and-threads) about this entry — either a viewpoint-projected structured section (**Relationships**, **Likes & dislikes**, **Places**, **Affiliations**) or **Other facts**; each row shows a single compacted tag that opens the fact modal when clicked, and **Add…** opens the modal to add a new fact | Codex types only; optional Category |
 | Knowledge | what this entry knows over time across tracked facts and lazily promoted Codex fields (self-known structured facts stay out unless tracked as a secret) | Codex types only (at most one per type) |

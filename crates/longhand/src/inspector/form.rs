@@ -1,5 +1,5 @@
 //! The scene's form: Status, POV and Synopsis (plus Title when inspecting a
-//! scene from a planning or story view), and Story time and Threads tucked
+//! scene from a planning or story view), and Place on timeline and Threads tucked
 //! behind a compact **More** summary row by default.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -81,7 +81,7 @@ impl Inspector {
             })
     }
 
-    /// Compact summary of Story time and Threads shown on the collapsed More row.
+    /// Compact summary of Place on timeline and Threads shown on the collapsed More row.
     fn more_summary(info: &SceneInfo) -> Option<String> {
         let mut parts = Vec::new();
         match &info.time {
@@ -100,9 +100,9 @@ impl Inspector {
     fn render_more(&self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         let summary = (!self.more).then(|| Self::more_summary(info)).flatten();
         let (label, icon, tip) = match (self.more, &summary) {
-            (true, _) => ("Less", IconName::ChevronUp, "Hide story time and threads".to_owned()),
-            (false, Some(s)) => ("More", IconName::ChevronDown, format!("Show story time and threads · {s}")),
-            (false, None) => ("More", IconName::ChevronDown, "Show story time and threads".to_owned()),
+            (true, _) => ("Less", IconName::ChevronUp, "Hide place on timeline and threads".to_owned()),
+            (false, Some(s)) => ("More", IconName::ChevronDown, format!("Show place on timeline and threads · {s}")),
+            (false, None) => ("More", IconName::ChevronDown, "Show place on timeline and threads".to_owned()),
         };
         h_flex()
             .id("inspector-more")

@@ -7,7 +7,7 @@ use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::story::TimeSpec;
 
-use super::{Colors, Inspector, InspectorEvent, SceneInfo, Subject, TimeShown, field};
+use super::{Colors, Inspector, InspectorEvent, SceneInfo, Subject, TimeShown, field_with_tooltip};
 use crate::date_panel;
 use crate::story::time_text;
 
@@ -89,42 +89,47 @@ impl Inspector {
     /// what's wrong.
     pub(super) fn render_time_field(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> Div {
         let note = self.time_error.clone().map(|e| (e, c.danger));
-        let shown = match (&self.time_error, &info.time) {
-            (Some(_), _) => None,
-            (None, TimeShown::Undated) => Some(
-                h_flex()
-                    .text_color(c.muted)
-                    .child("Not on the Timeline yet. Set a date or relative time for continuity checks."),
+        let (shown, tip) = match (&self.time_error, &info.time) {
+            (Some(_), _) => (None, None),
+            (None, TimeShown::Undated) => (
+                None,
+                Some("Not on the Timeline yet. Set a date or relative time for continuity checks."),
             ),
-            (None, TimeShown::Own(date)) => Some(h_flex().child(date.clone())),
-            (None, TimeShown::FromEvents(date)) => Some(
-                h_flex()
-                    .flex_wrap()
-                    .gap_x_1()
-                    .child(date.clone())
-                    .child(div().text_color(c.muted).child("(from events)")),
+            (None, TimeShown::Own(date)) => (Some(h_flex().child(date.clone())), None),
+            (None, TimeShown::FromEvents(date)) => (
+                Some(
+                    h_flex()
+                        .flex_wrap()
+                        .gap_x_1()
+                        .child(date.clone())
+                        .child(div().text_color(c.muted).child("(from events)")),
+                ),
+                None,
             ),
-            (None, TimeShown::Wrong(why)) => Some(
-                h_flex()
-                    .items_start()
-                    .gap_1()
-                    .text_color(c.danger)
-                    .child(Icon::new(IconName::CircleAlert).xsmall().mt(px(1.)))
-                    .child(div().flex_1().min_w_0().child(why.clone())),
+            (None, TimeShown::Wrong(why)) => (
+                Some(
+                    h_flex()
+                        .items_start()
+                        .gap_1()
+                        .text_color(c.danger)
+                        .child(Icon::new(IconName::CircleAlert).xsmall().mt(px(1.)))
+                        .child(div().flex_1().min_w_0().child(why.clone())),
+                ),
+                None,
             ),
         };
         let control = v_flex()
             .gap_0p5()
             .child(date_panel::field(
                 &self.time,
-                "Story time",
+                "Place on timeline",
                 "scene-time-choose",
                 cx.listener(|_, _, _, cx| {
                     cx.emit(InspectorEvent::ChooseTime);
                 }),
             ))
             .children(shown.map(|s| div().debug_selector(|| "scene-time-shown".into()).text_xs().child(s)));
-        field("Story time", control, note, c)
+        field_with_tooltip("Place on timeline", tip, control, note, c)
     }
 }
 

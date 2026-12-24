@@ -49,7 +49,7 @@ pub use annotations::{AnnotationList, AnnotationRequest, AnnotationRow};
 pub(crate) use editing::parse_goal;
 pub use finding::{FindingAction, FindingInfo, PassagePlace, PassageRow, ScenePassageRow};
 pub(crate) use render::thousands;
-use render::{empty_note, field};
+use render::{empty_note, field, field_with_tooltip};
 pub use section_threads::SectionInfo;
 pub use story::{Link, RecordInfo, StaleScene, TimeShown};
 pub use tabs::InspectorTab;

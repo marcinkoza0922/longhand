@@ -247,7 +247,8 @@ impl Workspace {
         if let BinderRef::Calendar(id) = item {
             return self.project.calendar_text(id).is_some();
         }
-        matches!(item, BinderRef::Finding(_)) || self.can_be_renamed(item)
+        matches!(item, BinderRef::Finding(_) | BinderRef::Research(_) | BinderRef::ResearchFolder(_))
+            || self.can_be_renamed(item)
     }
 
     /// Whether an item of the binder is the writer's, with a name to change

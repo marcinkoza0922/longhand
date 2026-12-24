@@ -136,9 +136,13 @@ fn row_menu(
     };
     let exclude_label = if ctx.excluded { "Include in draft" } else { "Exclude from draft" };
     match item {
-        Some(BinderRef::Editorial(_) | BinderRef::Manuscript(_) | BinderRef::Research(_)) => {
+        Some(BinderRef::Editorial(_) | BinderRef::Manuscript(_)) => {
             menu.menu("Open", Box::new(OpenItem))
         }
+        Some(BinderRef::Research(_)) => menu
+            .menu("Open", Box::new(OpenItem))
+            .separator()
+            .menu("Remove from project…", Box::new(DeleteItem)),
         Some(BinderRef::Scene(_)) => {
             let menu = menu.menu("Rename…", Box::new(RenameItem)).menu("Move to…", Box::new(MoveTo));
             let menu = if ctx.placed {
@@ -176,7 +180,10 @@ fn row_menu(
             let menu = if ctx.is_event_type { menu.menu("Open timeline", Box::new(OpenTimeline)) } else { menu };
             menu.separator().menu(ctx.schema, Box::new(EditEntityType)).separator().menu("Delete…", Box::new(DeleteItem))
         }
-        Some(BinderRef::ResearchFolder(_)) => menu.menu("Add research…", Box::new(super::super::research::AddResearch)),
+        Some(BinderRef::ResearchFolder(_)) => menu
+            .menu("Add research…", Box::new(super::super::research::AddResearch))
+            .separator()
+            .menu("Remove from project…", Box::new(DeleteItem)),
         _ if *row == binder::RESEARCH.id() => menu.menu("Add research…", Box::new(super::super::research::AddResearch)),
         Some(BinderRef::Note(_)) => menu
             .menu("Rename…", Box::new(RenameItem))

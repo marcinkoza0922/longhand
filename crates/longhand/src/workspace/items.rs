@@ -13,6 +13,8 @@ use super::{
 use crate::binder::BinderRef;
 use crate::picker::{Picker, PickerItem};
 
+mod hint_prompt;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum NewItem {
     Document,
@@ -282,6 +284,53 @@ impl Workspace {
             self.project.suggest_next_title(&level, parent.as_ref(), roman)
         };
         let word = item.name().to_lowercase();
+        if matches!(item, NewItem::Document | NewItem::Folder(SectionRole::Plain)) {
+            let initial_hint = hint_prompt::smart_hint(self, parent.as_ref(), file);
+            let title_label = if file { "Title (optional)" } else { "Title *" };
+            let heading = if file { "New file".to_owned() } else { "New folder".to_owned() };
+            return self.prompt_with_hint(
+                heading,
+                title_label,
+                suggestion,
+                initial_hint,
+                "Create",
+                move |ws, title, hint, window, cx| {
+                    let title = title.trim();
+                    if !file && title.is_empty() {
+                        return Err("Give the folder a title.".to_owned());
+                    }
+                    let parent = parent.as_ref();
+                    let pov = parent.and_then(|id| ws.project.initial_pov(id, choice.as_ref()));
+                    if file {
+                        let result = ws.project.new_document(
+                            crate::scene_title::stored(title),
+                            parent,
+                            index,
+                            hint,
+                            "",
+                            |m| {
+                                m.template.clone_from(&choice);
+                                m.pov = pov;
+                            },
+                        );
+                        ws.created_scene(result, window, cx);
+                    } else {
+                        let id = ws
+                            .project
+                            .new_folder(title, parent, index, hint)
+                            .map_err(|e| e.to_string())?;
+                        ws.structure_changed(cx);
+                        if let Some(doc) = ws.manuscript().filter(|doc| doc.has_scenes()).cloned() {
+                            doc.reveal_section(&id, cx);
+                        }
+                        ws.select_in_binder(&BinderRef::Section(id), cx);
+                    }
+                    Ok(())
+                },
+                window,
+                cx,
+            );
+        }
         self.prompt(
             format!("New {word}"),
             if file { "Title (optional)" } else { "Title *" },

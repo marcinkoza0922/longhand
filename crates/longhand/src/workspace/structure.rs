@@ -222,8 +222,10 @@ impl Workspace {
             BinderRef::Calendar(id) => self.delete_calendar(id, window, cx),
             BinderRef::Finding(id) => self.ask_to_delete_finding(id, window, cx),
             BinderRef::Note(path) | BinderRef::NoteFolder(path) => self.ask_to_delete_note(path, window, cx),
+            BinderRef::Research(path) => self.ask_to_remove_research(path, false, window, cx),
+            BinderRef::ResearchFolder(path) => self.ask_to_remove_research(path, true, window, cx),
             // Nothing that can be deleted.
-            BinderRef::Research(_) | BinderRef::ResearchFolder(_) | BinderRef::Editorial(_)
+            BinderRef::Editorial(_)
             | BinderRef::Group(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::History | BinderRef::Import => {}
         }
     }
