@@ -2,6 +2,7 @@
 //! many events and scenes there are.
 
 use gpui_kit::component::IconName;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::model::{Lanes, Order};
@@ -40,11 +41,14 @@ impl TimelineView {
             .map(|(i, l)| {
                 chip(("timeline-lanes", i), l.label(), l == lanes, order != Order::Both, chips)
                     .debug_selector(move || format!("timeline-lanes-{}", l.key()))
-                    .tooltip(crate::keys::tip(crate::keys::tooltip(l.tooltip(), &CycleLanes, cx)))
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.focus.focus(window, cx);
-                        this.set_lanes(l, cx);
-                    }))
+                    .when(order == Order::Both, |b| b.tooltip(crate::keys::tip("Choose Story or Reading to change lanes")))
+                    .when(order != Order::Both, |b| {
+                        b.tooltip(crate::keys::tip(crate::keys::tooltip(l.tooltip(), &CycleLanes, cx)))
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.focus.focus(window, cx);
+                                this.set_lanes(l, cx);
+                            }))
+                    })
                     .into_any_element()
             })
             .collect();

@@ -51,13 +51,14 @@ impl MarkSettings {
 
     pub(super) fn annotation(self, kind: &Kind) -> bool {
         match kind {
-            // Draft marks stay visible even on a clean page unless explicitly hidden.
+            // Draft marks and reminders stay visible even on a clean page.
             Kind::Todo | Kind::Provisional => !self.hide_draft_marks,
+            Kind::NextTime => true,
             Kind::Comment => !self.clean_page && !self.hide_comments,
             Kind::Suggestion => !self.clean_page && !self.hide_suggestions,
             Kind::NoLink | Kind::Link => !self.clean_page && !self.hide_links,
             Kind::Revision => !self.clean_page && !self.hide_revision_marks,
-            Kind::NextTime | Kind::Cut | Kind::SceneVersion | Kind::Bookmark | Kind::ReaderHighlight | Kind::Other(_) => false,
+            Kind::Cut | Kind::SceneVersion | Kind::Bookmark | Kind::ReaderHighlight | Kind::Other(_) => false,
         }
     }
 

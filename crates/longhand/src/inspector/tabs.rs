@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, StyledExt as _, h_flex};
+use gpui_kit::component::{IconName, Sizable as _, StyledExt as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::story::continuity::Answer;
@@ -85,6 +85,8 @@ pub(super) enum Section {
     Stale,
     /// Revision marks, by pass.
     Revisions,
+    /// Saved scene cuts and named versions.
+    Cuts,
     /// The open scene's findings.
     Findings,
     /// A finding's passages and records.
@@ -110,6 +112,7 @@ impl Section {
             Self::Details => "Details",
             Self::Stale => "Stale",
             Self::Revisions => "Revision marks",
+            Self::Cuts => "Scene cuts",
             Self::Findings => "Findings",
             Self::Passages => "Passages",
             Self::Records => "Involved",
@@ -133,6 +136,7 @@ impl Section {
             Self::Details => "details",
             Self::Stale => "stale",
             Self::Revisions => "revisions",
+            Self::Cuts => "cuts",
             Self::Findings => "findings",
             Self::Passages => "passages",
             Self::Records => "records",
@@ -140,7 +144,7 @@ impl Section {
     }
 
     pub(super) fn from_key(key: &str) -> Option<Self> {
-        const ALL: [Section; 18] = [
+        const ALL: [Section; 19] = [
             Section::Scene,
             Section::Fields,
             Section::Continuity,
@@ -156,6 +160,7 @@ impl Section {
             Section::Details,
             Section::Stale,
             Section::Revisions,
+            Section::Cuts,
             Section::Findings,
             Section::Passages,
             Section::Records,
@@ -252,8 +257,7 @@ impl Inspector {
 
     /// Scene tabs and the hide button share one header.
     pub(super) fn render_scene_header(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
-        let details_alert = self.goal_error.is_some()
-            || self.time_error.is_some()
+        let details_alert = self.time_error.is_some()
             || matches!(info.time, TimeShown::Wrong(_))
             || self.fields.iter().any(|f| f.error.is_some());
 
@@ -271,7 +275,6 @@ impl Inspector {
         let review_count = open_notes + info.findings.len() + orphaned;
         let review_alert = !info.findings.is_empty() || orphaned > 0;
 
-        let active_border = cx.theme().list_active_border;
         let mut tabs = h_flex().flex_1().min_w_0().h_full().gap_0p5();
 
         for tab in InspectorTab::ALL {
@@ -289,31 +292,22 @@ impl Inspector {
                 InspectorTab::Review if review_alert => "Check this scene’s findings and orphaned comments or suggestions",
                 InspectorTab::Review => "Findings, comments, suggestions and revision marks in this scene",
             };
-            let btn = h_flex()
-                .id((ElementId::from("inspector-tab"), tab.key()))
+            let btn = crate::choice_button::tab((ElementId::from("inspector-tab"), tab.key()), tab.label(), active, cx)
                 .debug_selector(move || format!("inspector-tab-{}", tab.key()))
                 .flex_auto()
-                .justify_center()
-                .items_center()
-                .h_full()
                 .px_0p5()
-                .gap_0p5()
-                .border_b_2()
-                .border_color(if active { active_border } else { transparent_black() })
-                .text_xs()
-                .when(active, |s| s.font_semibold().text_color(c.fg))
-                .when(!active, |s| s.text_color(c.muted))
-                .cursor_pointer()
-                .hover(|s| s.text_color(c.fg))
-                .tooltip(crate::keys::tip(tip))
-                .child(div().min_w_0().text_center().child(tab.label()))
+                .tooltip(tip)
                 .when(count > 0, |s| {
                     s.child(div().flex_none().font_normal().text_color(c.muted).child(count.to_string()))
                 })
                 .when_some(alert_color, |s, color| {
                     s.child(div().flex_none().size(px(6.)).rounded_full().bg(color))
                 })
-                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.switch_tab(tab, cx)));
+                .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                    this.switch_tab(tab, cx);
+                    // A field on the previous tab may no longer be mounted.
+                    this.focus.focus(window, cx);
+                }));
             tabs = tabs.child(btn);
         }
 

@@ -54,6 +54,15 @@ impl Novel<'_> {
         self.cx.run_until_parked();
     }
 
+    pub(super) fn double_click(&mut self, selector: &'static str) {
+        let position = self.cx.debug_bounds(selector).unwrap_or_else(|| panic!("missing {selector}")).center();
+        for click_count in [1, 2] {
+            self.cx.simulate_event(gpui::MouseDownEvent { position, click_count, ..Default::default() });
+            self.cx.simulate_event(gpui::MouseUpEvent { position, click_count, ..Default::default() });
+        }
+        self.cx.run_until_parked();
+    }
+
     /// What is open, what is selected in it and what the binder has selected.
     pub(super) fn at(&mut self) -> (Option<BinderRef>, Option<BinderRef>, Option<BinderRef>) {
         self.workspace.read_with(self.cx, |ws, cx| (ws.pane.target().cloned(), ws.view_selection(cx), ws.target(cx)))
@@ -106,14 +115,21 @@ fn the_manuscript_row_opens_the_view_shown_last(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     novel.click("binder-group:manuscript");
     let corkboard = BinderRef::Manuscript(ManuscriptView::Corkboard);
-    assert_eq!(novel.at(), (Some(corkboard), Some(scene("untitled-scene")), Some(scene("untitled-scene"))));
+    assert_eq!(
+        novel.at(),
+        (Some(corkboard), Some(scene("untitled-scene")), None),
+        "Manuscript row stays highlighted in the binder"
+    );
     novel.keys("ctrl-alt-v o");
     let outline = Some(BinderRef::Manuscript(ManuscriptView::Outline));
     assert_eq!(novel.at().0, outline);
     novel.workspace.update_in(novel.cx, |ws, window, cx| ws.open_item(scene("storm"), true, window, cx));
     novel.click("binder-group:manuscript");
-    assert_eq!(novel.at().0, outline);
-    assert_eq!(novel.selected(), Some(scene("storm")), "at the scene the writer comes from");
+    assert_eq!(
+        novel.at(),
+        (outline, Some(scene("storm")), None),
+        "opens at the scene the writer comes from while keeping Manuscript highlighted"
+    );
 }
 
 #[gpui::test]
@@ -362,13 +378,7 @@ fn reads_a_chapter_and_opens_a_scene_where_it_was_clicked(cx: &mut TestAppContex
     assert!(novel.cx.debug_bounds("reading-scene-storm").is_none(), "and no other chapter's");
 
     // Double-clicking a scene's title opens it standalone; Back returns to the parent page.
-    let at = novel.cx.debug_bounds("reading-scene-harbour").unwrap();
-    let place = at.center();
-    for count in [1, 2] {
-        novel.cx.simulate_event(gpui::MouseDownEvent { position: place, click_count: count, ..Default::default() });
-        novel.cx.simulate_event(gpui::MouseUpEvent { position: place, click_count: count, ..Default::default() });
-    }
-    novel.cx.run_until_parked();
+    novel.double_click("reading-scene-harbour");
     assert_eq!(novel.at().0, Some(scene("harbour")));
     novel.keys("alt-left");
     assert_eq!(novel.at().0, Some(BinderRef::Section(chapter)), "Back to the page");

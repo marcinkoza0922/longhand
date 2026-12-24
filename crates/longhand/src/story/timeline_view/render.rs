@@ -7,23 +7,34 @@ use std::rc::Rc;
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{StyledExt as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::model::Order;
-use super::{CONTEXT, Colors, DATE_W, GUTTER, Geometry, PAD_X, PLACE_W, TimelineView, paint};
+use super::{CONTEXT, Colors, DATE_W, Geometry, PAD_X, PLACE_W, TimelineView, paint};
 use crate::empty_state::{Empty, Room};
 use crate::story::colors::thread_color;
 
 impl TimelineView {
     pub(super) fn geometry(&self) -> Geometry {
-        match self.order {
-            Order::Both => Geometry { order: Order::Both, lanes: 0, slots: 0 },
+        let mut g = match self.order {
+            Order::Both => Geometry { compact: false, order: Order::Both, lanes: 0, slots: 0 },
             order @ (Order::Story | Order::Reading) => Geometry {
+                compact: false,
                 order,
                 lanes: self.data.lanes(self.lanes).len(),
                 slots: if order == Order::Story { self.data.story.slots } else { 0 },
             },
-        }
+        };
+        // Reserve at least a title column in each order before adding metadata.
+        let title = 230.;
+        let full = if self.order == Order::Both {
+            super::GUTTER + DATE_W + PLACE_W + 2. * title
+        } else {
+            g.lanes_x() + g.lanes_w() + PLACE_W + title
+        };
+        g.compact = self.width < px(full);
+        g
     }
 
     fn lane_colors(&self, cx: &App) -> Vec<Hsla> {
@@ -37,7 +48,7 @@ impl TimelineView {
         if g.order == Order::Both {
             return header
                 .child(div().flex_1().pl(px(PAD_X)).child(label("STORY ORDER")))
-                .child(div().w(px(GUTTER)))
+                .child(div().flex_none().w(px(g.gutter())))
                 .child(div().flex_1().pl(px(PAD_X)).child(label("READING ORDER")))
                 .into_any_element();
         }
@@ -45,7 +56,7 @@ impl TimelineView {
         header
             .pl(px(PAD_X))
             .pr(px(PAD_X))
-            .child(div().flex_none().w(px(DATE_W)).child(label("DATE")))
+            .when(!g.compact, |h| h.child(div().flex_none().w(px(DATE_W)).child(label("DATE"))))
             .child(div().flex_none().w(px(g.bars_w())))
             .children(lanes.iter().zip(lane_colors).enumerate().map(|(i, (lane, &color))| {
                 let name = lane.name.clone();
@@ -58,10 +69,10 @@ impl TimelineView {
                     .gap_1()
                     .justify_center()
                     .child(div().flex_none().size(px(8.)).rounded_full().bg(color))
-                    .child(div().min_w_0().truncate().text_xs().font_medium().text_color(c.fg).child(lane.name.clone()))
+                    .when(!g.compact, |h| h.child(div().min_w_0().truncate().text_xs().font_medium().text_color(c.fg).child(lane.name.clone())))
             }))
             .child(div().flex_1().min_w_0().pl_1().child(label("EVENT OR SCENE")))
-            .child(div().flex_none().w(px(PLACE_W)).pl_2().child(label(&self.data.level.to_uppercase())))
+            .when(!g.compact, |h| h.child(div().flex_none().w(px(PLACE_W)).pl_2().child(label(&self.data.level.to_uppercase()))))
             .into_any_element()
     }
 
@@ -137,6 +148,8 @@ impl Render for TimelineView {
             .flex_1()
             .min_h_0();
         // The keys are the list's, not the header's: its dropdown is typed in.
-        v_flex().size_full().bg(c.background).text_color(c.fg).child(toolbar).child(keys.child(body))
+        v_flex().size_full().relative().bg(c.background).text_color(c.fg)
+            .child(crate::story::measure_width(self.width, cx, |view, width| view.width = width))
+            .child(toolbar).child(keys.child(body))
     }
 }

@@ -133,7 +133,7 @@ fn adding_from_board_follows_numbering_patterns_and_smart_delete_handles_blank_i
 
     // Adding an Act at Project root detects Roman pattern "Act I", "Act II" -> suggests "Act III".
     novel.click("planning-add");
-    novel.click("menu-item-New act");
+    novel.click("menu-item-New act…");
     assert!(novel.cx.update(|w, cx| w.has_active_dialog(cx)));
     novel.keys("enter");
     novel.workspace.read_with(novel.cx, |ws, _| {
@@ -155,7 +155,7 @@ fn adding_from_board_follows_numbering_patterns_and_smart_delete_handles_blank_i
     // Adding a scene inside Chapter 2 via its inline '+' prompts for a title.
     novel.click("outline-section-chapter-2");
     novel.click("add-in-chapter-2");
-    novel.click("menu-item-New scene");
+    novel.click("menu-item-New scene…");
     assert!(novel.cx.update(|w, cx| w.has_active_dialog(cx)));
     novel.type_text("Aftermath");
     novel.keys("enter");
@@ -183,6 +183,18 @@ fn adding_from_board_follows_numbering_patterns_and_smart_delete_handles_blank_i
     novel.workspace.read_with(novel.cx, |ws, _| {
         assert!(ws.project.scene(&slug("untitled-scene")).is_some());
     });
+}
+
+#[gpui::test]
+fn palette_names_immediate_scene_creation_in_a_chapter(cx: &mut TestAppContext) {
+    let mut novel = three_level_novel(cx);
+    novel.workspace.update_in(novel.cx, |ws, w, cx| {
+        ws.open_item(BinderRef::Section(slug("chapter-2")), true, w, cx);
+    });
+    novel.cx.run_until_parked();
+    novel.keys("ctrl-shift-p");
+    novel.type_text("New scene");
+    assert_eq!(crate::picker::testing::rows(novel.cx).first().map(String::as_str), Some("New scene"));
 }
 
 #[gpui::test]

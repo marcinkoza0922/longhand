@@ -28,11 +28,11 @@ fn click(cx: &mut VisualTestContext, selector: &'static str) {
 }
 
 fn cursor(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> usize {
-    ws.read_with(cx, |ws, cx| ws.annotated_editor().unwrap().read(cx).cursor(cx))
+    ws.read_with(cx, |ws, cx| ws.annotated_editor(cx).unwrap().read(cx).cursor(cx))
 }
 
 #[gpui::test]
-fn next_time_follows_edits_and_leaves_a_copy_after_dismissal(cx: &mut TestAppContext) {
+fn reminder_follows_edits_and_leaves_a_copy_after_dismissal(cx: &mut TestAppContext) {
     let (_dir, root, ws, window) = setup_with_root(cx);
     window.simulate_input("Mara opened it.");
     select(&ws, 5..5, window);
@@ -40,25 +40,35 @@ fn next_time_follows_edits_and_leaves_a_copy_after_dismissal(cx: &mut TestAppCon
     assert!(window.update(|window, cx| window.has_active_dialog(cx)));
     window.simulate_input("Why the letter?");
     keys(window, "enter");
-    assert!(window.debug_bounds("next-time").is_some());
+    assert!(window.debug_bounds("reminder").is_some());
+    assert!(window.debug_bounds("status-reminder-badge").is_some());
     select(&ws, 0..0, window);
     window.simulate_input("Été. ");
     keys(window, "ctrl-s");
     let inbox = root.join("notes/Inbox.md");
     let entry = fs::read_to_string(&inbox).unwrap();
-    assert!(entry.contains("Next time\n\nWhy the letter?"), "{entry}");
+    assert!(entry.contains("Reminder\n\nWhy the letter?"), "{entry}");
     assert!(!fs::read_to_string(root.join(SCENE)).unwrap().contains("Why"));
     let saved = Project::open(&root).unwrap();
     let book = Book::from_project(&saved, None, &BookOptions::default()).unwrap();
     assert!(!longhand_core::export::markdown(&book).contains("Why the letter?"));
     let (ws, window) = open_with_root(cx, &root, UiStateStore::none());
-    assert!(window.debug_bounds("next-time").is_some());
+    // Reopening a project with an active reminder opens to it and shows a read-only modal.
+    assert!(window.update(|window, cx| window.has_active_dialog(cx)));
+    assert!(window.debug_bounds("reminder").is_some());
+    assert!(window.debug_bounds("status-reminder-badge").is_some());
+    // Closing hides the modal while keeping the reminder active.
+    keys(window, "escape");
+    assert!(!window.update(|window, cx| window.has_active_dialog(cx)));
+    assert!(window.debug_bounds("reminder").is_some());
+    assert!(window.debug_bounds("status-reminder-badge").is_some());
     window.dispatch_action(JumpToReminder);
     window.run_until_parked();
     assert_eq!(cursor(&ws, window), "Été. Mara ".len());
     window.dispatch_action(DismissReminder);
     keys(window, "ctrl-s");
-    assert!(window.debug_bounds("next-time").is_none());
+    assert!(window.debug_bounds("reminder").is_none());
+    assert!(window.debug_bounds("status-reminder-badge").is_none());
     assert_eq!(fs::read_to_string(inbox).unwrap(), entry);
     assert_eq!(editor_text(&ws, window), "Été. Mara opened it.");
     let project = Project::open(&root).unwrap();
@@ -71,7 +81,7 @@ fn transition_edits_stay_in_the_chapter_and_undo_in_their_own_scene(cx: &mut Tes
     let mut book = manuscript::start(cx, &[("untitled-scene", "She left.\n\n[^1]: Wait."), ("harbour", "At dawn.")]);
     let chapter = book.workspace.read_with(book.cx, |ws, _| ws.project.structure.sections[0].id.clone());
     book.click(format!("binder-section:{chapter}").leak());
-    book.keys("enter");
+    book.double_click("reading-scene-untitled-scene");
     assert!(book.cx.debug_bounds("reading-previous").is_none());
     assert!(book.cx.debug_bounds("reading-next").is_some());
     book.keys("end");
@@ -98,7 +108,7 @@ fn transition_edits_stay_in_the_chapter_and_undo_in_their_own_scene(cx: &mut Tes
 
 fn comment(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> Option<std::ops::Range<usize>> {
     ws.read_with(cx, |ws, cx| {
-        let notes = ws.annotated_editor().unwrap().read(cx).annotations();
+        let notes = ws.annotated_editor(cx).unwrap().read(cx).annotations();
         let (note, range) = notes.iter().find(|(a, _)| a.kind == Kind::Comment).unwrap();
         assert_eq!(note.body, "Keep this image.");
         range.cloned()
@@ -169,7 +179,7 @@ fn a_stale_comparison_cannot_replace_new_prose(cx: &mut TestAppContext) {
     keys(window, "ctrl-k c enter");
     ws.update_in(window, |ws, window, cx| {
         let edit = (0..3, "The".to_owned(), "They".to_owned());
-        ws.annotated_editor().unwrap().update(cx, |editor, cx| assert!(editor.replace_matches(&[edit], window, cx)));
+        ws.annotated_editor(cx).unwrap().update(cx, |editor, cx| assert!(editor.replace_matches(&[edit], window, cx)));
     });
     window.run_until_parked();
     click(window, "restore-cut");
@@ -207,7 +217,7 @@ fn undo_the_cut_reanchors_a_comment_and_keeps_the_copy(cx: &mut TestAppContext) 
     assert_eq!(editor_text(&ws, window), "The boat sank.");
     assert_eq!(comment(&ws, window), Some(4..8));
     ws.read_with(window, |ws, cx| {
-        let editor = ws.annotated_editor().unwrap().read(cx);
+        let editor = ws.annotated_editor(cx).unwrap().read(cx);
         assert_eq!(editor.annotations().iter().find_map(|(a, _)| a.cut_text()), Some("boat "));
     });
 }

@@ -9,7 +9,7 @@ use std::ops::Range;
 use gpui_kit::component::input::{RangeDecoration, RangeDecorationStyle, TextDecoration};
 use gpui_kit::component::theme::Theme;
 use gpui_kit::*;
-use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind, SceneAnnotations, Status};
+use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, DraftSnapshot, Kind, SceneAnnotations, Status};
 use longhand_theme::Color as ThemeColor;
 
 use super::super::marks::{Mark, MarkKind};
@@ -23,6 +23,17 @@ pub(in crate::editor) struct AnnotationLayer {
     /// Status changes that are steps of the editor's undo history, by the
     /// step's id: undoing the step puts `before` back, redoing it `after`.
     pub(super) history: HashMap<u64, StatusChange>,
+    /// TODO/provisional draft mark changes that are steps of the editor's undo
+    /// history, by step id.
+    pub(super) draft_history: HashMap<u64, DraftChange>,
+}
+
+/// Snapshot of draft marks touched by one undo step.
+#[derive(Debug, Clone)]
+pub(super) struct DraftChange {
+    pub(super) ids: Vec<String>,
+    pub(super) before: DraftSnapshot,
+    pub(super) after: DraftSnapshot,
 }
 
 /// An annotation's status and place before and after a change that undo
@@ -42,6 +53,29 @@ pub(super) struct Placed {
 }
 
 impl AnnotationLayer {
+    /// Record the diff between two draft-mark snapshots against an undo step.
+    pub(super) fn record_draft_change(&mut self, step: u64, before: DraftSnapshot, after: DraftSnapshot) {
+        let mut ids: Vec<String> = before
+            .iter()
+            .chain(after.iter())
+            .filter(|entry| {
+                let id = &entry.0.id;
+                let in_before = before.iter().find(|(a, _)| &a.id == id);
+                let in_after = after.iter().find(|(a, _)| &a.id == id);
+                in_before != in_after
+            })
+            .map(|(a, _)| a.id.clone())
+            .collect();
+        ids.sort();
+        ids.dedup();
+        if ids.is_empty() {
+            return;
+        }
+        let before = before.into_iter().filter(|(a, _)| ids.contains(&a.id)).collect();
+        let after = after.into_iter().filter(|(a, _)| ids.contains(&a.id)).collect();
+        self.draft_history.insert(step, DraftChange { ids, before, after });
+    }
+
     /// `range` (before the edit) was replaced by `new_len` bytes. Returns
     /// the revision marks it did more to than move.
     pub(in crate::editor) fn edited(&mut self, range: Range<usize>, new_len: usize) -> Vec<String> {
@@ -134,6 +168,7 @@ impl AnnotationLayer {
 
     pub(in crate::editor) fn note_kind(a: &Annotation) -> Option<MarkKind> {
         match (&a.kind, a.status.is_open()) {
+            (Kind::NextTime, true) => Some(MarkKind::Reminder),
             (Kind::Todo, true) => Some(MarkKind::Todo),
             (Kind::Provisional, true) => Some(MarkKind::Provisional),
             (Kind::Comment, true) => Some(MarkKind::Comment),

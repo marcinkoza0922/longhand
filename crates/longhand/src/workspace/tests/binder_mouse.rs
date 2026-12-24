@@ -119,27 +119,30 @@ fn leaving_an_inspector_draft_with_the_mouse_targets_the_original_scene(cx: &mut
     cx.update(|window, _| window.activate_window());
     cx.simulate_keystrokes("ctrl-alt-i");
     cx.run_until_parked();
-    for field in ["inspector-more", "inspector-goal-input"] {
+    for field in ["inspector-more", "inspector-time"] {
         let at = cx.debug_bounds(field).unwrap().center();
         cx.simulate_click(at, Modifiers::none());
         cx.run_until_parked();
     }
-    let goals = || {
+    let times = || {
         let project = Project::open(&root).unwrap();
-        ["a1", "a2"].map(|id| project.scene(&slug(id)).unwrap().meta().goal_words)
+        ["a1", "a2"].map(|id| project.scene(&slug(id)).unwrap().meta().time.clone())
     };
-    cx.simulate_keystrokes("2 5 0");
+    cx.simulate_input("2025-01-01");
     cx.executor().advance_clock(AUTOSAVE_DELAY * 2);
     cx.run_until_parked();
-    assert_eq!(goals(), [None, None], "an incomplete value is still a draft");
+    assert_eq!(times(), [None, None], "an incomplete value is still a draft");
     cx.simulate_keystrokes("ctrl-s");
     cx.run_until_parked();
-    assert_eq!(goals(), [Some(250), None]);
-    cx.simulate_keystrokes("ctrl-a 4 0 0");
+    assert!(times()[0].is_some() && times()[1].is_none());
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("2025-02-02");
     let other = in_row("scene:a2", 0.5, cx);
     cx.simulate_click(other, Modifiers::none());
     cx.run_until_parked();
-    assert_eq!(goals(), [Some(400), None]);
+    let saved = times();
+    assert_eq!(saved[0].as_ref().map(|t| crate::story::time_text::format(t, |_| false)).as_deref(), Some("2025-02-02"));
+    assert!(saved[1].is_none());
 }
 
 /// A place in the row with this binder id, `down` it from 0 to 1.

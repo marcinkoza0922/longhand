@@ -109,7 +109,7 @@ impl Corkboard {
                             .xsmall()
                             .outline()
                             .icon(IconName::Plus)
-                            .label(format!("New {}", child.name.to_lowercase()))
+                            .label(format!("New {}…", child.name.to_lowercase()))
                             .on_click(cx.listener(move |_, _, _, cx| {
                                 cx.emit(StoryEvent::AddItem { parent: parent.clone(), level: level.clone() });
                             }))

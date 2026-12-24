@@ -113,7 +113,7 @@ impl Inspector {
                             .ghost()
                             .xsmall()
                             .icon(IconName::Close)
-                            .tooltip("Take the scene out of this thread")
+                            .tooltip("Remove from thread")
                             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                                 let Some(mut threads) = this.scene_meta().map(|m| m.threads.clone()) else { return };
                                 threads.retain(|t| t != &remove);

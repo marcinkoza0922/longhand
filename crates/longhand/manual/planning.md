@@ -46,7 +46,7 @@ Clear the filters to return to the level you chose.
 ## Filtering scenes
 <!-- keywords: POV, point of view, thread, subplot, gaps, distance, status, missing synopsis, legend, colors, planning -->
 
-To see how long a subplot disappears for, choose **Filter** ({manuscript_view::FilterScenes}) on the corkboard or outline. Type a thread name and press `Enter`. The list stays open so you can add another filter. Press `Escape` or click outside to return to your plan. Scenes count if they belong to the thread themselves or show an event in it. **Legend** ({manuscript_view::ToggleThreadLegend}) pairs the colored dots with thread names. Clicking a name filters by that thread too. In a narrow pane, look in **More** for the legend, card details or New scene.
+To see how long a subplot disappears for, choose **Filter** ({manuscript_view::FilterScenes}) on the corkboard or outline. Type a thread name and press `Enter`. The list stays open so you can add another filter. Press `Escape` or click outside to return to your plan. Scenes count if they belong to the thread themselves or show an event in it. **Legend** ({manuscript_view::ToggleThreadLegend}) pairs the colored dots with thread names. Clicking a name filters by that thread too. In a narrow pane, look in **More** for the legend, card details or **New scene…**. The **New scene** action in a corkboard column adds a scene immediately.
 
 Between matches you’ll see how many scenes and words you skipped. The counts cross chapter boundaries. The words beside a chapter title still count the whole chapter. Unplaced scenes have no distance from the rest of the book. If the outline is sorted by a column, return to manuscript order to see gaps.
 
@@ -145,7 +145,7 @@ Sort by **Status** to see what is still an idea, by **Words** for the longest sc
 
 Click a chapter or part in the binder to edit its scenes together on one page. Choose **View › Continuous Draft** ({workspace::OpenReading}) for the whole novel. To see the book as it will appear in an EPUB, choose [Reader mode](#reader-mode).
 
-Click a paragraph to edit it. Each scene keeps its own file, comments and undo history, and saves automatically. Move up from the first line or down from the last line to step into the adjacent scene. Double-click a scene title to open it on its own. Choose **New scene** in a chapter header (or press {workspace::NewScene}) to add a scene with the chapter’s title.
+Click a paragraph to edit it. Each scene keeps its own file, comments and undo history, and saves automatically. Move up from the first line or down from the last line to step into the adjacent scene. Double-click a scene title to open it on its own. Choose **New scene** in a chapter header (or press {workspace::NewScene}) to add a scene with the chapter’s title. If the header shows **New scene…**, choose a template first.
 
 | To | Press |
 |---|---|

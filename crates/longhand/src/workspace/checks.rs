@@ -417,7 +417,7 @@ impl Render for Checks {
                                 Button::new("check-finding")
                                     .small()
                                     .outline()
-                                    .label(if self.narrow { "Add finding…" } else { "Add finding from selection…" })
+                                    .label(if self.narrow { "New finding…" } else { "New finding from selection…" })
                                     .tooltip("Select a passage in a scene before opening Checks")
                                     .disabled(self.selected.len() != 1 || self.passage.is_none())
                                     .on_click(cx.listener(Self::finding)),

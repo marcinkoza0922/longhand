@@ -63,7 +63,7 @@ impl NewProjectForm {
         }
         let plural = Slug::from_title(&longhand_core::levels::plural(&name)).unwrap_or_else(|| id.clone());
         if longhand_core::entity::RESERVED_FOLDERS.contains(&plural.as_str()) {
-            self.error = Some(format!("“{plural}” is reserved for built-in Codex records."));
+            self.error = Some(format!("“{plural}” is reserved for built-in Codex items."));
             cx.notify();
             return;
         }

@@ -298,7 +298,7 @@ impl Workspace {
             self.leave_reader(window, cx);
             self.open_scene_at(id, range.start, window, cx);
             if self.open_scene_id() == Some(id)
-                && let Some(editor) = self.annotated_editor()
+                && let Some(editor) = self.annotated_editor(cx)
             {
                 editor.update(cx, |e, cx| e.select_range(range.clone(), window, cx));
             }

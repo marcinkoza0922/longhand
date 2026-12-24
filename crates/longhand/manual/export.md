@@ -46,6 +46,9 @@ Export opens on **Manuscript**, with the whole book selected. Switch to
 book PDF without a contact block. In builds without PDF support, Beta
 reader starts with draft formatting in Word. For a manuscript, clear
 **Include contact block** to leave your details off this copy.
+To edit the shared contact lines, choose **Close Export and open Settings**
+below **Contact**. This closes the dialog without exporting. You can also
+press `Tab` from **Contact**, then `Enter` or `Space`.
 
 For the first three chapters up to 10,000 words, enter `1-3` in
 **Chapters** and `10000` in **Word limit**. You can also enter a list
@@ -180,7 +183,7 @@ The byline is the name on the cover: `byline` in the project's settings, or else
 
 **EPUB 3** is an e-book for reading devices and apps. Each chapter is a section of the book, listed in its table of contents. Footnotes become notes at the end of their chapter, linked both ways. The book's language comes from the project's spelling dialect.
 
-Under **Cover**, click **Choose…** to pick a JPEG, PNG, WebP or GIF. The same control is in **Project settings → Export**. A picture already in the project stays where it is. Longhand copies an outside picture into `research/`, keeping the original. Check the thumbnail or click **Remove** to leave the book without a cover. Removing the cover keeps the picture on disk. The choice is saved immediately, even if you cancel the export.
+Under **Cover**, click **Choose…** to pick a JPEG, PNG, WebP or GIF. The same control is in **Project settings › Export**. A picture already in the project stays where it is. Longhand copies an outside picture into `research/`, keeping the original. Check the thumbnail or click **Remove** to leave the book without a cover. Removing the cover keeps the picture on disk. The choice is saved immediately, even if you cancel the export.
 
 ### PDF
 <!-- keywords: print, printable -->

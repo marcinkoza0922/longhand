@@ -190,5 +190,5 @@ pub(super) fn marked_line(marker: &'static str, text: &str, bg: Hsla, c: Colors,
         .bg(bg)
         .text_sm()
         .child(div().flex_none().w(px(14.)).font_family(mono.clone()).text_color(c.muted).child(marker))
-        .child(div().flex_1().min_w_0().child(if text.is_empty() { "(nothing)".to_owned() } else { text.to_owned() }))
+        .child(div().flex_1().min_w_0().child(if text.is_empty() { "(empty)".to_owned() } else { text.to_owned() }))
 }

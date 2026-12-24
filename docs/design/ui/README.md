@@ -1,9 +1,11 @@
 # UI
 
+- [Style guide](style-guide.md) covers visual and interaction patterns.
+- [UI audit](style-audit.md) records fixes and how to check them.
 - [Views](views/README.md): corkboard, outline and the story views; the binder, inspector and Project review for story records; findings.
-- [The binder with the pointer](binder.md): "+" on what can hold something, and drag and drop (milestone 18, done).
-- [Two panes side by side](side-by-side.md): what each has, the one that leads, ways in and out (milestone 21, done).
-- [Back and Forward](back-and-forward.md): the places the writer was in (milestone 21, done).
+- [Binder](binder.md) covers add buttons and drag and drop.
+- [Side-by-side panes](side-by-side.md) covers splitting, focus and closing.
+- [Back and Forward](back-and-forward.md) explains navigation history.
 - [Keymaps](keymaps.md): the Standard, Helix and Vim presets, prose motions, pickers, the command palette, and the key binding editor (milestone 12, done).
 - [Themes](themes.md): the theme format, bundled collections, licenses, the semantic palette, prose typography.
 - [Help](help.md): the in-app manual, F1, tooltips, keywords for search.
@@ -24,12 +26,13 @@ bottom panel closed, and Clean page on.
   **Notes**) so only one domain is shown at a time; typing in **Filter**
   searches across all three. Rows stay free of per-row word counts and
   stale text; they have a "+" and can be [dragged](binder.md). Editorial
-  documents and Findings live in the **Story** / **View** menus rather than
-  the sidebar tree.
+  documents and Findings open from the menus. See [story view destinations](views/story-switcher.md).
 - **Center: The editor area.** Scenes, entity sheets, the
   [manuscript](views/manuscript.md) as a whole, and the timeline, knowledge
   and thread views, one at a time or [two side by
-  side](side-by-side.md). The Corkboard / Outline / Threads / Continuous draft switcher
+  side](side-by-side.md). [History](../version-control/milestone-9.md#history)
+  opens here to compare versions of a document or browse the whole project.
+  The Corkboard / Outline / Threads / Continuous draft switcher
   appears in the pane header only when viewing the Manuscript.
 - **Right: Inspector.** Context for the current item, toggled with
   `Ctrl+Alt+I`, focused with `Ctrl+3`, and [out of the
@@ -44,13 +47,12 @@ bottom panel closed, and Clean page on.
   an entity or story record: whether it is stale, the scenes that mention it
   in reading order, and what refers to it, capped per section/group with an
   inline filter when long. Section collapse choices are kept in `ui.toml`.
-- **Bottom: Project review, History and Search.** Three sentence-case tabs under the
+- **Bottom: Project review and Search.** Two sentence-case tabs under the
   editor (hidden at first). **Project review** unifies open proposals (with diff,
   Accept and Reject), open story findings, open comments and suggestions not
   written by the writer, live spelling and grammar issues for the open
-  document, and stale records. **History** shows document and whole-project
-  git history ([Version control in the app](../version-control/milestone-9.md#history)),
-  and **Search** provides Find and Replace in Project ([Find and replace](../editor/find-replace.md)).
+  document, and stale records. **Search** provides Find and Replace in Project
+  ([Find and replace](../editor/find-replace.md)).
   - `Ctrl+Alt+J` toggles the panel, `Ctrl+4` focuses it, `Ctrl+Shift+R` opens
     Project review and `Ctrl+Shift+D` opens it at the first spelling/grammar
     issue (`leader r` and `leader d` in Helix and Vim), `F7`/`Shift+F7`
@@ -128,6 +130,46 @@ The app, its messages and the manual say (milestone 19):
   the settings, the places keys apply and the manual, and fail on an old
   word.
 
+### Action verbs
+
+| Action | Use | Notes |
+|---|---|---|
+| Move to a location or passage in text | **Jump to** | Cuts, reminders, rule results, passage previews. |
+| Open a picker or named destination | **Go to …** | `Go to scene…`, `Go to entry…`, `Go to anything…`. |
+| Move keyboard focus to a panel or pane | **Focus** | `Focus binder`, `Focus editor`, `Focus other pane`. |
+| Un-hide a filtered item | **Reveal** | Clearing the binder filter to show an item. |
+| Open an item, document, or view | **Open** | Prefer `Open entry` to `Open sheet`. |
+| Permanently delete an item | **Delete** / **Delete…** | Add `…` when a confirmation dialog opens. |
+| Detach without deleting the underlying item | **Remove** | E.g. export cover, link override, thread link (`Remove from thread`). |
+| Empty a filter, selection, or mark | **Clear** | `Clear filter`, `Clear mark`, `Clear selection`. |
+| Drop unsaved edits or a draft | **Discard** | `Discard changes`. |
+| Approve or turn down a proposal | **Accept** / **Reject** | In Project review. |
+| Approve or turn down a suggestion | **Apply** / **Reject** | In annotation cards and Scene review. |
+| Approve or undo a revision-pass mark | **Accept** / **Revert** | In the revision bar. |
+| Close out a comment or fixed finding | **Resolve** | Findings that aren't a problem use **Dismiss**. |
+| Mark an agent-authored item as checked | **Mark reviewed** | `workspace::MarkConfirmed` (`agent` → `confirmed`). |
+| Clear staleness after checking changed scenes | **Mark up to date** | `workspace::MarkUpToDate` (distinct from **Mark reviewed**). |
+| Bring back a saved version or cut | **Restore** | `Restore passage`, `Restore version`, `Restore from History`. |
+| Step back an edit, binder action, or agent task | **Undo** | `Undo binder change`, `Undo this agent task`. |
+| Return defaults or sample novel to initial state | **Reset** | `Reset sample novel…`. |
+| Create a binder item, view, finding, or entry | **New** / **New …** | Use **Create** for full projects (`Create project`) and **Add** for attaching to an existing container (`Add comment…`, `Add to dictionary`). |
+| Search text across the project or open document | **Find** | `Find in project`, `Replace in project`. |
+| Narrow a shown list or tree | **Filter** | `Filter binder`, `Filter commands`, `Filter mentions and references…`. |
+| Search a picker or dropdown list | **Search** | `Search icons`, `Search the manual…`. |
+
+### Formatting
+
+- **Ellipsis (`…`)**: Unicode `…`, never ASCII `...`. Add `…` when a command
+  or button opens a dialog, picker, or follow-up step; omit when it acts
+  immediately.
+- **Capitalization**: Menu bar items use Title Case; palette commands, buttons,
+  tabs, tooltips, placeholders, and panel headers use sentence case.
+- **Separators**: Use `›` for menu and settings paths (`File › Customize
+  Project…`, `Project settings › Export`), never `→`. Use `:` for area-scoped
+  command prefixes in the palette (`Editorial: style sheet`).
+- **Conjunctions & spelling**: Write `and` instead of `&` (`Spelling and
+  grammar`). Use US English (`capitalized`, not `capitalised`).
+
 ## Startup
 
 When creating a project, **Start writing** opens the first document. When
@@ -150,9 +192,7 @@ document](views/manuscript.md) at that view (milestone 21). `launch` is what Lon
 
 ## The welcome screen
 
-What Longhand shows until a project is open. It was four buttons over a
-list of folder names; since 2026-12-15 it follows the welcome pages of
-editors such as Kate, and says more:
+Longhand shows the welcome screen until a project opens.
 
 - **A heading**: an icon, "Welcome to Longhand", what it is, and the version.
 - **New project** on the left leads with **Start writing** for a blank novel.

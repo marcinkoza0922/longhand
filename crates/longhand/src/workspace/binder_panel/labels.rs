@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, IconName, Selectable as _, Sizable as _, StyledExt as _, h_flex};
+use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -178,48 +178,35 @@ impl Workspace {
             )
     }
 
-    /// Segmented switcher at the top of the binder: Manuscript, Codex, Notes.
+    /// Underline tabs at the top of the binder: Manuscript, Codex, Notes.
+    /// Matches the inspector and bottom panel tab bars.
     pub(super) fn render_binder_tabs(&self, explicit_manuscripts: bool, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        let (border, active_bg, fg, muted) =
-            (theme.border, theme.list_active, theme.foreground, theme.muted_foreground);
-        h_flex().px_2().pb_1p5().child(
-            h_flex()
-                .w_full()
-                .p(px(2.))
-                .gap(px(2.))
-                .rounded_md()
-                .border_1()
-                .border_color(border)
-                .children(BinderTab::ALL.into_iter().enumerate().map(|(ix, tab)| {
-                    let active = self.binder_tab == tab;
-                    let overview = active && tab == BinderTab::Manuscript && explicit_manuscripts;
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .debug_selector(move || format!("binder-tab-{}", tab.key()))
-                        .child(
-                            Button::new(("binder-tab", ix))
-                                .w_full()
-                                .ghost()
-                                .xsmall()
-                                .label(tab.label())
-                                .selected(active)
-                                .toggled(active)
-                                .when(active, |b| b.bg(active_bg).text_color(fg).font_semibold())
-                                .when(!active, |b| b.text_color(muted))
-                                .when(overview, |b| b.tooltip("View all manuscripts"))
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    if overview {
-                                        this.click_manuscript_row(window, cx);
-                                    } else {
-                                        this.set_binder_tab(tab, cx);
-                                        this.binder.update(cx, |tree, cx| tree.focus(window, cx));
-                                    }
-                                })),
-                        )
-                })),
-        )
+        let border = cx.theme().border;
+        h_flex()
+            .flex_none()
+            .h(px(30.))
+            .px_1()
+            .gap_0p5()
+            .items_center()
+            .border_b_1()
+            .border_color(border)
+            .children(BinderTab::ALL.into_iter().enumerate().map(|(ix, tab)| {
+                let active = self.binder_tab == tab;
+                let overview = active && tab == BinderTab::Manuscript && explicit_manuscripts;
+                crate::choice_button::tab(("binder-tab", ix), tab.label(), active, cx)
+                    .debug_selector(move || format!("binder-tab-{}", tab.key()))
+                    .flex_1()
+                    .px_1()
+                    .when(overview, |s| s.tooltip("View all manuscripts"))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                        if overview {
+                            this.click_manuscript_row(window, cx);
+                        } else {
+                            this.set_binder_tab(tab, cx);
+                            this.binder.update(cx, |tree, cx| tree.focus(window, cx));
+                        }
+                    }))
+            }))
     }
 
     /// Why each section that the novel's levels don't allow where it is isn't

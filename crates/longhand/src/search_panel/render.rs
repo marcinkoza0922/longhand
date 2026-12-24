@@ -222,7 +222,7 @@ impl SearchPanel {
                             "AB",
                             preserve_case && !match_case,
                             crate::keys::tooltip(
-                                "Matching case: a match in capitals or capitalised gets the replacement so",
+                                "Matching case: a match in capitals or capitalized gets the replacement so",
                                 &TogglePreserveCase,
                                 cx,
                             ),
@@ -316,7 +316,7 @@ impl SearchPanel {
                 (true, _) => Empty::Search.render(Room::Panel, cx),
                 (false, true) => div().into_any_element(),
                 (false, false) => {
-                    div().px_3().py_2().text_sm().text_color(c.muted).child("No matches.").into_any_element()
+                    div().px_3().py_2().text_sm().text_color(c.muted).child("No matches").into_any_element()
                 }
             };
             rows.push(nothing);

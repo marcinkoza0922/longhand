@@ -57,7 +57,7 @@ fn open(workspace: &Entity<Workspace>, item: BinderRef, cx: &mut VisualTestConte
 
 fn select(workspace: &Entity<Workspace>, range: Range<usize>, cx: &mut VisualTestContext) {
     workspace.update(cx, |ws, cx| {
-        let editor = ws.annotated_editor().unwrap();
+        let editor = ws.annotated_editor(cx).unwrap();
         editor.update(cx, |editor, cx| editor.state().update(cx, |s, cx| s.set_selected_range(range, cx)));
     });
     cx.run_until_parked();
@@ -88,7 +88,7 @@ fn status(workspace: &Entity<Workspace>, id: &Slug, cx: &mut VisualTestContext) 
 /// The open scene and the selection in it.
 fn place(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Option<(String, Range<usize>)> {
     workspace.read_with(cx, |ws, cx| {
-        let editor = ws.annotated_editor()?;
+        let editor = ws.annotated_editor(cx)?;
         Some((ws.open_scene_id()?.to_string(), editor.read(cx).selection(cx)))
     })
 }
@@ -100,7 +100,7 @@ fn notice(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> String {
 /// Every finding's passages in the open editor.
 fn in_editor(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Vec<(String, Option<Range<usize>>)> {
     workspace.read_with(cx, |ws, cx| {
-        let editor = ws.annotated_editor().unwrap();
+        let editor = ws.annotated_editor(cx).unwrap();
         editor.read(cx).finding_passages().iter().map(|p| (p.finding.to_string(), p.range.clone())).collect()
     })
 }
@@ -210,7 +210,7 @@ fn passages_open_in_their_scenes(cx: &mut TestAppContext) {
     run(cx, "enter");
     assert_eq!(place(&workspace, cx), Some(("untitled-scene".into(), 0..16)), "the first passage, selected");
     let focused = workspace.update_in(cx, |ws, window, cx| {
-        ws.annotated_editor().unwrap().read(cx).is_focused(window, cx)
+        ws.annotated_editor(cx).unwrap().read(cx).is_focused(window, cx)
     });
     assert!(focused, "with the keyboard in the editor");
 
@@ -291,7 +291,7 @@ fn hiding_findings_is_remembered(cx: &mut TestAppContext) {
     let store = UiStateStore::at(dir.path().join("ui.toml"));
     let (workspace, cx) = open_with_root(cx, &root, store.clone());
     let marks = |workspace: &Entity<Workspace>, cx: &mut VisualTestContext| {
-        workspace.read_with(cx, |ws, cx| ws.annotated_editor().unwrap().read(cx).marks().len())
+        workspace.read_with(cx, |ws, cx| ws.annotated_editor(cx).unwrap().read(cx).marks().len())
     };
     act(cx, crate::workspace::marks::ToggleCleanPage);
     assert_eq!(marks(&workspace, cx), 1);

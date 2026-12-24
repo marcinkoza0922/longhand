@@ -42,7 +42,7 @@ fn save_before_reading_bookmark_and_edit_without_losing_the_workspace(cx: &mut T
     ws.read_with(cx, |ws, cx| {
         assert!(!ws.in_reader());
         assert_eq!(ws.open_scene_id(), Some(&scene));
-        assert_eq!(ws.annotated_editor().unwrap().read(cx).selection(cx), 0..20);
+        assert_eq!(ws.annotated_editor(cx).unwrap().read(cx).selection(cx), 0..20);
     });
     keys(cx, "alt-left");
     assert!(ws.read_with(cx, |ws, _| ws.in_reader()));

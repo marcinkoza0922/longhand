@@ -383,12 +383,12 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Result<(), String> {
         let text = value.trim();
-        let current = self.record_title(kind, &id).ok_or("The record no longer exists.")?;
+        let current = self.record_title(kind, &id).ok_or_else(|| format!("The {} no longer exists.", kind.key()))?;
         if text == current {
             return Ok(());
         }
         if text.is_empty() {
-            return Err("A record needs a title.".into());
+            return Err(format!("{} needs a title.", kind.label()));
         }
         let target = BinderRef::story(kind, id.clone());
         let reopen = self.is_open(&target);

@@ -117,7 +117,8 @@ impl SceneEditor {
     fn preview_detail(&self, mark: &Mark, title: &mut String) -> Option<String> {
         let range = &mark.range;
         match mark.kind {
-            MarkKind::Todo
+            MarkKind::Reminder
+            | MarkKind::Todo
             | MarkKind::Provisional
             | MarkKind::Comment
             | MarkKind::Suggestion

@@ -53,7 +53,6 @@ fn scene(id: &str, title: &str) -> SceneInfo {
     meta.extra.insert("mood".into(), serde_json::json!("grim"));
     SceneInfo {
         meta,
-        words: 1200,
         show_title: true,
         mentions: vec![(slug("mara-voss"), 3), (slug("brass-key"), 1)],
         ambiguous: vec![("Hale".into(), vec![slug("tom-hale"), slug("hale-and-sons")], 2)],
@@ -124,12 +123,11 @@ fn last_event(events: &Events) -> InspectorEvent {
     events.borrow().last().cloned().expect("no event")
 }
 
-fn texts(inspector: &Entity<Inspector>, cx: &mut VisualTestContext) -> (String, String, String) {
+fn texts(inspector: &Entity<Inspector>, cx: &mut VisualTestContext) -> (String, String) {
     inspector.read_with(cx, |i, cx| {
         (
             i.title.read(cx).value().to_string(),
             i.synopsis.read(cx).value().to_string(),
-            i.goal.read(cx).value().to_string(),
         )
     })
 }
@@ -213,34 +211,8 @@ fn editing_fields_emits_the_whole_meta(cx: &mut TestAppContext) {
     // Tab leaves the synopsis rather than typing a tab.
     cx.simulate_keystrokes("tab");
     assert_eq!(texts(&inspector, cx).1, "Mara arrives.");
-    let goal = inspector.read_with(cx, |i, _| i.goal.clone());
-    cx.update(|window, cx| assert!(goal.read(cx).focus_handle(cx).is_focused(window), "tab moves on to the goal"));
-
-    // Goal: a number, with a separator.
-    cx.simulate_input("2,500");
-    assert_eq!(last_meta(&events).goal_words, None);
-    press(cx, "enter");
-    assert_eq!(last_meta(&events).goal_words, Some(2500));
-
-    // Not a number: shown, not applied.
-    let before = events.borrow().len();
-    cx.simulate_keystrokes("ctrl-a 2 0 x enter");
-    assert_eq!(events.borrow().len(), before);
-    inspector.read_with(cx, |i, _| {
-        assert!(i.goal_error.is_some());
-        assert_eq!(i.scene_meta().unwrap().goal_words, Some(2500));
-    });
-
-    press(cx, "tab");
-    assert_eq!(texts(&inspector, cx).2, "2500");
-    assert_eq!(last_meta(&events).goal_words, Some(2500));
-    // Empty: no goal.
-    cx.simulate_keystrokes("shift-tab ctrl-a backspace enter");
-    let meta = last_meta(&events);
-    assert_eq!(meta.goal_words, None);
-    assert_eq!(meta.synopsis, "Mara arrives.");
-    assert_eq!(meta.extra["mood"], serde_json::json!("grim"));
-    inspector.read_with(cx, |i, _| assert!(i.goal_error.is_none()));
+    let time = inspector.read_with(cx, |i, _| i.time.clone());
+    cx.update(|window, cx| assert!(time.read(cx).focus_handle(cx).is_focused(window), "tab moves on to story time"));
 }
 
 #[gpui::test]
@@ -256,28 +228,18 @@ fn same_scene_keeps_what_the_writer_is_typing(cx: &mut TestAppContext) {
     // synopsis changed elsewhere and isn't being edited.
     let mut stale = scene("dockside", "Dockside");
     stale.meta.synopsis = "Changed elsewhere.".into();
-    stale.meta.goal_words = Some(900);
     show(&inspector, Subject::Scene(stale), cx);
-    let (title, synopsis, goal) = texts(&inspector, cx);
+    let (title, synopsis) = texts(&inspector, cx);
     assert_eq!(title, "Harbour", "the focused field keeps its text");
     assert_eq!(synopsis, "Changed elsewhere.");
-    assert_eq!(goal, "900");
     assert_eq!(events.borrow().len(), count, "set_subject never reports a change");
-
-    // An unfocused field whose text means the same is left alone.
-    cx.update(|window, cx| inspector.update(cx, |i, cx| i.goal.update(cx, |g, cx| g.set_value("9,00", window, cx))));
-    let mut same = scene("dockside", "Harbour");
-    same.meta.synopsis = "Changed elsewhere.".into();
-    same.meta.goal_words = Some(900);
-    show(&inspector, Subject::Scene(same), cx);
-    assert_eq!(texts(&inspector, cx).2, "9,00");
 
     // Another scene replaces everything, even the focused field.
     let mut other = scene("night-market", "Night market");
     other.meta.status = SceneStatus::Idea;
     show(&inspector, Subject::Scene(other), cx);
-    let (title, synopsis, goal) = texts(&inspector, cx);
-    assert_eq!((title.as_str(), synopsis.as_str(), goal.as_str()), ("Night market", "", ""));
+    let (title, synopsis) = texts(&inspector, cx);
+    assert_eq!((title.as_str(), synopsis.as_str()), ("Night market", ""));
     inspector.read_with(cx, |i, cx| assert_eq!(i.status.read(cx).selected_value(), Some(&SceneStatus::Idea)));
     assert_eq!(events.borrow().len(), count);
 

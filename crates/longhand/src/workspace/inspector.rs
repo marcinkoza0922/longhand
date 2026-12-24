@@ -88,10 +88,6 @@ impl Workspace {
 
     pub(super) fn scene_info(&self, id: &Slug, cx: &App) -> Option<SceneInfo> {
         let scene = self.project.scene(id)?;
-        let words = match self.pane.open.as_ref().map(|open| (&open.target, &open.doc)) {
-            Some((BinderRef::Scene(open), Doc::Scene(editor))) if open == id => editor.read(cx).words(),
-            _ => self.project.scene_word_count(id),
-        };
         // Edits not written yet are what the writer sees.
         let meta = self.pending_meta.get(id).unwrap_or(scene.meta()).clone();
         let story = self.scene_story(id, &meta);
@@ -130,7 +126,6 @@ impl Workspace {
         );
         Some(SceneInfo {
             meta,
-            words,
             show_title,
             mentions: self.project.mentions().entities_in(id),
             ambiguous,

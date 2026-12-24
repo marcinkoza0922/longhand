@@ -226,11 +226,12 @@ impl SceneEditor {
             .child(self.card_button("finding-dismiss", "Dismiss…", &DismissFinding, window, cx, move |_, _, cx| {
                 cx.emit(SceneEditorEvent::Finding(FindingRequest::Dismiss(dismiss.clone())));
             }));
-        let card = frame
+        let accent = finding_color(cx);
+        let card = super::annotations::glow_card(frame, accent)
             .child(
                 h_flex()
                     .gap_1p5()
-                    .child(Icon::new(finding_icon(finding.kind)).small().text_color(finding_color(cx)))
+                    .child(Icon::new(finding_icon(finding.kind)).small().text_color(accent))
                     .child(div().font_semibold().child(finding.kind.label()))
                     .child(div().flex_1())
                     .when(count > 1, |this| {

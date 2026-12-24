@@ -250,7 +250,7 @@ impl Workspace {
         let in_panel = self.bottom_panel.read(cx).focus_handle(cx).contains_focused(window, cx);
         match self.search.panel.update(cx, |panel, cx| panel.step(forward, cx)) {
             Some(index) => self.open_search_hit(index, in_panel, window, cx),
-            None => self.report("No search results: Find in Project first.".into(), cx),
+            None => self.report("No search results: use Find in project first.".into(), cx),
         }
     }
 

@@ -9,7 +9,6 @@ use gpui_kit::component::button::ButtonVariant;
 use gpui_kit::component::{ActiveTheme as _, WindowExt as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use longhand_core::Slug;
 use longhand_core::story::records::THREAD_COLORS;
 
 use super::Workspace;
@@ -66,7 +65,7 @@ impl Workspace {
         if self.revision_pass.is_some() && self.active_pass().is_none() {
             self.revision_pass = None;
         }
-        if let Some(editor) = self.annotated_editor() {
+        if let Some(editor) = self.annotated_editor(cx) {
             self.configure_revision(&editor, cx);
         }
         self.beside_dirty = true;
@@ -200,12 +199,12 @@ impl Workspace {
     /// How many marks of a pass there are: the open scene's live, the
     /// rest as saved.
     fn mark_count(&self, pass: &str, cx: &App) -> usize {
-        let open = self.open_scene_id();
+        let open = self.annotated_scene(cx);
         let saved: usize = (self.project.scenes())
-            .filter(|(id, _)| Some(*id) != open)
+            .filter(|(id, _)| open.as_ref().map(|(s, _)| s) != Some(*id))
             .map(|(id, _)| self.project.saved_annotations(id).count_pass(pass))
             .sum();
-        let live = self.annotated_editor().map_or(0, |e| e.read(cx).annotations().count_pass(pass));
+        let live = open.map_or(0, |(_, e)| e.read(cx).annotations().count_pass(pass));
         saved + live
     }
 
@@ -236,12 +235,13 @@ impl Workspace {
     /// Accept every mark of a pass: the open scene's in its editor (one
     /// undo step), the others on disk. Returns how many.
     pub(super) fn accept_pass(&mut self, pass: &str, cx: &mut Context<Self>) -> usize {
-        let open = self.open_scene_id().cloned();
-        let mut n = match self.annotated_editor() {
-            Some(editor) => editor.update(cx, |editor, cx| editor.accept_revision_pass(pass, cx)),
+        let open = self.annotated_scene(cx);
+        let mut n = match &open {
+            Some((_, editor)) => editor.update(cx, |editor, cx| editor.accept_revision_pass(pass, cx)),
             None => 0,
         };
-        match self.project.accept_revision_pass(pass, open.as_ref()) {
+        let excluded = open.as_ref().map(|(id, _)| id);
+        match self.project.accept_revision_pass(pass, excluded) {
             Ok(saved) => n += saved,
             Err(e) => self.report_error(e, cx),
         }
@@ -371,11 +371,12 @@ impl Workspace {
 
     /// Delete a pass, accepting its marks everywhere.
     pub(super) fn delete_pass(&mut self, id: &str, cx: &mut Context<Self>) {
-        let open: Option<Slug> = self.open_scene_id().cloned();
-        if let Some(editor) = self.annotated_editor() {
+        let open = self.annotated_scene(cx);
+        if let Some((_, editor)) = &open {
             editor.update(cx, |editor, cx| editor.accept_revision_pass(id, cx));
         }
-        if let Err(e) = self.project.delete_revision_pass(id, open.as_ref()) {
+        let excluded = open.as_ref().map(|(scene, _)| scene);
+        if let Err(e) = self.project.delete_revision_pass(id, excluded) {
             self.report_error(e, cx);
         }
         self.after_marks_changed(cx);

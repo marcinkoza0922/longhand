@@ -46,7 +46,7 @@ pub(super) fn new_scene_button(focus: &FocusHandle, cx: &App) -> AnyElement {
     let button = Button::new("manuscript-new")
         .xsmall()
         .outline()
-        .label("New scene")
+        .label("New scene…")
         .tooltip(crate::keys::tooltip("New scene, after the selected one", &NewScene, cx))
         .on_click(move |_, window, cx| focus.dispatch_action(&NewScene, window, cx));
     div().debug_selector(|| "manuscript-new".into()).flex_none().child(button).into_any_element()

@@ -167,7 +167,7 @@ fn deleting_a_scene_waits_for_confirmation_then_commits_before_removal(cx: &mut 
 #[gpui::test]
 fn move_to_chapter_asks_which_chapter(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup_with_root(cx);
-    cx.simulate_keystrokes("ctrl-alt-n");
+    cx.dispatch_action(crate::workspace::NewSection);
     cx.run_until_parked();
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();

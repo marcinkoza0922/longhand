@@ -112,7 +112,7 @@ impl Inspector {
                         .ghost()
                         .xsmall()
                         .icon(IconName::Close)
-                        .tooltip("Remove thread from this section")
+                        .tooltip("Remove from thread")
                         .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                             let Subject::Section(info) = &this.subject else { return };
                             let mut threads = info.threads.clone();

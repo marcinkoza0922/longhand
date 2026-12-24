@@ -30,6 +30,44 @@ pub fn file_path(root: &Path, path: &str) -> Result<PathBuf> {
     Err(Error::Invalid(format!("Unavailable research file {path}")))
 }
 
+/// Whether the research entry at `rel_path` is a symlink (pointing outside
+/// or elsewhere), so removing it only unlinks the reference without deleting
+/// the target.
+pub fn is_symlink(root: &Path, rel_path: &str) -> bool {
+    if !valid_path(rel_path) {
+        return false;
+    }
+    let Some((parent, name)) = rel_path.rsplit_once('/') else { return false };
+    let Ok(dir) = crate::fsutil::checked_path(root, parent) else { return false };
+    fs::symlink_metadata(dir.join(name)).is_ok_and(|meta| meta.file_type().is_symlink())
+}
+
+/// Remove a research file, folder, or symlink from `root/research/`.
+/// For symlinks, only the link itself is removed — the target is never
+/// deleted. Returns `Ok(true)` if a symlink was unlinked, or `Ok(false)` if
+/// a file or directory inside the project was removed.
+pub fn remove(root: &Path, rel_path: &str) -> Result<bool> {
+    if !valid_path(rel_path) {
+        return Err(Error::Invalid(format!("Invalid research path {rel_path}")));
+    }
+    let (parent, name) = rel_path
+        .rsplit_once('/')
+        .ok_or_else(|| Error::Invalid(format!("Invalid research path {rel_path}")))?;
+    let dir = crate::fsutil::checked_path(root, parent)?;
+    let path = dir.join(name);
+    let meta = fs::symlink_metadata(&path).map_err(|e| Error::io(&path, e))?;
+    if meta.file_type().is_symlink() {
+        fs::remove_file(&path).map_err(|e| Error::io(&path, e))?;
+        return Ok(true);
+    }
+    if meta.is_dir() {
+        fs::remove_dir_all(&path).map_err(|e| Error::io(&path, e))?;
+    } else {
+        fs::remove_file(&path).map_err(|e| Error::io(&path, e))?;
+    }
+    Ok(false)
+}
+
 impl Project {
     pub fn research(&self) -> &BTreeMap<String, Entry> {
         &self.research

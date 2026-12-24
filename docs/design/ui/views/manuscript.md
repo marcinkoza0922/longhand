@@ -12,21 +12,19 @@ or edit consecutive scenes in **Continuous draft**.
   With named manuscripts, click the selected **Manuscript** tab for the
   combined view. A manuscript, part or chapter opens in Continuous draft. Its chevron toggles children.
   Filter by view name, “cards” for Corkboard or “read” for Continuous draft.
-- **Keys**: `Ctrl+Alt+V` then `C`, `O` or `R`; `leader v` and the same
-  letters in Helix and Vim. The View menu, the palette, and Go to anything….
+- **Keys**. Press `Ctrl+Alt+V` (`leader v` in Helix and Vim), then `C`,
+  `O`, `G` or `R`. Also available from View, the palette and Go to anything….
 - **Startup**: `corkboard` and `outline` are among [what opens with a
   project](../README.md#startup).
 - Each opens at the scene the writer comes from.
-- **Any container section** (book, act, part, chapter) keeps its scope when
-  switching between Continuous draft, Corkboard and Outline. Inside the corkboard or
-  outline, breadcrumbs and a **parent nav link** (`↑`) step up a level, while
-  **drill-down links** (`→`, or double-clicking a section) zoom into that
-  container so its children become the top level shown.
+- **Scope** stays on the same book, act, part or chapter across Continuous
+  draft, Corkboard and Outline. In Corkboard or Outline, use breadcrumbs
+  or ↑ to go up. Choose → or double-click a section to see its children.
 
 ## Selection and editing
 
-- **The selected scene or section is selected everywhere**: in the binder, in
-  the inspector, and for every command about it (rename, delete, move, merge).
+- **Selection** follows the binder, inspector and commands such as rename,
+  delete, move and merge.
   Sections carry their own editable **synopsis** alongside custom fields.
   Deleting a completely blank entry removes it immediately (with Undo in the
   status bar); anything with content or children asks for confirmation first.
@@ -195,7 +193,9 @@ Continuous draft keeps empty child text files available for editing.
   side](../side-by-side.md), and it is in Go to recent….
 - An empty parent folder offers a button to create its first direct child item,
   and a chapter's Continuous draft header offers **New scene**. Adding a scene from the
-  chapter text editor inherits the chapter's title without prompting.
+  chapter text editor inherits the chapter's title. The button and palette
+  say **New scene…** if a template needs choosing. Planning actions that
+  ask for a title also take the ellipsis.
 
 **Editing a transition** ([milestone 26](../../improvements/coming-back-tomorrow.md)).
 The scene takes the middle of the page. Up to two lines each of the

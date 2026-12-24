@@ -24,7 +24,26 @@ impl Workspace {
                     self.open_scene(id, true, window, cx);
                 }
             }
-            Start::Open => self.restore_documents(restored, window, cx),
+            Start::Open => {
+                if let Some(active) = self.active_reminder(cx) {
+                    self.open_scene(active.scene_id.clone(), true, window, cx);
+                    if let Some(place) = &active.place
+                        && let Some(editor) = self.annotated_editor(cx)
+                    {
+                        let start = place.start;
+                        editor.update(cx, |editor, cx| {
+                            editor.set_cursor(start, window, cx);
+                            editor.flash_arrival(None, cx);
+                        });
+                    }
+                    let this = cx.entity().downgrade();
+                    window.defer(cx, move |window, cx| {
+                        this.update(cx, |ws, cx| ws.open_reminder_modal(active, window, cx)).ok();
+                    });
+                } else {
+                    self.restore_documents(restored, window, cx);
+                }
+            }
         }
     }
 

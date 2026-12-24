@@ -48,7 +48,7 @@ impl RecordSheet {
                                 .xsmall()
                                 .label(name)
                                 .when(!found, |b| b.text_color(theme.danger))
-                                .tooltip("Open Codex entry")
+                                .tooltip("Open entry")
                                 .on_click(cx.listener(move |this, _, _, cx| this.open(Target::Entity, &entity_id, cx))),
                         )
                         .child(div().text_xs().text_color(theme.muted_foreground).child("›"))
@@ -147,7 +147,7 @@ impl RecordSheet {
                                     .px_1p5()
                                     .rounded(px(3.))
                                     .bg(secondary.opacity(0.6))
-                                    .text_size(px(10.))
+                                    .text_xs()
                                     .text_color(muted)
                                     .child(q),
                             )

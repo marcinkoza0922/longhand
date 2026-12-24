@@ -75,7 +75,7 @@ fn f10_opens_the_first_menu_and_escape_goes_back(cx: &mut TestAppContext) {
     assert!(open_menu(&app, cx).is_none());
     cx.simulate_keystrokes("f10");
     let items = open_menu(&app, cx).expect("F10 opens File");
-    assert_eq!(items.first().map(|(l, ..)| l.as_ref()), Some("Customize New Project…"));
+    assert_eq!(items.first().map(|(l, ..)| l.as_ref()), Some("Customize Project…"));
     cx.simulate_keystrokes("escape");
     assert!(open_menu(&app, cx).is_none(), "Escape closes it");
     let focused = app.read_with(cx, |app, _| app.focus.clone());
@@ -89,7 +89,7 @@ fn enter_runs_the_first_item(cx: &mut TestAppContext) {
     cx.run_until_parked();
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert!(cx.debug_bounds("new-project-dialog").is_some(), "Customize New Project opens setup");
+    assert!(cx.debug_bounds("new-project-dialog").is_some(), "New Project opens setup");
 }
 
 #[gpui::test]
@@ -157,8 +157,8 @@ fn items_that_cant_run_where_the_keyboard_was_are_greyed_out(cx: &mut TestAppCon
     cx.simulate_keystrokes("escape");
     cx.simulate_keystrokes("alt-f");
     let items = open_menu(&app, cx).unwrap();
-    assert!(enabled(&items, "New Scene"), "{items:?}");
-    assert!(enabled(&items, "Close Project"), "{items:?}");
+    assert!(enabled(&items, "New Document…"), "{items:?}");
+    assert!(!items.iter().any(|(l, ..)| l.as_ref() == "Close Project"), "{items:?}");
 }
 
 #[gpui::test]
@@ -230,7 +230,7 @@ fn the_welcome_screens_help_menu_opens_the_manual(cx: &mut TestAppContext) {
     let (app, cx) = open(Preset::Standard, None, cx);
     cx.simulate_keystrokes("alt-h");
     let items = open_menu(&app, cx).expect("Alt+H opens Help");
-    for label in ["Manual", "Search the Manual…", "Keyboard Reference", "About Longhand"] {
+    for label in ["Manual", "Search the Manual…", "Keyboard Reference", "About Longhand…"] {
         assert!(enabled(&items, label), "{label}: {items:?}");
     }
     cx.simulate_keystrokes("enter");

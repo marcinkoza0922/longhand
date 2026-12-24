@@ -309,6 +309,7 @@ impl Workspace {
             .child(
                 h_flex()
                     .px_2()
+                    .pt_2()
                     .pb_2()
                     .gap_1()
                     .child(div().flex_1().min_w_0().child(Input::new(&self.binder_filter).small()))
@@ -330,7 +331,7 @@ impl Workspace {
                                 .pr_2()
                                 .gap_2()
                                 .items_center()
-                                .child(div().text_size(px(10.)).text_color(muted).child("WORLD"))
+                                .child(div().text_xs().text_color(muted).child("World"))
                                 .child(div().flex_1().h(px(1.)).bg(border)),
                         );
                     }

@@ -8,14 +8,14 @@
 //! annotations, so the list follows the writer's edits.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::annotation::{Annotation, Kind, SceneAnnotations, Status};
 
 use super::render::SectionOpts;
 use super::{Colors, Inspector, InspectorEvent, Section};
-use crate::editor::annotations::{author_label, excerpt};
+use crate::editor::annotations::{author_label, excerpt, time_label};
 use crate::editor::revision::{PassInfo, mark_summary, pass_color};
 use crate::empty_state::{Empty, Room};
 
@@ -30,6 +30,10 @@ pub enum AnnotationRequest {
     /// Re-anchor it to the editor's selection.
     Place(String),
     Delete(String),
+    /// Open the comparison dialog for a scene cut or named version.
+    PreviewCut(String),
+    /// Permanently delete a scene cut or named version after confirmation.
+    DeleteCut(String),
 }
 
 /// One annotation as the inspector lists it.
@@ -60,6 +64,8 @@ pub struct AnnotationList {
     /// Revision marks that are placed, by pass (in the order passes were
     /// made, unknown ones last), each in text order.
     pub revisions: Vec<PassMarks>,
+    /// Scene cuts and named versions, newest first.
+    pub cuts: Vec<AnnotationRow>,
 }
 
 /// One pass's marks in a scene.
@@ -109,7 +115,22 @@ impl AnnotationList {
         let mut closed: Vec<(usize, AnnotationRow)> = Vec::new();
         let mut orphaned = Vec::new();
         let mut revisions: Vec<PassMarks> = Vec::new();
+        let mut cuts = Vec::new();
         for (a, range) in annotations.iter() {
+            if a.is_cut() {
+                let kind_word = if a.kind == Kind::Cut { "Passage" } else { "Scene version" };
+                let lost = if range.is_none() { " · Place lost" } else { "" };
+                cuts.push(AnnotationRow {
+                    id: a.id.clone(),
+                    kind: a.kind.clone(),
+                    status: a.status,
+                    excerpt: String::new(),
+                    author: format!("{kind_word} · {}{lost}", time_label(&a.created)),
+                    summary: excerpt(&a.body, EXCERPT_CHARS),
+                    replies: 0,
+                });
+                continue;
+            }
             if a.is_reply() || a.is_writing_aid() || a.anchor.is_none() && range.is_none() {
                 continue;
             }
@@ -138,11 +159,13 @@ impl AnnotationList {
             let start = |r: &AnnotationRow| annotations.range(&r.id).map_or(usize::MAX, |r| r.start);
             group.rows.sort_by_cached_key(start);
         }
+        cuts.reverse();
         Self {
             open: open.into_iter().map(|(_, r)| r).collect(),
             orphaned,
             closed: closed.into_iter().map(|(_, r)| r).collect(),
             revisions,
+            cuts,
         }
     }
 
@@ -175,7 +198,7 @@ fn kind_label(row: &AnnotationRow) -> &'static str {
         (Kind::Link, _) => "Link",
         (Kind::NoLink, _) => "No link",
         (Kind::Revision, _) => "Revision mark",
-        (Kind::NextTime, _) => "Next time",
+        (Kind::NextTime, _) => "Reminder",
         (Kind::Cut, _) => "Cut",
         (Kind::SceneVersion, _) => "Scene version",
         (Kind::Bookmark, _) => "Bookmark",
@@ -258,6 +281,72 @@ impl Inspector {
                 .collect();
             v_flex().gap_1().children(groups).into_any_element()
         }))
+    }
+
+    /// Saved scene cuts and named versions (shown only when at least one exists).
+    pub(super) fn render_scene_cuts(&mut self, c: Colors, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let list = self.annotations.clone()?;
+        if list.cuts.is_empty() {
+            return None;
+        }
+        let opts = SectionOpts {
+            detail: Some(list.cuts.len().to_string()),
+            tooltip: Some("Saved passages and scene versions, outside exports and word counts"),
+            alert: false,
+            expand_when_alert: false,
+        };
+        Some(self.section_with(Section::Cuts, opts, c, cx, |this, cx| {
+            let rows: Vec<_> = list.cuts.iter().map(|row| this.cut_row(row, c, cx)).collect();
+            v_flex().gap_0p5().children(rows).into_any_element()
+        }))
+    }
+
+    /// A row for a scene cut: click to compare/restore, or delete permanently.
+    fn cut_row(&mut self, row: &AnnotationRow, c: Colors, cx: &mut Context<Self>) -> AnyElement {
+        let handle = self.next_stop(cx);
+        let ix = self.next_stop;
+        let preview_id = row.id.clone();
+        let delete_id = row.id.clone();
+        let selector = format!("cut-row-{}", row.id);
+        let delete_selector = format!("delete-cut-{}", row.id);
+        h_flex()
+            .id(("inspector-cut", ix))
+            .debug_selector(move || selector)
+            .track_focus(&handle)
+            .gap_1()
+            .px_1()
+            .py_0p5()
+            .rounded_sm()
+            .border_1()
+            .border_color(transparent_black())
+            .items_center()
+            .cursor_pointer()
+            .hover(|s| s.bg(c.hover))
+            .focus(|s| s.border_color(c.ring))
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .child(div().text_sm().truncate().child(row.summary.clone()))
+                    .child(div().text_xs().text_color(c.muted).truncate().child(row.author.clone())),
+            )
+            .child(
+                div().debug_selector(move || delete_selector).flex_none().child(
+                    Button::new(SharedString::from(format!("inspector-delete-cut-{}", row.id)))
+                        .ghost()
+                        .xsmall()
+                        .icon(IconName::Delete)
+                        .tooltip("Permanently delete this scene cut")
+                        .on_click(cx.listener(move |_, _, _, cx| {
+                            cx.stop_propagation();
+                            cx.emit(InspectorEvent::Annotation(AnnotationRequest::DeleteCut(delete_id.clone())));
+                        })),
+                ),
+            )
+            .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
+                cx.emit(InspectorEvent::Annotation(AnnotationRequest::PreviewCut(preview_id.clone())));
+            }))
+            .into_any_element()
     }
 
     /// Resolved comments and closed suggestions (collapsed by default).

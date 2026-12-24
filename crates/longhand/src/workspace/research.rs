@@ -227,6 +227,76 @@ impl Workspace {
         .detach();
     }
 
+    pub(super) fn ask_to_remove_research(
+        &mut self,
+        path: String,
+        is_folder: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let name = path.rsplit('/').next().unwrap_or(&path).to_owned();
+        let external = research::is_symlink(self.project.root(), &path);
+        let (title, description) = if external {
+            (
+                format!("Remove “{name}” from the project?"),
+                "This removes only the link from the project. The original file outside the project will not be deleted.".to_owned(),
+            )
+        } else if is_folder {
+            (
+                format!("Remove folder “{name}” from research?"),
+                "This removes the folder and everything inside it from the project's research folder. Tracked files can be restored from History.".to_owned(),
+            )
+        } else {
+            (
+                format!("Remove “{name}” from research?"),
+                "This removes the file from the project's research folder. Tracked files can be restored from History.".to_owned(),
+            )
+        };
+        let this = cx.entity().downgrade();
+        window.open_alert_dialog(cx, move |alert, _, _| {
+            let (this, path) = (this.clone(), path.clone());
+            alert
+                .confirm()
+                .title(title.clone())
+                .description(description.clone())
+                .ok_text("Remove")
+                .ok_variant(component::button::ButtonVariant::Danger)
+                .on_ok(move |_, window, cx| {
+                    window.close_dialog(cx);
+                    this.update(cx, |ws, cx| ws.remove_research(path.clone(), is_folder, cx)).ok();
+                    false
+                })
+        });
+    }
+
+    fn remove_research(&mut self, path: String, is_folder: bool, cx: &mut Context<Self>) {
+        let is_open_match = |target: &crate::binder::BinderRef| {
+            if let crate::binder::BinderRef::Research(p) = target {
+                p == &path || (is_folder && p.starts_with(&format!("{path}/")))
+            } else {
+                false
+            }
+        };
+        if self.pane.target().is_some_and(is_open_match) {
+            self.close_open(cx);
+        }
+        match research::remove(self.project.root(), &path) {
+            Ok(unlinked) => {
+                let name = path.rsplit('/').next().unwrap_or(&path).to_owned();
+                self.project.refresh_research();
+                self.refresh_binder(cx);
+                let message = if unlinked {
+                    format!("Removed link to {name} from research")
+                } else {
+                    format!("Removed {name} from research")
+                };
+                self.report_info(message.clone().into(), None, cx);
+                self.commit(Some(message), cx);
+            }
+            Err(e) => self.report_error(e, cx),
+        }
+    }
+
     pub(super) fn on_large_files(&mut self, _: &LargeFiles, window: &mut Window, cx: &mut Context<Self>) {
         let workspace = cx.entity();
         let dialog = cx.new(|cx| LargeFilesDialog::new(workspace, cx));

@@ -151,7 +151,7 @@ impl Workspace {
         if self.open_scene_id() != Some(&at.scene) {
             return;
         }
-        let Some(editor) = self.annotated_editor() else { return };
+        let Some(editor) = self.annotated_editor(cx) else { return };
         if !at.current(&editor.read(cx).text(cx)) {
             return self.report("The passage changed. Run the rules again.".into(), cx);
         }

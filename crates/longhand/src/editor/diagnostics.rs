@@ -136,7 +136,7 @@ fn squiggle(kind: DiagnosticKind, theme: &Theme) -> HighlightStyle {
 fn kind_color(kind: DiagnosticKind, theme: &Theme) -> Hsla {
     match kind {
         DiagnosticKind::Spelling => theme.danger,
-        DiagnosticKind::Grammar | DiagnosticKind::Punctuation => theme.warning,
+        DiagnosticKind::Grammar | DiagnosticKind::Punctuation => theme.blue,
         DiagnosticKind::Style | DiagnosticKind::Other => theme.info,
     }
 }

@@ -24,7 +24,7 @@ If a move would change what a POV character or the reader knows, [check the prev
 
 In the tree these commands act on the highlighted row. A group such as **Manuscript** or **Codex** and an empty result list have no scene to move, rename or delete. Right-click commands apply to the row you clicked. In the corkboard and outline, commands follow the selected card or row.
 
-Adding a scene or section from the binder's **+**, right-click menu, or planning views prompts for its title and follows any detected numbering pattern in existing titles (such as *Act 1*, *Act 2* → *Act 3* or *Act I*, *Act II* → *Act III*). Choosing **New scene** in a chapter’s **Continuous draft** skips the prompt and inherits the chapter's title. For a scene, you can leave the title blank: after a save, the binder shows the opening words in place of “Untitled scene”. You can [filter](#filtering) by those words or use them in **Go to scene…**. Giving the scene a title replaces that label. Clear the title to show the opening words again.
+In the binder, use **+** or right-click and choose **New document…** or **New folder…**. In the planning toolbar, choose **New scene…** to add a scene. The title prompt follows any detected numbering pattern in existing titles (such as *Act 1*, *Act 2* → *Act 3* or *Act I*, *Act II* → *Act III*). In a chapter’s **Continuous draft**, **New scene** uses the chapter’s title. If you have several scene templates to choose from, **New scene…** asks which one to use. For a scene, you can leave the title blank: after a save, the binder shows the opening words in place of “Untitled scene”. You can [filter](#filtering) by those words or use them in **Go to scene…**. Giving the scene a title replaces that label. Clear the title to show the opening words again.
 
 **Moving.** A scene moved up from the top of its chapter goes to the end of the previous chapter, and moved down from the bottom, to the start of the next. A chapter moves the same way among parts, stopping between two parts on its way if chapters may stand on their own. A part takes everything in it along. Moving and deleting only work from the binder's tree (with the keyboard in it) or from the [corkboard and the outline](planning.md), so they can't happen by accident while you write.
 
@@ -32,7 +32,7 @@ Adding a scene or section from the binder's **+**, right-click menu, or planning
 
 **Deleting.** Completely blank entries (an empty, untitled or default-named scene with no prose or metadata, or an empty default-named section) delete immediately without a confirmation dialog—and can still be restored with **Undo** in the status bar. For anything with prose, metadata, custom title or children, Longhand asks you to confirm first. Press `Escape` to cancel. If edits can't be saved, Longhand asks about them first. Before removing anything, Longhand saves a snapshot in [History](files.md#history). Deleting a chapter moves its scenes to **Unplaced scenes**. Deleting a part keeps its chapters in their place in the order.
 
-**Undoing a binder change.** After a deletion, a move or a change of group, click **Undo** in the status bar. A deleted scene returns to its place with its annotations. In the binder tree, corkboard or outline, press {workspace::UndoBinder} repeatedly to go further back. **Edit → Undo Binder Change** works from the page too. Each undo makes its own [commit](files.md#version-control). If a file it would restore has changed or its name is taken, Longhand leaves the change in place and tells you why. Closing the project clears the undo steps. The snapshot stays in History.
+**Undoing a binder change.** After a deletion, a move or a change of group, click **Undo** in the status bar. A deleted scene returns to its place with its annotations. In the binder tree, corkboard or outline, press {workspace::UndoBinder} repeatedly to go further back. Each undo makes its own [commit](files.md#version-control). If a file it would restore has changed or its name is taken, Longhand leaves the change in place and tells you why. Closing the project clears the undo steps. The snapshot stays in History.
 
 **Unplaced scenes** belong to no chapter. Deleting a chapter or adding a scene file outside Longhand can leave scenes in this binder group. Use **Move to…** or **Move item up** to put a scene back in the manuscript.
 
@@ -184,7 +184,7 @@ Older versions cannot open the upgraded project.
 To start a sequel, open the **Manuscript** tab and click **+** beside
 **Filter**. Choose **New manuscript…**, enter its title and click **Create**.
 Longhand keeps the original draft together under the project title and
-opens the new manuscript beside it in the binder. Choose **New scene** to
+opens the new manuscript beside it in the binder. Choose **New scene…** to
 start writing, or use **+** on the new manuscript to add a chapter.
 
 To group several works, choose **New top-level folder…** from the same

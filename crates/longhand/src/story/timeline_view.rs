@@ -95,14 +95,19 @@ const BOTH_PLACE_W: f32 = 76.;
 /// Where the columns are, for the rows, the column header and the overlay.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Geometry {
+    compact: bool,
     order: Order,
     lanes: usize,
     slots: usize,
 }
 
 impl Geometry {
+    fn gutter(&self) -> f32 {
+        if self.compact { GUTTER / 2. } else { GUTTER }
+    }
+
     fn bars_x(&self) -> f32 {
-        PAD_X + DATE_W
+        if self.compact { PAD_X } else { PAD_X + DATE_W }
     }
 
     fn bars_w(&self) -> f32 {
@@ -118,6 +123,7 @@ impl Geometry {
     }
 
     fn lane_w(&self) -> f32 {
+        if self.compact { return 32.; }
         match self.lanes {
             0..=2 => LANE_W[0],
             3..=4 => LANE_W[1],
@@ -174,6 +180,7 @@ impl Colors {
 // ---- The view ---------------------------------------------------------------
 
 pub struct TimelineView {
+    width: Pixels,
     focus: FocusHandle,
     data: Rc<Data>,
     order: Order,
@@ -191,6 +198,7 @@ impl TimelineView {
     pub fn new(project: &Project, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let _ = window;
         let mut view = Self {
+            width: px(0.),
             focus: cx.focus_handle(),
             data: Rc::new(Data::build(project)),
             order: Order::default(),
@@ -301,7 +309,7 @@ impl TimelineView {
     }
 
     pub fn set_lanes(&mut self, lanes: Lanes, cx: &mut Context<Self>) {
-        if self.lanes != lanes {
+        if self.order != Order::Both && self.lanes != lanes {
             self.lanes = lanes;
             cx.emit(StoryEvent::StateChanged);
             cx.notify();

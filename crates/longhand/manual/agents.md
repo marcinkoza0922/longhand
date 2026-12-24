@@ -154,7 +154,7 @@ and **Scope**. Confirm the books and scene count.
 **Copy brief** puts the saved instructions, style sheet,
 questions and scene list on the clipboard for a reader. To make your own
 finding, select text in the scene before opening Checks, select one check
-and choose **Add finding from selection**. Check the quoted passage
+and choose **New finding from selection…**. Check the quoted passage
 before adding it. If it changed, select it again and reopen Checks.
 
 For an agent, specify checks and a scope with the `editorial_review`

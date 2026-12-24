@@ -22,15 +22,25 @@ impl KnowledgeView {
             Some(s) if s.kind == StepKind::Start => "Start".to_owned(),
             _ => format!("Step {at}"),
         };
+        let compact = self.compact();
         let header = |title: AnyElement, hint: String| {
-            h_flex()
+            let header = if compact { v_flex().gap_0p5() } else { h_flex().gap_2() };
+            header
                 .flex_none()
                 .px_3()
                 .py_1()
-                .gap_2()
                 .border_b_1()
                 .border_color(c.grid)
-                .child(div().flex_1().min_w_0().child(title))
+                .child(div().when(!compact, |d| d.flex_1()).min_w_0().child(title))
+                .when(compact, |d| {
+                    let status = match (fact.truth, self.matrix.subjects.get(row).is_some_and(Option::is_some)) {
+                        (true, true) => return d,
+                        (true, false) => "Unlinked",
+                        (false, true) => "False",
+                        (false, false) => "False · Unlinked",
+                    };
+                    d.child(div().text_xs().text_color(c.warning).child(status))
+                })
                 .child(div().flex_none().text_xs().text_color(c.muted).child(hint))
         };
         let (head, rows): (AnyElement, Vec<AnyElement>) = match self.selected_character() {
@@ -161,6 +171,7 @@ impl KnowledgeView {
         if let Some(note) = change.note.as_deref().filter(|n| !n.is_empty()) {
             extra.push(format!("Note: {note}"));
         }
+        let anchor = || div().min_w_0().truncate().text_sm().child(anchor.clone());
         v_flex()
             .px_3()
             .py_0p5()
@@ -179,12 +190,13 @@ impl KnowledgeView {
                             .when(current, |this| this.font_semibold())
                             .child(change.state.label()),
                     )
-                    .child(div().flex_1().min_w_0().truncate().child(anchor))
+                    .child(if self.compact() { div().flex_1() } else { anchor().flex_1() })
                     .when(matches!(placement, Placement::Unplaced(_)), |this| {
                         this.child(Icon::new(IconName::TriangleAlert).xsmall().text_color(c.warning))
                     })
                     .child(div().flex_none().text_xs().text_color(status_color).child(status)),
             )
+            .when(self.compact(), |row| row.child(anchor()))
             .when(!extra.is_empty(), |this| {
                 this.child(div().pl(px(60. + 16. + 16.)).text_xs().text_color(c.muted).child(extra.join("  ·  ")))
             })

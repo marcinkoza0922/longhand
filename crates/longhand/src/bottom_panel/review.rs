@@ -36,7 +36,7 @@ impl BottomPanel {
                         let count = self.review.iter().filter(|i| matches!(i, ReviewItem::Note(m) if m.scene == n.scene)).count();
                         format!("{} · {count}", n.scene_title)
                     }
-                    ReviewItem::Diagnostic(_) => format!("Spelling & grammar · {diags}"),
+                    ReviewItem::Diagnostic(_) => format!("Spelling and grammar · {diags}"),
                     ReviewItem::Stale(_) => format!("Stale · {stale}"),
                 };
                 rows.push(group_header(title, c));

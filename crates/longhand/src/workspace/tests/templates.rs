@@ -62,7 +62,7 @@ fn escape_cancels_both_commands_and_a_chapter_asks_only_once(cx: &mut TestAppCon
     let file = saved.scene(&first_scene).unwrap();
     assert_eq!(file.prose(), "Visible.");
     assert_eq!(file.meta().template, None);
-    cx.simulate_keystrokes("ctrl-n");
+    cx.dispatch_action(crate::workspace::NewScene);
     cx.run_until_parked();
     cx.simulate_input("Starlight");
     cx.simulate_keystrokes("enter");
@@ -131,7 +131,7 @@ fn roman_numbers_apply_to_headings_and_only_new_binder_titles(cx: &mut TestAppCo
     click(cx, "use-only-template");
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
-    cx.simulate_keystrokes("ctrl-alt-n");
+    cx.dispatch_action(NewSection);
     cx.run_until_parked();
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();

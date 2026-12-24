@@ -299,7 +299,7 @@ impl Workspace {
         let items = vec![
             PickerItem::new("Timeline").detail("Codex › Timeline"),
             PickerItem::new("Knowledge Matrix").detail("Codex › Knowledge Matrix"),
-            PickerItem::new("Threads").detail("Project › Threads"),
+            PickerItem::new("Threads").detail("Manuscript › Threads"),
             PickerItem::new("Findings").detail(if open_findings > 0 {
                 format!("Editorial · {open_findings} open")
             } else {
@@ -309,7 +309,7 @@ impl Workspace {
         ];
         let this = cx.entity().downgrade();
         Picker::open(
-            "Choose view…",
+            "Choose story view…",
             items,
             move |ix, window, cx| {
                 let Some(target) = targets.get(ix).cloned() else { return };

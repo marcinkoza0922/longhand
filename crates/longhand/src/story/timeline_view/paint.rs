@@ -14,7 +14,7 @@ use gpui_kit::*;
 use longhand_core::num::LossyFrom as _;
 
 use super::model::{Data, Lanes, Mark, Order, Row};
-use super::{BARS_PAD, CONTENT, Colors, GUTTER, Geometry, MARGIN, SLOT_W, STRIP};
+use super::{BARS_PAD, CONTENT, Colors, Geometry, MARGIN, SLOT_W, STRIP};
 
 pub(super) struct Overlay {
     pub data: Rc<Data>,
@@ -181,8 +181,9 @@ impl Overlay {
                 rows.entry(reading).or_default().1 = Some(row);
             }
         }
-        let half = (frame.width - GUTTER) / 2.;
-        let (ax, bx) = (half - MARGIN + 2., half + GUTTER + MARGIN - 2.);
+        let gutter = self.geometry.gutter();
+        let half = (frame.width - gutter) / 2.;
+        let (ax, bx) = (half - MARGIN + 2., half + gutter + MARGIN - 2.);
         let mut lines: Vec<(usize, usize, usize)> =
             rows.into_iter().filter_map(|(entry, (left, right))| Some((entry, left?, right?))).collect();
         // Plain lines first, then shifted ones, then the selected one.
@@ -205,7 +206,7 @@ impl Overlay {
             };
             let a = point(frame.x(ax), px(ay));
             let b = point(frame.x(bx), px(by));
-            let pull = GUTTER * 0.45;
+            let pull = gutter * 0.45;
             let mut path = PathBuilder::stroke(px(width));
             path.move_to(a);
             path.cubic_bezier_to(b, point(frame.x(ax + pull), px(ay)), point(frame.x(bx - pull), px(by)));

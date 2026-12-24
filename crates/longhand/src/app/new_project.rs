@@ -427,7 +427,7 @@ impl LonghandApp {
             }
             let (form_ok, app_ok) = (form.clone(), app.clone());
             dialog
-                .title("Customize new project")
+                .title("Customize project")
                 .w(px(540.))
                 .child(form.clone())
                 .footer(

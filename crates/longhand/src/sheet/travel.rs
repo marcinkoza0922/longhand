@@ -411,7 +411,7 @@ impl EntitySheet {
                             .xsmall()
                             .tab_stop(false)
                             .icon(IconName::Plus)
-                            .label("Add distance / route…")
+                            .label("Add distance…")
                             .text_color(muted)
                             .on_click(cx.listener(|this, _, window, cx| this.open_route_draft(window, cx))),
                     )
@@ -421,7 +421,7 @@ impl EntitySheet {
                         .ghost()
                         .xsmall()
                         .tab_stop(false)
-                        .label("Units & Travel…")
+                        .label("Units and travel…")
                         .text_color(muted)
                         .tooltip("Configure custom units, coordinate frames, and travel modes")
                         .on_click(cx.listener(|_, _, _, cx| {

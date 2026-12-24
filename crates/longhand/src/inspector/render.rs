@@ -332,9 +332,39 @@ impl Render for Inspector {
 
 /// A labelled form field, with a note under it (an error, say).
 pub(super) fn field(label: &'static str, control: impl IntoElement, note: Option<(SharedString, Hsla)>, c: Colors) -> Div {
+    field_with_tooltip(label, None, control, note, c)
+}
+
+/// A labelled form field with an optional tooltip shown from a small info icon
+/// beside the label, and a note under the control (an error, say).
+pub(super) fn field_with_tooltip(
+    label: &'static str,
+    tooltip: Option<&'static str>,
+    control: impl IntoElement,
+    note: Option<(SharedString, Hsla)>,
+    c: Colors,
+) -> Div {
+    let label_row = h_flex()
+        .items_center()
+        .gap_1()
+        .text_xs()
+        .text_color(c.muted)
+        .child(label)
+        .children(tooltip.map(|tip| {
+            div()
+                .id(SharedString::from(format!("field-tip-{label}")))
+                .debug_selector(move || format!("field-tip-{label}"))
+                .flex_none()
+                .flex()
+                .items_center()
+                .text_color(c.muted)
+                .hover(|s| s.text_color(c.fg))
+                .tooltip(crate::keys::tip(tip))
+                .child(Icon::new(IconName::Info).xsmall())
+        }));
     v_flex()
         .gap_0p5()
-        .child(div().text_xs().text_color(c.muted).child(label))
+        .child(label_row)
         .child(control)
         .children(note.map(|(text, color)| {
             h_flex()

@@ -86,7 +86,7 @@ impl FieldKind {
             Self::List => "List",
             Self::Bool => "Yes / No",
             Self::Date => "Date",
-            Self::Time => "Story time",
+            Self::Time => "Place on timeline",
             Self::Ref => "Codex reference",
             Self::Scene => "Scene reference",
             Self::Section => "Section reference",

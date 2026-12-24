@@ -60,8 +60,10 @@ impl SceneEditor {
     /// override or a revision mark (while they are shown), whose range
     /// holds it.
     pub(in crate::editor) fn annotation_target_at(&self, offset: usize) -> Option<Target> {
-        let want = |a: &Annotation| self.visibility.annotation(&a.kind)
-            && (is_open_note(a) || a.kind == Kind::NoLink || is_mark(a));
+        let want = |a: &Annotation| {
+            self.visibility.annotation(&a.kind)
+                && (is_open_note(a) || a.kind == Kind::NoLink || a.kind == Kind::NextTime || is_mark(a))
+        };
         let (a, range) = self.annotations.at(offset, want)?;
         Some(Target::Annotation { range, id: a.id.clone() })
     }
@@ -106,7 +108,8 @@ impl SceneEditor {
         let range = self.annotations.annotations.range(id)?;
         let theme = cx.theme();
         let (muted, border) = (theme.muted_foreground, theme.border);
-        let (danger, success, warning, cyan) = (theme.danger, theme.success, theme.warning, theme.cyan);
+        let (danger, success, warning, cyan, yellow, magenta) =
+            (theme.danger, theme.success, theme.warning, theme.cyan, theme.yellow, theme.magenta);
         let byline = |a: &Annotation| {
             h_flex()
                 .gap_2()
@@ -133,7 +136,8 @@ impl SceneEditor {
                         let id = id.clone();
                         move |this, window, cx| this.delete_annotation(&id, window, cx)
                     }));
-                card.child(byline(&a))
+                glow_card(card, yellow)
+                    .child(byline(&a))
                     .child(body_text(&a.body))
                     .children(replies.iter().map(|reply| {
                         v_flex()
@@ -171,7 +175,8 @@ impl SceneEditor {
                         let id = id.clone();
                         move |this, _, cx| this.set_annotation_status(&id, Status::Rejected, cx)
                     }));
-                card.child(byline(&a).child(div().text_xs().text_color(muted).child("suggests")))
+                glow_card(card, success)
+                    .child(byline(&a).child(div().text_xs().text_color(muted).child("suggests")))
                     .child(change)
                     .when(!a.body.is_empty(), |card| {
                         card.child(body_text(&a.body).text_xs().text_color(muted))
@@ -179,7 +184,7 @@ impl SceneEditor {
                     .child(buttons)
             }
             Kind::Revision => self.render_revision_card(&a, &range, card, window, cx),
-            Kind::NoLink => card
+            Kind::NoLink => glow_card(card, muted)
                 .child(div().font_semibold().child("Not linked here"))
                 .child(div().text_xs().text_color(muted).child("Names in this text aren't linked to the Codex."))
                 .child(h_flex().pt_1().child(self.card_button(
@@ -193,9 +198,9 @@ impl SceneEditor {
             Kind::Todo | Kind::Provisional => {
                 let is_todo = a.kind == Kind::Todo;
                 let (label, accent, other_label, other_kind) = if is_todo {
-                    ("TODO", warning, "Mark provisional", Kind::Provisional)
+                    ("TODO", warning, "Mark as provisional", Kind::Provisional)
                 } else {
-                    ("Provisional", cyan, "Mark TODO", Kind::Todo)
+                    ("Provisional", cyan, "Mark as TODO", Kind::Todo)
                 };
                 let badge = div()
                     .px_1p5()
@@ -228,12 +233,36 @@ impl SceneEditor {
                                 this.switch_draft_mark(&id_switch, other_kind.clone(), cx);
                             })),
                     );
-                card.child(h_flex().gap_2().items_center().child(badge).child(byline(&a)))
+                glow_card(card, accent)
+                    .child(h_flex().gap_2().items_center().child(badge).child(byline(&a)))
                     .when(!a.body.is_empty(), |card| card.child(body_text(&a.body)))
                     .child(div().text_xs().text_color(muted).child(note_hint))
                     .child(buttons)
             }
-            Kind::Link | Kind::NextTime | Kind::Cut | Kind::SceneVersion | Kind::Bookmark | Kind::ReaderHighlight | Kind::Other(_) => return None,
+            Kind::NextTime => {
+                let badge = div()
+                    .px_1p5()
+                    .py_0p5()
+                    .rounded_sm()
+                    .bg(magenta.opacity(0.22))
+                    .text_xs()
+                    .font_semibold()
+                    .text_color(magenta)
+                    .child("Reminder");
+                let buttons = h_flex().pt_1().gap_1().child(
+                    Button::new("annotation-dismiss-reminder")
+                        .xsmall()
+                        .ghost()
+                        .label("Dismiss")
+                        .tooltip("Keep the copy in the Inbox")
+                        .on_click(cx.listener(move |this, _, _, cx| this.remove_annotation(&id, cx))),
+                );
+                glow_card(card, magenta)
+                    .child(h_flex().gap_2().items_center().child(badge).child(byline(&a)))
+                    .when(!a.body.is_empty(), |card| card.child(body_text(&a.body)))
+                    .child(buttons)
+            }
+            Kind::Link | Kind::Cut | Kind::SceneVersion | Kind::Bookmark | Kind::ReaderHighlight | Kind::Other(_) => return None,
         };
         Some(card.into_any_element())
     }
@@ -266,4 +295,25 @@ impl SceneEditor {
         )
     }
 
+}
+
+/// Apply a subtle border and glow matching an annotation's accent color,
+/// layered over a soft drop shadow.
+pub(in crate::editor) fn glow_card(card: Stateful<Div>, accent: Hsla) -> Stateful<Div> {
+    card.border_1().border_color(accent.opacity(0.75)).shadow(vec![
+        BoxShadow {
+            color: accent.opacity(0.28),
+            offset: point(px(0.), px(0.)),
+            blur_radius: px(12.),
+            spread_radius: px(0.),
+            inset: false,
+        },
+        BoxShadow {
+            color: black().opacity(0.18),
+            offset: point(px(0.), px(4.)),
+            blur_radius: px(10.),
+            spread_radius: px(-2.),
+            inset: false,
+        },
+    ])
 }

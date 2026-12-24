@@ -27,12 +27,12 @@ menu or **Edit**. Undo brings the passage back. To try another ending,
 run **Save scene version…** from the command palette and name the current version before
 you start rewriting. This keeps a copy of the whole scene's prose.
 
-Click **Cuts** below the scene or choose **Edit › Scene Cuts…**
+Open the **Scene cuts** section under **Scene review** in the inspector (it appears whenever the scene has cuts) or choose **Edit › Scene Cuts…**
 ({workspace::ShowCuts}). Pick a passage or version to see the saved text
 and what restoring it would change. Minus lines show the current draft
 and plus lines show the result.
 
-- **Go to place** takes you to the original position, if Longhand can find it.
+- **Jump to** takes you to the original position, if Longhand can find it.
 - **Copy** copies the selected part of the saved text, or all of it if
   nothing is selected. If the location is lost, paste it where you want it.
 - **Restore passage** puts the words back. **Restore version** first saves

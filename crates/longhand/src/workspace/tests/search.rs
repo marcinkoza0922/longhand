@@ -252,6 +252,23 @@ fn replacing_in_the_open_entity_sheet(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn the_search_panel_keeps_its_keys(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    let prose = "The ship. The quay.";
+    cx.simulate_input(prose);
+    cx.run_until_parked();
+    run(cx, "ctrl-f");
+    let focused = cx.update(|window, cx| workspace.read(cx).scene_editor().unwrap().read(cx).text_focused(window, cx));
+    assert!(!focused, "focus left the prose");
+    cx.simulate_input("quay");
+    settle(cx);
+    let search = panel(&workspace, cx);
+    assert_eq!(cx.read(|cx| search.read(cx).query_text(cx)), "quay");
+    run(cx, "home end enter tab");
+    assert_eq!(open_scene(&workspace, cx).1, prose, "the text is untouched");
+}
+
+#[gpui::test]
 fn ctrl_f_searches_current_file_only_and_replace_toggles_bar(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
     cx.simulate_input("Calder waited.");

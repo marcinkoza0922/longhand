@@ -32,11 +32,19 @@ impl Workspace {
         self.project.scene_parent(active).map(|s| s.id.clone())
     }
 
+    fn scene_parent_in_draft(&self, cx: &App) -> Option<Slug> {
+        self.reading_chapter(cx).filter(|chapter| {
+            self.project.manuscripts().next().is_none()
+                || self.project.manuscript_of(chapter).is_some_and(|book| Some(&book.id) == self.active_book(cx).as_ref())
+        })
+    }
+
+    pub(super) fn creates_scene_immediately(&self, cx: &App) -> bool {
+        self.scene_parent_in_draft(cx).is_some_and(|chapter| crate::manuscript::single_scene_template(&self.project, &chapter))
+    }
+
     pub(super) fn on_new_scene(&mut self, _: &NewScene, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(chapter) = self.reading_chapter(cx)
-            && (self.project.manuscripts().next().is_none()
-                || self.project.manuscript_of(&chapter).is_some_and(|book| Some(&book.id) == self.active_book(cx).as_ref()))
-        {
+        if let Some(chapter) = self.scene_parent_in_draft(cx) {
             let title = self
                 .project
                 .structure
@@ -222,8 +230,10 @@ impl Workspace {
             BinderRef::Calendar(id) => self.delete_calendar(id, window, cx),
             BinderRef::Finding(id) => self.ask_to_delete_finding(id, window, cx),
             BinderRef::Note(path) | BinderRef::NoteFolder(path) => self.ask_to_delete_note(path, window, cx),
+            BinderRef::Research(path) => self.ask_to_remove_research(path, false, window, cx),
+            BinderRef::ResearchFolder(path) => self.ask_to_remove_research(path, true, window, cx),
             // Nothing that can be deleted.
-            BinderRef::Research(_) | BinderRef::ResearchFolder(_) | BinderRef::Editorial(_)
+            BinderRef::Editorial(_)
             | BinderRef::Group(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::History | BinderRef::Import => {}
         }
     }

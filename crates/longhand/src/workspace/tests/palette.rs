@@ -59,7 +59,7 @@ fn the_palette_starts_with_what_fits(cx: &mut TestAppContext) {
     assert_eq!(headings, ["Suggested", "All commands"], "nothing was used yet");
     assert_eq!(
         section(&first, "Suggested"),
-        ["New scene", "Find in project", "Toggle focus mode"]
+        ["New scene…", "Find in project", "Toggle focus mode"]
     );
     cx.simulate_keystrokes("escape");
     select(&workspace, 1..2, cx);
@@ -85,7 +85,7 @@ fn commands_that_cannot_run_are_dimmed_and_last(cx: &mut TestAppContext) {
     let all = section(&listed(cx), "All commands");
     let dimmed = all.iter().position(|row| row.starts_with('(')).unwrap();
     assert!(all[dimmed..].iter().all(|row| row.starts_with('(')), "after everything that runs: {all:?}");
-    for here in ["Bold", "New scene", "Move to…"] {
+    for here in ["Bold", "New scene…", "Move to…"] {
         assert!(all[..dimmed].contains(&here.to_owned()), "{here} runs in a scene");
     }
     for elsewhere in [

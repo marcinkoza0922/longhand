@@ -13,7 +13,6 @@ use crate::workspace::{FindInProject, ShowReview, ToggleBottomPanel};
 /// Theme colors used while rendering, copied out so `cx` stays free.
 #[derive(Clone, Copy)]
 pub(crate) struct Colors {
-    pub fg: Hsla,
     pub muted: Hsla,
     pub hover: Hsla,
     pub selected: Hsla,
@@ -31,7 +30,6 @@ impl Colors {
     pub(crate) fn new(cx: &App) -> Self {
         let theme = cx.theme();
         Self {
-            fg: theme.foreground,
             muted: theme.muted_foreground,
             hover: theme.list_hover,
             selected: theme.list_active,
@@ -118,22 +116,11 @@ impl BottomPanel {
                 ),
                 Tab::Search => crate::keys::tooltip("Find and replace in the whole novel", &FindInProject, cx),
             };
-            h_flex()
-                .id(tab.key())
+            crate::choice_button::tab(tab.key(), label, active, cx)
                 .debug_selector(move || format!("bottom-tab-{}", tab.key()))
-                .h_full()
                 .px_2()
-                .gap_1p5()
-                .items_center()
-                .border_b_2()
-                .border_color(if active { c.selected_border } else { transparent_black() })
-                .when(active, |s| s.font_semibold().text_color(c.fg))
-                .when(!active, |s| s.text_color(c.muted))
-                .cursor_pointer()
-                .hover(|s| s.text_color(c.fg))
-                .child(label)
                 .when(count > 0, |this| this.child(div().font_normal().text_color(c.muted).child(count.to_string())))
-                .tooltip(crate::keys::tip(tooltip))
+                .tooltip(tooltip)
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.set_tab(tab, cx);
                     this.focus(window, cx);
@@ -158,7 +145,7 @@ impl BottomPanel {
                     .xsmall()
                     // `IconName` doesn't have it.
                     .icon(Icon::empty().path("icons/panel-bottom-close.svg"))
-                    .tooltip(crate::keys::tooltip("Hide the panel", &ToggleBottomPanel, cx))
+                    .tooltip(crate::keys::tooltip("Hide bottom panel", &ToggleBottomPanel, cx))
                     .on_click(|_, window, cx| window.dispatch_action(ToggleBottomPanel.boxed_clone(), cx)),
             )
             .into_any_element()

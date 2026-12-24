@@ -36,7 +36,7 @@ Open views from the binder, the **View** menu, or with their keys:
 | [Threads](#the-thread-graph) | Manuscript header (**Threads**) or **View** menu | {workspace::OpenThreads} |
 | [Findings](#findings) | **View › Findings** | {workspace::OpenFindings} |
 | [Progress](goals.md#the-progress-view) | **View › Progress** | {workspace::OpenProgress} |
-| **Choose view…** opens a quick view picker. | | {workspace::OpenStoryView} |
+| **Choose story view…** opens a quick view picker. | | {workspace::OpenStoryView} |
 
 Each view stays as you left it (its order, filters, scroll and selection)
 while you are in another one or in a scene. The inspector shows what is
@@ -371,6 +371,12 @@ or click one in the header:
 **Lanes** ({timeline_view::CycleLanes}) add columns: none, one per POV
 character (a filled marker for the scene's POV, a ring for an event the
 character takes part in), or one per thread, in its color.
+**Both** keeps your lane choice for when you return to **Story** or
+**Reading**. You can change lanes in either single order.
+
+In a narrow pane, look above each title for its date and chapter.
+In **Both**, dates appear on the story side and scene positions on the
+reading side.
 
 Up and Down (`j` and `k` in Helix and Vim) select a row, Page Up and Page
 Down move a page, Home and End go to the ends (`g g` and `g e`, or `G` in
@@ -414,7 +420,11 @@ An agent is optional.
 Open it from **Codex › Knowledge Matrix** or with **Open the knowledge matrix**
 ({workspace::OpenKnowledge}). It tracks what characters know about existing
 Codex facts (rows) across characters (columns), with the reader's column at the
-right. Click **Select fact…** to pick an existing fact, canonical Codex field
+right. In a narrow pane, the fact label shrinks to keep a character in
+view. In the smallest panes the reader scrolls with the other characters.
+Use the arrow keys to move between cells and read the selected fact below.
+
+Click **Select fact…** to pick an existing fact, canonical Codex field
 (such as a character's alias or a location's parent location), or Codex event
 into the matrix, then click **Add character…** to add characters (or the
 reader) and choose what each knows about it. Each cell shows what that character knows of the fact at the current point
@@ -593,7 +603,8 @@ one](keyboard.md#changing-keys).
 ### The Findings view
 
 Open it with **Open findings** ({workspace::OpenFindings}). Each row shows
-the kind, what is wrong, the scenes it is about and who found it. "●
+the kind, what is wrong, the scenes it is about and who found it. In a
+narrow pane the summary wraps below the kind. "●
 changed since" means that one of its passages reads differently now than
 when the finding was made: perhaps you have fixed it.
 

@@ -49,7 +49,7 @@ pub use annotations::{AnnotationList, AnnotationRequest, AnnotationRow};
 pub(crate) use editing::parse_goal;
 pub use finding::{FindingAction, FindingInfo, PassagePlace, PassageRow, ScenePassageRow};
 pub(crate) use render::thousands;
-use render::{empty_note, field};
+use render::{empty_note, field, field_with_tooltip};
 pub use section_threads::SectionInfo;
 pub use story::{Link, RecordInfo, StaleScene, TimeShown};
 pub use tabs::InspectorTab;
@@ -91,7 +91,6 @@ impl Subject {
 #[derive(Clone)]
 pub struct SceneInfo {
     pub meta: SceneMeta,
-    pub words: usize,
     /// Show an editable Title field in the inspector (omitted when the scene
     /// editor itself is open, since its title is already editable on the page).
     pub show_title: bool,
@@ -191,7 +190,7 @@ impl SelectItem for StatusItem {
     }
 }
 
-/// Theme colors used while rendering, copied out so `cx` stays free.
+    /// Theme colors used while rendering, copied out so `cx` stays free.
 #[derive(Clone, Copy)]
 struct Colors {
     fg: Hsla,
@@ -201,8 +200,6 @@ struct Colors {
     link: Hsla,
     danger: Hsla,
     warning: Hsla,
-    success: Hsla,
-    bar: Hsla,
     bar_track: Hsla,
     border: Hsla,
 }
@@ -218,8 +215,6 @@ impl Colors {
             link: theme.link,
             danger: theme.danger,
             warning: theme.warning,
-            success: theme.success,
-            bar: theme.progress_bar,
             bar_track: theme.border,
             border: theme.border,
         }
@@ -247,18 +242,15 @@ pub struct Inspector {
     /// Its own, not one of `stops`: those move along when fields appear.
     more_focus: FocusHandle,
     synopsis: Entity<TextareaState>,
-    goal: Entity<InputState>,
     /// The scene's story time as text (`crate::story::time_text`).
     time: Entity<InputState>,
     /// Inline filter for large entity/record mention and reference lists.
     list_filter: Entity<InputState>,
     /// Why the time field's text isn't applied.
     time_error: Option<SharedString>,
-    /// Why the goal field's text isn't applied.
-    goal_error: Option<SharedString>,
     /// A valid edit that hasn't been accepted or cancelled yet.
     draft: Option<editing::Draft>,
-    /// More is open: the form shows goal, time and threads.
+    /// More is open: the form shows story time and threads.
     more: bool,
     /// The open scene's annotations, when a scene is shown.
     annotations: Option<AnnotationList>,
@@ -285,16 +277,14 @@ impl Inspector {
         let status = cx.new(|cx| SelectState::new(STATUSES.map(StatusItem).to_vec(), None, window, cx));
         let pov_delegate = editing::pov_delegate(&cards, None);
         let pov = cx.new(|cx| SelectState::new(pov_delegate.clone(), None, window, cx).searchable(true));
-        let synopsis = cx.new(|cx| TextareaState::new(window, cx).auto_grow(2, 5).placeholder("What happens"));
-        let goal = cx.new(|cx| InputState::new(window, cx).placeholder("None"));
-        let time = cx.new(|cx| InputState::new(window, cx).placeholder("Date, range or relative time"));
+        let synopsis = cx.new(|cx| TextareaState::new(window, cx).auto_grow(2, 5));
+        let time = cx.new(|cx| InputState::new(window, cx).placeholder("Date, range, or relative to a scene"));
         let list_filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter mentions and references…"));
         let subscriptions = vec![
             cx.subscribe_in(&title, window, Self::on_title_event),
             cx.subscribe_in(&status, window, Self::on_status_event),
             cx.subscribe_in(&pov, window, Self::on_pov_event),
             cx.subscribe_in(&synopsis, window, Self::on_synopsis_event),
-            cx.subscribe_in(&goal, window, Self::on_goal_event),
             cx.subscribe_in(&time, window, Self::on_time_event),
             cx.subscribe_in(&list_filter, window, |_, _, event: &InputEvent, _, cx| {
                 if matches!(event, InputEvent::Change) {
@@ -318,11 +308,9 @@ impl Inspector {
             pov_delegate,
             more_focus: cx.focus_handle().tab_stop(true),
             synopsis,
-            goal,
             time,
             list_filter,
             time_error: None,
-            goal_error: None,
             draft: None,
             more,
             annotations: None,
@@ -434,13 +422,6 @@ impl Inspector {
         let (focused, text) = textarea_state(&self.synopsis, window, cx);
         if !keeps(focused, text.trim() == meta.synopsis) {
             self.synopsis.update(cx, |input, cx| input.set_value(meta.synopsis.clone(), window, cx));
-        }
-
-        let (focused, text) = input_state(&self.goal, window, cx);
-        if !keeps(focused, parse_goal(&text) == Ok(meta.goal_words)) {
-            let text = meta.goal_words.map(|g| g.to_string()).unwrap_or_default();
-            self.goal.update(cx, |input, cx| input.set_value(text, window, cx));
-            self.goal_error = None;
         }
     }
 }

@@ -6,7 +6,7 @@
 //! shrinks an image already in the project.
 
 mod browse;
-pub use browse::{Entry, file_path, valid_path};
+pub use browse::{Entry, file_path, is_symlink, remove, valid_path};
 mod convert;
 mod settings;
 #[cfg(test)]

@@ -21,6 +21,31 @@ fn open_dialog(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Ent
     workspace.read_with(cx, |ws, _| ws.export_dialog.as_ref().and_then(|d| d.upgrade()).expect("the dialog is open"))
 }
 
+#[gpui::test]
+fn contact_settings_opens_from_the_keyboard_without_exporting(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, px, size};
+
+    for key in ["enter", "space"] {
+        let (_dir, _root, workspace, cx) = setup_with_root(cx);
+        cx.simulate_resize(size(px(1280.), px(820.)));
+        let _dialog = open_dialog(&workspace, cx);
+        let contact = cx.debug_bounds("export-contact").unwrap();
+        cx.simulate_click(contact.center(), Modifiers::none());
+        cx.simulate_keystrokes("tab");
+        cx.run_until_parked();
+        cx.simulate_keystrokes(key);
+        cx.run_until_parked();
+        assert!(!cx.did_prompt_for_new_path(), "{key} should leave Export");
+        cx.update(|window, cx| {
+            let ws = workspace.read(cx);
+            let Some(crate::workspace::Doc::Settings(view)) = ws.pane.open.as_ref().map(|o| &o.doc)
+            else { panic!("expected Settings after {key}") };
+            assert_eq!(view.read(cx).query(), "export.contact");
+            assert!(view.read(cx).search_focus(cx).is_focused(window));
+        });
+    }
+}
+
 /// Press Enter in the dialog, then answer the save dialog with `name` in
 /// the folder it opened in; returns that folder.
 fn export_as(name: &str, cx: &mut VisualTestContext) -> PathBuf {

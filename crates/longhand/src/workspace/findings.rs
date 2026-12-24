@@ -101,7 +101,7 @@ impl Workspace {
         if self.open_scene_id() != Some(&scene) {
             return;
         }
-        let Some(editor) = self.annotated_editor() else { return };
+        let Some(editor) = self.annotated_editor(cx) else { return };
         let shown = editor.update(cx, |editor, cx| {
             editor.focus(window, cx);
             editor.reveal_passage(id, ix, window, cx)
@@ -122,7 +122,7 @@ impl Workspace {
         if passages.is_empty() {
             return self.report("No open findings have a place in the text.".into(), cx);
         }
-        let here = self.annotated_editor().zip(self.open_scene_id().cloned());
+        let here = self.annotated_scene(cx).map(|(scene, editor)| (editor, scene));
         let target = match here {
             None => None,
             Some((editor, scene)) => {
@@ -302,7 +302,7 @@ impl Workspace {
         nothing_selected: &'static str,
         cx: &mut Context<Self>,
     ) -> Option<(Slug, std::ops::Range<usize>, String)> {
-        let (Some(editor), Some(scene)) = (self.annotated_editor(), self.open_scene_id().cloned()) else {
+        let Some((scene, editor)) = self.annotated_scene(cx) else {
             self.report("Findings are about scenes: open one and select some text first.".into(), cx);
             return None;
         };
@@ -347,7 +347,7 @@ impl Workspace {
     }
 
     pub(super) fn on_new_finding(&mut self, _: &NewFinding, window: &mut Window, cx: &mut Context<Self>) {
-        if self.annotated_editor().is_none() {
+        if self.annotated_editor(cx).is_none() {
             return self.pick_scene_for_finding(window, cx);
         }
         let Some((scene, range, quote)) = self.selected_passage("Select the text the finding is about.", cx) else {

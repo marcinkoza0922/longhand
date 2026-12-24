@@ -89,9 +89,9 @@ impl Workspace {
                 SceneEditorEvent::AddAlias(id, name) => this.add_alias(id, name, window, cx),
                 SceneEditorEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
                 SceneEditorEvent::IgnoreDiagnostic { rule, text } => this.ignore_diagnostic(rule, text, cx),
+                SceneEditorEvent::AnnotationsChanged => this.editor_annotations_changed(window, cx),
                 SceneEditorEvent::TitleChanged(_)
                 | SceneEditorEvent::Changed
-                | SceneEditorEvent::AnnotationsChanged
                 | SceneEditorEvent::SelectionChanged
                 | SceneEditorEvent::Focused
                 | SceneEditorEvent::HeightChanged
@@ -165,7 +165,7 @@ impl Workspace {
         let Some(page) = self.pane.reading.clone() else {
             return self.report("Open a scene from Continuous draft first.".into(), cx);
         };
-        let (Some(id), Some(editor)) = (self.open_scene_id().cloned(), self.annotated_editor()) else { return };
+        let (Some(id), Some(editor)) = (self.open_scene_id().cloned(), self.annotated_editor(cx)) else { return };
         let cursor = editor.read(cx).cursor(cx);
         if !self.exists(&page) {
             self.pane.reading = None;

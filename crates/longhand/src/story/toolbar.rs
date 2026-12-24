@@ -55,10 +55,9 @@ pub fn chip(
         .items_center()
         .rounded_sm()
         .text_xs()
-        .cursor_pointer()
         .text_color(if active && enabled { c.fg } else { c.muted })
         .when(active, |this| this.bg(c.selected).font_medium())
-        .when(!active, |this| this.hover(|s| s.bg(c.hover)))
+        .when(enabled && !active, |this| this.hover(|s| s.bg(c.hover)))
         .when(!enabled, |this| this.opacity(0.6))
         .child(label)
 }
@@ -83,7 +82,7 @@ pub fn header(cx: &App) -> Scrollable<Div> {
 /// What a view's **New ▾** makes: what it shows, the most fitting first.
 fn makes(view: StoryView) -> Vec<(&'static str, Box<dyn Action>)> {
     match view {
-        StoryView::Timeline => vec![("New event…", Box::new(NewEvent)), ("New scene", Box::new(NewScene))],
+        StoryView::Timeline => vec![("New event…", Box::new(NewEvent)), ("New scene…", Box::new(NewScene))],
         StoryView::Knowledge | StoryView::Progress => Vec::new(),
         StoryView::Findings => vec![("New finding…", Box::new(NewFinding))],
     }

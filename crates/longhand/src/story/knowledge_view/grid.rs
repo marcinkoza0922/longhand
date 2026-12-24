@@ -12,18 +12,13 @@ use longhand_core::num::{LossyFrom as _, LossyInto as _};
 use longhand_core::story::records::KnowledgeState;
 
 use super::view_state::order_key;
-use super::{COL_W, Colors, FACT_MAX_W, FACT_MIN_W, HEAD_H, KnowledgeView, ROW_H, Selection, model};
+use super::{COL_W, Colors, HEAD_H, KnowledgeView, ROW_H, Selection, model};
 use crate::story::colors::{state_color, state_icon};
 
 impl KnowledgeView {
-    /// The columns that scroll: every character but the reader, whose
-    /// column stays at the right edge.
+    /// In a very narrow pane the reader scrolls with the characters.
     pub(super) fn scrolling_columns(&self) -> usize {
-        self.matrix.characters.len() - usize::from(self.has_reader())
-    }
-
-    pub(super) fn has_reader(&self) -> bool {
-        self.matrix.characters.last().is_some_and(model::Character::is_reader)
+        self.matrix.characters.len() - usize::from(self.pin_reader())
     }
 
     pub(super) fn render_grid(
@@ -36,17 +31,20 @@ impl KnowledgeView {
         let rows = self.matrix.facts.len();
         let fact_count = rows;
         let cols = self.scrolling_columns();
-        let reader = self.has_reader().then_some(cols);
+        let reader = self.pin_reader().then_some(cols);
+        let fact_width = self.fact_width();
         let mut viewport = self.grid_scroll.bounds().size;
-        if f32::from(viewport.width) <= 0. || f32::from(viewport.height) <= 0. {
+        if viewport.width <= px(0.) || viewport.height <= px(0.) {
             viewport = window.viewport_size();
-            if self.scroll_pending {
-                // Laid out once, the grid has a size to scroll in.
-                window.request_animation_frame();
-            }
-        } else if self.scroll_pending {
+        }
+        if self.scroll_pending {
             self.scroll_pending = false;
-            self.scroll_to_selection();
+            // The scroll handle gets its new bounds when this frame is laid out.
+            let view = cx.entity();
+            cx.defer(move |cx| view.update(cx, |this, cx| {
+                this.scroll_to_selection();
+                cx.notify();
+            }));
         }
         let offset = self.grid_scroll.offset();
         let (ox, oy) = (-f32::from(offset.x), -f32::from(offset.y));
@@ -216,9 +214,8 @@ impl KnowledgeView {
                 v_flex()
                     .flex_none()
                     .h_full()
-                    .w(relative(0.36))
-                    .min_w(px(FACT_MIN_W))
-                    .max_w(px(FACT_MAX_W))
+                    .w(px(fact_width))
+                    .overflow_hidden()
                     .border_r_1()
                     .border_color(c.border)
                     .child(corner)
@@ -433,7 +430,7 @@ impl KnowledgeView {
             .when(!selected, |this| this.hover(|s| s.bg(c.hover)))
             .cursor_pointer()
             .child(div().flex_1().min_w_0().truncate().text_sm().child(statement))
-            .when(subject.is_none(), |this| {
+            .when(subject.is_none() && !self.compact(), |this| {
                 this.child(
                     div()
                         .flex_none()
@@ -441,12 +438,12 @@ impl KnowledgeView {
                         .rounded_sm()
                         .border_1()
                         .border_color(c.warning.opacity(0.6))
-                        .text_size(px(10.))
+                        .text_xs()
                         .text_color(c.warning)
                         .child("Unlinked"),
                 )
             })
-            .when(!fact.truth, |this| {
+            .when(!fact.truth && !self.compact(), |this| {
                 this.child(
                     div()
                         .flex_none()
@@ -454,9 +451,9 @@ impl KnowledgeView {
                         .rounded_sm()
                         .border_1()
                         .border_color(c.danger.opacity(0.6))
-                        .text_size(px(10.))
+                        .text_xs()
                         .text_color(c.danger)
-                        .child("FALSE"),
+                        .child("False"),
                 )
             })
             .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))

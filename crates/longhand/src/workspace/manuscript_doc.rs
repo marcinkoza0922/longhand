@@ -429,8 +429,8 @@ impl Workspace {
         let beside = self.beside.as_ref().and_then(|pane| shown(pane.target()));
         let view = shown(self.pane.target()).or(beside).unwrap_or(self.manuscript_doc.last);
         self.open_manuscript(view, true, window, cx);
-        if matches!(self.pane.target(), Some(BinderRef::Manuscript(_))) && self.project.manuscripts().next().is_some() {
-            self.binder.update(cx, |tree, cx| tree.set_selected_index(None, cx));
+        if matches!(self.pane.target(), Some(BinderRef::Manuscript(_))) {
+            self.select_in_current_tab(&crate::binder::MANUSCRIPT, cx);
         }
     }
 

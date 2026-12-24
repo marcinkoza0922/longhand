@@ -60,7 +60,7 @@ impl Workspace {
             // in case the other pane now leads or a file changed on disk.
             this.update(cx, |ws, cx| {
                 if ws.open_scene_id() == Some(&scene)
-                    && let Some(editor) = ws.annotated_editor()
+                    && let Some(editor) = ws.annotated_editor(cx)
                     && drafts.first().is_some_and(|d| d.prose == editor.read(cx).text(cx))
                 {
                     ws.local_rules.status = Some((scene, label));

@@ -18,6 +18,12 @@ use gpui_kit::*;
 use longhand_core::scene::SceneMeta;
 use longhand_core::{Project, Slug};
 
+/// The chapter header and command palette must predict the same picker.
+pub(crate) fn single_scene_template(project: &Project, parent: &Slug) -> bool {
+    let book = project.manuscript_of(parent).map(|section| &section.id);
+    project.templates(longhand_core::templates::Kind::Scene, book).len() == 1
+}
+
 use self::corkboard::Corkboard;
 use self::dropdown::Host as _;
 use self::model::{Manuscript, Pending, Planning};

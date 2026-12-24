@@ -17,6 +17,9 @@ novel projects.
 
 ## Writing for the app
 
+For UI changes, follow the [visual and interaction style guide](docs/design/ui/style-guide.md).
+Check the [UI audit](docs/design/ui/style-audit.md) before copying an existing pattern.
+
 Use the [shared vocabulary](docs/design/ui/README.md#one-word-per-thing)
 in the interface and manual. Read each message next to the controls the
 writer will see.

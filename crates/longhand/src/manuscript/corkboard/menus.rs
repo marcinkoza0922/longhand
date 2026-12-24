@@ -278,7 +278,7 @@ impl Corkboard {
             for level in &section.child_levels {
                 let (b, p_id, lvl) = (board.clone(), id.clone(), level.id.clone());
                 menu = menu.item(
-                    PopupMenuItem::new(format!("New {}", level.name.to_lowercase()))
+                    PopupMenuItem::new(format!("New {}…", level.name.to_lowercase()))
                         .icon(IconName::Plus)
                         .on_click(move |_, _, cx| {
                             b.update(cx, |_, cx| {

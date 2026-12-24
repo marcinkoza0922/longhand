@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::finding::FindingKind;
 
@@ -83,10 +84,12 @@ impl FindingsView {
         .border_1()
         .border_color(chips.border)
         .tooltip(crate::keys::tip(crate::keys::tooltip(&tip, &ToggleInScene, cx)))
-        .on_click(cx.listener(|this, _, window, cx| {
-            this.focus.focus(window, cx);
-            this.toggle_in_scene(cx);
-        }));
+        .when(self.scene.is_some(), |chip| {
+            chip.on_click(cx.listener(|this, _, window, cx| {
+                this.focus.focus(window, cx);
+                this.toggle_in_scene(cx);
+            }))
+        });
         let mut controls = Controls::default().segmented("Show", status, chips).control(kind);
         if self.filter.check.is_some() || self.rows.iter().any(|row| row.check.is_some()) {
             let checks: BTreeMap<_, _> = self.rows.iter().filter_map(|row| row.check.clone()).collect();
