@@ -158,7 +158,7 @@ impl BottomPanel {
                     .xsmall()
                     // `IconName` doesn't have it.
                     .icon(Icon::empty().path("icons/panel-bottom-close.svg"))
-                    .tooltip(crate::keys::tooltip("Hide the panel", &ToggleBottomPanel, cx))
+                    .tooltip(crate::keys::tooltip("Hide bottom panel", &ToggleBottomPanel, cx))
                     .on_click(|_, window, cx| window.dispatch_action(ToggleBottomPanel.boxed_clone(), cx)),
             )
             .into_any_element()

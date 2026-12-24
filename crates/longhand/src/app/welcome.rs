@@ -156,13 +156,13 @@ fn render_actions(cx: &App) -> Div {
         ))
         .child(button(
             "import-manuscript",
-            "Import a manuscript…",
+            "Import manuscript…",
             "Start a project from Word, OpenDocument, Markdown or plain text",
             &ImportManuscript,
         ))
         .child(button(
             "import-scrivener",
-            "Import from Scrivener…",
+            "Import Scrivener project…",
             "Make a new project from a Scrivener project (.scriv)",
             &ImportScrivener,
         ))
@@ -170,7 +170,7 @@ fn render_actions(cx: &App) -> Div {
         .child(button("open-project", "Open project…", "Open an existing project folder", &OpenProject))
         .child(button(
             "open-archive",
-            "Open archive…",
+            "Open project archive…",
             "Unpack a .longhand file into a folder and open it",
             &OpenArchive,
         ))
@@ -293,7 +293,7 @@ fn render_help(cx: &App) -> Div {
         .child(item("help-start", "Getting started", &Help))
         .child(item("help-search", "Search the manual…", &crate::picker::Manual))
         .child(item("help-keyboard", "Keyboard reference", &KeyboardReference))
-        .child(item("help-commands", "All commands…", &crate::picker::Commands))
+        .child(item("help-commands", "Command palette…", &crate::picker::Commands))
         .child(item("help-settings", "Settings…", &OpenSettings))
         .child(item("help-about", "About Longhand…", &crate::about::About))
 }

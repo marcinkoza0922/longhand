@@ -338,7 +338,7 @@ impl Workspace {
                     .on_click(cx.listener(|this, _, window, cx| this.on_next_time(&NextTime, window, cx))),
             )
             .child(
-                Button::new("jump-reminder").ghost().xsmall().label("Jump").on_click(
+                Button::new("jump-reminder").ghost().xsmall().label("Jump to").on_click(
                     cx.listener(|this, _, window, cx| this.on_jump_to_reminder(&JumpToReminder, window, cx)),
                 ),
             )

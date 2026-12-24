@@ -385,7 +385,7 @@ impl Render for Preview {
         let total = self.total;
         let muted = cx.theme().muted_foreground;
         let summary = if total == 0 {
-            "No linked changes. Choose a replacement for an old spelling or check Find in Project.".to_owned()
+            "No linked changes. Choose a replacement for an old spelling or check Find in project.".to_owned()
         } else {
             format!("{count} of {total} selected · Choose a spelling, book, scene or mention below.")
         };
@@ -432,7 +432,7 @@ impl Render for Preview {
                     .child(
                         Button::new("find-old")
                             .ghost()
-                            .label("Find in Project")
+                            .label("Find in project")
                             .on_click(cx.listener(|this, _, window, cx| this.find(window, cx))),
                     )
                     .child(div().flex_1())

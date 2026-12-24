@@ -8,7 +8,7 @@ They are the last section of the [binder](structure.md#the-binder), under a line
 ## Quick notes
 <!-- keywords: inbox, capture, save selection, cut passage, ideas -->
 
-Choose **Edit → Quick Note…** ({workspace::QuickNote}) to jot something down without leaving the page, even in focus mode. Enter starts a new line. Press `Ctrl+Enter` to save or Escape to leave the draft for the next time you open Quick note in this project. Save the draft before closing the project.
+Choose **Edit › Quick Note…** ({workspace::QuickNote}) to jot something down without leaving the page, even in focus mode. Enter starts a new line. Press `Ctrl+Enter` to save or Escape to leave the draft for the next time you open Quick note in this project. Save the draft before closing the project.
 
 Each entry goes at the end of **Inbox** (`notes/Inbox.md`), under the date and the open scene's title. Longhand creates the note the first time you save. You can edit it like any other note.
 
@@ -17,9 +17,9 @@ To keep a passage, select it and choose **Send selection to notes** in the right
 ## Reminder
 <!-- keywords: next time, tomorrow, return, bookmark, where I left off -->
 
-Before you stop writing, put the cursor where you want to pick up. Choose **Edit → Reminder → Leave a Reminder…** ({workspace::NextTime}). Write a line such as “Give Mara a reason to open the letter” and press Enter.
+Before you stop writing, put the cursor where you want to pick up. Choose **Edit › Reminder › Leave a Reminder…** ({workspace::NextTime}). Write a line such as “Give Mara a reason to open the letter” and press Enter.
 
-A reminder marker stays at that point in the scene until you dismiss it, and a colored **Reminder** badge stays visible in the bottom bar. When you reopen the project, Longhand opens straight to the reminder and shows it in a read-only window: **Close** hides the window while keeping the reminder active, and **Dismiss** clears it from the scene. **Jump** returns to the passage, and clicking the reminder lets you edit it or save it at a new position. Each time you save a reminder, a copy goes to the Inbox. Editing the Inbox leaves the reminder alone.
+A reminder marker stays at that point in the scene until you dismiss it, and a colored **Reminder** badge stays visible in the bottom bar. When you reopen the project, Longhand opens straight to the reminder and shows it in a read-only window: **Close** hides the window while keeping the reminder active, and **Dismiss** clears it from the scene. **Jump to** returns to the passage, and clicking the reminder lets you edit it or save it at a new position. Each time you save a reminder, a copy goes to the Inbox. Editing the Inbox leaves the reminder alone.
 
 If the passage disappears, save the reminder again at the right place. For discarded prose you might want back, see [Scene cuts](revision.md#scene-cuts).
 

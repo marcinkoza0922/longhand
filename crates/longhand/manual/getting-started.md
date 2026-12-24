@@ -16,16 +16,16 @@ A few ideas run through the whole app:
 On the welcome screen, choose how to start your project.
 
 - **Start writing** creates a blank novel in `~/Documents/Longhand Projects` and puts the cursor in the first scene.
-- **New project…** (**File › New Project…**, {longhand::NewProject}) lets you choose a name, folder and structure, from a short story to a series. You can also set up front and back matter, genre, world and Codex types. Choose **Create project** at any step. The preset adds starter folders and documents. You can change their [roles](structure.md#levels) and rearrange them in the binder.
-- **Import a manuscript…** ({workspace::ImportManuscript}) lets you [preview a draft](export.md#importing-a-manuscript) from Word, OpenDocument, Markdown or plain text and create a project with just those chapters.
-- **Import from Scrivener…** ({longhand::ImportScrivener}) makes a new project from a Scrivener project (see [Importing a Scrivener project](export.md#importing-a-scrivener-project)).
+- **Customize project…** (**File › Customize Project…**, {longhand::NewProject}) lets you choose a name, folder and structure, from a short story to a series. You can also set up front and back matter, genre, world and Codex types. Choose **Create project** at any step. The preset adds starter folders and documents. You can change their [roles](structure.md#levels) and rearrange them in the binder.
+- **Import manuscript…** ({workspace::ImportManuscript}) lets you [preview a draft](export.md#importing-a-manuscript) from Word, OpenDocument, Markdown or plain text and create a project with just those chapters.
+- **Import Scrivener project…** ({longhand::ImportScrivener}) makes a new project from a Scrivener project (see [Importing a Scrivener project](export.md#importing-a-scrivener-project)).
 
 Inside the project, start typing. Click **Manuscript** in the binder to open **Corkboard**, **Outline**, **Threads** or [Continuous draft](planning.md#continuous-draft). To add details, click the strip on the right or press {workspace::FocusInspector}. To see comments, links and spelling marks, toggle [Clean page](writing.md#clean-page) with {workspace::ToggleCleanPage}. You can edit your Codex types and fields at any time in **Project settings › Schemas**.
 
 Under **Open** you can return to an existing novel or try the sample.
 
 - **Open project…** ({longhand::OpenProject}) asks for an existing project folder.
-- **Open archive…** ({longhand::OpenArchive}) asks for a `.longhand` file, a whole project in one file, and unpacks it into a folder (see [Project archives](export.md#project-archives)).
+- **Open project archive…** ({longhand::OpenArchive}) asks for a `.longhand` file, a whole project in one file, and unpacks it into a folder (see [Project archives](export.md#project-archives)).
 - **Open the sample novel** ({longhand::OpenSampleNovel}) opens [a novel under way](#the-sample-novel), to look around in.
 
 In the middle are the projects you opened last, most recent first, each with its title, its words, when you had it open last and where it is. Click one to open it, or reach it with `Tab` and press `Enter`. **Clear list** empties the list; the projects stay where they are. The same list is in **File › Open Recent**, and **Open recent project…** ({longhand::OpenRecent}) shows it in a picker. Longhand keeps the last ten, and forgets a folder that has been moved or deleted.

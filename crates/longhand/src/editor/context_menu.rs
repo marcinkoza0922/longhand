@@ -64,7 +64,7 @@ impl SceneEditor {
             {
                 fixes.push((format!("Add “{word}” to dictionary").into(), Box::new(AddWordToDictionary)));
             } else if diagnostic.kind != DiagnosticKind::Spelling && !diagnostic.rule.is_empty() {
-                fixes.push(("Ignore issue".into(), Box::new(IgnoreDiagnostic)));
+                fixes.push(("Ignore".into(), Box::new(IgnoreDiagnostic)));
             }
         }
 

@@ -353,7 +353,7 @@ Longhand refreshes the list and skips symbolic links.
 
 Select a file for its path and size. For a picture you can see the image,
 its dimensions and whether it serves as a cover. If a cover moves outside Longhand, check
-**Project settings → Export** to select it again. Right-click and choose
+**Project settings › Export** to select it again. Right-click and choose
 **Open in right pane** or **Open in left pane** to keep the draft in view. Use **Show in folder**
 to find a PDF or any other file on disk.
 

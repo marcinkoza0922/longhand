@@ -99,7 +99,7 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
         let file = labels(find(&menus, "File"));
         assert_eq!(
             &file[..8],
-            ["New Project…", "Open Project…", "Open Recent >", "Open Archive…", "-", "New File…", "New Folder…", "New Manuscript…"]
+            ["Customize Project…", "Open Project…", "Open Recent >", "Open Project Archive…", "-", "New Document…", "New Folder…", "New Manuscript…"]
         );
         assert_eq!(file.last().map(String::as_str), Some("Quit"));
         let settings = file.iter().position(|l| l == "Settings…").expect("File has Settings…");
@@ -147,7 +147,7 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
                 "Rules and Prose Statistics", "-", "Open Agent", "Choose Agent…"]
         );
         let help = labels(find(&menus, "Help"));
-        assert_eq!(help, ["Manual", "Search the Manual…", "Keyboard Reference", "-", "Open the Sample Novel", "-", "About Longhand"]);
+        assert_eq!(help, ["Manual", "Search the Manual…", "Keyboard Reference", "-", "Open the Sample Novel", "-", "About Longhand…"]);
 
         let marked = build(Options { project: true, mnemonics: true }, cx);
         assert_eq!(marked.first().map(|m| m.name.as_ref()), Some("&File"));
@@ -163,12 +163,12 @@ fn the_welcome_screen_has_file_view_and_help(cx: &mut TestAppContext) {
         assert_eq!(names, ["File", "View", "Help"]);
         assert_eq!(
             labels(find(&menus, "File")),
-            ["New Project…", "Open Project…", "Open Recent >", "Open Archive…", "-", "Import >", "-", "Settings…", "Quit"]
+            ["Customize Project…", "Open Project…", "Open Recent >", "Open Project Archive…", "-", "Import >", "-", "Settings…", "Quit"]
         );
         assert_eq!(labels(submenu(find(&menus, "File"), "Import")), ["Manuscript…", "Scrivener Project…"]);
         assert_eq!(labels(find(&menus, "View")), ["Color Theme…", "Keymap >"]);
         let help = labels(find(&menus, "Help"));
-        assert_eq!(help, ["Manual", "Search the Manual…", "Keyboard Reference", "-", "Open the Sample Novel", "-", "About Longhand"]);
+        assert_eq!(help, ["Manual", "Search the Manual…", "Keyboard Reference", "-", "Open the Sample Novel", "-", "About Longhand…"]);
         let recent = labels(submenu(find(&menus, "File"), "Open Recent"));
         assert_eq!(recent, ["No Recent Projects"]);
     });

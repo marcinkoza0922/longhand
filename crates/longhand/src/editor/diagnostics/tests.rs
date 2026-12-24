@@ -368,7 +368,7 @@ fn ignore_diagnostic_from_the_card_menu_and_command(cx: &mut TestAppContext) {
     s.editor.update_in(s.cx, |e, window, cx| e.go_to_diagnostic(true, window, cx));
     s.cx.run_until_parked();
     s.cx.update(|window, cx| window.draw(cx).clear(cx));
-    assert_eq!(menu_labels(&mut s)[0], ["Replace with “could have”", "Ignore issue"]);
+    assert_eq!(menu_labels(&mut s)[0], ["Replace with “could have”", "Ignore"]);
     let ignore = s.cx.debug_bounds("diagnostic-ignore").expect("a grammar card offers Ignore");
     s.cx.simulate_click(ignore.center(), Modifiers::none());
     s.cx.run_until_parked();

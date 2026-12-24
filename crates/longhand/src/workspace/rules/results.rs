@@ -189,7 +189,7 @@ impl Panel {
                     Button::new("rule-open")
                         .small()
                         .primary()
-                        .label("Open passage")
+                        .label("Jump to")
                         .on_click(cx.listener(move |p, _, w, cx| p.go(open.clone(), Action::Open, w, cx))),
                 ),
             )

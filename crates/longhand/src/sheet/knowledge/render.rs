@@ -125,7 +125,7 @@ impl EntitySheet {
                             .xsmall()
                             .tab_stop(false)
                             .icon(IconName::Close)
-                            .tooltip("Remove fact")
+                            .tooltip("Delete fact")
                             .on_click(cx.listener(move |_, _, _, cx| {
                                 cx.emit(EntitySheetEvent::RemoveSubjectFact {
                                     entity: entity_remove.clone(),

@@ -368,7 +368,7 @@ impl CalendarEditor {
                             .clone()
                             .map(|w| v_flex().child(heading("WEEK")).child(div().text_sm().child(w))),
                     )
-                    .child(heading("ON THE TIME LINE"))
+                    .child(heading("ON THE TIMELINE"))
                     .children(preview.placement.iter().map(|p| div().text_sm().child(p.clone())))
             }
         };

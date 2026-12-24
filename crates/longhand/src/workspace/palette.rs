@@ -213,7 +213,7 @@ impl Workspace {
                 "in a scene reviewed in the active pass",
             ),
             "workspace::NextSearchResult" | "workspace::PreviousSearchResult" => {
-                (self.has_search_results(cx), "after a search in Find in Project")
+                (self.has_search_results(cx), "after a search in Find in project")
             }
             "workspace::FocusEditor" => (self.pane.open.is_some(), "with something open"),
             "workspace::SplitPane" => (self.pane.open.is_some(), "with a document open"),

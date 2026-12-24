@@ -290,7 +290,7 @@ Every command, with its key in your keymap.
 | **Merge with next scene…** | {workspace::MergeWithNextScene} |
 | **Open selection in other pane** | {workspace::OpenToSide} |
 | **Split pane…** | {workspace::SplitPane} |
-| **Go to the other pane** | {workspace::FocusOtherPane} |
+| **Focus other pane** | {workspace::FocusOtherPane} |
 | **Close pane** | {workspace::ClosePane} |
 | **Back** | {workspace::Back} |
 | **Forward** | {workspace::Forward} |

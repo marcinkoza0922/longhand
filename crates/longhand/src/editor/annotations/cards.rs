@@ -198,9 +198,9 @@ impl SceneEditor {
             Kind::Todo | Kind::Provisional => {
                 let is_todo = a.kind == Kind::Todo;
                 let (label, accent, other_label, other_kind) = if is_todo {
-                    ("TODO", warning, "Mark provisional", Kind::Provisional)
+                    ("TODO", warning, "Mark as provisional", Kind::Provisional)
                 } else {
-                    ("Provisional", cyan, "Mark TODO", Kind::Todo)
+                    ("Provisional", cyan, "Mark as TODO", Kind::Todo)
                 };
                 let badge = div()
                     .px_1p5()

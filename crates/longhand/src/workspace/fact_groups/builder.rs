@@ -113,7 +113,7 @@ impl Workspace {
                 let ws_open = ws_open.clone();
                 Button::new("fact-builder-open-sheet")
                     .ghost()
-                    .label("Open sheet")
+                    .label("Open fact")
                     .on_click(move |_, window, cx| {
                         window.close_dialog(cx);
                         let ws_open = ws_open.clone();
