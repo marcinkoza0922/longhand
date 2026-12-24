@@ -255,7 +255,7 @@ fn marks_menu_checks_the_visible_kinds(cx: &mut TestAppContext) {
         cx.set_global(marks);
         assert_eq!(checked(cx), ["Entry Links *", "Comments *", "Findings *", "Revision Marks *", "Spelling and Grammar *"]);
         cx.set_global(MarkSettings { clean_page: true, ..marks });
-        assert_eq!(checked(cx), ["Clean Page *"]);
+        assert_eq!(checked(cx), ["Hide All Marks *"]);
     });
 }
 

@@ -5,7 +5,9 @@ use crate::{
     button::{Button, ButtonVariants},
     global_state::GlobalState,
     h_flex,
+    input::AnyInputState,
     menu::PopupMenu,
+    root::WindowState,
     scroll::ScrollableMask,
 };
 use gpui::{
@@ -31,6 +33,8 @@ pub struct AppMenuBar {
     menus: Vec<Entity<AppMenu>>,
     selected_index: Option<usize>,
     action_context: Option<FocusHandle>,
+    // longhand: keep the active input's selection highlighted while a menu is open.
+    selection_input: Option<AnyInputState>,
     scroll_handle: ScrollHandle,
     // longhand: a menu opened from the keyboard starts on its first item.
     select_first: bool,
@@ -47,6 +51,7 @@ impl AppMenuBar {
             let mut this = Self {
                 selected_index: None,
                 action_context: None,
+                selection_input: None,
                 menus: Vec::new(),
                 scroll_handle: ScrollHandle::new(),
                 select_first: false,
@@ -73,6 +78,10 @@ impl AppMenuBar {
             .collect();
         self.selected_index = None;
         self.action_context = None;
+        // longhand: release selection focus when menus are reloaded.
+        if let Some(input) = self.selection_input.take() {
+            input.set_selection_focus(None, cx);
+        }
         cx.notify();
     }
 
@@ -178,7 +187,17 @@ impl AppMenuBar {
     ) {
         if self.selected_index.is_none() && ix.is_some() {
             self.action_context = window.focused(cx);
+            // longhand: keep the focused input's selection highlighted while the menu is open.
+            self.selection_input = WindowState::try_update(window, cx, |state, _, _| {
+                state.focused_input.clone()
+            })
+            .flatten()
+            .filter(|input| input.focus_handle(cx).is_focused(window));
         } else if ix.is_none() {
+            // longhand: release selection focus when the menu bar closes.
+            if let Some(input) = self.selection_input.take() {
+                input.set_selection_focus(None, cx);
+            }
             if let Some(action_context) = self.action_context.as_ref() {
                 action_context.focus(window, cx);
             }
@@ -311,6 +330,10 @@ impl AppMenu {
         popup_menu.update(cx, |menu, _| menu.set_max_height(height));
 
         let focus_handle = popup_menu.read(cx).focus_handle(cx);
+        // longhand: keep the active input's selection highlighted while this menu is open.
+        if let Some(input) = self.menu_bar.read(cx).selection_input.clone() {
+            input.set_selection_focus(Some(focus_handle.clone()), cx);
+        }
         if !focus_handle.contains_focused(window, cx) {
             focus_handle.focus(window, cx);
         }

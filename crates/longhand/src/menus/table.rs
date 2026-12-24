@@ -212,7 +212,7 @@ pub const MENUS: &[Menu] = &[
             Item::Submenu {
                 label: "Marks",
                 items: &[
-                    cmd("Clean Page", "workspace::ToggleCleanPage"),
+                    cmd("Hide All Marks", "workspace::ToggleCleanPage"),
                     SEP,
                     cmd("Entry Links", "workspace::ToggleLinkMarks"),
                     cmd("Comments", "workspace::ToggleCommentMarks"),

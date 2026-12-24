@@ -49,7 +49,7 @@ mod style;
 pub mod to_codex;
 #[cfg(test)]
 mod tests;
-mod typewriter;
+pub(crate) mod typewriter;
 mod title;
 mod toolbar;
 mod visibility;
@@ -223,12 +223,8 @@ pub struct SceneEditor {
     /// The lit range and text length the dimming was last set for.
     lit: Option<(Range<usize>, usize)>,
     /// Typewriter scrolling (`typewriter`): whether the engine is set to
-    /// center the cursor, and whether the left button is down in the text.
-    centered: bool,
-    pointer_down: bool,
-    applied_surrounding: Option<Option<usize>>,
-    applied_smooth: Option<Option<std::time::Duration>>,
-    smooth_scroll_override: Option<Option<std::time::Duration>>,
+    /// center the cursor, and click/delay state.
+    typewriter: typewriter::State,
     /// Typographic autocorrect's last correction and undo steps.
     autocorrect: autocorrect::Autocorrect,
     _subscriptions: Vec<Subscription>,
@@ -349,11 +345,7 @@ impl SceneEditor {
             arrival_task: None,
             dim,
             lit: None,
-            centered: false,
-            pointer_down: false,
-            applied_surrounding: None,
-            applied_smooth: None,
-            smooth_scroll_override: None,
+            typewriter: typewriter::State::default(),
             autocorrect: autocorrect::Autocorrect::default(),
             _subscriptions: subscriptions,
         };

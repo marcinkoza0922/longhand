@@ -93,7 +93,7 @@ Both places, their search and the reset buttons are built from it.
   picker does) · Prose font (Source Serif 4 by default, then The system's
   serif and installed families), Size, Line height, Line length (`measure`), Paragraph spacing.
 - **Editor**: Autocorrect, Typewriter scrolling · Focus mode: Fullscreen,
-  Clean page in focus mode (`clean_page`), Undimmed text (`dim` controls paragraph, sentence or all text), Line length in
+  Hide all marks in focus mode (`clean_page`), Undimmed text (`dim` controls paragraph, sentence or all text), Line length in
   focus mode (`measure`). Both line length fields show Auto when blank.
   Clearing either field restores [automatic width](page-and-panels.md#the-page).
 - **Keyboard**: Keymap (Standard, Helix, Vim), Leader key (a key field:

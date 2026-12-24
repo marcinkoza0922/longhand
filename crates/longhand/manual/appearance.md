@@ -210,10 +210,10 @@ same command brings back what was shown before. You can still show a panel
 with its key while in focus mode. Longhand always starts outside focus
 mode.
 
-Focus mode hides the scene heading and turns on [Clean page](writing.md#clean-page).
-Turn off **Settings › Editor › Clean page in focus mode** to keep marks
-visible. You can still toggle Clean page while writing. Leaving focus mode
-restores the current layout's Clean page choice. If you switch layouts
+Focus mode hides the scene heading and turns on [Hide all marks](writing.md#hide-all-marks).
+Turn off **Settings › Editor › Hide all marks in focus mode** to keep marks
+visible. You can still toggle Hide all marks while writing. Leaving focus mode
+restores the current layout's Hide all marks choice. If you switch layouts
 while in focus mode, the new layout's panels appear when you leave it.
 
 By default, focus mode dims text outside the current paragraph.

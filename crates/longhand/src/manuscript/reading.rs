@@ -85,6 +85,7 @@ pub struct ReadingView {
     /// A focus or config change can rewrap paragraphs without resizing the pane.
     column: Pixels,
     prose_metrics: (f32, f32),
+    typewriter_on: bool,
 }
 
 impl EventEmitter<StoryEvent> for ReadingView {}
@@ -107,6 +108,7 @@ impl ReadingView {
             focus_mode: false,
             column: px(0.),
             prose_metrics: (0., 0.),
+            typewriter_on: false,
         };
         this.load(project);
         this

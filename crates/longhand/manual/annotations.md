@@ -112,7 +112,7 @@ the editor and click **Place at selection**; or delete it.
 
 Unlike comments, **TODO** and **provisional** marks label actual text in
 your scene that stays in the collated manuscript and exported files. They
-are highlighted clearly in the editor—even when **Clean page** is on—so
+are highlighted clearly in the editor—even when **Hide all marks** is on—so
 you can spot unfinished passages while writing or reviewing:
 
 - **TODO** text is enclosed in a rounded warning-colored box.
@@ -358,4 +358,4 @@ Turn on **Check scene while typing** for a count in the status bar after
 you pause. Click the count to see the matches. This uses saved rules
 and checks only the current scene.
 Longhand remembers this choice on this device. The count disappears
-in Clean Page and when you hide spelling and grammar marks.
+in Hide all marks and when you hide spelling and grammar marks.

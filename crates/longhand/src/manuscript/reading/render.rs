@@ -73,7 +73,18 @@ impl ReadingView {
         };
         // The column, centred on the sheet. Inline editors supply their own
         // TEXT_PADDING so their text aligns with rendered paragraphs.
-        let col = div().w_full().max_w(self.column).when(!is_editor, |d| d.px(px(PADDING))).child(row);
+        let is_last = ix + 1 == self.rows.len();
+        let bottom_pad = if is_last && self.typewriter_on {
+            px((self.list.viewport_bounds().size.height.as_f32() * 0.5).max(0.))
+        } else {
+            px(0.)
+        };
+        let col = div()
+            .w_full()
+            .max_w(self.column)
+            .when(!is_editor, |d| d.px(px(PADDING)))
+            .when(bottom_pad > px(0.), |d| d.pb(bottom_pad))
+            .child(row);
         div().w_full().flex().justify_center().child(col).into_any_element()
     }
 
@@ -170,6 +181,15 @@ fn combine(styles: Vec<(std::ops::Range<usize>, HighlightStyle)>) -> Vec<(std::o
 
 impl Render for ReadingView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let typewriter_on = crate::editor::typewriter::enabled(cx);
+        let became_typewriter = typewriter_on && !self.typewriter_on;
+        if self.typewriter_on != typewriter_on {
+            self.typewriter_on = typewriter_on;
+            self.list.remeasure();
+        }
+        if became_typewriter {
+            self.schedule_typewriter_center(window, cx);
+        }
         let (size, line_height) = prose_size(cx);
         let prose_metrics = (line_height, paragraph_spacing(cx));
         let column = prose_column_width(self.focus_mode, window, cx);

@@ -153,13 +153,16 @@ impl ReadingView {
                 if changed {
                     cx.emit(StoryEvent::Selected(Some(BinderRef::Scene(scene_id.clone()))));
                 }
+                self.schedule_typewriter_center(window, cx);
                 cx.notify();
             }
             SceneEditorEvent::HeightChanged => {
                 self.list.remeasure();
+                self.schedule_typewriter_center(window, cx);
                 cx.notify();
             }
             SceneEditorEvent::SelectionChanged => {
+                self.schedule_typewriter_center(window, cx);
                 cx.notify();
             }
             SceneEditorEvent::BoundaryUp => {
@@ -184,6 +187,35 @@ impl ReadingView {
             | SceneEditorEvent::AddToDictionary(_)
             | SceneEditorEvent::IgnoreDiagnostic { .. } => {}
         }
+    }
+
+    /// Scroll the continuous draft list so the active inline editor's caret
+    /// sits at the vertical middle of the viewport when typewriter scrolling
+    /// is enabled (and not paused for a click/drag).
+    pub(super) fn schedule_typewriter_center(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if !crate::editor::typewriter::enabled(cx) {
+            return;
+        }
+        let this = cx.entity().downgrade();
+        window.on_next_frame(move |_, cx| {
+            this.update(cx, |view, cx| {
+                let Some(editor) = view.active_editor() else { return };
+                if !editor.read(cx).centering(cx) {
+                    return;
+                }
+                let Some(caret) = editor.read(cx).caret_bounds(cx) else { return };
+                let viewport = view.list.viewport_bounds();
+                if viewport.size.height <= px(0.) {
+                    return;
+                }
+                let delta = caret.center().y - viewport.center().y;
+                if delta.abs() > px(1.) {
+                    view.list.scroll_by(delta);
+                    cx.notify();
+                }
+            })
+            .ok();
+        });
     }
 
     pub(super) fn recompute_words(&mut self) {
