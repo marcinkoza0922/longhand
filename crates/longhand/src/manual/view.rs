@@ -296,13 +296,13 @@ impl ManualView {
 
     // Past the manual's own pages, Back and Forward go on to the documents
     // open before it and after it.
-    fn on_back(&mut self, _: &Back, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn on_back(&mut self, _: &Back, window: &mut Window, cx: &mut Context<Self>) {
         if !self.travel(true, cx) {
             window.dispatch_action(Box::new(crate::workspace::Back), cx);
         }
     }
 
-    fn on_forward(&mut self, _: &Forward, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn on_forward(&mut self, _: &Forward, window: &mut Window, cx: &mut Context<Self>) {
         if !self.travel(false, cx) {
             window.dispatch_action(Box::new(crate::workspace::Forward), cx);
         }

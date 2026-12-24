@@ -133,3 +133,28 @@ fn manual_header_search_finds_across_chapters_and_opens_the_result(cx: &mut Test
     cx.run_until_parked();
     assert_eq!(manual_at(&workspace, cx).as_deref(), Some("writing.md"));
 }
+
+#[gpui::test]
+fn manual_back_and_forward_buttons_work_while_binder_is_focused(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    cx.simulate_keystrokes("f1");
+    cx.run_until_parked();
+    assert_eq!(manual_at(&workspace, cx).as_deref(), Some("writing.md"));
+
+    // Visit a second chapter in the manual, then move focus to the binder.
+    cx.simulate_keystrokes("]");
+    cx.run_until_parked();
+    assert_eq!(manual_at(&workspace, cx).as_deref(), Some("structure.md"));
+    cx.simulate_keystrokes("ctrl-1");
+    cx.run_until_parked();
+
+    let back = cx.debug_bounds("manual-back").expect("manual Back button rendered");
+    cx.simulate_click(back.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(manual_at(&workspace, cx).as_deref(), Some("writing.md"));
+
+    let forward = cx.debug_bounds("manual-forward").expect("manual Forward button rendered");
+    cx.simulate_click(forward.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(manual_at(&workspace, cx).as_deref(), Some("structure.md"));
+}

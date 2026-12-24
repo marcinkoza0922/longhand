@@ -18,13 +18,20 @@ impl ManualView {
     fn render_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let tip = |label: &str, action: &dyn Action| keys::tooltip(label, action, cx);
-        let button = |id: &'static str, label: &'static str, tooltip: SharedString, action: Box<dyn Action>| {
+        let button = |id: &'static str, label: &'static str, tooltip: SharedString, back: bool| {
             Button::new(id)
+                .debug_selector(move || id.to_owned())
                 .ghost()
                 .xsmall()
                 .label(label)
                 .tooltip(tooltip)
-                .on_click(move |_, window, cx| window.dispatch_action(action.boxed_clone(), cx))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    if back {
+                        this.on_back(&Back, window, cx);
+                    } else {
+                        this.on_forward(&Forward, window, cx);
+                    }
+                }))
         };
         let back = match self.back.is_empty() {
             true => "Nowhere to go back to yet".into(),
@@ -52,11 +59,8 @@ impl ManualView {
             .child(
                 h_flex()
                     .gap_1()
-                    .child(button("manual-back", "Back", back, Box::new(Back)).disabled(self.back.is_empty()))
-                    .child(
-                        button("manual-forward", "Forward", forward, Box::new(Forward))
-                            .disabled(self.forward.is_empty()),
-                    ),
+                    .child(button("manual-back", "Back", back, true).disabled(self.back.is_empty()))
+                    .child(button("manual-forward", "Forward", forward, false).disabled(self.forward.is_empty())),
             )
     }
 
