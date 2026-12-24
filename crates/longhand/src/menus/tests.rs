@@ -116,7 +116,7 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
         assert!(labels(story).contains(&"Project Review".to_owned()));
         let view = labels(find(&menus, "View"));
         assert!(view.contains(&"Continuous Draft".to_owned()));
-        assert!(view.contains(&"Reader Mode".to_owned()));
+        assert!(view.contains(&"Review Mode".to_owned()));
         assert_eq!(
             labels(submenu(story, "Revision Pass")),
             [

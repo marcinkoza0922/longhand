@@ -18,13 +18,13 @@ use longhand_core::language::{DiagnosticKind, Fix};
 use longhand_core::scene::can_split;
 
 use super::annotations::{
-    AddComment, AddProvisionalText, AddSuggestion, AddTodoText, ClearDraftMark, DontLinkHere, LinkSelectionToEntity,
+    AddComment, AddProvisionalText, AddTodoText, ClearDraftMark, DontLinkHere, LinkSelectionToEntity,
     MarkAsProvisional, MarkAsTodo,
 };
 use super::diagnostics::{AddWordToDictionary, IgnoreDiagnostic};
 use super::{GoToEntity, GoToEntityToSide, SceneEditor};
 use super::to_codex::{AddAlias, AddToCodex};
-use crate::workspace::{AddToFinding, NewEntity, NewFinding, SplitScene};
+use crate::workspace::{NewEntity, SplitScene};
 
 actions!(
     scene_editor,
@@ -89,7 +89,6 @@ impl SceneEditor {
                 }));
         if prose.scene {
             notes.push(("Add comment…".into(), Box::new(AddComment)));
-            notes.push(("Suggest a replacement…".into(), Box::new(AddSuggestion)));
             if !has_draft_mark {
                 notes.push(("Mark as TODO…".into(), Box::new(MarkAsTodo)));
                 notes.push(("Mark as provisional…".into(), Box::new(MarkAsProvisional)));
@@ -105,10 +104,6 @@ impl SceneEditor {
                 "Clear provisional mark"
             };
             notes.push((label.into(), Box::new(ClearDraftMark)));
-        }
-        if annotations && self.annotation_range(cx).is_some() {
-            notes.push(("New finding from selection…".into(), Box::new(NewFinding)));
-            notes.push(("Add selection to finding…".into(), Box::new(AddToFinding)));
         }
         if let Some(name) = self.name_for_codex(cx) {
             // With a selection New entry… does it, and has a key to show.

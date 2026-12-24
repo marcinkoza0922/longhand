@@ -150,6 +150,9 @@ impl Workspace {
     /// Whether the inspector could have something to say about the open
     /// document. The story views' selection comes and goes, so theirs stays.
     fn has_details(&self) -> bool {
+        if self.in_review_mode() {
+            return true;
+        }
         match self.pane.open.as_ref().map(|open| &open.doc) {
             Some(Doc::Manuscript(doc)) => {
                 doc.has_scenes() || matches!(self.pane.target(), Some(BinderRef::Section(_))) || self.has_section_fields()
@@ -178,6 +181,9 @@ impl Workspace {
     /// Whether the inspector is shown: as the writer chose, but where there
     /// is nothing to inspect only if they opened it there.
     pub(super) fn inspector_shown(&self) -> bool {
+        if self.in_review_mode() {
+            return self.show_inspector;
+        }
         if self.manuscript().is_some_and(|doc| doc.has_scenes()) {
             return self
                 .view_states
@@ -193,7 +199,9 @@ impl Workspace {
     /// is nothing to inspect, that is for this page only, not a choice to keep.
     pub(super) fn set_inspector_shown(&mut self, shown: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.panels.prefer_panes = false;
-        if self.manuscript().is_some_and(|doc| doc.has_scenes()) {
+        if self.in_review_mode() {
+            self.show_inspector = shown;
+        } else if self.manuscript().is_some_and(|doc| doc.has_scenes()) {
             self.view_states.entry("planning".into()).or_default().insert("inspector".into(), shown.into());
         } else if self.has_details() {
             self.show_inspector = shown;
@@ -352,6 +360,15 @@ impl Workspace {
         self.bottom_panel.update(cx, |panel, cx| panel.set_width(width, cx));
         self.history_view.update(cx, |view, cx| view.set_width(width, cx));
         let (height, max) = self.bottom_height(window);
+        let center_height = (window.viewport_size().height
+            - if self.in_focus_mode() { px(0.) } else { px(60.) }
+            - if self.show_bottom_panel { height } else { px(0.) })
+        .max(MIN_EDITOR_HEIGHT);
+        let top = if self.in_review_mode() {
+            self.render_review_mode(width, center_height, window, cx).into_any_element()
+        } else {
+            self.zoomable(self.render_panes(width, window, cx), cx).into_any_element()
+        };
         let collapsing = self.panels.rows.read(cx).collapsing_panel() == Some(BOTTOM_IX);
         let bottom = resizable_panel()
             .size(height)
@@ -363,7 +380,7 @@ impl Workspace {
         let this = cx.entity().downgrade();
         v_resizable("editor-area")
             .with_state(&self.panels.rows)
-            .child(resizable_panel().child(self.zoomable(self.render_panes(width, window, cx), cx)))
+            .child(resizable_panel().child(top))
             .child(bottom)
             .on_resize(move |_, window, cx| {
                 this.update(cx, |this, cx| this.on_rows_dragged(window, cx)).ok(); // closing

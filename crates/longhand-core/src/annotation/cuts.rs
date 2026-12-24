@@ -44,7 +44,6 @@ impl Annotation {
             | Kind::NoLink
             | Kind::Revision
             | Kind::NextTime
-            | Kind::Bookmark
             | Kind::ReaderHighlight
             | Kind::Todo
             | Kind::Provisional

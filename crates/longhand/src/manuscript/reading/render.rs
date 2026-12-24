@@ -234,8 +234,8 @@ impl Render for ReadingView {
             .child(
                 header(cx)
                     .items_center()
-                    .child(Button::new("reader-mode").small().label("Reader mode")
-                        .on_click(|_, window, cx| window.dispatch_action(crate::workspace::reader::ReaderMode.boxed_clone(), cx)))
+                    .child(Button::new("review-mode").small().label("Review mode")
+                        .on_click(|_, window, cx| window.dispatch_action(crate::workspace::review_mode::ReviewMode.boxed_clone(), cx)))
                     .child(div().min_w_0().truncate().text_sm().child(self.title.clone()))
                     .child(div().flex_none().text_xs().text_color(muted).child(words(self.words)))
                     .children(add_child)

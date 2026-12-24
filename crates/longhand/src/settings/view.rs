@@ -25,7 +25,7 @@ use super::search::{self, Hit};
 use super::source::SettingsSource;
 
 mod bindings_page;
-mod choices;
+pub(crate) mod choices;
 mod controls;
 mod render;
 mod rules;

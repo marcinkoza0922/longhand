@@ -287,7 +287,6 @@ pub fn scene_draft_marks(project: &Project, scene: &Slug) -> DraftMarkCounts {
                 | Kind::NextTime
                 | Kind::Cut
                 | Kind::SceneVersion
-                | Kind::Bookmark
                 | Kind::ReaderHighlight
                 | Kind::Other(_) => {}
             }

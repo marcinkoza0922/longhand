@@ -63,6 +63,8 @@ pub struct PickerItem {
     /// Other words the item is known by ("preferences" for Settings),
     /// fuzzy-matched after the label and detail, before the search text.
     pub keywords: Vec<SharedString>,
+    /// Render the item's label in this font family (for font preview pickers).
+    pub font_family: Option<SharedString>,
     /// Can't be used here: drawn dim and listed after the others. It can
     /// still be picked, and then says why not.
     pub dimmed: bool,
@@ -80,6 +82,7 @@ impl PickerItem {
             aliases: &[],
             search_text: None,
             keywords: Vec::new(),
+            font_family: None,
             dimmed: false,
             note: None,
         }
@@ -112,6 +115,11 @@ impl PickerItem {
 
     pub fn keywords<S: Into<SharedString>>(mut self, keywords: impl IntoIterator<Item = S>) -> Self {
         self.keywords = keywords.into_iter().map(Into::into).collect();
+        self
+    }
+
+    pub fn font_family(mut self, family: impl Into<SharedString>) -> Self {
+        self.font_family = Some(family.into());
         self
     }
 

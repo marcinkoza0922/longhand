@@ -262,7 +262,7 @@ impl SceneEditor {
                     .when(!a.body.is_empty(), |card| card.child(body_text(&a.body)))
                     .child(buttons)
             }
-            Kind::Link | Kind::Cut | Kind::SceneVersion | Kind::Bookmark | Kind::ReaderHighlight | Kind::Other(_) => return None,
+            Kind::Link | Kind::Cut | Kind::SceneVersion | Kind::ReaderHighlight | Kind::Other(_) => return None,
         };
         Some(card.into_any_element())
     }

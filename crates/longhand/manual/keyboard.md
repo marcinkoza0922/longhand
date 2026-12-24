@@ -315,7 +315,7 @@ Every command, with its key in your keymap.
 | **Open the corkboard** | {workspace::OpenCorkboard} |
 | **Open the outline** | {workspace::OpenOutline} |
 | **Continuous draft** | {workspace::OpenReading} |
-| **Reader mode** | {workspace::ReaderMode} |
+| **Review mode** | {workspace::ReviewMode} |
 | **Open the timeline** | {workspace::OpenTimeline} |
 | **Open the knowledge matrix** | {workspace::OpenKnowledge} |
 | **Open the thread graph** | {workspace::OpenThreads} |

@@ -322,7 +322,6 @@ impl SceneAnnotations {
             | Kind::NextTime
             | Kind::Cut
             | Kind::SceneVersion
-            | Kind::Bookmark
             | Kind::ReaderHighlight
             | Kind::Other(_) => return,
         };
@@ -393,7 +392,7 @@ impl SceneAnnotations {
                     Kind::Link => Some(LinkOverride { range, target: Some(a.target.clone()?) }),
                     Kind::NoLink => Some(LinkOverride { range, target: None }),
                     Kind::Comment | Kind::Suggestion | Kind::Revision | Kind::NextTime | Kind::Cut
-                    | Kind::SceneVersion | Kind::Bookmark | Kind::ReaderHighlight | Kind::Todo | Kind::Provisional
+                    | Kind::SceneVersion | Kind::ReaderHighlight | Kind::Todo | Kind::Provisional
                     | Kind::Other(_) => None,
                 }
             })

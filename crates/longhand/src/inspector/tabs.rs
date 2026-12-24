@@ -219,6 +219,13 @@ impl Inspector {
         self.tab
     }
 
+    pub(crate) fn show_review_tab(&mut self, cx: &mut Context<Self>) {
+        if self.tab != InspectorTab::Review {
+            self.tab = InspectorTab::Review;
+            cx.notify();
+        }
+    }
+
     pub fn collapsed_overrides(&self) -> Vec<String> {
         serialize_overrides(&self.section_overrides)
     }

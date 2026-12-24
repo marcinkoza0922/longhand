@@ -207,7 +207,7 @@ pub const MENUS: &[Menu] = &[
             cmd("Progress", "workspace::OpenProgress"),
             SEP,
             cmd("Focus Mode", "workspace::ToggleFocusMode"),
-            cmd("Reader Mode", "workspace::ReaderMode"),
+            cmd("Review Mode", "workspace::ReviewMode"),
             cmd("Typewriter Scrolling", "workspace::ToggleTypewriterScrolling"),
             Item::Submenu {
                 label: "Marks",

@@ -115,7 +115,7 @@ The app, its messages and the manual say (milestone 19):
 | Customize project… | New project… |
 
 - **Continuous draft** lets the writer edit consecutive scenes on one page.
-  **Reader mode** shows the compiled book.
+  **Review mode** shows the collated book with review tools and sidebars.
 - **Scene review** follows the selected scene. **Project review** gathers
   items across the project, plus spelling and grammar for the open document.
 - **Style sheet** is the writer's [editorial document](../improvements/editorial-guidelines.md) for spellings and conventions. An item in the Codex is still an entry.

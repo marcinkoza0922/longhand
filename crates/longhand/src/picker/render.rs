@@ -42,7 +42,14 @@ impl Picker {
                 .when(!creates, |this| {
                     this.children(item.icon.clone().map(|path| Icon::empty().path(path).small().text_color(muted)))
                 })
-                .child(div().min_w_0().when(!creates, |this| this.flex_none()).truncate().child(label))
+                .child(
+                    div()
+                        .min_w_0()
+                        .when(!creates, |this| this.flex_none())
+                        .when_some(item.font_family.clone(), |this, fam| this.font_family(fam))
+                        .truncate()
+                        .child(label),
+                )
                 .children(item.detail.clone().map(|d| div().flex_1().min_w_0().truncate().text_color(muted).child(d)))
                 .when(item.detail.is_none(), |this| this.child(div().flex_1()))
                 .children(item.keys.clone().map(|k| Kbd::label(k).flex_none()))

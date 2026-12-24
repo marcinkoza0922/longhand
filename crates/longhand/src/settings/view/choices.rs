@@ -70,7 +70,7 @@ struct FontNames(std::rc::Rc<Vec<String>>);
 
 impl Global for FontNames {}
 
-fn font_names(cx: &mut App) -> std::rc::Rc<Vec<String>> {
+pub(crate) fn font_names(cx: &mut App) -> std::rc::Rc<Vec<String>> {
     if let Some(names) = cx.try_global::<FontNames>() {
         return names.0.clone();
     }

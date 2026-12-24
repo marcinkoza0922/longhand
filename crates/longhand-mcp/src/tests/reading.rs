@@ -317,7 +317,7 @@ fn revision_marks_and_writing_aids_are_not_listed_and_survive_agent_writes() {
     // An empty mark: text the writer deleted.
     let at = PROSE.find(" The harbourmaster").unwrap();
     annotations.add(Annotation::revision("dialogue", " Nobody else."), Some(at..at), PROSE);
-    let aids = [Kind::NextTime, Kind::Cut, Kind::SceneVersion, Kind::Bookmark, Kind::ReaderHighlight];
+    let aids = [Kind::NextTime, Kind::Cut, Kind::SceneVersion, Kind::ReaderHighlight];
     for kind in aids.iter().cloned() {
         let mut note = Annotation::new(kind, "human");
         note.body = "Alternate ending".into();
