@@ -4,11 +4,12 @@
 
 use std::collections::BTreeMap;
 use std::ops::Range;
+use std::sync::Arc;
 
 use gpui_kit::*;
 use longhand_core::annotation::Kind;
 use longhand_core::manuscript::{
-    Block, Inline,
+    Block, Figure, Inline,
     sample::Sample,
     visible::{self, VisibleParagraph},
 };
@@ -63,6 +64,8 @@ pub(super) struct Content {
     pub highlights: BTreeMap<Slug, Vec<Range<usize>>>,
     /// Open editorial marks (drawn when `show_marks` is on).
     pub marks: BTreeMap<Slug, Vec<MarkSpan>>,
+    /// Decoded manuscript images for Review mode rendering.
+    pub assets: BTreeMap<String, Arc<Image>>,
 }
 
 #[derive(Default)]
@@ -73,6 +76,8 @@ pub(super) struct Row {
     pub section: Option<Slug>,
     /// Visible, non-selectable delimiter emitted at the start of every scene.
     pub delimiter: Option<(Slug, String)>,
+    /// Block figure, plate, or spread rendered inline in Review mode.
+    pub figure: Option<Figure>,
     pub passage: Option<(Slug, VisibleParagraph)>,
     pub references: Vec<(Range<usize>, usize)>,
     pub is_note: bool,
@@ -231,7 +236,10 @@ impl Content {
     }
 
     pub fn compile(project: &Project, sample: &Sample) -> Self {
-        let mut content = Self::default();
+        let mut content = Self {
+            assets: super::images::decode_assets(&sample.book.assets),
+            ..Self::default()
+        };
         let mut notes = BTreeMap::new();
         let book = &sample.book;
         for (index, (ch, chapter)) in book.chapters.iter().zip(&sample.chapters).enumerate() {
@@ -318,7 +326,13 @@ impl Content {
                     );
                 }
                 Block::Raw(t) => row.push(t, HighlightStyle::default()),
-                Block::Image(_) => continue, // Full rendering in Phase 3.
+                Block::Image(fig) => {
+                    self.rows.push(Row {
+                        figure: Some(fig.clone()),
+                        ..Default::default()
+                    });
+                    continue;
+                }
                 Block::SceneBreak => row = Row::title("⁂", None),
                 Block::Centered(children) | Block::Quote(children) => {
                     self.append(children, id, maps, center || matches!(block, Block::Centered(_)), is_note);

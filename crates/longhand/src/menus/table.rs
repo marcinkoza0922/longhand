@@ -182,6 +182,7 @@ pub const MENUS: &[Menu] = &[
             cmd("Paste as Plain Text", "scene_editor::PastePlain"),
             SEP,
             cmd("Quote", "scene_editor::ToggleQuote"),
+            cmd("Image…", "scene_editor::InsertImage"),
             cmd("Scene Break", "scene_editor::InsertSceneBreak"),
         ],
     },

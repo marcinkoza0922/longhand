@@ -525,6 +525,7 @@ pub(super) const KEYWORDS: &[(&str, &[&str])] = &[
     ("scene_editor::IgnoreDiagnostic", &["ignore", "silence", "dismiss", "suppress", "false positive", "harper"]),
     ("scene_editor::LinkSelectionToEntity", &["link to entity", "mention", "character", "tag"]),
     ("scene_editor::DontLinkHere", &["unlink", "not a name", "ignore"]),
+    ("scene_editor::InsertImage", &["image", "picture", "photo", "illustration", "figure", "plate", "spread", "media"]),
     ("scene_editor::InsertSceneBreak", &["section break", "separator", "asterism", "dinkus"]),
     ("scene_editor::ToggleQuote", &["blockquote", "epigraph", "indent"]),
     ("scene_editor::ToggleItalic", &["emphasis", "underline"]),

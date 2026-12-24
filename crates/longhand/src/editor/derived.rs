@@ -12,7 +12,10 @@ use longhand_core::num::LossyFrom;
 use longhand_core::text::word_count;
 
 use super::{SceneEditor, SceneEditorEvent, ProseKind, spacing};
-use super::style::{TOKEN_BREAK, TOKEN_FOOTNOTE, TOKEN_MARKER, TOKEN_QUOTE, paragraph_spacing, style_for};
+use super::style::{
+    TOKEN_BLOCK_IMAGE, TOKEN_BREAK, TOKEN_FOOTNOTE, TOKEN_INLINE_IMAGE, TOKEN_MARKER, TOKEN_QUOTE,
+    paragraph_spacing, style_for,
+};
 
 impl SceneEditor {
     /// Exact edits, before the `Change` they belong to: move whatever is
@@ -63,6 +66,7 @@ impl SceneEditor {
         self.words = word_count(&self.text);
         self.spans = markdown::spans(&self.text);
         self.concealed = markdown::concealed_from_spans(&self.text, &self.spans);
+        self.refresh_images(cx);
         let overrides = self.link_overrides();
         if let Some(links) = &mut self.links {
             links.refresh(&self.text, &overrides);
@@ -160,6 +164,12 @@ impl SceneEditor {
             ProseKind::PlainText => (Vec::new(), Vec::new()),
             ProseKind::Formatted => spacing::compute(&self.text, &self.concealed, self.paragraph_spacing),
         };
+        if self.kind == ProseKind::Formatted && !self.images.spans.is_empty() {
+            let (size, line_height) = super::style::prose_size(cx);
+            let row_px = f32::from(size) * line_height;
+            let blocks = self.images.block_heights(560., row_px);
+            spacing::apply_block_images(&mut heights, &blocks);
+        }
         self.typography(&mut heights, cx);
         self.title_rows = self.title_rows(cx);
         if self.title_rows > 0 {
@@ -179,7 +189,9 @@ impl SceneEditor {
             if *state.text() != self.text.as_ref() {
                 return; // A change event is on its way and will call us again.
             }
-            if (self.kind == ProseKind::PlainText || self.concealed.is_empty()) && state.tokens().is_empty() {
+            if (self.kind == ProseKind::PlainText || (self.concealed.is_empty() && self.images.spans.is_empty()))
+                && state.tokens().is_empty()
+            {
                 self.hidden.clear();
                 return;
             }
@@ -187,7 +199,7 @@ impl SceneEditor {
             // existing token ranges with the edit. If every concealed token still
             // matches `state.token_spans()`, skip rebuilding `InputContent` and
             // calling `set_tokens` (which re-verifies the entire Rope).
-            if self.kind == ProseKind::Formatted {
+            if self.kind == ProseKind::Formatted && self.images.spans.is_empty() {
                 let existing = state.tokens();
                 let mut matched = 0usize;
                 let mut all_match = true;
@@ -227,24 +239,54 @@ impl SceneEditor {
         }
         self.hidden.clear();
         let mut content = InputContent::new(self.text.clone());
-        if self.kind == ProseKind::Formatted && !self.concealed.is_empty() {
-            content.reserve_tokens(self.concealed.len());
+        if self.kind == ProseKind::Formatted && (!self.concealed.is_empty() || !self.images.spans.is_empty()) {
+            let mut entries: Vec<(Range<usize>, &str, String)> = Vec::new();
             for concealed in &self.concealed {
                 let r = &concealed.range;
                 if cuts(r, selection.start) || cuts(r, selection.end) {
                     continue;
                 }
+                let (id, label) = match &concealed.kind {
+                    ConcealKind::Marker => (TOKEN_MARKER, String::new()),
+                    ConcealKind::Quote => (TOKEN_QUOTE, "Quote".to_owned()),
+                    ConcealKind::SceneBreak => (TOKEN_BREAK, "Scene break".to_owned()),
+                    ConcealKind::FootnoteRef(label) => (TOKEN_FOOTNOTE, label.clone()),
+                };
+                entries.push((r.clone(), id, label));
+            }
+            for span in &self.images.spans {
+                if !span.kind.is_block() {
+                    if cuts(&span.range, selection.start) || cuts(&span.range, selection.end) {
+                        continue;
+                    }
+                    let label = span.kind.primary_path().unwrap_or("image").to_owned();
+                    entries.push((span.range.clone(), TOKEN_INLINE_IMAGE, label));
+                }
+            }
+            for range in self.images.concealed_block_ranges(&self.text) {
+                if cuts(&range, selection.start) || cuts(&range, selection.end) {
+                    continue;
+                }
+                entries.push((range, TOKEN_BLOCK_IMAGE, "Image".to_owned()));
+            }
+            entries.sort_by_key(|(r, _, _)| (r.start, std::cmp::Reverse(r.end)));
+            content.reserve_tokens(entries.len());
+            let mut last_end = 0usize;
+            for (r, id, label) in entries {
+                if r.start < last_end || r.start >= r.end {
+                    continue;
+                }
                 let Some(raw) = self.text.get(r.clone()) else { continue };
-                let token = match &concealed.kind {
-                    ConcealKind::Marker => InlineToken::new(TOKEN_MARKER, raw),
-                    ConcealKind::Quote => InlineToken::new(TOKEN_QUOTE, raw).with_label("Quote"),
-                    ConcealKind::SceneBreak => InlineToken::new(TOKEN_BREAK, raw).with_label("Scene break"),
-                    ConcealKind::FootnoteRef(label) => InlineToken::new(TOKEN_FOOTNOTE, raw).with_label(label.as_str()),
+                let token = if label.is_empty() {
+                    InlineToken::new(id, raw)
+                } else {
+                    InlineToken::new(id, raw).with_label(label)
                 };
                 if content.try_push_token(r.clone(), token).is_err() {
                     continue;
                 }
-                self.hidden.push(r.clone());
+                last_end = r.end;
+                self.hidden.push(r);
             }
         }
         self.state.update(cx, |state, cx| {

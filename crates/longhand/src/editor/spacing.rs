@@ -25,6 +25,7 @@ use gpui_base::input::LineHeight;
 use gpui_kit::component::input::{Spacer, SpacerProvider};
 use gpui_kit::*;
 use longhand_core::markdown::{ConcealKind, Concealed};
+use longhand_core::num::LossyFrom;
 
 /// The spacers and line heights of one editor, recomputed from its text and settings.
 #[derive(Default)]
@@ -85,6 +86,23 @@ fn scene_break_lines(text: &str, concealed: &[Concealed]) -> Vec<usize> {
         out.push(line);
     }
     out
+}
+
+/// Apply `LineHeight` entries for concealed block image cards (figures, plates, spreads).
+/// Multi-line `::: spread` blocks distribute `total_rows` evenly across their lines.
+pub(super) fn apply_block_images(heights: &mut Vec<LineHeight>, blocks: &[(usize, usize, f32)]) {
+    if blocks.is_empty() {
+        return;
+    }
+    for &(start, end, total_rows) in blocks {
+        let count = end.saturating_sub(start).max(1);
+        heights.retain(|h| !(start..end).contains(&h.line()));
+        let per_line = (total_rows / f32::lossy_from(count)).max(0.25);
+        for line in start..end {
+            heights.push(LineHeight::new(line, per_line));
+        }
+    }
+    heights.sort_by_key(|h| h.line());
 }
 
 /// Compute scene-break spacers and blank-line paragraph heights in one pass.

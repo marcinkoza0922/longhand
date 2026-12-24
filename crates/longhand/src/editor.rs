@@ -34,6 +34,8 @@ mod diagnostics;
 pub(crate) mod draft;
 pub mod findings;
 mod focus;
+mod image_popover;
+mod images;
 mod lacks;
 mod links;
 pub mod marks;
@@ -60,7 +62,6 @@ pub use visibility::MarkSettings;
 pub const CONTEXT: &str = "SceneEditor";
 
 use derived::longhand_core_position;
-use style::render_token;
 pub(crate) use style::{paragraph_spacing, prose_column_width, prose_font, prose_size, style_for};
 
 actions!(
@@ -69,6 +70,7 @@ actions!(
         ToggleItalic,
         ToggleBold,
         InsertSceneBreak,
+        InsertImage,
         ToggleQuote,
         /// Open the entity whose name is under the cursor.
         GoToEntity,
@@ -184,6 +186,7 @@ pub struct SceneEditor {
     visibility: MarkSettings,
     /// The editor's spacers and line heights (`spacing`).
     spacing: std::rc::Rc<spacing::Spacing>,
+    images: images::ImageLayer,
     title: Option<title::Title>,
     title_rows: usize,
     /// `[prose] paragraph_spacing` as last applied.
@@ -262,7 +265,7 @@ impl SceneEditor {
                 .soft_wrap(true)
                 .searchable(false)
                 .default_value(prose_owned.clone());
-            state.set_token_renderer(Some(render_token));
+            state.set_token_renderer(Some(images::render_token_with_images(editor.clone())));
             state.set_scrollbar_renderer(Some(marks::scrollbar(editor)));
             state
         });
@@ -325,6 +328,7 @@ impl SceneEditor {
             marks,
             visibility: MarkSettings::default(),
             spacing,
+            images: images::ImageLayer::default(),
             title: None,
             title_rows: 0,
             paragraph_spacing: paragraph_spacing(cx),
