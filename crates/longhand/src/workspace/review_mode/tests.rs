@@ -40,6 +40,20 @@ fn review_mode_keeps_workspace_chrome_and_edits_passage(cx: &mut TestAppContext)
     ws.read_with(cx, |ws, _| {
         assert!(ws.in_review_mode());
         assert_eq!(ws.review_mode_active_scene(), Some(scene.clone()));
+        let session = ws.review_mode.open.as_ref().unwrap();
+        let delimiter_lines = session
+            .pages
+            .lines
+            .iter()
+            .filter(|l| session.content.rows[l.point.row].delimiter.is_some())
+            .count();
+        let delimiter_rows = session
+            .content
+            .rows
+            .iter()
+            .filter(|r| r.delimiter.is_some())
+            .count();
+        assert_eq!(delimiter_lines, delimiter_rows);
     });
     keys(cx, "home shift-right shift-right shift-right shift-right shift-right shift-right h");
     ws.read_with(cx, |ws, _| {

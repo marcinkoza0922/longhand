@@ -95,11 +95,15 @@ impl ReviewSession {
             for (row, p) in self.content.rows.iter().enumerate() {
                 if row > 0 && p.delimiter.is_none() {
                     let previous = row - 1;
-                    let byte = self.content.rows.get(previous).map_or(0, |r| r.text.len());
-                    pages.lines.push(Line {
-                        point: Place { row: previous, byte },
-                        end: byte,
-                    });
+                    if let Some(prev) = self.content.rows.get(previous)
+                        && prev.delimiter.is_none()
+                    {
+                        let byte = prev.text.len();
+                        pages.lines.push(Line {
+                            point: Place { row: previous, byte },
+                            end: byte,
+                        });
+                    }
                 }
                 if p.delimiter.is_some() {
                     pages.lines.push(Line {
