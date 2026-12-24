@@ -32,7 +32,7 @@ Open the **Scene cuts** section under **Scene review** in the inspector (it appe
 and what restoring it would change. Minus lines show the current draft
 and plus lines show the result.
 
-- **Go to place** takes you to the original position, if Longhand can find it.
+- **Jump to** takes you to the original position, if Longhand can find it.
 - **Copy** copies the selected part of the saved text, or all of it if
   nothing is selected. If the location is lost, paste it where you want it.
 - **Restore passage** puts the words back. **Restore version** first saves

@@ -178,7 +178,7 @@ impl Workspace {
                 )
                 .when_some(place.clone(), |bar, range| {
                     let (this, preview) = (this.clone(), preview.clone());
-                    bar.child(Button::new("cut-jump").ghost().label("Go to place").on_click(move |_, window, cx| {
+                    bar.child(Button::new("cut-jump").ghost().label("Jump to").on_click(move |_, window, cx| {
                         window.close_dialog(cx);
                         // The workspace may have gone with the dialog.
                         this.update(cx, |ws, cx| {
