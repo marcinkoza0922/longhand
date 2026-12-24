@@ -1,4 +1,5 @@
-//! Grouped, collapsible font family delegate for [`FontPicker`](super::FontPicker).
+//! Shared grouped, collapsible font combobox delegate with live typeface
+//! sample previews and cached installed font names.
 
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -12,18 +13,35 @@ use gpui_kit::*;
 /// Sample text rendered in each font's own typeface inside the list.
 const SAMPLE: &str = "Ag · Quick brown fox";
 
+/// The installed fonts' names, sorted, read once.
+struct FontNames(Rc<Vec<String>>);
+
+impl Global for FontNames {}
+
+pub(crate) fn font_names(cx: &mut App) -> Rc<Vec<String>> {
+    if let Some(names) = cx.try_global::<FontNames>() {
+        return names.0.clone();
+    }
+    let mut fonts = cx.text_system().all_font_names();
+    fonts.sort();
+    fonts.dedup();
+    let names = Rc::new(fonts);
+    cx.set_global(FontNames(names.clone()));
+    names
+}
+
 /// A group of installed font names sharing a common base family name.
 #[derive(Clone)]
-pub(super) struct FontGroup {
+pub(crate) struct FontGroup {
     /// Base family name (e.g. `"DejaVu Sans"` or `"Inter"`).
-    pub(super) family: String,
+    pub(crate) family: String,
     /// Full font names belonging to this family (always non-empty).
-    pub(super) members: Vec<String>,
+    pub(crate) members: Vec<String>,
 }
 
 /// Group sorted font names so variants like `"DejaVu Sans Condensed"` or
 /// `"Inter Display Black"` fold under their base family name.
-pub(super) fn group_fonts(names: &[String], exclude: &str) -> Vec<FontGroup> {
+pub(crate) fn group_fonts(names: &[String], exclude: &str) -> Vec<FontGroup> {
     let mut groups: Vec<FontGroup> = Vec::new();
     for name in names {
         if name == exclude {
@@ -46,23 +64,22 @@ pub(super) fn group_fonts(names: &[String], exclude: &str) -> Vec<FontGroup> {
     groups
 }
 
-/// Stored values corresponding to `FontValue::Option(ix)`.
-#[derive(Clone)]
-pub(super) struct FontOption {
-    pub(super) label: SharedString,
-    pub(super) preview_font: Option<SharedString>,
-    pub(super) value: Option<toml::Value>,
+/// Display metadata for a font entry shown inside [`FontDelegate`].
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) struct FontEntry {
+    pub(crate) label: SharedString,
+    pub(crate) preview_font: Option<SharedString>,
 }
 
 #[derive(Clone, PartialEq, Eq)]
-pub(super) enum FontValue {
-    /// Setting value index into `FontPicker::options`.
+pub(crate) enum FontValue {
+    /// Option index into the caller's font option list.
     Option(usize),
 }
 
 /// An entry shown in the font combobox list.
 #[derive(Clone)]
-pub(super) struct FontItem {
+pub(crate) struct FontItem {
     value: FontValue,
     label: SharedString,
     preview_font: Option<SharedString>,
@@ -91,11 +108,11 @@ impl SearchableListItem for FontItem {
 /// Callback invoked when the user clicks a family's expand chevron.
 type ToggleCallback = Rc<RefCell<Option<Box<dyn Fn(&str, &mut Window, &mut App)>>>>;
 
-/// Delegate backing the grouped font `ComboboxState`.
-pub(super) struct FontDelegate {
-    builtins: Vec<(usize, FontOption)>,
+/// Delegate backing a grouped font `ComboboxState`.
+pub(crate) struct FontDelegate {
+    builtins: Vec<(usize, FontEntry)>,
     groups: Vec<(FontGroup, Vec<usize>)>,
-    options: Vec<FontOption>,
+    entries: Vec<FontEntry>,
     expanded: Rc<RefCell<HashSet<String>>>,
     query: String,
     visible: Vec<FontItem>,
@@ -103,16 +120,16 @@ pub(super) struct FontDelegate {
 }
 
 impl FontDelegate {
-    pub(super) fn new(
-        builtins: Vec<(usize, FontOption)>,
+    pub(crate) fn new(
+        builtins: Vec<(usize, FontEntry)>,
         groups: Vec<(FontGroup, Vec<usize>)>,
-        options: Vec<FontOption>,
+        entries: Vec<FontEntry>,
         expanded: Rc<RefCell<HashSet<String>>>,
     ) -> Self {
         let mut this = Self {
             builtins,
             groups,
-            options,
+            entries,
             expanded,
             query: String::new(),
             visible: Vec::new(),
@@ -122,7 +139,7 @@ impl FontDelegate {
         this
     }
 
-    pub(super) fn set_on_toggle(&self, f: impl Fn(&str, &mut Window, &mut App) + 'static) {
+    pub(crate) fn set_on_toggle(&self, f: impl Fn(&str, &mut Window, &mut App) + 'static) {
         *self.on_toggle.borrow_mut() = Some(Box::new(f));
     }
 
@@ -157,7 +174,7 @@ impl FontDelegate {
                 // While searching, show all matching fonts flat so hits inside
                 // collapsed families are always visible.
                 for &ix in member_indices {
-                    if let Some(opt) = self.options.get(ix)
+                    if let Some(opt) = self.entries.get(ix)
                         && matches(&opt.label)
                     {
                         self.visible.push(FontItem {
@@ -174,7 +191,7 @@ impl FontDelegate {
             }
 
             let Some(&first_ix) = member_indices.first() else { continue };
-            let Some(first_opt) = self.options.get(first_ix) else { continue };
+            let Some(first_opt) = self.entries.get(first_ix) else { continue };
             if member_indices.len() == 1 {
                 self.visible.push(FontItem {
                     value: FontValue::Option(first_ix),
@@ -196,7 +213,7 @@ impl FontDelegate {
                 });
                 if is_expanded {
                     for &ix in member_indices.iter().skip(1) {
-                        if let Some(opt) = self.options.get(ix) {
+                        if let Some(opt) = self.entries.get(ix) {
                             self.visible.push(FontItem {
                                 value: FontValue::Option(ix),
                                 label: opt.label.clone(),
