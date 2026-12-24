@@ -97,3 +97,39 @@ fn the_manual_opens_again_at_startup_with_the_keyboard(cx: &mut TestAppContext) 
     cx.run_until_parked();
     assert_eq!(manual_at(&workspace, cx).as_deref(), Some("getting-started.md#getting-help"));
 }
+
+#[gpui::test]
+fn manual_header_search_finds_across_chapters_and_opens_the_result(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    cx.simulate_keystrokes("f1");
+    cx.run_until_parked();
+    assert_eq!(manual_at(&workspace, cx).as_deref(), Some("writing.md"));
+
+    // Ctrl+F focuses the single fuzzy search bar; typing searches every chapter.
+    cx.simulate_keystrokes("ctrl-f");
+    cx.simulate_input("typeface");
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, cx| {
+        let Some(Doc::Manual(view)) = ws.pane.open.as_ref().map(|o| &o.doc) else {
+            panic!("expected manual open");
+        };
+        assert_eq!(view.read(cx).query(), "typeface");
+        assert!(view.read(cx).hit_count() > 0, "keyword match across chapters");
+    });
+
+    // Enter opens the top result and clears the search.
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(manual_at(&workspace, cx).as_deref(), Some("appearance.md#prose-typography"));
+    workspace.read_with(cx, |ws, cx| {
+        let Some(Doc::Manual(view)) = ws.pane.open.as_ref().map(|o| &o.doc) else {
+            panic!("expected manual open");
+        };
+        assert!(view.read(cx).query().is_empty(), "search cleared after opening result");
+    });
+
+    // Back returns to where the writer was before searching.
+    cx.simulate_keystrokes("alt-left");
+    cx.run_until_parked();
+    assert_eq!(manual_at(&workspace, cx).as_deref(), Some("writing.md"));
+}

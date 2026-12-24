@@ -127,6 +127,16 @@ Preserve the editor's selection across temporary tools.
 - Use [empty states](README.md#empty-places) for the first useful action.
   When a filter hides every result, offer a way to clear it. Keep errors
   separate from empty results and explain how to retry.
+- Keep search bars consistent across the app in style and behavior, to the
+  extent practical. For page-level views with a sidebar rail (Settings,
+  Project settings, the manual), place a single cleanable `.small()` search
+  `Input` on the left side of the header beside the `text_lg` semibold title
+  (`gap_4`, `w(px(360.))`). Use ranked fuzzy matching across the whole view,
+  highlighting matched characters in result titles with bold `blue`, and
+  show an empty-results state with a **Clear search** action. Support
+  consistent keyboard flow: `Down`/`Up` move between the search field and
+  results, `Enter` opens or activates the result, and `Escape` clears the
+  search before leaving the view.
 - During a wait, keep context visible and prevent duplicate submissions.
   Show the outcome near the action. Reserve dialogs for decisions.
   Use motion only to clarify a change and respect reduced motion.

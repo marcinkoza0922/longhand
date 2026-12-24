@@ -1,5 +1,6 @@
-//! Drawing the manual: the chapter list, the toolbar (back, forward, find)
-//! and the page, one Markdown view per section.
+//! Drawing the manual: the header with its single fuzzy search bar (matching
+//! Settings), the chapter list on the left, and either the page (one
+//! Markdown view per section) or the ranked search results on the right.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
@@ -9,19 +10,64 @@ use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, Styl
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::super::chapters;
-use super::find::reveal_line;
-use super::{Back, CONTEXT, CloseFind, Find, FindNext, FindPrevious, Forward, MEASURE, ManualView, PAGE_CONTEXT};
-use crate::keys;
+use super::super::{chapters, search};
+use super::{Back, CONTEXT, Forward, MEASURE, ManualView, PAGE_CONTEXT, RESULT_CONTEXT, SEARCH_CONTEXT};
+use crate::{fuzzy, keys};
 
 impl ManualView {
+    fn render_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        let tip = |label: &str, action: &dyn Action| keys::tooltip(label, action, cx);
+        let button = |id: &'static str, label: &'static str, tooltip: SharedString, action: Box<dyn Action>| {
+            Button::new(id)
+                .ghost()
+                .xsmall()
+                .label(label)
+                .tooltip(tooltip)
+                .on_click(move |_, window, cx| window.dispatch_action(action.boxed_clone(), cx))
+        };
+        let back = match self.back.is_empty() {
+            true => "Nowhere to go back to yet".into(),
+            false => tip("Back to where you were", &Back),
+        };
+        let forward = match self.forward.is_empty() {
+            true => "Nowhere to go forward to: you haven't gone back".into(),
+            false => tip("Forward again", &Forward),
+        };
+        h_flex()
+            .flex_none()
+            .gap_4()
+            .px_4()
+            .py_2()
+            .border_b_1()
+            .border_color(theme.border)
+            .child(div().text_lg().font_semibold().child("Manual"))
+            .child(
+                div()
+                    .key_context(SEARCH_CONTEXT)
+                    .w(px(360.))
+                    .child(Input::new(&self.search).small().cleanable(true)),
+            )
+            .child(div().flex_1())
+            .child(
+                h_flex()
+                    .gap_1()
+                    .child(button("manual-back", "Back", back, Box::new(Back)).disabled(self.back.is_empty()))
+                    .child(
+                        button("manual-forward", "Forward", forward, Box::new(Forward))
+                            .disabled(self.forward.is_empty()),
+                    ),
+            )
+    }
+
     fn render_chapters(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let (muted, accent, selected_bg) = (theme.muted_foreground, theme.foreground, theme.list_active);
+        let searching = self.searching();
         let top = self.current_section();
         let mut list = v_flex().size_full().py_2().gap_0p5();
         for (ix, chapter) in chapters().iter().enumerate() {
-            let current = ix == self.chapter;
+            let current = !searching && ix == self.chapter;
             list = list.child(
                 div()
                     .id(("manual-chapter", ix))
@@ -34,7 +80,14 @@ impl ManualView {
                     .when(current, |this| this.bg(selected_bg).font_semibold().text_color(accent))
                     .hover(|this| this.bg(theme.list_hover))
                     .child(chapter.title.clone())
-                    .on_click(cx.listener(move |this, _, _, cx| this.go_to_place(ix, None, true, cx))),
+                    .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.go_to_place(ix, None, true, cx);
+                        this.clear_search(window, cx);
+                        if !this.search.focus_handle(cx).contains_focused(window, cx) {
+                            this.focus.focus(window, cx);
+                        }
+                    })),
             );
             if current {
                 // The chapter's sections, to jump to.
@@ -53,9 +106,11 @@ impl ManualView {
                             .text_color(if part == top { accent } else { muted })
                             .hover(|this| this.bg(theme.list_hover))
                             .child(p.section.title.clone())
-                            .on_click(cx.listener(move |this, _, _, cx| {
+                            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+                            .on_click(cx.listener(move |this, _, window, cx| {
                                 let chapter = this.chapter;
                                 this.go_to_place(chapter, Some(&anchor), true, cx);
+                                this.clear_search(window, cx);
                             })),
                     );
                 }
@@ -68,96 +123,96 @@ impl ManualView {
             .border_r_1()
             .border_color(theme.border)
             .bg(theme.sidebar)
-            .child(div().px_3().pt_2().text_xs().text_color(muted).child("MANUAL"))
             .child(div().flex_1().min_h_0().child(list.overflow_y_scrollbar().id("manual-chapters")))
     }
 
-    fn render_toolbar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        let tip = |label: &str, action: &dyn Action| keys::tooltip(label, action, cx);
-        let button = |id: &'static str, label: &'static str, tooltip: SharedString, action: Box<dyn Action>| {
-            Button::new(id)
-                .ghost()
-                .xsmall()
-                .label(label)
-                .tooltip(tooltip)
-                .on_click(move |_, window, cx| window.dispatch_action(action.boxed_clone(), cx))
-        };
-        let count = match (self.matches.len(), self.current) {
-            (0, _) => "No matches".to_owned(),
-            (n, Some(c)) => format!("{} of {n}", c + 1),
-            (n, None) => format!("{n} matches"),
-        };
-        let back = match self.back.is_empty() {
-            true => "Nowhere to go back to yet".into(),
-            false => tip("Back to where you were", &Back),
-        };
-        let forward = match self.forward.is_empty() {
-            true => "Nowhere to go forward to: you haven't gone back".into(),
-            false => tip("Forward again", &Forward),
-        };
-        h_flex()
-            .flex_none()
-            .gap_1()
-            .px_3()
-            .py_1()
-            .border_b_1()
-            .border_color(theme.border)
-            .child(
-                button("manual-back", "Back", back, Box::new(Back))
-                    .disabled(self.back.is_empty()),
-            )
-            .child(
-                button("manual-forward", "Forward", forward, Box::new(Forward))
-                    .disabled(self.forward.is_empty()),
-            )
-            .child(
+    fn render_results(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let mut rows: Vec<AnyElement> = Vec::new();
+        let hits = self.hits.clone();
+        for (ix, hit) in hits.into_iter().enumerate() {
+            let focus = self.result_rows.entry((hit.chapter, hit.anchor)).or_insert_with(|| cx.focus_handle()).clone();
+            let active = focus.contains_focused(window, cx);
+            let theme = cx.theme();
+            let (muted, accent) = (theme.muted_foreground, theme.blue);
+            let style = HighlightStyle { color: Some(accent), font_weight: Some(FontWeight::BOLD), ..Default::default() };
+            let ranges = fuzzy::highlight_ranges(&hit.label, &hit.positions, hit.label.len());
+            let title = StyledText::new(hit.label).with_highlights(ranges.into_iter().map(|r| (r, style)));
+            rows.push(
                 div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .px_2()
-                    .text_sm()
-                    .text_color(theme.muted_foreground)
-                    .child(self.shown_chapter().title.clone()),
+                    .w_full()
+                    .max_w(px(MEASURE))
+                    .child(
+                        v_flex()
+                            .id(("manual-result", ix))
+                            .key_context(RESULT_CONTEXT)
+                            .track_focus(&focus)
+                            .px_3()
+                            .py_2()
+                            .gap_0p5()
+                            .rounded_md()
+                            .cursor_pointer()
+                            .when(active, |this| this.bg(theme.list_active))
+                            .hover(|this| this.bg(theme.list_hover))
+                            .child(div().font_semibold().child(title))
+                            .children(hit.detail.map(|d| div().text_sm().text_color(muted).child(d)))
+                            .on_click(cx.listener(move |this, _, window, cx| this.open_hit(ix, window, cx))),
+                    )
+                    .into_any_element(),
+            );
+        }
+        let empty = rows.is_empty().then(|| {
+            let theme = cx.theme();
+            v_flex()
+                .w_full()
+                .max_w(px(MEASURE))
+                .gap_2()
+                .px_3()
+                .py_3()
+                .child(div().text_color(theme.muted_foreground).child("No section matches."))
+                .child(
+                    h_flex().child(
+                        Button::new("manual-search-clear")
+                            .ghost()
+                            .small()
+                            .label("Clear search")
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.clear_search(window, cx);
+                                this.search.focus_handle(cx).focus(window, cx);
+                            })),
+                    ),
+                )
+        });
+        div()
+            .relative()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .child(
+                v_flex()
+                    .id("manual-results")
+                    .size_full()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.results_scroll)
+                    .px_4()
+                    .py_3()
+                    .gap_1()
+                    .children(rows)
+                    .children(empty),
             )
-            .when(self.find_open, |this| {
-                this.child(div().w(px(220.)).child(Input::new(&self.find).small()))
-                    .child(div().text_xs().text_color(theme.muted_foreground).child(count))
-                    .child(button(
-                        "manual-find-previous",
-                        "Previous",
-                        tip("Previous match", &FindPrevious),
-                        Box::new(FindPrevious),
-                    ))
-                    .child(button("manual-find-next", "Next", tip("Next match", &FindNext), Box::new(FindNext)))
-                    .child(button("manual-find-close", "Close", tip("Stop finding", &CloseFind), Box::new(CloseFind)))
-            })
-            .when(!self.find_open, |this| {
-                this.child(button("manual-find", "Find", tip("Find in this chapter", &Find), Box::new(Find)))
-            })
-            .child(button(
-                "manual-search",
-                "Search the manual",
-                tip("Search every chapter", &crate::picker::Manual),
-                Box::new(crate::picker::Manual),
-            ))
+            .vertical_scrollbar(&self.results_scroll)
+            .into_any_element()
     }
 
-    fn render_page(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let this = cx.entity().downgrade();
-        let scroll = self.scroll.clone();
         let parts = self.parts.iter().map(|part| {
             let this = this.clone();
-            let scroll = scroll.clone();
             // The sections are the scrolled element's own children, so the
             // scroll handle can scroll to each.
             div().w_full().max_w(px(MEASURE)).px_8().pb_2().child(
-                TextView::new(&part.state)
-                    .on_link_click(move |url, _, _, cx| {
-                        this.update(cx, |view, cx| view.follow_link(url, cx)).ok();
-                    })
-                    .on_reveal(move |line, window, _| reveal_line(&scroll, line, window)),
+                TextView::new(&part.state).on_link_click(move |url, _, _, cx| {
+                    this.update(cx, |view, cx| view.follow_link(url, cx)).ok();
+                }),
             )
         });
         div()
@@ -182,22 +237,29 @@ impl ManualView {
                     .children(parts),
             )
             .vertical_scrollbar(&self.scroll)
+            .into_any_element()
     }
 }
 
 impl Render for ManualView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // A new keymap (another preset, the writer's file reloaded): write
-        // the page's keys again.
+        // the page's keys and search index again.
         let version = cx.key_bindings().borrow().version();
         if self.keymap != Some(version) {
             let place = self.place();
             self.load_chapter(self.chapter, cx);
+            self.entries = search::index(cx);
+            if self.searching() {
+                self.update_hits();
+            }
             self.pending = Some(place.section.min(self.parts.len().saturating_sub(1)));
         }
         // Scroll to the section asked for once every section is parsed, so
         // the ones above it have their heights.
-        if let Some(section) = self.pending {
+        if !self.searching()
+            && let Some(section) = self.pending
+        {
             let parsed =
                 self.parts.iter().all(|p| p.state.read(cx).rendered_text().source() == p.section.text.trim_end());
             if parsed {
@@ -212,9 +274,11 @@ impl Render for ManualView {
                 cx.notify();
             }
         }
-        if self.find_dirty && self.find_open {
-            self.update_matches(cx);
-        }
+        let body = if self.searching() {
+            self.render_results(window, cx)
+        } else {
+            self.render_page(cx)
+        };
         let theme = cx.theme();
         v_flex()
             .id("manual")
@@ -233,10 +297,11 @@ impl Render for ManualView {
             .on_action(cx.listener(Self::on_find_next))
             .on_action(cx.listener(Self::on_find_previous))
             .on_action(cx.listener(Self::on_close_find))
+            .on_action(cx.listener(Self::on_open_result))
             .size_full()
             .bg(theme.background)
             .text_color(theme.foreground)
-            .child(self.render_toolbar(cx))
+            .child(self.render_header(cx))
             .child(
                 h_flex()
                     .id("manual-body")
@@ -246,7 +311,7 @@ impl Render for ManualView {
                     .min_h_0()
                     .w_full()
                     .child(self.render_chapters(cx))
-                    .child(self.render_page(cx)),
+                    .child(body),
             )
     }
 }

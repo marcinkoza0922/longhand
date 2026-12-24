@@ -147,7 +147,7 @@ This manual is built into Longhand.
 
 The **Help** menu has all of these.
 
-The manual opens in the editor area, like a scene, with the list of chapters beside the page. On the welcome screen, before a project is open, it works the same and takes the place of the welcome screen; **Back to the welcome screen**, above it, or {longhand::CloseManual} returns. Opened from [Settings](settings.md) there, it returns to Settings instead. Click a chapter to read it. Links between chapters and to sections work as on a web page. Keys in the manual are shown as they are in the keymap you use, so if you change your keymap the manual changes with it; a command with no key says "not bound".
+The manual opens in the editor area, like a scene, with a search bar on the left side of the header and the list of chapters beside the page. Typing in **Search manual** searches every chapter by heading, keyword, and body text; press `Enter` or click a result to open it. On the welcome screen, before a project is open, it works the same and takes the place of the welcome screen; **Back to the welcome screen**, above it, or {longhand::CloseManual} returns. Opened from [Settings](settings.md) there, it returns to Settings instead. Click a chapter to read it. Links between chapters and to sections work as on a web page. Keys in the manual are shown as they are in the keymap you use, so if you change your keymap the manual changes with it; a command with no key says "not bound".
 
 While the manual has the keyboard:
 
@@ -158,10 +158,10 @@ While the manual has the keyboard:
 | Go to the top or the bottom | {manual::Top} / {manual::Bottom} |
 | Read the next or previous chapter | {manual::NextChapter} / {manual::PreviousChapter} |
 | Go back after following a link, or forward again | {manual::Back} / {manual::Forward} |
-| Find text on the page | {manual::Find} |
-| Go to the next or previous match | {manual::FindNext} / {manual::FindPrevious} |
+| Search across the manual | {manual::Find} |
+| Move to the next or previous search result | {manual::FindNext} / {manual::FindPrevious} |
 
-`Escape` closes the find field; pressed again, it goes back to the binder (on the welcome screen, back to the welcome screen).
+`Escape` clears the search field and returns focus to the page; pressed again, it goes back to the binder (on the welcome screen, back to the welcome screen).
 
 **Empty places.** Where there is nothing yet (a view with no events, an inspector section with no comments), Longhand says what the place is for, with buttons that start it. **Learn more** opens this manual at the section about it.
 

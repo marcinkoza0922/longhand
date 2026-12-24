@@ -1,17 +1,19 @@
-//! The manual as a read-only page in the editor area: the chapter list
-//! beside the page, links between chapters and to sections, keys for the
-//! active keymap, keyboard scrolling and find in the page
+//! The manual as a read-only page in the editor area: a header with a
+//! single fuzzy search bar over the entire manual (matching Settings), the
+//! chapter list beside the page, links between chapters and to sections,
+//! keys for the active keymap, and keyboard scrolling
 //! (`docs/design/ui/help.md`).
 //!
 //! A chapter is drawn as one Markdown view per section, in a scrolling
 //! column, so a section can be scrolled to the top and found again.
 
-use std::ops::Range;
+use std::collections::HashMap;
 
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::text::TextViewState;
 use gpui_kit::*;
 
+use super::search::{self, Entry, Hit};
 use super::{Chapter, Section, chapters, locate, resolve_link, sections};
 
 mod find;
@@ -33,18 +35,27 @@ actions!(
         /// Go back to where you were before following a link.
         Back,
         Forward,
-        /// Find text in this chapter.
+        /// Focus the manual's fuzzy search bar.
         Find,
+        /// Move to the next search result.
         FindNext,
+        /// Move to the previous search result.
         FindPrevious,
+        /// Clear search and return focus to the page.
         CloseFind,
+        /// Open the selected search result.
+        OpenResult,
     ]
 );
 
 pub const CONTEXT: &str = "Manual";
-/// The chapter list and the page, not the find field: the keys that move
+/// The chapter list and the page, not the search field: the keys that move
 /// around the page (and in Helix and Vim, letters) apply only here.
 pub const PAGE_CONTEXT: &str = "ManualPage";
+/// The search field's wrapper.
+pub const SEARCH_CONTEXT: &str = "ManualSearch";
+/// A search result row.
+pub const RESULT_CONTEXT: &str = "ManualResult";
 
 /// How far a line's scroll moves.
 const LINE: f32 = 48.;
@@ -68,45 +79,47 @@ pub struct ManualView {
     chapter: usize,
     parts: Vec<Part>,
     scroll: ScrollHandle,
+    results_scroll: ScrollHandle,
     /// The section to scroll to once the page is laid out.
     pending: Option<usize>,
     /// The section last gone to: until the page scrolls, that is where it
     /// is, even if the end of the chapter keeps it from the top of the page.
     anchored: Option<usize>,
-    /// The keymap the page's keys were written for.
+    /// The keymap the page's keys and search index were built for.
     keymap: Option<KeymapVersion>,
     back: Vec<Place>,
     forward: Vec<Place>,
-    find: Entity<InputState>,
-    find_open: bool,
-    /// Matches of the find query: part and range in its rendered text.
-    matches: Vec<(usize, Range<usize>)>,
-    current: Option<usize>,
-    /// The matches need finding again (the query or the page changed).
-    find_dirty: bool,
+    search: Entity<InputState>,
+    query: String,
+    entries: Vec<Entry>,
+    hits: Vec<Hit>,
+    /// Focus handles for search result rows, keyed by `(chapter, anchor)`.
+    result_rows: HashMap<(usize, String), FocusHandle>,
     _subscriptions: Vec<Subscription>,
 }
 
 impl ManualView {
     /// Open at `location` (`keyboard.md#pickers`), or at the start.
     pub fn new(location: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let find = cx.new(|cx| InputState::new(window, cx).placeholder("Find in this chapter"));
-        let subscriptions = vec![cx.subscribe_in(&find, window, Self::on_find_event)];
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search manual"));
+        let subscriptions = vec![cx.subscribe_in(&search, window, Self::on_search_event)];
+        let entries = search::index(cx);
         let mut this = Self {
             focus: cx.focus_handle(),
             chapter: 0,
             parts: Vec::new(),
             scroll: ScrollHandle::new(),
+            results_scroll: ScrollHandle::new(),
             pending: None,
             anchored: None,
             keymap: None,
             back: Vec::new(),
             forward: Vec::new(),
-            find,
-            find_open: false,
-            matches: Vec::new(),
-            current: None,
-            find_dirty: false,
+            search,
+            query: String::new(),
+            entries,
+            hits: Vec::new(),
+            result_rows: HashMap::new(),
             _subscriptions: subscriptions,
         };
         this.load_chapter(0, cx);
@@ -126,6 +139,16 @@ impl ManualView {
             Some(anchor) if !anchor.is_empty() => format!("{file}#{anchor}"),
             _ => file.to_owned(),
         }
+    }
+
+    #[cfg(test)]
+    pub fn query(&self) -> &str {
+        &self.query
+    }
+
+    #[cfg(test)]
+    pub fn hit_count(&self) -> usize {
+        self.hits.len()
     }
 
     /// The chapter shown. `chapter` only ever holds an index into
@@ -190,7 +213,6 @@ impl ManualView {
             })
             .collect();
         self.scroll.set_offset(point(px(0.), px(0.)));
-        self.find_dirty = true;
         cx.notify();
     }
 

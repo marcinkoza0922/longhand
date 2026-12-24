@@ -77,13 +77,22 @@ Settled while building it:
   binder's terms it is one item, `manual:`. Back and Forward return over
   followed links, chapter changes and F1 jumps.
 - **Keys of its own** (`manual::*`, the `Manual` context; the page and
-  chapter list are `ManualPage`, so letters still type in the find
+  chapter list are `ManualPage`, so letters still type in the search
   field). Standard: arrows, Page Up/Down and Space, Home/End, `[` and `]`
-  for chapters, Alt+Left/Right for back and forward, Ctrl+F, F3 and
-  Shift+F3 to find in the chapter, Escape to the binder. Helix and Vim:
-  `j`/`k`, Ctrl+D/U, `g g` and `g e` (`G` in Vim), `/`, `n`/`N`, Ctrl+O/I,
-  and the leader pickers. Find matches ASCII case-insensitively and
-  highlights every match in the chapter.
+  for chapters, Alt+Left/Right for back and forward, `Ctrl+F` to focus the
+  header search bar, `Down`/`Up` (or `F3`/`Shift+F3`) to step through
+  search results, `Enter` to open the selected result, `Escape` to clear
+  the search and then return to the binder. Helix and Vim: `j`/`k`,
+  `Ctrl+D`/`U`, `g g` and `g e` (`G` in Vim), `/` to focus the search bar,
+  `n`/`N`, `Ctrl+O`/`I`, and the leader pickers.
+- **Single header search bar.** The manual page has one fuzzy search bar on
+  the left side of the header beside the **Manual** title, matching
+  [Settings](settings.md#search) (`.small()`, `.cleanable(true)`,
+  `w(px(360.))`). Typing replaces the right pane with ranked fuzzy results
+  across every chapter and section (titles, then keywords, then every-word
+  body text), with bold `blue` title highlights. Picking a chapter or
+  result clears the search. The **Search the manual…** picker
+  (`Shift+F1`; `Space h`) remains available globally outside the manual.
 - **A command's keys outside its context** (for the manual and tooltips)
   are looked up in typical places, in order: the prose editor (in normal
   mode for Helix and Vim), an entity sheet's prose, the workspace, then
