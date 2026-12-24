@@ -162,6 +162,7 @@ pub struct SceneEditor {
     style_history: std::collections::BTreeMap<u64, draft::StyleEdit>,
     resolved_runs: std::cell::OnceCell<Vec<longhand_core::draft::edit::Run>>,
     toolbar_state: Option<draft::Current>,
+    pending_style: draft::PendingStyle,
     font_picker: Option<toolbar::ToolbarFontPicker>,
     size_input: Option<toolbar::ToolbarFontSize>,
     draft_size: (Pixels, u32, SharedString),
@@ -283,8 +284,8 @@ impl SceneEditor {
         let subscriptions = vec![
             // Emitted before the `Change` that follows it.
             cx.subscribe(&state, |this, _, event: &InputEditsEvent, cx| this.text_edited(event, cx)),
-            cx.subscribe_in(&state, window, |this, _, event: &InputEvent, _, cx| match event {
-                InputEvent::Change => this.text_changed(cx),
+            cx.subscribe_in(&state, window, |this, _, event: &InputEvent, window, cx| match event {
+                InputEvent::Change => { this.text_changed(cx); this.apply_pending_style(window, cx); }
                 InputEvent::Focus => cx.emit(SceneEditorEvent::Focused),
                 InputEvent::Blur | InputEvent::PressEnter { .. } => {}
             }),
@@ -312,6 +313,7 @@ impl SceneEditor {
             style_history: Default::default(),
             resolved_runs: Default::default(),
             toolbar_state: None,
+            pending_style: draft::PendingStyle::default(),
             font_picker: None,
             size_input: None,
             draft_size: Default::default(),

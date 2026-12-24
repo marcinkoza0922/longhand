@@ -189,7 +189,7 @@ fn format_dialog_changes_the_next_words_and_plain_paste_drops_spans(cx: &mut Tes
     cx.update(|w, cx| w.draw(cx).clear(cx));
     cx.simulate_input("22");
     keys(cx, "enter");
-    assert_eq!(editor_text(&workspace, cx), "[]{.run size=22}");
+    assert_eq!(editor_text(&workspace, cx), "");
     cx.simulate_input("Mara");
     assert_eq!(editor_text(&workspace, cx), "[Mara]{.run size=22}");
     keys(cx, "space");
@@ -237,4 +237,32 @@ fn draft_create_and_edit_a_style_then_undo(cx: &mut TestAppContext) {
     assert_eq!(editor_text(&workspace, cx), styled);
     keys(cx, "ctrl-z");
     assert_eq!(editor_text(&workspace, cx), "[Dear Mara]{.run underline=yes}");
+}
+
+#[gpui::test]
+fn pending_font_mid_word_waits_until_typing(cx: &mut TestAppContext) {
+    use longhand_core::draft::{Properties, edit::Change};
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    cx.simulate_input("word");
+    select(&workspace, 2..2, cx);
+    let mut props = Properties::default();
+    assert!(props.set("font", "Carlito"));
+    let editor = workspace.read_with(cx, |w, _| w.scene_editor().unwrap().clone());
+    cx.update(|w, cx| {
+        editor.update(cx, |e, cx| e.format_draft(&Change::Character(props.clone()), w, cx));
+    });
+    cx.run_until_parked();
+    assert_eq!(editor_text(&workspace, cx), "word");
+    assert_eq!(editor.read_with(cx, |e, cx| e.current_format(cx).value("font").to_owned()), "Carlito");
+    select(&workspace, 4..4, cx);
+    assert_eq!(editor.read_with(cx, |e, cx| e.current_format(cx).value("font").to_owned()), "");
+    assert_eq!(editor_text(&workspace, cx), "word");
+    select(&workspace, 2..2, cx);
+    cx.update(|w, cx| {
+        editor.update(cx, |e, cx| e.format_draft(&Change::Character(props), w, cx));
+    });
+    cx.run_until_parked();
+    cx.simulate_input("X");
+    cx.simulate_input("Y");
+    assert_eq!(editor_text(&workspace, cx), "wo[XY]{.run font=Carlito}rd");
 }

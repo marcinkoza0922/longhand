@@ -52,13 +52,15 @@ impl Workspace {
             return self.report("Select the passage to move to Cuts.".into(), cx);
         };
         let point = edit.range.start;
-        let saved = editor.update(cx, |editor, cx| editor.add_annotation(cut, Some(point..point), cx));
+        let Some(cut_id) = editor.update(cx, |editor, cx| editor.add_annotation(cut, Some(point..point), cx)) else {
+            return;
+        };
         // The two files are written separately. Even a failed second write
         // must leave the original passage in at least one of them.
-        if saved.is_none() || !self.save_to_leave(cx) {
+        if !self.save_to_leave(cx) {
             return;
         }
-        if editor.update(cx, |editor, cx| editor.edit_cut(edit, Operation::Remove, window, cx)) {
+        if editor.update(cx, |editor, cx| editor.edit_cut(edit, Operation::Remove { cut_id }, window, cx)) {
             self.report_info("Moved to Cuts · Undo brings the passage back".into(), None, cx);
         }
     }

@@ -66,6 +66,9 @@ impl Workspace {
 
     /// Keep the menu bar's View toggle checkmarks in sync with the workspace.
     pub(super) fn sync_menu_toggles(&self, cx: &mut Context<Self>) {
+        let has_cuts = self.annotated_editor(cx).is_some_and(|editor| {
+            editor.read(cx).annotations().iter().any(|(a, _)| a.is_cut())
+        });
         let toggles = crate::menus::MenuToggles {
             binder: self.show_binder,
             inspector: self.inspector_shown(),
@@ -73,6 +76,7 @@ impl Workspace {
             focus_mode: self.in_focus_mode(),
             review_mode: self.in_review_mode(),
             typewriter: cx.try_global::<crate::config::Config>().is_some_and(|c| c.editor.typewriter),
+            has_cuts,
         };
         if cx.try_global::<crate::menus::MenuToggles>() != Some(&toggles) {
             cx.set_global(toggles);

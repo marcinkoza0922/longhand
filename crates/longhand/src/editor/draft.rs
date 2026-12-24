@@ -120,6 +120,15 @@ pub fn point(cx: &App) -> f32 {
     4. / 3. * crate::zoom::Zoom::get(cx).factor()
 }
 
+/// Character formatting chosen at an empty caret, held in memory until text
+/// is inserted so empty `[]{.run ...}` markers don't split words or pollute
+/// the file.
+#[derive(Default)]
+pub(super) struct PendingStyle {
+    waiting: Option<(usize, Properties)>,
+    apply: Option<(std::ops::Range<usize>, Properties)>,
+}
+
 impl SceneEditor {
     pub fn record_style_edit(&mut self, edit: StyleEdit, cx: &mut Context<Self>) {
         let step = self.state.update(cx, |state, _| state.push_undo_marker());
@@ -145,11 +154,140 @@ impl SceneEditor {
         self.resolved_runs.get_or_init(|| edit::runs_from_spans(&self.text, &self.styles, &self.spans, &self.concealed))
     }
 
+    fn pending_at(&self, selection: &std::ops::Range<usize>) -> Option<&Properties> {
+        let (at, props) = self.pending_style.waiting.as_ref()?;
+        (selection.is_empty() && selection.start == *at).then_some(props)
+    }
+
     fn samples(&self, cx: &App) -> std::borrow::Cow<'_, [Run]> {
-        edit::sample_runs(&self.text, self.state.read(cx).selected_range(), &self.styles, self.runs())
+        let selection = self.state.read(cx).selected_range();
+        let base = edit::sample_runs(&self.text, selection.clone(), &self.styles, self.runs());
+        let Some(pending) = self.pending_at(&selection) else { return base };
+        let mut runs = base.into_owned();
+        for r in &mut runs {
+            r.direct.overlay(pending);
+            if let Some(id) = pending.get("style")
+                && let Some(style) = self.styles.get(id)
+                && !style.paragraph
+            {
+                r.effective.overlay(&style.properties);
+            }
+            r.effective.overlay(pending);
+            r.effective.remove("style");
+        }
+        std::borrow::Cow::Owned(runs)
+    }
+
+    fn defer_pending(
+        &mut self,
+        selection: &std::ops::Range<usize>,
+        add: &Properties,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if !selection.is_empty() || add.is_empty() {
+            return false;
+        }
+        let inside_empty = longhand_core::draft::spans(&self.text).iter().any(|s| !s.paragraph && s.inner == *selection);
+        if inside_empty {
+            return false;
+        }
+        match &mut self.pending_style.waiting {
+            Some((at, existing)) if *at == selection.start => existing.overlay(add),
+            slot => *slot = Some((selection.start, add.clone())),
+        }
+        self.toolbar_state = None;
+        cx.notify();
+        true
+    }
+
+    pub(super) fn pending_style_edited(
+        &mut self,
+        range: &std::ops::Range<usize>,
+        new_len: usize,
+        inserted: &str,
+        replay: bool,
+    ) {
+        let Some((at, props)) = self.pending_style.waiting.take() else { return };
+        if !replay && range.is_empty() && range.start == at && new_len > 0 && !inserted.contains('\n') {
+            self.pending_style.apply = Some((range.start..range.start + new_len, props));
+        }
+    }
+
+    pub(super) fn has_pending_style(&self) -> bool {
+        self.pending_style.waiting.is_some()
+    }
+
+    pub(super) fn pending_style_selection_changed(&mut self, text_unchanged: bool) {
+        if !text_unchanged {
+            return;
+        }
+        if let Some((at, _)) = &self.pending_style.waiting
+            && (!self.selection.is_empty() || self.selection.start != *at)
+        {
+            self.pending_style.waiting = None;
+        }
+    }
+
+    pub(super) fn apply_pending_style(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((range, props)) = self.pending_style.apply.take() else { return };
+        let plan = edit::plan(&self.text, range, &Change::Character(props));
+        if plan.edits.is_empty() {
+            return;
+        }
+        self.edit_base = Some(self.text.clone());
+        self.formatting = true;
+        let end = plan.selection.end;
+        self.state.update(cx, |state, cx| {
+            state.set_tokens(InputContent::new(state.value()), cx).ok();
+            state.replace_ranges(&plan.edits, window, cx);
+            state.set_selected_range(end..end, cx);
+        });
+        self.text_changed(cx);
     }
 
     pub fn format_draft(&mut self, change: &Change, window: &mut Window, cx: &mut Context<Self>) {
+        let selection = self.state.read(cx).selected_range();
+        if selection.is_empty() {
+            match change {
+                Change::Character(add) => {
+                    if self.defer_pending(&selection, add, cx) {
+                        return;
+                    }
+                }
+                Change::Create { id, style } if !style.paragraph => {
+                    let mut reference = Properties::default();
+                    if reference.set("style", id) && self.defer_pending(&selection, &reference, cx) {
+                        return;
+                    }
+                }
+                Change::Both(add, para) => {
+                    if para.is_empty() {
+                        if self.defer_pending(&selection, add, cx) {
+                            return;
+                        }
+                    } else if self.defer_pending(&selection, add, cx) {
+                        self.apply_format_plan(&Change::Paragraph(para.clone()), window, cx);
+                        if let Some((at, _)) = &mut self.pending_style.waiting {
+                            *at = self.state.read(cx).selected_range().start;
+                        }
+                        return;
+                    }
+                }
+                Change::Clear => {
+                    if self.pending_style.waiting.take().is_some() {
+                        self.toolbar_state = None;
+                        cx.notify();
+                    }
+                }
+                Change::Paragraph(_) | Change::Body | Change::Create { .. } => {}
+            }
+        } else {
+            self.pending_style.waiting = None;
+        }
+        self.apply_format_plan(change, window, cx);
+    }
+
+    fn apply_format_plan(&mut self, change: &Change, window: &mut Window, cx: &mut Context<Self>) {
         let plan = edit::plan(&self.text, self.state.read(cx).selected_range(), change);
         if plan.edits.is_empty() {
             return;

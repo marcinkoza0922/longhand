@@ -162,6 +162,7 @@ context = "SceneEditor"
 "ctrl-f" = "workspace::Find"
 "ctrl-i" = "scene_editor::ToggleItalic"
 "ctrl-b" = "scene_editor::ToggleBold"
+"ctrl-shift-v" = "scene_editor::PastePlain"
 "ctrl-shift-enter" = "scene_editor::InsertSceneBreak"
 "ctrl-alt-q" = "scene_editor::ToggleQuote"
 "f12" = "scene_editor::GoToEntity"
@@ -187,6 +188,14 @@ context = "SceneEditor"
 # reject) accept and revert the mark under the cursor.
 "ctrl-alt-]" = "scene_editor::NextRevisionMark"
 "ctrl-alt-[" = "scene_editor::PreviousRevisionMark"
+
+# Show Ctrl+V as the default Paste binding (gpui-base registers
+# Shift+Insert after Ctrl+V).
+[[section]]
+context = "Input"
+
+[section.bindings]
+"ctrl-v" = "input::Paste"
 
 [[section]]
 # Takes precedence over the text box's own Ctrl+. (code actions, which

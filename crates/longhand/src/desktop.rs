@@ -54,16 +54,22 @@ pub fn data_home() -> Option<PathBuf> {
         .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share")))
 }
 
-/// Write the desktop entry and the MIME package under `data`, for the
-/// program at `exe`. Returns the files written.
+/// Write the desktop entry, the MIME package and the application icon under
+/// `data`, for the program at `exe`. Returns the files written.
 pub fn install(data: &Path, exe: &Path) -> std::io::Result<Vec<PathBuf>> {
     let entry = data.join("applications/longhand.desktop");
     let mime = data.join("mime/packages/longhand.xml");
-    for (path, text) in [(&entry, desktop_entry(exe)), (&mime, mime_package())] {
+    let icon = data.join("icons/hicolor/scalable/apps/longhand.svg");
+    let icon_bytes = include_bytes!("../assets/longhand-desktop.svg");
+    for (path, bytes) in [
+        (&entry, desktop_entry(exe).into_bytes()),
+        (&mime, mime_package().into_bytes()),
+        (&icon, icon_bytes.to_vec()),
+    ] {
         std::fs::create_dir_all(path.parent().expect("has a parent"))?;
-        std::fs::write(path, text)?;
+        std::fs::write(path, bytes)?;
     }
-    Ok(vec![entry, mime])
+    Ok(vec![entry, mime, icon])
 }
 
 fn desktop_entry(exe: &Path) -> String {
@@ -74,6 +80,7 @@ fn desktop_entry(exe: &Path) -> String {
          GenericName=Novel Writing\n\
          Comment=Write a novel: scenes, chapters and a Codex\n\
          Exec={} %f\n\
+         Icon=longhand\n\
          Terminal=false\n\
          Categories=Office;WordProcessor;\n\
          Keywords=novel;writing;manuscript;fiction;\n\
@@ -144,17 +151,25 @@ mod tests {
         let written = install(dir.path(), Path::new("/opt/longhand/bin/longhand")).unwrap();
         assert_eq!(
             written,
-            [dir.path().join("applications/longhand.desktop"), dir.path().join("mime/packages/longhand.xml")]
+            [
+                dir.path().join("applications/longhand.desktop"),
+                dir.path().join("mime/packages/longhand.xml"),
+                dir.path().join("icons/hicolor/scalable/apps/longhand.svg"),
+            ]
         );
         let entry = std::fs::read_to_string(&written[0]).unwrap();
         assert!(entry.starts_with("[Desktop Entry]\n"), "{entry}");
         assert!(entry.contains("\nExec=/opt/longhand/bin/longhand %f\n"), "{entry}");
+        assert!(entry.contains("\nIcon=longhand\n"), "{entry}");
         assert!(entry.contains("\nMimeType=application/x-longhand;application/x-longhand-project;\n"), "{entry}");
         assert!(entry.contains("\nCategories=Office;"), "{entry}");
         let mime = std::fs::read_to_string(&written[1]).unwrap();
         assert!(mime.contains(r#"<mime-type type="application/x-longhand">"#), "{mime}");
         assert!(mime.contains(r#"<glob pattern="*.longhand"/>"#), "{mime}");
         assert!(mime.contains("<comment>Longhand project archive</comment>"), "{mime}");
+        let icon = std::fs::read_to_string(&written[2]).unwrap();
+        assert!(icon.contains("<svg "), "{icon}");
+        assert!(icon.contains("<path "), "{icon}");
 
         // Again: the same files, overwritten.
         assert_eq!(install(dir.path(), Path::new("/usr/bin/longhand")).unwrap(), written);

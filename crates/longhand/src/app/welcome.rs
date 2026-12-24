@@ -3,7 +3,6 @@
 //! projects opened last in the middle, each with its words and when it was
 //! open, and where to find help on the right, with keys.
 
-use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::scroll::ScrollableElement as _;
@@ -15,6 +14,7 @@ use jiff::tz::TimeZone;
 
 use super::sample::OpenSampleNovel;
 use super::{ImportScrivener, LonghandApp, NewProject, OpenArchive, OpenProject, QuickStartProject};
+use crate::assets::APP_ICON;
 use crate::import::ImportManuscript;
 use crate::config::{Config, Launch};
 use crate::recent_projects::{self, OpenRecentProject, Recent};
@@ -110,7 +110,7 @@ fn render_heading(cx: &App) -> impl IntoElement + use<> {
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(Icon::empty().path(LucideIcon::Feather.path()).size(px(40.))),
+                .child(Icon::empty().path(APP_ICON).size(px(40.))),
         )
         .child(
             v_flex()

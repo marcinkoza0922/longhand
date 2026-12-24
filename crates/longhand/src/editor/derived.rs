@@ -34,6 +34,10 @@ impl SceneEditor {
         let pass = self.begin_revision_edits(event.is_replay(), cx).filter(|_| !formatting);
         for (ix, (edit, after)) in edits.iter().enumerate() {
             let (range, new_len) = narrow_edit(&before, edit, after);
+            if !formatting && self.has_pending_style() {
+                let inserted = after.slice(range.start..range.start + new_len).to_string();
+                self.pending_style_edited(&range, new_len, &inserted, event.is_replay());
+            }
             match &pass {
                 Some(pass) => {
                     let new_text = after.slice(range.start..range.start + new_len).to_string();
@@ -112,6 +116,8 @@ impl SceneEditor {
         }
         self.selection_words = self.text.get(selection.clone()).map(word_count).unwrap_or(0);
         self.selection = selection;
+        let text_unchanged = *self.state.read(cx).text() == self.text.as_ref();
+        self.pending_style_selection_changed(text_unchanged);
         self.toolbar_state = None;
         cx.notify();
         true

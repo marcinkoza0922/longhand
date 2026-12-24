@@ -155,8 +155,8 @@ step. The remaining words keep their formatting.
 
 When you paste into a formatted scene, Longhand takes paragraphs, line
 breaks, emphasis and supported fonts, colors and paragraph formatting
-from the clipboard's HTML when available. Choose **Paste as plain text**
-to leave out the formatting. With
+from the clipboard's HTML when available. Choose **Edit › Paste as plain text**
+({scene_editor::PastePlain}) to leave out the formatting. With
 plain text it treats separate lines of dialogue as separate paragraphs.
 
 In the Standard keymap the editor behaves like a word processor:

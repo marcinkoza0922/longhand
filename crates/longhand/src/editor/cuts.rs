@@ -6,19 +6,29 @@ use std::ops::Range;
 
 use gpui_base::input::InputHistoryEvent;
 use gpui_kit::*;
-use longhand_core::annotation::Places;
+use longhand_core::annotation::{Annotation, Places};
 use longhand_core::format::Edit;
 
 use super::SceneEditor;
 
+struct CutStep {
+    before: Places,
+    after: Places,
+    /// Present for `MoveToCuts`: the cut annotation removed on undo (after
+    /// restoring the text) and restored on redo.
+    removed_cut: Option<(Annotation, Option<Range<usize>>)>,
+}
+
 #[derive(Default)]
 pub(super) struct CutHistory {
     pending: Option<(Places, Operation)>,
-    steps: HashMap<u64, (Places, Places)>,
+    steps: HashMap<u64, CutStep>,
 }
 
 pub(crate) enum Operation {
-    Remove,
+    /// Moving a selection to Cuts: save the cut id so Undo removes it after
+    /// restoring the text, and Redo restores it.
+    Remove { cut_id: String },
     Insert(Range<usize>),
     Version,
 }
@@ -51,21 +61,42 @@ impl SceneEditor {
     pub(super) fn finish_cut(&mut self, cx: &mut Context<Self>) {
         let Some((before, operation)) = self.cuts.pending.take() else { return };
         let notes = &mut self.annotations.annotations;
-        match operation {
-            Operation::Remove => {}
-            Operation::Insert(range) => notes.restored_prose(&self.text, Some(range)),
-            Operation::Version => notes.restored_prose(&self.text, None),
-        }
+        let removed_cut = match operation {
+            Operation::Remove { cut_id } => notes.get(&cut_id).cloned().map(|cut| (cut, notes.range(&cut_id))),
+            Operation::Insert(range) => {
+                notes.restored_prose(&self.text, Some(range));
+                None
+            }
+            Operation::Version => {
+                notes.restored_prose(&self.text, None);
+                None
+            }
+        };
         notes.reanchor(&self.text);
         if let Some(step) = self.state.read(cx).last_undo_step() {
-            self.cuts.steps.insert(step, (before, notes.places()));
+            self.cuts.steps.insert(step, CutStep { before, after: notes.places(), removed_cut });
         }
         self.annotations_changed(cx);
     }
 
+    /// The editor text has already been replayed before this event fires.
+    /// On undo, restore annotation places and delete any cut created by
+    /// Move to Cuts; on redo, restore that cut and the post-cut places.
     pub(super) fn cut_replayed(&mut self, event: &InputHistoryEvent, cx: &mut Context<Self>) {
-        let Some((before, after)) = self.cuts.steps.get(&event.step) else { return };
-        self.annotations.annotations.restore_places(if event.undo { before } else { after }, &self.text);
+        let Some(step) = self.cuts.steps.get(&event.step) else { return };
+        let notes = &mut self.annotations.annotations;
+        if event.undo {
+            notes.restore_places(&step.before, &self.text);
+            if let Some((cut, _)) = &step.removed_cut {
+                notes.remove(&cut.id);
+            }
+        } else {
+            if let Some((cut, range)) = &step.removed_cut {
+                let place = range.clone().filter(|r| self.text.get(r.clone()).is_some());
+                notes.restore_entry(cut.clone(), place);
+            }
+            notes.restore_places(&step.after, &self.text);
+        }
         self.annotations_changed(cx);
     }
 }
