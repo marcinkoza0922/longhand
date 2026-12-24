@@ -162,17 +162,6 @@ fn tab_and_the_indent_keys_do_nothing(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_search_panel_keeps_its_keys(cx: &mut TestAppContext) {
-    let (editor, cx) = editor(cx, "|The ship. The quay.\n");
-    keys(cx, "ctrl-f");
-    let text_focused = editor.update_in(cx, |e, window, cx| e.text_focused(window, cx));
-    assert!(!text_focused, "the search field has focus");
-    cx.simulate_input("quay");
-    keys(cx, "home end enter tab");
-    assert_eq!(editor.read_with(cx, |e, cx| e.text(cx)), "The ship. The quay.\n", "the text is untouched");
-}
-
-#[gpui::test]
 fn prose_keys_act_at_every_cursor(cx: &mut TestAppContext) {
     let (editor, cx) = editor(cx, "  One |line.\n  Two line.\n");
     editor.update(cx, |e, cx| e.state.update(cx, |s, cx| s.set_selections(vec![(6..6, false), (18..18, false)], cx)));

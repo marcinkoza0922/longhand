@@ -17,6 +17,29 @@ use crate::story::StoryEvent;
 use KnowledgeState::*;
 
 #[gpui::test]
+fn narrow_grid_keeps_an_entire_character_column(cx: &mut TestAppContext) {
+    use gpui::{px, size};
+    let (s, cx) = setup(cx);
+    keys(cx, "right");
+    for width in [340., 300., 436.] {
+        cx.simulate_resize(size(px(width), px(640.)));
+        cx.run_until_parked();
+        let grid = cx.debug_bounds("knowledge-grid").unwrap();
+        let selected = cx.debug_bounds("knowledge-cell-0-1").unwrap();
+        assert!(selected.left() >= grid.left() && selected.right() <= grid.right(), "{selected:?} in {grid:?}");
+        for (key, id) in [("left", "knowledge-cell-0-0"), ("right", "knowledge-cell-0-1")] {
+            keys(cx, key);
+            let grid = cx.debug_bounds("knowledge-grid").unwrap();
+            let cell = cx.debug_bounds(id).unwrap();
+            assert!(cell.left() >= grid.left() && cell.right() <= grid.right(), "{cell:?} in {grid:?}");
+        }
+        keys(cx, "left");
+        assert_eq!(s.view.read_with(cx, |v, _| v.selection.col), Some(0));
+        keys(cx, "right");
+    }
+}
+
+#[gpui::test]
 fn arrows_move_between_cells(cx: &mut TestAppContext) {
     let (s, cx) = setup(cx);
     let selection = |view: &Entity<KnowledgeView>, cx: &mut VisualTestContext| view.read_with(cx, |v, _| v.selection);

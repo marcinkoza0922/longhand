@@ -4,7 +4,7 @@ An agent reads the novel and finds **plot holes, loose ends,
 contradictions, unexplained plot points** and similar problems, and links
 every passage involved, **without suggesting fixes**. The writer decides
 what to do with each. Findings are a story record of their own, listed in
-the Story Tools document's Findings view ([Where the story views
+**View › Findings** ([Where the story views
 live](story-switcher.md)) and marked in the prose. Designed 2026-12-14,
 from the [Backlog](../../backlog.md).
 
@@ -73,7 +73,8 @@ note = "Mara reads it on the fourteenth."
   the scenes involved ("The Letter, Arrival +1"), the author, and
   "● changed since" when one of its passages has changed. Open findings
   first, in the reading order of their first passage; then dismissed and
-  resolved, under a heading each, collapsed.
+  resolved, under a heading each, collapsed. Below 30 rem of pane width,
+  the kind moves above the summary and the summary wraps in full.
 - **Filters** in the header include status (Open by default), kind,
   editorial check when used, and "In the open scene".
 - **The selected finding** shows in the inspector: kind, author, summary,
@@ -85,18 +86,16 @@ note = "Mara reads it on the fourteenth."
   file and shown to agents), **Resolve**, **Reopen**, and **Delete**
   (asks first, and says that an agent may raise a deleted finding again;
   a dismissed one it won't). Each is a command in the palette and the
-  Story Tools menu, applied to the selected finding (in the view, the binder, or
-  the passage under the cursor).
+  **Story › Findings** menu, applied to the selected finding or the passage under the cursor.
 - **The writer's own findings.** "New finding from selection" (the
-  editor's context menu and the Story Tools menu) asks for a kind and a summary
+  editor's context menu and the **Story › Findings** menu) asks for a kind and a summary
   and makes a finding with that passage, author `human`; "Add selection to
   finding…" picks an open finding to add a passage to, or makes the first.
   With no scene open, as in the Findings view, New finding asks which scene,
   opens it and says to select the text (milestone 20). The Findings view
   then doubles as a list of loose ends kept by hand.
 - **Project review** lists open findings across the project. **Scene review**
-  shows those for the selected scene. The binder's Findings group and the
-  dropdown count open findings.
+  shows those for the selected scene. The view picker counts open findings.
 
 ## In the prose
 

@@ -331,7 +331,7 @@ impl Workspace {
                                 .pr_2()
                                 .gap_2()
                                 .items_center()
-                                .child(div().text_size(px(10.)).text_color(muted).child("WORLD"))
+                                .child(div().text_xs().text_color(muted).child("World"))
                                 .child(div().flex_1().h(px(1.)).bg(border)),
                         );
                     }

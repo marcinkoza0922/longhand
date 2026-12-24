@@ -42,7 +42,11 @@ Settled while building it:
   then subplots, then arcs, by title, in the thread's color: a filled
   marker for a member (scenes by their own `threads` and their events').
   A thin line joins a lane's markers within a section. Lanes don't
-  apply in Both.
+  apply in Both. The controls and cycle key preserve the last choice until
+  Story or Reading is active again.
+- **Narrow panes.** Put the date, gap and chapter in the strip above the
+  title. Share column geometry with the bar and lane overlay. In Both,
+  narrow the space for the connecting lines as well.
 - **Both** pairs the dated, placed scenes (row *k* is the *k*-th in
   story order beside the *k*-th in reading order), then lists the scenes
   it can't pair. Left and Right choose the column Up and Down follow;

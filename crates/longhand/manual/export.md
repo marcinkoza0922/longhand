@@ -46,6 +46,9 @@ Export opens on **Manuscript**, with the whole book selected. Switch to
 book PDF without a contact block. In builds without PDF support, Beta
 reader starts with draft formatting in Word. For a manuscript, clear
 **Include contact block** to leave your details off this copy.
+To edit the shared contact lines, choose **Close Export and open Settings**
+below **Contact**. This closes the dialog without exporting. You can also
+press `Tab` from **Contact**, then `Enter` or `Space`.
 
 For the first three chapters up to 10,000 words, enter `1-3` in
 **Chapters** and `10000` in **Word limit**. You can also enter a list

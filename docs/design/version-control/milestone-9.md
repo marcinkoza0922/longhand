@@ -1,19 +1,19 @@
 # Version control in the app (milestone 9)
 
 How the parts of [Version control](README.md) that milestone 1 left out
-work in the app: the History tab, undoing an agent task, remotes, adding
+work in the app: the History view, undoing an agent task, remotes, adding
 images and the list of large files.
 
 ## History
 
-**A third tab in the bottom panel**, after Review and Diagnostics
+**History** opens in the editor area from the status bar or keyboard
 (`Ctrl+Shift+H`, `leader H` in the modal keymaps). It lists commits, newest
 first, one row each: when (relative today, a date before that), who, and
 the summary. An agent's commits show the agent's name with an "agent"
 badge (an author whose email ends in `@agents.longhand.invalid`, see
 `Author::agent`), so the agent isn't told by color alone.
 
-- **Two scopes**, switched with `s` in the panel (or the buttons above
+- **Two scopes**, switched with `s` in History (or the buttons above
   the list): **This document**, the commits that changed the open
   document's file (a scene, an entity sheet, an entity type, a story
   record, a calendar), and **Whole project**, every commit. With nothing
@@ -23,7 +23,7 @@ badge (an author whose email ends in `@agents.longhand.invalid`, see
 - History is walked from HEAD through all parents, newest first, in the
   background, up to 1,000 commits ("Older commits aren't listed" after
   that). It is reread after each of the app's commits, after the folder
-  watcher sees a change, when the tab is shown, and when HEAD moves: while
+  watcher sees a change, when the view is shown, and when HEAD moves: while
   History is shown, HEAD is checked every 3 seconds, because agents commit
   from the MCP server's process without changing a file then. (Watching
   `.git` made the watcher fire on the app's own commits too.)
@@ -34,7 +34,7 @@ badge (an author whose email ends in `@agents.longhand.invalid`, see
   → this one) and **Compared with now** (this version → the file as it is
   on disk now). In Whole project: the full message and the files the commit
   added, changed and deleted.
-- A panel under 620 px wide uses the full width for the diff. **Back
+- A pane under 620 px wide uses the full width for the diff. **Back
   to list** (Backspace) shows commits and Enter returns to the selected
   comparison. Snapshot actions share one menu.
 - **Restore this version** (This document; `Ctrl+Alt+R`, `r` in the modal

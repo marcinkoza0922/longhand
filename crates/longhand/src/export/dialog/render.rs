@@ -1,6 +1,7 @@
 //! Drawing the Export dialog: the formats beside the options for the one
 //! chosen (PDF layout, manuscript format, cover).
 
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, Textarea};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::radio::{Radio, RadioGroup};
@@ -206,14 +207,27 @@ impl ExportDialog {
         );
         let name = form_row("Name", cx).child(div().flex_1().child(Input::new(&self.legal_name).small()));
         let contact = form_row("Contact", cx).child(
-            v_flex().flex_1().min_w_0().gap_1().child(Textarea::new(&self.contact).small()).child(
-                div()
-                    .text_xs()
-                    .text_color(muted)
-                    .child("Top left of the cover page. Shared across projects. ")
-                    .child(div().id("contact-settings").text_color(cx.theme().link).cursor_pointer()
-                        .hover(|link| link.underline()).child("Close Export and open Settings")
-                        .on_click(cx.listener(|_, _, _, cx| cx.emit(ExportEvent::ContactSettings)))),
+            v_flex().flex_1().min_w_0().gap_1().child(
+                div().debug_selector(|| "export-contact".into()).child(Textarea::new(&self.contact).small())
+            ).child(
+                v_flex().items_start().gap_1()
+                    .child(div().text_xs().text_color(muted).child("Top left of the cover page. Shared across projects."))
+                    // Enter normally confirms the whole dialog. Limit this override
+                    // to the focused Settings button.
+                    .child(div()
+                        .capture_action(cx.listener(|_, _: &gpui_base::actions::Confirm, _, cx| {
+                            cx.stop_propagation();
+                            cx.emit(ExportEvent::ContactSettings);
+                        }))
+                        .capture_key_down(cx.listener(|_, event: &KeyDownEvent, _, cx| {
+                            if event.keystroke.key == "space" && event.keystroke.modifiers == Modifiers::none() {
+                                cx.stop_propagation();
+                                cx.emit(ExportEvent::ContactSettings);
+                            }
+                        }))
+                        .child(Button::new("contact-settings").ghost().small()
+                            .label("Close Export and open Settings")
+                            .on_click(cx.listener(|_, _, _, cx| cx.emit(ExportEvent::ContactSettings))))),
             ),
         );
         let toggle = Checkbox::new("include-contact").label("Include contact block").checked(self.include_contact)

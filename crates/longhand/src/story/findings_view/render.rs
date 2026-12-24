@@ -92,7 +92,7 @@ fn render_heading(status: FindingStatus, count: usize, expanded: bool, c: Colors
         .child(div().font_normal().child(count.to_string()))
 }
 
-fn render_row(row: &Row, c: Colors) -> Div {
+fn render_row(row: &Row, c: Colors, compact: bool) -> Div {
     let open = row.status.is_open();
     let mut details = vec![row.scene_names(), row.author.clone()];
     if let Some((_, name)) = &row.check {
@@ -107,14 +107,15 @@ fn render_row(row: &Row, c: Colors) -> Div {
     if let Some(reason) = &row.reason {
         details.push(format!("“{reason}”"));
     }
-    h_flex()
+    let row_layout = if compact { v_flex().gap_1() } else { h_flex().gap_2().items_start() };
+    row_layout
+        .w_full()
+        .min_w_0()
         .py_1p5()
-        .gap_2()
-        .items_start()
         .child(
             h_flex()
                 .flex_none()
-                .w(px(KIND_W))
+                .when(!compact, |kind| kind.w(px(KIND_W)))
                 .pt(px(1.))
                 .gap_1p5()
                 .text_xs()
@@ -124,14 +125,14 @@ fn render_row(row: &Row, c: Colors) -> Div {
         )
         .child(
             v_flex()
-                .flex_1()
+                .when(!compact, |body| body.flex_1())
                 .min_w_0()
                 .gap_0p5()
                 .child(
                     div()
                         .text_sm()
                         .text_color(if open { c.fg } else { c.muted })
-                        .line_clamp(3)
+                        .when(!compact, |text| text.line_clamp(3))
                         .child(row.summary.clone()),
                 )
                 .child(
@@ -158,7 +159,7 @@ impl Render for FindingsView {
             .filter_map(|(ix, item)| {
                 let content = match item {
                     Item::Heading { status, count, expanded } => render_heading(*status, *count, *expanded, c),
-                    Item::Finding(row) => render_row(self.rows.get(*row)?, c),
+                    Item::Finding(row) => render_row(self.rows.get(*row)?, c, self.width < window.rem_size() * 30.),
                 };
                 Some(self.line(ix, focused, c, cx).child(content).into_any_element())
             })
@@ -179,6 +180,8 @@ impl Render for FindingsView {
             .vertical_scrollbar(&self.scroll);
         v_flex()
             .size_full()
+            .relative()
+            .child(crate::story::measure_width(self.width, cx, |view, width| view.width = width))
             .bg(cx.theme().background)
             .text_color(c.fg)
             .border_color(c.border)

@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, StyledExt as _, h_flex};
+use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -181,9 +181,7 @@ impl Workspace {
     /// Underline tabs at the top of the binder: Manuscript, Codex, Notes.
     /// Matches the inspector and bottom panel tab bars.
     pub(super) fn render_binder_tabs(&self, explicit_manuscripts: bool, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        let (border, active_border, fg, muted) =
-            (theme.border, theme.list_active_border, theme.foreground, theme.muted_foreground);
+        let border = cx.theme().border;
         h_flex()
             .flex_none()
             .h(px(30.))
@@ -195,24 +193,11 @@ impl Workspace {
             .children(BinderTab::ALL.into_iter().enumerate().map(|(ix, tab)| {
                 let active = self.binder_tab == tab;
                 let overview = active && tab == BinderTab::Manuscript && explicit_manuscripts;
-                h_flex()
-                    .id(("binder-tab", ix))
+                crate::choice_button::tab(("binder-tab", ix), tab.label(), active, cx)
                     .debug_selector(move || format!("binder-tab-{}", tab.key()))
                     .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .justify_center()
-                    .items_center()
                     .px_1()
-                    .border_b_2()
-                    .border_color(if active { active_border } else { transparent_black() })
-                    .text_xs()
-                    .when(active, |s| s.font_semibold().text_color(fg))
-                    .when(!active, |s| s.text_color(muted))
-                    .cursor_pointer()
-                    .hover(|s| s.text_color(fg))
-                    .when(overview, |s| s.tooltip(crate::keys::tip("View all manuscripts")))
-                    .child(div().min_w_0().truncate().child(tab.label()))
+                    .when(overview, |s| s.tooltip("View all manuscripts"))
                     .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                         if overview {
                             this.click_manuscript_row(window, cx);

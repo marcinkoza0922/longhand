@@ -81,7 +81,7 @@ fn transition_edits_stay_in_the_chapter_and_undo_in_their_own_scene(cx: &mut Tes
     let mut book = manuscript::start(cx, &[("untitled-scene", "She left.\n\n[^1]: Wait."), ("harbour", "At dawn.")]);
     let chapter = book.workspace.read_with(book.cx, |ws, _| ws.project.structure.sections[0].id.clone());
     book.click(format!("binder-section:{chapter}").leak());
-    book.keys("enter");
+    book.double_click("reading-scene-untitled-scene");
     assert!(book.cx.debug_bounds("reading-previous").is_none());
     assert!(book.cx.debug_bounds("reading-next").is_some());
     book.keys("end");

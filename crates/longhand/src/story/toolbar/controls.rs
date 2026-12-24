@@ -2,7 +2,7 @@
 //! put the whole summary behind an information icon. A very narrow split
 //! pane can scroll the remaining controls horizontally.
 
-use gpui_kit::component::{Icon, IconName, Sizable as _, h_flex};
+use gpui_kit::component::{Icon, IconName, Sizable as _};
 use gpui_kit::*;
 
 use super::ChipColors;
@@ -62,7 +62,7 @@ impl Controls {
         c: ChipColors,
     ) -> Self {
         self.label(div().text_xs().text_color(c.muted).child(label))
-            .control(h_flex().p(px(2.)).gap(px(2.)).rounded_md().border_1().border_color(c.border).children(chips))
+            .control(crate::choice_button::segments(c.border).children(chips))
     }
 
     pub fn step(self, title: String, details: String, color: Hsla) -> Self {

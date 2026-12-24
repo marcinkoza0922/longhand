@@ -27,7 +27,10 @@ impl Workspace {
         self.sync_bottom_panel(cx);
         let selection = self.prose_selection(window, cx);
         let mut listed: Vec<(Command, Option<&'static str>)> = (commands::all(cx).into_iter())
-            .map(|command| {
+            .map(|mut command| {
+                if command.name == "workspace::NewScene" && self.creates_scene_immediately(cx) {
+                    command.title = "New scene".into();
+                }
                 let lacks = selection.lacks(command.name).or_else(|| self.command_lacks(&command, &focus, window, cx));
                 (command, lacks)
             })

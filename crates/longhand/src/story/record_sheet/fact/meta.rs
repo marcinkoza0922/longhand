@@ -147,7 +147,7 @@ impl RecordSheet {
                                     .px_1p5()
                                     .rounded(px(3.))
                                     .bg(secondary.opacity(0.6))
-                                    .text_size(px(10.))
+                                    .text_xs()
                                     .text_color(muted)
                                     .child(q),
                             )

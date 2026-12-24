@@ -65,8 +65,9 @@ fn history_lists_the_open_scene_and_the_whole_project(cx: &mut TestAppContext) {
     assert_eq!(scene.len(), 2, "the note's commit didn't change the scene: {scene:?}");
     assert_eq!(scene.last().map(String::as_str), Some("Created project"));
 
-    workspace.update(cx, |ws, cx| ws.history_view.update(cx, |v, cx| v.set_scope(HistoryScope::Project, cx)));
+    cx.simulate_keystrokes("s");
     cx.run_until_parked();
+    workspace.read_with(cx, |ws, cx| assert_eq!(ws.history_view.read(cx).scope(), HistoryScope::Project));
     let all = summaries(&workspace, cx);
     assert_eq!(all.len(), 3);
     assert_eq!(all.first().map(String::as_str), Some("Noted an idea"));

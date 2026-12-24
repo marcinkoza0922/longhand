@@ -98,6 +98,11 @@ impl Render for KnowledgeView {
             .when(!self.matrix.facts.is_empty(), |this| this.child(self.render_legend(c, cx)))
             .children(history);
         // The keys are the matrix's, not the header's: its dropdown is typed in.
-        v_flex().size_full().bg(c.bg).text_color(c.fg).child(scrubber).child(keys)
+        v_flex().size_full().relative().bg(c.bg).text_color(c.fg)
+            .child(crate::story::measure_width(self.width, cx, |view, width| {
+                view.width = width;
+                view.scroll_pending = true;
+            }))
+            .child(scrubber).child(keys)
     }
 }

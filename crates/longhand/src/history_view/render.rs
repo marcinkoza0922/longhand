@@ -71,11 +71,7 @@ impl HistoryView {
         let scope = self.scope;
         let button = |id: &'static str, label: &'static str, this_scope: HistoryScope, cx: &mut Context<Self>| {
             let active = scope == this_scope;
-            Button::new(id)
-                .xsmall()
-                .label(label)
-                .when(active, |b| b.primary())
-                .when(!active, |b| b.ghost())
+            crate::choice_button::choice(id, label, active, cx)
                 .tooltip(crate::keys::tooltip("Switch between the open document and the whole project", &ToggleHistoryScope, cx))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.set_scope(this_scope, cx);
@@ -94,8 +90,9 @@ impl HistoryView {
             .items_center()
             .border_b_1()
             .border_color(c.border)
-            .child(button("history-scope-document", "This document", HistoryScope::Document, cx))
-            .child(button("history-scope-project", "Whole project", HistoryScope::Project, cx));
+            .child(crate::choice_button::segments(c.border)
+                .child(button("history-scope-document", "This document", HistoryScope::Document, cx))
+                .child(button("history-scope-project", "Whole project", HistoryScope::Project, cx)));
         if self.compact {
             let focus = self.focus.clone();
             return bar
@@ -315,11 +312,7 @@ impl HistoryView {
         let current = self.compare;
         let button = |id: &'static str, label: &'static str, compare: Compare, cx: &mut Context<Self>| {
             let active = current == compare;
-            Button::new(id)
-                .xsmall()
-                .label(label)
-                .when(active, |b| b.primary())
-                .when(!active, |b| b.ghost())
+            crate::choice_button::choice(id, label, active, cx)
                 .tooltip(crate::keys::tooltip("Switch what the diff compares", &ToggleHistoryCompare, cx))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if this.compare != compare {
@@ -331,8 +324,9 @@ impl HistoryView {
             .debug_selector(|| "history-compare".into())
             .flex_wrap()
             .gap_1()
-            .child(button("history-compare-commit", "Changes in this commit", Compare::Commit, cx))
-            .child(button("history-compare-now", "Compared with now", Compare::Now, cx))
+            .child(crate::choice_button::segments(c.border).flex_wrap()
+                .child(button("history-compare-commit", "Changes in this commit", Compare::Commit, cx))
+                .child(button("history-compare-now", "Compared with now", Compare::Now, cx)))
             .child(div().text_xs().text_color(c.muted).ml_1().child(match current {
                 Compare::Commit => "before → this version",
                 Compare::Now => "this version → now",

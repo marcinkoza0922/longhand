@@ -169,11 +169,25 @@ fn in_both_left_and_right_choose_the_column_to_move_in(cx: &mut TestAppContext) 
 }
 
 #[gpui::test]
+fn both_keeps_the_previous_lanes_for_pointer_and_keyboard(cx: &mut TestAppContext) {
+    let mut s = setup(cx, Preset::Standard);
+    s.keys("l o o");
+    s.take_events();
+    let thread = s.cx.debug_bounds("timeline-lanes-thread").unwrap();
+    s.cx.simulate_click(thread.center(), Modifiers::none());
+    s.cx.run_until_parked();
+    s.keys("l");
+    assert!(s.take_events().is_empty());
+    s.keys("o");
+    s.view.read_with(s.cx, |view, _| assert_eq!((view.order(), view.lanes()), (Order::Story, Lanes::Pov)));
+}
+
+#[gpui::test]
 fn the_modes_round_trip_through_view_state(cx: &mut TestAppContext) {
     let s = setup(cx, Preset::Standard);
     let state = s.view.update(s.cx, |view, cx| {
-        view.set_order(Order::Both, cx);
         view.set_lanes(Lanes::Thread, cx);
+        view.set_order(Order::Both, cx);
         view.view_state()
     });
     assert_eq!(state.get("order").and_then(|v| v.as_str()), Some("both"));

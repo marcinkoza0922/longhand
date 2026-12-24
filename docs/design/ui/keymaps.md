@@ -95,7 +95,7 @@ With nothing typed, the list has three headed parts (milestone 20):
 
 - **Recent**: the last five commands run, the latest first.
 - **Suggested**, for where the keyboard was: a short table per key context
-  (`commands/suggested.rs`). In a scene: Add comment, New scene, Find in
+  (`commands/suggested.rs`). In a scene: Add comment…, New scene…, Find in
   project, Focus mode. One already under Recent isn't
   repeated.
 - **All commands**, by name.

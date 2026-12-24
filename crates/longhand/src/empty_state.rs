@@ -65,7 +65,7 @@ struct Content {
 
 const NEW_EVENT: (&str, &str) = ("New event…", "workspace::NewEvent");
 const NEW_ENTRY: (&str, &str) = ("New entry…", "workspace::NewEntity");
-const NEW_SCENE: (&str, &str) = ("New scene", "workspace::NewScene");
+const NEW_SCENE: (&str, &str) = ("New scene…", "workspace::NewScene");
 const GO_TO_SCENE: (&str, &str) = ("Go to scene…", "picker::Scenes");
 
 impl Empty {

@@ -103,7 +103,7 @@ impl Header {
                 Button::new("planning-more").xsmall().outline().label("More").dropdown_caret(true).dropdown_menu(
                     move |menu: PopupMenu, _, _| {
                         menu.action_context(context.clone())
-                            .when(small, |m| m.menu("New scene", Box::new(crate::workspace::NewScene)))
+                            .when(small, |m| m.menu("New scene…", Box::new(crate::workspace::NewScene)))
                             .when(has_sections && any_collapsed, |m| m.menu("Expand all", Box::new(ExpandAll)))
                             .when(has_sections && any_expanded, |m| m.menu("Collapse lower levels", Box::new(CollapseAll)))
                     },
@@ -235,7 +235,7 @@ fn render_add_button<V: EventEmitter<StoryEvent> + Focusable>(
         [] => new_scene_button(focus, cx),
         [only] => {
             let level = only.id.clone();
-            let label = format!("New {}", only.name.to_lowercase());
+            let label = format!("New {}…", only.name.to_lowercase());
             let tip = format!("Add a new {} here", only.name.to_lowercase());
             div()
                 .debug_selector(|| "planning-add".into())
@@ -268,7 +268,7 @@ fn render_add_button<V: EventEmitter<StoryEvent> + Focusable>(
                         let parent = parent.clone();
                         let level = choice.id.clone();
                         menu = menu.item(
-                            PopupMenuItem::new(format!("New {}", choice.name.to_lowercase())).on_click(
+                            PopupMenuItem::new(format!("New {}…", choice.name.to_lowercase())).on_click(
                                 move |_, _, cx| {
                                     view.update(cx, |_, cx| {
                                         cx.emit(StoryEvent::AddItem { parent: parent.clone(), level: level.clone() });
@@ -296,7 +296,7 @@ pub(in crate::manuscript) fn section_add_button<V: EventEmitter<StoryEvent>>(
         [] => None,
         [only] => {
             let level = only.id.clone();
-            let tip = format!("New {}", only.name.to_lowercase());
+            let tip = format!("New {}…", only.name.to_lowercase());
             let sid = section_id.clone();
             Some(
                 div()
@@ -333,7 +333,7 @@ pub(in crate::manuscript) fn section_add_button<V: EventEmitter<StoryEvent>>(
                         let parent = parent.clone();
                         let level = choice.id.clone();
                         menu = menu.item(
-                            PopupMenuItem::new(format!("New {}", choice.name.to_lowercase())).on_click(
+                            PopupMenuItem::new(format!("New {}…", choice.name.to_lowercase())).on_click(
                                 move |_, _, cx| {
                                     view.update(cx, |_, cx| {
                                         cx.emit(StoryEvent::AddItem { parent: parent.clone(), level: level.clone() });

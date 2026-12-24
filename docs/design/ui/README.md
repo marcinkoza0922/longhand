@@ -1,9 +1,11 @@
 # UI
 
+- [Style guide](style-guide.md) covers visual and interaction patterns.
+- [UI audit](style-audit.md) records fixes and how to check them.
 - [Views](views/README.md): corkboard, outline and the story views; the binder, inspector and Project review for story records; findings.
-- [The binder with the pointer](binder.md): "+" on what can hold something, and drag and drop (milestone 18, done).
-- [Two panes side by side](side-by-side.md): what each has, the one that leads, ways in and out (milestone 21, done).
-- [Back and Forward](back-and-forward.md): the places the writer was in (milestone 21, done).
+- [Binder](binder.md) covers add buttons and drag and drop.
+- [Side-by-side panes](side-by-side.md) covers splitting, focus and closing.
+- [Back and Forward](back-and-forward.md) explains navigation history.
 - [Keymaps](keymaps.md): the Standard, Helix and Vim presets, prose motions, pickers, the command palette, and the key binding editor (milestone 12, done).
 - [Themes](themes.md): the theme format, bundled collections, licenses, the semantic palette, prose typography.
 - [Help](help.md): the in-app manual, F1, tooltips, keywords for search.
@@ -24,12 +26,13 @@ bottom panel closed, and Clean page on.
   **Notes**) so only one domain is shown at a time; typing in **Filter**
   searches across all three. Rows stay free of per-row word counts and
   stale text; they have a "+" and can be [dragged](binder.md). Editorial
-  documents and Findings live in the **Story** / **View** menus rather than
-  the sidebar tree.
+  documents and Findings open from the menus. See [story view destinations](views/story-switcher.md).
 - **Center: The editor area.** Scenes, entity sheets, the
   [manuscript](views/manuscript.md) as a whole, and the timeline, knowledge
   and thread views, one at a time or [two side by
-  side](side-by-side.md). The Corkboard / Outline / Threads / Continuous draft switcher
+  side](side-by-side.md). [History](../version-control/milestone-9.md#history)
+  opens here to compare versions of a document or browse the whole project.
+  The Corkboard / Outline / Threads / Continuous draft switcher
   appears in the pane header only when viewing the Manuscript.
 - **Right: Inspector.** Context for the current item, toggled with
   `Ctrl+Alt+I`, focused with `Ctrl+3`, and [out of the
@@ -44,13 +47,12 @@ bottom panel closed, and Clean page on.
   an entity or story record: whether it is stale, the scenes that mention it
   in reading order, and what refers to it, capped per section/group with an
   inline filter when long. Section collapse choices are kept in `ui.toml`.
-- **Bottom: Project review, History and Search.** Three sentence-case tabs under the
+- **Bottom: Project review and Search.** Two sentence-case tabs under the
   editor (hidden at first). **Project review** unifies open proposals (with diff,
   Accept and Reject), open story findings, open comments and suggestions not
   written by the writer, live spelling and grammar issues for the open
-  document, and stale records. **History** shows document and whole-project
-  git history ([Version control in the app](../version-control/milestone-9.md#history)),
-  and **Search** provides Find and Replace in Project ([Find and replace](../editor/find-replace.md)).
+  document, and stale records. **Search** provides Find and Replace in Project
+  ([Find and replace](../editor/find-replace.md)).
   - `Ctrl+Alt+J` toggles the panel, `Ctrl+4` focuses it, `Ctrl+Shift+R` opens
     Project review and `Ctrl+Shift+D` opens it at the first spelling/grammar
     issue (`leader r` and `leader d` in Helix and Vim), `F7`/`Shift+F7`
@@ -190,9 +192,7 @@ document](views/manuscript.md) at that view (milestone 21). `launch` is what Lon
 
 ## The welcome screen
 
-What Longhand shows until a project is open. It was four buttons over a
-list of folder names; since 2026-12-15 it follows the welcome pages of
-editors such as Kate, and says more:
+Longhand shows the welcome screen until a project opens.
 
 - **A heading**: an icon, "Welcome to Longhand", what it is, and the version.
 - **New project** on the left leads with **Start writing** for a blank novel.

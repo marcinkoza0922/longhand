@@ -59,6 +59,7 @@ enum Selected {
 }
 
 pub struct FindingsView {
+    width: Pixels,
     focus: FocusHandle,
     rows: Vec<Row>,
     filter: Filter,
@@ -76,6 +77,7 @@ impl EventEmitter<StoryEvent> for FindingsView {}
 impl FindingsView {
     pub fn new(project: &Project, cx: &mut Context<Self>) -> Self {
         let mut this = Self {
+            width: px(0.),
             focus: cx.focus_handle(),
             rows: model::rows(project),
             filter: Filter::default(),
@@ -207,6 +209,9 @@ impl FindingsView {
     }
 
     fn toggle_in_scene(&mut self, cx: &mut Context<Self>) {
+        if self.scene.is_none() && self.filter.scene.is_none() {
+            return;
+        }
         self.filter.scene = match self.filter.scene {
             Some(_) => None,
             None => self.scene.as_ref().map(|(id, _)| id.clone()),

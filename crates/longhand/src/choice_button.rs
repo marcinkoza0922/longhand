@@ -1,0 +1,30 @@
+//! Persistent choices in panel tabs and view switches. A selected choice
+//! stays visible independently of the kit's keyboard focus ring.
+
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, StyledExt as _, h_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+
+pub fn choice(id: impl Into<ElementId>, label: &'static str, selected: bool, cx: &App) -> Button {
+    let theme = cx.theme();
+    Button::new(id)
+        .xsmall()
+        .ghost()
+        .label(label)
+        .selected(selected)
+        .toggled(selected)
+        .when(selected, |b| b.bg(theme.list_active).text_color(theme.foreground).font_medium())
+}
+
+pub fn tab(id: impl Into<ElementId>, label: &'static str, selected: bool, cx: &App) -> Button {
+    choice(id, label, selected, cx)
+        .h_full()
+        .min_w_0()
+        .when(!selected, |b| b.text_color(cx.theme().muted_foreground))
+        .when(selected, |b| b.font_semibold())
+}
+
+pub fn segments(border: Hsla) -> Div {
+    h_flex().p_0p5().gap_0p5().rounded_md().border_1().border_color(border)
+}

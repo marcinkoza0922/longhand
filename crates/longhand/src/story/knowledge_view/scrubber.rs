@@ -146,7 +146,7 @@ impl KnowledgeView {
                     .rounded_sm()
                     .border_1()
                     .border_color(c.border)
-                    .text_size(px(10.))
+                    .text_xs()
                     .text_color(c.muted)
                     .child(kind.unwrap_or_default())
             ).step(title.unwrap_or_default(), details.join(" · "), c.muted));

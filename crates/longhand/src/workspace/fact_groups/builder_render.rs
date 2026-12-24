@@ -152,7 +152,7 @@ impl FactBuilderView {
                             .flex_1()
                             .min_w_0()
                             .gap_0p5()
-                            .child(div().text_size(px(10.)).text_color(muted).child("Subject"))
+                            .child(div().text_xs().text_color(muted).child("Subject"))
                             .child(Select::new(&self.subject).small()),
                     )
                     .child(div().pt_3().text_xs().text_color(muted).child("→"))
@@ -161,7 +161,7 @@ impl FactBuilderView {
                             .w(px(155.))
                             .flex_none()
                             .gap_0p5()
-                            .child(div().text_size(px(10.)).text_color(muted).child("Relation"))
+                            .child(div().text_xs().text_color(muted).child("Relation"))
                             .child(Select::new(&self.predicate).small()),
                     )
                     .child(div().pt_3().text_xs().text_color(muted).child("→"))
@@ -174,7 +174,7 @@ impl FactBuilderView {
                                 h_flex()
                                     .items_center()
                                     .justify_between()
-                                    .child(div().text_size(px(10.)).text_color(muted).child("Target"))
+                                    .child(div().text_xs().text_color(muted).child("Target"))
                                     .when(can_toggle, |el| {
                                         el.child(
                                             Button::new("fb-toggle-target")
@@ -382,7 +382,7 @@ impl FactBuilderView {
             .border_1()
             .border_color(border)
             .bg(secondary.opacity(0.14))
-            .child(div().text_size(px(10.)).font_semibold().text_color(muted).child("HOW THIS READS BY VIEWPOINT"))
+            .child(div().text_xs().font_semibold().text_color(muted).child("How this reads by viewpoint"))
             .child(
                 h_flex()
                     .gap_1p5()

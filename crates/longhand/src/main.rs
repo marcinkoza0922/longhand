@@ -16,6 +16,7 @@
 mod about;
 mod app;
 mod assets;
+mod choice_button;
 mod choice_select;
 mod codex;
 mod collation;

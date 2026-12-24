@@ -237,6 +237,14 @@ impl ReadingView {
             outer.additions().find(|(_, file, _)| *file)
                 .map(|(role, _, name)| (role.field_id(true), name.to_lowercase()))
         };
+        let child = child.map(|(level, mut name)| {
+            let immediate = matches!(level.as_str(), "scene" | "document")
+                && self.section.as_ref().is_some_and(|id| super::single_scene_template(project, id));
+            if !immediate {
+                name.push('…');
+            }
+            (level, name)
+        });
         self.empty_child.clone_from(&child);
         self.header_child = self.section.as_ref().and(child);
         let mut pending_headings = Vec::new();

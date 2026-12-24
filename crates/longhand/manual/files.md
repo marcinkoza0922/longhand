@@ -178,17 +178,18 @@ under the agent's name (see [Agents' commits](agents.md#agents-commits)).
 ### History
 <!-- keywords: versions, undo, revert, roll back, diff, older version -->
 
-The **History** tab of the bottom panel ({workspace::ShowHistory}) lists
+Choose **History** on the status bar or press {workspace::ShowHistory}
+to open it in the editor area. Press the same keys to go back. History lists
 the project's commits, newest first: when, who, and what. An agent's
 commits carry an **agent** badge.
 
-In a narrow panel the comparison takes the full width. Use **Back to
+In a narrow pane the comparison takes the full width. Use **Back to
 list** or `Backspace` to browse and click a commit or press `Enter` to
 see the comparison again. The **Snapshots** menu holds both snapshot commands.
 
 - **This document** lists the commits that changed the open scene, entry,
   type, event, fact, thread, calendar, note or research file. **Whole project** lists every
-  commit. Switch with the buttons above the list, or `s` in the panel.
+  commit. Switch with the buttons above the list, or `s` in History.
 - Beside the list, This document shows what the selected commit changed
   in the document (**Changes in this commit**), or how that version
   differs from the document now (**Compared with now**); `d` switches.

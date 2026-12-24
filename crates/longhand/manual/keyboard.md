@@ -115,7 +115,7 @@ Motions and text objects follow prose conventions rather than a programmer's:
 **Command palette** ({picker::Commands}) lists every command in Longhand by name. Type a few letters of the name to narrow the list; the letters you typed are highlighted in the names that match. `Up` and `Down` move, `Enter` runs the command and `Escape` closes the palette.
 
 - Each command shows its key, as it applies where you were when you opened the palette.
-- Before you type, the list starts with **Recent**, the last five commands you ran, and **Suggested**, a few that fit where you are: in a scene, for instance, **Add comment…** and **New scene**. **All commands** follow, by name.
+- Before you type, the list starts with **Recent**, the last five commands you ran, and **Suggested**, a few that fit where you are: in a scene, for instance, **Add comment…** and **New scene…**. **All commands** follow, by name.
 - Commands that can't run where you are are dimmed and come last. Choose one to see in the status bar where it works.
 - A name ending in `…` asks for something before it acts, such as a title or a chapter, in the palette itself.
 - Commands are also found by other words for them, after the names: "word count" finds **Open progress**, "spell check" the spelling commands, "backup" **Checkpoint…** and **Push**. The word that matched is shown beside the name.
@@ -127,7 +127,7 @@ In the Helix and Vim presets, `:` opens the palette too, like a command line. A 
 | `w`, `write` | **Save** |
 | `q`, `quit`, `wq`, `x`, `q!` | **Quit Longhand** |
 | `commit` | **Checkpoint…** |
-| `new` | **New scene** |
+| `new` | **New scene…** |
 | `rename` | **Rename…** |
 | `entry`, `entity` | **New entry…** |
 | `comment` | **Add comment…** |
@@ -225,7 +225,7 @@ Longhand reads the file again when you save it. **Reload keymaps** ({longhand::R
 | `EntitySheet` | A Codex entry; its form is `EntitySheetFields` |
 | `TypeEditor` | A type's editor |
 | `Inspector` | The inspector |
-| `BottomPanel` | Project review, History and Search |
+| `BottomPanel` | Project review and Search, also used by History in the editor area |
 | `Picker` | A picker's list; its field is `Picker > Input` |
 | `Search` | The bottom panel's Search tab; its results are `SearchResults`, its fields `SearchQuery > Input` and `SearchReplace > Input` |
 | `Corkboard`, `Outline`, `ReadingPage` | [Corkboard, Outline and Continuous draft](planning.md#manuscript-views) |
@@ -275,11 +275,11 @@ Every command, with its key in your keymap.
 | **Open project settings** | {workspace::OpenNovelSettings} |
 | **Save** | {workspace::Save} |
 | **Checkpoint…** | {workspace::Checkpoint} |
-| **New scene** | {workspace::NewScene} |
+| **New scene…** | {workspace::NewScene} |
 | **Quick note…** | {workspace::QuickNote} |
 | **Reminder** | {workspace::NextTime} |
 | **Scene cuts…** | {workspace::ShowCuts} |
-| **New chapter** | {workspace::NewSection} |
+| **New chapter…** | {workspace::NewSection} |
 | **New section…** | {workspace::NewSectionOfLevel} |
 | **New entry…** | {workspace::NewEntity} |
 | **Mark reviewed** | {workspace::MarkConfirmed} |
@@ -439,16 +439,12 @@ See [Planning and reading](planning.md).
 |---|---|
 | Move through the list | `Up` and `Down` (`j` and `k` in Helix and Vim); `Home` and `End` (`g g`, and `g e` or `G`) |
 | Open the selected row | `Enter` |
-| Switch between Project review, History and Search | `Left` and `Right` (`h` and `l`) |
+| Switch between Project review and Search | `Left` and `Right` (`h` and `l`) |
 | Accept the selected proposal | {workspace::AcceptProposal} |
 | Reject the selected proposal | {workspace::RejectProposal} |
-| History: the open document, or the whole project | `s` |
-| History: changes in the commit, or compared with now | `d` |
-| Restore the selected version | {workspace::RestoreVersion} |
-| Undo the selected agent task | {workspace::UndoAgentTask} |
 | Back to the editor | `Escape` |
 
-See [Project review](agents.md#project-review) and [History](files.md#history).
+See [Project review](agents.md#project-review).
 
 In the Search tab:
 
@@ -464,6 +460,18 @@ In the Search tab:
 | Back to the editor | `Escape` |
 
 See [Find and replace in the project](writing.md#find-and-replace-in-the-project).
+
+### History
+
+Press {workspace::ShowHistory} to open [History](files.md#history) in the editor area or return to the previous document.
+
+| To | Press |
+|---|---|
+| Move through commits | `Up` and `Down` (`j` and `k` in Helix and Vim) |
+| Switch between this document and the whole project | `s` |
+| Switch between changes in the commit and comparison with now | `d` |
+| Restore the selected version | {workspace::RestoreVersion} |
+| Undo the selected agent task | {workspace::UndoAgentTask} |
 
 ### Events, facts, threads and views
 

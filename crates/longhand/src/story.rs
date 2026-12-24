@@ -1,6 +1,6 @@
 //! The story views and records in the app (`docs/design/ui/views/README.md`):
 //! the timeline, the knowledge matrix, the thread graph and the findings,
-//! the dropdown between them, the sheets for events, facts and threads, and
+//! the sheets for events, facts and threads, and
 //! the calendar editor. Each opens in the
 //! editor area like a scene or an entity sheet.
 //!
@@ -18,6 +18,30 @@ pub mod thread_graph;
 pub mod time_text;
 pub mod timeline_view;
 pub mod toolbar;
+
+/// Measure the actual pane, including when the view shares a split. Only
+/// schedule a new frame when the layout needs a different width.
+fn measure_width<T: 'static, F: FnOnce(&mut T, gpui_kit::Pixels) + 'static>(
+    previous: gpui_kit::Pixels,
+    cx: &gpui_kit::Context<T>,
+    resize: F,
+) -> impl gpui_kit::IntoElement + use<T, F> {
+    use gpui_kit::{Styled as _, canvas};
+
+    let view = cx.entity().downgrade();
+    canvas(move |bounds, _, cx| {
+        let width = bounds.size.width;
+        if width != previous {
+            cx.defer(move |cx| {
+                // The pane may have closed since layout.
+                view.update(cx, |this, cx| {
+                    resize(this, width);
+                    cx.notify();
+                }).ok();
+            });
+        }
+    }, |_, (), _, _| ()).absolute().size_full()
+}
 
 use longhand_core::Slug;
 use longhand_core::scene::SceneMeta;

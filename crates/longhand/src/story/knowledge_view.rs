@@ -88,6 +88,7 @@ struct Selection {
 }
 
 pub struct KnowledgeView {
+    width: Pixels,
     focus: FocusHandle,
     matrix: Matrix,
     order: Order,
@@ -115,6 +116,7 @@ impl KnowledgeView {
         let step = matrix.order(order).steps.len().saturating_sub(1);
         let selection = Selection { row: 0, col: (!matrix.characters.is_empty()).then_some(0) };
         Self {
+            width: px(0.),
             focus: cx.focus_handle(),
             matrix,
             order,
@@ -244,6 +246,22 @@ impl KnowledgeView {
         self.menu = None;
         cx.emit(StoryEvent::StateChanged);
         cx.notify();
+    }
+
+    fn compact(&self) -> bool {
+        self.width < px(FACT_MIN_W + 2. * COL_W)
+    }
+
+    fn pin_reader(&self) -> bool {
+        self.width >= px(3. * COL_W) && self.matrix.characters.last().is_some_and(model::Character::is_reader)
+    }
+
+    // Leave a whole character visible alongside the pinned reader.
+    fn fact_width(&self) -> f32 {
+        let available = f32::from(self.width) - if self.pin_reader() { COL_W } else { 0. };
+        (f32::from(self.width) * 0.36)
+            .clamp(FACT_MIN_W, FACT_MAX_W)
+            .min((available - COL_W).max(0.))
     }
 
     /// Scroll the grid so the selected cell is in sight.
