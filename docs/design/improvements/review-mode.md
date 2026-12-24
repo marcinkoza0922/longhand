@@ -25,11 +25,10 @@ bindings, and panel buttons in Findings and Checks.
 
 ## 2. Review mode inside the workspace shell
 
-Rename user-facing **Reader mode** to **Review mode** across menus, palette,
-the Continuous draft header, the manual and design docs. Keep the underlying
-action identifier (`workspace::ReaderMode`) stable so existing `keymap.toml`
-files continue to work, and keep `"reader mode"` / `"read"` in command palette
-search keywords.
+Rename **Reader mode** to **Review mode** everywhere—menus, palette,
+the Continuous draft header, the action identifier (`workspace::ReaderMode` → `workspace::ReviewMode`),
+the module (`workspace/reader` → `workspace/review_mode`), the manual and
+design docs. Keep `"read"` / `"proof"` in command palette search keywords.
 
 Render Review mode inside the center pane area (`render_center`) rather than
 replacing the entire window in `Workspace::render`:
@@ -111,10 +110,10 @@ disabled states with prerequisite tooltips, and no overlapping overlays.
   included scene** in reading order with parent context, recording row indices
   for divisions, chapters and scenes in `Content`.
 - **Highlights only (drop Bookmarks).** Remove the **Bookmark** button, `B`
-  shortcut and bookmark creation. Rename the **Marks** list to **Highlights**
-  (with jump-to and unplaced-highlight repair). Keep `Kind::Bookmark`
-  deserializable and round-trippable in `longhand-core` (and excluded from
-  exports and agents) so existing `.jsonl` annotation files remain valid.
+  shortcut and `Kind::Bookmark` completely across `longhand-core`,
+  `longhand-mcp`, `longhand` (`editor`, `inspector`, Review mode, tests) and
+  `docs/design/file-formats/annotations.md`. Rename the **Marks** list to
+  **Highlights** (with jump-to and unplaced-highlight repair).
 - **Font selector with live previews.** Replace the `sans: bool` toggle with
   `font: Option<String>`. Clicking **Font** opens a searchable selector listing
   `Source Serif 4`, system serif/sans defaults and installed system fonts
@@ -160,10 +159,10 @@ disabled states with prerequisite tooltips, and no overlapping overlays.
 | Workspace shell & chrome | `workspace/panes.rs` (render in `render_center`), `workspace/panels.rs` (`has_details`), `workspace/inspector.rs` (track active Review scene), `workspace/open.rs` (binder jump/exit), `app/menu_bar.rs` (keep menu bar visible). |
 | Shared annotation/finding commands | `workspace/annotations.rs`, `workspace/findings.rs` (support Review mode selection); `story/findings_view/toolbar.rs` (verify panel-side finding actions for split-pane review). |
 | External changes | `workspace/external.rs` (`reader_changed` auto-recompiles in place). |
-| Review mode module | `workspace/reader.rs`, `book.rs`, `pages.rs`, `render.rs`, `marks.rs`, `navigation.rs`, plus new focused submodules (`context_menu.rs`, `pickers.rs` or `controls.rs`) to keep every `.rs` file at or under 500 lines. |
-| UI state migration | `reader.rs` `Settings` (`ui.toml`): `#[serde(default)]` with backward-compatible deserialization so older saved `status`/`sans`/`paper` entries load cleanly without error. |
-| Menus, commands & labels | `menus/table.rs`, `menus/tests.rs`, `commands/tables.rs`, `manuscript/reading/render.rs`, `workspace/tests/palette.rs`, `wording.rs`, `inspector/annotations.rs`. |
-| Core & MCP compatibility | `crates/longhand-core/src/annotation.rs`, `crates/longhand-mcp/src/{read,write}.rs`: retain legacy `Kind::Bookmark` round-trip and agent/export exclusion; no schema break. |
+| Review mode module | Rename `workspace/reader.rs` and `workspace/reader/` to `workspace/review_mode.rs` and `workspace/review_mode/` (`book.rs`, `pages.rs`, `render.rs`, `marks.rs`, `navigation.rs`), plus new focused submodules (`context_menu.rs`, `controls.rs`) to keep every `.rs` file at or under 500 lines. |
+| UI state (`ui.toml`) | Replace `Settings` fields directly (`font: Option<String>`, `size`, `margins`, `theme: Option<String>`, `continuous`, `show_marks`, `place`) under `review` keys; drop `status`, `sans` and `paper` with no migration layer. |
+| Menus, commands & labels | `menus/table.rs`, `menus/tests.rs`, `commands/tables.rs` (`workspace::ReviewMode`), `manuscript/reading/render.rs`, `workspace/tests/palette.rs`, `wording.rs`, `inspector/annotations.rs`. |
+| Core & MCP | `crates/longhand-core/src/{annotation,annotation/record,annotation/cuts,collation,agent/annotations}.rs`, `crates/longhand-mcp/src/{read,write,tests/reading}.rs`: remove `Kind::Bookmark` cleanly (keep `Kind::ReaderHighlight` or rename to `Kind::Highlight` / `Kind::ReviewHighlight`). |
 | User manual | `crates/longhand/manual/{planning,writing,story,annotations,keyboard,agents}.md`. |
 | Design docs | `docs/design/improvements/{reader-mode,README}.md`, `docs/design/README.md`, `docs/design/ui/{README,menus,views/manuscript}.md`, `docs/design/file-formats/annotations.md`, `docs/design/sections/collation.md`, `docs/design/agents/launch.md`. |
 
