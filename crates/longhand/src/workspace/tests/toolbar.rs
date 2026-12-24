@@ -54,6 +54,17 @@ fn toolbar_size_input_accepts_direct_decimal_entry(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn opening_and_canceling_font_picker_on_blank_line_leaves_text_unchanged(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    cx.simulate_input("First.\n\nSecond.");
+    select(&workspace, 7..7, cx);
+    click("fmt-font", cx);
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(editor_text(&workspace, cx), "First.\n\nSecond.");
+}
+
+#[gpui::test]
 fn toolbar_style_menu_includes_default_styles(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup_with_root(cx);
     cx.simulate_input("Dear Mara");

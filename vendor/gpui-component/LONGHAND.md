@@ -124,6 +124,13 @@ Each is marked with a `// longhand:` comment.
     `confirm_unclaimed_enter`, which skips confirming when a focused control
     calls `prevent_default()`. Removed that `NoAction` binding so `Enter`
     keeps confirming dialogs as in 0.13.0. File: `src/dialog/mod.rs`.
+16. **Do not emit `Confirm` when dismissing a single-select `Combobox`.**
+    Closing a single-select combobox via Escape (`on_cancel`), clicking outside
+    (`dismiss`), or toggling the trigger closed (`toggle_menu`) emitted
+    `ComboboxEvent::Confirm` with the existing selection, causing the editor's
+    font picker to insert empty `.run` font markers when opened and dismissed.
+    Now only multi-select comboboxes emit `Confirm` on those close paths.
+    File: `src/combobox.rs`.
 
 The crate's own tests were not run here (its dev-dependencies build a second
 GPUI); the test-only `AppMenuBar` literal was given the new field so it
