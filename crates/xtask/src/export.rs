@@ -124,7 +124,13 @@ fn sample_contact() -> Contact {
 }
 
 fn write(args: &ExportArgs, book: &Book, project: &Project) -> Result<Vec<u8>> {
-    let manuscript = ManuscriptOptions { draft: false, contact: sample_contact(), page: args.page, font: args.font };
+    let manuscript = ManuscriptOptions {
+        draft: false,
+        include_images: false,
+        contact: sample_contact(),
+        page: args.page,
+        font: args.font,
+    };
     Ok(match args.format {
         Format::Markdown => export::markdown(book).into_bytes(),
         Format::Docx => export::docx(book, &manuscript)?,

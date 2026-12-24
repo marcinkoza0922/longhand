@@ -6,10 +6,12 @@ use std::collections::BTreeMap;
 // `write!` to a `String` can't fail: its `fmt::Result` is dropped with `.ok()`.
 use std::fmt::Write as _;
 
+use super::images::{Picture, draw_frame};
 use super::{NAMESPACES, VERSION, style};
-use crate::export::ManuscriptOptions;
 use crate::export::smf::{self, Content, Cover, INDENT, Para, Role, inches};
-use crate::manuscript::{Block, Book, Inline};
+use crate::export::{ManuscriptOptions, PageSize};
+use crate::manuscript::{Block, Book, Figure, ImageAlign, Inline, SpreadSide};
+use crate::num::LossyFrom;
 
 /// Plain text for ODF: escaped, with spaces ODF would collapse kept.
 pub(super) fn escaped_text(text: &str) -> String {
@@ -19,10 +21,19 @@ pub(super) fn escaped_text(text: &str) -> String {
 }
 
 /// `content.xml`: the cover, then the manuscript.
-pub(super) fn content(book: &Book, options: &ManuscriptOptions) -> String {
+pub(super) fn content(
+    book: &Book,
+    options: &ManuscriptOptions,
+    pictures: &[Picture],
+    pic_map: &BTreeMap<String, usize>,
+) -> String {
     let mut body = Body {
         book,
         draft: options.draft,
+        include_images: options.include_images,
+        page: options.page,
+        pictures,
+        pic_map,
         styles: BTreeMap::new(),
         text: TextWriter::default(),
         paragraph_styles: BTreeMap::new(),
@@ -55,7 +66,7 @@ pub(super) fn content(book: &Book, options: &ManuscriptOptions) -> String {
 
     // The manuscript: its first paragraph moves to the "Standard" master,
     // which starts a new page numbered 1.
-    for (i, para) in smf::body(book, options.draft).iter().enumerate() {
+    for (i, para) in smf::body_with_images(book, options.draft, options.include_images).iter().enumerate() {
         body.paragraph(para, false, i == 0);
     }
 
@@ -156,6 +167,10 @@ fn formatting(p: &crate::draft::Properties, para: bool) -> String {
 
 struct Body<'a> {
     draft: bool,
+    include_images: bool,
+    page: PageSize,
+    pictures: &'a [Picture],
+    pic_map: &'a BTreeMap<String, usize>,
     styles: BTreeMap<String, String>,
     book: &'a Book,
     text: TextWriter,
@@ -179,6 +194,10 @@ impl Body<'_> {
     /// One paragraph, in the body or a footnote. `start` makes it the
     /// first on the manuscript's master page, numbered 1.
     fn paragraph(&mut self, para: &Para, in_note: bool, start: bool) {
+        if let Content::Figure(fig) = para.content {
+            self.figure(fig, start);
+            return;
+        }
         let quoted = para.depth > 0;
         let (element, level, base) = match para.role {
             Role::ChapterTitle => {
@@ -188,7 +207,7 @@ impl Body<'_> {
             Role::Division(level) => ("h", Some(level), style::heading(level)),
             Role::Heading(..=2) => ("p", None, style::SCENE_HEADING.to_owned()),
             Role::Heading(_) => ("p", None, style::SCENE_SUBHEADING.to_owned()),
-            Role::Centered => ("p", None, style::CENTERED.to_owned()),
+            Role::Centered | Role::Figure => ("p", None, style::CENTERED.to_owned()),
             Role::End => ("p", None, style::END.to_owned()),
             Role::SceneBreak => ("p", None, style::SCENE_BREAK.to_owned()),
             Role::Body | Role::Raw if in_note => ("p", None, style::FOOTNOTE.to_owned()),
@@ -213,18 +232,106 @@ impl Body<'_> {
             base
         };
         self.text.open(element, &name, level);
-        match para.content {
+        match &para.content {
             Content::Inlines(inlines) => self.inlines(inlines, Format::default(), in_note),
             Content::Hidden(title) => self.text.out.push_str(&format!(r#"<text:hidden-text xmlns:ooow="http://openoffice.org/2004/writer" text:condition="ooow:true()" text:is-hidden="true" text:string-value="{}"/>"#, smf::escape(title))),
             Content::Text(text) => self.text.text(text, true),
+            Content::OwnedText(text) => self.text.text(text, true),
+            Content::Figure(_) => {}
         }
         self.text.close(element);
+    }
+
+    fn figure(&mut self, fig: &Figure, start: bool) {
+        let max_w = smf::text_width(self.page);
+        let max_h = smf::text_height(self.page);
+        let master = start.then_some(style::STANDARD);
+        match fig {
+            Figure::Block { path, alt, caption, width_pct, align } => {
+                let target_w = i32::lossy_from(f64::from(max_w) * (f64::from((*width_pct).clamp(10, 100)) / 100.0));
+                if let Some(pic) = self.pic_map.get(path).and_then(|&i| self.pictures.get(i)) {
+                    let (w, h) = smf::fit_twips(pic.width, pic.height, target_w, max_h);
+                    let fo_align = match align {
+                        ImageAlign::Left => "start",
+                        ImageAlign::Center => "center",
+                        ImageAlign::Right => "end",
+                    };
+                    let st = self.automatic(style::CENTERED, master, &format!(r#"fo:text-align="{fo_align}" fo:text-indent="0in""#));
+                    self.emit_pic_and_caption(&st, pic, w, h, alt, caption.as_deref());
+                } else {
+                    let st = if start { self.automatic(style::CENTERED, master, r#"style:page-number="1""#) } else { style::CENTERED.to_owned() };
+                    self.emit_plain_p(&st, &smf::image_placeholder("Illustration", alt, caption.as_deref()));
+                }
+            }
+            Figure::Plate { image, .. } | Figure::PanoramicSpread { image, .. } => {
+                let label = if matches!(fig, Figure::PanoramicSpread { .. }) { "Two-page spread" } else { "Plate" };
+                self.full_page_image(max_w, max_h, label, image, master);
+            }
+            Figure::PairedSpread { verso, recto, .. } => {
+                for (i, side) in [verso, recto].into_iter().enumerate() {
+                    let side_master = (i == 0).then_some(master).flatten();
+                    match side {
+                        SpreadSide::Image(image) => self.full_page_image(max_w, max_h, "Plate", image, side_master),
+                        SpreadSide::Text(blocks) => {
+                            for block in blocks {
+                                if let Block::Paragraph(inlines) = block {
+                                    let p = Para { role: Role::Body, depth: 0, content: Content::Inlines(inlines) };
+                                    self.paragraph(&p, false, i == 0 && start);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn emit_pic_and_caption(&mut self, style_name: &str, pic: &Picture, w: i32, h: i32, alt: &str, caption: Option<&str>) {
+        self.text.open("p", style_name, None);
+        self.text.out.push_str(&draw_frame(pic, w, h, alt));
+        self.text.close("p");
+        if let Some(cap) = caption.filter(|c| !c.trim().is_empty()) {
+            self.text.open("p", style::CENTERED, None);
+            self.text.span(cap, Format { italic: true, bold: false, small_caps: false });
+            self.text.close("p");
+        }
+    }
+
+    fn emit_plain_p(&mut self, style_name: &str, text: &str) {
+        self.text.open("p", style_name, None);
+        self.text.text(text, true);
+        self.text.close("p");
+    }
+
+    fn full_page_image(&mut self, max_w: i32, max_h: i32, label: &str, image: &crate::manuscript::PlateImage, master: Option<&str>) {
+        let st = self.automatic(style::CENTERED, master, r#"fo:break-before="page" fo:break-after="page""#);
+        if let Some(pic) = self.pic_map.get(&image.path).and_then(|&i| self.pictures.get(i)) {
+            let cap_reserve = if image.caption.as_deref().is_some_and(|c| !c.trim().is_empty()) { 480 } else { 0 };
+            let (w, h) = smf::fit_twips(pic.width, pic.height, max_w, (max_h - cap_reserve).max(smf::INCH));
+            self.emit_pic_and_caption(&st, pic, w, h, &image.alt, image.caption.as_deref());
+        } else {
+            self.emit_plain_p(&st, &smf::image_placeholder(label, &image.alt, image.caption.as_deref()));
+        }
     }
 
     fn inlines(&mut self, inlines: &[Inline], format: Format, in_note: bool) {
         for inline in inlines {
             match inline {
                 Inline::Text(text) | Inline::Raw(text) => self.text.span(text, format),
+                Inline::Image(img) => {
+                    if self.include_images
+                        && let Some(pic) = self.pic_map.get(&img.path).and_then(|&i| self.pictures.get(i))
+                    {
+                        let h_tw = i32::lossy_from((f64::from(img.height_em.clamp(0.5, 4.0)) * 240.0).round());
+                        let w_tw = i32::lossy_from(
+                            (f64::from(h_tw) * (f64::from(pic.width.max(1)) / f64::from(pic.height.max(1)))).round(),
+                        );
+                        self.text.out.push_str(&draw_frame(pic, w_tw.max(1), h_tw.max(1), &img.alt));
+                    } else {
+                        let text = smf::image_placeholder("Image", &img.alt, None);
+                        self.text.span(&text, format);
+                    }
+                }
                 Inline::Emphasis(content) => self.inlines(content, Format { italic: true, ..format }, in_note),
                 Inline::Strong(content) => self.inlines(content, Format { bold: true, ..format }, in_note),
                 Inline::Styled(true, ..) => {}

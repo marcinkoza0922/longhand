@@ -19,6 +19,8 @@ pub(super) const TOKEN_MARKER: &str = "md-marker";
 pub(super) const TOKEN_QUOTE: &str = "md-quote";
 pub(super) const TOKEN_BREAK: &str = "md-scene-break";
 pub(super) const TOKEN_FOOTNOTE: &str = "md-footnote";
+pub(super) const TOKEN_INLINE_IMAGE: &str = "md-inline-image";
+pub(super) const TOKEN_BLOCK_IMAGE: &str = "md-block-image";
 
 /// How a hidden marker is drawn in place of its text.
 pub(super) fn render_token(token: &InlineTokenContext, _: &mut Window, cx: &mut App) -> AnyElement {

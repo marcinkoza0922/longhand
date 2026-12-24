@@ -28,6 +28,12 @@ macro_rules! sample {
     };
 }
 
+macro_rules! sample_bytes {
+    ($path:literal) => {
+        ($path, include_bytes!(concat!("../sample/", $path)).as_slice())
+    };
+}
+
 /// Every file, by its path in the project.
 const FILES: &[(&str, &str)] = &[
     sample!("annotations/untitled-scene.jsonl"),
@@ -65,6 +71,14 @@ const FILES: &[(&str, &str)] = &[
     sample!("codex/events/the-audience-held.md"),
     sample!("codex/events/the-run-to-the-teeth.md"),
     sample!("codex/events/tobin-borrows.md"),
+];
+
+/// Binary assets (manuscript illustrations), by their path in the project.
+pub(crate) const BINARY_FILES: &[(&str, &[u8])] = &[
+    sample_bytes!("media/admiralty-plate.webp"),
+    sample_bytes!("media/dockside-quay.webp"),
+    sample_bytes!("media/port-calder-map.webp"),
+    sample_bytes!("media/sealed-letter.webp"),
 ];
 
 /// What its `longhand.toml` has besides what every novel's has. The prose is
@@ -122,6 +136,13 @@ pub fn create_with_problems(dir: &Path) -> Result<Project> {
             fs::create_dir_all(folder).map_err(|e| Error::io(folder, e))?;
         }
         write_atomic(&path, text.as_bytes())?;
+    }
+    for (path, bytes) in BINARY_FILES {
+        let path = root.join(path);
+        if let Some(folder) = path.parent() {
+            fs::create_dir_all(folder).map_err(|e| Error::io(folder, e))?;
+        }
+        write_atomic(&path, bytes)?;
     }
     let tz = TimeZone::system();
     let now = Timestamp::now();

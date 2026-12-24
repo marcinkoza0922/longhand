@@ -70,6 +70,7 @@ impl Workspace {
                 editor.set_inline(true);
                 editor.set_placeholder("Write…", window, cx);
                 editor.set_styles(&self.project.manifest.styles, cx);
+                editor.set_project_root(Some(self.project.root().to_owned()), cx);
                 editor.set_links(Some(links), cx);
                 editor.set_annotations(annotations, cx);
                 editor.set_revision_passes(passes, cx);

@@ -109,6 +109,8 @@ fn book(prose: &str, title: &str) -> Book {
         scene_break: "* * *".to_owned(),
         divisions: Vec::new(),
         notes: notes.collect(),
+        assets: std::collections::BTreeMap::new(),
+        missing_assets: Vec::new(),
         chapters: vec![Chapter { opening: None, id, title: title.to_owned(), scenes: vec![scene] }],
     }
 }
@@ -120,7 +122,7 @@ fn number_notes(blocks: &mut [Block]) {
             match inline {
                 Inline::Note(n) => *n += 1,
                 Inline::Emphasis(c) | Inline::Strong(c) | Inline::Styled(_, _, c) | Inline::SmallCaps(c) => inlines(c),
-                Inline::Text(_) | Inline::LineBreak | Inline::Raw(_) => {}
+                Inline::Text(_) | Inline::Image(_) | Inline::LineBreak | Inline::Raw(_) => {}
             }
         }
     }
@@ -128,7 +130,21 @@ fn number_notes(blocks: &mut [Block]) {
         match block {
             Block::Paragraph(c) | Block::Heading { content: c, .. } => inlines(c),
             Block::Quote(b) | Block::Centered(b) => number_notes(b),
-            Block::SceneBreak | Block::Raw(_) => {}
+            Block::Image(manuscript::Figure::PairedSpread { verso, recto, .. }) => {
+                for side in [verso, recto] {
+                    match side {
+                        manuscript::SpreadSide::Text(b) => number_notes(b),
+                        manuscript::SpreadSide::Image(_) => {}
+                    }
+                }
+            }
+            Block::Image(
+                manuscript::Figure::Block { .. }
+                | manuscript::Figure::Plate { .. }
+                | manuscript::Figure::PanoramicSpread { .. },
+            )
+            | Block::SceneBreak
+            | Block::Raw(_) => {}
         }
     }
 }
@@ -138,7 +154,18 @@ fn has_raw(block: &Block) -> bool {
         Block::Raw(_) => true,
         Block::Paragraph(c) | Block::Heading { content: c, .. } => c.iter().any(is_raw),
         Block::Quote(b) | Block::Centered(b) => b.iter().any(has_raw),
-        Block::SceneBreak => false,
+        Block::Image(manuscript::Figure::PairedSpread { verso, recto, .. }) => {
+            [verso, recto].into_iter().any(|side| match side {
+                manuscript::SpreadSide::Text(b) => b.iter().any(has_raw),
+                manuscript::SpreadSide::Image(_) => false,
+            })
+        }
+        Block::Image(
+            manuscript::Figure::Block { .. }
+            | manuscript::Figure::Plate { .. }
+            | manuscript::Figure::PanoramicSpread { .. },
+        )
+        | Block::SceneBreak => false,
     }
 }
 
@@ -146,7 +173,7 @@ fn is_raw(inline: &Inline) -> bool {
     match inline {
         Inline::Raw(_) => true,
         Inline::Emphasis(c) | Inline::Strong(c) | Inline::Styled(_, _, c) | Inline::SmallCaps(c) => c.iter().any(is_raw),
-        Inline::Text(_) | Inline::Note(_) | Inline::LineBreak => false,
+        Inline::Text(_) | Inline::Image(_) | Inline::Note(_) | Inline::LineBreak => false,
     }
 }
 
@@ -159,6 +186,7 @@ fn outline(blocks: &[Block]) -> Vec<String> {
             match inline {
                 Inline::Text(t) | Inline::Raw(t) => out.push_str(t),
                 Inline::Emphasis(c) | Inline::Strong(c) | Inline::Styled(_, _, c) | Inline::SmallCaps(c) => words(c, out),
+                Inline::Image(_) => {}
                 Inline::Note(_) => out.push('†'),
                 Inline::LineBreak => out.push('\n'),
             }
@@ -179,6 +207,7 @@ fn outline(blocks: &[Block]) -> Vec<String> {
             Block::Heading { level, content } => line(&format!("h{level} "), content),
             Block::Quote(b) => nested("> ", b),
             Block::Centered(b) => nested("| ", b),
+            Block::Image(_) => Vec::new(),
             Block::SceneBreak => vec!["***".to_owned()],
             Block::Raw(t) => vec![t.clone()],
         })

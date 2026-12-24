@@ -25,11 +25,72 @@ pub(crate) fn roman(mut number: usize) -> Option<String> {
 /// and punctuation-only tokens (`***`, `—`) don't count; hyphenated and
 /// dash-joined words ("well—maybe") count once.
 pub fn word_count(text: &str) -> usize {
-    crate::draft::projection::Projection::new(text)
-        .text
+    let projected = crate::draft::projection::Projection::new(text);
+    strip_images_and_fences(&projected.text)
         .split_whitespace()
         .filter(|w| w.chars().any(char::is_alphanumeric))
         .count()
+}
+
+/// Remove raw image syntax (`![alt](path){…}`) and Pandoc div fence lines
+/// (`::: ...`) so filenames, paths and attributes never inflate word counts
+/// or excerpts, while prose inside `::: left` / `::: right` still counts.
+fn strip_images_and_fences(text: &str) -> String {
+    if !text.contains("![") && !text.contains(":::") {
+        return text.to_owned();
+    }
+    let mut out = String::with_capacity(text.len());
+    for line in text.split_inclusive('\n') {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("::: spread")
+            || trimmed.starts_with("::: left")
+            || trimmed.starts_with("::: right")
+            || trimmed.trim_end() == ":::"
+        {
+            out.push('\n');
+            continue;
+        }
+        let mut rest = line;
+        while let Some(idx) = rest.find("![") {
+            if let Some(before) = rest.get(..idx) {
+                out.push_str(before);
+            }
+            let after_bang = rest.get(idx + 2..).unwrap_or_default();
+            if let Some(alt_end) = find_unescaped_close_bracket(after_bang)
+                && let Some(after_alt) = after_bang.get(alt_end + 1..)
+                && let Some(after_paren) = after_alt.strip_prefix('(')
+                && let Some(path_end) = after_paren.find(')')
+            {
+                let mut skip = 2 + alt_end + 1 + 1 + path_end + 1;
+                let tail = rest.get(idx + skip..).unwrap_or_default();
+                if let Some(attr_len) = crate::manuscript::parse::images::attr_block_end(tail) {
+                    skip += attr_len;
+                }
+                out.push(' ');
+                rest = rest.get(idx + skip..).unwrap_or_default();
+            } else {
+                out.push_str("![");
+                rest = after_bang;
+            }
+        }
+        out.push_str(rest);
+    }
+    out
+}
+
+fn find_unescaped_close_bracket(s: &str) -> Option<usize> {
+    let mut chars = s.char_indices();
+    while let Some((i, c)) = chars.next() {
+        match c {
+            '\\' => {
+                chars.next();
+            }
+            ']' => return Some(i),
+            '\n' | '\r' => return None,
+            _ => {}
+        }
+    }
+    None
 }
 
 /// The paragraphs of `prose`: maximal runs of non-blank lines, as byte ranges
@@ -96,7 +157,9 @@ pub(crate) fn plain(text: &str) -> String {
 
 fn excerpt_line(line: &str) -> bool {
     let line = line.trim();
-    !(matches!(line, "" | ":::" | "::: centered" | "---") || line.starts_with("[^") && line.contains("]:"))
+    !(matches!(line, "" | ":::" | "::: centered" | "---")
+        || line.starts_with("::: ")
+        || (line.starts_with("[^") && line.contains("]:")))
 }
 
 /// First or last line of the story, skipping fences and footnote definitions.
@@ -177,5 +240,8 @@ mod tests {
         assert_eq!(word_count("The ship came in on the *evening* tide."), 8);
         assert_eq!(word_count("Well—maybe.\n\n***\n\n“Yes,” she said."), 4);
         assert_eq!(word_count("A twenty-one-gun salute — 21 guns"), 5);
+        assert_eq!(word_count("She pressed ![Crescent seal](media/crescent.svg){height=1.2em} down."), 3);
+        assert_eq!(word_count("![Map](media/harbour-map.png){.spread placement=float spine=gutter}"), 0);
+        assert_eq!(word_count("::: spread {placement=break}\n![West](media/w.png)\n\n::: right\nPort Calder.\n:::\n:::"), 2);
     }
 }

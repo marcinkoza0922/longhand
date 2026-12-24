@@ -2,6 +2,7 @@
 
 ## Workspace usability
 
+- [Manuscript images and two-page spreads](manuscript-images/README.md) adds inline images, block figures, full-page plates, panoramic and paired two-page spreads, `media/` storage, two-pass verso-floating Typst pagination and print preflight checks.
 - [Manuscript settings, agent guidelines and tense checking](manuscript-settings.md) refocuses Project settings into Manuscript settings with a clear manuscript vs. project split, moves Startup view to app settings, generates token-efficient `AGENTS.md` guidance from structured style settings and author instructions, and adds local tense checking to Harper.
 - [Review mode and context menu cleanup](review-mode.md) moves editorial-pass commands out of the drafting context menu and evolves Reader mode into an integrated Review mode with sidebars, scene delimiters, mark visibility and refreshed reading controls.
 - [Working in the manuscript](workspace-review/README.md) records the baseline review, proposed changes and reproducible checks for the binder, panes, planning and Editorial.

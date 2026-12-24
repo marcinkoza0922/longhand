@@ -149,6 +149,9 @@ fn block(node: Node<'_, '_>, out: &mut String) -> Parsed<()> {
             out.push_str(&"#".repeat(n));
             out.push(' ');
         }
+        "figure" => {
+            return super::images::decode_figure(node, out, block);
+        }
         name => return Err(format!("unsupported scene block <{name}>")),
     }
     inlines(node, out)?;
@@ -236,6 +239,11 @@ fn inline(node: Node<'_, '_>, opening: bool, out: &mut String) -> Parsed<()> {
             check(node, &[])?;
             if opening {
                 out.push_str("\\\n");
+            }
+        }
+        "img" => {
+            if opening {
+                super::images::decode_inline_img(node, out)?;
             }
         }
         name => return Err(format!("unsupported scene content <{name}>")),

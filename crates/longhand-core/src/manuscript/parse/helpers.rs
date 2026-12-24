@@ -29,7 +29,7 @@ pub(super) fn breaks_to_spaces(content: Vec<Inline>) -> Vec<Inline> {
             Inline::Strong(c) => out.push(Inline::Strong(breaks_to_spaces(c))),
             Inline::Styled(b, p, c) => out.push(Inline::Styled(b, p, breaks_to_spaces(c))),
             Inline::SmallCaps(c) => out.push(Inline::SmallCaps(breaks_to_spaces(c))),
-            other @ (Inline::Note(_) | Inline::Raw(_)) => out.push(other),
+            other @ (Inline::Image(_) | Inline::Note(_) | Inline::Raw(_)) => out.push(other),
         }
     }
     out
@@ -129,7 +129,7 @@ pub(super) fn for_each_note(blocks: &[Block], f: &mut impl FnMut(usize)) {
             match inline {
                 Inline::Note(id) => f(*id),
                 Inline::Emphasis(c) | Inline::Strong(c) | Inline::Styled(_, _, c) | Inline::SmallCaps(c) => inlines(c, f),
-                Inline::Text(_) | Inline::LineBreak | Inline::Raw(_) => {}
+                Inline::Text(_) | Inline::Image(_) | Inline::LineBreak | Inline::Raw(_) => {}
             }
         }
     }
@@ -137,7 +137,21 @@ pub(super) fn for_each_note(blocks: &[Block], f: &mut impl FnMut(usize)) {
         match block {
             Block::Paragraph(c) | Block::Heading { content: c, .. } => inlines(c, f),
             Block::Quote(b) | Block::Centered(b) => for_each_note(b, f),
-            Block::SceneBreak | Block::Raw(_) => {}
+            Block::Image(crate::manuscript::Figure::PairedSpread { verso, recto, .. }) => {
+                for side in [verso, recto] {
+                    match side {
+                        crate::manuscript::SpreadSide::Text(b) => for_each_note(b, f),
+                        crate::manuscript::SpreadSide::Image(_) => {}
+                    }
+                }
+            }
+            Block::Image(
+                crate::manuscript::Figure::Block { .. }
+                | crate::manuscript::Figure::Plate { .. }
+                | crate::manuscript::Figure::PanoramicSpread { .. },
+            )
+            | Block::SceneBreak
+            | Block::Raw(_) => {}
         }
     }
 }
@@ -149,7 +163,7 @@ pub(super) fn map_notes(blocks: &mut [Block], f: &impl Fn(usize) -> Inline) {
             match inline {
                 Inline::Note(id) => *inline = f(*id),
                 Inline::Emphasis(c) | Inline::Strong(c) | Inline::Styled(_, _, c) | Inline::SmallCaps(c) => inlines(c, f),
-                Inline::Text(_) | Inline::LineBreak | Inline::Raw(_) => {}
+                Inline::Text(_) | Inline::Image(_) | Inline::LineBreak | Inline::Raw(_) => {}
             }
         }
     }
@@ -157,7 +171,21 @@ pub(super) fn map_notes(blocks: &mut [Block], f: &impl Fn(usize) -> Inline) {
         match block {
             Block::Paragraph(c) | Block::Heading { content: c, .. } => inlines(c, f),
             Block::Quote(b) | Block::Centered(b) => map_notes(b, f),
-            Block::SceneBreak | Block::Raw(_) => {}
+            Block::Image(crate::manuscript::Figure::PairedSpread { verso, recto, .. }) => {
+                for side in [verso, recto] {
+                    match side {
+                        crate::manuscript::SpreadSide::Text(b) => map_notes(b, f),
+                        crate::manuscript::SpreadSide::Image(_) => {}
+                    }
+                }
+            }
+            Block::Image(
+                crate::manuscript::Figure::Block { .. }
+                | crate::manuscript::Figure::Plate { .. }
+                | crate::manuscript::Figure::PanoramicSpread { .. },
+            )
+            | Block::SceneBreak
+            | Block::Raw(_) => {}
         }
     }
 }

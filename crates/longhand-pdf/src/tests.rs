@@ -10,6 +10,7 @@ use uuid::Uuid;
 use super::*;
 
 mod files;
+mod images;
 mod parts;
 mod editions;
 
@@ -78,6 +79,8 @@ fn sample() -> Book {
         language: "en-US".into(),
         scene_break: "* * *".into(),
         divisions: Vec::new(),
+        assets: std::collections::BTreeMap::new(),
+        missing_assets: Vec::new(),
         chapters: vec![
             Chapter {
                 opening: None,
@@ -101,6 +104,7 @@ fn sample() -> Book {
 fn manuscript_options() -> ManuscriptOptions {
     ManuscriptOptions {
         draft: false,
+        include_images: false,
         contact: Contact {
             legal_name: "Mara Kathleen Hale".into(),
             lines: vec!["12 Quay Street".into(), "Portsmouth".into(), "mara@example.com".into()],
@@ -306,13 +310,13 @@ fn every_special_character_is_kept_as_text() {
 
 #[test]
 fn errors_are_readable_text_with_the_line() {
-    let error = world::compile("Fine.\n\n#let x = (\n".into()).unwrap_err();
+    let error = world::compile("Fine.\n\n#let x = (\n".into(), &Default::default()).unwrap_err();
     assert!(error.starts_with("line 3: "), "{error}");
     assert!(error.contains("#let x = ("), "{error}");
-    let error = world::compile("#panic(\"no\")".into()).unwrap_err();
+    let error = world::compile("#panic(\"no\")".into(), &Default::default()).unwrap_err();
     assert!(error.contains("no"), "{error}");
     // Files are never read.
-    let error = world::compile("#read(\"/etc/hostname\")".into()).unwrap_err();
+    let error = world::compile("#read(\"/etc/hostname\")".into(), &Default::default()).unwrap_err();
     assert!(error.contains("not found"), "{error}");
 }
 

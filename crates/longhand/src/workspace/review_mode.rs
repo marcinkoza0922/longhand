@@ -17,6 +17,7 @@ use book::{Content, Point as Place};
 use pages::Pages;
 
 mod book;
+mod images;
 mod context_menu;
 mod controls;
 mod marks;

@@ -99,6 +99,14 @@ impl ReviewSession {
         let row = self.content.rows.get(i)?;
         let height = self.pages.height;
 
+        if let Some(figure) = &row.figure {
+            return Some(super::images::render_figure(
+                figure,
+                &self.content.assets,
+                self.pages.width,
+                colors,
+            ));
+        }
         if let Some((scene_id, title)) = &row.delimiter {
             let scene_for_click = scene_id.clone();
             let label = if title.is_empty() {

@@ -370,6 +370,7 @@ impl ExportDialog {
                 || !super::is_manuscript(self.format, self.pdf_layout)),
             manuscript: ManuscriptOptions {
                 draft: self.draft,
+                include_images: self.draft,
                 contact: if self.include_contact && super::is_manuscript(self.format, self.pdf_layout) {
                     config.contact()
                 } else { Default::default() },

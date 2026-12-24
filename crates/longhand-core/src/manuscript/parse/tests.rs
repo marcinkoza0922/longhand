@@ -5,6 +5,7 @@ use super::super::{Block, Inline, parse};
 
 mod divs;
 mod footnotes;
+mod images;
 mod prose;
 mod raw;
 mod spans;

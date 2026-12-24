@@ -125,7 +125,9 @@ impl Project {
     }
 
     pub(super) fn ensure_draft_format(&mut self, prose: &str) -> Result<()> {
-        if !crate::draft::spans(prose).is_empty() {
+        if crate::manuscript::prose_has_images(prose) {
+            self.ensure_format(crate::manifest::IMAGE_FORMAT)?;
+        } else if !crate::draft::spans(prose).is_empty() {
             self.ensure_format(crate::manifest::DRAFT_FORMAT)?;
         }
         Ok(())

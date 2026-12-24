@@ -262,3 +262,12 @@ Type the replacement in the second field. **Replace** (`Enter` in that field, or
 - With a regular expression, `$1` or `${name}` in the replacement is what the group matched: `(\w+) Calder` replaced with `$1 Kader`.
 - In the open document, a replacement is an edit like any other: **Undo** takes it back (Replace all in it is one step). In other documents, the file is changed directly. Either way, comments, suggestions and links stay on the text they were on, and in a [revision pass](revision.md) replacements are marked like any edit.
 - Replace all saves everything and makes one commit of it, such as "Replace “Calder” with “Kader”: 42 in 17 scenes", so [History](files.md#history) can show it and put it back as a whole.
+
+## Images and spreads
+
+Manuscript images live in the project's top-level `media/` folder, separate from `research/`. Importing an image copies it into `media/` without downscaling or re-encoding it, so print-resolution artwork and vector SVGs stay intact.
+
+- Choose **Insert › Image…** (or the image button on the scene toolbar), or drag an image file onto an open scene editor. Dropping on the Research binder section still adds the file to `research/`.
+- Placing an image inside a line of prose inserts an **inline image**. Placing it on a blank line inserts a **block figure**.
+- Click an image (or press `Enter` on a concealed image card) to open the image popover. From there you can change its **Role**: **Inline**, **Figure**, **Plate** (a full-page image, with **Face chapter opening** to place it on the verso facing a recto chapter start), **Panoramic spread** (one wide image split across verso and recto pages), or **Paired spread** (two facing sides: image + image, or image + short text).
+- Set **Alt text** and **Caption**, adjust width, alignment, fit (**Contain** / **Cover**), **Bleed**, or **Placement** (**Float to next spread** / **Break here**), and use **Remove** to take the reference out of the scene without deleting the file from `media/`.

@@ -15,7 +15,7 @@ fn inline_vertical_padding() -> f32 {
 }
 
 use super::{
-    GUTTER_RIGHT, ProseKind, SceneEditor, SceneEditorEvent, TEXT_PADDING, marks,
+    GUTTER_RIGHT, ProseKind, SceneEditor, SceneEditorEvent, TEXT_PADDING, images, marks,
     paragraph_spacing, prose_column_width, prose_font, prose_size,
 };
 
@@ -153,11 +153,22 @@ impl Render for SceneEditor {
             .on_action(cx.listener(Self::on_toggle_italic))
             .on_action(cx.listener(Self::on_toggle_bold))
             .on_action(cx.listener(Self::on_scene_break))
+            .on_action(cx.listener(Self::on_insert_image))
             .on_action(cx.listener(Self::on_toggle_quote))
             .on_action(cx.listener(Self::on_go_to_entity))
             .on_action(cx.listener(Self::on_go_to_entity_to_side))
             .capture_action(cx.listener(Self::on_title_up))
-            .capture_action(cx.listener(Self::on_backspace));
+            .capture_action(cx.listener(Self::on_backspace))
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                match event.keystroke.key.as_str() {
+                    "enter" if this.on_enter_on_image(window, cx) => cx.stop_propagation(),
+                    "escape" if this.images.revealed_spread.is_some() => {
+                        this.reconceal_spread_text(cx);
+                        cx.stop_propagation();
+                    }
+                    _ => {}
+                }
+            }));
         if self.inline {
             let height = self.inline_height(cx);
             if (height - self.inline_height).abs() > 0.5 {
@@ -178,6 +189,7 @@ impl Render for SceneEditor {
                         .on_mouse_move(cx.listener(Self::on_pointer_move))
                         .on_hover(cx.listener(Self::on_text_hover))
                         .on_scroll(cx.listener(Self::on_typewriter_scroll))
+                        .on_drop(cx.listener(Self::on_drop_images))
                         .capture_any_mouse_down(cx.listener(Self::on_link_mouse_down))
                         .capture_any_mouse_down(cx.listener(Self::on_typewriter_mouse_down))
                         .capture_any_mouse_up(cx.listener(Self::on_typewriter_mouse_up))
@@ -208,8 +220,10 @@ impl Render for SceneEditor {
                                 .w(px(marks::GUTTER_WIDTH))
                                 .child(self.render_gutter(cx)),
                         )
-                        .child(div().absolute().top_0().bottom_0().left_0().right_0().child(self.render_caret_marks(cx))),
+                        .child(div().absolute().top_0().bottom_0().left_0().right_0().child(self.render_caret_marks(cx)))
+                        .children(images::render_image_cards(self, cx.weak_entity(), cx)),
                 )
+                .children(self.render_image_popover(cx))
                 .children(self.render_card(window, cx));
         }
         v_flex().size_full()
@@ -228,6 +242,7 @@ impl Render for SceneEditor {
                     .on_modifiers_changed(cx.listener(Self::on_link_modifiers_changed))
                     .on_mouse_move(cx.listener(Self::on_pointer_move))
                     .on_hover(cx.listener(Self::on_text_hover))
+                    .on_drop(cx.listener(Self::on_drop_images))
                     .capture_any_mouse_down(cx.listener(Self::on_link_mouse_down))
                     .capture_any_mouse_down(cx.listener(Self::on_typewriter_mouse_down))
                     .capture_any_mouse_up(cx.listener(Self::on_typewriter_mouse_up))
@@ -262,10 +277,12 @@ impl Render for SceneEditor {
                             .child(self.render_gutter(cx)),
                     )
                     // Empty revision marks, over the text.
-                    .child(div().absolute().top_0().bottom_0().left_0().right_0().child(self.render_caret_marks(cx))),
+                    .child(div().absolute().top_0().bottom_0().left_0().right_0().child(self.render_caret_marks(cx)))
+                    .children(images::render_image_cards(self, cx.weak_entity(), cx)),
                 )
                 .child(self.desk_side("desk-right", cx)),
             )
+            .children(self.render_image_popover(cx))
             .children(self.render_card(window, cx))
     }
 }

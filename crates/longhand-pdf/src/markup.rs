@@ -7,33 +7,84 @@
 //! quotes. The markup itself is only ours.
 
 mod book;
-use std::collections::{BTreeSet, HashSet};
+mod images;
+
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use longhand_core::export::{ManuscriptOptions, PageSize, approximate_words};
-use longhand_core::manuscript::{Block, Book, Inline, Item};
+use longhand_core::manuscript::{Block, Book, Figure, Inline, Item};
 
 use crate::Layout;
+use crate::float::{BlockKey, FloatPlan};
+pub(crate) use images::is_floating_spread;
+pub(crate) use images::PageGeometry;
+#[cfg(test)]
+pub(crate) use images::spread_clip_params;
+
+/// Output of rendering a [`Book`] to Typst markup.
+pub(super) struct Rendered {
+    pub source: String,
+    pub substitutions: Vec<String>,
+    pub warnings: Vec<String>,
+}
 
 /// The markup for `book` in `layout`.
 pub(crate) fn source(book: &Book, layout: &Layout) -> String {
-    render(book, layout).0
+    render_with_plan(book, layout, &FloatPlan::default()).source
 }
 
-pub(super) fn render(book: &Book, layout: &Layout) -> (String, Vec<String>) {
+pub(super) fn render_with_plan(book: &Book, layout: &Layout, float_plan: &FloatPlan) -> Rendered {
+    let mut deferred: BTreeMap<BlockKey, Vec<&Figure>> = BTreeMap::new();
+    if !float_plan.probe && !float_plan.placements.is_empty() {
+        for (ch_idx, (_, item)) in book.contents().into_iter().enumerate() {
+            let Item::Chapter(chapter) = item else { continue };
+            for (sc_idx, scene) in chapter.written_scenes().enumerate() {
+                for (b_idx, block) in scene.blocks.iter().enumerate() {
+                    let key = (ch_idx, sc_idx, b_idx);
+                    if let Some(&slot) = float_plan.placements.get(&key)
+                        && let Block::Image(fig) = block
+                        && is_floating_spread(fig)
+                    {
+                        deferred.entry(slot).or_default().push(fig);
+                    }
+                }
+            }
+        }
+    }
+    let (manuscript, include_images) = match layout {
+        Layout::Manuscript(options) => (!options.draft, options.include_images),
+        Layout::Book { .. } | Layout::Edition(_) => (false, true),
+    };
     let mut w = Writer {
         out: String::new(),
         book,
-        manuscript: matches!(layout, Layout::Manuscript(options) if !options.draft),
+        manuscript,
+        include_images,
         notes: HashSet::new(),
         missing: BTreeSet::new(),
+        missing_assets: BTreeSet::new(),
+        warnings: Vec::new(),
         drop_cap: false,
+        geo: PageGeometry::default(),
+        edition_name: "Book".to_owned(),
+        paired_count: 0,
+        float_plan,
+        deferred,
     };
     match layout {
         Layout::Book { trim } => w.book_layout(&Default::default(), Some(*trim)),
         Layout::Edition(edition) => w.book_layout(edition, None),
         Layout::Manuscript(options) => w.manuscript_layout(options),
     }
-    (w.out, w.missing.into_iter().collect())
+    let mut warnings = w.warnings;
+    for path in w.missing_assets {
+        warnings.push(format!("Missing image file: {path}"));
+    }
+    Rendered {
+        source: w.out,
+        substitutions: w.missing.into_iter().collect(),
+        warnings,
+    }
 }
 
 /// `s` as a Typst string literal. Line breaks become spaces (a hard break
@@ -86,10 +137,18 @@ struct Writer<'a> {
     out: String,
     book: &'a Book,
     manuscript: bool,
+    include_images: bool,
     /// Footnotes already placed: a second reference points at the first.
     notes: HashSet<usize>,
     missing: BTreeSet<String>,
+    missing_assets: BTreeSet<String>,
+    warnings: Vec<String>,
     drop_cap: bool,
+    geo: PageGeometry,
+    edition_name: String,
+    paired_count: usize,
+    float_plan: &'a FloatPlan,
+    deferred: BTreeMap<BlockKey, Vec<&'a Figure>>,
 }
 
 impl Writer<'_> {
@@ -121,6 +180,7 @@ impl Writer<'_> {
     // ---- Manuscript layout ----
 
     fn manuscript_layout(&mut self, options: &ManuscriptOptions) {
+        self.geo.facing = false;
         let book = self.book;
         self.line("// Longhand: standard manuscript format");
         self.common("Courier Prime", "12pt", false);
@@ -153,7 +213,7 @@ impl Writer<'_> {
         self.line(&format!("  #place(center + horizon, stack(spacing: 2em, lh-title{byline}))"));
         self.line("]");
         self.line("#counter(page).update(1)");
-        for (_, item) in book.contents() {
+        for (ch_idx, (_, item)) in book.contents().into_iter().enumerate() {
             self.out.push('\n');
             let chapter = match item {
                 Item::Division(division) => {
@@ -162,14 +222,14 @@ impl Writer<'_> {
                 }
                 Item::Chapter(chapter) => chapter,
             };
-            self.chapter(chapter);
+            self.chapter(ch_idx, chapter, false);
         }
         self.line("\n#lh-end");
     }
 
     // ---- Blocks and inlines, shared ----
 
-    fn chapter(&mut self, chapter: &longhand_core::manuscript::Chapter) {
+    fn chapter(&mut self, ch_idx: usize, chapter: &longhand_core::manuscript::Chapter, skip_first_plate: bool) {
         if !self.manuscript && let Some(opening) = &chapter.opening {
             if chapter.heading().is_empty() {
                 // The heading still has a location and a PDF outline entry.
@@ -185,16 +245,54 @@ impl Writer<'_> {
         } else {
             self.line(&format!("#lh-chapter({})", lit(&chapter.title)));
         }
-        for (i, scene) in chapter.written_scenes().enumerate() {
-            if i > 0 {
+        let mut skipped = false;
+        for (sc_idx, scene) in chapter.written_scenes().enumerate() {
+            if sc_idx > 0 {
                 let mark = if self.manuscript { "#" } else { scene.marker.as_deref().unwrap_or(&self.book.scene_break) };
                 self.line(&format!("\n#lh-break({})", lit(if mark.is_empty() { "\u{a0}" } else { mark })));
             }
-            if self.drop_cap && i == 0 && let [Block::Paragraph(first), rest @ ..] = scene.blocks.as_slice()
+            if self.drop_cap && sc_idx == 0 && let [Block::Paragraph(first), rest @ ..] = scene.blocks.as_slice()
                 && self.initial(first) {
-                self.blocks(rest);
+                self.chapter_blocks(ch_idx, sc_idx, rest, 1, false);
             } else {
-                self.blocks(&scene.blocks);
+                let skip_first = skip_first_plate && !skipped && sc_idx == 0;
+                if skip_first {
+                    skipped = true;
+                }
+                self.chapter_blocks(ch_idx, sc_idx, &scene.blocks, 0, skip_first);
+            }
+        }
+    }
+
+    fn chapter_blocks(&mut self, ch_idx: usize, sc_idx: usize, blocks: &[Block], start_idx: usize, skip_first: bool) {
+        let emit_markers = self.float_plan.probe;
+        for (offset, block) in blocks.iter().enumerate() {
+            let b_idx = start_idx + offset;
+            if skip_first && offset == 0 {
+                continue;
+            }
+            let key = (ch_idx, sc_idx, b_idx);
+            if let Block::Image(fig) = block && is_floating_spread(fig) {
+                if self.float_plan.probe {
+                    self.line(&format!("#metadata({}) <lh-float-anchor>", lit(&format!("a:{ch_idx}:{sc_idx}:{b_idx}"))));
+                    continue;
+                }
+                if self.float_plan.placements.contains_key(&key) {
+                    continue;
+                }
+            }
+            self.out.push('\n');
+            self.block(block);
+            self.out.push('\n');
+            if emit_markers {
+                self.line(&format!("#metadata({}) <lh-block-end>", lit(&format!("b:{ch_idx}:{sc_idx}:{b_idx}"))));
+            }
+            if let Some(spreads) = self.deferred.remove(&key) {
+                for fig in spreads {
+                    self.out.push('\n');
+                    self.figure(fig);
+                    self.out.push('\n');
+                }
             }
         }
     }
@@ -245,6 +343,7 @@ impl Writer<'_> {
                 let mark = if self.manuscript { lit("#") } else { lit(&self.book.scene_break) };
                 self.out.push_str(&format!("#lh-break({mark})"));
             }
+            Block::Image(fig) => self.figure(fig),
             Block::Raw(text) => {
                 self.out.push_str("#lh-raw[");
                 for (i, line) in text.lines().enumerate() {
@@ -261,6 +360,7 @@ impl Writer<'_> {
     fn inlines(&mut self, content: &[Inline]) {
         for inline in content {
             match inline {
+                Inline::Image(img) => self.inline_image(img),
                 Inline::Text(text) | Inline::Raw(text) => {
                     self.out.push_str(&format!("#{};", lit(text)));
                 }
@@ -328,7 +428,7 @@ fn strip_notes(blocks: &[Block]) -> Vec<Block> {
                 Inline::Strong(c) => Inline::Strong(inlines(c)),
                 Inline::Styled(b,p,c) => Inline::Styled(*b,p.clone(),inlines(c)),
                 Inline::SmallCaps(c) => Inline::SmallCaps(inlines(c)),
-                other @ (Inline::Text(_) | Inline::LineBreak | Inline::Raw(_)) => other.clone(),
+                other @ (Inline::Text(_) | Inline::Image(_) | Inline::LineBreak | Inline::Raw(_)) => other.clone(),
             })
             .collect()
     }
@@ -339,7 +439,22 @@ fn strip_notes(blocks: &[Block]) -> Vec<Block> {
             Block::Heading { level, content } => Block::Heading { level: *level, content: inlines(content) },
             Block::Quote(b) => Block::Quote(strip_notes(b)),
             Block::Centered(b) => Block::Centered(strip_notes(b)),
-            other @ (Block::SceneBreak | Block::Raw(_)) => other.clone(),
+            Block::Image(Figure::PairedSpread { verso, recto, placement }) => {
+                let side = |s: &longhand_core::manuscript::SpreadSide| match s {
+                    longhand_core::manuscript::SpreadSide::Image(i) => {
+                        longhand_core::manuscript::SpreadSide::Image(i.clone())
+                    }
+                    longhand_core::manuscript::SpreadSide::Text(b) => {
+                        longhand_core::manuscript::SpreadSide::Text(strip_notes(b))
+                    }
+                };
+                Block::Image(Figure::PairedSpread {
+                    verso: side(verso),
+                    recto: side(recto),
+                    placement: *placement,
+                })
+            }
+            other @ (Block::Image(_) | Block::SceneBreak | Block::Raw(_)) => other.clone(),
         })
         .collect()
 }
@@ -351,46 +466,4 @@ fn strip_notes(blocks: &[Block]) -> Vec<Block> {
 /// 0.8 em above and 0.2 em below the baseline), plus 1 em of leading, so
 /// baselines are 24 pt apart, and paragraphs have no extra space between
 /// them.
-const MANUSCRIPT_PREAMBLE: &str = r#"#set text(top-edge: 0.8em, bottom-edge: -0.2em)
-#set par(justify: false, leading: 1em, spacing: 1em, first-line-indent: (amount: 0.5in, all: true))
-#set block(spacing: 1em)
-// Courier Prime has no small capitals: type them as capitals.
-#show smallcaps: it => upper(it.body)
-#set footnote.entry(gap: 0.5em, indent: 0em)
-#show footnote.entry: set par(leading: 0.3em, first-line-indent: 0pt)
-#set page(header: context {
-  if here().page() > 1 { align(right, [#metadata(none)<lh-head>#lh-running#metadata(none)<lh-folio>#counter(page).display()]) }
-})
-#show heading: it => block(width: 100%, below: 3em, {
-  set align(center)
-  set text(size: 12pt, weight: "regular")
-  set par(first-line-indent: 0pt)
-  it.body
-})
-#let lh-single(lines) = {
-  set par(leading: 0.2em, first-line-indent: 0pt)
-  stack(spacing: 0.2em, ..lines.map(l => par(l)))
-}
-#let lh-chapter(title) = {
-  pagebreak(weak: true)
-  [#metadata(none) <lh-opening>]
-  v(lh-sink)
-  heading(level: lh-level, title)
-}
-#let lh-part(level, title) = {
-  pagebreak(weak: true)
-  align(center + horizon, heading(level: level, title))
-}
-#let lh-centered(body) = block(width: 100%, {
-  set par(first-line-indent: 0pt)
-  align(center, body)
-})
-#let lh-break(mark) = lh-centered(mark)
-#let lh-quote(body) = pad(x: 0.5in, body)
-#let lh-heading(level, body) = lh-centered(if level <= 2 { strong(body) } else { emph(body) })
-#let lh-raw(body) = block(width: 100%, {
-  set par(first-line-indent: 0pt)
-  body
-})
-#let lh-end = block(width: 100%, above: 3em, lh-centered("END"))
-"#;
+const MANUSCRIPT_PREAMBLE: &str = include_str!("markup/manuscript.typ");

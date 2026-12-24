@@ -74,7 +74,31 @@ impl Request {
         } else {
             Sample::with_styles(project, self.book_id.as_ref(), &selection, &styles)
         };
-        result.map_err(|e| e.to_string())
+        let mut sample = result.map_err(|e| e.to_string())?;
+        if let Ok(Some(edition)) = self.edition.as_ref() {
+            for item in edition.front.iter().chain(&edition.back) {
+                let (longhand_core::project::edition::Matter::Plate { path, .. }
+                | longhand_core::project::edition::Matter::Spread { path, .. }) = item
+                else {
+                    continue;
+                };
+                if sample.book.assets.contains_key(path) {
+                    continue;
+                }
+                if let Ok(full) = longhand_core::media::file_path(project.root(), path)
+                    && let Ok(bytes) = std::fs::read(&full)
+                    && let Ok(metrics) = longhand_core::media::probe_bytes(&full, &bytes, None)
+                {
+                    sample.book.assets.insert(
+                        path.clone(),
+                        longhand_core::manuscript::BookAsset { path: path.clone(), bytes, metrics },
+                    );
+                } else if !sample.book.missing_assets.contains(path) {
+                    sample.book.missing_assets.push(path.clone());
+                }
+            }
+        }
+        Ok(sample)
     }
 
     fn cover_data(&self) -> Cover {

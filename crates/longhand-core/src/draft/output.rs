@@ -70,7 +70,21 @@ pub fn prepare(blocks: &mut [Block], styles: &Styles, highlights: bool) {
                 *content = out;
             }
             Block::Quote(children) | Block::Centered(children) => prepare(children, styles, highlights),
-            Block::SceneBreak | Block::Raw(_) => {}
+            Block::Image(crate::manuscript::Figure::PairedSpread { verso, recto, .. }) => {
+                for side in [verso, recto] {
+                    match side {
+                        crate::manuscript::SpreadSide::Text(children) => prepare(children, styles, highlights),
+                        crate::manuscript::SpreadSide::Image(_) => {}
+                    }
+                }
+            }
+            Block::Image(
+                crate::manuscript::Figure::Block { .. }
+                | crate::manuscript::Figure::Plate { .. }
+                | crate::manuscript::Figure::PanoramicSpread { .. },
+            )
+            | Block::SceneBreak
+            | Block::Raw(_) => {}
         }
     }
 }
@@ -98,7 +112,7 @@ fn flatten(items: Vec<Inline>, out: &mut Vec<Inline>, base: &Properties, styles:
             Inline::Text(_) | Inline::Raw(_) if !base.is_empty() => {
                 out.push(Inline::Styled(false, base.clone(), vec![item]))
             }
-            Inline::Text(_) | Inline::Raw(_) | Inline::Note(_) | Inline::LineBreak => out.push(item),
+            Inline::Text(_) | Inline::Image(_) | Inline::Raw(_) | Inline::Note(_) | Inline::LineBreak => out.push(item),
         }
     }
 }

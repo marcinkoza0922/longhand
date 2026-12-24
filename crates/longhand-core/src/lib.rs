@@ -43,6 +43,7 @@ pub mod levels;
 pub mod manifest;
 pub mod manuscript;
 pub mod markdown;
+pub mod media;
 pub mod mentions;
 pub mod motion;
 pub mod note;

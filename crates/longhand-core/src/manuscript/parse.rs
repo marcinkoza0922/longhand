@@ -33,8 +33,10 @@ use pulldown_cmark::{Options, Parser};
 use super::SceneContent;
 
 mod builder;
+mod div_group;
 mod divs;
 mod helpers;
+pub(crate) mod images;
 mod spans;
 #[cfg(test)]
 mod tests;

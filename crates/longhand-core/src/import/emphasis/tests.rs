@@ -56,7 +56,7 @@ fn read(markdown: &str) -> Vec<(char, Style)> {
                 Inline::Text(t) | Inline::Raw(t) => out.extend(t.chars().map(|c| (c, style))),
                 Inline::Emphasis(c) => inlines(c, Style { italic: true, ..style }, out),
                 Inline::Strong(c) => inlines(c, Style { bold: true, ..style }, out),
-                Inline::Styled(..) | Inline::SmallCaps(_) | Inline::Note(_) | Inline::LineBreak => panic!("{inline:?}"),
+                Inline::Styled(..) | Inline::SmallCaps(_) | Inline::Image(_) | Inline::Note(_) | Inline::LineBreak => panic!("{inline:?}"),
             }
         }
     }

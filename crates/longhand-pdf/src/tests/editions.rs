@@ -132,3 +132,66 @@ fn hidden_chapters_keep_navigation_and_custom_running_heads_stay_literal() {
     assert!(!page_text(&proof.document, 1).contains("Arrival"));
     assert!(page_text(&proof.document, 2).starts_with("#panic()"));
 }
+
+#[test]
+fn bleed_matter_plates_and_dpi_warnings_apply_to_edition_preview() {
+    use longhand_core::manuscript::{BookAsset, FitMode, SpineMode, SpreadSpine};
+    use longhand_core::media::{ImageMetrics, MediaKind};
+
+    let bytes = vec![
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00,
+        0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53, 0xDE, 0x00, 0x00, 0x00,
+        0x0C, 0x49, 0x44, 0x41, 0x54, 0x08, 0xD7, 0x63, 0xF8, 0xCF, 0xC0, 0x00, 0x00, 0x03, 0x01, 0x01, 0x00, 0x18,
+        0xDD, 0x8D, 0xB0, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ];
+    let mut book = sample();
+    book.assets.insert(
+        "media/plate.png".into(),
+        BookAsset {
+            path: "media/plate.png".into(),
+            bytes: bytes.clone(),
+            metrics: ImageMetrics { kind: MediaKind::Png, width: 600, height: 900, bytes: bytes.len() as u64 },
+        },
+    );
+    book.assets.insert(
+        "media/map.png".into(),
+        BookAsset {
+            path: "media/map.png".into(),
+            bytes: bytes.clone(),
+            metrics: ImageMetrics { kind: MediaKind::Png, width: 1200, height: 900, bytes: bytes.len() as u64 },
+        },
+    );
+    let e = Edition {
+        name: "Hardcover".into(),
+        bleed: 0.125,
+        spread_spine: SpineMode::Gutter,
+        front: vec![
+            Matter::Title,
+            Matter::Plate {
+                path: "media/plate.png".into(),
+                alt: "Frontispiece".into(),
+                caption: String::new(),
+                fit: FitMode::Cover,
+                bleed: true,
+            },
+        ],
+        back: vec![Matter::Spread {
+            path: "media/map.png".into(),
+            alt: "Harbour map".into(),
+            caption: String::new(),
+            spine: SpreadSpine::Edition,
+            fit: FitMode::Contain,
+            bleed: false,
+        }],
+        ..Default::default()
+    };
+    let proof = preview(&book, &Layout::Edition(Box::new(e.clone()))).unwrap();
+    // Physical page dimensions include outer, top and bottom bleed.
+    assert!((proof.pages[0].width_pt - (e.width + 0.125) * 72.).abs() < 0.05);
+    assert!((proof.pages[0].height_pt - (e.height + 0.25) * 72.).abs() < 0.05);
+    assert!(
+        proof.warnings.iter().any(|w| w.contains("media/plate.png") && w.contains("DPI") && w.contains("Hardcover")),
+        "expected DPI warning in {:?}",
+        proof.warnings
+    );
+}

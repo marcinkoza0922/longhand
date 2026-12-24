@@ -26,6 +26,7 @@ use crate::manuscript::{Block, Book, Inline};
 use crate::num::LossyFrom;
 use crate::{Error, Result};
 
+mod images;
 #[cfg(test)]
 mod tests;
 
@@ -106,8 +107,37 @@ pub(super) fn write(book: &Book, options: &ManuscriptOptions) -> Result<Vec<u8>>
     }
     docx = docx.add_section(cover(book, options, margin));
 
-    let mut writer = Writer { book, footnotes: 0, draft: options.draft };
-    for (i, para) in smf::body(book, options.draft).iter().enumerate() {
+    let mut writer = Writer { book, footnotes: 0, draft: options.draft, include_images: options.include_images };
+    for (i, para) in smf::body_with_images(book, options.draft, options.include_images).iter().enumerate() {
+        if let Content::Figure(fig) = para.content {
+            docx = images::push_figure(docx, book, options.page, fig, |mut d, blocks| {
+                let mut inner = Vec::new();
+                for block in blocks {
+                    match block {
+                        Block::Paragraph(content) => {
+                            inner.push(Para { role: Role::Body, depth: 0, content: Content::Inlines(content) });
+                        }
+                        Block::Centered(b) => {
+                            for sub in b {
+                                if let Block::Paragraph(c) = sub {
+                                    inner.push(Para { role: Role::Centered, depth: 0, content: Content::Inlines(c) });
+                                }
+                            }
+                        }
+                        Block::Heading { .. }
+                        | Block::Quote(_)
+                        | Block::SceneBreak
+                        | Block::Image(_)
+                        | Block::Raw(_) => {}
+                    }
+                }
+                for p in &inner {
+                    d = d.add_paragraph(writer.paragraph(p, false, None));
+                }
+                d
+            });
+            continue;
+        }
         let mut p = writer.paragraph(para, false, None);
         // The first title follows the cover's section break, which already
         // starts a new page.
@@ -301,6 +331,7 @@ fn paragraph_format(mut p: Paragraph, props: &crate::draft::Properties) -> Parag
 
 struct Writer<'a> {
     draft: bool,
+    include_images: bool,
     book: &'a Book,
     /// Footnotes written so far; the last one's id.
     footnotes: usize,
@@ -318,7 +349,7 @@ impl Writer<'_> {
                 heading = style::heading(level);
                 heading.as_str()
             }
-            Role::Centered => style::CENTERED,
+            Role::Centered | Role::Figure => style::CENTERED,
             Role::End => style::END,
             Role::SceneBreak => style::SCENE_BREAK,
             Role::Heading(..=2) => style::SCENE_HEADING,
@@ -338,10 +369,12 @@ impl Writer<'_> {
         if let Some(lead) = lead {
             p = p.add_run(lead).add_run(Run::new().add_text(" "));
         }
-        match para.content {
+        match &para.content {
             Content::Inlines(inlines) => self.inlines(p, inlines, Format::default(), in_note),
             Content::Hidden(text) => p.add_run(Run::new().vanish().add_text(smf::xml_text(text))),
             Content::Text(text) => text_run(p, text, Format::default(), true),
+            Content::OwnedText(text) => text_run(p, text, Format::default(), true),
+            Content::Figure(_) => p,
         }
     }
 
@@ -349,6 +382,16 @@ impl Writer<'_> {
         for inline in inlines {
             p = match inline {
                 Inline::Text(text) | Inline::Raw(text) => text_run(p, text, format, false),
+                Inline::Image(img) => {
+                    if self.include_images
+                        && let Some(pic) = images::inline_pic(self.book, img)
+                    {
+                        p.add_run(format.run().add_image(pic))
+                    } else {
+                        let text = smf::image_placeholder("Image", &img.alt, None);
+                        text_run(p, &text, format, false)
+                    }
+                }
                 Inline::Emphasis(content) => self.inlines(p, content, Format { italic: true, ..format }, in_note),
                 Inline::Strong(content) => self.inlines(p, content, Format { bold: true, ..format }, in_note),
                 Inline::Styled(true, props, _) => if self.draft { paragraph_format(p, props) } else { p },

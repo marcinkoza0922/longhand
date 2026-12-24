@@ -7,10 +7,12 @@ use std::ops::Range;
 
 use pulldown_cmark::{Event, Tag};
 
+use super::div_group::group_divs;
 use super::divs::Div;
 use super::helpers::{
     breaks_to_spaces, for_each_note, heading_level, map_notes, push_text, strip_prefixes, trim, undefined_notes,
 };
+use super::images::{ImageAttrs, build_figure, build_inline_image, parse_leading_attrs};
 use super::spans::{Piece, Span, pieces};
 use crate::manuscript::{Block, Inline, SceneContent};
 
@@ -90,12 +92,20 @@ impl<'e> Builder<'_, 'e> {
             self.pos += 1;
             let block = match event {
                 Event::Start(Tag::Paragraph) => {
-                    let content = self.inlines(containers);
+                    let mut raw_image_attrs: Option<ImageAttrs> = None;
+                    let content = self.inlines_with_image_attrs(containers, &mut raw_image_attrs);
                     self.pos += 1;
                     if content.is_empty() {
                         continue;
                     }
-                    if content == [Inline::Text("#".into())] { Block::SceneBreak } else { Block::Paragraph(content) }
+                    if let [Inline::Image(img)] = content.as_slice() {
+                        let figure = build_figure(img.path.clone(), img.alt.clone(), raw_image_attrs.as_ref());
+                        Block::Image(figure)
+                    } else if content == [Inline::Text("#".into())] {
+                        Block::SceneBreak
+                    } else {
+                        Block::Paragraph(content)
+                    }
                 }
                 Event::Start(Tag::Heading { level, .. }) => {
                     let content = self.inlines(containers);
@@ -157,59 +167,44 @@ impl<'e> Builder<'_, 'e> {
             }
             items.push((r.start, block));
         }
-        self.group_divs(items, range, depth)
-    }
-
-    /// Gather the blocks between div fences: into [`Block::Centered`], or
-    /// back into the list for other classes.
-    fn group_divs(&self, items: Vec<(usize, Block)>, range: Range<usize>, depth: usize) -> Vec<Block> {
-        let mut fences: Vec<(usize, Option<bool>)> = Vec::new();
-        for div in self.divs.iter().filter(|d| d.depth == depth && range.contains(&d.open)) {
-            fences.push((div.open, Some(div.centered)));
-            fences.push((div.close, None));
-        }
-        if fences.is_empty() {
-            return items.into_iter().map(|(_, b)| b).collect();
-        }
-        fences.sort_by_key(|f| f.0);
-        let mut frames: Vec<(bool, Vec<Block>)> = vec![(false, Vec::new())];
-        let close = |frames: &mut Vec<(bool, Vec<Block>)>| {
-            let (centered, blocks) = frames.pop().expect("a frame above the root");
-            let parent = &mut frames.last_mut().expect("the root").1;
-            if !centered {
-                parent.extend(blocks);
-            } else if !blocks.is_empty() {
-                parent.push(Block::Centered(blocks));
-            }
-        };
-        let mut fences = fences.into_iter().peekable();
-        for (offset, block) in items {
-            while let Some((_, kind)) = fences.next_if(|f| f.0 <= offset) {
-                match kind {
-                    Some(centered) => frames.push((centered, Vec::new())),
-                    None if frames.len() > 1 => close(&mut frames),
-                    None => {}
-                }
-            }
-            frames.last_mut().expect("the root").1.push(block);
-        }
-        while frames.len() > 1 {
-            close(&mut frames);
-        }
-        frames.pop().expect("the root").1
+        group_divs(self.source, &self.divs, items, range, depth)
     }
 
     /// Read inlines up to the end of the enclosing element (left unread).
     fn inlines(&mut self, containers: &[Container]) -> Vec<Inline> {
+        let mut unused = None;
+        self.inlines_with_image_attrs(containers, &mut unused)
+    }
+
+    fn inlines_with_image_attrs(
+        &mut self,
+        containers: &[Container],
+        first_image_attrs: &mut Option<ImageAttrs>,
+    ) -> Vec<Inline> {
         let mut out = Vec::new();
+        let mut skip_until = 0usize;
         while let Some((event, r)) = self.peek() {
             let r = r.clone();
             if matches!(event, Event::End(_)) {
                 break;
             }
             self.pos += 1;
+            if r.end <= skip_until {
+                continue;
+            }
             let inline = match event {
-                Event::Text(text) => Inline::Text(text.to_string()),
+                Event::Text(text) => {
+                    let s = if r.start < skip_until {
+                        let drop = skip_until - r.start;
+                        text.get(drop..).unwrap_or_default()
+                    } else {
+                        text.as_ref()
+                    };
+                    if s.is_empty() {
+                        continue;
+                    }
+                    Inline::Text(s.to_owned())
+                }
                 Event::SoftBreak => Inline::Text(" ".into()),
                 Event::HardBreak => Inline::LineBreak,
                 Event::FootnoteReference(label) => Inline::Note(self.label_id(label)),
@@ -217,6 +212,22 @@ impl<'e> Builder<'_, 'e> {
                     let content = self.inlines(containers);
                     self.pos += 1;
                     if matches!(tag, Tag::Emphasis) { Inline::Emphasis(content) } else { Inline::Strong(content) }
+                }
+                Event::Start(Tag::Image { dest_url, .. }) => {
+                    let alt = self.collect_plain_alt();
+                    let img_end = self.peek().map_or(r.end, |(_, end_r)| end_r.end);
+                    self.pos += 1;
+                    let mut attrs = None;
+                    if let Some(after) = self.source.get(img_end..)
+                        && let Some((parsed, consumed)) = parse_leading_attrs(after)
+                    {
+                        attrs = Some(parsed);
+                        skip_until = img_end + consumed;
+                    }
+                    if first_image_attrs.is_none() {
+                        *first_image_attrs = attrs.clone();
+                    }
+                    Inline::Image(build_inline_image(dest_url.to_string(), alt, attrs.as_ref()))
                 }
                 Event::Start(_) => {
                     self.skip_element();
@@ -234,6 +245,29 @@ impl<'e> Builder<'_, 'e> {
             out.push(inline);
         }
         self.resolve_spans(out, containers)
+    }
+
+    fn collect_plain_alt(&mut self) -> String {
+        let mut alt = String::new();
+        while let Some((event, _)) = self.peek() {
+            if matches!(event, Event::End(_)) {
+                break;
+            }
+            self.pos += 1;
+            match event {
+                Event::Text(t) | Event::Code(t) => alt.push_str(t),
+                Event::SoftBreak | Event::HardBreak => alt.push(' '),
+                Event::Start(_) | Event::End(_) => {}
+                Event::InlineMath(_)
+                | Event::DisplayMath(_)
+                | Event::Html(_)
+                | Event::InlineHtml(_)
+                | Event::FootnoteReference(_)
+                | Event::Rule
+                | Event::TaskListMarker(_) => {}
+            }
+        }
+        alt
     }
 
     /// Turn span markers into [`Inline::SmallCaps`] (or raw spans), merge
@@ -297,6 +331,7 @@ impl<'e> Builder<'_, 'e> {
                 | Inline::Strong(_)
                 | Inline::Styled(..)
                 | Inline::SmallCaps(_)
+                | Inline::Image(_)
                 | Inline::Note(_)
                 | Inline::LineBreak
                 | Inline::Raw(_)) => merged.push(other),

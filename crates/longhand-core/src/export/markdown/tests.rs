@@ -31,6 +31,8 @@ fn book(chapters: Vec<Chapter>, notes: Vec<Note>) -> Book {
         divisions: Vec::new(),
         chapters,
         notes,
+        assets: std::collections::BTreeMap::new(),
+        missing_assets: Vec::new(),
     }
 }
 

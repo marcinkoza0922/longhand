@@ -2,6 +2,7 @@
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::{Selectable as _, StyledExt as _, h_flex};
+use longhand_core::manuscript::SpineMode;
 use longhand_core::project::edition::{Folios, Restart};
 
 use super::super::ExportEvent;
@@ -137,6 +138,19 @@ impl Designer {
             .child(row("Bottom", &self.bottom, cx))
             .child(row("Gutter", &self.gutter, cx))
             .child(note("The gutter adds binding space to the inside or left margin.", cx))
+            .child(row("Bleed", &self.bleed, cx))
+            .child(note("0.125 in for full-bleed print (0 for standard trim).", cx))
+            .child(heading("Spread spine", cx))
+            .child(options(
+                &[
+                    (SpineMode::Continuous, "Continuous"),
+                    (SpineMode::Gutter, "Gutter-safe"),
+                    (SpineMode::Overlap, "Binding overlap"),
+                ],
+                self.switches.spread_spine,
+                |d, v| d.switches.spread_spine = v,
+                cx,
+            ))
     }
 
     fn typography(&self, cx: &mut Cx) -> Div {

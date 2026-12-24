@@ -176,6 +176,8 @@ pub fn docx() -> Seeds {
         divisions: Vec::new(),
         chapters: Vec::new(),
         notes: Vec::new(),
+        assets: std::collections::BTreeMap::new(),
+        missing_assets: Vec::new(),
     };
     seeds.extend(export::docx(&empty, &ManuscriptOptions::default()).ok());
     seeds

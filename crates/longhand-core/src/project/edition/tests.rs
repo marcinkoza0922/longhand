@@ -82,7 +82,68 @@ fn impossible_print_areas_and_non_finite_lengths_are_rejected() {
         Edition { width: f64::NAN, ..Default::default() },
         Edition { leading: f64::INFINITY, ..Default::default() },
         Edition { gutter: 5., ..Default::default() },
+        Edition { bleed: -0.1, ..Default::default() },
+        Edition { bleed: 0.75, ..Default::default() },
+        Edition { bleed: f64::NAN, ..Default::default() },
+        Edition {
+            front: vec![Matter::Plate {
+                path: "../secret.png".into(),
+                alt: String::new(),
+                caption: String::new(),
+                fit: FitMode::Contain,
+                bleed: false,
+            }],
+            ..Default::default()
+        },
+        Edition {
+            back: vec![Matter::Spread {
+                path: "research/sketch.png".into(),
+                alt: String::new(),
+                caption: String::new(),
+                spine: SpreadSpine::Edition,
+                fit: FitMode::Cover,
+                bleed: true,
+            }],
+            ..Default::default()
+        },
     ] {
         assert!(edition.validate().is_err());
     }
+}
+
+#[test]
+fn bleed_spine_and_matter_plates_round_trip_and_upgrade_manifest() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut p = Project::create(dir.path(), "Illustrated").unwrap();
+    // A new single novel starts at format 4; saving an edition with bleed/matter upgrades it to 12.
+    assert_eq!(p.manifest.format, crate::manifest::SINGLE_FORMAT);
+
+    let edition = Edition {
+        bleed: 0.125,
+        spread_spine: SpineMode::Gutter,
+        front: vec![
+            Matter::Title,
+            Matter::Plate {
+                path: "media/frontispiece.png".into(),
+                alt: "Frontispiece".into(),
+                caption: "Plate I".into(),
+                fit: FitMode::Cover,
+                bleed: true,
+            },
+        ],
+        back: vec![Matter::Spread {
+            path: "media/map.png".into(),
+            alt: "World map".into(),
+            caption: String::new(),
+            spine: SpreadSpine::Override(SpineMode::Overlap),
+            fit: FitMode::Contain,
+            bleed: false,
+        }],
+        ..Default::default()
+    };
+    assert!(edition.needs_image_format());
+    let key = p.save_edition(None, None, &edition).unwrap();
+    let reopened = Project::open(dir.path()).unwrap();
+    assert_eq!(reopened.manifest.format, crate::manifest::IMAGE_FORMAT);
+    assert_eq!(reopened.editions(None).unwrap()[&key], edition);
 }

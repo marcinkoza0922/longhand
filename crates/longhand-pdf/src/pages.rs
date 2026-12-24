@@ -1,5 +1,10 @@
-//! Navigation and page furniture from the laid-out document. Markers
-//! in the Typst template have no size and add no visible PDF text.
+//! Navigation, page furniture and spread diagnostics from the laid-out
+//! document. Markers in the Typst template have no size and add no visible
+//! PDF text.
+use std::collections::BTreeMap;
+
+use typst::foundations::Value;
+use typst::introspection::MetadataElem;
 use typst::layout::{Frame, FrameItem};
 use typst_layout::PagedDocument;
 
@@ -21,7 +26,12 @@ fn has_text(frame: &Frame) -> bool {
     })
 }
 
-pub(super) fn describe(document: &PagedDocument) -> (Vec<PageInfo>, Vec<usize>) {
+fn metadata_str(item: &typst::foundations::Content) -> Option<String> {
+    let elem = item.to_packed::<MetadataElem>()?;
+    if let Value::Str(s) = &elem.value { Some(s.to_string()) } else { None }
+}
+
+pub(super) fn describe(document: &PagedDocument) -> (Vec<PageInfo>, Vec<usize>, Vec<String>) {
     let mut pages: Vec<_> = document
         .pages()
         .iter()
@@ -34,6 +44,9 @@ pub(super) fn describe(document: &PagedDocument) -> (Vec<PageInfo>, Vec<usize>) 
         })
         .collect();
     let mut chapters = vec![];
+    let mut paired_starts: BTreeMap<String, usize> = BTreeMap::new();
+    let mut paired_mids: BTreeMap<String, usize> = BTreeMap::new();
+    let mut paired_ends: BTreeMap<String, usize> = BTreeMap::new();
     let inspector = document.introspector();
     for item in inspector.elements().query_labelled() {
         let Some(label) = item.label() else { continue };
@@ -44,8 +57,38 @@ pub(super) fn describe(document: &PagedDocument) -> (Vec<PageInfo>, Vec<usize>) 
             "lh-opening" => chapters.push(index),
             "lh-head" => info.header = true,
             "lh-folio" => info.folio = document.pages().get(index).map(|p| p.number),
+            "lh-paired-start" => {
+                if let Some(id) = metadata_str(&item) {
+                    paired_starts.insert(id, pos.page.get());
+                }
+            }
+            "lh-paired-mid" => {
+                if let Some(id) = metadata_str(&item) {
+                    paired_mids.insert(id, pos.page.get());
+                }
+            }
+            "lh-paired-end" => {
+                if let Some(id) = metadata_str(&item) {
+                    paired_ends.insert(id, pos.page.get());
+                }
+            }
             _ => {}
         }
     }
-    (pages, chapters)
+    let mut warnings = Vec::new();
+    for (id, start) in &paired_starts {
+        let mid = paired_mids.get(id).copied();
+        let end = paired_ends.get(id).copied();
+        if let Some(m) = mid
+            && m != start + 1
+        {
+            warnings.push("Left side of paired spread overflows one page.".to_owned());
+        }
+        if let (Some(m), Some(e)) = (mid, end)
+            && e != m
+        {
+            warnings.push("Right side of paired spread overflows one page.".to_owned());
+        }
+    }
+    (pages, chapters, warnings)
 }

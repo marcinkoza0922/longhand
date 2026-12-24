@@ -13,7 +13,10 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::draft::{Properties, edit::Change};
 
-use super::{InsertSceneBreak, SceneEditor, ToggleBold, ToggleItalic, ToggleQuote, draft::*, prose_font, prose_size};
+use super::{
+    InsertImage, InsertSceneBreak, SceneEditor, ToggleBold, ToggleItalic, ToggleQuote, draft::*,
+    prose_font, prose_size,
+};
 
 fn group(cx: &App) -> Div {
     h_flex().flex_none().gap_px().px_1().border_l_1().border_color(cx.theme().border)
@@ -136,6 +139,14 @@ impl SceneEditor {
             .child(button("fmt-quote", IconName::TextQuote, "Block quote", &ToggleQuote, &focus, cx))
             .when(scene, |row| {
                 row.child(button(
+                    "fmt-image",
+                    IconName::Image,
+                    "Insert image…",
+                    &InsertImage,
+                    &focus,
+                    cx,
+                ))
+                .child(button(
                     "fmt-break",
                     IconName::SeparatorHorizontal,
                     "Insert a scene break",

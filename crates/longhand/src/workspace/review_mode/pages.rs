@@ -105,7 +105,7 @@ impl ReviewSession {
                         });
                     }
                 }
-                if p.delimiter.is_some() {
+                if p.delimiter.is_some() || p.figure.is_some() {
                     pages.lines.push(Line {
                         point: Place { row, byte: 0 },
                         end: 0,

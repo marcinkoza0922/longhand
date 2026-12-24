@@ -56,7 +56,7 @@ All interview questions are resolved. Known technical risks are listed under
 
 ## Planned milestones
 
-Next: [Manuscript settings, agent guidelines and tense checking](improvements/manuscript-settings.md) (milestones 0–51 and [Review mode](improvements/review-mode.md) complete).
+Next: [Manuscript settings](improvements/manuscript-settings.md) and [Manuscript images](improvements/manuscript-images/README.md) (milestones 0–51 and [Review mode](improvements/review-mode.md) complete).
 
 ## Completed milestones
 

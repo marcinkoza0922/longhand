@@ -5,14 +5,17 @@
 //! XHTML file per part (or the like), and one per chapter, whose footnotes
 //! are endnotes at its end.
 
+use std::collections::BTreeMap;
 // `write!` to a `String` can't fail: its `fmt::Result` is dropped with `.ok()`.
 use std::fmt::Write as _;
 use std::io::{Cursor, Write as _};
+use std::path::Path;
 
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, DateTime, ZipWriter};
 
 use crate::manuscript::{Book, Item};
+use crate::media::{self, Target};
 use crate::{Error, Result};
 
 mod xhtml;
@@ -67,7 +70,41 @@ section.titlepage h1, section.part h1 { margin: 0 0 1.5em; page-break-before: au
 p.byline { text-align: center; text-indent: 0; font-size: 1.2em; }
 section.cover { text-align: center; margin: 0; padding: 0; }
 section.cover img { max-width: 100%; max-height: 100%; }
+.inline-img { width: auto; vertical-align: -0.15em; }
+figure.figure { margin: 1em auto; text-align: center; break-inside: avoid; page-break-inside: avoid; }
+figure.figure img { max-width: 100%; height: auto; }
+figure.spread-page { margin: 0; break-before: page; break-after: page; page-break-before: always; page-break-after: always; text-align: center; }
+figure.spread-page img { max-width: 100%; max-height: 92vh; height: auto; }
+figure.figure figcaption, figure.spread-page figcaption { font-size: 0.9em; font-style: italic; margin-top: 0.4em; text-align: center; }
+section.spread-side { break-before: page; break-after: page; page-break-before: always; page-break-after: always; text-align: center; }
 ";
+
+/// Prepared manuscript image asset bundled inside the EPUB.
+pub(super) struct BundledAsset {
+    pub(super) id: String,
+    pub(super) href: String,
+    pub(super) media_type: &'static str,
+    pub(super) bytes: Vec<u8>,
+}
+
+fn bundle_assets(book: &Book) -> Vec<BundledAsset> {
+    let mut out = Vec::new();
+    for (idx, (path, asset)) in book.assets.iter().enumerate() {
+        let Ok(transcoded) =
+            media::for_target(Path::new(path), &asset.bytes, asset.metrics.kind, Target::Epub, None)
+        else {
+            continue;
+        };
+        let n = idx + 1;
+        out.push(BundledAsset {
+            id: format!("img-{n}"),
+            href: format!("media/img-{n}.{}", transcoded.kind.extension()),
+            media_type: transcoded.kind.mime(),
+            bytes: transcoded.bytes,
+        });
+    }
+    out
+}
 
 pub(super) fn write(book: &Book, options: &super::EpubOptions) -> Result<Vec<u8>> {
     let modified = options.modified.unwrap_or_else(jiff::Timestamp::now);
@@ -75,13 +112,20 @@ pub(super) fn write(book: &Book, options: &super::EpubOptions) -> Result<Vec<u8>
         let (extension, media_type) = image_type(media_type);
         Cover { bytes, media_type, href: format!("images/cover.{extension}") }
     });
+    let assets = bundle_assets(book);
+    let asset_hrefs: BTreeMap<String, String> = book
+        .assets
+        .keys()
+        .zip(&assets)
+        .map(|(path, bundled)| (path.clone(), bundled.href.clone()))
+        .collect();
 
     let mut zip = Zip::new(modified);
     // OCF: `mimetype` first, stored, with no extra field, so readers can
     // sniff the file type from a fixed offset.
     zip.file("mimetype", b"application/epub+zip", CompressionMethod::Stored)?;
     zip.deflated("META-INF/container.xml", CONTAINER_XML.as_bytes())?;
-    zip.deflated(&content(PACKAGE_FILE), package_document(book, modified, cover.as_ref()).as_bytes())?;
+    zip.deflated(&content(PACKAGE_FILE), package_document(book, modified, cover.as_ref(), &assets).as_bytes())?;
     zip.deflated(&content(NAV_FILE), nav_document(book, cover.is_some()).as_bytes())?;
     zip.deflated(&content(NCX_FILE), ncx_document(book).as_bytes())?;
     zip.deflated(&content(STYLESHEET), STYLE_CSS.as_bytes())?;
@@ -90,13 +134,19 @@ pub(super) fn write(book: &Book, options: &super::EpubOptions) -> Result<Vec<u8>
         zip.file(&content(&cover.href), cover.bytes, CompressionMethod::Stored)?;
         zip.deflated(&content(COVER_FILE), xhtml::cover_page(book, &cover.href).as_bytes())?;
     }
+    for asset in &assets {
+        zip.file(&content(&asset.href), &asset.bytes, CompressionMethod::Stored)?;
+    }
     zip.deflated(&content(TITLE_FILE), xhtml::title_page(book).as_bytes())?;
     for (index, division) in book.divisions.iter().enumerate() {
         zip.deflated(&content(&division_file(index)), xhtml::division_page(book, division).as_bytes())?;
     }
     let notes = xhtml::NoteMap::new(book);
     for index in 0..book.chapters.len() {
-        zip.deflated(&content(&chapter_file(index)), xhtml::chapter_page(book, index, &notes).as_bytes())?;
+        zip.deflated(
+            &content(&chapter_file(index)),
+            xhtml::chapter_page(book, index, &notes, &asset_hrefs).as_bytes(),
+        )?;
     }
     zip.finish()
 }
@@ -204,7 +254,7 @@ fn image_type(media_type: &str) -> (&'static str, String) {
 
 /// `content.opf`: the metadata, every file of the publication, and the
 /// reading order.
-fn package_document(book: &Book, modified: jiff::Timestamp, cover: Option<&Cover>) -> String {
+fn package_document(book: &Book, modified: jiff::Timestamp, cover: Option<&Cover>, assets: &[BundledAsset]) -> String {
     let esc = xhtml::esc;
     let lang = esc(&language_of(book));
     let mut opf = String::new();
@@ -244,6 +294,9 @@ fn package_document(book: &Book, modified: jiff::Timestamp, cover: Option<&Cover
     let entries = entries(book);
     for entry in &entries {
         item(&mut opf, &entry.id, &entry.href, "application/xhtml+xml", None);
+    }
+    for asset in assets {
+        item(&mut opf, &asset.id, &asset.href, asset.media_type, None);
     }
 
     opf.push_str("</manifest>\n<spine toc=\"ncx\">\n");

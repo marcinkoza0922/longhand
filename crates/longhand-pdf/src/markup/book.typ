@@ -6,7 +6,9 @@
 #let lh-quiet(p) = {
   let opens = query(heading).map(h => h.location().page())
   let ends = query(<lh-end>).map(m => m.location().page())
-  opens.contains(p) or (ends.contains(p - 1) and not ends.contains(p) and opens.contains(p + 1))
+  let plates = query(<lh-plate>).map(m => m.location().page())
+  let spreads = query(<lh-spread>).map(m => m.location().page())
+  opens.contains(p) or plates.contains(p) or spreads.contains(p) or (ends.contains(p - 1) and not ends.contains(p) and opens.contains(p + 1))
 }
 #let lh-outer(p) = if lh-facing and calc.even(p) { left } else { right }
 #let lh-headline(value) = layout(size => {
@@ -89,3 +91,52 @@
   set par(first-line-indent: 0pt, justify: false)
   body
 })
+#let lh-missing-inline(alt) = box(stroke: 0.5pt + luma(140), inset: (x: 2pt, y: 1pt))[#text(size: 8pt, fill: luma(90))[Missing: #alt]]
+#let lh-missing(alt, path) = block(width: 100%, breakable: false, stroke: 0.5pt + luma(140), inset: 1em, {
+  set par(first-line-indent: 0pt, justify: false)
+  set align(center)
+  text(size: 9pt, fill: luma(90))[Missing image: #if alt != "" { alt } else { path }]
+})
+#let lh-figure(path, width: 100%, align: center, caption: none) = block(width: 100%, above: 1em, below: 1em, breakable: false, {
+  set par(first-line-indent: 0pt, justify: false)
+  std.align(align, image(path, width: width))
+  if caption != none {
+    v(0.35em)
+    std.align(center, text(size: 9pt, style: "italic", caption))
+  }
+})
+#let lh-plate(path, fit: "contain", caption: none) = block(width: 100%, height: 100%, {
+  set par(first-line-indent: 0pt, justify: false)
+  if caption != none {
+    grid(rows: (1fr, auto), row-gutter: 0.5em,
+      align(center + horizon, image(path, width: 100%, height: 100%, fit: fit)),
+      align(center, text(size: 9pt, style: "italic", caption)))
+  } else {
+    align(center + horizon, image(path, width: 100%, height: 100%, fit: fit))
+  }
+})
+#let lh-plate-bleed(path, fit: "contain") = context {
+  let dx = if lh-facing and calc.even(here().page()) { -(lh-outside + lh-bleed) } else { -(lh-inside + lh-gutter) }
+  place(
+    top + left,
+    dx: dx,
+    dy: -(lh-top + lh-bleed),
+    box(
+      width: lh-trim-w + lh-bleed,
+      height: lh-trim-h + 2 * lh-bleed,
+      clip: true,
+      image(path, width: 100%, height: 100%, fit: fit),
+    ),
+  )
+}
+#let lh-spread-half(path, box-w: 0pt, box-h: 0pt, draw-w: 0pt, draw-h: 0pt, dx: 0pt, dy: 0pt, place-x: 0pt, place-y: 0pt) = place(
+  top + left,
+  dx: place-x,
+  dy: place-y,
+  box(
+    clip: true,
+    width: box-w,
+    height: box-h,
+    move(dx: dx, dy: dy, image(path, width: draw-w, height: draw-h)),
+  ),
+)

@@ -271,7 +271,7 @@ fn assemble_chapters(
                 open_chapter_section = Some(ix);
                 unnumbered_run = false;
             }
-            CollationRole::Special(_) => {
+            CollationRole::Special(hint) => {
                 let scenes = section
                     .scenes
                     .iter()
@@ -282,7 +282,7 @@ fn assemble_chapters(
                     id: section.id.clone(),
                     title: section.title.clone(),
                     numbered: None,
-                    print_title: true,
+                    print_title: hint != CollationHint::Plate,
                     divisions: divisions_snapshot(&active_divisions),
                     scenes,
                 });

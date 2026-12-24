@@ -2,11 +2,11 @@
 //! chapter's prose with its endnotes. Everything from the book is escaped,
 //! so every page is well-formed XML whatever the prose holds.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 // `write!` to a `String` can't fail: its `fmt::Result` is dropped with `.ok()`.
 use std::fmt::Write as _;
 
-use crate::manuscript::{Block, Book, Division, Inline};
+use crate::manuscript::{Block, Book, Division, Figure, ImageAlign, Inline, SpreadSide};
 
 /// Escape text for XML content and attribute values, dropping the
 /// characters XML can't hold at all (most C0 controls, U+FFFE, U+FFFF).
@@ -107,11 +107,16 @@ impl NoteMap {
 
 /// One chapter's page: its title, its scenes separated by scene breaks,
 /// then its endnotes.
-pub(super) fn chapter_page(book: &Book, index: usize, notes: &NoteMap) -> String {
+pub(super) fn chapter_page(
+    book: &Book,
+    index: usize,
+    notes: &NoteMap,
+    assets: &BTreeMap<String, String>,
+) -> String {
     let chapter = book.chapters.get(index);
     let heading = chapter.map_or("", |c| c.heading());
     let title = super::chapter_title(book, index);
-    let mut writer = ChapterWriter { book, index, notes, out: String::new(), refs: HashMap::new() };
+    let mut writer = ChapterWriter { book, index, notes, assets, out: String::new(), refs: HashMap::new() };
 
     writer.out.push_str("<section epub:type=\"chapter\" class=\"chapter\">\n");
     if !heading.is_empty() {
@@ -137,6 +142,7 @@ struct ChapterWriter<'a> {
     book: &'a Book,
     index: usize,
     notes: &'a NoteMap,
+    assets: &'a BTreeMap<String, String>,
     out: String,
     /// How many references to each note this page has made so far: the
     /// first is `fnrefN`, later ones `fnrefN-2`…, so ids stay unique.
@@ -191,6 +197,7 @@ impl ChapterWriter<'_> {
                 }
                 self.out.push_str("</div>\n");
             }
+            Block::Image(fig) => self.figure(fig, in_note),
             Block::Raw(text) => {
                 self.out.push_str("<p class=\"raw\">");
                 raw_lines(&mut self.out, text);
@@ -210,6 +217,21 @@ impl ChapterWriter<'_> {
                 Inline::SmallCaps(c) => self.wrap("<span class=\"smallcaps\">", c, "</span>", in_note),
                 Inline::Note(n) => self.note_ref(*n, in_note),
                 Inline::LineBreak => self.out.push_str("<br/>"),
+                Inline::Image(img) => {
+                    if let Some(href) = self.assets.get(&img.path) {
+                        let h = f64::from(img.height_em.clamp(0.5, 4.0));
+                        write!(
+                            self.out,
+                            "<img src=\"{}\" alt=\"{}\" class=\"inline-img\" style=\"height: {h:.2}em\"/>",
+                            esc(href),
+                            esc(&img.alt),
+                        )
+                        .ok();
+                    } else {
+                        let label = if img.alt.trim().is_empty() { "image" } else { img.alt.trim() };
+                        write!(self.out, "[Missing image: {}]", esc(label)).ok();
+                    }
+                }
                 Inline::Raw(text) => self.out.push_str(&esc(text)),
             }
         }
@@ -219,6 +241,85 @@ impl ChapterWriter<'_> {
         self.out.push_str(open);
         self.inlines(content, in_note);
         self.out.push_str(close);
+    }
+
+    fn figure(&mut self, fig: &Figure, in_note: bool) {
+        match fig {
+            Figure::Block { path, alt, caption, width_pct, align } => {
+                let Some(href) = self.assets.get(path) else {
+                    let label = if alt.trim().is_empty() { path.as_str() } else { alt.trim() };
+                    writeln!(self.out, "<p class=\"raw\">[Missing image: {}]</p>", esc(label)).ok();
+                    return;
+                };
+                let margin = match align {
+                    ImageAlign::Left => "margin-left: 0; margin-right: auto;",
+                    ImageAlign::Center => "margin-left: auto; margin-right: auto;",
+                    ImageAlign::Right => "margin-left: auto; margin-right: 0;",
+                };
+                writeln!(
+                    self.out,
+                    "<figure class=\"figure\" style=\"width: {}%; {margin}\"><img src=\"{}\" alt=\"{}\"/>",
+                    (*width_pct).clamp(10, 100),
+                    esc(href),
+                    esc(alt),
+                )
+                .ok();
+                if let Some(cap) = caption.as_deref().filter(|c| !c.trim().is_empty()) {
+                    writeln!(self.out, "<figcaption>{}</figcaption>", esc(cap)).ok();
+                }
+                self.out.push_str("</figure>\n");
+            }
+            Figure::Plate { image, .. } | Figure::PanoramicSpread { image, .. } => {
+                let Some(href) = self.assets.get(&image.path) else {
+                    let label = if image.alt.trim().is_empty() { image.path.as_str() } else { image.alt.trim() };
+                    writeln!(self.out, "<p class=\"raw\">[Missing image: {}]</p>", esc(label)).ok();
+                    return;
+                };
+                writeln!(
+                    self.out,
+                    "<figure class=\"spread-page\"><img src=\"{}\" alt=\"{}\"/>",
+                    esc(href),
+                    esc(&image.alt),
+                )
+                .ok();
+                if let Some(cap) = image.caption.as_deref().filter(|c| !c.trim().is_empty()) {
+                    writeln!(self.out, "<figcaption>{}</figcaption>", esc(cap)).ok();
+                }
+                self.out.push_str("</figure>\n");
+            }
+            Figure::PairedSpread { verso, recto, .. } => {
+                for side in [verso, recto] {
+                    self.out.push_str("<section class=\"spread-side\">\n");
+                    match side {
+                        SpreadSide::Image(image) => {
+                            if let Some(href) = self.assets.get(&image.path) {
+                                writeln!(
+                                    self.out,
+                                    "<figure class=\"figure\"><img src=\"{}\" alt=\"{}\"/>",
+                                    esc(href),
+                                    esc(&image.alt),
+                                )
+                                .ok();
+                                if let Some(cap) = image.caption.as_deref().filter(|c| !c.trim().is_empty()) {
+                                    writeln!(self.out, "<figcaption>{}</figcaption>", esc(cap)).ok();
+                                }
+                                self.out.push_str("</figure>\n");
+                            } else {
+                                let label =
+                                    if image.alt.trim().is_empty() { image.path.as_str() } else { image.alt.trim() };
+                                writeln!(self.out, "<p class=\"raw\">[Missing image: {}]</p>", esc(label)).ok();
+                            }
+                        }
+                        SpreadSide::Text(blocks) => {
+                            for block in blocks {
+                                self.block(block, in_note);
+                            }
+                        }
+                    }
+                    self.out.push_str("</section>\n");
+                }
+            }
+        }
     }
 
     /// A superscript number linking to the note, wherever it was placed. A
@@ -296,13 +397,25 @@ fn blocks_refer_to(blocks: &[Block], n: usize) -> bool {
         content.iter().any(|i| match i {
             Inline::Note(m) => *m == n,
             Inline::Emphasis(c) | Inline::Strong(c) | Inline::Styled(_, _, c) | Inline::SmallCaps(c) => inlines(c, n),
-            Inline::Text(_) | Inline::LineBreak | Inline::Raw(_) => false,
+            Inline::Text(_) | Inline::Image(_) | Inline::LineBreak | Inline::Raw(_) => false,
         })
     }
     blocks.iter().any(|b| match b {
         Block::Paragraph(c) | Block::Heading { content: c, .. } => inlines(c, n),
         Block::Quote(b) | Block::Centered(b) => blocks_refer_to(b, n),
-        Block::SceneBreak | Block::Raw(_) => false,
+        Block::Image(Figure::PairedSpread { verso, recto, .. }) => {
+            [verso, recto].into_iter().any(|side| match side {
+                SpreadSide::Text(b) => blocks_refer_to(b, n),
+                SpreadSide::Image(_) => false,
+            })
+        }
+        Block::Image(
+            Figure::Block { .. }
+            | Figure::Plate { .. }
+            | Figure::PanoramicSpread { .. },
+        )
+        | Block::SceneBreak
+        | Block::Raw(_) => false,
     })
 }
 

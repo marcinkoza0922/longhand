@@ -16,6 +16,8 @@ pub(super) struct PageView {
     pub(super) index: usize,
     spread: bool,
     print_size: bool,
+    guides: bool,
+    warnings_open: bool,
     images: Vec<Sheet>,
     task: Option<Task<()>>,
 }
@@ -39,19 +41,52 @@ impl Sheet {
         })
     }
 
-    fn draw(&self, print: bool, fit_height: Pixels, border: Hsla) -> Div {
-        let image = img(self.image.clone())
-            .object_fit(ObjectFit::Contain)
+    fn draw_page(
+        &self,
+        print: bool,
+        fit_height: Pixels,
+        border: Hsla,
+        guides: Option<(f32, f32, bool)>,
+    ) -> Div {
+        let mut frame = div()
+            .relative()
             .bg(white())
             .border_1()
             .border_color(border)
-            .flex_none();
+            .flex_none()
+            .overflow_hidden()
+            .child(img(self.image.clone()).object_fit(ObjectFit::Contain).w_full().h_full());
+        if let Some((bleed_frac, gutter_frac, is_verso)) = guides {
+            if bleed_frac > 0.0 {
+                // Dashed trim guide inset by edition.bleed (outer, top, bottom).
+                let trim_color = hsla(0.0, 0.8, 0.5, 0.55);
+                let mut trim = div()
+                    .absolute()
+                    .top(relative(bleed_frac))
+                    .bottom(relative(bleed_frac))
+                    .border_1()
+                    .border_dashed()
+                    .border_color(trim_color);
+                trim = if is_verso {
+                    trim.left(relative(bleed_frac)).right(px(0.))
+                } else {
+                    trim.left(px(0.)).right(relative(bleed_frac))
+                };
+                frame = frame.child(trim);
+            }
+            if gutter_frac > 0.0 {
+                let band_color = hsla(0.58, 0.75, 0.5, 0.14);
+                let mut band = div().absolute().top_0().bottom_0().w(relative(gutter_frac)).bg(band_color);
+                band = if is_verso { band.right_0() } else { band.left_0() };
+                frame = frame.child(band);
+            }
+        }
         let column = v_flex().items_center().gap_1().child(div().text_xs().child(self.label.clone()));
         if print {
-            column.flex_none().w(px(self.width)).child(image.w(px(self.width)).h(px(self.height)))
+            column.flex_none().w(px(self.width)).child(frame.w(px(self.width)).h(px(self.height)))
         } else {
             let ratio = self.width / self.height;
-            column.flex_1().min_w_0().child(image.w_full().max_w(fit_height * ratio).aspect_ratio(ratio))
+            column.flex_1().min_w_0().child(frame.w_full().max_w(fit_height * ratio).aspect_ratio(ratio))
         }
     }
 }
@@ -185,12 +220,48 @@ impl ExportDialog {
                     d.page_view.print_size = !d.page_view.print_size;
                     cx.notify();
                 }),
+            ))
+            .child(Button::new("pdf-guides").compact().small().label("Print guides").selected(view.guides).on_click(
+                cx.listener(|d, _, _, cx| {
+                    d.page_view.guides = !d.page_view.guides;
+                    cx.notify();
+                }),
             ));
         let mut pane = v_flex().gap_1().child(movement).child(modes);
         for face in &pdf.substitutions {
             pane = pane.child(
                 div().text_color(cx.theme().warning).child(format!("Missing font “{face}” · using Libertinus Serif")),
             );
+        }
+        if !pdf.warnings.is_empty() {
+            let count = pdf.warnings.len();
+            let noun = if count == 1 { "note" } else { "notes" };
+            let arrow = if view.warnings_open { "▾" } else { "▸" };
+            pane = pane.child(
+                Button::new("pdf-warnings-toggle")
+                    .compact()
+                    .xsmall()
+                    .ghost()
+                    .label(format!("{arrow} {count} preflight {noun}"))
+                    .on_click(cx.listener(|d, _, _, cx| {
+                        d.page_view.warnings_open = !d.page_view.warnings_open;
+                        cx.notify();
+                    })),
+            );
+            if view.warnings_open {
+                let mut list = v_flex()
+                    .gap_1()
+                    .px_2()
+                    .py_1()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(cx.theme().border)
+                    .bg(cx.theme().muted);
+                for warning in &pdf.warnings {
+                    list = list.child(div().text_xs().text_color(cx.theme().warning).child(warning.clone()));
+                }
+                pane = pane.child(list);
+            }
         }
         pane
     }
@@ -214,12 +285,44 @@ impl ExportDialog {
             // Reserve room for the navigation, caption and gaps.
             let fit_height = (height - px(120.)).max(px(180.));
             let border = cx.theme().border;
-            let sheets = h_flex()
-                .items_start()
-                .gap_2()
-                .w_full()
-                .flex_none()
-                .children(view.images.iter().map(|s| s.draw(view.print_size, fit_height, border)));
+            let flush = view.spread && view.images.len() == 2;
+            let (bleed_in, gutter_in, trim_w_in) = self
+                .preview_state
+                .proof
+                .as_ref()
+                .and_then(|p| p.request.edition.as_ref().ok().and_then(|e| e.as_ref()))
+                .map(|e| (e.bleed, e.gutter.max(0.125), e.width + e.bleed))
+                .unwrap_or((0.0, 0.125, 5.5));
+            let guide_params = |is_verso: bool| {
+                view.guides.then(|| {
+                    let bleed_frac = f32::lossy_from((bleed_in / trim_w_in.max(1.0)).clamp(0.0, 0.2));
+                    let gutter_frac = f32::lossy_from((gutter_in / trim_w_in.max(1.0)).clamp(0.0, 0.2));
+                    (bleed_frac, gutter_frac, is_verso)
+                })
+            };
+            let mut sheets = h_flex().items_start().w_full().flex_none();
+            if flush {
+                sheets = sheets.gap_0().relative();
+            } else {
+                sheets = sheets.gap_2();
+            }
+            for (i, s) in view.images.iter().enumerate() {
+                let is_verso = flush && i == 0;
+                sheets = sheets.child(s.draw_page(view.print_size, fit_height, border, guide_params(is_verso)));
+            }
+            if flush {
+                // Subtle vertical spine crease over the flush verso/recto join.
+                sheets = sheets.child(
+                    div()
+                        .absolute()
+                        .top(px(20.))
+                        .bottom_0()
+                        .left(relative(0.5))
+                        .w(px(2.))
+                        .ml(px(-1.))
+                        .bg(hsla(0.0, 0.0, 0.0, 0.18)),
+                );
+            }
             pane = pane.child(if view.print_size {
                 sheets.overflow_x_scrollbar().id("pdf-sheets").into_any_element()
             } else {

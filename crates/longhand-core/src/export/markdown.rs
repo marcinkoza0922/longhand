@@ -11,7 +11,9 @@
 
 use crate::manuscript::{Block, Book, Inline, Item};
 
+mod images;
 mod nesting;
+pub(crate) use images::copy_media_beside;
 use nesting::simplified;
 
 pub(super) fn write(book: &Book) -> String {
@@ -152,6 +154,7 @@ fn block(block: &Block, dialect: &Dialect) -> String {
             let inner = blocks(content, dialect);
             if inner.is_empty() { String::new() } else { format!("::: centered\n{inner}\n:::") }
         }
+        Block::Image(fig) => images::figure(fig, |inner| blocks(inner, dialect)),
         Block::Raw(text) => text.trim_end_matches(['\n', '\r']).to_owned(),
     }
 }
@@ -230,6 +233,10 @@ fn inlines(content: &[Inline], line_start: &mut LineStart) -> String {
             Inline::LineBreak => {
                 out.push_str("\\\n");
                 *line_start = LineStart::Yes;
+            }
+            Inline::Image(img) => {
+                out.push_str(&images::inline_image(img));
+                *line_start = LineStart::No;
             }
             Inline::Raw(text) => {
                 out.push_str(&raw_inline(text));
