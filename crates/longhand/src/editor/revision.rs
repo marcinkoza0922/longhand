@@ -223,7 +223,7 @@ impl SceneEditor {
             .child(self.card_button("revision-revert", "Revert", &RejectSuggestion, window, cx, {
                 move |this, window, cx| this.revert_revision_mark(&id, window, cx)
             }));
-        card.child(
+        super::annotations::glow_card(card, color).child(
             h_flex()
                 .gap_2()
                 .items_center()

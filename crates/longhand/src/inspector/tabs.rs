@@ -85,6 +85,8 @@ pub(super) enum Section {
     Stale,
     /// Revision marks, by pass.
     Revisions,
+    /// Saved scene cuts and named versions.
+    Cuts,
     /// The open scene's findings.
     Findings,
     /// A finding's passages and records.
@@ -110,6 +112,7 @@ impl Section {
             Self::Details => "Details",
             Self::Stale => "Stale",
             Self::Revisions => "Revision marks",
+            Self::Cuts => "Scene cuts",
             Self::Findings => "Findings",
             Self::Passages => "Passages",
             Self::Records => "Involved",
@@ -133,6 +136,7 @@ impl Section {
             Self::Details => "details",
             Self::Stale => "stale",
             Self::Revisions => "revisions",
+            Self::Cuts => "cuts",
             Self::Findings => "findings",
             Self::Passages => "passages",
             Self::Records => "records",
@@ -140,7 +144,7 @@ impl Section {
     }
 
     pub(super) fn from_key(key: &str) -> Option<Self> {
-        const ALL: [Section; 18] = [
+        const ALL: [Section; 19] = [
             Section::Scene,
             Section::Fields,
             Section::Continuity,
@@ -156,6 +160,7 @@ impl Section {
             Section::Details,
             Section::Stale,
             Section::Revisions,
+            Section::Cuts,
             Section::Findings,
             Section::Passages,
             Section::Records,

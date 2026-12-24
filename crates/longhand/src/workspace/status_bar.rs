@@ -188,6 +188,7 @@ impl Workspace {
     }
 
     pub(super) fn render_status_bar(&self, counts: &WordCounts, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let reminder_badge = self.render_reminder_badge(cx);
         let theme = cx.theme();
         let save_status = match &self.pane.save_state {
             SaveState::Saved => None,
@@ -226,6 +227,7 @@ impl Workspace {
             .children(self.render_session_status(cx))
             .children(self.rule_status(cx).map(|button| div().debug_selector(|| "rule-status".into()).child(button)))
             .children(self.render_revision_status(cx))
+            .children(reminder_badge)
             .child(div().flex_1())
             .children(self.notice.clone().map(|n| {
                 h_flex()

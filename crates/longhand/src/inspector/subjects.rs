@@ -86,6 +86,9 @@ impl Inspector {
         if let Some(revisions) = self.render_revision_annotations(c, cx) {
             sections.push(revisions);
         }
+        if let Some(cuts) = self.render_scene_cuts(c, cx) {
+            sections.push(cuts);
+        }
         if let Some(closed) = self.render_closed_annotations(c, cx) {
             sections.push(closed);
         }

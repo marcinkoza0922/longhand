@@ -59,6 +59,7 @@ pub enum MarkLayer {
 /// color, never color alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MarkKind {
+    Reminder,
     Todo,
     Provisional,
     Comment,
@@ -82,6 +83,7 @@ impl MarkKind {
     /// checker's issues.
     pub fn importance(self) -> u8 {
         match self {
+            Self::Reminder => 10,
             Self::Todo => 9,
             Self::Provisional => 8,
             Self::Comment => 7,
@@ -106,11 +108,13 @@ impl MarkKind {
             Self::Revision(_) => 6,
             Self::Closed => 7,
             Self::Finding(..) => 8,
+            Self::Reminder => 9,
         }
     }
 
     fn icon(self) -> IconName {
         match self {
+            Self::Reminder => IconName::Bell,
             Self::Todo => IconName::TriangleAlert,
             Self::Provisional => IconName::CircleDashed,
             Self::Comment => IconName::MessageSquareText,
@@ -125,20 +129,23 @@ impl MarkKind {
 
     fn color(self, theme: &Theme) -> Hsla {
         match self {
+            Self::Reminder => theme.magenta,
             Self::Todo => theme.warning,
             Self::Provisional => theme.cyan,
-            Self::Comment => theme.blue,
+            Self::Comment => theme.yellow,
             Self::Suggestion => theme.success,
             Self::Finding(_, color) => color,
             Self::Closed => theme.muted_foreground,
             Self::Spelling => theme.danger,
-            Self::Grammar => theme.warning,
+            Self::Grammar => theme.blue,
             Self::Revision(color) => color,
         }
     }
 
     fn noun(self, count: usize) -> &'static str {
         match (self, count == 1) {
+            (Self::Reminder, true) => "reminder",
+            (Self::Reminder, false) => "reminders",
             (Self::Todo, true) => "TODO",
             (Self::Todo, false) => "TODOs",
             (Self::Provisional, true) => "provisional passage",
@@ -163,7 +170,7 @@ impl MarkKind {
     /// Every kind, in [`Self::slot`]'s order; a revision mark's color and a
     /// finding's kind and color are placeholders (a row keeps its first
     /// one's).
-    const ALL: [Self; 9] = [
+    const ALL: [Self; 10] = [
         Self::Todo,
         Self::Provisional,
         Self::Comment,
@@ -186,6 +193,7 @@ impl MarkKind {
                 a: 0.,
             },
         ),
+        Self::Reminder,
     ];
 }
 

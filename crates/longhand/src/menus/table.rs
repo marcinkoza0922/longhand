@@ -127,7 +127,7 @@ pub const MENUS: &[Menu] = &[
             SEP,
             cmd("Quick Note…", "workspace::QuickNote"),
             Item::Submenu {
-                label: "Next Time",
+                label: "Reminder",
                 items: &[
                     cmd("Leave a Reminder…", "workspace::NextTime"),
                     cmd("Jump to Reminder", "workspace::JumpToReminder"),

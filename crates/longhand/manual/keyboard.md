@@ -277,7 +277,7 @@ Every command, with its key in your keymap.
 | **Checkpoint…** | {workspace::Checkpoint} |
 | **New scene** | {workspace::NewScene} |
 | **Quick note…** | {workspace::QuickNote} |
-| **Next time** | {workspace::NextTime} |
+| **Reminder** | {workspace::NextTime} |
 | **Scene cuts…** | {workspace::ShowCuts} |
 | **New chapter** | {workspace::NewSection} |
 | **New section…** | {workspace::NewSectionOfLevel} |

@@ -8,6 +8,7 @@ use gpui_kit::*;
 use longhand_core::language::DiagnosticKind;
 
 use super::super::SceneEditor;
+use super::super::annotations::glow_card;
 use super::super::links::Target;
 use super::{AddWordToDictionary, FixDiagnostic, IgnoreDiagnostic, NextDiagnostic, kind_color, kind_label};
 
@@ -89,7 +90,7 @@ impl SceneEditor {
                 ))
                 .on_click(cx.listener(move |this, _, _, cx| this.ignore_diagnostic(&rule, &text, cx)))
         });
-        let card = card
+        let card = glow_card(card, color)
             .child(header)
             .child(div().line_height(relative(1.4)).child(diagnostic.message.clone()))
             .when(!diagnostic.fixes.is_empty() || add.is_some() || ignore.is_some(), |card| {

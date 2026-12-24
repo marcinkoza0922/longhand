@@ -52,6 +52,7 @@ mod tests;
 mod draft_tests;
 
 pub use cards::{author_label, excerpt, time_label};
+pub(super) use cards::glow_card;
 pub(super) use layer::{AnnotationLayer, is_comment_thread, is_deletable, is_link_override};
 use layer::{Placed, StatusChange, is_open_note, is_open_suggestion, is_writers};
 

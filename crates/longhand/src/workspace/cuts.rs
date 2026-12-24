@@ -3,7 +3,7 @@
 
 use std::rc::Rc;
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
 use gpui_kit::component::dialog::{DialogClose, DialogFooter};
 use gpui_kit::component::input::{Textarea, TextareaState};
 use gpui_kit::component::scroll::ScrollableElement as _;
@@ -127,7 +127,7 @@ impl Workspace {
         );
     }
 
-    fn preview_cut(&mut self, editor: &Entity<SceneEditor>, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn preview_cut(&mut self, editor: &Entity<SceneEditor>, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         let live = editor.read(cx);
         let Some(cut) = live.annotations().get(id).filter(|_| self.annotated_editor(cx).as_ref() == Some(editor)) else {
             return self.report("The scene or its cuts changed. Open Cuts again.".into(), cx);
@@ -158,8 +158,24 @@ impl Workspace {
                 let chosen = text.get(range).filter(|s| !s.is_empty()).unwrap_or(&text).to_owned();
                 cx.write_to_clipboard(crate::editor::copied(chosen));
             };
+            let (delete_ws, delete_editor, delete_id) = (this.clone(), preview.editor.clone(), preview.cut.id.clone());
             let footer = DialogFooter::new()
                 .child(DialogClose::new().trigger(|button| button.label("Close")))
+                .child(
+                    div().debug_selector(|| "delete-cut".into()).child(
+                        Button::new("cut-delete")
+                            .ghost()
+                            .danger()
+                            .label("Delete")
+                            .tooltip("Permanently delete this scene cut")
+                            .on_click(move |_, window, cx| {
+                                window.close_dialog(cx);
+                                delete_ws
+                                    .update(cx, |ws, cx| ws.confirm_delete_cut(&delete_editor, &delete_id, window, cx))
+                                    .ok();
+                            }),
+                    ),
+                )
                 .when_some(place.clone(), |bar, range| {
                     let (this, preview) = (this.clone(), preview.clone());
                     bar.child(Button::new("cut-jump").ghost().label("Go to place").on_click(move |_, window, cx| {
@@ -230,6 +246,57 @@ impl Workspace {
                         }),
                 )
                 .footer(footer)
+        });
+    }
+
+    pub(super) fn confirm_delete_cut(
+        &mut self,
+        editor: &Entity<SceneEditor>,
+        id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(cut) = editor.read(cx).annotations().get(id).filter(|a| a.is_cut()).cloned() else {
+            return self.report("The scene or its cuts changed. Open Scene cuts again.".into(), cx);
+        };
+        let is_version = cut.kind == Kind::SceneVersion;
+        let title = if is_version {
+            format!("Delete version “{}”?", excerpt(&cut.body, 40))
+        } else {
+            "Delete this scene cut?".to_owned()
+        };
+        let description = if is_version {
+            format!(
+                "The saved version “{}” will be permanently removed from Scene cuts. This can’t be undone.",
+                excerpt(&cut.body, 80)
+            )
+        } else {
+            format!(
+                "The saved passage “{}” will be permanently removed from Scene cuts. This can’t be undone.",
+                excerpt(&cut.body, 80)
+            )
+        };
+        let (ws, editor, id) = (cx.entity().downgrade(), editor.clone(), cut.id);
+        window.open_alert_dialog(cx, move |alert, _, _| {
+            let (ws, editor, id) = (ws.clone(), editor.clone(), id.clone());
+            alert
+                .confirm()
+                .title(title.clone())
+                .description(description.clone())
+                .ok_text("Delete")
+                .ok_variant(ButtonVariant::Danger)
+                .on_ok(move |_, _, cx| {
+                    ws.update(cx, |ws, cx| {
+                        if ws.annotated_editor(cx).as_ref() != Some(&editor) {
+                            ws.report("The scene changed. Open Scene cuts again.".into(), cx);
+                            return;
+                        }
+                        editor.update(cx, |e, cx| e.remove_annotation(&id, cx));
+                        ws.report_info("Deleted scene cut".into(), None, cx);
+                    })
+                    .ok();
+                    true
+                })
         });
     }
 

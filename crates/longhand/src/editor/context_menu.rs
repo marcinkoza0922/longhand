@@ -141,7 +141,7 @@ impl SceneEditor {
         edit.push(("Paste".into(), Box::new(text_input::Paste)));
         let mut scene: Group = Vec::new();
         if annotations {
-            scene.push(("Next time…".into(), Box::new(crate::workspace::NextTime)));
+            scene.push(("Reminder…".into(), Box::new(crate::workspace::NextTime)));
         }
         // Only scenes have annotations.
         if annotations && !prose.scene && can_split(&self.text, at) {

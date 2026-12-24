@@ -109,7 +109,7 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
             ["Checkpoint…", "History", "Save Snapshot…", "Snapshots and Backups…", "Restore Version…", "-", "Check for Changes", "Push", "Large Files…"]
         );
         assert_eq!(
-            labels(submenu(find(&menus, "Edit"), "Next Time")),
+            labels(submenu(find(&menus, "Edit"), "Reminder")),
             ["Leave a Reminder…", "Jump to Reminder", "Dismiss Reminder"]
         );
         let story = find(&menus, "Story");

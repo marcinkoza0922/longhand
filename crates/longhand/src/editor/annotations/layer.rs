@@ -168,6 +168,7 @@ impl AnnotationLayer {
 
     pub(in crate::editor) fn note_kind(a: &Annotation) -> Option<MarkKind> {
         match (&a.kind, a.status.is_open()) {
+            (Kind::NextTime, true) => Some(MarkKind::Reminder),
             (Kind::Todo, true) => Some(MarkKind::Todo),
             (Kind::Provisional, true) => Some(MarkKind::Provisional),
             (Kind::Comment, true) => Some(MarkKind::Comment),

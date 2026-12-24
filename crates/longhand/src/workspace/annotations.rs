@@ -279,6 +279,8 @@ impl Workspace {
                 self.notice = None;
             }
             AnnotationRequest::Delete(id) => editor.update(cx, |editor, cx| editor.delete_annotation(id, window, cx)),
+            AnnotationRequest::PreviewCut(id) => self.preview_cut(&editor, id, window, cx),
+            AnnotationRequest::DeleteCut(id) => self.confirm_delete_cut(&editor, id, window, cx),
         }
     }
 }
