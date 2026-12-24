@@ -79,7 +79,8 @@ Clear formatting, Paste as plain text · Quote (`Ctrl+Alt+Q`), Scene Break
 (`Ctrl+Alt+V G`), Continuous Draft (`Ctrl+Alt+V R`) · Timeline
 (`Ctrl+Alt+V T`), Knowledge Matrix (`Ctrl+Alt+V K`), Findings
 (`Ctrl+Alt+V F`), Progress (`Ctrl+Alt+V P`) · Focus Mode (`Ctrl+Alt+Z`),
-Review Mode, Typewriter Scrolling, Marks ▸ Clean Page (`Ctrl+Alt+H`),
+Review Mode, Typewriter Scrolling (panels, modes and typewriter scrolling
+are checked while active), Marks ▸ Clean Page (`Ctrl+Alt+H`),
 Entry Links, Comments, Suggestions, Findings, Revision Marks, Spelling and
 Grammar, Zoom ▸ Zoom In (`Ctrl+=`), Zoom Out (`Ctrl+-`), Reset Zoom
 (`Ctrl+0`) · Color Theme… (`Ctrl+K Ctrl+T`), Keymap ▸ Standard, Helix, Vim

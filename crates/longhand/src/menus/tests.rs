@@ -258,3 +258,37 @@ fn marks_menu_checks_the_visible_kinds(cx: &mut TestAppContext) {
         assert_eq!(checked(cx), ["Clean Page *"]);
     });
 }
+
+#[gpui::test]
+fn view_toggles_reflect_menu_toggles_and_typewriter(cx: &mut TestAppContext) {
+    use super::MenuToggles;
+    init(Preset::Standard, cx);
+    cx.update(|cx| {
+        let checked = |cx: &App| {
+            let menus = build(Options { project: true, mnemonics: false }, cx);
+            labels(find(&menus, "View")).into_iter().filter(|s| s.ends_with(" *")).collect::<Vec<_>>()
+        };
+        assert_eq!(checked(cx), Vec::<String>::new());
+
+        cx.set_global(MenuToggles {
+            binder: true,
+            inspector: false,
+            bottom_panel: true,
+            focus_mode: false,
+            review_mode: true,
+            typewriter: false,
+        });
+        assert_eq!(checked(cx), ["Binder *", "Bottom Panel *", "Review Mode *"]);
+
+        cx.global_mut::<Config>().editor.typewriter = true;
+        cx.set_global(MenuToggles {
+            binder: false,
+            inspector: true,
+            bottom_panel: false,
+            focus_mode: true,
+            review_mode: false,
+            typewriter: true,
+        });
+        assert_eq!(checked(cx), ["Inspector *", "Focus Mode *", "Typewriter Scrolling *"]);
+    });
+}
