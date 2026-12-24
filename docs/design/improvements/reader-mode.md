@@ -1,5 +1,11 @@
 # Reader mode (milestone 42)
 
+> **Planned evolution:** [Review mode and context menu cleanup](review-mode.md)
+> renames Reader mode to **Review mode**, integrates it with the workspace
+> sidebars and menu bar, adds visible scene delimiters, a marks toggle and
+> editorial context-menu actions, drops status filtering, bookmarks, Refresh,
+> toolbar hiding and external EPUB export, and replaces the appearance controls.
+
 Read *Harbour* from the arrival of the ship to the opening of the letter.
 When a line gives away too much, mark it, carry on reading and return to
 the exact words in the editor later.

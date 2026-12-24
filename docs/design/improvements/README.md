@@ -2,6 +2,7 @@
 
 ## Workspace usability
 
+- [Review mode and context menu cleanup](review-mode.md) moves editorial-pass commands out of the drafting context menu and evolves Reader mode into an integrated Review mode with sidebars, scene delimiters, mark visibility and refreshed reading controls.
 - [Working in the manuscript](workspace-review/README.md) records the baseline review, proposed changes and reproducible checks for the binder, panes, planning and Editorial.
 
 ## Order of work

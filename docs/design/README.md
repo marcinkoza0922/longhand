@@ -56,7 +56,7 @@ All interview questions are resolved. Known technical risks are listed under
 
 ## Planned milestones
 
-All 51 numbered milestones and the initial spike are complete.
+Next: [Review mode and context menu cleanup](improvements/review-mode.md) (milestones 0–51 complete).
 
 ## Completed milestones
 
