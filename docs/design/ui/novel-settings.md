@@ -88,8 +88,7 @@ Revision passes are not settings: their commands (Revise menu) manage them.
   it. Its header says "Project settings — *The Title*" and follows the
   title as it is typed, as the window's title does.
 - **The remote is git's**, not `longhand.toml`'s: its row (key
-  `remote.origin.url`, tooltip "git config: remote.origin.url") sets the
-  repository's `origin`, as the old dialog did. Setting it runs git, so it
+  `remote.origin.url`) sets the repository's `origin`, as the old dialog did. Setting it runs git, so it
   is written on Enter or leaving the field, not as it is typed; without git
   or version control, the row says why it can't be set.
 - **Grammar rules** are one row (key `language.disabled_rules`) with every

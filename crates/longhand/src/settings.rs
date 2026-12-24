@@ -27,7 +27,7 @@ pub mod view;
 mod watch;
 
 #[cfg(test)]
-mod keys;
+pub(crate) mod keys;
 #[cfg(test)]
 mod tests;
 

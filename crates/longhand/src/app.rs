@@ -56,6 +56,9 @@ actions!(
 pub fn init(cx: &mut App) {
     crate::assets::register_fonts(cx);
     let dir = config::config_dir();
+    if let Some(dir) = &dir {
+        config::ensure_default(dir);
+    }
     let (config, problem) = config::load(dir.as_deref());
     if let Some(problem) = &problem {
         eprintln!("longhand: config: {problem}");

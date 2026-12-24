@@ -22,12 +22,12 @@ of the two, and that is how the app presents them.
 - **Layout**: the search field on top; on the left, the list of pages; on
   the right, the selected page's settings in groups. The title is
   "Settings".
-- **A setting** has a name, a control and a manual link. Include a short
-  description when it adds information beyond the label and control.
-  A setting that differs from its default is marked,
-  with a reset button that removes it from the file. A row's tooltip names
-  the file and key (`config.toml: prose.size`), for writers who keep their
-  config by hand.
+- **A setting** has a name, a control and a manual link (with an up-right
+  arrow icon). Include a short description when it adds information beyond
+  the label and control. A setting that differs from its default is marked,
+  with a reset button that removes it from the file. There is no file-and-key
+  tooltip on rows; instead, the default generated `config.toml` lists every
+  setting commented out at its default value with a short description.
 - **Overridden by the novel.** Where the open novel overrides a setting
   (Startup, Images), the row says so ("This novel uses Corkboard"), with a
   link to that setting in Novel settings.
