@@ -209,8 +209,9 @@ impl ReadingView {
 
     fn load(&mut self, project: &Project) {
         let mut kept: BTreeMap<Slug, Scene> = self.scenes.drain(..).map(|scene| (scene.id.clone(), scene)).collect();
-        if self.styles != project.manifest.styles {
-            self.styles.clone_from(&project.manifest.styles);
+        let styles = longhand_core::draft::effective_styles(&project.manifest.styles);
+        if self.styles != styles {
+            self.styles = styles;
             for scene in kept.values_mut() {
                 scene.blocks = Rc::new(blocks::formatted(&scene.prose, &self.styles));
             }

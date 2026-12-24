@@ -209,7 +209,7 @@ impl ExportDialog {
 
     pub(crate) fn edit_edition(&mut self, id: Option<Slug>, e: Edition, window: &mut Window, cx: &mut Cx) {
         let Some(ws) = self.workspace.upgrade() else { return };
-        let styles = ws.read(cx).project().manifest.styles.clone();
+        let styles = longhand_core::draft::effective_styles(&ws.read(cx).project().manifest.styles);
         self.designer = Some(Designer::new(self.book_id(cx), id, e, &styles, window, cx));
         self.message = None;
         cx.notify();
@@ -251,6 +251,7 @@ impl ExportDialog {
             .original
             .as_ref()
             .and_then(|(id, _)| project.editions(book.as_ref()).ok()?.remove(id).map(|e| (id.clone(), e)));
-        self.designer = current.map(|(id, e)| Designer::new(book, Some(id), e, &project.manifest.styles, window, cx));
+        let styles = longhand_core::draft::effective_styles(&project.manifest.styles);
+        self.designer = current.map(|(id, e)| Designer::new(book, Some(id), e, &styles, window, cx));
     }
 }

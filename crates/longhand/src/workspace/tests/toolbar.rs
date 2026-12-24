@@ -25,7 +25,7 @@ fn toolbar_applies_to_the_selection_and_returns_to_typing(cx: &mut TestAppContex
     cx.run_until_parked();
     assert_eq!(editor_text(&workspace, cx), "Dear Mara");
     select(&workspace, 5..9, cx);
-    click("fmt-size", cx);
+    click("fmt-size-menu", cx);
     cx.simulate_keystrokes("down enter");
     cx.run_until_parked();
     assert_eq!(editor_text(&workspace, cx), "Dear [Mara]{.run size=8}");
@@ -36,6 +36,44 @@ fn toolbar_applies_to_the_selection_and_returns_to_typing(cx: &mut TestAppContex
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     assert_eq!(editor_text(&workspace, cx), "Dear Mara");
+}
+
+#[gpui::test]
+fn toolbar_size_input_accepts_direct_decimal_entry(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    cx.simulate_input("Dear Mara");
+    select(&workspace, 5..9, cx);
+    click("fmt-size", cx);
+    cx.simulate_input("14.25");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(editor_text(&workspace, cx), "Dear [Mara]{.run size=14.25}");
+    cx.simulate_keystrokes("ctrl-z");
+    cx.run_until_parked();
+    assert_eq!(editor_text(&workspace, cx), "Dear Mara");
+}
+
+#[gpui::test]
+fn opening_and_canceling_font_picker_on_blank_line_leaves_text_unchanged(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    cx.simulate_input("First.\n\nSecond.");
+    select(&workspace, 7..7, cx);
+    click("fmt-font", cx);
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(editor_text(&workspace, cx), "First.\n\nSecond.");
+}
+
+#[gpui::test]
+fn toolbar_style_menu_includes_default_styles(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    cx.simulate_input("Dear Mara");
+    select(&workspace, 0..9, cx);
+    click("fmt-style", cx);
+    // Arrow down past Body (checked) to Block quote, then Enter.
+    cx.simulate_keystrokes("down down enter");
+    cx.run_until_parked();
+    assert_eq!(editor_text(&workspace, cx), "[]{.para style=block-quote}Dear Mara");
 }
 
 #[gpui::test]
@@ -80,4 +118,52 @@ fn toolbar_font_combobox_filters_applies_and_returns_focus(cx: &mut TestAppConte
     cx.simulate_keystrokes("ctrl-z");
     cx.run_until_parked();
     assert_eq!(editor_text(&workspace, cx), "Dear Mara");
+}
+
+#[gpui::test]
+fn continuous_draft_shows_full_formatting_toolbar_and_applies_formatting(cx: &mut TestAppContext) {
+    use crate::binder::BinderRef;
+    use crate::workspace::focus::ToggleFocusMode;
+
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    let chapter = workspace.read_with(cx, |ws, _| ws.project.chapters().next().unwrap().id.clone());
+    let second = workspace.update(cx, |ws, _| {
+        let id = ws.project.create_scene(&chapter, "Harbour").unwrap();
+        ws.project.save_scene_prose(&id, "Dear Mara").unwrap();
+        id
+    });
+    assert_eq!(second.as_str(), "harbour");
+
+    workspace.update_in(cx, |ws, window, cx| ws.open_item(BinderRef::Section(chapter), true, window, cx));
+    cx.run_until_parked();
+    cx.update(|w, cx| w.draw(cx).clear(cx));
+
+    // Toolbar is visible right away with the full scene controls.
+    assert!(cx.debug_bounds("format-toolbar").is_some(), "toolbar visible in continuous draft");
+    for id in ["fmt-style", "fmt-font", "fmt-size", "fmt-bold", "fmt-underline", "fmt-clear", "fmt-center"] {
+        assert!(cx.debug_bounds(id).is_some(), "missing control {id}");
+    }
+
+    // Focus the second inline scene editor, then apply underline and paragraph alignment.
+    let bounds = cx.debug_bounds("reading-scene-harbour").expect("scene title rendered");
+    cx.simulate_click(bounds.center(), Modifiers::none());
+    cx.run_until_parked();
+    let active_text = |workspace: &gpui::Entity<crate::workspace::Workspace>, cx: &mut VisualTestContext| {
+        workspace.read_with(cx, |ws, cx| ws.annotated_editor(cx).unwrap().read(cx).text(cx))
+    };
+    workspace.update(cx, |ws, cx| {
+        let editor = ws.annotated_editor(cx).unwrap();
+        editor.update(cx, |editor, cx| editor.state().update(cx, |s, cx| s.set_selected_range(5..9, cx)));
+    });
+    cx.run_until_parked();
+    click("fmt-underline", cx);
+    assert_eq!(active_text(&workspace, cx), "Dear [Mara]{.run underline=yes}");
+    click("fmt-center", cx);
+    assert_eq!(active_text(&workspace, cx), "[]{.para align=center}Dear [Mara]{.run underline=yes}");
+
+    // Focus mode hides the toolbar in continuous draft too.
+    cx.dispatch_action(ToggleFocusMode);
+    cx.run_until_parked();
+    cx.update(|w, cx| w.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("format-toolbar").is_none(), "toolbar hidden in focus mode");
 }

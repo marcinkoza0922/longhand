@@ -253,7 +253,11 @@ where
                             if !this.state.open {
                                 return;
                             }
-                            cx.emit(ComboboxEvent::Confirm(this.selected_values()));
+                            // longhand: only multi-select commits pending changes on cancel;
+                            // single-select cancel should not re-confirm the existing value.
+                            if this.multiple {
+                                cx.emit(ComboboxEvent::Confirm(this.selected_values()));
+                            }
                             this.set_open(false, cx);
                             this.focus(window, cx);
                         });
@@ -556,7 +560,10 @@ where
         if self.state.open {
             self.state.list.focus_handle(cx).focus(window, cx);
         } else {
-            cx.emit(ComboboxEvent::Confirm(self.selected_values()));
+            // longhand: only multi-select commits pending changes on close.
+            if self.multiple {
+                cx.emit(ComboboxEvent::Confirm(self.selected_values()));
+            }
             self.focus(window, cx);
         }
 
@@ -574,7 +581,10 @@ where
         }
 
         cx.stop_propagation();
-        cx.emit(ComboboxEvent::Confirm(self.selected_values()));
+        // longhand: only multi-select commits pending changes on outside click.
+        if self.multiple {
+            cx.emit(ComboboxEvent::Confirm(self.selected_values()));
+        }
 
         self.set_open(false, cx);
         self.focus(window, cx);
@@ -1020,7 +1030,10 @@ where
             // closes, so it listens for dismissal rather than Confirm.
             .on_dismiss(move |_, cx| {
                 confirm_state.update(cx, |state, cx| {
-                    cx.emit(ComboboxEvent::Confirm(state.selected_values()));
+                    // longhand: only multi-select commits pending changes on dismiss.
+                    if state.multiple {
+                        cx.emit(ComboboxEvent::Confirm(state.selected_values()));
+                    }
                 });
             })
             .size_full()

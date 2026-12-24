@@ -65,11 +65,12 @@ impl Workspace {
         let active_pass = self.active_pass().map(|p| p.id.to_string());
         let passages = self.project.scene_passages(scene_id);
         let finding_cards = Rc::new(self.finding_cards(&passages));
+        let styles = longhand_core::draft::effective_styles(&self.project.manifest.styles);
         let editor = cx.new(|cx| {
             SceneEditor::new_with(scene.prose(), ProseKind::Formatted, window, cx, |editor, window, cx| {
                 editor.set_inline(true);
                 editor.set_placeholder("Write…", window, cx);
-                editor.set_styles(&self.project.manifest.styles, cx);
+                editor.set_styles(&styles, cx);
                 editor.set_project_root(Some(self.project.root().to_owned()), cx);
                 editor.set_links(Some(links), cx);
                 editor.set_annotations(annotations, cx);
@@ -100,6 +101,24 @@ impl Workspace {
                 | SceneEditorEvent::BoundaryDown => {}
             }
         });
+        cx.subscribe_in(&editor, window, |this, _, event: &crate::editor::draft::StyleEdit, window, cx| {
+            if this.project.manifest.styles.get(&event.id) != event.before.as_ref() {
+                return this.report("The style changed elsewhere. Kept the newer definition.".into(), cx);
+            }
+            match this.project.update_style(&event.id, event.after.clone()) {
+                Err(e) => this.report_error(e, cx),
+                Ok(()) => {
+                    this.refresh_styles(cx);
+                    this.schedule_save(window, cx);
+                }
+            }
+        })
+        .detach();
+        cx.subscribe_in(&editor, window, |this, editor, event: &crate::editor::draft::Request, window, cx| {
+            this.lead_from(editor.entity_id(), window, cx);
+            this.draft_dialog(editor.clone(), event.0, window, cx);
+        })
+        .detach();
         view.update(cx, |v, cx| v.mount_editor(scene_id, editor, ws_sub, focus_at, window, cx));
     }
 
@@ -250,7 +269,8 @@ impl Workspace {
     fn adjoining_paragraph(&self, id: &Slug, next: bool, width: Pixels, cx: &mut Context<Self>) -> Option<AnyElement> {
         let scene = self.project.scene(id)?;
         let line = scene_edge(scene.prose(), next).and_then(|range| scene.prose().get(range));
-        let block = blocks::formatted(line.unwrap_or_default(), &self.project.manifest.styles).pop();
+        let styles = longhand_core::draft::effective_styles(&self.project.manifest.styles);
+        let block = blocks::formatted(line.unwrap_or_default(), &styles).pop();
         let label = if next { "reading-next" } else { "reading-previous" };
         let tip = if next { "Edit opening" } else { "Edit ending" };
         let (size, height) = prose_size(cx);

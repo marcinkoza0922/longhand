@@ -110,12 +110,16 @@ small caps. With no selection, character formatting applies to what you
 type next. Choose an alignment to change the paragraphs you touch. Each
 choice takes effect immediately and undoes in one step.
 
-- The first dropdown shows the current style. **Body** returns the
+- The first dropdown shows the current style (marked with a ¶ icon).
+  Longhand includes default paragraph styles (**Body**, **Heading**,
+  **Subheading**, **Block quote**, **Epigraph**, **Centered**) and
+  character styles (**Thought**, **Small caps**). **Body** returns the
   paragraphs to the default style. **Clear formatting** removes direct
   overrides. A mixed selection shows **Mixed** or a bar under the button.
 - Choose **Find font…** to search by name. The sample identifies a missing
-  font and its replacement. The draft keeps the requested name. Choose
-  **Custom size…** for any size from 6 to 144 points.
+  font and its replacement. The draft keeps the requested name. Type a
+  point size (6 to 144) directly into the font size box and press Enter,
+  or use the arrow beside it to pick a preset or choose **Custom size…**.
 - Open **Text color** or **Highlight color** to pick a swatch, enter a
   custom color such as `#244989` or choose **Automatic**. **Format › Use
   theme colors on screen** hides draft colors until you choose it again.

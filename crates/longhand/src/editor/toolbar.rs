@@ -2,8 +2,10 @@
 //! even when the title or another pane had keyboard focus.
 
 mod font;
+mod size;
 
 pub(crate) use font::ToolbarFontPicker;
+pub(crate) use size::ToolbarFontSize;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -101,7 +103,7 @@ impl SceneEditor {
 
     pub(crate) fn toolbar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let focus = self.state.read(cx).focus_handle(cx);
-        let scene = self.title.is_some();
+        let scene = self.title.is_some() || self.inline_boundaries;
         // Avoid parsing the scene again on unrelated redraws (e.g. hover).
         if self.toolbar_state.is_none() {
             self.toolbar_state = Some(self.current_format(cx));
@@ -112,8 +114,13 @@ impl SceneEditor {
             let v = self.toolbar_state.as_ref().expect("computed above").value("font");
             if v.is_empty() { font.to_string() } else { v.to_owned() }
         };
+        let active_size = {
+            let v = self.toolbar_state.as_ref().expect("computed above").value("size");
+            if v.is_empty() { size.trim_end_matches('0').trim_end_matches('.').to_owned() } else { v.to_owned() }
+        };
         if scene {
             self.sync_font_picker(&active_font, window, cx);
+            self.sync_size_input(&active_size, window, cx);
         }
         let current = self.toolbar_state.as_ref().expect("computed above");
         let toggle = |id, key, icon, title, action: &dyn Action| {
@@ -185,33 +192,39 @@ impl SceneEditor {
                     }),
             )
         };
-        let list = |id, key, title: &'static str, value: &str, width| {
-            menu(
-                id,
-                key,
-                Button::new(id)
-                    .small()
-                    .accessibility_label(title)
-                    .tooltip(format!("{title} · {value}"))
-                    .px_1()
-                    .child(div().w(px(width)).truncate().child(value.to_owned())),
-            )
-        };
         let value = |key, fallback| match current.value(key) {
             "" => fallback,
             v => v,
         };
-        let active_size = {
-            let v = current.value("size");
-            if v.is_empty() { size.trim_end_matches('0').trim_end_matches('.').to_owned() } else { v.to_owned() }
-        };
-        let styles = list("fmt-style", "style", "Style", &current.style, 48.);
+        let styles = menu(
+            "fmt-style",
+            "style",
+            Button::new("fmt-style")
+                .small()
+                .accessibility_label("Style")
+                .tooltip(format!("Text style · {}", current.style))
+                .px_1p5()
+                .child(
+                    h_flex()
+                        .items_center()
+                        .gap_1()
+                        .child(
+                            component::Icon::new(IconName::Pilcrow)
+                                .xsmall()
+                                .text_color(cx.theme().muted_foreground),
+                        )
+                        .child(div().w(px(88.)).truncate().child(current.style.clone())),
+                ),
+        );
         let fonts = h_flex()
             .flex_none()
             .gap_1()
             .px_1()
             .child(control("fmt-font", self.render_font_picker(&active_font)))
-            .child(list("fmt-size", "size", "Font size (pt)", &active_size, 34.));
+            .child(control(
+                "fmt-size",
+                self.render_size_input(focus.clone(), |menu, editor, cx| choices(menu, "size", editor, cx), cx),
+            ));
         let palette = |id, key, icon, title: &'static str| {
             let v = current.value(key);
             let tip = if v.is_empty() { title.to_owned() } else { format!("{title} · {v}") };
@@ -309,10 +322,20 @@ fn choices(mut menu: PopupMenu, key: &str, editor: &Entity<SceneEditor>, cx: &Ap
                 current.paragraph.as_deref() == Some("body"),
                 Box::new(BodyStyle),
             );
-            for (id, style) in styles.iter().filter(|(id, _)| *id != "body") {
-                let active = if style.paragraph { &current.paragraph } else { &current.character };
-                let item = PopupMenuItem::new(style.name.clone()).checked(active.as_ref() == Some(id));
-                menu = menu.item(apply(item, editor, style_change(id, style.paragraph)));
+            let mut para_styles: Vec<_> = styles.iter().filter(|(id, s)| *id != "body" && s.paragraph).collect();
+            para_styles.sort_by(|(_, a), (_, b)| a.name.cmp(&b.name));
+            for (id, style) in para_styles {
+                let item = PopupMenuItem::new(style.name.clone()).checked(current.paragraph.as_ref() == Some(id));
+                menu = menu.item(apply(item, editor, style_change(id, true)));
+            }
+            let mut char_styles: Vec<_> = styles.iter().filter(|(_, s)| !s.paragraph).collect();
+            char_styles.sort_by(|(_, a), (_, b)| a.name.cmp(&b.name));
+            if !char_styles.is_empty() {
+                menu = menu.separator();
+                for (id, style) in char_styles {
+                    let item = PopupMenuItem::new(style.name.clone()).checked(current.character.as_ref() == Some(id));
+                    menu = menu.item(apply(item, editor, style_change(id, false)));
+                }
             }
             menu.separator()
                 .menu("Create from selection…", Box::new(CreateStyle))

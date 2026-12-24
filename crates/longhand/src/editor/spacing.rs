@@ -105,6 +105,44 @@ pub(super) fn apply_block_images(heights: &mut Vec<LineHeight>, blocks: &[(usize
     heights.sort_by_key(|h| h.line());
 }
 
+/// Whether each line contains only whitespace and concealed formatting markers.
+fn blank_lines(text: &str, concealed: &[Concealed]) -> Vec<bool> {
+    let mut out = Vec::new();
+    let mut idx = 0usize;
+    let mut offset = 0usize;
+    for line in text.split('\n') {
+        let end = offset + line.len();
+        while concealed.get(idx).is_some_and(|c| c.range.end <= offset) {
+            idx += 1;
+        }
+        let mut at = offset;
+        let mut is_blank = true;
+        let mut j = idx;
+        while let Some(c) = concealed.get(j) {
+            if c.range.start >= end {
+                break;
+            }
+            if c.kind != ConcealKind::Marker {
+                is_blank = false;
+                break;
+            }
+            let before_end = c.range.start.max(at).min(end);
+            if text.get(at..before_end).is_some_and(|s| !s.trim().is_empty()) {
+                is_blank = false;
+                break;
+            }
+            at = c.range.end.min(end);
+            j += 1;
+        }
+        if is_blank && text.get(at..end).is_some_and(|s| !s.trim().is_empty()) {
+            is_blank = false;
+        }
+        out.push(is_blank);
+        offset = end + 1;
+    }
+    out
+}
+
 /// Compute scene-break spacers and blank-line paragraph heights in one pass.
 pub(super) fn compute(text: &str, concealed: &[Concealed], spacing: f32) -> (Vec<Spacer>, Vec<LineHeight>) {
     let breaks = scene_break_lines(text, concealed);
@@ -112,8 +150,8 @@ pub(super) fn compute(text: &str, concealed: &[Concealed], spacing: f32) -> (Vec
     if breaks.is_empty() && spacing == 1. {
         return (Vec::new(), Vec::new());
     }
-    let lines: Vec<&str> = text.split('\n').collect();
-    let blank = |line: usize| lines.get(line).is_none_or(|l| l.trim().is_empty());
+    let blanks = blank_lines(text, concealed);
+    let blank = |line: usize| blanks.get(line).copied().unwrap_or(true);
 
     let mut spacers = Vec::new();
     for &line in &breaks {
@@ -133,16 +171,16 @@ pub(super) fn compute(text: &str, concealed: &[Concealed], spacing: f32) -> (Vec
     let paragraph = |line: usize| !blank(line) && breaks.binary_search(&line).is_err();
     let mut heights = Vec::new();
     let mut line = 0;
-    while line < lines.len() {
+    while line < blanks.len() {
         if !blank(line) {
             line += 1;
             continue;
         }
         let start = line;
-        while line < lines.len() && blank(line) {
+        while line < blanks.len() && blank(line) {
             line += 1;
         }
-        if start > 0 && paragraph(start - 1) && line < lines.len() && paragraph(line) {
+        if start > 0 && paragraph(start - 1) && line < blanks.len() && paragraph(line) {
             heights.extend((start..line).map(|l| LineHeight::new(l, spacing)));
         }
     }
@@ -183,6 +221,11 @@ mod tests {
         assert!(short("One.\nTwo.\n").is_empty());
         assert!(paragraph_heights("One.\n\nTwo.", &[], 1.).is_empty(), "nothing to do at one row");
         assert_eq!(paragraph_heights("One.\n\nTwo.", &[], 0.3)[0].height(), 0.3);
+        assert_eq!(
+            short("One.\n[]{.run font=Carlito}\nTwo.\n"),
+            vec![1],
+            "an empty formatting span on a blank line keeps paragraph spacing"
+        );
     }
 
     #[test]

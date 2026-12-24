@@ -120,6 +120,49 @@ pub struct Style {
 }
 pub type Styles = BTreeMap<String, Style>;
 
+/// Built-in draft styles available in every project. Project styles stored in
+/// `longhand.toml` override entries with the same ID.
+pub fn default_styles() -> Styles {
+    let make = |name: &str, paragraph: bool, entries: &[(&str, &str)]| {
+        let mut properties = Properties::default();
+        for &(k, v) in entries {
+            properties.set(k, v);
+        }
+        Style { name: name.into(), paragraph, properties }
+    };
+    Styles::from([
+        ("body".into(), make("Body", true, &[])),
+        (
+            "heading".into(),
+            make("Heading", true, &[("bold", "yes"), ("size", "18"), ("above", "12"), ("below", "4")]),
+        ),
+        (
+            "subheading".into(),
+            make("Subheading", true, &[("bold", "yes"), ("size", "14"), ("above", "8"), ("below", "4")]),
+        ),
+        (
+            "block-quote".into(),
+            make("Block quote", true, &[("left", "24"), ("right", "24"), ("italic", "yes"), ("above", "6"), ("below", "6")]),
+        ),
+        (
+            "epigraph".into(),
+            make("Epigraph", true, &[("left", "36"), ("right", "24"), ("italic", "yes"), ("above", "10"), ("below", "10")]),
+        ),
+        ("centered".into(), make("Centered", true, &[("align", "center"), ("above", "6"), ("below", "6")])),
+        ("thought".into(), make("Thought", false, &[("italic", "yes")])),
+        ("small-caps".into(), make("Small caps", false, &[("caps", "yes")])),
+    ])
+}
+
+/// Built-in styles overlaid with any custom or edited project styles.
+pub fn effective_styles(custom: &Styles) -> Styles {
+    let mut styles = default_styles();
+    for (id, style) in custom {
+        styles.insert(id.clone(), style.clone());
+    }
+    styles
+}
+
 pub fn validate(styles: &Styles) -> bool {
     styles.iter().all(|(id, s)| {
         valid("style", id)

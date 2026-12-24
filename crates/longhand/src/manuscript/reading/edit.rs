@@ -32,6 +32,21 @@ impl ReadingView {
         self.scenes.iter().find(|s| &s.id == active).and_then(|s| s.editor.clone())
     }
 
+    /// The inline editor whose formatting toolbar should be shown above the
+    /// continuous draft: the active editor if one has been focused, otherwise
+    /// the top visible mounted editor (or the first mounted editor).
+    pub(super) fn toolbar_editor(&self) -> Option<Entity<SceneEditor>> {
+        if let Some(editor) = self.active_editor() {
+            return Some(editor);
+        }
+        let top = self.top_scene()?;
+        self.scenes
+            .iter()
+            .find(|s| &s.id == top)
+            .and_then(|s| s.editor.clone())
+            .or_else(|| self.scenes.iter().find_map(|s| s.editor.clone()))
+    }
+
     /// The scene ID of the currently active inline editor, if any.
     pub fn active_scene(&self) -> Option<&Slug> {
         self.active.as_ref()

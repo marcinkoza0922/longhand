@@ -237,6 +237,10 @@ impl Render for ReadingView {
                 )
             })
             .vertical_scrollbar(&self.list);
+        let toolbar = (!self.focus_mode)
+            .then(|| self.toolbar_editor())
+            .flatten()
+            .map(|editor| editor.update(cx, |ed, cx| ed.toolbar(window, cx)));
         let theme = cx.theme();
         let read = self.progress().map(|read| format!("{:.0} %", read * 100.));
         let add_child = (!empty).then(|| self.header_child.clone()).flatten().map(|(level, name)| {
@@ -264,6 +268,7 @@ impl Render for ReadingView {
                     .child(div().flex_1())
                     .children(read.map(|read| div().flex_none().text_xs().text_color(muted).child(read))),
             )
+            .children(toolbar)
             .child(Self::actions(page, cx))
     }
 }

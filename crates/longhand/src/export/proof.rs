@@ -63,10 +63,11 @@ impl Request {
             highlights: self.highlights,
             standard: self.standard(),
         };
+        let base_styles = longhand_core::draft::effective_styles(&project.manifest.styles);
         let styles = if let Some(edition) = self.edition.as_ref().map_err(Clone::clone)? {
-            std::borrow::Cow::Owned(edition.print_styles(&project.manifest.styles))
+            edition.print_styles(&base_styles)
         } else {
-            std::borrow::Cow::Borrowed(&project.manifest.styles)
+            base_styles
         };
         let result = if let Some(overrides) = &self.collation {
             let plan = longhand_core::collation::CollationPlan::build(project, overrides);
