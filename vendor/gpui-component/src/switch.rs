@@ -4,8 +4,8 @@ use crate::{
 };
 use gpui::{
     App, Background, ElementId, Hsla, InteractiveElement, IntoElement, ParentElement as _,
-    RenderOnce, SharedString, StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _,
-    px,
+    RenderOnce, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, Window,
+    div, prelude::FluentBuilder as _, px,
 };
 use gpui_base::{
     LayoutDirection, LogicalStyledExt as _, Switch as BaseSwitch, SwitchThumb, SwitchTrack, spring,
@@ -22,6 +22,7 @@ pub struct Switch {
     label: Option<Text>,
     /// The announced name, when the visible label is not it.
     accessibility_label: Option<SharedString>,
+    accessibility_id: Option<SharedString>,
     label_side: Side,
     on_click: Option<Rc<dyn Fn(&bool, &mut Window, &mut App)>>,
     size: Size,
@@ -43,6 +44,7 @@ impl Switch {
             disabled: false,
             label: None,
             accessibility_label: None,
+            accessibility_id: None,
             on_click: None,
             label_side: Side::Right,
             size: Size::Medium,
@@ -85,6 +87,12 @@ impl Switch {
     /// whenever the switch is drawn without visible text.
     pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
         self.accessibility_label = Some(label.into());
+        self
+    }
+
+    /// Sets the author-provided identifier exposed to accessibility clients (AXIdentifier on macOS, AutomationId on Windows, AT-SPI id on Linux).
+    pub fn accessibility_id(mut self, id: impl Into<SharedString>) -> Self {
+        self.accessibility_id = Some(id.into());
         self
     }
 
@@ -232,7 +240,10 @@ impl RenderOnce for Switch {
             } else {
                 px(0.)
             },
-            cx.theme().motion_tokens().spring_move,
+            cx.theme()
+                .motion_tokens()
+                .spring_move
+                .with_travel(!self.disabled),
             window,
             cx,
         );
@@ -250,6 +261,7 @@ impl RenderOnce for Switch {
                 .when_some(accessibility_label, |this, label| {
                     this.accessibility_label(label)
                 })
+                .when_some(self.accessibility_id, |this, id| this.accessibility_id(id))
                 .when_some(on_click, |this, on_click| {
                     this.on_change(move |next, _, window, cx| on_click(&next, window, cx))
                 })
@@ -259,6 +271,9 @@ impl RenderOnce for Switch {
                 .h_flex()
                 .gap_2()
                 .items_start()
+                // The tooltip belongs to the whole control, label included,
+                // not just the track.
+                .map(|this| self.tooltip.apply(this))
                 // `label_side` is logical: Right means after the track, which
                 // is its left in a right-to-left layout.
                 .when(self.label_side.is_left() != rtl, |this| {
@@ -299,14 +314,18 @@ impl RenderOnce for Switch {
                         .when(focus_visible && self.focus_ring_enabled, |this| {
                             this.focus_ring_style(window, cx)
                         })
-                        .map(|this| self.tooltip.apply(this))
                         .child(
                             // Switch Toggle
                             SwitchThumb::new(checked)
                                 .rounded(radius)
                                 .size(bar_width)
                                 .inset_s(thumb_x, cx)
-                                .bg(toggle_bg),
+                                .bg(toggle_bg)
+                                .when(cfg!(test), |this| {
+                                    this.child(
+                                        div().size_full().debug_selector(|| "switch-thumb".into()),
+                                    )
+                                }),
                         ),
                 )
                 .when_some(self.label, |this, label| {
@@ -333,8 +352,8 @@ mod tests {
     use std::{cell::Cell, rc::Rc};
 
     use gpui::{
-        Context, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, Render,
-        StatefulInteractiveElement as _, TestAppContext, VisualTestContext, point,
+        Context, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, Render, TestAppContext,
+        VisualTestContext, point,
     };
 
     use super::*;
@@ -677,6 +696,110 @@ mod tests {
         assert!(
             label_left.right() <= bar_left.left(),
             "Side::Left must place the label to the left of the track in LTR"
+        );
+    }
+
+    struct DisabledMotionHarness {
+        disabled: bool,
+        checked: bool,
+    }
+
+    impl Render for DisabledMotionHarness {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().child(
+                Switch::new("switch")
+                    .disabled(self.disabled)
+                    .checked(self.checked),
+            )
+        }
+    }
+
+    #[gpui::test]
+    fn a_disabled_switch_adopts_the_new_thumb_position_without_animating(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        for disabled in [false, true] {
+            let (entity, cx) = cx.add_window_view(|_, _| DisabledMotionHarness {
+                disabled,
+                checked: false,
+            });
+            cx.update(|window, cx| window.draw(cx).clear(cx));
+            cx.update(|_, cx| {
+                entity.update(cx, |this, cx| {
+                    this.checked = true;
+                    cx.notify();
+                });
+            });
+            cx.update(|window, cx| window.draw(cx).clear(cx));
+            let thumb = cx
+                .debug_bounds("switch-thumb")
+                .expect("the thumb must participate in prepaint");
+            if disabled {
+                assert_eq!(
+                    thumb.left(),
+                    px(18.),
+                    "a disabled switch must adopt the new position on the first frame"
+                );
+            } else {
+                assert!(
+                    thumb.left() < px(18.),
+                    "an enabled switch must still animate toward the new position"
+                );
+            }
+        }
+    }
+
+    #[gpui::test]
+    fn the_tooltip_covers_the_whole_switch_including_its_label(cx: &mut TestAppContext) {
+        use gpui::AppContext as _;
+        use std::time::Duration;
+
+        struct TooltipHarness;
+
+        impl Render for TooltipHarness {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                div().p(px(20.)).child(
+                    Switch::new("switch")
+                        .label("Airplane mode")
+                        .tooltip("Explain the switch"),
+                )
+            }
+        }
+
+        cx.update(|cx| {
+            crate::init(cx);
+            cx.set_reduce_motion(true);
+        });
+        let probe = cx.new(|_| TooltipHarness);
+        let window = cx.update(|cx| {
+            cx.open_window(Default::default(), {
+                let probe = probe.clone();
+                move |window, cx| cx.new(|cx| crate::Root::new(probe.clone(), window, cx))
+            })
+        });
+        let window = cx.foreground_executor().block_test(window).unwrap();
+        let mut cx = VisualTestContext::from_window(window.into(), cx);
+        cx.update(|window, cx| {
+            let _ = window.draw(cx);
+        });
+
+        let painted_quads =
+            |cx: &mut VisualTestContext| cx.update(|window, _| window.painted_quads().len());
+        let before = painted_quads(&mut cx);
+
+        let label = cx
+            .debug_bounds("switch-label")
+            .expect("the label must participate in prepaint");
+        cx.simulate_mouse_move(label.center(), None, Default::default());
+        cx.executor().advance_clock(Duration::from_secs(1));
+        cx.run_until_parked();
+        cx.update(|window, cx| {
+            let _ = window.draw(cx);
+        });
+
+        let after = painted_quads(&mut cx);
+        assert!(
+            after > before,
+            "hovering the label must show the switch's tooltip: painted quads {before} -> {after}"
         );
     }
 }

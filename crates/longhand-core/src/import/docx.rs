@@ -96,58 +96,58 @@ enum Element {
 
 fn element_of(e: &BytesStart) -> Element {
     match e.local_name().as_ref() {
-        b"p" => Element::P,
-        b"pPr" => Element::PPr,
-        b"pStyle" => Element::PStyle,
-        b"jc" => Element::Jc,
-        b"outlineLvl" => Element::OutlineLvl,
-        b"pageBreakBefore" => Element::PageBreakBefore,
-        b"sectPr" => Element::SectPr,
-        b"type" => Element::Type,
-        b"r" => Element::R,
-        b"rPr" => Element::RPr,
-        b"rStyle" => Element::RStyle,
-        b"b" => Element::B,
-        b"i" => Element::I,
-        b"vanish" => Element::Vanish,
-        b"t" => Element::T,
-        b"tab" => Element::Tab,
-        b"ptab" => Element::PTab,
-        b"br" => Element::Br,
-        b"cr" => Element::Cr,
-        b"noBreakHyphen" => Element::NoBreakHyphen,
-        b"footnoteReference" => Element::FootnoteReference,
-        b"footnote" => Element::Footnote,
-        b"endnoteReference" => Element::EndnoteReference,
-        b"endnote" => Element::Endnote,
-        b"style" => Element::Style,
-        b"name" => Element::StyleName,
-        b"basedOn" => Element::BasedOn,
-        b"rPrDefault" => Element::RPrDefault,
-        b"pPrDefault" => Element::PPrDefault,
-        b"tblStylePr" => Element::TblStylePr,
-        b"rPrChange" => Element::RPrChange,
-        b"pPrChange" => Element::PPrChange,
+        "p" => Element::P,
+        "pPr" => Element::PPr,
+        "pStyle" => Element::PStyle,
+        "jc" => Element::Jc,
+        "outlineLvl" => Element::OutlineLvl,
+        "pageBreakBefore" => Element::PageBreakBefore,
+        "sectPr" => Element::SectPr,
+        "type" => Element::Type,
+        "r" => Element::R,
+        "rPr" => Element::RPr,
+        "rStyle" => Element::RStyle,
+        "b" => Element::B,
+        "i" => Element::I,
+        "vanish" => Element::Vanish,
+        "t" => Element::T,
+        "tab" => Element::Tab,
+        "ptab" => Element::PTab,
+        "br" => Element::Br,
+        "cr" => Element::Cr,
+        "noBreakHyphen" => Element::NoBreakHyphen,
+        "footnoteReference" => Element::FootnoteReference,
+        "footnote" => Element::Footnote,
+        "endnoteReference" => Element::EndnoteReference,
+        "endnote" => Element::Endnote,
+        "style" => Element::Style,
+        "name" => Element::StyleName,
+        "basedOn" => Element::BasedOn,
+        "rPrDefault" => Element::RPrDefault,
+        "pPrDefault" => Element::PPrDefault,
+        "tblStylePr" => Element::TblStylePr,
+        "rPrChange" => Element::RPrChange,
+        "pPrChange" => Element::PPrChange,
         // Deleted and moved-away text, field instructions, drawings, text
         // boxes, embedded objects, the properties of content controls and
         // tracked property changes.
-        b"del" | b"moveFrom" | b"delText" | b"instrText" | b"delInstrText" | b"drawing" | b"pict" | b"object"
-        | b"AlternateContent" | b"txbxContent" | b"altChunk" | b"fldData" | b"sdtPr" | b"sectPrChange" | b"tblPrChange"
-        | b"trPrChange" | b"tcPrChange" | b"numberingChange" => Element::Skipped,
+        "del" | "moveFrom" | "delText" | "instrText" | "delInstrText" | "drawing" | "pict" | "object"
+        | "AlternateContent" | "txbxContent" | "altChunk" | "fldData" | "sdtPr" | "sectPrChange" | "tblPrChange"
+        | "trPrChange" | "tcPrChange" | "numberingChange" => Element::Skipped,
         _ => Element::Other,
     }
 }
 
 /// An attribute's value, by local name (`w:val` is `val`), or `xml:space`.
-pub(super) fn attr(e: &BytesStart, key: &[u8]) -> Option<String> {
+pub(super) fn attr(e: &BytesStart, key: &str) -> Option<String> {
     e.attributes().flatten().find(|a| a.key.local_name().as_ref() == key || a.key.as_ref() == key).map(|a| {
         a.normalized_value(quick_xml::XmlVersion::Implicit1_0)
             .map(|v| v.into_owned())
-            .unwrap_or_else(|_| String::from_utf8_lossy(&a.value).into_owned())
+            .unwrap_or_else(|_| a.value.to_string())
     })
 }
 
 /// An on/off property: on unless `w:val` is `0`, `false` or `off`.
 pub(super) fn bool_val(e: &BytesStart) -> bool {
-    !attr(e, b"val").is_some_and(|v| matches!(v.trim(), "0" | "false" | "off" | "none"))
+    !attr(e, "val").is_some_and(|v| matches!(v.trim(), "0" | "false" | "off" | "none"))
 }

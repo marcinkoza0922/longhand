@@ -190,7 +190,7 @@ fn well_formed(bytes: &[u8], what: &str) {
     let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).expect("an export is a zip file");
     for i in 0..zip.len() {
         let mut file = zip.by_index(i).expect("its entries can be read");
-        let name = file.name().to_owned();
+        let name = file.name().expect("its entry name is valid UTF-8").into_owned();
         if ![".xml", ".rels", ".xhtml", ".opf", ".ncx"].iter().any(|ext| name.ends_with(ext)) {
             continue;
         }

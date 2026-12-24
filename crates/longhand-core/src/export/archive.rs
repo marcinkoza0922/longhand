@@ -175,14 +175,14 @@ fn in_history(rel: &str) -> bool {
 
 /// An entry's options: its modification time, both ways, and on Unix its
 /// permissions.
-fn entry_options(meta: &fs::Metadata) -> Result<FullFileOptions<'static>> {
+fn entry_options(meta: &fs::Metadata) -> Result<FullFileOptions<'static, 'static>> {
     let mut options = SimpleFileOptions::default().into_full_options();
     if let Some(modified) = meta.modified().ok().and_then(|m| jiff::Timestamp::try_from(m).ok()) {
         options = options.last_modified_time(dos_time(modified));
         if let Ok(seconds) = u32::try_from(modified.as_second()) {
             let mut field = vec![1u8];
             field.extend_from_slice(&seconds.to_le_bytes());
-            options.add_extra_data(EXTENDED_TIMESTAMP, field, false).map_err(|e| Error::Invalid(e.to_string()))?;
+            options.add_extra_field(EXTENDED_TIMESTAMP, field, false).map_err(|e| Error::Invalid(e.to_string()))?;
         }
     }
     #[cfg(unix)]
@@ -297,7 +297,7 @@ fn plan<R: Read + Seek>(zip: &mut ZipArchive<R>, archive: &Path) -> Result<Vec<P
     let mut has_manifest = false;
     for index in 0..zip.len() {
         let entry = zip.by_index_raw(index).map_err(|e| zip_error(archive, e))?;
-        let name = entry.name().to_owned();
+        let name = entry.name().map_err(|e| zip_error(archive, e))?.into_owned();
         if entry.encrypted() {
             return Err(refuse(format!("{name:?} is encrypted")));
         }
@@ -439,9 +439,12 @@ fn extract<R: Read + Seek>(zip: &mut ZipArchive<R>, plan: &[Planned], dest: &Pat
 /// An entry's modification time: the UTC extended timestamp if it has one,
 /// else its DOS time, read as local time.
 fn modified_time<R: Read>(entry: &zip::read::ZipFile<'_, R>) -> Option<SystemTime> {
-    let utc = entry.extra_data_fields().find_map(|field| match field {
-        ExtraField::ExtendedTimestamp(ts) => ts.mod_time(),
-        _ => None,
+    let utc = entry.extra_data_fields().find_map(|field| {
+        if let ExtraField::ExtendedTimestamp(ts) = field {
+            ts.mod_time()
+        } else {
+            None
+        }
     });
     let timestamp = match utc {
         Some(seconds) => jiff::Timestamp::from_second(i64::from(seconds)).ok()?,

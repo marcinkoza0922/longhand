@@ -24,7 +24,7 @@ fn project(dir: &Path) -> PathBuf {
 /// The entry names of a zip, in order.
 fn names(archive: &Path) -> Vec<String> {
     let zip = ZipArchive::new(fs::File::open(archive).unwrap()).unwrap();
-    zip.file_names().map(str::to_owned).collect()
+    zip.file_names().map(|n| n.unwrap().into_owned()).collect()
 }
 
 /// The commit summaries of a repository, newest first.

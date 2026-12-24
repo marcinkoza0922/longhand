@@ -32,8 +32,8 @@ impl Props {
             Element::B => self.bold = Some(bool_val(e)),
             Element::I => self.italic = Some(bool_val(e)),
             Element::Vanish => self.vanish = Some(bool_val(e)),
-            Element::OutlineLvl => self.outline = attr(e, b"val").and_then(|v| v.trim().parse().ok()),
-            Element::Jc => self.center = Some(attr(e, b"val").is_some_and(|v| v == "center")),
+            Element::OutlineLvl => self.outline = attr(e, "val").and_then(|v| v.trim().parse().ok()),
+            Element::Jc => self.center = Some(attr(e, "val").is_some_and(|v| v == "center")),
             Element::PageBreakBefore => self.page_break_before = Some(bool_val(e)),
             // Not a property Longhand reads.
             Element::P
@@ -129,21 +129,21 @@ impl Styles {
             let grandparent = stack.iter().rev().nth(1).copied();
             match (element, parent) {
                 (Element::Style, _) => {
-                    let id = attr(e, b"styleId").unwrap_or_default();
-                    let paragraph = attr(e, b"type").is_none_or(|t| t == "paragraph");
-                    if paragraph && attr(e, b"default").is_some_and(|d| d == "1" || d == "true") {
+                    let id = attr(e, "styleId").unwrap_or_default();
+                    let paragraph = attr(e, "type").is_none_or(|t| t == "paragraph");
+                    if paragraph && attr(e, "default").is_some_and(|d| d == "1" || d == "true") {
                         out.default_paragraph = Some(id.clone());
                     }
                     current = Some((id, Style::default()));
                 }
                 (Element::StyleName, Some(Element::Style)) => {
                     if let Some((_, style)) = current.as_mut() {
-                        style.name = attr(e, b"val").unwrap_or_default();
+                        style.name = attr(e, "val").unwrap_or_default();
                     }
                 }
                 (Element::BasedOn, Some(Element::Style)) => {
                     if let Some((_, style)) = current.as_mut() {
-                        style.based_on = attr(e, b"val");
+                        style.based_on = attr(e, "val");
                     }
                 }
                 (_, Some(Element::RPr | Element::PPr)) => match (current.as_mut(), grandparent) {

@@ -1,8 +1,8 @@
 # gpui-component (vendored)
 
 - Upstream: [gpui-kit](https://github.com/longbridge/gpui-kit), crate
-  `crates/component`, published as `gpui-component` **0.13.0** (git
-  `24bbe05a8345e463355792e6d070f2269aec2e7a`, from `.cargo_vcs_info.json`).
+  `crates/component`, published as `gpui-component` **1.1.0** (updated from
+  0.13.0 by 3-way merge preserving Longhand's changes).
 - Copied unmodified from crates.io; the workspace uses it through
   `[patch.crates-io]` in the root `Cargo.toml`.
 - License: Apache-2.0 (`LICENSE-APACHE`).
@@ -118,6 +118,12 @@ Each is marked with a `// longhand:` comment.
 14. **Open and inspect `ComboboxState` from code.** Added `is_open` and `open`
     methods mirroring `SelectState`, so settings keyboard navigation can open
     and query the font combobox. File: `src/combobox.rs`.
+15. **Keep `Enter` confirming dialogs.** Upstream 1.1.0 added
+    `KeyBinding::new("enter", gpui::NoAction, Some(CONTENT_CONTEXT))` so
+    controls inside a dialog swallow `Enter` and rely on
+    `confirm_unclaimed_enter`, which skips confirming when a focused control
+    calls `prevent_default()`. Removed that `NoAction` binding so `Enter`
+    keeps confirming dialogs as in 0.13.0. File: `src/dialog/mod.rs`.
 
 The crate's own tests were not run here (its dev-dependencies build a second
 GPUI); the test-only `AppMenuBar` literal was given the new field so it

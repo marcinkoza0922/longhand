@@ -1,6 +1,8 @@
 //! Clipboard prose. Use the same inline renderer as DOCX and ODT. Only
 //! accept markup that describes the plain text the writer actually copied.
 
+use std::cell::RefCell;
+
 use html5ever::tokenizer::{BufferQueue, Tag, TagKind, Token, TokenSink, TokenSinkResult, Tokenizer};
 use html5ever::LocalName;
 
@@ -30,14 +32,14 @@ pub fn prose(plain: &str, html: Option<&str>) -> String {
 }
 
 fn formatted(plain: &str, html: &str) -> Option<String> {
-    let mut input = BufferQueue::default();
+    let input = BufferQueue::default();
     input.push_back(html.into());
-    let mut parser = Tokenizer::new(Fragment::default(), Default::default());
-    if !matches!(parser.feed(&mut input), html5ever::tokenizer::TokenizerResult::Done) {
+    let parser = Tokenizer::new(FragmentSink(RefCell::new(Fragment::default())), Default::default());
+    if !matches!(parser.feed(&input), html5ever::TokenizerResult::Done) {
         return None;
     }
     parser.end();
-    let mut fragment = parser.sink;
+    let mut fragment = parser.sink.0.into_inner();
     fragment.flush();
     if fragment.paragraphs.is_empty() || !fragment.plain.split_whitespace().eq(plain.split_whitespace()) {
         return None;
@@ -107,7 +109,7 @@ impl Fragment {
             let mut style = self.style();
             style.bold |= matches!(name, "b" | "strong");
             style.italic |= matches!(name, "i" | "em");
-            if let Some(css) = tag.attrs.iter().find(|a| a.name.local.as_ref() == "style") {
+            if let Some(css) = tag.attrs.iter().find(|a| AsRef::<str>::as_ref(&a.name.local) == "style") {
                 apply_css(&mut style, &css.value);
             }
             let mut p = self.stack.last().map(|(_,_,p)| p.clone()).unwrap_or_default();
@@ -118,7 +120,7 @@ impl Fragment {
                 _ => {}
             }
             for attr in &tag.attrs {
-                match attr.name.local.as_ref() {
+                match AsRef::<str>::as_ref(&attr.name.local) {
                     "style" => for field in attr.value.split(';') {
                         if let Some((k,v)) = field.split_once(':') { super::draft::css(&mut p,&k.trim().to_lowercase(),v); }
                     }
@@ -149,17 +151,20 @@ fn apply_css(style: &mut Fmt, css: &str) {
     }
 }
 
-impl TokenSink for Fragment {
+struct FragmentSink(RefCell<Fragment>);
+
+impl TokenSink for FragmentSink {
     type Handle = ();
 
-    fn process_token(&mut self, token: Token, _: u64) -> TokenSinkResult<()> {
+    fn process_token(&self, token: Token, _: u64) -> TokenSinkResult<()> {
+        let mut fragment = self.0.borrow_mut();
         match token {
-            Token::TagToken(tag) => self.tag(tag),
-            Token::CharacterTokens(text) if self.skip.is_none() => {
-                self.plain.push_str(&text);
-                let fmt = self.style();
-                let props = self.stack.last().map(|(_,_,p)| p.character()).unwrap_or_default();
-                super::draft::push(&mut self.pieces,text.to_string(),fmt,&props);
+            Token::TagToken(tag) => fragment.tag(tag),
+            Token::CharacterTokens(text) if fragment.skip.is_none() => {
+                fragment.plain.push_str(&text);
+                let fmt = fragment.style();
+                let props = fragment.stack.last().map(|(_,_,p)| p.character()).unwrap_or_default();
+                super::draft::push(&mut fragment.pieces, text.to_string(), fmt, &props);
             }
             Token::CharacterTokens(_) | Token::CommentToken(_) | Token::DoctypeToken(_)
             | Token::NullCharacterToken | Token::ParseError(_) | Token::EOFToken => {}

@@ -8,7 +8,7 @@ mod popup_menu;
 
 pub use app_menu_bar::AppMenuBar;
 pub use context_menu::{ContextMenu, ContextMenuExt, ContextMenuState, ShowContextMenu};
-pub(crate) use context_menu::{KeyboardTrigger, open_from_keyboard};
+pub(crate) use context_menu::{KeyboardTrigger, open_at_position, open_from_keyboard};
 pub use dropdown_menu::DropdownMenu;
 pub(crate) use menu_item::MenuItemElement;
 // longhand: `set_key_labels`, the hook for the keys beside menu items.
