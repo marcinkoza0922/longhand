@@ -23,6 +23,25 @@ fn rules(checker: &Checker, text: &str) -> Vec<String> {
 const FICTION: &str = include_str!("fiction.md");
 const DIALOGUE: &str = include_str!("dialogue.md");
 
+#[test]
+fn dictionary_roots_stay_sorted_and_unique_after_merges_and_deserialization() {
+    use harper_core::{DictWordMetadata, spell::CanonicalWordId};
+    let a = CanonicalWordId::from_word_str("write");
+    let b = CanonicalWordId::from_word_str("writer");
+    let mut word = DictWordMetadata::default();
+    word.derived_from.insert(a);
+    assert!(word.derived_from.contains(a));
+    word.derived_from.extend([b, a, b]);
+    let mut roots = [a, b];
+    roots.sort();
+    assert!(word.derived_from.iter().eq(&roots));
+    let mut json = serde_json::to_value(&word).unwrap();
+    json["derived_from"]["inner"] = serde_json::json!([b, a, b]);
+    let read: DictWordMetadata = serde_json::from_value(json).unwrap();
+    assert_eq!(read, word);
+    assert!(read.derived_from.into_iter().eq(roots));
+}
+
 /// The test prose has no mistakes besides British spellings and one
 /// archaic word: the defaults keep fiction quiet.
 #[test]
@@ -239,6 +258,37 @@ fn split_words_merge_into_spelling() {
     let d = &plain().check("He held a handspike.")[0];
     assert_eq!((d.rule.as_str(), d.kind), ("SpellCheck", DiagnosticKind::Spelling));
     assert!(d.fixes.iter().any(|f| f.text == "hand spike"), "{:?}", d.fixes);
+}
+
+#[test]
+fn spelling_matches_keep_metadata_when_the_dictionary_is_out_of_order() {
+    let mut dict = MutableDictionary::new();
+    for word in ["zoo", "cat", "at", "bat"] {
+        let metadata = DictWordMetadata { preposition: word == "at", ..Default::default() };
+        dict.append_word_str(word, metadata);
+    }
+    let dict = FstDictionary::from_mutable(Arc::new(dict));
+    let hits = dict.fuzzy_match_str("mat", 1, 10);
+    let matches: Vec<_> = hits.iter().map(|h| (h.word.iter().collect::<String>(), h.metadata.preposition)).collect();
+    assert_eq!(matches, [("at".into(), true), ("bat".into(), false), ("cat".into(), false)]);
+}
+
+#[test]
+fn paragraph_keys_distinguish_gaps_markers_and_long_tokens() {
+    let text = "a".repeat(300);
+    let key = |start, len, gap, kind| {
+        let tokens = [
+            Token::new(Span::new_with_len(start, len), kind),
+            Token::new(Span::new(start + len + gap, start + 300), TokenKind::Word(None)),
+        ];
+        ParagraphKey::new(&text, &tokens, start)
+    };
+    let word = || TokenKind::Word(None);
+    assert!(key(0, 3, 0, word()) == key(8, 3, 0, word()));
+    assert!(key(0, 3, 0, word()) != key(0, 3, 1, word()));
+    assert!(key(0, 256, 0, word()) != key(0, 0, 0, word()));
+    assert!(key(0, 3, 0, word()) != key(0, 3, 0, TokenKind::Unlintable));
+    assert!(key(0, 44, 0, word()) != key(0, 45, 0, word()));
 }
 
 /// Cached paragraphs give the same diagnostics as a fresh check, at

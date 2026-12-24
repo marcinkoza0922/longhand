@@ -3,6 +3,7 @@
 //! (`docs/design/ui/menus.md#smaller-additions`).
 
 use std::path::PathBuf;
+use std::sync::mpsc;
 use std::thread;
 
 use gpui_kit::*;
@@ -18,18 +19,32 @@ use crate::recent_projects::{self, OpenRecent, OpenRecentProject};
 pub(crate) enum Startup {
     Welcome,
     Path(PathBuf),
-    Opening(thread::JoinHandle<longhand_core::Result<Project>>),
+    Opening(mpsc::Receiver<longhand_core::Result<Project>>),
 }
 
 impl Startup {
     pub fn begin(path: Option<PathBuf>, cx: &App) -> Self {
-        let Some(path) = path.or_else(|| launch_project(cx)) else { return Self::Welcome };
+        path.or_else(|| launch_project(cx)).map_or(Self::Welcome, Self::for_path)
+    }
+
+    pub fn for_path(path: PathBuf) -> Self {
         if super::is_archive(&path) {
             return Self::Path(path);
         }
         let root = path.clone();
-        match thread::Builder::new().name("open-project".into()).spawn(move || Project::open(root)) {
-            Ok(worker) => Self::Opening(worker),
+        // Hand the project to the window as soon as it's ready. While the
+        // renderer starts, the same worker can load the spelling dictionary
+        // without holding up the first frame or starting another thread.
+        let (send, project) = mpsc::sync_channel(1);
+        let open = move || {
+            let result = Project::open(root);
+            let opened = result.is_ok();
+            if send.send(result).is_ok() && opened {
+                longhand_core::language::Checker::warm_dictionary();
+            }
+        };
+        match thread::Builder::new().name("open-project".into()).spawn(open) {
+            Ok(_) => Self::Opening(project),
             // If a thread cannot be created, open synchronously as usual.
             Err(_) => Self::Path(path),
         }
@@ -104,6 +119,6 @@ impl LonghandApp {
 pub(super) fn launch_project(cx: &App) -> Option<PathBuf> {
     match cx.global::<Config>().startup.launch {
         Launch::Welcome => None,
-        Launch::LastProject => recent_projects::list(cx).into_iter().next(),
+        Launch::LastProject => cx.global::<recent_projects::RecentProjects>().projects().next().map(|p| p.path.clone()),
     }
 }

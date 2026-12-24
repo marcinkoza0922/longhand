@@ -66,6 +66,17 @@ Each is marked with a `// longhand:` comment.
    query's transition table before constructing the second one.
    File: `src/spell/fst_dictionary.rs`.
 
+7. **Store a single root inline.** Most derived words have one root.
+   A sorted `SmallVec` avoids the tree allocation, keeps iteration ordered
+   and preserves the serialized set, including deduplication on read.
+   File: `src/dict_word_metadata/derived_from.rs`.
+8. **Use dictionary positions for fuzzy matches.** Build the FST with
+   the index of each word in its immutable dictionary. Retrieve spelling
+   and metadata together from that row, saving a hash on construction and
+   two lookups per match. Files under `src/spell/` include
+   `fst_dictionary.rs`, `mutable_dictionary.rs` and `word_map/mod.rs`.
+
 ## Upstream
 
-Not yet proposed upstream. These changes preserve existing public APIs.
+Not yet proposed upstream. Change 7 changes the concrete iterator types
+returned by `DerivedFrom`.

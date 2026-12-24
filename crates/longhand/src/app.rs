@@ -228,7 +228,7 @@ impl LonghandApp {
             window_save: None,
         };
         match startup {
-            Startup::Opening(worker) => match worker.join() {
+            Startup::Opening(project) => match project.recv() {
                 Ok(Ok(project)) => this.show_project(project, Start::Open, window, cx),
                 Ok(Err(e)) => this.show_error(e.to_string(), cx),
                 Err(_) => this.show_error("Couldn't finish opening the project.".into(), cx),
@@ -477,7 +477,7 @@ impl Render for LonghandApp {
 
 /// A `.longhand` project archive, to unpack rather than open.
 fn is_archive(path: &Path) -> bool {
-    path.is_file() && path.extension().is_some_and(|e| e.eq_ignore_ascii_case(archive::EXTENSION))
+    path.extension().is_some_and(|e| e.eq_ignore_ascii_case(archive::EXTENSION)) && path.is_file()
 }
 
 #[cfg(test)]

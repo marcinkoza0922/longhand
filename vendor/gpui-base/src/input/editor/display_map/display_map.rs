@@ -666,6 +666,11 @@ impl DisplayMap {
         self.rebuild_fold_projection();
     }
 
+    // longhand: painting and wrapping must use the same edit-adjusted runs.
+    pub(crate) fn rich_runs(&self) -> &std::rc::Rc<[crate::input::RichRun]> {
+        self.wrap_map.rich_runs()
+    }
+
     // longhand: reproject display rows after changing rich typography.
     pub(crate) fn set_rich_runs(&mut self, runs: std::rc::Rc<[crate::input::RichRun]>, cx: &mut App) {
         self.wrap_map.set_rich_runs(runs, cx);

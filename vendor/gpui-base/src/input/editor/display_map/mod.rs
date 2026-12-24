@@ -25,7 +25,8 @@ mod wrap_map;
 
 // Re-export public API
 pub use self::display_map::{DisplayMap, WrappingIndent};
-pub(crate) use self::text_wrapper::{FontSpan, LineLayout};
+// longhand: rich text uses the same bounded search for word breaks.
+pub(crate) use self::text_wrapper::{FontSpan, LineLayout, fitting_count};
 
 // Re-export FoldRange and extract_fold_ranges
 pub use folding::FoldRange;

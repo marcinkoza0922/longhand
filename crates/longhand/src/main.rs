@@ -84,13 +84,15 @@ fn main() {
     }
     // `longhand [PROJECT]`: a project folder or its longhand.toml, or a
     // `.longhand` archive to unpack.
-    let path = first.map(PathBuf::from);
+    // An explicit path needs no settings. Read it concurrently with
+    // platform startup, font discovery, and keymap and theme setup.
+    let requested = first.map(PathBuf::from).map(app::Startup::for_path);
 
     application().with_assets(assets::Assets).run(move |cx| {
         init(cx);
         app::init(cx);
 
-        let startup = app::Startup::begin(path, cx);
+        let startup = requested.unwrap_or_else(|| app::Startup::begin(None, cx));
         let options = WindowOptions {
             window_bounds: Some(window_state::initial_bounds(cx)),
             titlebar: Some(TitlebarOptions { title: Some("Longhand".into()), ..Default::default() }),

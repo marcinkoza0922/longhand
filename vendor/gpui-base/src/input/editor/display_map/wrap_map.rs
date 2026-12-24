@@ -108,6 +108,8 @@ impl WrapMap {
         cx: &mut App,
     ) {
         self.wrapper.adjust_inline_metrics(range, new_text.len());
+        // longhand: shift typography before measuring the edited rows.
+        self.wrapper.adjust_rich_runs(&[(range.clone(), new_text.len())]);
         self.wrapper.adjust_font_spans(range, new_text.len());
         // Before the first layout the font is still the window default; layout shapes it all.
         if !self.wrapper.is_prepared() {
@@ -126,6 +128,7 @@ impl WrapMap {
         cx: &mut App,
     ) {
         self.wrapper.adjust_inline_metrics_batch(edits);
+        self.wrapper.adjust_rich_runs(edits);
         self.wrapper.adjust_font_spans_batch(edits);
         // Before the first layout the font is still the window default; layout shapes it all.
         if !self.wrapper.is_prepared() {
@@ -145,6 +148,10 @@ impl WrapMap {
     }
 
     // longhand: forward rich typography to the wrapper.
+    pub(super) fn rich_runs(&self) -> &std::rc::Rc<[crate::input::RichRun]> {
+        &self.wrapper.rich
+    }
+
     pub(super) fn set_rich_runs(&mut self, runs: std::rc::Rc<[crate::input::RichRun]>, cx: &mut App) {
         self.wrapper.set_rich_runs(runs, cx);
     }

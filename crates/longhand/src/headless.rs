@@ -47,7 +47,9 @@ fn number(name: &str, default: f32) -> f32 {
 #[ignore = "takes a screenshot for `cargo xtask shot`, which sets the environment it reads"]
 fn shoot() {
     let png = PathBuf::from(env::var_os(PNG).expect("`cargo xtask shot` sets LONGHAND_SHOT"));
-    let project = env::var_os(PROJECT).map(PathBuf::from);
+    // Match the desktop launch path so a shot also exercises loading
+    // concurrently with platform and renderer initialization.
+    let requested = env::var_os(PROJECT).map(PathBuf::from).map(crate::app::Startup::for_path);
     let watch = env::var_os(WATCH).is_some();
 
     // The fallback font is the one the app's own platform uses on Linux.
@@ -64,9 +66,10 @@ fn shoot() {
             cx.remove_global::<WatchFiles>();
         }
     });
+    let startup = requested.unwrap_or_else(|| cx.update(|cx| crate::app::Startup::begin(None, cx)));
     let window = cx
         .open_window(size(px(number(WIDTH, 1280.)), px(number(HEIGHT, 820.))), move |window, cx| {
-            let app = cx.new(|cx| LonghandApp::new(project, window, cx));
+            let app = cx.new(|cx| LonghandApp::start(startup, window, cx));
             cx.new(|cx| gpui_kit::base::Root::new(app, window, cx))
         })
         .expect("a window to draw in");

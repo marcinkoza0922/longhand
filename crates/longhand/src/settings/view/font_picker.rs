@@ -11,14 +11,13 @@ use gpui_kit::*;
 
 use super::SettingsView;
 use super::controls::value_label;
-use crate::font_picker::{FontDelegate, FontEntry, FontGroup, FontValue, font_names, group_fonts};
+use crate::font_picker::{FontDelegate, FontOptions, FontValue};
 use crate::settings::registry::{Setting, same};
 
 /// A setting's font combobox state and metadata.
 pub(super) struct FontPicker {
     state: Entity<ComboboxState<FontDelegate>>,
-    entries: Vec<FontEntry>,
-    values: Vec<Option<toml::Value>>,
+    data: FontData,
     expanded: Rc<RefCell<HashSet<String>>>,
     _subscriptions: Vec<Subscription>,
 }
@@ -32,58 +31,26 @@ impl SettingsView {
         cx: &mut Context<Self>,
     ) {
         let current = self.value(setting, cx);
-        let FontData { builtins, groups, entries, values, selected } =
-            build_font_data(setting, absent, current.as_ref(), self, cx);
+        if self.font_pickers.get(setting.key).is_some_and(|p| p.state.read(cx).is_open()) {
+            return;
+        }
+        let data = build_font_data(setting, absent, current.as_ref(), self, cx);
+        let selected = data.selected;
         if let Some(picker) = self.font_pickers.get_mut(setting.key) {
-            if picker.state.read(cx).is_open() {
-                return;
+            if !same(picker.data.missing.as_ref(), data.missing.as_ref()) {
+                let delegate = font_delegate(setting, data.options.clone(), picker.expanded.clone(), cx);
+                picker.state.update(cx, |cb, cx| cb.set_items(delegate, window, cx));
+                picker.data = data;
             }
-            let same_options = picker.entries == entries
-                && picker.values.len() == values.len()
-                && picker.values.iter().zip(&values).all(|(a, b)| same(a.as_ref(), b.as_ref()));
-            let state = picker.state.clone();
-            if !same_options {
-                let expanded = picker.expanded.clone();
-                let delegate = FontDelegate::new(builtins, groups, entries.clone(), expanded);
-                let weak_ws = cx.entity().downgrade();
-                delegate.set_on_toggle(move |family, window, cx| {
-                    let family = family.to_owned();
-                    weak_ws
-                        .update(cx, |this, cx| {
-                            this.toggle_font_family(setting, absent, &family, window, cx);
-                        })
-                        .ok();
-                });
-                picker.entries = entries;
-                picker.values = values;
-                state.update(cx, |cb, cx| cb.set_items(delegate, window, cx));
-            }
-            let target = selected.map(FontValue::Option);
-            if state.read(cx).selected_value() != target {
-                state.update(cx, |cb, cx| match target {
-                    Some(v) => cb.set_selected_values(&[v], window, cx),
-                    None => cb.clear_selection(cx),
-                });
-            }
+            picker.data.options.sync_selection(&picker.state, Some(selected), &picker.expanded.borrow(), window, cx);
             return;
         }
 
         let expanded = Rc::new(RefCell::new(HashSet::new()));
-        let delegate = FontDelegate::new(builtins, groups, entries.clone(), expanded.clone());
-        let weak_ws = cx.entity().downgrade();
-        delegate.set_on_toggle(move |family, window, cx| {
-            let family = family.to_owned();
-            weak_ws
-                .update(cx, |this, cx| {
-                    this.toggle_font_family(setting, absent, &family, window, cx);
-                })
-                .ok();
-        });
+        let delegate = font_delegate(setting, data.options.clone(), expanded.clone(), cx);
         let state = cx.new(|cx| {
             let mut cb = ComboboxState::new(delegate, vec![], window, cx).searchable(true);
-            if let Some(ix) = selected {
-                cb.set_selected_values(&[FontValue::Option(ix)], window, cx);
-            }
+            cb.set_selected_values(&[FontValue::Option(selected)], window, cx);
             cb
         });
         let confirm = cx.subscribe_in(&state, window, move |this, _, event: &ComboboxEvent<FontDelegate>, _, cx| {
@@ -106,13 +73,12 @@ impl SettingsView {
             });
         });
         self.font_pickers
-            .insert(setting.key, FontPicker { state, entries, values, expanded, _subscriptions: vec![confirm, dismiss] });
+            .insert(setting.key, FontPicker { state, data, expanded, _subscriptions: vec![confirm, dismiss] });
     }
 
     fn toggle_font_family(
         &mut self,
         setting: &'static Setting,
-        absent: &'static str,
         family: &str,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -124,36 +90,28 @@ impl SettingsView {
                 expanded.insert(family.to_owned());
             }
         }
-        let current = self.value(setting, cx);
-        let FontData { builtins, groups, entries, .. } =
-            build_font_data(setting, absent, current.as_ref(), self, cx);
-        let expanded = picker.expanded.clone();
-        let state = picker.state.clone();
-        let delegate = FontDelegate::new(builtins, groups, entries, expanded);
-        let weak_ws = cx.entity().downgrade();
-        delegate.set_on_toggle(move |family, window, cx| {
-            let family = family.to_owned();
-            weak_ws
-                .update(cx, |this, cx| {
-                    this.toggle_font_family(setting, absent, &family, window, cx);
-                })
-                .ok();
-        });
-        state.update(cx, |cb, cx| {
-            cb.set_items(delegate, window, cx);
-            cx.notify();
-        });
+        let delegate = font_delegate(setting, picker.data.options.clone(), picker.expanded.clone(), cx);
+        picker.state.update(cx, |cb, cx| cb.set_items(delegate, window, cx));
     }
 
     fn font_option_value(&self, setting: &Setting, ix: usize) -> Option<Option<toml::Value>> {
-        self.font_pickers.get(setting.key)?.values.get(ix).cloned()
+        let data = &self.font_pickers.get(setting.key)?.data;
+        if ix == data.bundled {
+            Some(None)
+        } else if ix == data.system {
+            Some(Some(toml::Value::String(crate::assets::SYSTEM_SERIF.into())))
+        } else if ix == data.selected && data.missing.is_some() {
+            Some(data.missing.clone())
+        } else {
+            Some(Some(toml::Value::String(data.options.label(ix)?.to_string())))
+        }
     }
 
     #[cfg(test)]
     pub(super) fn font_picker_title(&self, key: &str, cx: &App) -> Option<SharedString> {
         let picker = self.font_pickers.get(key)?;
         let FontValue::Option(ix) = picker.state.read(cx).selected_value()?;
-        Some(picker.entries.get(ix)?.label.clone())
+        Some(picker.data.options.label(ix)?.clone())
     }
 
     pub(super) fn font_picker_open(&self, cx: &App) -> bool {
@@ -191,12 +149,26 @@ impl SettingsView {
     }
 }
 
+fn font_delegate(
+    setting: &'static Setting,
+    options: FontOptions,
+    expanded: Rc<RefCell<HashSet<String>>>,
+    cx: &Context<SettingsView>,
+) -> FontDelegate {
+    let delegate = FontDelegate::new(options, expanded);
+    let weak = cx.weak_entity();
+    delegate.set_on_toggle(move |family, window, cx| {
+        weak.update(cx, |this, cx| this.toggle_font_family(setting, family, window, cx)).ok();
+    });
+    delegate
+}
+
 struct FontData {
-    builtins: Vec<(usize, FontEntry)>,
-    groups: Vec<(FontGroup, Vec<usize>)>,
-    entries: Vec<FontEntry>,
-    values: Vec<Option<toml::Value>>,
-    selected: Option<usize>,
+    options: FontOptions,
+    bundled: usize,
+    system: usize,
+    selected: usize,
+    missing: Option<toml::Value>,
 }
 
 fn build_font_data(
@@ -206,53 +178,18 @@ fn build_font_data(
     view: &SettingsView,
     cx: &mut App,
 ) -> FontData {
-    let mut entries: Vec<FontEntry> = Vec::new();
-    let mut values: Vec<Option<toml::Value>> = Vec::new();
-    let mut builtins: Vec<(usize, FontEntry)> = Vec::new();
-
-    let bundled = FontEntry { label: absent.into(), preview_font: Some(crate::assets::BOOK_FONT.into()) };
-    builtins.push((entries.len(), bundled.clone()));
-    entries.push(bundled);
-    values.push(None);
-
-    let system_serif = FontEntry {
-        label: "The system's serif".into(),
-        preview_font: Some(crate::assets::SYSTEM_SERIF.into()),
+    let mut options = FontOptions::new(absent, cx);
+    let bundled = options.add(absent.into(), Some(crate::assets::BOOK_FONT.into()));
+    let system = options.add("The system's serif".into(), Some(crate::assets::SYSTEM_SERIF.into()));
+    let mut missing = None;
+    let selected = match current {
+        None => bundled,
+        Some(value) if value.as_str() == Some(absent) => bundled,
+        Some(value) if value.as_str() == Some(crate::assets::SYSTEM_SERIF) => system,
+        Some(value) => value.as_str().and_then(|name| options.installed_position(name)).unwrap_or_else(|| {
+            missing = Some(value.clone());
+            options.add(view.label(setting, Some(value), cx).into(), None)
+        }),
     };
-    builtins.push((entries.len(), system_serif.clone()));
-    entries.push(system_serif);
-    values.push(Some(toml::Value::String(crate::assets::SYSTEM_SERIF.into())));
-
-    let installed = font_names(cx);
-    let raw_groups = group_fonts(&installed, absent);
-    let mut groups: Vec<(FontGroup, Vec<usize>)> = Vec::new();
-    for group in raw_groups {
-        let mut indices = Vec::with_capacity(group.members.len());
-        for name in &group.members {
-            let ix = entries.len();
-            entries.push(FontEntry { label: name.clone().into(), preview_font: Some(name.clone().into()) });
-            values.push(Some(toml::Value::String(name.clone())));
-            indices.push(ix);
-        }
-        groups.push((group, indices));
-    }
-
-    let mut selected = if current.and_then(toml::Value::as_str) == Some(absent) {
-        Some(0)
-    } else {
-        values.iter().position(|val| same(val.as_ref(), current))
-    };
-    if selected.is_none()
-        && let Some(current) = current
-    {
-        let ix = entries.len();
-        let label: SharedString = view.label(setting, Some(current), cx).into();
-        let missing = FontEntry { label, preview_font: None };
-        builtins.push((ix, missing.clone()));
-        entries.push(missing);
-        values.push(Some(current.clone()));
-        selected = Some(ix);
-    }
-
-    FontData { builtins, groups, entries, values, selected }
+    FontData { options, bundled, system, selected, missing }
 }

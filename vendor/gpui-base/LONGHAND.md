@@ -277,6 +277,13 @@ Each is marked with a `// longhand:` comment.
     left-edge padding and rounded corners are never cut off. Files:
     `src/input/editor/decorations.rs`, `src/input/base/element.rs`.
 
+28. **Rewrap only rows whose typography changed.** Shift rich runs with
+    single and batched edits, use the same ranges for painting and layout,
+    and merge changed rows before splicing them into the wrap map. Probe
+    word breaks first when fitting rich text, falling back to graphemes
+    for oversized words. Files in `src/input/` include `rich.rs`,
+    `base/{element,state}.rs` and `editor/display_map/`.
+
 ## Upstream
 
 Not yet proposed upstream. A cursor-shape option would help any modal

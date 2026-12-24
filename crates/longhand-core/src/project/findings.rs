@@ -274,13 +274,18 @@ impl Project {
     // ---- Files ----------------------------------------------------------
 
     pub(super) fn load_findings(&mut self, problems: &mut Vec<Problem>) {
-        for (id, path) in files_with_extension(&self.root.join(FINDINGS_DIR), "toml", problems) {
-            let finding = read_to_string(&path)
+        let files = files_with_extension(&self.root.join(FINDINGS_DIR), "toml", problems);
+        let loaded = super::map_batch(files, |(id, path)| {
+            read_to_string(&path)
                 .map_err(|e| e.to_string())
-                .and_then(|text| Finding::parse(&text, &id));
-            match finding {
-                Ok(finding) => self.take_finding(finding),
-                Err(message) => problems.push(Problem { path, message }),
+                .and_then(|text| Finding::parse(&text, &id))
+                .map(|finding| (self.placed(finding.clone()), finding))
+                .map_err(|message| Problem { path, message })
+        });
+        for result in loaded {
+            match result {
+                Ok((placed, finding)) => self.store_finding(finding, placed),
+                Err(problem) => problems.push(problem),
             }
         }
     }
@@ -297,9 +302,12 @@ impl Project {
 
     /// Keep a finding as just read from its file.
     pub(super) fn take_finding(&mut self, finding: Finding) {
+        self.store_finding(finding.clone(), self.placed(finding));
+    }
+
+    fn store_finding(&mut self, finding: Finding, placed: PlacedFinding) {
         let id = finding.id.clone();
-        self.findings.files.insert(id.clone(), finding.clone());
-        let placed = self.placed(finding);
+        self.findings.files.insert(id.clone(), finding);
         self.findings.placed.insert(id, placed);
     }
 

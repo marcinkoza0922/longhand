@@ -55,14 +55,19 @@ impl Project {
     }
 
     pub(super) fn load_reviews(&mut self, problems: &mut Vec<Problem>) {
-        for (scene, path) in files_with_extension(&self.root.join(REVIEWS_DIR), "jsonl", problems) {
-            match crate::fsutil::read_to_string(&path) {
-                Ok(text) => {
-                    let (reviews, issues) = SceneReviews::read(&text, &path);
+        let files = files_with_extension(&self.root.join(REVIEWS_DIR), "jsonl", problems);
+        let loaded = super::map_batch(files, |(scene, path)| {
+            crate::fsutil::read_to_string(&path)
+                .map(|text| (scene, SceneReviews::read(&text, &path)))
+                .map_err(|e| Problem { path, message: e.to_string() })
+        });
+        for result in loaded {
+            match result {
+                Ok((scene, (reviews, issues))) => {
                     self.reviews.insert(scene, reviews);
                     problems.extend(issues);
                 }
-                Err(e) => problems.push(Problem { path, message: e.to_string() }),
+                Err(problem) => problems.push(problem),
             }
         }
     }
