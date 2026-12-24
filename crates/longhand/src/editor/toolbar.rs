@@ -122,13 +122,6 @@ impl SceneEditor {
             self.sync_font_picker(&active_font, window, cx);
             self.sync_size_input(&active_size, window, cx);
         }
-        let active_size = {
-            let v = self.toolbar_state.as_ref().expect("computed above").value("size");
-            if v.is_empty() { size.trim_end_matches('0').trim_end_matches('.').to_owned() } else { v.to_owned() }
-        };
-        if scene {
-            self.sync_size_input(&active_size, window, cx);
-        }
         let current = self.toolbar_state.as_ref().expect("computed above");
         let toggle = |id, key, icon, title, action: &dyn Action| {
             let active = current.value(key) == "yes";
