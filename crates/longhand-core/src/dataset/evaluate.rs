@@ -46,12 +46,8 @@ fn date_bound(project: &Project, q: &Query, filter: &Condition) -> Result<Option
     tick.map(Some).map_err(|e| format!("Invalid date for “{}”. {e}", field.name))
 }
 
-fn planning_field<'p>(project: &'p Project, q: &Query, key: &str) -> Option<&'p Field> {
-    let key = key.strip_prefix("custom.")?;
-    project.manifest.manuscript.fields.iter().find(|field| {
-        field.key == key && ((q.source == Source::Scenes && field.on_text_files(project.levels()))
-            || q.level.as_ref().is_some_and(|id| field.on_level(id)))
-    })
+fn planning_field<'p>(_project: &'p Project, _q: &Query, _key: &str) -> Option<&'p Field> {
+    None
 }
 
 impl Description {

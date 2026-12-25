@@ -73,15 +73,15 @@ pub(super) fn collect(p: &Project, q: &Query) -> Result<Input, String> {
                     continue;
                 };
                 let meta = scene.meta();
-                let mut values = json!({
-                    "scene": place.scene, "book": place.book, "chapter": place.chapter, "pov": meta.pov,
+                let author = p.effective_author_for_scene(place.scene, None);
+                let values = json!({
+                    "scene": place.scene, "book": place.book, "chapter": place.chapter,
+                    "pov": meta.pov, "location": meta.location,
+                    "author": (!author.is_empty()).then_some(author),
                     "chapter_title": place.chapter.and_then(|id| p.structure.section(id)).map(|s| &s.title),
                     "title": meta.title, "status": meta.status, "position": place.position,
                     "start_words": place.start, "end_words": place.end(), "words": place.words,
                 });
-                for (key, value) in &meta.custom {
-                    custom(&mut values, key, Some(value));
-                }
                 input.add(Link::scene(place.scene, place.scene, None), values)?;
             }
         }
@@ -98,22 +98,11 @@ pub(super) fn collect(p: &Project, q: &Query) -> Result<Input, String> {
                 if q.level.as_ref().is_some_and(|id| id != &section.level) {
                     continue;
                 }
-                let mut values = json!({
+                let values = json!({
                     "section": section.id, "book": book, "level": section.level, "parent": section.parent,
                     "title": section.title, "position": index, "scene_count": p.structure.scenes_in(&section.id).count(),
                     "words": p.section_word_count(&section.id),
                 });
-                let answers = if section.uses_scene_fields(p.levels())
-                    && let [scene_id] = section.scenes.as_slice()
-                    && let Some(scene) = p.scene(scene_id)
-                {
-                    &scene.meta().custom
-                } else {
-                    &section.custom
-                };
-                for (key, value) in answers {
-                    custom(&mut values, key, Some(value));
-                }
                 input.add(Link::record(&section.id), values)?;
             }
         }

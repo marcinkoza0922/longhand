@@ -11,7 +11,7 @@ use longhand_core::story::timeline::Timeline;
 use longhand_core::story::{Event, Span, Thread};
 use longhand_core::{Project, Slug};
 
-use super::{Pending, SceneRow, ThreadMark, When, custom};
+use super::{Pending, SceneRow, ThreadMark, When};
 
 /// Counts of open review/editorial items attached to a scene.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -248,7 +248,7 @@ impl<'a> Reader<'a> {
             when: self.when(&meta, saved, events),
             threads: self.threads(&meta, section_threads, events),
             signals: self.signals.for_scene(self.project, id),
-            answers: custom::answers(self.project, &meta.custom, section),
+            answers: Default::default(),
             meta,
         })
     }

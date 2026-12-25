@@ -211,3 +211,53 @@ fn saving_again_after_a_failed_write_writes() {
     project.set_goals(goals.clone()).unwrap();
     assert_eq!(on_disk().manifest.goals, goals);
 }
+
+#[test]
+fn scene_location_and_author_inheritance_and_rename_cascade() {
+    use crate::entity::Reference;
+    let dir = tempfile::tempdir().unwrap();
+    let mut p = Project::create(dir.path().join("book"), "Book").unwrap();
+    p.manifest.author = "Project Author".into();
+    let chapter = p.structure.sections[0].id.clone();
+    let scene = p.structure.scenes().next().unwrap().clone();
+
+    // Inherit from project author when nothing else is set.
+    assert_eq!(p.inherited_author_for_section(&chapter), "Project Author");
+    assert_eq!(p.effective_author_for_scene(&scene, None), "Project Author");
+
+    // Export byline overrides project author.
+    p.manifest.export.byline = "Pen Name".into();
+    assert_eq!(p.effective_author_for_scene(&scene, None), "Pen Name");
+
+    // Folder author overrides export byline.
+    p.set_section_author(&chapter, Some("Chapter Author".into())).unwrap();
+    assert_eq!(p.inherited_author_for_scene(&scene), "Chapter Author");
+    assert_eq!(p.effective_author_for_scene(&scene, None), "Chapter Author");
+
+    // Scene author overrides folder author.
+    let loc = p.create_entity(&slug("location"), "Harbour").unwrap();
+    let mut meta = p.scene(&scene).unwrap().meta().clone();
+    meta.author = Some("Scene Author".into());
+    meta.location = Some(loc.clone());
+    p.set_scene_meta(meta).unwrap();
+    assert_eq!(p.effective_author_for_scene(&scene, None), "Scene Author");
+    assert!(p.references_to(&loc).contains(&Reference::SceneLocation(scene.clone())));
+
+    // Split copies location and author to the second scene.
+    p.save_scene_prose(&scene, "First half.\n\nSecond half.").unwrap();
+    let second = p.split_scene(&scene, "First half.\n\n".len(), "Part two").unwrap();
+    assert_eq!(p.scene(&second).unwrap().meta().location, Some(loc.clone()));
+    assert_eq!(p.scene(&second).unwrap().meta().author.as_deref(), Some("Scene Author"));
+
+    // Renaming the location cascades to both scenes.
+    let new_loc = slug("old-harbour");
+    p.change_entity_id(&loc, &new_loc).unwrap();
+    assert_eq!(p.scene(&scene).unwrap().meta().location, Some(new_loc.clone()));
+    assert_eq!(p.scene(&second).unwrap().meta().location, Some(new_loc.clone()));
+
+    // Reopening preserves location and author from disk.
+    let reopened = Project::open(p.root()).unwrap();
+    assert_eq!(reopened.scene(&scene).unwrap().meta().location, Some(new_loc));
+    assert_eq!(reopened.scene(&scene).unwrap().meta().author.as_deref(), Some("Scene Author"));
+    assert_eq!(reopened.structure.section(&chapter).unwrap().author.as_deref(), Some("Chapter Author"));
+}

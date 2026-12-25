@@ -33,21 +33,17 @@ fn project_info_and_structure() {
 }
 
 #[test]
-fn custom_fields_are_typed_and_read_only() {
-    use longhand_core::fields::{Field, FieldKind};
+fn built_in_scene_and_section_authors_appear_in_structure() {
     let mut h = Harness::new();
     let mut project = Project::open(&h.root).unwrap();
-    project.set_fields(vec![
-        Field::new("scene", "clue", "Clue", FieldKind::Bool),
-        Field::new("level:chapter", "question", "Dramatic question", FieldKind::Text),
-    ]).unwrap();
-    project.set_scene_field(&slug("dockside"), "clue", Some(json!(false))).unwrap();
-    project.set_section_field(&slug("chapter-1"), "question", Some(json!("Why?"))).unwrap();
+    project.set_section_author(&slug("chapter-1"), Some("Chapter Author".into())).unwrap();
+    let mut meta = project.scene(&slug("dockside")).unwrap().meta().clone();
+    meta.author = Some("Scene Author".into());
+    project.set_scene_meta(meta).unwrap();
+    h.server.project = Project::open(&h.root).unwrap();
     let structure = h.ok("list_structure", json!({}));
-    assert!(structure.contains("Dramatic question") && structure.contains("\"question\":\"Why?\""), "{structure}");
-    assert!(structure.contains("\"clue\":false"), "{structure}");
-    let scene = h.ok("read_scene", json!({ "scene": "dockside" }));
-    assert!(scene.contains("clue = false"), "{scene}");
+    assert!(structure.contains("author = Chapter Author"), "{structure}");
+    assert!(structure.contains("author Scene Author"), "{structure}");
 }
 
 #[test]

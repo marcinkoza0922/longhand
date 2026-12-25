@@ -2,13 +2,12 @@
 //! value, so a stale dialog cannot replace a concurrent change.
 
 use gpui_kit::*;
-use longhand_core::fields::{Field, FieldKind, Values};
+use longhand_core::fields::{Field, FieldKind};
 use serde_json::Value;
 
 use super::Workspace;
 use crate::binder::BinderRef;
 use crate::inspector::FieldRow;
-use crate::manuscript::model::{Manuscript, custom::{self, Condition}};
 use crate::picker::{Picker, PickerItem};
 
 struct Edit {
@@ -18,134 +17,24 @@ struct Edit {
 }
 
 impl Workspace {
-    pub(super) fn filter_field(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let fields = &self.project.manifest.manuscript.fields;
-        let Some(field) = fields.iter().find(|f| custom::id(f) == id).cloned() else {
-            return self.report("That field has been removed.".into(), cx);
-        };
-        let initial = match self.planning.filters.custom.get(id) {
-            Some(Condition::Contains(input) | Condition::Range { input, .. }) => input.clone(),
-            Some(Condition::Missing | Condition::Any(_)) | None => String::new(),
-        };
-        let detail = if matches!(field.kind, FieldKind::Date | FieldKind::Number) {
-            "Enter one value or an inclusive range (start..end). You may leave one end open."
-        } else {
-            "Enter text to find anywhere in the field. Capitalization doesn't matter."
-        };
-        self.prompt(format!("Filter by {}", field.name), detail, initial, "Preview", move |this, text, window, cx| {
-            let mut filters = this.planning.filters.clone();
-            filters.custom.insert(custom::id(&field), Condition::parse(&this.project, &field, &text)?);
-            let scope = if let Some(BinderRef::Section(id)) = this.pane.target() { Some(id) } else { None };
-            let book = Manuscript::in_section(&this.project, &this.pending_meta, scope);
-            let count = book.scenes.iter().filter(|s| filters.matches(s)).count();
-            let item = PickerItem::new(format!("Apply filter · {count} of {} scenes", book.scenes.len()))
-                .detail(format!("{} · {text}", field.name));
-            let workspace = cx.entity().downgrade();
-            // Open after the prompt restores focus and closes its dialog.
-            window.defer(cx, move |window, cx| {
-                Picker::open("Apply filter…", vec![item], move |_, _, cx| {
-                    workspace.update(cx, |this, cx| this.filter_scenes(filters.clone(), cx)).ok(); // Window closed.
-                }, window, cx);
-            });
-            Ok(())
-        }, window, cx);
+    pub(super) fn filter_field(&mut self, _id: &str, _window: &mut Window, cx: &mut Context<Self>) {
+        self.report("Custom manuscript fields have been removed.".into(), cx);
     }
 
     pub(super) fn has_section_fields(&self) -> bool {
-        let Some(BinderRef::Section(id)) = self.pane.target() else { return false };
-        self.project.structure.section(id).is_some_and(|s| {
-            self.project
-                .manifest
-                .manuscript
-                .fields
-                .iter()
-                .any(|f| f.on_level(&s.level) || f.target == "level:folder")
-        })
-    }
-
-    fn answers(&self, target: &BinderRef) -> Option<(String, Option<longhand_core::Slug>, &Values)> {
-        if let BinderRef::Section(id) = target {
-            let s = self.project.structure.section(id)?;
-            return Some((format!("level:{}", s.level), None, &s.custom));
-        }
-        let BinderRef::Scene(id) = target else { return None };
-        if let Some(s) = self.project.structure.section_of(id)
-            && !s.uses_scene_fields(self.project.levels())
-        {
-            return Some((format!("level:{}", s.level), None, &s.custom));
-        }
-        let leaf = self.project.scene_level(id).map(|l| l.id.clone());
-        let kind = leaf.as_ref().map_or_else(|| "scene".into(), |l| format!("level:{l}"));
-        let meta = self.pending_meta.get(id).unwrap_or(self.project.scene(id)?.meta());
-        Some((kind, leaf, &meta.custom))
+        false
     }
 
     pub(super) fn field_rows(&self) -> Vec<FieldRow> {
-        let Some(target) = self.inspected() else { return vec![] };
-        let Some((kind, leaf, values)) = self.answers(&target) else { return vec![] };
-        let is_scene = leaf.is_some() || kind == "scene";
-        let matches = |f: &&Field| {
-            if is_scene {
-                f.matches_leaf(leaf.as_ref())
-            } else {
-                f.target == kind || f.target == "level:folder"
-            }
-        };
-        self.project.manifest.manuscript.fields.iter().filter(matches).map(|f| {
-            let value = values.get(&f.key);
-            let error = value.and_then(|v| f.validate(&self.project, v).err()).map(|e| e.to_string());
-            FieldRow {
-                key: f.key.clone(), name: f.name.clone(), help: {
-                    let mut help = f.help.clone();
-                    if let BinderRef::Scene(id) | BinderRef::Section(id) = &target
-                        && let Some(p) = self.project.assessment(&f.target,id,&f.key) {
-                        let label = if value.map(Value::to_string).as_deref() == Some(&p.proposed) {
-                            "Accepted assessment"
-                        } else { "Earlier assessment · edited since" };
-                        help.push_str(&format!("\n{label} · {} · {} · {}\n{}",p.author,p.proposed,p.task.as_deref().unwrap_or(&p.created),p.explanation()));
-                    }
-                    help
-                },
-                value: value.map(|v| f.display(&self.project, v)),
-                bool_value: (f.kind == FieldKind::Bool).then(|| value.and_then(Value::as_bool)),
-                error,
-            }
-        }).collect()
+        vec![]
     }
 
-    fn field_edit(&self, target: BinderRef, key: &str) -> Option<Edit> {
-        let (kind, leaf, values) = self.answers(&target)?;
-        let is_scene = leaf.is_some() || kind == "scene";
-        let field = self
-            .project
-            .manifest
-            .manuscript
-            .fields
-            .iter()
-            .find(|f| f.key == key && if is_scene { f.matches_leaf(leaf.as_ref()) } else { f.target == kind })?
-            .clone();
-        Some(Edit { target, field, before: values.get(key).cloned() })
+    fn field_edit(&self, _target: BinderRef, _key: &str) -> Option<Edit> {
+        None
     }
 
-    fn save_field(&mut self, edit: &Edit, value: Option<Value>, cx: &mut Context<Self>) -> Result<(), String> {
-        self.save_both(cx)?;
-        let key = &edit.field.key;
-        if self.field_edit(edit.target.clone(), key).is_none_or(|now| now.field != edit.field || now.before != edit.before) {
-            return Err("The field changed. Reopen it to see the current answer.".into());
-        }
-        if let BinderRef::Scene(id) = &edit.target {
-            self.project.set_scene_field(id, key, value)
-        } else if let BinderRef::Section(id) = &edit.target {
-            self.project.set_section_field(id, key, value)
-        } else {
-            return Err("Choose a scene or section.".into());
-        }.map_err(|e| e.to_string())?;
-        self.inspector_dirty = true;
-        self.refresh_planning(cx);
-        self.search_changed(cx);
-        self.schedule_commit(cx);
-        cx.notify();
-        Ok(())
+    fn save_field(&mut self, _edit: &Edit, _value: Option<Value>, _cx: &mut Context<Self>) -> Result<(), String> {
+        Err("Custom manuscript fields have been removed.".into())
     }
 
     pub(super) fn set_bool_field(&mut self, target: BinderRef, key: &str, value: bool, cx: &mut Context<Self>) {

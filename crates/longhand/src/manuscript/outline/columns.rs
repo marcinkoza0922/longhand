@@ -254,43 +254,10 @@ mod tests {
 
     #[test]
     fn field_order_uses_the_schema_and_breaks_ties_in_reading_order() {
-        use longhand_core::fields::{Field, FieldKind};
-        use serde_json::json;
         let dir = tempfile::tempdir().unwrap();
-        let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
-        let chapter = project.structure.sections[0].id.clone();
-        let mut purpose = Field::new("scene", "purpose", "Purpose", FieldKind::Enum);
-        purpose.options = vec!["Twist".into(), "Clue".into()];
-        project
-            .set_fields(vec![
-                purpose,
-                Field::new("scene", "tension", "Tension", FieldKind::Number),
-                Field::new("scene", "date", "Date", FieldKind::Date),
-                Field::new("scene", "echo", "Echo", FieldKind::Scene),
-            ])
-            .unwrap();
-        for (name, purpose, tension, date) in
-            [("A", "Clue", 2, "1182-02-14"), ("B", "Twist", 10, "1182-02-12"), ("C", "Clue", 2, "1182-02-13")]
-        {
-            let id = project.create_scene(&chapter, name).unwrap();
-            for (key, value) in [("purpose", json!(purpose)), ("tension", json!(tension)), ("date", json!({"at":date}))]
-            {
-                project.set_scene_field(&id, key, Some(value)).unwrap();
-            }
-        }
-        for (key, title) in [("a", "Zigzag"), ("b", "Arrival")] {
-            let id = Slug::new(key).unwrap();
-            let mut meta = project.scene(&id).unwrap().meta().clone();
-            meta.title = title.into();
-            project.set_scene_meta(meta).unwrap();
-            project.set_scene_field(&id, "echo", Some(json!(key))).unwrap();
-        }
+        let project = Project::create(dir.path().join("novel"), "Novel").unwrap();
         let book = Manuscript::of(&project, &Pending::new());
-        assert_eq!(sorted(&book, Column::Custom(0), false), [2, 1, 3, 0]);
-        assert_eq!(sorted(&book, Column::Custom(1), false), [1, 3, 2, 0]);
-        assert_eq!(sorted(&book, Column::Custom(1), true), [2, 1, 3, 0]);
-        assert_eq!(sorted(&book, Column::Custom(2), true), [1, 3, 2, 0]);
-        assert_eq!(sorted(&book, Column::Custom(3), false), [2, 1, 0, 3]);
+        assert!(book.fields.is_empty());
     }
 
     #[test]

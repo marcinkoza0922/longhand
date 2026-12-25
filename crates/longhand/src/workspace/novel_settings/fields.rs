@@ -154,7 +154,7 @@ impl Page {
                 .map(|def| def.field(&target))
                 .collect();
         }
-        p.manifest.manuscript.fields.clone()
+        Vec::new()
     }
 
     pub(super) fn definitions_for(&self, target: &str, p: &Project) -> Vec<Field> {
@@ -166,13 +166,7 @@ impl Page {
                 .map(|def| def.field(target))
                 .collect();
         }
-        p.manifest
-            .manuscript
-            .fields
-            .iter()
-            .filter(|f| f.target == target || (target == "level:scene" && f.target == "scene"))
-            .cloned()
-            .collect()
+        Vec::new()
     }
 
     pub(super) fn target_title(&self, target: &str, p: &Project) -> String {

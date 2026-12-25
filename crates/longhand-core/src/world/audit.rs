@@ -112,14 +112,13 @@ pub fn audit_travel(
         }
     }
 
-    // 2. Dated scenes with a POV character and a custom `location` field.
+    // 2. Dated scenes with a POV character and a built-in `location`.
     for (id, scene) in project.scenes() {
         let Some(pov) = &scene.meta().pov else { continue };
         if character_filter.is_some_and(|c| c != pov) {
             continue;
         }
-        let Some(loc) = scene.meta().custom.get("location").and_then(|v| v.as_str()).and_then(|s| Slug::new(s).ok())
-        else {
+        let Some(loc) = scene.meta().location.clone() else {
             continue;
         };
         let Some(span) = timeline.span(&TimeRef::Scene(id.clone())) else { continue };

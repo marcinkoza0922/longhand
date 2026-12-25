@@ -158,6 +158,10 @@ impl Workspace {
                     let label = format!("POV of {}", self.scene_title(&scene));
                     (BinderRef::Scene(scene), label, String::new())
                 }
+                Reference::SceneLocation(scene) => {
+                    let label = format!("Location of {}", self.scene_title(&scene));
+                    (BinderRef::Scene(scene), label, String::new())
+                }
                 Reference::EntityField { entity, field } => {
                     let name = self.project.entity(&entity).map_or(entity.to_string(), |e| e.meta().name.clone());
                     (BinderRef::Entity(entity), format!("{} of {name}", field.replace('_', " ")), String::new())

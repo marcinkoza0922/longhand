@@ -44,10 +44,7 @@ impl Page {
             // legacy level target that already has custom fields defined on disk.
             let visible_levels: Vec<_> = levels
                 .field_types()
-                .filter(|level| {
-                    matches!(level.id.as_str(), "folder" | "document")
-                        || p.manifest.manuscript.fields.iter().any(|f| f.on_level(&level.id))
-                })
+                .filter(|level| matches!(level.id.as_str(), "folder" | "document"))
                 .collect();
             for level in visible_levels {
                 let id = level.id.clone();
@@ -70,19 +67,15 @@ impl Page {
                 ).into_any_element());
             }
             // Orphaned fields for removed levels (or legacy "scene" fields when no `scene` level exists).
-            let mut missing = BTreeSet::new();
-            for f in &p.manifest.manuscript.fields {
-                let known = levels.field_types().any(|l| f.on_level(&l.id))
-                    || (f.target == "scene" && levels.field_types().any(|l| l.id.as_str() == "scene"));
-                if !known && missing.insert(f.target.clone()) {
-                    let target = f.target.clone();
-                    let selected = self.node == SchemaNode::MissingLevel(target.clone());
-                    let label = format!("Missing {target}");
-                    let t_click = target.clone();
-                    rows.push(
-                        h_flex()
-                            .id(SharedString::from(format!("tree-missing-{target}")))
-                            .pl(px(24.))
+            let missing: BTreeSet<String> = BTreeSet::new();
+            for target in missing {
+                let selected = self.node == SchemaNode::MissingLevel(target.clone());
+                let label = format!("Missing {target}");
+                let t_click = target.clone();
+                rows.push(
+                    h_flex()
+                        .id(SharedString::from(format!("tree-missing-{target}")))
+                        .pl(px(24.))
                             .pr_2()
                             .py_1()
                             .mx_1()
@@ -98,7 +91,6 @@ impl Page {
                             }))
                             .into_any_element(),
                     );
-                }
             }
         }
 

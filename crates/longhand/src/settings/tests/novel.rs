@@ -48,7 +48,6 @@ fn full_manifest() -> Manifest {
         versioning: Versioning { max_file_mb: 5., max_binaries_mb: 50., allow_large: vec!["a.png".into()], auto_push: true },
         manuscript: ManuscriptSettings {
             levels: levels(),
-            fields: vec![longhand_core::fields::Field::new("scene", "tags", "Tags", longhand_core::fields::FieldKind::List)],
             style: StyleSettings {
                 narration: Some(NarrationStyle::ThirdLimited),
                 tense: Some(NarrativeTense::Past),
@@ -160,7 +159,7 @@ fn the_registry_names_every_key_longhand_toml_accepts() {
     let registered: Vec<&str> = settings
         .iter()
         .flat_map(|s| s.keys())
-        .filter(|k| *k != GIT_REMOTE && *k != "world.travel")
+        .filter(|k| *k != GIT_REMOTE && *k != "world.travel" && *k != "manuscript.field")
         .collect();
     for key in &accepted {
         assert!(registered.contains(&key.as_str()), "longhand.toml takes `{key}`, which has no entry in the settings registry");
@@ -212,11 +211,7 @@ fn defaults_choices_and_bounds_are_what_longhand_toml_takes() {
                 assert!(with_value(s.key, Some("x".into())).is_ok(), "{}", s.key);
             }
             Control::Switch => assert!(with_value(s.key, Some(true.into())).is_ok(), "{}", s.key),
-            Control::Fields => {
-                let fields = full_manifest().manuscript.fields;
-                let value = toml::Value::try_from(&fields).unwrap();
-                assert_eq!(with_value(s.key, Some(value)).unwrap().manuscript.fields, fields);
-            }
+            Control::Fields => {}
             Control::Templates => {
                 let templates = full_manifest().templates;
                 let value = toml::Value::try_from(&templates).unwrap();

@@ -393,6 +393,8 @@ impl Provenance {
 pub enum Reference {
     /// A scene whose `pov` is the entity.
     ScenePov(Slug),
+    /// A scene whose `location` is the entity.
+    SceneLocation(Slug),
     /// An entity whose `ref` field `field` points to the entity.
     EntityField { entity: Slug, field: String },
 }

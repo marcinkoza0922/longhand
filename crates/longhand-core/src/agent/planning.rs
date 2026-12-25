@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use super::{Agent, annotations::locate_quote, invalid, no_scene};
+use super::{Agent, invalid};
 use crate::proposal::{Proposal, Target};
 use crate::views::{Preview, View};
 use crate::{Project, Result, Slug, annotation::now_rfc3339, fields::Field, fsutil::write_checked};
@@ -115,46 +115,11 @@ impl Project {
         self.draft_plan(agent, target, text, reason, ReviewData::default())
     }
 
-    pub fn propose_values(&self, agent: &Agent, rows: &[Assessment], pending: &[Slug]) -> Result<Vec<Proposal>> {
+    pub fn propose_values(&self, _agent: &Agent, rows: &[Assessment], _pending: &[Slug]) -> Result<Vec<Proposal>> {
         if rows.is_empty() || rows.len() > 200 {
             return Err(invalid("Propose 1 to 200 assessments at once."));
         }
-        let mut snapshot = Self::saved_snapshot(self.root())?;
-        let plans = self.pending_fields(pending)?;
-        snapshot.stage(&plans)?;
-        let mut drafts: Vec<Proposal> = Vec::new();
-        for a in rows {
-            let target = Target::FieldValue { target: a.target.clone(), item: a.item.clone(), key: a.key.clone() };
-            if drafts.iter().any(|p| p.target == target) {
-                return Err(invalid("Duplicate cell in this batch."));
-            }
-            let field = snapshot
-                .planning_field(&a.target, &a.key)
-                .ok_or_else(|| invalid(format!("Unknown field {}. Include its proposal ID in pending.", a.key)))?;
-            field.validate(&snapshot, &a.value)?;
-            if a.passages.is_empty() || a.passages.len() > 16 {
-                return Err(invalid("Give 1 to 16 supporting passages."));
-            }
-            let mut data = ReviewData {
-                schema: Some(field.clone()),
-                reading: Some(a.reading),
-                passages: a.passages.clone(),
-                dependencies: pending.into(),
-                ..Default::default()
-            };
-            for passage in &a.passages {
-                if passage.quote.trim().is_empty() {
-                    return Err(invalid("Give an exact supporting quote."));
-                }
-                let prose = self.scene(&passage.scene).ok_or_else(|| no_scene(&passage.scene))?.prose();
-                locate_quote(prose, &passage.quote, passage.paragraph, passage.occurrence).map_err(invalid)?;
-                data.hashes.insert(passage.scene.clone(), blake3::hash(prose.as_bytes()).to_string());
-            }
-            let book = if a.target == "scene" { self.scene_manuscript(&a.item) } else { self.manuscript_of(&a.item) };
-            data.book = book.map(|b| b.id.clone());
-            drafts.push(self.draft_plan(agent, target, a.value.to_string(), &a.reason, data)?);
-        }
-        Ok(drafts)
+        Err(invalid("Custom manuscript fields have been removed."))
     }
 
     pub fn propose_view(
@@ -218,30 +183,8 @@ impl Project {
     }
 
     pub(crate) fn check_evidence(&self, proposal: &Proposal) -> Result<()> {
-        let data = proposal.review_data()?;
-        if let Target::FieldValue { target, key, .. } = &proposal.target {
-            if data.hashes.is_empty() || data.passages.is_empty() {
-                return Err(invalid("Missing supporting passages."));
-            }
-            let schema = self.planning_field(target, key);
-            if schema != data.schema.as_ref()
-                && !data.dependencies.iter().any(|id| {
-                    self.proposal(id.as_str()).is_ok_and(|p| {
-                        matches!(p.target, Target::Field { .. })
-                            && toml::from_str::<Field>(&p.proposed).ok() == data.schema
-                    })
-                })
-            {
-                return Err(invalid(format!("The field {key} changed or its definition is missing.")));
-            }
-            for passage in data.passages {
-                let scene = &passage.scene;
-                let prose = self.scene(scene).ok_or_else(|| no_scene(scene))?.prose();
-                if data.hashes.get(scene) != Some(&blake3::hash(prose.as_bytes()).to_string()) {
-                    return Err(invalid(format!("The evidence in {scene} changed. Request a new assessment.")));
-                }
-                locate_quote(prose, &passage.quote, passage.paragraph, passage.occurrence).map_err(invalid)?;
-            }
+        if matches!(proposal.target, Target::FieldValue { .. }) {
+            return Err(invalid("Custom manuscript fields have been removed."));
         }
         Ok(())
     }

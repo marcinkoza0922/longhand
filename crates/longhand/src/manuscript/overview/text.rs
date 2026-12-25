@@ -61,12 +61,6 @@ impl Overview {
                 };
                 let value = scene.answers.get(&f.id).and_then(Option::as_ref).map(|a| a.display.clone()).unwrap_or_default();
                 if f.kind == longhand_core::fields::FieldKind::Scene {
-                    if let Some(id) = scene.meta.custom.get(&f.key).and_then(|v| Slug::new(v.as_str()?).ok())
-                        && &id != scene.id()
-                        && let Some(distance) = book.distance(scene.id(), &id)
-                    {
-                        return Body::Link(id, format!("{} · {value} · {distance}", f.name), scene.meta.synopsis.clone());
-                    }
                     if value.is_empty() {
                         return Body::Synopsis;
                     }
@@ -152,7 +146,6 @@ impl Manuscript {
 mod tests {
     use super::{Manuscript, Overview, Slug};
     use longhand_core::Project;
-    use longhand_core::fields::{Field, FieldKind};
 
     #[test]
     fn reference_distances_exclude_both_endpoints_even_outside_the_current_scope() {
@@ -166,7 +159,6 @@ mod tests {
         project.save_scene_prose(&setup, "A secret.").unwrap();
         project.save_scene_prose(&gap, "Three words here.").unwrap();
         project.save_scene_prose(&payoff, "The answer.").unwrap();
-        project.set_fields(vec![Field::new("scene", "echo", "Echo", FieldKind::Scene)]).unwrap();
         project.set_section_synopsis(&chapter, "A question.").unwrap();
         let full = Manuscript::of(&project, &Default::default());
         assert_eq!(Overview::default().level(&full), Some(&Slug::new("chapter").unwrap()));

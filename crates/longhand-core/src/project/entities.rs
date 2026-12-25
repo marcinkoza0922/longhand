@@ -89,7 +89,6 @@ impl Project {
         }
         *entity = updated;
         self.rebuild_events();
-        self.check_fields();
         Ok(())
     }
 
@@ -216,7 +215,7 @@ impl Project {
         self.check_entity_unchanged_on_disk(id)?;
         for r in &refs {
             match r {
-                Reference::ScenePov(scene) => self.check_unchanged_on_disk(scene)?,
+                Reference::ScenePov(scene) | Reference::SceneLocation(scene) => self.check_unchanged_on_disk(scene)?,
                 Reference::EntityField { entity, .. } => self.check_entity_unchanged_on_disk(entity)?,
             }
         }
@@ -323,6 +322,14 @@ impl Project {
                     scene.set_meta(meta)?;
                     write_atomic(&path, scene.to_text().as_bytes())?;
                 }
+                Reference::SceneLocation(scene_id) => {
+                    let path = self.scene_path(scene_id);
+                    let scene = self.scenes.get_mut(scene_id).ok_or_else(|| no_scene(scene_id))?;
+                    let mut meta = scene.meta().clone();
+                    meta.location = Some(new.clone());
+                    scene.set_meta(meta)?;
+                    write_atomic(&path, scene.to_text().as_bytes())?;
+                }
                 Reference::EntityField { entity, field } => {
                     // The renamed entity may refer to itself.
                     let entity_id = if entity == old { new } else { entity };
@@ -350,6 +357,9 @@ impl Project {
         for (scene_id, scene) in &self.scenes {
             if scene.meta().pov.as_ref() == Some(id) {
                 out.insert(Reference::ScenePov(scene_id.clone()));
+            }
+            if scene.meta().location.as_ref() == Some(id) {
+                out.insert(Reference::SceneLocation(scene_id.clone()));
             }
         }
         for (entity_id, entity) in &self.entities {

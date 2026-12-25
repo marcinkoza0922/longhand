@@ -139,8 +139,8 @@ pub fn describe(project: &Project, source: Source, level: Option<&Slug>, entry_t
     };
     match source {
         Source::Scenes => {
-            add("scene book? chapter? pov?", Reference);
-            add("title chapter_title? status", Text);
+            add("scene book? chapter? pov? location?", Reference);
+            add("title chapter_title? status author?", Text);
             add("position? start_words? end_words? words", Number);
         }
         Source::Sections => {
@@ -185,32 +185,6 @@ pub fn describe(project: &Project, source: Source, level: Option<&Slug>, entry_t
             add("date", Date);
             add("finished changed?", Boolean);
         }
-    }
-    for field in &project.manifest.manuscript.fields {
-        use crate::fields::FieldKind as K;
-        let applies = match source {
-            Source::Scenes => field.on_text_files(project.levels()),
-            Source::Sections => level.is_some_and(|l| field.on_level(l)),
-            Source::Codex | Source::Events | Source::Threads | Source::Mentions | Source::Knowledge
-            | Source::Reviews | Source::Sessions | Source::Findings => false,
-        };
-        if !applies {
-            continue;
-        }
-        let kind = match field.kind {
-            K::Text | K::Longtext | K::List | K::Enum | K::Quantity | K::Appearance | K::AppearanceTable | K::Lexicon => Text,
-            K::Number => Number,
-            K::Date | K::Time => Date,
-            K::Bool => Boolean,
-            K::Ref | K::Scene | K::Section | K::Thread | K::Facts | K::Knowledge => Reference,
-        };
-        let mut col = Column::new(&format!("custom.{}", field.key), kind, field.is_list(), true);
-        if kind == Date && !col.list {
-            col.filters.extend([Op::Lt, Op::Le, Op::Gt, Op::Ge]);
-        }
-        col.label.clone_from(&field.name);
-        col.choices.clone_from(&field.options);
-        columns.push(col);
     }
     if let Some(ty) = entry_type.and_then(|id| project.resolved_entity_type(id)) {
         use crate::entity::FieldKind as K;

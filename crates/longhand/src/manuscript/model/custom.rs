@@ -77,26 +77,8 @@ impl Answer {
 /// away. An entry with None is an unanswered field on an existing target.
 pub type Answers = BTreeMap<String, Option<Answer>>;
 
-pub fn answers(project: &Project, scene: &Values, section: Option<&Section>) -> Answers {
-    let mut answers = Answers::new();
-    let fields = &project.manifest.manuscript.fields;
-    if fields.is_empty() {
-        return answers;
-    }
-    let mut add = |field: &Field, values: &Values| {
-        answers.insert(id(field), values.get(&field.key).map(|v| Answer::new(project, field, v)));
-    };
-    for field in fields.iter().filter(|f| f.on_text_files(project.levels())) {
-        add(field, scene);
-    }
-    if let Some(section) = section {
-        for owner in project.structure.ancestors(&section.id).into_iter().chain([section]) {
-            for field in fields.iter().filter(|f| f.on_level(&owner.level)) {
-                add(field, &owner.custom);
-            }
-        }
-    }
-    answers
+pub fn answers(_project: &Project, _scene: &Values, _section: Option<&Section>) -> Answers {
+    Answers::new()
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -151,54 +133,13 @@ impl Condition {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::manuscript::model::{Filters, Manuscript, Pending};
-    use serde_json::json;
+    use crate::manuscript::model::{Manuscript, Pending};
 
     #[test]
-    fn planning_filters_distinguish_missing_sections_and_answers() {
+    fn custom_manuscript_fields_are_retired() {
         let dir = tempfile::tempdir().unwrap();
-        let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
-        let first = project.chapters().next().unwrap().id.clone();
-        let scene = project.structure.scenes().next().unwrap().clone();
-        let second = project.create_chapter("Second").unwrap();
-        project.create_scene(&second, "After").unwrap();
-        let last = project.create_scene(&first, "Unused").unwrap();
-        project.place_scene(&last, None).unwrap();
-        let mut purpose = Field::new("scene", "purpose", "Purpose", FieldKind::Enum);
-        purpose.multiple = true;
-        purpose.options = vec!["Clue".into(), "Answer".into()];
-        let cue = Field::new("scene", "cue", "Cue", FieldKind::Text);
-        let date = Field::new("scene", "date", "Date", FieldKind::Date);
-        project
-            .set_fields(vec![
-                Field::new("level:chapter", "arc", "Arc", FieldKind::Text),
-                Field::new("scene", "done", "Done", FieldKind::Bool),
-                cue.clone(),
-                date.clone(),
-                purpose,
-            ])
-            .unwrap();
-        project.set_section_field(&second, "arc", Some(json!("Return"))).unwrap();
-        for (key, value) in [
-            ("purpose", json!(["Clue"])),
-            ("done", json!(false)),
-            ("cue", json!("The Ship")),
-            ("date", json!({"at":"1182-02-14"})),
-        ] {
-            project.set_scene_field(&scene, key, Some(value)).unwrap();
-        }
+        let project = Project::create(dir.path().join("novel"), "Novel").unwrap();
         let book = Manuscript::of(&project, &Pending::new());
-        let mut filters = Filters::default();
-        filters.custom.insert("level:chapter.arc".into(), Condition::Missing);
-        let matches = |f: &Filters| book.scenes.iter().filter(|s| f.matches(s)).map(|s| s.id()).collect::<Vec<_>>();
-        assert_eq!(matches(&filters), [&scene]);
-        filters.custom.insert("scene.purpose".into(), Condition::Any(vec!["Answer".into(), "Clue".into()]));
-        filters.custom.insert("scene.done".into(), Condition::Any(vec!["false".into()]));
-        filters.custom.insert(id(&cue), Condition::parse(&project, &cue, "ship").unwrap());
-        filters.custom.insert(id(&date), Condition::parse(&project, &date, "..1182-02-14").unwrap());
-        assert_eq!(matches(&filters), [&scene]);
-        filters.custom.insert("scene.done".into(), Condition::Missing);
-        assert!(matches(&filters).is_empty());
-        assert!(Condition::parse(&project, &date, "1182-02-14..1182-01-01").is_err());
+        assert!(book.fields.is_empty());
     }
 }

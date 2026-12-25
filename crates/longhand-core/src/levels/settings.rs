@@ -8,8 +8,6 @@ use crate::Slug;
 /// `[manuscript]` in `longhand.toml`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct ManuscriptSettings {
-    #[serde(rename = "field", skip_serializing_if = "Vec::is_empty")]
-    pub fields: Vec<crate::fields::Field>,
     #[serde(rename = "level", skip_serializing_if = "is_default_levels")]
     pub levels: Levels,
     /// Disambiguates multiple top-level sibling levels (all `parent = None`)
@@ -33,8 +31,6 @@ pub struct ManuscriptSettings {
 #[derive(Deserialize)]
 #[serde(default)]
 struct RawManuscriptSettings {
-    #[serde(rename = "field")]
-    fields: Vec<crate::fields::Field>,
     #[serde(rename = "level")]
     levels: Vec<Level>,
     level_tree: bool,
@@ -48,7 +44,6 @@ struct RawManuscriptSettings {
 impl Default for RawManuscriptSettings {
     fn default() -> Self {
         Self {
-            fields: Vec::new(),
             levels: Vec::new(),
             level_tree: false,
             style: crate::manifest::StyleSettings::default(),
@@ -78,7 +73,6 @@ impl<'de> Deserialize<'de> for ManuscriptSettings {
         let levels = Levels::try_from(raw.levels).map_err(serde::de::Error::custom)?;
         let level_tree = levels.needs_tree_flag();
         Ok(Self {
-            fields: raw.fields,
             levels,
             level_tree,
             style: raw.style,

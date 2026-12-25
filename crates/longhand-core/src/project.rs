@@ -309,7 +309,6 @@ impl Project {
         }
         project.check_templates();
         project.rebuild_calendars();
-        project.check_fields();
         project.rebuild_mentions();
         Ok(project)
     }
@@ -442,8 +441,6 @@ mod annotations;
 mod entities;
 mod entity_types;
 pub use entity_types::{DeleteTypeEntries, DeleteTypeOutcome, TypeDeletionImpact};
-mod fields;
-pub use fields::FieldCopies;
 pub(crate) mod findings;
 mod mentions;
 pub(crate) mod notes;

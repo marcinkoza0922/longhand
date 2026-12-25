@@ -284,17 +284,6 @@ impl Project {
         }
         let notes = self.notes_of_template(id);
         self.check_notes_on_disk(&notes)?;
-        let mut fields = self.manifest.manuscript.fields.clone();
-        for field in &mut fields {
-            if field.kind == FieldKind::Ref && field.to.as_ref() == Some(id) {
-                field.to = Some(new_id.clone());
-            }
-        }
-        if fields != self.manifest.manuscript.fields
-            && self.read_current_manifest()?.1.manuscript != self.manifest.manuscript
-        {
-            return Err(Error::ChangedOnDisk(self.root.join(crate::manifest::MANIFEST_FILE)));
-        }
 
         let old_path = self.entity_type_path(id);
         ty.id = Some(new_id.clone());
@@ -328,7 +317,6 @@ impl Project {
             }
         }
         self.sort_entity_types();
-        self.set_fields(fields)?;
         let views = self.view_entry_type_changes(id, new_id)?;
         self.write_view_changes(&views)?;
         notes.iter().try_for_each(|note| self.set_note_template(note, Some(new_id)))

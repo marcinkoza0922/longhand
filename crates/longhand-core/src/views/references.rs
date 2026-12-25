@@ -21,19 +21,7 @@ fn field_of(project: &Project, q: &Query, key: &str) -> Option<FieldKind> {
         let f = ty.fields.iter().find(|f| f.key == key)?;
         return Some(f.kind);
     }
-    let target = match q.source {
-        Source::Scenes => "scene".into(),
-        Source::Sections => format!("level:{}", q.level.as_ref()?),
-        Source::Sessions
-        | Source::Reviews
-        | Source::Knowledge
-        | Source::Codex
-        | Source::Mentions
-        | Source::Threads
-        | Source::Events
-        | Source::Findings => return None,
-    };
-    project.planning_field(&target, key).map(|f| f.kind)
+    None
 }
 
 fn update(project: &Project, query: &mut Query, target: Option<&StoryTarget>, old: &Slug, new: &Slug) {

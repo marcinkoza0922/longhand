@@ -10,8 +10,8 @@ use crate::structure::schema::Reshaped;
 use crate::{Project, Result, Slug};
 
 impl Project {
-    /// Migrate custom field answers and scene files when levels convert
-    /// between base (leaf text files) and parent (folder) levels.
+    /// Update scene titles and create scenes for newly-leaf items when levels
+    /// convert between base (leaf text files) and parent (folder) levels.
     pub(super) fn prepare_leaf_conversions(
         &mut self,
         old_levels: &Levels,
@@ -31,20 +31,6 @@ impl Project {
 
         let mut scene_meta_updates = Vec::new();
         if !became_parent.is_empty() {
-            let parent_keys: HashMap<Slug, Vec<String>> = became_parent
-                .iter()
-                .map(|pid| {
-                    let keys = self
-                        .manifest
-                        .manuscript
-                        .fields
-                        .iter()
-                        .filter(|f| f.on_level(pid))
-                        .map(|f| f.key.clone())
-                        .collect();
-                    (pid.clone(), keys)
-                })
-                .collect();
             let parent_map: HashMap<Slug, (Slug, String)> = planned
                 .structure
                 .sections
@@ -52,48 +38,27 @@ impl Project {
                 .filter(|s| became_parent.contains(&s.level))
                 .map(|s| (s.id.clone(), (s.level.clone(), s.title.clone())))
                 .collect();
-            let mut moved_values: Vec<(Slug, String, serde_json::Value)> = Vec::new();
             for child in &planned.structure.sections {
                 let Some(parent_id) = &child.parent else { continue };
-                let Some((parent_level, parent_title)) = parent_map.get(parent_id) else { continue };
+                let Some((_parent_level, parent_title)) = parent_map.get(parent_id) else { continue };
                 if !planned.levels.is_leaf(&child.level) {
                     continue;
                 }
                 let [scene_id] = child.scenes.as_slice() else { continue };
                 let Some(scene) = self.scenes.get(scene_id) else { continue };
                 let mut meta = scene.meta().clone();
-                let mut touched = false;
-                if let Some(keys) = parent_keys.get(parent_level) {
-                    for key in keys {
-                        if let Some(val) = meta.custom.remove(key) {
-                            moved_values.push((parent_id.clone(), key.clone(), val));
-                            touched = true;
-                        }
-                    }
-                }
                 if meta.title == *parent_title && child.title != meta.title {
                     meta.title = child.title.clone();
-                    touched = true;
-                }
-                if touched {
                     self.check_unchanged_on_disk(scene_id)?;
                     scene_meta_updates.push(meta);
-                }
-            }
-            for (parent_id, key, val) in moved_values {
-                if let Some(section) = planned.structure.section_mut(&parent_id) {
-                    section.custom.entry(key).or_insert(val);
                 }
             }
         }
         if !became_leaf.is_empty() {
             for section in &mut planned.structure.sections {
                 if became_leaf.contains(&section.level) && section.scenes.is_empty() {
-                    let custom = std::mem::take(&mut section.custom);
                     let title = section.title.clone();
-                    let scene_id = self.create_unplaced_scene(&title, "", |meta| {
-                        meta.custom = custom;
-                    })?;
+                    let scene_id = self.create_unplaced_scene(&title, "", |_| {})?;
                     section.scenes.push(scene_id);
                 }
             }

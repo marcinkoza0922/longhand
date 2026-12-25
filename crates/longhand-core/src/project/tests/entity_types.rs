@@ -364,7 +364,6 @@ fn codex_fields_and_notes_keep_typed_manuscript_links_across_id_changes() {
     let mut draft = p.note(&note).unwrap().meta().unwrap().clone();
     draft.extra = meta.extra;
     p.save_note(&note, Some(&draft), "Text").unwrap();
-    assert_eq!(p.field_uses(&seen.field("codex:character")).len(), 2);
     p.change_scene_id(&old, &slug("harbour")).unwrap();
     p.change_section_id(&old, &slug("opening")).unwrap();
     let p = Project::open(p.root()).unwrap();

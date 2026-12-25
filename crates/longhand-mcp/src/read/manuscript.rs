@@ -20,10 +20,6 @@ pub fn list_structure(server: &mut Server) -> ToolResult {
     let kinds: Vec<String> = levels.field_types().filter(|level| !project.structure.has_roles()
         && levels.get(&level.id).is_some() || project.structure.sections.iter().any(|s| s.level == level.id)).map(|level| plural_name(&level.lower())).collect();
     let mut out = format!("# {}: {} in reading order\n", project.title(), list(&kinds));
-    if !project.manifest.manuscript.fields.is_empty() {
-        writeln!(out, "\nPlanning fields (read-only, in display order)\n\n{}",
-            serde_json::json!(project.manifest.manuscript.fields)).ok();
-    }
     if project.structure.sections.is_empty() {
         // Writing to a `String` can't fail, here and throughout this file.
         writeln!(out, "\nNo {} yet.", plural_name(&lowest)).ok();
@@ -73,8 +69,8 @@ pub fn list_structure(server: &mut Server) -> ToolResult {
         if !flags.is_empty() {
             writeln!(out, "{kind}, {}", flags.join(", ")).ok();
         }
-        if !section.custom.is_empty() {
-            writeln!(out, "custom = {}", serde_json::json!(section.custom)).ok();
+        if let Some(author) = section.author.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            writeln!(out, "author = {author}").ok();
         }
         let holds_sections = project.structure.subtree(&section.id).is_some_and(|inside| inside.len() > 1);
         if section.is_chapter(levels) && !holds_sections && section.scenes.is_empty() {
@@ -122,10 +118,14 @@ fn scene_line(out: &mut String, project: &Project, bullet: &str, id: &Slug) {
     if let Some(pov) = &meta.pov {
         write!(out, ", POV `{pov}`").ok();
     }
-    out.push(')');
-    if !meta.custom.is_empty() {
-        write!(out, " custom = {}", serde_json::json!(meta.custom)).ok();
+    if let Some(location) = &meta.location {
+        write!(out, ", location `{location}`").ok();
     }
+    let author = project.effective_author_for_scene(id, None);
+    if !author.is_empty() {
+        write!(out, ", author {author}").ok();
+    }
+    out.push(')');
     if !meta.synopsis.trim().is_empty() {
         write!(out, ": {}", one_line(&meta.synopsis)).ok();
     }

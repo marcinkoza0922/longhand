@@ -88,7 +88,7 @@ pub(super) const TOOLS: &[Tool] = &[
                 .into_iter()
                 .map(|v| json!({"id":v.id,"definition":v.text,"warning":v.definition.err()}))
                 .collect::<Vec<_>>();
-            Ok(json!({"views":saved,"fields":s.project.manifest.manuscript.fields,
+            Ok(json!({"views":saved,
                 "charts":views::Kind::ALL, "marks":["point","line","rectangle","text","arrow","path","bar","network"],
                 "scales":["numeric","categorical","calendar","manuscript-scenes","manuscript-words"],
                 "bindings":"Layers use source, mark, x, y, optional x2, y2, label, size, color, group, points, hidden and select. Positions take {field, scale} or {value, scale}. Other bindings take {field} or {value}. Scene IDs resolve on manuscript scales. Select open-scene, open-record, open-passage or inspect.",

@@ -79,9 +79,6 @@ pub struct Manifest {
 impl Manifest {
     pub fn check_format(&self) -> crate::Result<()> {
         self.templates.validate()?;
-        if self.format < FIELDS_FORMAT && !self.manuscript.fields.is_empty() {
-            return Err(crate::Error::Invalid("custom manuscript fields require format 8".into()));
-        }
         if self.format < TEMPLATE_FORMAT && (!self.templates.is_default()
             || self.manuscript.books.values().any(|book| !book.templates.is_empty())) {
             return Err(crate::Error::Invalid("templates require format 7".into()));

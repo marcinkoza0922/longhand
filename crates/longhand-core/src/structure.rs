@@ -83,8 +83,9 @@ pub struct Section {
     pub scenes: Vec<Slug>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub threads: Vec<Slug>,
-    #[serde(default, skip_serializing_if = "crate::fields::Values::is_empty")]
-    pub custom: crate::fields::Values,
+    /// Optional author override for this folder and its descendants.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
 }
 
 /// Something in `structure.toml` that the schema doesn't allow. The section
@@ -167,7 +168,7 @@ impl Structure {
                         template: None,
                         scenes: vec![scene_id],
                         threads: Vec::new(),
-                        custom: Default::default(),
+                        author: None,
                     };
                     ids.sections.push(leaf_sec.clone());
                     out.push(leaf_sec);

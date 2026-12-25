@@ -32,7 +32,12 @@ impl Project {
         let scene = self.scene(id).ok_or_else(|| no_scene(id))?;
         let (first, second) = compose::split(scene.prose(), at)
             .ok_or_else(|| Error::Invalid("a scene is split between two pieces of text".into()))?;
-        let (status, pov) = (scene.meta().status, scene.meta().pov.clone());
+        let (status, pov, location, author) = (
+            scene.meta().status,
+            scene.meta().pov.clone(),
+            scene.meta().location.clone(),
+            scene.meta().author.clone(),
+        );
         let template = scene.meta().template.clone();
         self.check_scene_files(id)?;
         let based = self.up_to_date_with(&[id]);
@@ -48,6 +53,8 @@ impl Project {
         let fill = |meta: &mut SceneMeta| {
             meta.status = status;
             meta.pov = pov;
+            meta.location = location;
+            meta.author = author;
             meta.template = template;
         };
         if let Some(item) = self.structure.section_of(id)
@@ -112,13 +119,6 @@ impl Project {
     ///
     /// Fails if a file it changes was changed by someone else.
     pub fn merge_scenes(&mut self, first: &Slug, second: &Slug, scene_break: bool) -> Result<usize> {
-        self.merge_scenes_with_fields(first, second, scene_break, &Default::default())
-    }
-
-    /// Every conflicting field needs the writer's choice of one of the two answers.
-    pub fn merge_scenes_with_fields(
-        &mut self, first: &Slug, second: &Slug, scene_break: bool, choices: &crate::fields::Values,
-    ) -> Result<usize> {
         if first == second {
             return Err(Error::Invalid("a scene can't be merged with itself".into()));
         }
@@ -128,23 +128,7 @@ impl Project {
         let mut scene = self.scene(first).ok_or_else(|| no_scene(first))?.clone();
         let other = self.scene(second).ok_or_else(|| no_scene(second))?;
         let joined = compose::join(scene.prose(), other.prose(), scene_break);
-        let mut meta = merged_meta(scene.meta(), other.meta());
-        for (key, value) in &other.meta().custom {
-            if let Some(old) = meta.custom.get(key) && old != value {
-                let choice = choices.get(key).filter(|v| *v == old || *v == value)
-                    .ok_or_else(|| Error::Invalid(format!("Choose which value to keep for “{key}”")))?;
-                meta.custom.insert(key.clone(), choice.clone());
-            } else {
-                meta.custom.insert(key.clone(), value.clone());
-            }
-        }
-        let leaf_level = self.scene_level(first).map(|l| l.id.clone());
-        super::fields::retarget(&self.manifest.manuscript.fields, None, &mut meta.custom,
-            crate::fields::FieldKind::Scene, second, first);
-        if let Some(level) = &leaf_level {
-            super::fields::retarget(&self.manifest.manuscript.fields, Some(level), &mut meta.custom,
-                crate::fields::FieldKind::Scene, second, first);
-        }
+        let meta = merged_meta(scene.meta(), other.meta());
         scene.set_meta(meta)?;
         scene.set_prose(joined.text());
         self.check_scene_files(first)?;
@@ -261,6 +245,8 @@ fn merged_meta(first: &SceneMeta, second: &SceneMeta) -> SceneMeta {
     meta.time =
         time(first, &second.id).or_else(|| time(second, &first.id)).filter(|time| !is_relative_to(time, &second.id));
     meta.pov = meta.pov.or_else(|| second.pov.clone());
+    meta.location = meta.location.or_else(|| second.location.clone());
+    meta.author = meta.author.or_else(|| second.author.clone());
     meta.status = first.status.min(second.status);
     let synopses = [first.synopsis.trim(), second.synopsis.trim()];
     if !synopses.iter().any(|s| s.is_empty()) {

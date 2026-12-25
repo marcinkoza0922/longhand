@@ -158,16 +158,10 @@ fn a_mistake_is_a_problem_until_it_is_put_right() {
 }
 
 #[test]
-fn renaming_a_level_migrates_sections_fields_and_codex_references() {
+fn renaming_a_level_migrates_sections_and_codex_references() {
     use crate::entity::FieldDef;
-    use crate::fields::{Field, FieldKind};
+    use crate::fields::FieldKind;
     let (_dir, mut project) = project();
-
-    let mut chapter_q = Field::new("level:chapter", "question", "Dramatic question", FieldKind::Text);
-    chapter_q.help = "Core tension".into();
-    let mut scene_ref = Field::new("scene", "arc_chapter", "Arc chapter", FieldKind::Section);
-    scene_ref.to = Some(slug("chapter"));
-    project.set_fields(vec![chapter_q, scene_ref]).unwrap();
 
     let char_id = slug("character");
     let mut char_ty = project.entity_type(&char_id).unwrap().clone();
@@ -193,15 +187,12 @@ fn renaming_a_level_migrates_sections_fields_and_codex_references() {
             .filter(|s| s.id != slug("part-one") && !reopened.levels().is_leaf(&s.level))
             .all(|s| s.level == slug("episode"))
     );
-    assert_eq!(reopened.manifest.manuscript.fields[0].target, "level:episode");
-    assert_eq!(reopened.manifest.manuscript.fields[1].to, Some(slug("episode")));
     let intro = reopened.entity_type(&char_id).unwrap().fields.iter().find(|f| f.key == "intro").unwrap();
     assert_eq!(intro.to, Some(slug("episode")));
 }
 
 #[test]
 fn leaf_level_is_a_text_file_and_converts_when_given_a_child() {
-    use crate::fields::{Field, FieldKind};
     let dir = tempfile::tempdir().unwrap();
     let levels = Levels::from_chain(&["Anthology", "Story"], None);
     let mut project = Project::create_with_levels(dir.path().join("Book"), "Book", levels).unwrap();
@@ -210,16 +201,8 @@ fn leaf_level_is_a_text_file_and_converts_when_given_a_child() {
     project.save_scene_prose(&story_scene, "Once upon a harbour.").unwrap();
     project.rename_scene(&story_scene, "The Lantern").unwrap();
 
-    // Custom field on the leaf level `Story` lives on the text file.
-    let field = Field::new("level:story", "tone", "Tone", FieldKind::Text);
-    project.set_fields(vec![field]).unwrap();
-    let mut meta = project.scene(&story_scene).unwrap().meta().clone();
-    meta.custom.insert("tone".into(), serde_json::json!("eerie"));
-    project.set_scene_meta(meta).unwrap();
-
     // Give `Story` a child level `Chapter`: `Story` automatically becomes a folder
-    // holding a child `Chapter` text file with the prose intact, and its `level:story`
-    // custom field moves onto the `Story` folder section.
+    // holding a child `Chapter` text file with the prose intact.
     let add = LevelChange::Add { parent: Some(slug("story")), name: "Chapter".into() };
     project.change_levels(&add).unwrap();
     let reopened = Project::open(project.root()).unwrap();
@@ -230,11 +213,9 @@ fn leaf_level_is_a_text_file_and_converts_when_given_a_child() {
     let story_sec = reopened.structure.sections.iter().find(|s| s.level == slug("story")).unwrap();
     assert_eq!(story_sec.title, "The Lantern");
     assert!(story_sec.scenes.is_empty(), "parent folder no longer directly holds scenes");
-    assert_eq!(story_sec.custom.get("tone"), Some(&serde_json::json!("eerie")));
 
     let child_sec = reopened.structure.sections.iter().find(|s| s.level == slug("chapter")).unwrap();
     assert_eq!(child_sec.parent.as_ref(), Some(&story_sec.id));
     assert_eq!(child_sec.scenes, vec![story_scene.clone()]);
     assert_eq!(reopened.scene(&story_scene).unwrap().prose(), "Once upon a harbour.");
-    assert!(!reopened.scene(&story_scene).unwrap().meta().custom.contains_key("tone"));
 }

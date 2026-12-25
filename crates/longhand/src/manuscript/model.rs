@@ -228,15 +228,11 @@ impl Manuscript {
             chapter_targets,
             ..Self::default()
         };
-        let fields = &project.manifest.manuscript.fields;
-        this.fields = fields.iter().map(|f| custom::Question::new(project, f)).collect();
-        if fields.iter().any(|f| f.kind == longhand_core::fields::FieldKind::Scene) {
-            let mut end = 0;
-            for (ix, id) in structure.scenes().enumerate() {
-                let start = end;
-                end += project.scene_word_count(id);
-                this.word_positions.insert(id.clone(), (ix, start, end));
-            }
+        let mut end = 0;
+        for (ix, id) in structure.scenes().enumerate() {
+            let start = end;
+            end += project.scene_word_count(id);
+            this.word_positions.insert(id.clone(), (ix, start, end));
         }
         let mut numbers = HashMap::new();
         let reader = Reader::new(project, pending, &pov_choices);
@@ -345,14 +341,7 @@ impl Manuscript {
                 holds_scenes: direct_scenes > 0 || direct_containers == 0,
                 child_levels,
                 threads: reader.thread_marks(&sec.threads),
-                details: fields
-                    .iter()
-                    .filter(|f| f.on_level(&sec.level))
-                    .map(|f| {
-                        let display = sec.custom.get(&f.key).map_or_else(|| "—".into(), |v| f.display(project, v));
-                        (f.key.clone(), f.name.clone(), display)
-                    })
-                    .collect(),
+                details: Vec::new(),
             });
             this.lines.push(Line::Section(sec_ix));
             let sec_threads = section_threads.get(abs_ix).map(Vec::as_slice).unwrap_or_default();
