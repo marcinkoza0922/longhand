@@ -324,7 +324,8 @@ impl EntitySheet {
             | FieldKind::Facts
             | FieldKind::Knowledge
             | FieldKind::Appearance
-            | FieldKind::AppearanceTable => {
+            | FieldKind::AppearanceTable
+            | FieldKind::Lexicon => {
                 let text = match existing {
                     None | Some(Value::Null) => String::new(),
                     Some(v) if kind == FieldKind::Quantity => fields::quantity_text(v),

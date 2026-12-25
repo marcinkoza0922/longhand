@@ -68,7 +68,11 @@ pub fn change_anchor_to_span(anchor: &ChangeAnchor) -> SpanAnchor {
 /// Whether `def` represents canonical in-world information that can be tracked
 /// as a fact (as opposed to authorial metadata or projection fields).
 pub fn is_canonical_field(def: &FieldDef) -> bool {
-    !def.metadata && !matches!(def.kind, FieldKind::Facts | FieldKind::Knowledge | FieldKind::AppearanceTable)
+    !def.metadata
+        && !matches!(
+            def.kind,
+            FieldKind::Facts | FieldKind::Knowledge | FieldKind::AppearanceTable | FieldKind::Lexicon
+        )
 }
 
 /// Format a field value as readable text for a fact statement, resolving

@@ -186,7 +186,11 @@ impl Workspace {
                     }).ok(); // window closed
                 });
             }
-            FieldKind::Facts | FieldKind::Knowledge | FieldKind::Appearance | FieldKind::AppearanceTable => {}
+            FieldKind::Facts
+            | FieldKind::Knowledge
+            | FieldKind::Appearance
+            | FieldKind::AppearanceTable
+            | FieldKind::Lexicon => {}
             FieldKind::Text | FieldKind::Longtext | FieldKind::List | FieldKind::Number | FieldKind::Quantity => {
                 let long = field.kind == FieldKind::Longtext;
                 let mut hint = field.help.clone();

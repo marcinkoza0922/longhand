@@ -14,6 +14,27 @@ impl Project {
         self.language_checker_builder()()
     }
 
+    /// Collect all canonical terms and alternate forms from every entity's
+    /// `FieldKind::Lexicon` fields across the Codex.
+    pub fn lexicon_terms(&self) -> Vec<String> {
+        let mut terms = Vec::new();
+        for entity in self.entities.values() {
+            let meta = entity.meta();
+            let Some(ty) = self.resolved_entity_type(&meta.kind) else { continue };
+            for def in &ty.fields {
+                if def.kind != crate::entity::FieldKind::Lexicon {
+                    continue;
+                }
+                if let Some(val) = meta.extra.get(&def.key)
+                    && let Ok(entries) = crate::entity::parse_lexicon(val)
+                {
+                    terms.extend(crate::entity::lexicon_spell_terms(&entries).map(str::to_owned));
+                }
+            }
+        }
+        terms
+    }
+
     /// Like [`Self::language_checker`], but returns the work of building it,
     /// to run on another thread: the first checker in a process takes a few
     /// hundred milliseconds while Harper loads its dictionary.
@@ -26,7 +47,15 @@ impl Project {
             .flat_map(|e| std::iter::once(&e.meta().name).chain(&e.meta().aliases))
             .cloned()
             .collect();
-        move || crate::language::Checker::new_with_style(&settings, &style, names.iter().map(String::as_str))
+        let lexicon = self.lexicon_terms();
+        move || {
+            crate::language::Checker::new_with_style_and_lexicon(
+                &settings,
+                &style,
+                names.iter().map(String::as_str),
+                lexicon.iter().map(String::as_str),
+            )
+        }
     }
 
     /// Build a checker using the effective style of the manuscript owning `scene`.
@@ -42,7 +71,15 @@ impl Project {
             .flat_map(|e| std::iter::once(&e.meta().name).chain(&e.meta().aliases))
             .cloned()
             .collect();
-        move || crate::language::Checker::new_with_style(&settings, &style, names.iter().map(String::as_str))
+        let lexicon = self.lexicon_terms();
+        move || {
+            crate::language::Checker::new_with_style_and_lexicon(
+                &settings,
+                &style,
+                names.iter().map(String::as_str),
+                lexicon.iter().map(String::as_str),
+            )
+        }
     }
 
     /// Accept `word` as correctly spelled in this project: add it to

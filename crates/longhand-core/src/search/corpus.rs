@@ -433,6 +433,14 @@ fn sheet_fields(ty: Option<&EntityType>, meta: &EntityMeta) -> Vec<(Field, Strin
                     }
                 }
             }
+            (FieldKind::Lexicon, Some(val)) => {
+                if let Ok(entries) = crate::entity::parse_lexicon(val) {
+                    let summary = crate::entity::lexicon_summary_text(&entries);
+                    if !summary.is_empty() {
+                        fields.push((Field::Value(def.key.clone()), summary));
+                    }
+                }
+            }
             (
                 FieldKind::Text
                 | FieldKind::Longtext
@@ -450,7 +458,8 @@ fn sheet_fields(ty: Option<&EntityType>, meta: &EntityMeta) -> Vec<(Field, Strin
                 | FieldKind::Facts
                 | FieldKind::Knowledge
                 | FieldKind::Appearance
-                | FieldKind::AppearanceTable,
+                | FieldKind::AppearanceTable
+                | FieldKind::Lexicon,
                 _,
             ) => {}
         }

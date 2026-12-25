@@ -392,6 +392,75 @@ pub(super) fn generated_scene(words: usize) -> String {
 }
 
 #[test]
+fn lexicon_terms_and_forms_are_accepted_without_weakening_english_grammar() {
+    let checker = Checker::new_with_style_and_lexicon(
+        &LanguageSettings::default(),
+        &StyleSettings::default(),
+        ["Aelish"],
+        ["qareth", "qarethi", "by the Ash", "valar morghulis"],
+    );
+    // Invented words, inflections, sentence-start capitalization, and possessives pass.
+    let clean = checker.check(
+        "The qareth waited. Qarethi marched beside him. The qareth's cloak billowed. Valar morghulis, she murmured.",
+    );
+    assert!(clean.is_empty(), "expected no diagnostics, got {clean:?}");
+
+    // Curated English words inside idioms keep their normal grammar rules.
+    let bad = checker.check("I saw an dog by the Ash.");
+    assert!(
+        bad.iter().any(|d| d.range == (6..8)),
+        "expected English grammar diagnostic for 'an dog', got {bad:?}"
+    );
+    assert!(checker.is_known_word("qareth"));
+    assert!(checker.is_known_word("Qareth"));
+    assert!(checker.is_known_word("qarethi"));
+}
+
+#[test]
+fn project_lexicon_feeds_checker_and_search_without_auto_linking() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut project = crate::Project::create(dir.path().join("novel"), "Novel").unwrap();
+    let lang_type = crate::Slug::new("language").unwrap();
+    assert!(project.entity_type(&lang_type).is_some());
+    assert!(!project.entity_type(&lang_type).unwrap().is_shown_when_empty(&lang_type));
+
+    let aelish = project.create_entity(&lang_type, "Aelish").unwrap();
+    let mut meta = project.entity(&aelish).unwrap().meta().clone();
+    meta.extra.insert(
+        crate::entity::LEXICON_KEY.into(),
+        serde_json::json!([
+            {
+                "term": "qareth",
+                "forms": ["qarethi"],
+                "kind": "word",
+                "meaning": "winter lantern"
+            }
+        ]),
+    );
+    project.save_entity(meta, "Spoken in the northern reach.").unwrap();
+
+    let chapter = project.structure.sections.first().expect("default chapter").id.clone();
+    let scene = project.create_scene(&chapter, "One").unwrap();
+    project.save_scene_prose(&scene, "She spoke Aelish and held a qareth beside two qarethi.").unwrap();
+
+    // Checker accepts lexicon words and forms.
+    let checker = project.language_checker();
+    assert!(checker.check("She spoke Aelish and held a qareth beside two qarethi.").is_empty());
+
+    // Auto-linking matches the Language entry's name ("Aelish"), not lexicon terms ("qareth").
+    let mentions = project.mentions().entities_in(&scene);
+    assert_eq!(mentions, vec![(aelish.clone(), 1)]);
+
+    // Codex search indexes term, forms, and meaning.
+    let codex = crate::search::Corpus::build(&project, crate::search::Scope::Codex);
+    for needle in ["qareth", "qarethi", "winter lantern"] {
+        let query = crate::search::Query::new(needle, crate::search::Options::default()).unwrap();
+        let hits = crate::search::search(&codex, &query);
+        assert!(!hits.docs.is_empty(), "expected codex search hit for {needle:?}");
+    }
+}
+
+#[test]
 #[ignore = "timing; run with --run-ignored"]
 fn timing() {
     use std::time::Instant;

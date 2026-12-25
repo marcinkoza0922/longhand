@@ -36,6 +36,14 @@ impl EntitySheet {
                 self.render_view_refs(ix, def, val, cx)
             }
             FieldKind::Appearance => self.render_view_appearance(val, muted, muted_bg, border, text_xs),
+            FieldKind::Lexicon => {
+                let terms: Vec<String> = longhand_core::entity::parse_lexicon(val)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|e| e.term)
+                    .collect();
+                self.render_view_pills(terms, muted_bg, border, text_xs)
+            }
             FieldKind::AppearanceTable => {
                 let traits: Vec<String> =
                     parse_appearance_table(val).unwrap_or_default().into_iter().map(|t| t.display_label()).collect();

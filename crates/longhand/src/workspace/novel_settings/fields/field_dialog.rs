@@ -345,10 +345,11 @@ impl Render for FieldEditor {
             | FieldKind::Thread
             | FieldKind::Knowledge
             | FieldKind::Appearance
-            | FieldKind::AppearanceTable => {}
+            | FieldKind::AppearanceTable
+            | FieldKind::Lexicon => {}
         }
         let show_metadata = self.target.starts_with("codex:")
-            && !matches!(kind, FieldKind::Facts | FieldKind::Knowledge | FieldKind::AppearanceTable);
+            && !matches!(kind, FieldKind::Facts | FieldKind::Knowledge | FieldKind::AppearanceTable | FieldKind::Lexicon);
         form = form.when(show_metadata, |form| {
             form.child(
                 form_row("In-world fact", cx).child(

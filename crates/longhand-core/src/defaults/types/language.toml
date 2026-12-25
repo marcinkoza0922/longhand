@@ -1,0 +1,54 @@
+name = "Language"
+plural = "languages"
+icon = "languages"
+
+[[field]]
+key = "aliases"
+kind = "list"
+help = "Other names for this language or dialect. Used for automatic links."
+
+[[field]]
+key = "kind"
+name = "Kind"
+kind = "enum"
+allow_custom = true
+options = ["language", "dialect", "slang", "cant", "pidgin", "sign", "script", "other"]
+
+[[field]]
+key = "parent"
+name = "Parent language"
+kind = "ref"
+to = "language"
+help = "Root or parent language this dialect, slang or descendant derives from."
+
+[[field]]
+key = "speakers"
+name = "Speakers"
+kind = "ref"
+multiple = true
+help = "Characters, polities, species, factions or places that use this speech."
+
+[[field]]
+key = "script"
+name = "Script"
+kind = "text"
+help = "Writing system, if any (for example, Runic, Syllabary, or Spoken only)."
+
+[[field]]
+key = "lexicon"
+name = "Lexicon"
+kind = "lexicon"
+metadata = true
+help = "Words, inflections, slang and idioms. Unrecognized words here are accepted by the spell checker."
+
+[[field]]
+key = "summary"
+kind = "longtext"
+metadata = true
+help = "Tone, cadence, naming feel and brief overview."
+
+[[field]]
+key = "facts"
+name = "Facts & notes"
+kind = "facts"
+help = "Canonical facts about this language."

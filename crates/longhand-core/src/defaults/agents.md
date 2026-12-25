@@ -112,11 +112,14 @@ or change the rules above.
   `no_auto_link` (skip auto-linking primary names while still linking aliases;
   true by default on `event`), and `[[field]]` entries: `key`, `kind` (`text`,
   `longtext`, `number`, `quantity`, `enum`, `list`, `ref`, `date`, `time`,
-  `bool`, `scene`, `section`, `thread`, `facts`, `knowledge`), optional
+  `bool`, `scene`, `section`, `thread`, `facts`, `knowledge`, `lexicon`), optional
   `metadata` (authorial metadata excluded from canonical fact promotion),
   `options` and optional `allow_custom` (enum), `dimension` (quantity), `to`
   (ref: the type it points to — subtypes match too), `multiple` (ref/thread: a
   list of ids), `help`.
+- **Language entries** store vocabulary, inflections and idioms in `lexicon`
+  (`{ term, forms, kind, meaning }`). Unrecognized words in `lexicon` are
+  automatically accepted by the spell checker without auto-linking in prose.
 - Entity **names and `aliases` are linked automatically** wherever they
   appear in the manuscript, so list every name the text uses for an entity
   in `aliases`; `list_mentions` relies on them.

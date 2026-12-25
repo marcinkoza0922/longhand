@@ -20,6 +20,18 @@ pub(super) fn proper_noun() -> DictWordMetadata {
     }
 }
 
+/// Whether Harper's curated dictionary already recognizes `word` (exact or
+/// lowercased, after curly-apostrophe normalization) across every dialect.
+pub(super) fn is_curated_word(curated: &impl Dictionary, word: &str) -> bool {
+    let word = word.replace('’', "'");
+    let chars: Vec<char> = word.chars().collect();
+    if curated.get_word_metadata_exact(&chars).is_some_and(|m| m.dialects.is_empty()) {
+        return true;
+    }
+    let lower: Vec<char> = word.to_lowercase().chars().collect();
+    curated.get_word_metadata_exact(&lower).is_some_and(|m| m.dialects.is_empty())
+}
+
 /// Add `word` and its possessive to `dict`, in every dialect, unless
 /// Harper's dictionary already has that exact spelling in every dialect
 /// (adding it would only blur the word's metadata). Harper takes the union

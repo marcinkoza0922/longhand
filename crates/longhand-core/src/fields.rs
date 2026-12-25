@@ -31,13 +31,15 @@ pub enum FieldKind {
     Appearance,
     #[serde(rename = "appearance_table")]
     AppearanceTable,
+    Lexicon,
 }
 
 impl FieldKind {
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::Text, Self::Longtext, Self::Number, Self::Quantity, Self::Enum, Self::List,
         Self::Bool, Self::Date, Self::Time, Self::Ref, Self::Scene, Self::Section,
         Self::Thread, Self::Facts, Self::Knowledge, Self::Appearance, Self::AppearanceTable,
+        Self::Lexicon,
     ];
 
     /// Field kinds valid on manuscript levels and scenes (excludes Codex-only
@@ -50,7 +52,13 @@ impl FieldKind {
     pub fn is_codex_only(self) -> bool {
         matches!(
             self,
-            Self::Time | Self::Thread | Self::Facts | Self::Knowledge | Self::Appearance | Self::AppearanceTable
+            Self::Time
+                | Self::Thread
+                | Self::Facts
+                | Self::Knowledge
+                | Self::Appearance
+                | Self::AppearanceTable
+                | Self::Lexicon
         )
     }
 
@@ -73,6 +81,7 @@ impl FieldKind {
             Self::Knowledge => "knowledge",
             Self::Appearance => "appearance",
             Self::AppearanceTable => "appearance_table",
+            Self::Lexicon => "lexicon",
         }
     }
 
@@ -95,6 +104,7 @@ impl FieldKind {
             Self::Knowledge => "Knowledge",
             Self::Appearance => "Appearance",
             Self::AppearanceTable => "Appearance table",
+            Self::Lexicon => "Lexicon",
         }
     }
 
@@ -221,7 +231,7 @@ impl Field {
                 FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::Quantity | FieldKind::List
                 | FieldKind::Bool | FieldKind::Date | FieldKind::Time | FieldKind::Enum | FieldKind::Scene
                 | FieldKind::Thread | FieldKind::Facts | FieldKind::Knowledge
-                | FieldKind::Appearance | FieldKind::AppearanceTable => false,
+                | FieldKind::Appearance | FieldKind::AppearanceTable | FieldKind::Lexicon => false,
             };
             if !valid {
                 return Err(Error::Invalid(format!("Unknown reference type “{to}”")));
@@ -292,6 +302,9 @@ impl Field {
             FieldKind::AppearanceTable => {
                 crate::entity::parse_appearance_table(value).map_err(Error::Invalid)?;
             }
+            FieldKind::Lexicon => {
+                crate::entity::parse_lexicon(value).map_err(Error::Invalid)?;
+            }
             FieldKind::Facts | FieldKind::Knowledge => {}
         }
         Ok(())
@@ -323,7 +336,7 @@ impl Field {
             FieldKind::Thread => Some(&project.record::<crate::story::Thread>(&id)?.title),
             FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::Quantity | FieldKind::List
             | FieldKind::Bool | FieldKind::Date | FieldKind::Time | FieldKind::Enum | FieldKind::Facts
-            | FieldKind::Knowledge | FieldKind::Appearance | FieldKind::AppearanceTable => None,
+            | FieldKind::Knowledge | FieldKind::Appearance | FieldKind::AppearanceTable | FieldKind::Lexicon => None,
         }
     }
 
@@ -341,7 +354,7 @@ impl Field {
             FieldKind::Bool => vec![("true".into(), "Yes".into()), ("false".into(), "No".into())],
             FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::Quantity | FieldKind::List
             | FieldKind::Date | FieldKind::Time | FieldKind::Facts | FieldKind::Knowledge
-            | FieldKind::Appearance | FieldKind::AppearanceTable => Vec::new(),
+            | FieldKind::Appearance | FieldKind::AppearanceTable | FieldKind::Lexicon => Vec::new(),
         }
     }
 
@@ -371,7 +384,7 @@ impl Field {
                 FieldKind::Text | FieldKind::Longtext => input.into(),
                 FieldKind::Enum | FieldKind::Ref | FieldKind::Scene | FieldKind::Section | FieldKind::Thread
                 | FieldKind::List | FieldKind::Facts | FieldKind::Knowledge
-                | FieldKind::Appearance | FieldKind::AppearanceTable => text.into(),
+                | FieldKind::Appearance | FieldKind::AppearanceTable | FieldKind::Lexicon => text.into(),
             }
         };
         self.validate(project, &value)?;
@@ -388,6 +401,11 @@ impl Field {
             && let Ok(table) = crate::entity::parse_appearance_table(value)
         {
             return table.iter().map(crate::entity::AppearanceTraitDef::display_label).collect::<Vec<_>>().join(", ");
+        }
+        if self.kind == FieldKind::Lexicon
+            && let Ok(entries) = crate::entity::parse_lexicon(value)
+        {
+            return entries.iter().map(|e| e.term.as_str()).collect::<Vec<_>>().join(", ");
         }
         if let Some(items) = value.as_array() {
             if items.is_empty() {
