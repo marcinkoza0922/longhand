@@ -49,7 +49,6 @@ pub enum Source {
     Findings,
     Sessions,
     Reviews,
-    LocalChecks,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]

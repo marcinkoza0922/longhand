@@ -9,8 +9,6 @@ use crate::findings::kind_arg;
 use crate::rpc::RpcError;
 
 const FIND_PROBLEMS: &str = "find_problems";
-const EDITORIAL: &str = "editorial_review";
-const REVIEW_ABOUT: &str = "Review selected editorial checks over an explicit scope and record evidence in Findings.";
 const FIND_PROBLEMS_ABOUT: &str =
     "Read the novel and list plot holes, loose ends, contradictions and other problems as findings, without fixing them.";
 
@@ -33,14 +31,6 @@ pub fn definitions() -> Value {
                 "required": false,
             },
         ],
-    }, {
-        "name": EDITORIAL,
-        "title": "Editorial review",
-        "description": REVIEW_ABOUT,
-        "arguments": [
-            { "name": "checks", "description": "Comma-separated enabled IDs from list_editorial_checks.", "required": true },
-            { "name": "scope", "description": "Scene, section or manuscript IDs, separated by commas, or all. Use scene:id or section:id for ambiguous IDs.", "required": true },
-        ]
     }] })
 }
 
@@ -50,7 +40,7 @@ pub fn get(project: &Project, params: &Value) -> Result<Value, RpcError> {
         .get("name")
         .and_then(Value::as_str)
         .ok_or_else(|| RpcError::invalid_params("prompts/get needs a prompt `name`"))?;
-    if name != FIND_PROBLEMS && name != EDITORIAL {
+    if name != FIND_PROBLEMS {
         return Err(RpcError::invalid_params(format!("unknown prompt: {name}")));
     }
     let argument = |key: &str| match params.get("arguments").and_then(|a| a.get(key)) {
@@ -58,20 +48,6 @@ pub fn get(project: &Project, params: &Value) -> Result<Value, RpcError> {
         Some(Value::String(text)) => Ok(text.trim()),
         Some(other) => Err(RpcError::invalid_params(format!("`{key}` must be a string, not {other}"))),
     };
-    if name == EDITORIAL {
-        let brief = project.editorial_brief(argument("checks")?, argument("scope")?)
-            .map_err(|e| RpcError::invalid_params(e.to_string()))?;
-        let text = format!("{}\nBefore reviewing, read project_info, get_style_sheet and each selected read_editorial_check. \
-            Consult list_findings with status all, including the writer’s dismissal reasons. Read only these scenes \
-            for review with read_scene, using the Codex, timeline and surrounding passages for context. \
-            Use one begin_task and end_task. Pass each check ID as check to add_finding, evidence as references \
-            actually consulted and uncertain when appropriate. Extend your own open finding via update_finding. \
-            Never rewrite the prose, propose fixes, dismiss, resolve or reopen. Report by check, including omissions.", brief.text);
-        return Ok(json!({
-            "description": REVIEW_ABOUT,
-            "messages": [{ "role": "user", "content": { "type": "text", "text": text } }]
-        }));
-    }
     let scenes = scope(project, argument("scope")?).map_err(RpcError::invalid_params)?;
     let kinds = kinds(argument("kinds")?).map_err(RpcError::invalid_params)?;
     Ok(json!({
@@ -93,7 +69,41 @@ fn scope(project: &Project, text: &str) -> Result<Option<Vec<Slug>>, String> {
     if text.is_empty() || text.eq_ignore_ascii_case("all") {
         return Ok(None);
     }
-    project.review_scope(text).map(Some).map_err(|error| error.to_string())
+    let mut selected = std::collections::BTreeSet::new();
+    for raw in words(text) {
+        let (explicit, id_text) = match raw.split_once(':') {
+            Some(("scene", id)) => (Some("scene"), id),
+            Some(("section", id)) => (Some("section"), id),
+            Some((other, _)) => {
+                return Err(format!("unknown scope prefix `{other}`; use `scene:` or `section:`"));
+            }
+            None => (None, raw),
+        };
+        let id = Slug::new(id_text).map_err(|e| format!("invalid id `{id_text}`: {e}"))?;
+        let is_scene = explicit != Some("section") && project.scene(&id).is_some();
+        let is_section = explicit != Some("scene")
+            && project
+                .structure
+                .section(&id)
+                .is_some_and(|s| !s.is_file(project.levels()));
+        if explicit.is_none() && is_scene && is_section {
+            return Err(format!("`{id}` matches both a scene and a section; use `scene:{id}` or `section:{id}`"));
+        }
+        if is_scene {
+            selected.insert(id);
+        } else if is_section {
+            selected.extend(project.structure.scenes_in(&id).cloned());
+        } else {
+            return Err(format!("no scene or section `{id}`"));
+        }
+    }
+    let mut ordered: Vec<Slug> = project.structure.scenes().filter(|id| selected.contains(*id)).cloned().collect();
+    for id in selected {
+        if !ordered.contains(&id) {
+            ordered.push(id);
+        }
+    }
+    Ok(Some(ordered))
 }
 
 fn kinds(text: &str) -> Result<Vec<FindingKind>, String> {

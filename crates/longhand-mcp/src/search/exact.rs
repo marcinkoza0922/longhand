@@ -23,7 +23,7 @@ pub fn search(server: &Server, args: &Args, limit: usize) -> ToolResult {
     }
     let key = args.str("scope")?.unwrap_or("everything");
     let scope = Scope::from_key(key)
-        .ok_or_else(|| format!("Unknown `scope` value `{key}`. Use manuscript, codex, everything, planning or editorial."))?;
+        .ok_or_else(|| format!("Unknown `scope` value `{key}`. Use manuscript, codex, everything or planning."))?;
     let options = Options {
         match_case: args.bool("match_case")?,
         whole_word: args.bool("whole_word")?,
@@ -95,7 +95,6 @@ fn place(doc: &DocRef, hit: &Hit, paras: &[std::ops::Range<usize>], project: &lo
         DocRef::Thread(id) => format!("thread `{id}`"),
         DocRef::Note(path) => format!("note `{path}`"),
         DocRef::NoteFolder(path) => format!("folder `{path}`"),
-        DocRef::Guide(guide) => format!("editorial `{}`", guide.path()),
     };
     let field = match &hit.field {
         Field::Prose if matches!(doc, DocRef::Scene(_)) => format!("¶{}", paragraph_of(paras, &hit.range)),

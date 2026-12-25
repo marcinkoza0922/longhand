@@ -17,4 +17,4 @@ the server is missing or points elsewhere.
    sources and a note for proposed changes. Follow the provenance rules.
    Pass just the ID and sources for a stale entry that still holds.
 4. Call end_task. Summarize changes, proposals and open questions. Leave
-   the prose, structure and editorial guidance alone.
+   the prose, structure and manuscript guidelines alone.

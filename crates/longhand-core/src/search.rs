@@ -69,9 +69,6 @@ pub struct Results {
     pub total: usize,
     /// Documents with a match, listed or not.
     pub total_docs: usize,
-    /// Counted before truncation, so the Replace all prompt can exclude them.
-    pub guide_matches: usize,
-    pub guide_docs: usize,
 }
 
 impl Results {
@@ -117,10 +114,6 @@ pub fn search(corpus: &Corpus, query: &Query) -> Results {
         }
         results.total += found;
         results.total_docs += 1;
-        if matches!(doc.target, DocRef::Guide(_)) {
-            results.guide_matches += found;
-            results.guide_docs += 1;
-        }
         if !hits.is_empty() {
             results.docs.push(DocHits {
                 doc: doc.target.clone(),
@@ -145,9 +138,6 @@ pub struct Replacement {
 
 /// The replacements that replace every match in `doc` with `with`.
 pub fn plan_doc(doc: &Doc, query: &Query, with: &str) -> Vec<Replacement> {
-    if matches!(doc.target, DocRef::Guide(_)) {
-        return Vec::new();
-    }
     let mut out = Vec::new();
     for (field, text) in &doc.fields {
         if matches!(doc.target, DocRef::Scene(_)) && !matches!(field, Field::Prose | Field::Title) {

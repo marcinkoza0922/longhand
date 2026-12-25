@@ -79,7 +79,6 @@ impl Project {
             }
             DocRef::Note(path) => self.replace_in_note(path, edits)?,
             DocRef::NoteFolder(path) => self.replace_in_note_folder(path, edits)?,
-            DocRef::Guide(_) => return Err(Error::Invalid("Open the editorial document to edit it.".into())),
         }
         Ok(edits.len())
     }

@@ -209,26 +209,3 @@ fn planning_scope_searches_names_and_display_values_but_never_plans_replacements
     assert!(plan(&corpus, &query("Rescue"), "Retreat").is_empty());
     assert_eq!(search(&Corpus::build(&project, Scope::Everything), &query("rescue")).total_docs, 0);
 }
-
-#[test]
-fn guidance_is_searchable_but_never_replaced() {
-    use crate::editorial::Guide;
-
-    let (_dir, mut project) = project();
-    let root = project.root().to_owned();
-    Guide::Style.save(&root, None, "Calder’s dock").unwrap();
-    let calder = query("Calder");
-    let corpus = Corpus::build(&project, Scope::Editorial);
-    let results = search(&corpus, &calder);
-    assert_eq!((results.total, results.guide_matches, results.guide_docs), (1, 1, 1));
-    assert!(plan(&corpus, &calder, "Kader").is_empty());
-    let all = Corpus::build(&project, Scope::Everything);
-    let results = search(&all, &calder);
-    assert_eq!(results.guide_matches, 1);
-    let replacements = plan(&all, &calder, "Kader");
-    assert_eq!(replacements.len(), results.total_docs - results.guide_docs);
-    assert_eq!(replacements.iter().map(|(_, edits)| edits.len()).sum::<usize>(), results.total - 1);
-    let edit = Replacement { field: Field::Prose, range: 0..6, found: "Calder".into(), with: "Kader".into() };
-    assert!(project.replace_text(&DocRef::Guide(Guide::Style), &[edit], None).is_err());
-    assert_eq!(Guide::Style.read(&root).unwrap().unwrap(), "Calder’s dock");
-}

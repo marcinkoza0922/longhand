@@ -29,7 +29,7 @@ fn places<'a>(p: &'a Project, q: &Query) -> Result<Vec<Place<'a>>, String> {
     }
     let mut out = Vec::new();
     if q.scope == Scope::Unplaced {
-        if matches!(q.source, Source::Sections | Source::LocalChecks) {
+        if q.source == Source::Sections {
             return Err("Choose a placed book or the project for this dataset.".into());
         }
         let placed = p.structure.scenes().collect::<BTreeSet<_>>();
@@ -158,7 +158,7 @@ pub(super) fn collect(p: &Project, q: &Query) -> Result<Input, String> {
                     continue;
                 }
                 input.add(Link::record(&f.id), json!({
-                    "finding": f.id, "check": f.check.as_ref().map(|check| &check.id), "scenes": scenes, "kind": f.kind.key(),
+                    "finding": f.id, "scenes": scenes, "kind": f.kind.key(),
                     "author": f.author, "status": f.status.key(), "summary": f.summary,
                 }))?;
             }
@@ -170,37 +170,6 @@ pub(super) fn collect(p: &Project, q: &Query) -> Result<Input, String> {
                     let changed = hash.and_then(|hash| p.scene(place.scene).map(|s| crate::story::stale::prose_hash(s.prose()) != hash));
                     input.add(Link::scene(format!("{}/{pass}", place.scene), place.scene, None), json!({
                         "scene": place.scene, "pass": pass, "date": at.to_string(), "finished": hash.is_some(), "changed": changed,
-                    }))?;
-                }
-            }
-        }
-        Source::LocalChecks => {
-            use crate::rules::{self, Rules};
-            let text = rules::read(p.root()).map_err(|e| e.to_string())?.unwrap_or_default();
-            let rules = Rules::parse(&text).map_err(|e| e.to_string())?;
-            let scope = q.book.clone().map_or(rules::Scope::Project, rules::Scope::Section);
-            let drafts = scope.drafts(p).map_err(|e| e.to_string())?;
-            let report = rules::matches(&rules, &drafts);
-            input.warnings.extend(report.problems);
-            // Rule windows use Unicode words. Dataset positions always use
-            // the outline's count so a check and a mention agree.
-            let mut hits = report.hits.into_iter().peekable();
-            for place in places {
-                if !hits.peek().is_some_and(|hit| &hit.location.scene == place.scene) {
-                    continue;
-                }
-                let Some(scene) = p.scene(place.scene) else { continue };
-                let projection = Projection::new(scene.prose());
-                let starts = word_starts(&projection.text);
-                while let Some(hit) = hits.next_if(|hit| &hit.location.scene == place.scene) {
-                    let loc = hit.location;
-                    let visible = projection.visible(loc.range.start);
-                    let offset = place.start.map(|start| start + starts.partition_point(|i| *i < visible));
-                    let id = format!("{}/{}/{}-{}", hit.rule, loc.scene, loc.range.start, loc.range.end);
-                    let link = Link::scene(id, &loc.scene, Some((loc.range, loc.revision)));
-                    input.add(link, json!({
-                        "scene": loc.scene, "book": place.book, "rule": hit.rule,
-                        "word_offset": offset, "passage": hit.matched,
                     }))?;
                 }
             }

@@ -3,8 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::editorial::{self, read_optional};
-use crate::fsutil::{checked_path, write_checked};
+use crate::fsutil::{checked_path, read_optional, write_checked};
 use crate::manifest::{MANIFEST_FILE, Manifest};
 use crate::{Error, Result};
 
@@ -33,7 +32,6 @@ const SKILLS: &[(&str, &str)] = &[
         "longhand-continuity",
         include_str!("../defaults/longhand-continuity.md"),
     ),
-    ("longhand-editorial", include_str!("../defaults/longhand-editorial.md")),
 ];
 
 #[derive(Debug, PartialEq, Eq)]
@@ -66,10 +64,7 @@ impl AgentSetup {
             changes: Vec::new(),
             kept: Vec::new(),
         };
-        let mut problems = Vec::new();
-        let checks = editorial::checks(root, &mut problems);
-        let block = AGENTS_SECTION.replace("## Layout", &format!("{}## Layout", editorial::index(&checks)));
-        setup.plan(AGENTS_FILE, |text| update_section(text, &block))?;
+        setup.plan(AGENTS_FILE, |text| update_section(text, AGENTS_SECTION))?;
         if client == Client::Claude {
             setup.plan(CLAUDE_FILE, updated_claude_md)?;
         }
