@@ -12,7 +12,7 @@ adds print editions with a live PDF preview.
 
 **Export**
 - **Project archive**: the project folder zipped, without `.git` by default.
-  It uses the `.longhand` extension and its own MIME type
+  It uses the `.longhand.zip` extension and its own MIME type
   (`application/x-longhand`), so it opens with a double-click and is unpacked
   into a folder.
 - **Manuscript**: produced natively, without Pandoc as a dependency:

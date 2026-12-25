@@ -4,7 +4,7 @@ Longhand is a desktop application for writing a novel. You write scenes, arrange
 
 A few ideas run through the whole app:
 
-- **One novel per project.** A project is an ordinary folder on your disk.
+- **Your project folder.** Longhand adds `.longhand` to the folder name. A book called *Harbour* lives in `Harbour.longhand`.
 - **Your files are the book.** Scenes, Codex entries, events and notes are plain text files (HTML, Markdown and TOML) that any text editor can open. Nothing important lives only inside Longhand. See [Files and version control](files.md).
 - **History is automatic.** Every project is a git repository, and Longhand commits your work for you. You don't need to know git is there.
 - **Agents assist, you decide.** See [Agents](agents.md).
@@ -24,8 +24,8 @@ Inside the project, start typing. Click **Manuscript** in the binder to open **C
 
 Under **Open** you can return to an existing novel or try the sample.
 
-- **Open project…** ({longhand::OpenProject}) asks for an existing project folder.
-- **Open project archive…** ({longhand::OpenArchive}) asks for a `.longhand` file, a whole project in one file, and unpacks it into a folder (see [Project archives](export.md#project-archives)).
+- **Open project…** ({longhand::OpenProject}) lets you choose the whole `.longhand` folder. If your file manager shows the files inside, you can also [set up Longhand](export.md#opening-archives-with-a-double-click) and double-click `longhand.toml`.
+- **Open project archive…** ({longhand::OpenArchive}) asks for a `.longhand.zip` file, a whole project in one file, and unpacks it into a folder (see [Project archives](export.md#project-archives)).
 - **Open the sample novel** ({longhand::OpenSampleNovel}) opens [a novel under way](#the-sample-novel), to look around in.
 
 In the middle are the projects you opened last, most recent first, each with its title, its words, when you had it open last and where it is. Click one to open it, or reach it with `Tab` and press `Enter`. **Clear list** empties the list; the projects stay where they are. The same list is in **File › Open Recent**, and **Open recent project…** ({longhand::OpenRecent}) shows it in a picker. Longhand keeps the last ten, and forgets a folder that has been moved or deleted.
@@ -34,10 +34,10 @@ On the right are links to this manual, the keyboard reference, every command and
 
 Inside a project, **Import manuscript…** adds chapters to that novel. To import into a new novel, choose **File › Close Project** ({longhand::CloseProject}) first. This saves your work and goes back to the welcome screen. The [command palette](keyboard.md#the-command-palette) works there too.
 
-You can also start Longhand on a project from a terminal, giving the folder, its `longhand.toml` file or a `.longhand` archive:
+You can also start Longhand on a project from a terminal, giving the folder, its `longhand.toml` file or a `.longhand.zip` archive:
 
 ```
-longhand path/to/MyNovel
+longhand path/to/MyNovel.longhand
 ```
 
 When you return to a novel, Longhand opens the item you had open, with the cursor where you left it, unless you choose something else in [Startup](settings.md#startup).

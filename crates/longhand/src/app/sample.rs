@@ -24,9 +24,9 @@ actions!(
     ]
 );
 
-/// Where the copy is: `~/.local/share/longhand/Harbour`.
+/// Where the copy is: `~/.local/share/longhand/Harbour.longhand`.
 pub(super) fn default_dir() -> Option<PathBuf> {
-    Some(crate::desktop::data_home()?.join("longhand").join(sample::TITLE))
+    Some(longhand_core::filename::project_folder(crate::desktop::data_home()?.join("longhand").join(sample::TITLE)))
 }
 
 /// Make a fresh copy at `dir` in place of what is there, which stays until

@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 use longhand_core::export::{Format, ManuscriptOptions};
+use longhand_core::export::archive as project_archive;
 use longhand_core::levels::Level;
 use longhand_core::manuscript::Book;
 use longhand_core::scene::SceneStatus;
@@ -27,7 +28,7 @@ actions!(
     [
         /// Export the manuscript as Word, OpenDocument, EPUB, PDF or Markdown.
         Export,
-        /// Zip the project folder into one `.longhand` file, to back it up or move it.
+        /// Zip the project folder into one `.longhand.zip` file, to back it up or move it.
         ExportArchive,
     ]
 );
@@ -228,11 +229,17 @@ pub fn file_name(title: &str, extension: &str) -> String {
         title.chars().map(|c| if matches!(c, '/' | '\\' | ':' | '\0') || c.is_control() { '-' } else { c }).collect();
     let safe = safe.trim().trim_start_matches('.');
     let stem = if safe.is_empty() { "Manuscript" } else { safe };
+    if extension == project_archive::EXTENSION {
+        return project_archive::archive_path(stem.into()).display().to_string();
+    }
     format!("{stem}.{extension}")
 }
 
 /// `path` with `.extension` added, unless it already ends in it.
 pub fn with_extension(path: PathBuf, extension: &str) -> PathBuf {
+    if extension == project_archive::EXTENSION {
+        return project_archive::archive_path(path);
+    }
     match path.extension().and_then(|e| e.to_str()) {
         Some(e) if e.eq_ignore_ascii_case(extension) => path,
         _ => {

@@ -265,14 +265,14 @@ See [longhand.toml](configuration.md#the-projects-export) for the details, and [
 ## Project archives
 <!-- keywords: zip, share project, send project -->
 
-A project archive is the whole project folder in one file, ending in `.longhand`: a backup, or a way to take the novel to another computer or send it to someone who uses Longhand.
+A project archive is the whole project folder in one file, ending in `.longhand.zip`: a backup, or a way to take the novel to another computer or send it to someone who uses Longhand.
 
 **Export project archive…** ({workspace::ExportArchive}) asks one question, **Include history**:
 
 - Unchecked (the default), the archive holds the project's files as they are now. The recovered project starts fresh history. It keeps snapshot names, but the earlier drafts are unavailable.
 - Checked, it also holds every version Longhand has committed, so the copy has the whole history.
 
-Then it asks where to save the archive, like an export, named after the novel (`Harbour.longhand`). The `exports/` folder is never included. If a folder in the project is a git repository of its own (reference material you cloned into `research/`, say), its files are included but its `.git` folder isn't.
+Then it asks where to save the archive, like an export, named after the novel (`Harbour.longhand.zip`). The `exports/` folder is never included. If a folder in the project is a git repository of its own (reference material you cloned into `research/`, say), its files are included but its `.git` folder isn't.
 
 An archive includes recorded exports and their text even without history.
 It includes ordinary files even if Git ignores them or Longhand
@@ -283,9 +283,9 @@ shows the last successful archive, where you saved it and any skipped files.
 ### Opening an archive
 <!-- keywords: unzip, restore backup -->
 
-**Open project archive…** ({longhand::OpenArchive}), on the welcome screen and in the [command palette](keyboard.md#the-command-palette), asks for a `.longhand` file. So does starting Longhand with one, `longhand Harbour.longhand`, or double-clicking one once [Longhand is set up for it](#opening-archives-with-a-double-click). On systems whose file dialog can choose files and folders at once, **Open project…** opens archives too.
+**Open project archive…** ({longhand::OpenArchive}), on the welcome screen and in the [command palette](keyboard.md#the-command-palette), asks for a `.longhand.zip` file. So does starting Longhand with one, `longhand Harbour.longhand.zip`, or double-clicking one once [Longhand is set up for it](#opening-archives-with-a-double-click). On systems whose file dialog can choose files and folders at once, **Open project…** opens archives too.
 
-Longhand asks where to unpack it. It suggests a folder beside the archive, named after it (`Harbour`, or `Harbour (2)` if that is taken); a folder that already has files in it is never overwritten. It unpacks the project there and opens it. If the archive had no history, the project starts one, with a first commit "Unpacked from Harbour.longhand".
+Longhand asks where to unpack it. It suggests `Harbour.longhand` beside the archive, or `Harbour (2).longhand` if that name is taken. Longhand leaves existing files alone and opens the unpacked project. If the archive had no history, the project starts one with the first commit "Unpacked from Harbour.longhand.zip".
 
 The unpacked project is the same book as the one exported: it keeps its id, so Longhand remembers your place in it (the open scene, the cursor) as it does in the original.
 
@@ -298,7 +298,7 @@ On Linux, run this once in a terminal:
 longhand install-desktop
 ```
 
-It adds Longhand to your desktop's applications and teaches it the two kinds of file Longhand opens: project archives (`.longhand`) and projects' `longhand.toml` files. From then on, double-clicking either opens Longhand. It writes three files: `~/.local/share/applications/longhand.desktop`, `~/.local/share/mime/packages/longhand.xml` and `~/.local/share/icons/hicolor/scalable/apps/longhand.svg` (under `$XDG_DATA_HOME` if you set it), then asks the desktop to read them again. Run it again if you move the `longhand` program; delete the three files to undo it.
+It adds Longhand to your desktop's applications and teaches it the two kinds of file Longhand opens: project archives (`.longhand.zip`) and projects' `longhand.toml` files. From then on, double-clicking either opens Longhand. It writes three files: `~/.local/share/applications/longhand.desktop`, `~/.local/share/mime/packages/longhand.xml` and `~/.local/share/icons/hicolor/scalable/apps/longhand.svg` (under `$XDG_DATA_HOME` if you set it), then asks the desktop to read them again. Run it again if you move the `longhand` program; delete the three files to undo it.
 
 ## Importing
 <!-- keywords: bring in, migrate -->

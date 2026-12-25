@@ -64,7 +64,7 @@ Keep a character's notes beside your scene, trace a subplot across chapters, che
 
 - **Bring existing work in:** Import Scrivener projects, or Word (DOCX), OpenDocument (ODT), Markdown, and plain text files with a chapter/scene split preview before creating the project.
 - **Send your book out:** Export to **Word (DOCX)** and **OpenDocument (ODT)** (Standard Manuscript Format or draft styling), **EPUB 3**, **Markdown**, and **PDF** (with interactive print book layout, spreads, and live preview via [Typst](https://typst.app/)).
-- **Submissions and backups:** Export samples by chapter range or word limit, keep a record of what you sent alongside a project snapshot, or bundle an entire project into a single `.longhand` archive.
+- **Submissions and backups:** Export samples by chapter range or word limit, keep a record of what you sent alongside a project snapshot, or bundle an entire project into a single `.longhand.zip` archive.
 
 ---
 
@@ -102,13 +102,13 @@ cargo run --release -p longhand
 > cargo run --release -p longhand --no-default-features
 > ```
 
-You can also open a project folder, a `longhand.toml` file, or a `.longhand` archive directly from the command line:
+You can also open a `.longhand` project folder, its `longhand.toml` file, or a `.longhand.zip` archive directly from the command line.
 
 ```sh
-cargo run --release -p longhand -- path/to/MyNovel
+cargo run --release -p longhand -- path/to/MyNovel.longhand
 ```
 
-To register Longhand with your Linux desktop environment so `.longhand` archives and `longhand.toml` files open with a double-click, build a release binary and run:
+To register Longhand with your Linux desktop environment so `.longhand.zip` archives and `longhand.toml` files open with a double-click, build a release binary and run:
 
 ```sh
 ./target/release/longhand install-desktop
@@ -142,10 +142,10 @@ You can also read the manual chapters directly here on GitHub:
 
 ## What a project looks like on disk
 
-Every novel is an ordinary folder of readable files:
+Longhand saves each novel in an ordinary folder of readable files. Move or copy the whole folder to keep everything together.
 
 ```text
-MyNovel/
+MyNovel.longhand/
 ├── longhand.toml          # Project title, author, and settings
 ├── manuscript/
 │   ├── structure.toml     # Reading order of folders and scenes

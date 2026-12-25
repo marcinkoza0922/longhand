@@ -1,4 +1,4 @@
-//! Unpacking tests for the `.longhand` archive, on crafted archives: what
+//! Unpacking tests for the `.longhand.zip` archive, on crafted archives: what
 //! unpacks, what is dropped or refused (zip slip, links, hooks, a missing
 //! manifest), and where it unpacks to.
 use std::io::{Cursor, Write as _};
@@ -64,12 +64,12 @@ fn refused(entries: &[(&str, Kind)]) -> String {
     let dir = tempfile::tempdir().unwrap();
     let inner = dir.path().join("in/deeper");
     fs::create_dir_all(&inner).unwrap();
-    let archive = inner.join("bad.longhand");
+    let archive = inner.join("bad.longhand.zip");
     craft(&archive, entries);
     let dest = inner.join("Harbour");
     let err = unpack(&archive, &dest).expect_err("refused");
     assert!(!dest.exists(), "nothing unpacked");
-    assert_eq!(tree(dir.path()), ["in/deeper/bad.longhand"], "nothing written anywhere");
+    assert_eq!(tree(dir.path()), ["in/deeper/bad.longhand.zip"], "nothing written anywhere");
     err.to_string()
 }
 
@@ -78,18 +78,18 @@ const MANIFEST: (&str, Kind) = ("Harbour/longhand.toml", Kind::File);
 #[test]
 fn a_well_formed_crafted_archive_unpacks() {
     let dir = tempfile::tempdir().unwrap();
-    let archive = dir.path().join("Harbour.longhand");
+    let archive = dir.path().join("Harbour.longhand.zip");
     craft(&archive, &[("Harbour/", Kind::Dir), MANIFEST, ("Harbour/notes/a.md", Kind::File)]);
     let dest = dir.path().join("Harbour");
     unpack(&archive, &dest).unwrap();
     assert!(dest.join("notes/a.md").is_file());
-    assert_eq!(history(&dest), ["Unpacked from Harbour.longhand"]);
+    assert_eq!(history(&dest), ["Unpacked from Harbour.longhand.zip"]);
 }
 
 #[test]
 fn git_hooks_are_never_unpacked() {
     let dir = tempfile::tempdir().unwrap();
-    let archive = dir.path().join("Harbour.longhand");
+    let archive = dir.path().join("Harbour.longhand.zip");
     let entries = [MANIFEST, ("Harbour/.git/HEAD", Kind::File), ("Harbour/.git/hooks/pre-commit", Kind::File)];
     craft(&archive, &entries);
     let dest = dir.path().join("Harbour");
@@ -122,7 +122,7 @@ fn an_unpacked_history_gets_a_fresh_config_and_nothing_that_runs_programs() {
     fs::create_dir_all(git.join("worktrees/other")).unwrap();
     fs::write(git.join("worktrees/other/gitdir"), "/elsewhere/.git\n").unwrap();
 
-    let archive = dir.path().join("Harbour.longhand");
+    let archive = dir.path().join("Harbour.longhand.zip");
     write(&root, &archive, ArchiveOptions { include_history: true }).unwrap();
     assert!(
         names(&archive).contains(&"Harbour/.git/hooks/post-checkout".to_owned()),
@@ -165,12 +165,12 @@ fn an_unpacked_history_gets_a_fresh_config_and_nothing_that_runs_programs() {
 #[test]
 fn a_git_file_pointing_elsewhere_is_dropped() {
     let dir = tempfile::tempdir().unwrap();
-    let archive = dir.path().join("Harbour.longhand");
+    let archive = dir.path().join("Harbour.longhand.zip");
     craft(&archive, &[MANIFEST, ("Harbour/.git", Kind::File), ("Harbour/.GIT/hooks/pre-commit", Kind::File)]);
     let dest = dir.path().join("Harbour");
     unpack(&archive, &dest).unwrap();
     assert!(dest.join(".git").is_dir(), "a repository of its own");
-    assert_eq!(history(&dest), ["Unpacked from Harbour.longhand"]);
+    assert_eq!(history(&dest), ["Unpacked from Harbour.longhand.zip"]);
     assert!(!tree(&dest).iter().any(|p| p.ends_with("hooks/pre-commit")), "{:?}", tree(&dest));
 }
 
@@ -249,7 +249,7 @@ fn a_failure_while_unpacking_removes_what_was_unpacked() {
 
     // An empty folder chosen as the destination stays, empty.
     let dir = tempfile::tempdir().unwrap();
-    let archive = dir.path().join("bad.longhand");
+    let archive = dir.path().join("bad.longhand.zip");
     craft(&archive, &entries);
     let dest = dir.path().join("Chosen");
     fs::create_dir_all(&dest).unwrap();
@@ -262,7 +262,7 @@ fn a_failure_while_unpacking_removes_what_was_unpacked() {
 fn the_destination_must_be_new_or_empty() {
     let dir = tempfile::tempdir().unwrap();
     let root = project(dir.path());
-    let archive = dir.path().join("Harbour.longhand");
+    let archive = dir.path().join("Harbour.longhand.zip");
     write(&root, &archive, ArchiveOptions::default()).unwrap();
 
     let full = dir.path().join("Full");
@@ -284,20 +284,20 @@ fn the_destination_must_be_new_or_empty() {
 #[test]
 fn default_destination_adds_a_number_when_taken() {
     let dir = tempfile::tempdir().unwrap();
-    let archive = dir.path().join("Harbour.longhand");
-    assert_eq!(default_destination(&archive), dir.path().join("Harbour"));
-    fs::create_dir_all(dir.path().join("Harbour")).unwrap();
-    assert_eq!(default_destination(&archive), dir.path().join("Harbour (2)"));
-    fs::write(dir.path().join("Harbour (2)"), "a file counts too").unwrap();
-    fs::create_dir_all(dir.path().join("Harbour (3)")).unwrap();
-    assert_eq!(default_destination(&archive), dir.path().join("Harbour (4)"));
-    assert_eq!(default_destination(Path::new("Book.longhand")), PathBuf::from("Book"));
+    let archive = dir.path().join("Harbour.longhand.zip");
+    assert_eq!(default_destination(&archive), dir.path().join("Harbour.longhand"));
+    fs::create_dir_all(dir.path().join("Harbour.longhand")).unwrap();
+    assert_eq!(default_destination(&archive), dir.path().join("Harbour (2).longhand"));
+    fs::write(dir.path().join("Harbour (2).longhand"), "a file counts too").unwrap();
+    fs::create_dir_all(dir.path().join("Harbour (3).longhand")).unwrap();
+    assert_eq!(default_destination(&archive), dir.path().join("Harbour (4).longhand"));
+    assert_eq!(default_destination(Path::new("Book.longhand.zip")), PathBuf::from("Book.longhand"));
 }
 
 #[test]
 fn a_repository_inside_the_project_is_unpacked_without_its_git_folder() {
     let dir = tempfile::tempdir().unwrap();
-    let archive = dir.path().join("Harbour.longhand");
+    let archive = dir.path().join("Harbour.longhand.zip");
     // Crafted: Longhand's own archives leave these out when packing.
     let entries = [
         MANIFEST,

@@ -1,4 +1,4 @@
-//! Tests for the `.longhand` project archive: packing, and unpacking safely.
+//! Tests for the `.longhand.zip` project archive: packing, and unpacking safely.
 //! This file holds the shared helpers; the tests are in `packing` and `unpacking`.
 use std::fs;
 use std::path::{Path, PathBuf};

@@ -1,4 +1,4 @@
-//! Packing tests for the `.longhand` archive: round trips with and without
+//! Packing tests for the `.longhand.zip` archive: round trips with and without
 //! history, what is left out, and the file metadata that survives.
 use std::io::{Cursor, Write as _};
 
@@ -7,10 +7,30 @@ use zip::write::SimpleFileOptions;
 use super::*;
 
 #[test]
+fn the_archive_and_project_can_share_a_directory() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("Draft 1.2.longhand");
+    let project = Project::create(&root, "Draft 1.2").unwrap();
+    let archive = archive_path(root.clone());
+    assert_eq!(archive, dir.path().join("Draft 1.2.longhand.zip"));
+    assert_eq!(archive_path(archive.clone()), archive);
+    assert_eq!(archive_path(dir.path().join("Draft 1.2.zip")), archive);
+    assert_eq!(archive_path(dir.path().join("Draft 1.2")), archive);
+    write(&root, &archive, ArchiveOptions::default()).unwrap();
+    assert!(is_archive(&archive));
+    assert!(names(&archive).contains(&"Draft 1.2.longhand/longhand.toml".to_owned()));
+    let dest = default_destination(&archive);
+    assert_eq!(dest, dir.path().join("Draft 1.2 (2).longhand"));
+    let copy = Project::open(unpack(&archive, &dest).unwrap()).unwrap();
+    assert_eq!(copy.title(), "Draft 1.2");
+    assert_eq!(project.manifest.id, copy.manifest.id);
+}
+
+#[test]
 fn a_full_disk_at_sync_leaves_the_previous_archive_intact() {
     let dir = tempfile::tempdir().unwrap();
     let root = project(dir.path());
-    let dest = dir.path().join("out/Novel.longhand");
+    let dest = dir.path().join("out/Novel.longhand.zip");
     write(&root, &dest, ArchiveOptions::default()).unwrap();
     let previous = fs::read(&dest).unwrap();
     fs::write(root.join("research/new"), "Another file").unwrap();
@@ -26,7 +46,7 @@ fn a_full_disk_at_sync_leaves_the_previous_archive_intact() {
 fn round_trip_without_history() {
     let dir = tempfile::tempdir().unwrap();
     let root = project(dir.path());
-    let archive = dir.path().join("out/Harbour.longhand");
+    let archive = dir.path().join("out/Harbour.longhand.zip");
     let summary = write(&root, &archive, ArchiveOptions::default()).unwrap();
 
     let names = names(&archive);
@@ -40,7 +60,7 @@ fn round_trip_without_history() {
     assert_eq!(summary.bytes, fs::metadata(&archive).unwrap().len());
     assert!(summary.skipped.is_empty());
     let leftovers: Vec<_> = fs::read_dir(dir.path().join("out")).unwrap().map(|e| e.unwrap().file_name()).collect();
-    assert_eq!(leftovers, ["Harbour.longhand"], "no temporary file left behind");
+    assert_eq!(leftovers, ["Harbour.longhand.zip"], "no temporary file left behind");
 
     // Every entry is deflated, with a Unix-style relative path.
     let mut zip = ZipArchive::new(fs::File::open(&archive).unwrap()).unwrap();
@@ -60,7 +80,7 @@ fn round_trip_without_history() {
     assert!(fs::read_to_string(dest.join(".gitignore")).unwrap().lines().any(|l| l == "exports/"));
 
     // A new history, of one commit, holding every file.
-    assert_eq!(history(&dest), ["Unpacked from Harbour.longhand"]);
+    assert_eq!(history(&dest), ["Unpacked from Harbour.longhand.zip"]);
     let mut files: Vec<String> = tree(&dest).into_iter().filter(|p| !p.starts_with(".git/")).collect();
     files.sort();
     let mut expected: Vec<String> =
@@ -77,7 +97,7 @@ fn round_trip_with_history() {
     let before = history(&root);
     assert_eq!(before.len(), 2);
 
-    let archive = dir.path().join("Harbour.longhand");
+    let archive = dir.path().join("Harbour.longhand.zip");
     write(&root, &archive, ArchiveOptions { include_history: true }).unwrap();
     let names = names(&archive);
     assert!(names.contains(&"Harbour/.git/HEAD".to_owned()), "{names:?}");
@@ -93,13 +113,13 @@ fn round_trip_with_history() {
 fn an_archive_inside_the_project_leaves_itself_out() {
     let dir = tempfile::tempdir().unwrap();
     let root = project(dir.path());
-    let archive = root.join("research/Harbour.longhand");
+    let archive = root.join("research/Harbour.longhand.zip");
     write(&root, &archive, ArchiveOptions::default()).unwrap();
     // Again, over the first: neither the old archive nor the new one's
     // temporary file goes in.
     write(&root, &archive, ArchiveOptions::default()).unwrap();
     let names = names(&archive);
-    assert!(!names.iter().any(|n| n.ends_with(".longhand") || n.ends_with(".tmp")), "{names:?}");
+    assert!(!names.iter().any(|n| n.ends_with(".longhand.zip") || n.ends_with(".tmp")), "{names:?}");
     assert!(names.contains(&"Harbour/research/map.txt".to_owned()));
     let research: Vec<_> = fs::read_dir(root.join("research")).unwrap().map(|e| e.unwrap().file_name()).collect();
     assert_eq!(research.len(), 2, "{research:?}");
@@ -109,7 +129,7 @@ fn an_archive_inside_the_project_leaves_itself_out() {
 fn a_relative_project_path_still_names_the_folder() {
     let dir = tempfile::tempdir().unwrap();
     let root = project(dir.path());
-    let archive = dir.path().join("a.longhand");
+    let archive = dir.path().join("a.longhand.zip");
     write(&root.join("research/.."), &archive, ArchiveOptions::default()).unwrap();
     assert!(names(&archive).iter().all(|n| n.starts_with("Harbour/")));
 }
@@ -118,9 +138,9 @@ fn a_relative_project_path_still_names_the_folder() {
 fn only_projects_are_archived() {
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir_all(dir.path().join("loose")).unwrap();
-    let err = write(&dir.path().join("loose"), &dir.path().join("x.longhand"), ArchiveOptions::default()).unwrap_err();
+    let err = write(&dir.path().join("loose"), &dir.path().join("x.longhand.zip"), ArchiveOptions::default()).unwrap_err();
     assert!(matches!(err, Error::NotAProject(_)), "{err}");
-    assert!(!dir.path().join("x.longhand").exists());
+    assert!(!dir.path().join("x.longhand.zip").exists());
 }
 
 #[cfg(unix)]
@@ -131,7 +151,7 @@ fn links_are_skipped_and_reported() {
     fs::write(dir.path().join("secret.txt"), "outside").unwrap();
     std::os::unix::fs::symlink(dir.path().join("secret.txt"), root.join("research/secret.txt")).unwrap();
     std::os::unix::fs::symlink(dir.path(), root.join("notes/everything")).unwrap();
-    let archive = dir.path().join("Harbour.longhand");
+    let archive = dir.path().join("Harbour.longhand.zip");
     let summary = write(&root, &archive, ArchiveOptions::default()).unwrap();
     assert_eq!(summary.skipped, ["notes/everything", "research/secret.txt"]);
     let names = names(&archive);
@@ -153,7 +173,7 @@ fn modification_times_and_permissions_survive() {
         fs::set_permissions(root.join("research/tool.sh"), fs::Permissions::from_mode(0o755)).unwrap();
     }
 
-    let archive = dir.path().join("Harbour.longhand");
+    let archive = dir.path().join("Harbour.longhand.zip");
     write(&root, &archive, ArchiveOptions::default()).unwrap();
     let mut zip = ZipArchive::new(fs::File::open(&archive).unwrap()).unwrap();
     let entry = zip.by_name("Harbour/research/map.txt").unwrap();
@@ -199,7 +219,7 @@ fn a_repository_inside_the_project_is_packed_without_its_git_folder() {
     commit(&root, "Drew a map");
 
     for include_history in [false, true] {
-        let archive = dir.path().join("Harbour.longhand");
+        let archive = dir.path().join("Harbour.longhand.zip");
         let summary = write(&root, &archive, ArchiveOptions { include_history }).unwrap();
         assert_eq!(summary.skipped, ["research/harbours/.git"]);
         let names = names(&archive);

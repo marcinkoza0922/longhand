@@ -182,7 +182,7 @@ fn rechecks_edits_before_overwriting_a_file(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(notice(&workspace, cx).unwrap().starts_with("Export stopped"));
     assert_eq!(fs::read_to_string(&file).unwrap(), "Previous draft");
-    let archive = root.join("Draft.longhand");
+    let archive = root.join("Draft.longhand.zip");
     workspace.update(cx, |ws, cx| ws.archive_to(archive.clone(), false, cx));
     cx.run_until_parked();
     assert!(!archive.exists());
@@ -288,16 +288,11 @@ fn the_project_archive_asks_for_its_file(cx: &mut TestAppContext) {
     let folder = export_as("Novel", cx);
     assert_eq!(folder, root.join("exports"));
     workspace.read_with(cx, |ws, _| assert!(ws.export_state.archive_history, "remembered"));
-    // Until archives are built, the error; then the archive.
-    let archive = root.join("exports/Novel.longhand");
-    if archive.is_file() {
-        let (message, path) = info(&workspace, cx).unwrap();
-        assert!(message.starts_with("Exported the project to Novel.longhand ("), "{message}");
-        assert_eq!(path.as_deref().map(Path::new), Some(archive.as_path()));
-    } else {
-        let notice = notice(&workspace, cx).unwrap();
-        assert!(notice.starts_with("Couldn't export Novel.longhand: "), "{notice}");
-    }
+    let archive = root.join("exports/Novel.longhand.zip");
+    assert!(archive.is_file());
+    let (message, path) = info(&workspace, cx).unwrap();
+    assert!(message.starts_with("Exported the project to Novel.longhand.zip ("), "{message}");
+    assert_eq!(path.as_deref().map(Path::new), Some(archive.as_path()));
 }
 
 #[gpui::test]

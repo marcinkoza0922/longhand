@@ -32,7 +32,7 @@ Add a new module `crates/longhand-core/src/media.rs` (with submodules
     files into `media/` by default while keeping existing `research/` cover
     paths valid.
 - **Archive and VCS:**
-  - `.longhand` archive packing (`crates/longhand-core/src/export/archive.rs`)
+  - `.longhand.zip` archive packing (`crates/longhand-core/src/export/archive.rs`)
     already packs project folders other than `.git` and `exports/`; verify
     `media/` is included and tested.
   - Git large-file checks (`crates/longhand-core/src/vcs/`) treat `media/`

@@ -161,11 +161,11 @@ fn render_actions(cx: &mut Context<LonghandApp>) -> Div {
                 .on_click(cx.listener(|this, _, window, cx| this.show_import_options(window, cx))),
         )
         .child(div().mt_3().font_semibold().child("Open"))
-        .child(button("open-project", "Open project…", "Open an existing project folder", &OpenProject))
+        .child(button("open-project", "Open project…", "Choose a .longhand project folder", &OpenProject))
         .child(button(
             "open-archive",
             "Open project archive…",
-            "Unpack a .longhand file into a folder and open it",
+            "Unpack a .longhand.zip file into a folder and open it",
             &OpenArchive,
         ))
         .child(div().debug_selector(|| "open-sample".into()).child(

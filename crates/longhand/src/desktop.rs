@@ -1,6 +1,6 @@
 //! `longhand install-desktop` (`docs/design/import-export/export.md`,
 //! "Project archive"): a desktop entry for Longhand, and shared-mime-info
-//! types for the `.longhand` archive and a project's `longhand.toml`, so
+//! types for the `.longhand.zip` archive and a project's `longhand.toml`, so
 //! both open in Longhand with a double-click. Linux desktops only; under
 //! `$XDG_DATA_HOME` (`~/.local/share`).
 
@@ -42,7 +42,7 @@ pub fn run(mut args: impl Iterator<Item = OsString>) -> i32 {
     }
     refresh("update-mime-database", &data.join("mime"));
     refresh("update-desktop-database", &data.join("applications"));
-    println!("Longhand now opens .longhand archives and longhand.toml files from your file manager.");
+    println!("Longhand now opens .longhand.zip archives and longhand.toml files from your file manager.");
     0
 }
 
@@ -97,7 +97,7 @@ fn mime_package() -> String {
   <mime-type type="{ARCHIVE_TYPE}">
     <comment>Longhand project archive</comment>
     <sub-class-of type="application/zip"/>
-    <glob pattern="*.longhand"/>
+    <glob pattern="*.longhand.zip"/>
   </mime-type>
   <mime-type type="{PROJECT_TYPE}">
     <comment>Longhand project</comment>
@@ -165,7 +165,7 @@ mod tests {
         assert!(entry.contains("\nCategories=Office;"), "{entry}");
         let mime = std::fs::read_to_string(&written[1]).unwrap();
         assert!(mime.contains(r#"<mime-type type="application/x-longhand">"#), "{mime}");
-        assert!(mime.contains(r#"<glob pattern="*.longhand"/>"#), "{mime}");
+        assert!(mime.contains(r#"<glob pattern="*.longhand.zip"/>"#), "{mime}");
         assert!(mime.contains("<comment>Longhand project archive</comment>"), "{mime}");
         let icon = std::fs::read_to_string(&written[2]).unwrap();
         assert!(icon.contains("<svg "), "{icon}");

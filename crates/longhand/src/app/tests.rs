@@ -5,19 +5,24 @@ use gpui::TestAppContext;
 use super::{LonghandApp, Screen, is_archive};
 
 #[test]
-fn archives_are_longhand_files() {
+fn only_longhand_zip_files_are_archives() {
     let dir = tempfile::tempdir().unwrap();
-    let archive = dir.path().join("Harbour.longhand");
+    let archive = dir.path().join("Harbour.longhand.zip");
     std::fs::write(&archive, "PK").unwrap();
     assert!(is_archive(&archive));
-    let upper = dir.path().join("Harbour.LONGHAND");
+    let upper = dir.path().join("Harbour.LONGHAND.ZIP");
     std::fs::write(&upper, "PK").unwrap();
     assert!(is_archive(&upper));
-    // A folder named so is a project folder, and other files aren't archives.
-    let folder = dir.path().join("Odd.longhand");
+    let unrelated = dir.path().join("Harbour.zip");
+    std::fs::write(&unrelated, "PK").unwrap();
+    assert!(!is_archive(&unrelated));
+    let folder = dir.path().join("Harbour.longhand");
     std::fs::create_dir(&folder).unwrap();
     assert!(!is_archive(&folder));
-    assert!(!is_archive(&dir.path().join("Missing.longhand")));
+    let directory = dir.path().join("Folder.longhand.zip");
+    std::fs::create_dir(&directory).unwrap();
+    assert!(!is_archive(&directory));
+    assert!(!is_archive(&dir.path().join("Missing.longhand.zip")));
     let toml = dir.path().join("longhand.toml");
     std::fs::write(&toml, "").unwrap();
     assert!(!is_archive(&toml));
@@ -26,7 +31,7 @@ fn archives_are_longhand_files() {
 #[gpui::test]
 fn launch_reads_the_last_project_but_an_explicit_path_takes_priority(cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().unwrap();
-    let project = longhand_core::Project::create(dir.path().join("novel"), "The Harbour").unwrap();
+    let project = longhand_core::Project::create(dir.path().join("The Harbour.longhand"), "The Harbour").unwrap();
     let startup = cx.update(|cx| {
         gpui_kit::init(cx);
         let mut config = crate::config::Config::default();
@@ -57,7 +62,7 @@ fn opening_an_archive_asks_where_to_unpack_it(cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().unwrap();
     // Not a real archive: unpacking it fails, before archives are built
     // and after.
-    let archive = dir.path().join("Harbour.longhand");
+    let archive = dir.path().join("Harbour.longhand.zip");
     std::fs::write(&archive, "not a zip file").unwrap();
     let (app, cx) = cx.add_window_view({
         let archive = archive.clone();
@@ -75,7 +80,7 @@ fn opening_an_archive_asks_where_to_unpack_it(cx: &mut TestAppContext) {
     app.read_with(cx, |app, _| {
         assert!(matches!(app.screen, Screen::Welcome));
         let error = app.error.as_deref().unwrap_or_default();
-        assert!(error.starts_with("Couldn't unpack Harbour.longhand: "), "{error}");
+        assert!(error.starts_with("Couldn't unpack Harbour.longhand.zip: "), "{error}");
     });
 }
 

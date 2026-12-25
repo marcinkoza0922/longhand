@@ -16,6 +16,7 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::entity::{EntityType, GenrePreset, WorldSetting};
+use longhand_core::filename::project_folder;
 use longhand_core::levels::{ProjectPreset, SpecialLeaf};
 use longhand_core::{Project, Slug};
 
@@ -157,7 +158,7 @@ impl NewProjectForm {
         if title.contains('/') || title.contains('\\') || title == "." || title == ".." {
             return Err("Project name cannot contain path separators.".into());
         }
-        Ok((self.location.join(&title), title))
+        Ok((project_folder(self.location.join(&title)), title))
     }
 
     fn selected_types(&self) -> Vec<(Slug, EntityType)> {
@@ -205,7 +206,7 @@ impl NewProjectForm {
         let preview_path = if title.is_empty() {
             self.location.display().to_string()
         } else {
-            self.location.join(&title).display().to_string()
+            project_folder(self.location.join(&title)).display().to_string()
         };
 
         let mut presets = v_flex().gap_1();

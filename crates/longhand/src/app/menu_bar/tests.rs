@@ -325,8 +325,8 @@ fn snapshot_buttons_compare_and_open_the_copy_as_a_new_project(cx: &mut TestAppC
     cx.run_until_parked();
     click("copy", cx);
     assert!(cx.did_prompt_for_new_path());
-    let dest = dir.path().join("new");
-    cx.simulate_new_path_selection(|_| Some(dest.clone()));
+    let dest = dir.path().join("new.longhand");
+    cx.simulate_new_path_selection(|_| Some(dir.path().join("new")));
     cx.run_until_parked();
     let copy = Project::open(&dest).unwrap();
     let source = Project::open(&root).unwrap();

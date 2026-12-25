@@ -3,8 +3,29 @@
 //! between systems, so what Windows refuses is refused everywhere.
 
 use std::cmp::Ordering;
+use std::path::{Path, PathBuf};
 
 use crate::{Error, Result};
+
+/// New project folders get a suffix. Existing projects are identified by their manifest.
+pub const PROJECT_EXTENSION: &str = "longhand";
+
+/// Keep dots in the title and accept a suffix supplied in a save dialog.
+pub fn project_folder(mut path: PathBuf) -> PathBuf {
+    if !path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case(PROJECT_EXTENSION)) {
+        path.add_extension(PROJECT_EXTENSION);
+    }
+    path
+}
+
+/// The folder name without the optional project suffix, for naming a copy.
+pub fn project_stem(path: &Path) -> &std::ffi::OsStr {
+    if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case(PROJECT_EXTENSION)) {
+        path.file_stem().unwrap_or_default()
+    } else {
+        path.file_name().unwrap_or_default()
+    }
+}
 
 /// The longest name, in characters, and in bytes: file systems commonly
 /// allow 255 bytes, and the number of a second file, the extension and what
@@ -115,6 +136,16 @@ pub fn natural_cmp(a: &str, b: &str) -> Ordering {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn project_names_keep_dots_and_only_strip_the_project_suffix() {
+        let root = project_folder("Draft 1.2".into());
+        assert_eq!(root, Path::new("Draft 1.2.longhand"));
+        assert_eq!(project_folder(root.clone()), root);
+        assert_eq!(project_stem(&root), "Draft 1.2");
+        assert_eq!(project_stem(Path::new("Draft 1.2")), "Draft 1.2");
+        assert_eq!(project_folder("A.LONGHAND".into()), Path::new("A.LONGHAND"));
+    }
 
     #[test]
     fn names_a_file_system_refuses() {

@@ -3,6 +3,7 @@
 use std::sync::{Arc, Mutex};
 
 use gpui_kit::*;
+use longhand_core::filename::{project_folder, project_stem};
 use longhand_core::manifest::Versioning;
 use longhand_core::vcs::snapshot::{self, Snapshot};
 use longhand_core::vcs::snapshot::submission::{Record, Summary};
@@ -150,11 +151,11 @@ impl Workspace {
     pub(super) fn copy_revision(&mut self, commit: String, label: String, window: &mut Window, cx: &mut Context<Self>) {
         let root = self.project.root().to_path_buf();
         let parent = root.parent().unwrap_or(&root);
-        let name = format!("{} copy", root.file_name().unwrap_or_default().display());
-        let dest = cx.prompt_for_new_path(parent, Some(&name));
+        let name = project_folder(format!("{} copy", project_stem(&root).display()).into());
+        let dest = cx.prompt_for_new_path(parent, name.to_str());
         cx.spawn_in(window, async move |this, cx| {
             let dest = match dest.await {
-                Ok(Ok(Some(dest))) => dest,
+                Ok(Ok(Some(dest))) => project_folder(dest),
                 Ok(Err(e)) => {
                     this.update(cx, |ws, cx| ws.report(format!("Couldn't choose a folder. {e}").into(), cx)).ok();
                     return;

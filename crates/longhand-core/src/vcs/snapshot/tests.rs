@@ -109,7 +109,7 @@ fn archives_keep_names_but_need_history_to_recover_them() {
     assert_eq!(draft.held_back, ["research/map.png"]);
     assert_eq!(draft.ignored, ["research/private/page"]);
     for include_history in [true, false] {
-        let archive = dir.path().join("novel.longhand");
+        let archive = dir.path().join("novel.longhand.zip");
         archive::write(root, &archive, ArchiveOptions { include_history }).unwrap();
         let folder = archive::unpack(&archive, &dir.path().join(include_history.to_string())).unwrap();
         assert!(folder.join("research/map.png").exists());
