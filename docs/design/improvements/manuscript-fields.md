@@ -1,4 +1,14 @@
-# Custom manuscript fields (milestone 43)
+# Custom manuscript fields (milestone 43 — retired)
+
+> [!IMPORTANT]
+> **Retired / superseded by [Codex schema redesign and manuscript field simplification](codex-schema-redesign/README.md).**
+> Custom manuscript fields (`[[manuscript.field]]`, `SceneMeta::custom`,
+> `Section::custom`, and the Folder/Document branch in Schemas) have been
+> removed. Scenes now carry two built-in optional metadata fields:
+> **`location`** (referencing a Codex `location` or subtype and feeding travel
+> audits) and **`author`** (inheriting from enclosing folder → manuscript
+> byline → project author). Folders also carry an optional **`author`**
+> override. The original specification is kept below for historical context.
 
 Give a chapter a *Dramatic question*, a scene a *Location* from the
 Codex and an act a *Turning point*. A writer who adds no fields keeps
@@ -9,7 +19,7 @@ brings the same values to cards, columns and filters.
 
 In **Project settings › Schemas**, choose **Document** or **Folder**
 (replacing per-level manuscript schemas in
-[format 11](../sections/manuscript-levels.md#planning-fields-and-views);
+[format 11](../sections/manuscript-levels.md#built-in-fields-and-views);
 existing legacy level field targets remain preserved on disk). Define a
 name, stable key, kind, optional help and display order. Show a sample
 control while editing. The inspector for that kind of item shows the

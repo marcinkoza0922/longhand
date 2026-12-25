@@ -16,8 +16,8 @@ pub(super) const SETTINGS: &[Setting] = &[
         key: "manuscript.level",
         page: SCHEMAS,
         group: "Project",
-        name: "Manuscript fields",
-        description: "Choose a role to edit the fields shared by its documents and folders.",
+        name: "Collation hints",
+        description: "Assign optional hints and draft exclusions from the binder.",
         keywords: &["project", "manuscript", "series", "part", "chapter", "act", "book", "volume", "structure", "hierarchy", "levels", "sections", "prologue"],
         control: Control::Levels,
         default: Lit::Absent,
@@ -28,8 +28,8 @@ pub(super) const SETTINGS: &[Setting] = &[
         key: "manuscript.field",
         page: SCHEMAS,
         group: "Schemas",
-        name: "Project and Codex schemas",
-        description: "Edit Codex types, subtypes and custom fields.",
+        name: "Codex schemas",
+        description: "Show or hide built-in fields, manage custom fields, and create subtypes.",
         keywords: &[
             "project",
             "codex",
@@ -48,7 +48,7 @@ pub(super) const SETTINGS: &[Setting] = &[
         ],
         control: Control::Fields,
         default: Lit::Absent,
-        manual: "structure.md#planning-fields",
+        manual: "codex.md#the-type-editor",
     },
     // ---- All manuscripts: Units & Travel ------------------------------------
     Setting {

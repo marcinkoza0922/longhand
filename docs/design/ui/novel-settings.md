@@ -55,15 +55,17 @@ Reset removes an override and restores inheritance.
 
 - **Novel**: Title, Author · Startup view (overrides the
   writer's Startup setting).
-- **Schemas** lists **Folder** and **Document**
-  [planning fields](../improvements/manuscript-fields.md) alongside
-  [Codex types](../sections/codex.md) on the left (there is no manuscript
-  level schema; see [Manuscript folders, documents and hints](../sections/manuscript-levels.md#planning-fields-and-views)).
-  Add, edit, drag to reorder or delete fields on the right. Legacy field
-  targets already on disk stay readable. Codex types retain their hierarchy.
-  Use **+** for a subtype and drag types to move them. **Type details…**
-  edits the name, plural and icon. Subtypes can disable inherited fields.
-  Only empty types can be deleted.
+- **Schemas** manages [Codex types](../sections/codex.md) only (custom
+  manuscript fields were removed in favor of built-in `location` and `author`;
+  see [Manuscript folders, documents and hints](../sections/manuscript-levels.md#built-in-fields-and-views)).
+  The 16 built-in top-level types are fixed and always present; use **+** to
+  add a subtype, and drag subtypes to reparent within the same top-level
+  family. On the right, **Built-in & inherited fields** offer **Hide** /
+  **Show** toggles (with bidirectional overrides on subtypes), while **Custom
+  fields** can be added, edited, reordered or deleted. **Type details…** shows
+  fixed name and plural on built-in types (icon and **Show in binder even when
+  empty** remain editable) and edits all properties on subtypes. Only subtypes
+  can be deleted.
 - [Templates](../improvements/chapter-and-scene-templates.md) lists shared chapter and scene templates and opens a modal dialog to create or edit a template with a live preview of headings, first-scene choices, marker and POV defaults. Each manuscript can offer a different selection.
 - **Language**: Dialect · Dictionary (a list; the same words as "Add to
   dictionary") · Grammar rules: every Harper rule with a switch, its

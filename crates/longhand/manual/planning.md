@@ -29,12 +29,8 @@ starts with the highest level that has one. Otherwise it starts with scenes.
 Switch between the outline and the corkboard to keep your place.
 
 Open **Synopses** ({manuscript_view::ChooseContent}) and choose **Titles only**
-to scan the sequence, or choose a [planning field](structure.md#planning-fields)
-to read the same detail across the book. Try a closing beat for each chapter.
-For a field that points to another scene, follow the link to see the destination.
-Use **Back to** on the destination to return. If it’s outside the current
-view, it opens in the editor instead. The distance counts scenes and words
-between the two, leaving out both endpoints.
+to scan the sequence. For built-in [scene and folder metadata](structure.md#scene-and-folder-metadata)
+(**Location** and **Author**), show their optional columns in the Outline.
 Longhand remembers the choice for each level. Press the same key and type a
 level name to change levels from the keyboard. Type a part or chapter name to
 jump to a top-level section in the current view.
@@ -54,14 +50,9 @@ You can combine a thread, a POV, a status and **Missing synopsis**. The number n
 
 Corkboard, Outline and **Threads** in **Scenes** mode share these filters, even side by side. In Threads, filtered scenes keep their place so you can see the distance between appearances. The binder, Continuous draft and exports still include the full manuscript. The filters clear when you close the project or when they would hide a scene you just created or brought back with Undo.
 
-You can also filter by [planning fields](structure.md#planning-fields).
-Try choosing *Clue* under *Purpose* and *Missing* under *Chapter synopsis*.
-You’ll see the clue scenes in chapters whose synopsis is still blank.
-Pick a second choice or reference in the same field to include either.
-For text, choose **Contains…**. For numbers and dates, choose **Range…**
-and enter a value or a range like `2..8`, `..8` or `1182-02-14..`.
-Both ends count. Check the count in the preview before applying.
-Choose an active filter to remove it, even if the field has gone away.
+You can combine filters for thread, POV, status and **Missing synopsis**;
+built-in [scene and folder metadata](structure.md#scene-and-folder-metadata)
+(**Location** and **Author**) can also be viewed as columns in the Outline.
 
 ## The corkboard
 <!-- keywords: index cards, storyboard, plan, synopsis, rearrange scenes, scrivener, plotter, beat sheet, kanban, columns -->

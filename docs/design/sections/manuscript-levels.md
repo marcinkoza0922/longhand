@@ -107,19 +107,23 @@ project (formats 4 through 10) requires no rewrite: legacy `role` or
 existing custom field data stays intact. The first write of `excluded` or
 `hint` upgrades the manifest to format 11.
 
-## Planning fields and views
+## Built-in fields and views
 
-- **Planning fields**: Project settings offers shared
-  [planning fields](../improvements/manuscript-fields.md) for **Folders**
-  and **Documents** alongside Codex types (preserving any legacy level field
-  keys already on disk).
+- **Built-in `location` and `author`**: Custom manuscript fields have been
+  removed (see [manuscript-fields.md](../improvements/manuscript-fields.md)).
+  Scenes have two built-in optional fields — `location` (referencing a Codex
+  `location` or subtype and feeding travel audits) and `author` (inheriting
+  from enclosing folders, manuscript byline, or project author when blank).
+  Folders also support an optional `author` override in
+  `manuscript/structure.toml`.
 - **Live story views & word counts**: Word counts, Progress, Timeline,
   Knowledge Matrix, Thread Graph and Findings follow the active draft —
   all non-excluded documents in binder order, grouped by the default
   [Collation](collation.md).
 - **Agents**: `list_structure` returns the binder tree with each item's
-  `kind` (`folder` or `document`), `excluded` state and optional `hint`,
-  alongside the default collated chapter grouping.
+  `kind` (`folder` or `document`), `excluded` state, optional `hint`, and
+  `author` / `effective_author`, alongside the default collated chapter
+  grouping.
 - **Imports**: Scrivener, DOCX, ODT and Markdown imports create plain
   folders and documents in reading order, applying hints (`part`, `chapter`,
   and `excluded` for Scrivener items with `IncludeInCompile = No`) where the

@@ -36,11 +36,14 @@ story, so it belongs here.
 
 ## Types with no entries
 
-A new novel's Codex is Characters, Events and Locations (with Timeline and
-Knowledge Matrix under the World divider). The other types it comes with
-(Institutions, Items, Factions, Polities, Species, Vehicles, Concepts) are
-listed once they have an entry, and Calendars once the novel has one of its
-own. The types stay on disk, so agents see no difference.
+A new novel's Codex comes with **16 fixed top-level entity types** (plus the
+built-in **Calendars** section): **Characters**, **Locations**, **Events**,
+**Polities**, **Institutions**, **Factions**, **Items**, **Vehicles**,
+**Races**, **Creatures**, **Plants**, **Languages**, **Magic**,
+**Technology**, **Cultures** and **Concepts**. Characters, Events and
+Locations are listed immediately (alongside Timeline and Knowledge Matrix
+under the World divider); the other 13 appear once they have an entry, and
+Calendars once the novel has one of its own.
 
 - **New entry…** is the only creation command on the Codex row. Its **+**
   opens the picker directly, showing each type's icon with parent types always
@@ -54,29 +57,35 @@ own. The types stay on disk, so agents see no difference.
 - Each Codex type (and subtype) also supports an explicit `show_when_empty`
   boolean in `codex/types/<id>.toml`, toggled in **Project settings › Schemas**
   (in the Codex overview, the type header, and **Type details…**), so writers
-  can declare any default level visible or hidden when empty.
-- A type the writer made is listed by default unless `show_when_empty = false`,
+  can declare any built-in type or subtype visible or hidden when empty.
+- A writer-created subtype is listed by default unless `show_when_empty = false`,
+  default prebaked character subtypes inherit their parent's default visibility,
   and a filter finds every type.
-- Any type, including the six defaults, can be deleted from **Project settings › Schemas**
-  (with a red **Delete type…** button) or the binder. When a type or its
-  subtypes have entries, Longhand saves a snapshot in History
-  first and lets the writer reassign them to another type, move them to Notes,
-  or delete them with the type.
+- Top-level built-in types have fixed `id`, `name`, `plural` and built-in
+  fields — they cannot be created, renamed, reparented or deleted. Deleting a
+  built-in type's `.toml` file on disk resets it to its defaults on refresh.
+  **Subtypes** can be deleted from **Project settings › Schemas** (with a red
+  **Delete type…** button) or the binder. When a subtype or its children have
+  entries, Longhand saves a snapshot in History first and lets the writer
+  reassign them to another type, move them to Notes, or delete them with the
+  subtype.
 - No row shows a count of zero: not a type, a subtype, a chapter or a scene.
 
 ## Subtypes
 
 Subtypes replace the earlier groups concept. A subtype is a full Codex type
-with a `parent` pointing to another type (e.g., Character › Main, Supporting,
-Minor). Subtypes inherit their parent's fields by default, and can add their
-own fields or disable inherited ones.
+with a `parent` pointing to another type in the same top-level family (e.g.,
+Character › Main, Supporting, Minor). Subtypes inherit their parent's fields
+and visibility by default, can add custom fields, and can bidirectionally
+**hide** inherited visible fields or **re-show** ancestor-hidden fields.
 
 ```toml
 # codex/types/character-main.toml
 name = "Main"
 plural = "main-characters"
 parent = "character"
-disabled_fields = ["born"]  # optional: inherited field keys disabled here
+hidden_fields = ["born"]  # optional: hide inherited fields here
+shown_fields = []         # optional: re-show ancestor-hidden fields here
 ```
 
 ```yaml
@@ -84,21 +93,27 @@ disabled_fields = ["born"]  # optional: inherited field keys disabled here
 type: character-main
 ```
 
-- **Inheritance.** A subtype inherits its parent's active fields (recursively)
-  and its parent's icon when it does not set one of its own. In **Project
-  settings › Schemas**, inherited fields appear with **Disable** / **Enable**
-  toggles alongside the subtype's own fields. A reference field targeting a
-  parent type (such as Faction's `members` targeting `character`) accepts
-  entries of that type and any of its subtypes.
+- **Inheritance and bidirectional visibility.** Built-in fields on top-level
+  types (including Location's `travel` / Distances & travel, Character's
+  `first_name`/`last_name`, `appearance`, `knowledge`, `relationships`) cannot
+  be deleted, only **hidden or shown**. Subtypes inherit visibility from their
+  parent chain and can both hide a parent-visible field (`hidden_fields`) and
+  re-show a parent-hidden field (`shown_fields`). Hidden fields are omitted
+  from the Entity Sheet (and excluded from **Other fields**) while stored
+  values remain untouched on disk. A reference field targeting a parent type
+  (such as Faction's `members` targeting `character` or Character's `race`
+  targeting `race`) accepts entries of that type and any of its subtypes.
 - **IDs derived from names.** Type IDs are derived automatically from the
-  type's name (and parent ID for subtypes, e.g. `character-main`). There is
-  no separate **Change ID…** command on types; renaming a type in **Type
-  details…** updates its ID (and cascades to its subtypes, sheets, references,
+  subtype's name and parent ID (e.g. `character-main`). Top-level built-in
+  type names, IDs and plurals are fixed. Renaming a subtype in **Type
+  details…** updates its ID (and cascades to its children, sheets, references,
   views and note templates). Two sibling types at the same level cannot share
   a name.
 - **In the schema tree**, expanding a Codex type reveals its subtypes (not its
   fields). Types with no subtypes have no expand arrow. Clicking **+** beside
-  a type prompts to add a new subtype.
+  a type prompts to add a new subtype. Subtypes can be dragged onto another
+  type within the same top-level family; top-level built-in types cannot be
+  dragged or promoted to.
 - **In the binder**, subtypes nest under their parent type, followed by entries
   directly of the parent type. An entry's type/subtype can be changed by
   dragging it in the binder, via **Change type…**, or from the type switcher
@@ -107,8 +122,8 @@ type: character-main
   Main (`character-main`), Supporting (`character-supporting`) and Minor
   (`character-minor`), each inheriting Character's fields.
 - **Agents**: `upsert_entity` takes any type or subtype id; `list_entities`
-  with `type` includes subtypes; `upsert_entity_type` accepts `parent` and
-  `disabled_fields`.
+  with `type` includes subtypes; `upsert_entity_type` creates subtypes only
+  (requiring `parent`) and accepts `hidden_fields` and `shown_fields`.
 
 ## Existing novels
 
