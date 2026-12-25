@@ -144,19 +144,18 @@ impl Page {
         &mut self,
         id: &Slug,
         key: &str,
-        window: &mut Window,
+        _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let Some(ws) = self.workspace.upgrade() else { return };
         let res = ws.update(cx, |ws, cx| {
             ws.save_both(cx)?;
-            let mut ty = ws.project.entity_type(id).ok_or("This type was removed.")?.clone();
-            if let Some(pos) = ty.disabled_fields.iter().position(|k| k == key) {
-                ty.disabled_fields.remove(pos);
-            } else {
-                ty.disabled_fields.push(key.to_owned());
-            }
-            ws.save_schema(id, ty, window, cx).map(|_| ())
+            let resolved = ws.project.entity_type_resolved_fields(id);
+            let currently_hidden = resolved.iter().find(|f| f.def.key == key).is_some_and(|f| f.hidden);
+            ws.project.set_entity_field_visible(id, key, currently_hidden).map_err(|e| e.to_string())?;
+            ws.codex_changed(cx);
+            ws.schedule_commit(cx);
+            Ok(())
         });
         self.error = res.err();
         cx.notify();

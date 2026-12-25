@@ -1,0 +1,45 @@
+name = "Plant"
+plural = "plants"
+icon = "leaf"
+
+[[field]]
+key = "aliases"
+kind = "list"
+help = "Other names for this plant or fungus. Used for automatic links."
+
+[[field]]
+key = "kind"
+name = "Kind"
+kind = "enum"
+allow_custom = true
+options = ["tree", "shrub", "herb", "flower", "fungus", "crop", "vine", "algae", "other"]
+
+[[field]]
+key = "habitat"
+name = "Habitat"
+kind = "text"
+help = "Where it grows (soil, biome, elevation)."
+
+[[field]]
+key = "preferred_climate"
+name = "Preferred climate"
+kind = "enum"
+allow_custom = true
+options = ["tropical", "arid", "mediterranean", "temperate", "continental", "oceanic", "alpine", "polar", "subterranean", "vacuum", "toxic", "artificial", "other"]
+
+[[field]]
+key = "uses"
+name = "Uses & properties"
+kind = "longtext"
+help = "Medicinal, culinary, toxic, magical or material uses."
+
+[[field]]
+key = "summary"
+kind = "longtext"
+metadata = true
+
+[[field]]
+key = "facts"
+name = "Facts & botany"
+kind = "facts"
+help = "Canonical facts about this plant."

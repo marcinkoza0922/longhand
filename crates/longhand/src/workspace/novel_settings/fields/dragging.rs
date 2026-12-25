@@ -170,7 +170,8 @@ impl Page {
             }
             ty.parent = new_parent.clone();
             ty.fields = next_own;
-            ty.disabled_fields.retain(|k| next_inherited.contains(k));
+            ty.hidden_fields.retain(|k| next_inherited.contains(k));
+            ty.shown_fields.retain(|k| next_inherited.contains(k));
             ws.save_schema(id, ty, window, cx)
         });
         match res {

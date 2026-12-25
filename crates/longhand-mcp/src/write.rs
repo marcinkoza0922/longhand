@@ -111,12 +111,19 @@ pub fn upsert_entity_type(server: &mut Server, args: &Args) -> ToolResult {
         Some(raw) => Some(Slug::new(raw.trim()).map_err(|e| format!("invalid `parent`: {e}"))?),
         None => existing.as_ref().and_then(|t| t.parent.clone()),
     };
-    let disabled_fields = match args.array("disabled_fields")? {
+    let hidden_fields = match args.array("hidden_fields")? {
         Some(items) => items
             .iter()
-            .map(|v| v.as_str().map(|s| s.trim().to_owned()).ok_or_else(|| "each entry in `disabled_fields` must be a string".to_owned()))
+            .map(|v| v.as_str().map(|s| s.trim().to_owned()).ok_or_else(|| "each entry in `hidden_fields` must be a string".to_owned()))
             .collect::<Result<Vec<_>, _>>()?,
-        None => existing.as_ref().map(|t| t.disabled_fields.clone()).unwrap_or_default(),
+        None => existing.as_ref().map(|t| t.hidden_fields.clone()).unwrap_or_default(),
+    };
+    let shown_fields = match args.array("shown_fields")? {
+        Some(items) => items
+            .iter()
+            .map(|v| v.as_str().map(|s| s.trim().to_owned()).ok_or_else(|| "each entry in `shown_fields` must be a string".to_owned()))
+            .collect::<Result<Vec<_>, _>>()?,
+        None => existing.as_ref().map(|t| t.shown_fields.clone()).unwrap_or_default(),
     };
     let items = args.array("fields")?.ok_or("`fields` is required: the type's complete list of fields")?;
     let mut fields = Vec::new();
@@ -155,7 +162,8 @@ pub fn upsert_entity_type(server: &mut Server, args: &Args) -> ToolResult {
         plural,
         icon,
         parent,
-        disabled_fields,
+        hidden_fields,
+        shown_fields,
         no_auto_link,
         show_when_empty,
         fields,

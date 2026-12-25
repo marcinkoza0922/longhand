@@ -95,6 +95,12 @@ impl Project {
         entries: DeleteTypeEntries,
     ) -> Result<DeleteTypeOutcome> {
         let old_ty = self.entity_type(id).ok_or_else(|| no_type(id))?.clone();
+        if entity::builtins::is_builtin_top_level(id) {
+            return Err(Error::Invalid(format!(
+                "{} is a built-in Codex type and cannot be deleted.",
+                old_ty.name
+            )));
+        }
         let descendants = self.entity_type_descendants(id);
         // Remove deepest subtypes first, ending with `id`.
         let mut removal_order: Vec<Slug> = descendants.into_iter().rev().collect();

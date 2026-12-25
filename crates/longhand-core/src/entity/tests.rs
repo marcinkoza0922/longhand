@@ -25,9 +25,14 @@ fn default_types_parse() {
     assert!(!role.options.is_empty());
     let appearance = character.fields.iter().find(|f| f.key == "appearance").unwrap();
     assert_eq!(appearance.kind, FieldKind::Appearance);
-    let species = by_id("species");
-    let app_table = species.fields.iter().find(|f| f.key == "appearance_table").unwrap();
+    let race = by_id("race");
+    let app_table = race.fields.iter().find(|f| f.key == "appearance_table").unwrap();
     assert_eq!(app_table.kind, FieldKind::AppearanceTable);
+    assert!(by_id("creature").fields.iter().any(|f| f.key == "habitat"));
+    assert!(by_id("plant").fields.iter().any(|f| f.key == "uses"));
+    assert!(by_id("magic").fields.iter().any(|f| f.key == "source"));
+    assert!(by_id("technology").fields.iter().any(|f| f.key == "era"));
+    assert!(by_id("culture").fields.iter().any(|f| f.key == "customs"));
     let rels = character.fields.iter().find(|f| f.key == "relationships").unwrap();
     assert_eq!((rels.kind, rels.category.as_deref()), (FieldKind::Facts, Some("relationships")));
     let faction = by_id("faction");

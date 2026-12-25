@@ -1,0 +1,70 @@
+name = "Culture"
+plural = "cultures"
+icon = "globe"
+
+[[field]]
+key = "aliases"
+kind = "list"
+help = "Other names for this culture or tradition. Used for automatic links."
+
+[[field]]
+key = "kind"
+name = "Kind"
+kind = "enum"
+allow_custom = true
+options = ["ethnic", "regional", "religious", "subculture", "nomadic", "civic", "other"]
+
+[[field]]
+key = "region"
+name = "Region / homeland"
+kind = "text"
+
+[[field]]
+key = "languages"
+name = "Languages"
+kind = "ref"
+to = "language"
+multiple = true
+help = "Languages or dialects associated with this culture."
+
+[[field]]
+key = "values"
+name = "Values & beliefs"
+kind = "longtext"
+help = "Worldview, religion, ethics and social norms."
+
+[[field]]
+key = "customs"
+name = "Customs & traditions"
+kind = "longtext"
+help = "Rituals, holidays, etiquette, dress and cuisine."
+
+[[field]]
+key = "summary"
+kind = "longtext"
+metadata = true
+
+[[field]]
+key = "geography"
+name = "Regions & homelands"
+kind = "facts"
+category = "geography"
+
+[[field]]
+key = "politics"
+name = "Polities"
+kind = "facts"
+category = "politics"
+
+[[field]]
+key = "relationships"
+name = "Relations"
+kind = "facts"
+category = "relationships"
+help = "Allies, rivals and cultural ties."
+
+[[field]]
+key = "facts"
+name = "Other facts"
+kind = "facts"
+help = "Canonical facts about this culture."

@@ -41,28 +41,36 @@ impl Page {
     pub(super) fn render_codex_field_list(&self, id: &Slug, title: String, p: &Project, cx: &Context<Self>) -> Div {
         let target = format!("codex:{id}");
         let resolved = p.entity_type_resolved_fields(id);
-        let own_total = resolved.iter().filter(|f| f.inherited_from.is_none()).count();
+        let own_total = resolved
+            .iter()
+            .filter(|f| matches!(f.origin, longhand_core::entity::FieldOrigin::Own))
+            .count();
         let mut group = self.field_list_header(target.clone(), title, cx);
         if resolved.is_empty() {
             group = group.child(div().text_sm().text_color(cx.theme().muted_foreground).child("No fields yet."));
         }
         let mut own_index = 0;
         for entry in resolved {
-            if let Some((_, origin_name)) = entry.inherited_from {
+            let origin_name = match &entry.origin {
+                longhand_core::entity::FieldOrigin::BuiltIn { root_name, .. } => Some(root_name.clone()),
+                longhand_core::entity::FieldOrigin::Inherited { ancestor_name, .. } => Some(ancestor_name.clone()),
+                longhand_core::entity::FieldOrigin::Own => None,
+            };
+            if let Some(origin_name) = origin_name {
                 let key = entry.def.key.clone();
                 let label = entry.def.label();
                 let kind = entry.def.kind.label();
-                let disabled = entry.disabled;
-                let action = if disabled { "Enable" } else { "Disable" };
+                let hidden = entry.hidden;
+                let action = if hidden { "Show" } else { "Hide" };
                 let selector = format!("{target}-{key}-{action}");
                 let id_toggle = id.clone();
                 let key_toggle = key.clone();
-                let sub = if disabled {
-                    format!("{key} · {kind} · Disabled (from {origin_name})")
+                let sub = if hidden {
+                    format!("{key} · {kind} · Hidden ({origin_name})")
                 } else {
-                    format!("{key} · {kind} · Inherited from {origin_name}")
+                    format!("{key} · {kind} · From {origin_name}")
                 };
-                let title_color = if disabled { cx.theme().muted_foreground } else { cx.theme().foreground };
+                let title_color = if hidden { cx.theme().muted_foreground } else { cx.theme().foreground };
                 group = group.child(
                     h_flex()
                         .gap_1()

@@ -56,8 +56,8 @@ fn an_entry_a_type_of_ones_own_and_a_calendar_are_listed() {
         ["Characters", "Concepts (1)", "Events", "Locations", "World", "Timeline", "Knowledge Matrix"]
     );
 
-    project.create_entity_type("Ship").unwrap();
-    assert!(rows(&project, "", false).contains(&"Ships".to_owned()), "{:?}", rows(&project, "", false));
+    project.create_entity_subtype(&slug("vehicle"), "Ship").unwrap();
+    assert!(rows(&project, "", false).contains(&"Vehicles".to_owned()), "{:?}", rows(&project, "", false));
 
     assert!(!rows(&project, "", false).contains(&"Calendars".to_owned()));
     project.create_calendar("Harbour Reckoning").unwrap();

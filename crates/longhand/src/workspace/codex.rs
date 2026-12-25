@@ -374,7 +374,8 @@ impl Workspace {
             String::new(),
             "Create",
             move |this, name, window, cx| {
-                let id = match this.project.create_entity_subtype(parent.as_ref(), name.trim()) {
+                let parent_id = parent.clone().unwrap_or_else(|| Slug::new("concept").expect("valid built-in slug"));
+                let id = match this.project.create_entity_subtype(&parent_id, name.trim()) {
                     Ok(id) => id,
                     Err(e) => {
                         let msg = e.to_string();

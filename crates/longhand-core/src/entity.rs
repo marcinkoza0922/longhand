@@ -11,19 +11,24 @@ use crate::fields::Field;
 pub use crate::fields::FieldKind;
 
 pub mod appearance;
+pub mod builtins;
 pub mod changes;
 pub mod lexicon;
 pub mod presets;
 pub mod resolve;
 pub use appearance::{
     APPEARANCE_KEY, APPEARANCE_TABLE_KEY, AppearanceFeature, AppearanceTraitDef, AppearanceValue,
-    ResolvedAppearanceTable, SPECIES_KEY, appearance_table_to_json, default_human_appearance_table,
+    RACE_KEY, ResolvedAppearanceTable, appearance_table_to_json, default_human_appearance_table,
     parse_appearance_table,
+};
+pub use builtins::{
+    BUILTIN_IDS, DEFAULT_SUBTYPE_IDS, builtin_fields, builtin_type, builtin_types, default_subtypes,
+    is_builtin_field, is_builtin_top_level, is_default_subtype, merge_builtin_type, overlay_for_disk,
 };
 pub use lexicon::{
     LEXICON_KEY, LexiconEntry, lexicon_spell_terms, lexicon_summary_text, lexicon_to_json, parse_lexicon,
 };
-pub use presets::{GenrePreset, WorldSetting, codex_preset_types, custom_entity_type};
+pub use presets::{GenrePreset, WorldSetting, codex_preset_types, custom_entity_subtype};
 
 pub use changes::{
     CHANGES_KEY, ChangeAnchor, FIRST_NAME_KEY, FieldChange, LAST_NAME_KEY, NAME_KEY, compose_name,
@@ -41,7 +46,8 @@ pub const TYPES_DIR: &str = "codex/types";
 /// built-in world records (calendars, facts, travel). No type may use one for its sheets.
 pub const RESERVED_FOLDERS: &[&str] = &["types", "calendars", "facts", "travel"];
 
-/// The entity types a new project starts with, as `(id, toml)`.
+/// The entity types a new project starts with, as `(id, toml)`:
+/// the 16 built-in top-level types plus the 3 default character subtypes.
 pub const DEFAULT_TYPES: &[(&str, &str)] = &[
     ("character", include_str!("defaults/types/character.toml")),
     ("character-main", include_str!("defaults/types/character-main.toml")),
@@ -54,8 +60,13 @@ pub const DEFAULT_TYPES: &[(&str, &str)] = &[
     ("item", include_str!("defaults/types/item.toml")),
     ("faction", include_str!("defaults/types/faction.toml")),
     ("vehicle", include_str!("defaults/types/vehicle.toml")),
-    ("species", include_str!("defaults/types/species.toml")),
+    ("race", include_str!("defaults/types/race.toml")),
+    ("creature", include_str!("defaults/types/creature.toml")),
+    ("plant", include_str!("defaults/types/plant.toml")),
     ("language", include_str!("defaults/types/language.toml")),
+    ("magic", include_str!("defaults/types/magic.toml")),
+    ("technology", include_str!("defaults/types/technology.toml")),
+    ("culture", include_str!("defaults/types/culture.toml")),
     ("concept", include_str!("defaults/types/concept.toml")),
 ];
 
@@ -73,9 +84,12 @@ pub struct EntityType {
     /// Parent type id when this is a subtype (`docs/design/sections/codex.md`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<Slug>,
-    /// Keys of inherited parent fields disabled on this subtype.
+    /// Keys of built-in or inherited fields hidden on this type.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub disabled_fields: Vec<String>,
+    pub hidden_fields: Vec<String>,
+    /// Keys of ancestor-hidden fields explicitly re-shown on this subtype.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shown_fields: Vec<String>,
     /// When `true`, entry names of this type are not auto-linked in prose
     /// (explicit `aliases` still link). Used by default on `event`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -94,29 +108,55 @@ pub struct EntityType {
 impl EntityType {
     /// Default binder visibility when a type has no entries, before any
     /// explicit `show_when_empty` setting on the schema.
+    ///
+    /// Built-in top-level types default to visible only for `character`,
+    /// `location`, and `event`. Default prebaked subtypes inherit their
+    /// parent's default visibility. Writer-created subtypes default to shown.
     pub fn default_shown_when_empty(id: &Slug, is_subtype: bool) -> bool {
-        is_subtype
-            || matches!(id.as_str(), "character" | "location" | "event")
-            || DEFAULT_TYPES.iter().all(|(default_id, _)| *default_id != id.as_str())
+        if is_builtin_top_level(id) {
+            return matches!(id.as_str(), "character" | "location" | "event");
+        }
+        if is_default_subtype(id) {
+            return false;
+        }
+        let _ = is_subtype;
+        true
     }
 
     /// Whether this Codex type is listed in the binder while it has no entries.
     pub fn is_shown_when_empty(&self, id: &Slug) -> bool {
-        self.show_when_empty
-            .unwrap_or_else(|| Self::default_shown_when_empty(id, self.parent.is_some()))
+        self.show_when_empty.unwrap_or_else(|| {
+            if is_default_subtype(id)
+                && let Some(parent) = &self.parent
+            {
+                return Self::default_shown_when_empty(parent, false);
+            }
+            Self::default_shown_when_empty(id, self.parent.is_some())
+        })
     }
 }
 
-/// A field on a Codex type, either defined directly on it or inherited from
-/// an ancestor type.
+/// Where a resolved field on a Codex type originates.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FieldOrigin {
+    /// Built-in field defined by a hardcoded top-level type (cannot be deleted).
+    BuiltIn { root_id: Slug, root_name: String },
+    /// Custom field defined directly on this type (can be edited, reordered, deleted).
+    Own,
+    /// Custom field inherited from an ancestor type.
+    Inherited { ancestor_id: Slug, ancestor_name: String },
+}
+
+/// A field on a Codex type, with its origin and effective visibility.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedField {
     pub def: FieldDef,
-    /// `None` if defined directly on this type; `Some((ancestor_id, ancestor_name))`
-    /// if inherited from an ancestor.
-    pub inherited_from: Option<(Slug, String)>,
-    /// `true` if inherited and disabled on this type.
-    pub disabled: bool,
+    pub origin: FieldOrigin,
+    /// Effective visibility on this type.
+    pub hidden: bool,
+    /// Whether the parent chain supplied this field as hidden
+    /// (for UI badges like "Hidden on Character" vs "Shown · overrides Character").
+    pub inherited_hidden: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

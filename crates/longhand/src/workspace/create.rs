@@ -179,7 +179,8 @@ impl Workspace {
     }
 
     fn create_type(&mut self, name: &str, cx: &mut Context<Self>) -> Option<Slug> {
-        match self.project.create_entity_type(name) {
+        let parent = Slug::new("concept").expect("valid built-in slug");
+        match self.project.create_entity_subtype(&parent, name) {
             Ok(id) => {
                 self.codex_changed(cx);
                 self.schedule_commit(cx);

@@ -145,12 +145,21 @@ impl Project {
         match entity_types {
             Some(types) => {
                 for (id, ty) in types {
-                    write_toml(&root.join(entity::TYPES_DIR).join(format!("{id}.toml")), ty, "entity type")?;
+                    let disk = if entity::builtins::is_builtin_top_level(id) {
+                        entity::builtins::overlay_for_disk(id, ty)
+                    } else {
+                        ty.clone()
+                    };
+                    write_toml(&root.join(entity::TYPES_DIR).join(format!("{id}.toml")), &disk, "entity type")?;
                 }
             }
             None => {
-                for (id, text) in entity::DEFAULT_TYPES {
-                    write_atomic(&root.join(entity::TYPES_DIR).join(format!("{id}.toml")), text.as_bytes())?;
+                for (id, ty) in entity::builtins::builtin_types() {
+                    let disk = entity::builtins::overlay_for_disk(&id, &ty);
+                    write_toml(&root.join(entity::TYPES_DIR).join(format!("{id}.toml")), &disk, "entity type")?;
+                }
+                for (id, ty) in entity::builtins::default_subtypes() {
+                    write_toml(&root.join(entity::TYPES_DIR).join(format!("{id}.toml")), &ty, "entity type")?;
                 }
             }
         }

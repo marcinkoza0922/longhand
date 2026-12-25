@@ -62,7 +62,7 @@ impl Workspace {
         {
             return Some(existing.clone());
         }
-        match self.project.create_entity_subtype(Some(parent), trimmed) {
+        match self.project.create_entity_subtype(parent, trimmed) {
             Ok(id) => Some(id),
             Err(e) => {
                 self.report_error(e, cx);

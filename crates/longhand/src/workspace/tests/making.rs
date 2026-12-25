@@ -204,14 +204,14 @@ fn groups_types_and_folders_are_made_where_they_are_chosen(cx: &mut TestAppConte
     cx.dispatch_action(NewEntity);
     cx.run_until_parked();
     answer("Ship", cx);
-    assert_eq!(entry(&workspace, "gull", cx).kind.as_str(), "ship");
+    assert_eq!(entry(&workspace, "gull", cx).kind.as_str(), "concept-ship");
 
     // It has no subtypes: the picker makes one.
     open_item(&workspace, BinderRef::Entity(slug("gull")), cx);
     cx.dispatch_action(MoveToGroup);
     cx.run_until_parked();
     answer("Merchantmen", cx);
-    assert_eq!(entry(&workspace, "gull", cx).kind.as_str(), "ship-merchantmen");
+    assert_eq!(entry(&workspace, "gull", cx).kind.as_str(), "concept-merchantmen");
 
     // Nor has Notes another folder.
     let note = workspace.update(cx, |ws, cx| {

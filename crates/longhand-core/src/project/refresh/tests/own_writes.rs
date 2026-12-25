@@ -17,7 +17,7 @@ fn own_writes_are_not_changes() {
     let mut meta = project.entity(&mara).unwrap().meta().clone();
     meta.aliases = vec!["Mara".into()];
     project.save_entity(meta, "Harbour pilot.").unwrap();
-    let ship = project.create_entity_type("Ship").unwrap();
+    let ship = project.create_entity_subtype(&slug("vehicle"), "Ship").unwrap();
     let mut ty = project.entity_type(&ship).unwrap().clone();
     ty.name = "Vessel".into();
     project.save_entity_type(&ship, ty).unwrap();
@@ -81,12 +81,14 @@ fn agent_writes_are_own_writes_too() {
     // A new entity, then a change to it (still `agent`): written.
     project.agent_upsert_entity(&agent, entity("character", None, "Reyes")).unwrap();
     project.agent_upsert_entity(&agent, entity("character", Some("reyes"), "Captain Reyes")).unwrap();
-    // A new type.
+    // A new subtype.
     let mut ship = project.entity_type(&slug("item")).unwrap().clone();
     ship.name = "Ship".into();
     ship.plural = slug("ships");
-    project.agent_upsert_entity_type(&agent, &slug("ship"), ship, "").unwrap();
-    project.agent_upsert_entity(&agent, entity("ship", None, "The Gull")).unwrap();
+    ship.parent = Some(slug("vehicle"));
+    ship.fields.clear();
+    project.agent_upsert_entity_type(&agent, &slug("vehicle-ship"), ship, "").unwrap();
+    project.agent_upsert_entity(&agent, entity("vehicle-ship", None, "The Gull")).unwrap();
     // An annotation.
     let note = AnnotationInput {
         scene: scene.clone(),

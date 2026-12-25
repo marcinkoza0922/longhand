@@ -47,8 +47,7 @@ fn shared_schema_editor_changes_an_open_sheet_and_preserves_its_body(cx: &mut Te
     let p = Project::open(&root).unwrap();
     assert_eq!(p.manifest.format, 4);
     let ty = p.entity_type(&kind).unwrap();
-    let idx = ty.fields.len() - 2;
-    assert_eq!((&*ty.fields[idx].key, ty.fields[idx].label()), ("home_town", "Birthplace".into()));
+    assert_eq!(ty.fields.last().map(|f| (f.key.as_str(), f.label())), Some(("home_town", "Birthplace".into())));
     ws.read_with(cx, |ws, cx| {
         let Some(Doc::Entity(sheet)) = ws.pane.open.as_ref().map(|o| &o.doc) else { panic!() };
         assert_eq!(sheet.read(cx).entity_type(), Some(ty));
@@ -188,16 +187,13 @@ fn schema_tree_blocks_deleting_codex_types_with_children_and_allows_empty_types(
     click(cx, "delete-type-location");
     assert!(Project::open(&root).unwrap().entity_type(&Slug::new("location").unwrap()).is_some());
 
-    // Once its entry is removed, Location can be deleted cleanly.
+    // Location is a built-in top-level type, so deleting it is refused even when empty.
     ws.update(cx, |ws, cx| {
         ws.project.delete_entity(&mara).unwrap();
         ws.codex_changed(cx);
     });
     cx.run_until_parked();
-    click(cx, "delete-type-location");
-    cx.simulate_keystrokes("enter");
-    cx.run_until_parked();
-    assert!(Project::open(&root).unwrap().entity_type(&Slug::new("location").unwrap()).is_none());
+    assert!(Project::open(&root).unwrap().entity_type(&Slug::new("location").unwrap()).is_some());
 }
 
 #[gpui::test]
@@ -234,7 +230,7 @@ fn drag_and_drop_moves_codex_types_and_reorders_fields(cx: &mut TestAppContext) 
 #[gpui::test]
 fn type_details_and_field_details_open_as_modals_over_the_schema_page(cx: &mut TestAppContext) {
     let (_dir, root, ws, cx) = setup_with_root(cx);
-    cx.simulate_resize(size(px(1500.), px(1000.)));
+    cx.simulate_resize(size(px(1500.), px(1550.)));
     ws.update_in(cx, |ws, w, cx| ws.open_schema("codex:character".into(), w, cx));
     cx.run_until_parked();
 
@@ -250,10 +246,15 @@ fn type_details_and_field_details_open_as_modals_over_the_schema_page(cx: &mut T
     assert!(cx.debug_bounds("type-details-modal").is_none(), "escape closes type details modal");
     assert!(cx.debug_bounds("schema-details").is_some(), "Project settings stay open underneath");
 
-    // Clicking Edit on a field opens the Field details modal (Codex tree shows subtypes, not fields/groups).
+    // Built-in fields show Hide/Show rather than Edit; add a custom field to test Edit/Remove modal.
     assert!(cx.debug_bounds("tree-groups-character").is_none());
     assert!(cx.debug_bounds("tree-field-codex:character-summary").is_none());
-    click(cx, "codex:character-summary-Edit");
+    assert!(cx.debug_bounds("codex:character-summary-Hide").is_some());
+    click(cx, "add-field-codex:character");
+    cx.simulate_input("Nickname");
+    cx.run_until_parked();
+    click(cx, "save-field");
+    click(cx, "codex:character-nickname-Edit");
     assert!(cx.debug_bounds("field-editor-modal").is_some(), "Edit opens field editor modal");
 
     // Removing from inside the modal stacks a confirmation alert; canceling returns to the modal.
@@ -269,7 +270,7 @@ fn type_details_and_field_details_open_as_modals_over_the_schema_page(cx: &mut T
     assert!(cx.debug_bounds("field-editor-modal").is_none(), "confirming removal closes field modal");
     assert!(cx.debug_bounds("add-field-codex:character").is_some(), "Project settings stay open underneath");
     let ty = Project::open(&root).unwrap().entity_type(&Slug::new("character").unwrap()).unwrap().clone();
-    assert!(!ty.fields.iter().any(|f| f.key == "summary"));
+    assert!(!ty.fields.iter().any(|f| f.key == "nickname"));
 }
 
 #[gpui::test]
@@ -331,9 +332,9 @@ fn subtypes_tree_inheritance_and_sibling_uniqueness(cx: &mut TestAppContext) {
         assert!(ws.notice.as_ref().is_some_and(|n| n.contains("already exists")), "{:?}", ws.notice);
     });
 
-    // Disable an inherited field on City, add an own field, and verify effective fields.
-    click(cx, "codex:location-city-within-Disable");
-    assert!(cx.debug_bounds("codex:location-city-within-Enable").is_some());
+    // Hide an inherited field on City, add an own field, and verify effective fields.
+    click(cx, "codex:location-city-within-Hide");
+    assert!(cx.debug_bounds("codex:location-city-within-Show").is_some());
     click(cx, "add-field-codex:location-city");
     cx.simulate_input("Population");
     cx.run_until_parked();
@@ -342,12 +343,12 @@ fn subtypes_tree_inheritance_and_sibling_uniqueness(cx: &mut TestAppContext) {
     let p = Project::open(&root).unwrap();
     let city = Slug::new("location-city").unwrap();
     let keys: Vec<String> = p.entity_type_effective_fields(&city).into_iter().map(|f| f.key).collect();
-    assert_eq!(keys, ["aliases", "kind", "climate", "sovereignty", "coordinates", "summary", "geography", "politics", "places", "affiliations", "possessions", "facts", "population"]);
+    assert_eq!(keys, ["aliases", "kind", "climate", "sovereignty", "coordinates", "travel", "summary", "geography", "politics", "places", "affiliations", "possessions", "facts", "population"]);
     assert_eq!(p.entity_type_children(Some(&Slug::new("location").unwrap())).len(), 1);
 
-    // Re-enabling brings the inherited field back.
-    click(cx, "codex:location-city-within-Enable");
+    // Showing brings the inherited field back.
+    click(cx, "codex:location-city-within-Show");
     let p = Project::open(&root).unwrap();
     let keys: Vec<String> = p.entity_type_effective_fields(&city).into_iter().map(|f| f.key).collect();
-    assert_eq!(keys, ["aliases", "kind", "climate", "sovereignty", "within", "coordinates", "summary", "geography", "politics", "places", "affiliations", "possessions", "facts", "population"]);
+    assert_eq!(keys, ["aliases", "kind", "climate", "sovereignty", "within", "coordinates", "travel", "summary", "geography", "politics", "places", "affiliations", "possessions", "facts", "population"]);
 }

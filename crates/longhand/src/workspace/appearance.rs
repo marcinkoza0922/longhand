@@ -14,8 +14,8 @@ use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, StyledExt as
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::entity::{
-    APPEARANCE_TABLE_KEY, AppearanceFeature, AppearanceTraitDef, AppearanceValue, ResolvedAppearanceTable,
-    SPECIES_KEY, humanize, parse_appearance_table,
+    APPEARANCE_TABLE_KEY, AppearanceFeature, AppearanceTraitDef, AppearanceValue, RACE_KEY,
+    ResolvedAppearanceTable, humanize, parse_appearance_table,
 };
 
 use super::Workspace;
@@ -395,7 +395,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let species_type = Slug::new(SPECIES_KEY).expect("valid slug");
+        let species_type = Slug::new(RACE_KEY).expect("valid slug");
         let mut species: Vec<(Slug, String, usize)> = self
             .project
             .entities()
@@ -443,7 +443,7 @@ impl Workspace {
                             let sid = match chosen {
                                 Ok(id) => id,
                                 Err(name) => {
-                                    let kind = Slug::new(SPECIES_KEY).expect("valid");
+                                    let kind = Slug::new(RACE_KEY).expect("valid");
                                     match ws.project.create_entity(&kind, &name) {
                                         Ok(id) => {
                                             ws.codex_changed(cx);

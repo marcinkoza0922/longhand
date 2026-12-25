@@ -88,7 +88,8 @@ impl Manuscript {
                 | FieldKind::Knowledge
                 | FieldKind::Appearance
                 | FieldKind::AppearanceTable
-                | FieldKind::Lexicon => None,
+                | FieldKind::Lexicon
+                | FieldKind::Travel => None,
             };
             if let Some(prompt) = prompt {
                 let mut row = Row::new(prompt, Filter::Prompt(field.id.clone()));

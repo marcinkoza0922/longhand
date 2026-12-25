@@ -41,6 +41,12 @@ kind = "text"
 help = "Optional coordinates (for example, 42.5, -71.2 or 120, 45 @ calder-map or 1.2, -3.4, 0.5 @ galaxy)."
 
 [[field]]
+key = "travel"
+name = "Distances & travel"
+kind = "travel"
+help = "Pairwise distances, routes and travel times from this location."
+
+[[field]]
 key = "summary"
 kind = "longtext"
 metadata = true

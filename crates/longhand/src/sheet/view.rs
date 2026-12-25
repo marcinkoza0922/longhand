@@ -35,6 +35,7 @@ impl EntitySheet {
                 .ok()
                 .is_some_and(|a| !a.cleaned().is_empty()),
             FieldKind::Lexicon => parse_lexicon(val).ok().is_some_and(|t| !t.is_empty()),
+            FieldKind::Travel => false,
             FieldKind::AppearanceTable => parse_appearance_table(val).ok().is_some_and(|t| !t.is_empty()),
             FieldKind::List => !fields::list_items(Some(val)).is_empty(),
             FieldKind::Ref | FieldKind::Scene | FieldKind::Section | FieldKind::Thread => {
@@ -199,7 +200,8 @@ impl EntitySheet {
                 | FieldKind::Thread
                 | FieldKind::Appearance
                 | FieldKind::AppearanceTable
-                | FieldKind::Lexicon => {
+                | FieldKind::Lexicon
+                | FieldKind::Travel => {
                     let (val, changed) = self.effective_value(&field.def.key);
                     let has_val = Self::value_is_populated(&field.def, val.as_ref());
                     let has_changes = self.preview.is_none() && !self.changes_for_field(&field.def.key).is_empty();

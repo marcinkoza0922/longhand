@@ -1,0 +1,45 @@
+name = "Magic"
+plural = "magic"
+icon = "sparkles"
+
+[[field]]
+key = "aliases"
+kind = "list"
+help = "Other names for this magic system, school or spell. Used for automatic links."
+
+[[field]]
+key = "kind"
+name = "Kind"
+kind = "enum"
+allow_custom = true
+options = ["system", "school", "spell", "ritual", "curse", "enchantment", "phenomenon", "other"]
+
+[[field]]
+key = "source"
+name = "Source & fuel"
+kind = "text"
+help = "What powers or enables this magic."
+
+[[field]]
+key = "limits"
+name = "Rules & limitations"
+kind = "longtext"
+help = "Costs, constraints, taboos and hard limits."
+
+[[field]]
+key = "summary"
+kind = "longtext"
+metadata = true
+
+[[field]]
+key = "affiliations"
+name = "Practitioners & orders"
+kind = "facts"
+category = "affiliations"
+help = "People, factions or institutions that practice or regulate this magic."
+
+[[field]]
+key = "facts"
+name = "Canonical facts"
+kind = "facts"
+help = "Canonical facts and rules about this magic."

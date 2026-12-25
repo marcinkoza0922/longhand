@@ -448,7 +448,8 @@ fn sheet_fields(ty: Option<&EntityType>, meta: &EntityMeta) -> Vec<(Field, Strin
                 | FieldKind::Knowledge
                 | FieldKind::Appearance
                 | FieldKind::AppearanceTable
-                | FieldKind::Lexicon,
+                | FieldKind::Lexicon
+                | FieldKind::Travel,
                 _,
             ) => {}
         }

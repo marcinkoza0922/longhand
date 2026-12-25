@@ -76,14 +76,14 @@ fn upserts_entities_and_proposes_changes_to_the_writers() {
 fn creates_types_and_proposes_type_changes() {
     let mut h = Harness::new();
     let created = h.ok("upsert_entity_type", json!({
-        "id": "ship", "name": "Ship",
+        "id": "vehicle-ship", "name": "Ship", "parent": "vehicle",
         "fields": [{ "key": "home_port", "kind": "ref", "to": "location" }, { "key": "rig", "kind": "enum", "options": ["brig", "sloop"] }],
     }));
-    assert!(created.contains("Created entity type `ship`"), "{created}");
-    assert!(h.ok("list_entity_types", json!({})).contains("codex/ships/"));
-    h.ok("upsert_entity", json!({ "type": "ship", "name": "The Gull", "fields": { "home_port": "port-calder", "rig": "sloop" } }));
+    assert!(created.contains("Created entity type `vehicle-ship`"), "{created}");
+    assert!(h.ok("list_entity_types", json!({})).contains("codex/vehicle-ships/"));
+    h.ok("upsert_entity", json!({ "type": "vehicle-ship", "name": "The Gull", "fields": { "home_port": "port-calder", "rig": "sloop" } }));
 
-    let proposed = h.ok("upsert_entity_type", json!({ "id": "character", "fields": [{ "key": "aliases", "kind": "list" }], "note": "Simpler." }));
+    let proposed = h.ok("upsert_entity_type", json!({ "id": "character", "fields": [{ "key": "nickname", "kind": "text" }], "note": "Useful." }));
     assert!(proposed.contains("proposal `p-"), "{proposed}");
     assert!(h.ok("list_proposals", json!({})).contains("entity type `character`"));
 }

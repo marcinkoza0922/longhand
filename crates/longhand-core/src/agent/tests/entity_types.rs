@@ -8,7 +8,7 @@ fn creates_types_and_proposes_changes_to_existing_ones() {
     let (_dir, mut project) = project();
     let id = ship_type(&mut project);
     assert!(project.root().join("codex/ships").is_dir());
-    project.agent_upsert_entity(&claude(), input("ship", None, Some("Gull"), json!({ "tons": 3 }))).unwrap();
+    project.agent_upsert_entity(&claude(), input("vehicle-ship", None, Some("Gull"), json!({ "tons": 3 }))).unwrap();
 
     let unchanged = project.entity_type(&id).unwrap().clone();
     assert_eq!(
@@ -25,7 +25,7 @@ fn creates_types_and_proposes_changes_to_existing_ones() {
     assert_eq!(fs::read_to_string(project.entity_type_path(&id)).unwrap(), before, "the type is untouched");
     let p = project.proposal(&proposal).unwrap();
     assert_eq!(p.target, Target::EntityType(id.clone()));
-    assert_eq!((p.path.as_str(), p.base.as_str()), ("codex/types/ship.toml", before.as_str()));
+    assert_eq!((p.path.as_str(), p.base.as_str()), ("codex/types/vehicle-ship.toml", before.as_str()));
     assert_eq!(p.note, "Flags come up.");
 
     // The same proposal again is a no-op; a different one replaces it.
@@ -53,32 +53,32 @@ fn creates_types_and_proposes_changes_to_existing_ones() {
 fn checks_types() {
     let (_dir, mut project) = project();
     let parse = |text: &str| toml::from_str::<EntityType>(text).unwrap();
-    let id = slug("ship");
+    let id = slug("vehicle-ship");
     let error = message(project.agent_upsert_entity_type(
         &claude(),
         &id,
-        parse("name = 'Ship'\nplural = 'ships'\n[[field]]\nkey = 'rig'\nkind = 'enum'\n"),
+        parse("name = 'Ship'\nplural = 'ships'\nparent = 'vehicle'\n[[field]]\nkey = 'rig'\nkind = 'enum'\n"),
         "",
     ));
     assert!(error.contains("needs at least one option"), "{error}");
     let error = message(project.agent_upsert_entity_type(
         &claude(),
         &id,
-        parse("name = 'Ship'\nplural = 'ships'\n[[field]]\nkey = 'captain'\nkind = 'ref'\nto = 'sailor'\n"),
+        parse("name = 'Ship'\nplural = 'ships'\nparent = 'vehicle'\n[[field]]\nkey = 'captain'\nkind = 'ref'\nto = 'sailor'\n"),
         "",
     ));
     assert!(error.contains("type sailor, which doesn't exist") && error.contains("character"), "{error}");
-    let taken = parse("name = 'Ship'\nplural = 'characters'\n");
+    let taken = parse("name = 'Ship'\nplural = 'characters'\nparent = 'vehicle'\n");
     let error = message(project.agent_upsert_entity_type(&claude(), &id, taken, ""));
     assert!(error.contains("already used"), "{error}");
-    let error = message(project.agent_upsert_entity_type(&claude(), &id, parse("name = ' '\nplural = 'ships'\n"), ""));
+    let error = message(project.agent_upsert_entity_type(&claude(), &id, parse("name = ' '\nplural = 'ships'\nparent = 'vehicle'\n"), ""));
     assert!(error.contains("needs a name"), "{error}");
-    // A type may refer to itself.
+    // A subtype may refer to itself.
     project
         .agent_upsert_entity_type(
             &claude(),
             &id,
-            parse("name = 'Ship'\nplural = 'ships'\n[[field]]\nkey = 'escort'\nkind = 'ref'\nto = 'ship'\n"),
+            parse("name = 'Ship'\nplural = 'ships'\nparent = 'vehicle'\n[[field]]\nkey = 'escort'\nkind = 'ref'\nto = 'vehicle-ship'\n"),
             "",
         )
         .unwrap();
@@ -87,11 +87,12 @@ fn checks_types() {
 #[test]
 fn extended_field_kinds_check_agent_writes() {
     let (_dir, mut p) = project();
-    let kind = slug("ship");
+    let kind = slug("vehicle-ship");
     let ty: EntityType = toml::from_str(
         r#"
 name = "Ship"
 plural = "ships"
+parent = "vehicle"
 [[field]]
 key = "rank"
 kind = "number"
@@ -115,9 +116,9 @@ to = "chapter"
     p.agent_upsert_entity_type(&claude(), &kind, ty, "").unwrap();
     for invalid in [json!({"rank": 4}), json!({"sunk": "no"}), json!({"sails": ["green"]}), json!({"intro": "absent"})]
     {
-        assert!(p.agent_upsert_entity(&claude(), input("ship", None, Some("Gull"), invalid)).is_err());
+        assert!(p.agent_upsert_entity(&claude(), input("vehicle-ship", None, Some("Gull"), invalid)).is_err());
     }
     let values = json!({"rank": 1, "sunk": false, "sails": ["red", "blue"], "intro": "chapter-1"});
-    p.agent_upsert_entity(&claude(), input("ship", None, Some("Gull"), values)).unwrap();
+    p.agent_upsert_entity(&claude(), input("vehicle-ship", None, Some("Gull"), values)).unwrap();
     assert_eq!(p.entity(&slug("gull")).unwrap().meta().extra["sunk"], false);
 }

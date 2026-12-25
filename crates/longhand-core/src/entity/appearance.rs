@@ -1,10 +1,10 @@
-//! Character appearance data and per-species appearance tables.
+//! Character appearance data and per-race appearance tables.
 //!
 //! By default, characters use the standard Human appearance table (height,
 //! build, eye color, hair color, hair style, skin color) plus freeform
-//! distinguishing features (scars, beauty marks, tattoos, etc.). Any `Species`
+//! distinguishing features (scars, beauty marks, tattoos, etc.). Any `Race`
 //! entry can define its own `appearance_table` field to customize the traits
-//! shown for characters of that species.
+//! shown for characters of that race.
 
 use std::collections::BTreeMap;
 
@@ -16,10 +16,10 @@ use crate::{Project, Slug};
 
 /// Default field key for a character's appearance data.
 pub const APPEARANCE_KEY: &str = "appearance";
-/// Default field key for a species's custom appearance table.
+/// Default field key for a race's custom appearance table.
 pub const APPEARANCE_TABLE_KEY: &str = "appearance_table";
-/// Default field key linking a character to its species entry.
-pub const SPECIES_KEY: &str = "species";
+/// Default field key linking a character to its race entry.
+pub const RACE_KEY: &str = "race";
 
 /// One physical trait row in an appearance table (for humans or another species).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -333,16 +333,16 @@ impl ResolvedAppearanceTable {
 }
 
 impl Project {
-    /// Resolve the appearance table for a Codex entity, checking its `species`
-    /// field (or a `human` species entry when unset) before falling back to the
+    /// Resolve the appearance table for a Codex entity, checking its `race`
+    /// field (or a `human` race entry when unset) before falling back to the
     /// built-in Human appearance table.
     pub fn appearance_table_for_entity(&self, meta: &EntityMeta) -> ResolvedAppearanceTable {
-        let species_id = meta
+        let race_id = meta
             .extra
-            .get(SPECIES_KEY)
+            .get(RACE_KEY)
             .and_then(Value::as_str)
             .and_then(|s| Slug::new(s).ok());
-        self.appearance_table_for_species(species_id.as_ref())
+        self.appearance_table_for_species(race_id.as_ref())
     }
 
     /// Resolve the appearance table for a given species ID (or default Human
@@ -373,7 +373,7 @@ impl Project {
         if species_id.is_none()
             && let Ok(human_id) = Slug::new("human")
             && let Some(human) = self.entity(&human_id)
-            && self.entity_type_is_or_subtype_of(&human.meta().kind, &Slug::new(SPECIES_KEY).expect("valid"))
+            && self.entity_type_is_or_subtype_of(&human.meta().kind, &Slug::new(RACE_KEY).expect("valid"))
             && let Some(val) = human.meta().extra.get(APPEARANCE_TABLE_KEY)
             && let Ok(traits) = parse_appearance_table(val)
             && !traits.is_empty()
@@ -422,7 +422,7 @@ mod tests {
     }
 
     #[test]
-    fn species_table_resolves_for_linked_character() {
+    fn race_table_resolves_for_linked_character() {
         let dir = tempfile::tempdir().unwrap();
         let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
         let mara = project.create_entity(&Slug::new("character").unwrap(), "Mara").unwrap();
@@ -430,7 +430,7 @@ mod tests {
         assert!(!table.is_custom);
         assert_eq!(table.source_name, "Human (default)");
 
-        let dragonkin = project.create_entity(&Slug::new("species").unwrap(), "Dragonkin").unwrap();
+        let dragonkin = project.create_entity(&Slug::new("race").unwrap(), "Dragonkin").unwrap();
         let custom = vec![
             AppearanceTraitDef::new("scale_color", "Scale color", "e.g. bronze"),
             AppearanceTraitDef::new("horn_shape", "Horn shape", "e.g. swept back"),
@@ -440,7 +440,7 @@ mod tests {
         project.save_entity(sp_meta, "").unwrap();
 
         let mut char_meta = project.entity(&mara).unwrap().meta().clone();
-        char_meta.extra.insert(SPECIES_KEY.into(), json!(dragonkin.as_str()));
+        char_meta.extra.insert(RACE_KEY.into(), json!(dragonkin.as_str()));
         project.save_entity(char_meta, "").unwrap();
 
         let resolved = project.appearance_table_for_entity(project.entity(&mara).unwrap().meta());

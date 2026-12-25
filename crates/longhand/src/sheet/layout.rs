@@ -34,7 +34,7 @@ impl EntitySheet {
             FieldKind::Appearance => fields::get(&self.meta, &field.def.key)
                 .and_then(|v| AppearanceValue::from_json(&v).ok())
                 .is_some_and(|a| !a.cleaned().is_empty()),
-            FieldKind::Lexicon => fields::get(&self.meta, &field.def.key)
+            FieldKind::Lexicon | FieldKind::Travel => fields::get(&self.meta, &field.def.key)
                 .and_then(|v| longhand_core::entity::parse_lexicon(&v).ok())
                 .is_some_and(|t| !t.is_empty()),
             FieldKind::AppearanceTable => fields::get(&self.meta, &field.def.key)
@@ -82,7 +82,8 @@ impl EntitySheet {
             | FieldKind::Thread
             | FieldKind::Appearance
             | FieldKind::AppearanceTable
-            | FieldKind::Lexicon => true,
+            | FieldKind::Lexicon
+            | FieldKind::Travel => true,
         }
     }
 
@@ -231,7 +232,8 @@ impl EntitySheet {
                 | FieldKind::Thread
                 | FieldKind::Appearance
                 | FieldKind::AppearanceTable
-                | FieldKind::Lexicon => attr_indices.push(ix),
+                | FieldKind::Lexicon
+                | FieldKind::Travel => attr_indices.push(ix),
             }
         }
 

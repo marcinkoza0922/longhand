@@ -36,7 +36,7 @@ impl EntitySheet {
                 self.render_view_refs(ix, def, val, cx)
             }
             FieldKind::Appearance => self.render_view_appearance(val, muted, muted_bg, border, text_xs),
-            FieldKind::Lexicon => {
+            FieldKind::Lexicon | FieldKind::Travel => {
                 let terms: Vec<String> = longhand_core::entity::parse_lexicon(val)
                     .unwrap_or_default()
                     .into_iter()

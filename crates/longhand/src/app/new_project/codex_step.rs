@@ -9,7 +9,7 @@ use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, StyledExt as
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::entity::{EntityType, GenrePreset, WorldSetting, codex_preset_types, custom_entity_type};
+use longhand_core::entity::{EntityType, GenrePreset, WorldSetting, codex_preset_types, custom_entity_subtype};
 
 use super::NewProjectForm;
 
@@ -67,7 +67,8 @@ impl NewProjectForm {
             cx.notify();
             return;
         }
-        let (id, ty) = custom_entity_type(id, &name, plural);
+        let parent = Slug::new("concept").expect("valid built-in slug");
+        let (id, ty) = custom_entity_subtype(parent, id, &name, plural);
         self.codex_types.push(TypeChoice { id, ty, enabled: true });
         self.custom_type_input.update(cx, |input, cx| input.set_value("", window, cx));
         self.error = None;

@@ -59,12 +59,13 @@ fn file_text(project: &Project, id: &Slug) -> String {
     fs::read_to_string(project.entity_path(id).unwrap()).unwrap()
 }
 
-/// A type with one field of each kind, made through the agent API.
+/// A subtype with one field of each kind, made through the agent API.
 fn ship_type(project: &mut Project) -> Slug {
     let ty: EntityType = toml::from_str(
         r#"
             name = "Ship"
             plural = "ships"
+            parent = "vehicle"
 
             [[field]]
             key = "tons"
@@ -82,16 +83,12 @@ fn ship_type(project: &mut Project) -> Slug {
             key = "captain"
             kind = "ref"
             to = "character"
-
-            [[field]]
-            key = "summary"
-            kind = "text"
         "#,
     )
     .unwrap();
-    let id = slug("ship");
+    let id = slug("vehicle-ship");
     let outcome = project.agent_upsert_entity_type(&claude(), &id, ty, "Ships matter here.").unwrap();
-    assert_eq!(outcome, WriteOutcome::Created { id: id.clone(), path: PathBuf::from("codex/types/ship.toml") });
+    assert_eq!(outcome, WriteOutcome::Created { id: id.clone(), path: PathBuf::from("codex/types/vehicle-ship.toml") });
     id
 }
 

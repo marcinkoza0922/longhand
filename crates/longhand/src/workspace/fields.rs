@@ -79,7 +79,8 @@ impl Workspace {
             | FieldKind::Knowledge
             | FieldKind::Appearance
             | FieldKind::AppearanceTable
-            | FieldKind::Lexicon => {}
+            | FieldKind::Lexicon
+            | FieldKind::Travel => {}
             FieldKind::Text | FieldKind::Longtext | FieldKind::List | FieldKind::Number | FieldKind::Quantity => {
                 let long = field.kind == FieldKind::Longtext;
                 let mut hint = field.help.clone();

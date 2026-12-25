@@ -28,16 +28,16 @@ key = "born"
 kind = "date"
 
 [[field]]
-key = "species"
-name = "Species"
+key = "race"
+name = "Race"
 kind = "ref"
-to = "species"
+to = "race"
 
 [[field]]
 key = "appearance"
 name = "Appearance"
 kind = "appearance"
-help = "Physical traits and distinguishing features, using this character's species table or the Human default."
+help = "Physical traits and distinguishing features, using this character's race table or the Human default."
 
 [[field]]
 key = "summary"

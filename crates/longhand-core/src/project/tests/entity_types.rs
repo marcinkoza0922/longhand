@@ -1,7 +1,8 @@
-//! Entity types: creating, saving, checking, renaming and deleting them.
+//! Entity types: built-in top-level invariants, subtypes, visibility overrides,
+//! saving, checking, renaming and deleting them.
 
 use super::*;
-use crate::entity::{FieldDef, FieldKind};
+use crate::entity::{FieldDef, FieldKind, FieldOrigin};
 use crate::project::entity_types::english_plural;
 
 #[test]
@@ -21,30 +22,35 @@ fn english_plurals() {
 }
 
 #[test]
-fn create_entity_type() {
+fn create_entity_subtype() {
     let (_dir, mut project) = temp_project();
-    let ship = project.create_entity_type(" Ship ").unwrap();
+    let ship = project.create_entity_subtype(&slug("vehicle"), " Ship ").unwrap();
+    assert_eq!(ship, slug("vehicle-ship"));
     let ty = project.entity_type(&ship).unwrap();
-    assert_eq!((ty.name.as_str(), ty.plural.as_str()), ("Ship", "ships"));
+    assert_eq!((ty.name.as_str(), ty.plural.as_str()), ("Ship", "vehicle-ships"));
     assert_eq!(ty.id.as_ref(), Some(&ship));
-    let keys: Vec<_> = ty.fields.iter().map(|f| (f.key.as_str(), f.kind)).collect();
-    assert_eq!(keys, vec![("aliases", FieldKind::List), ("summary", FieldKind::Longtext)]);
-    assert!(project.root().join("codex/ships").is_dir());
-    let names: Vec<_> = project.entity_type_children(None).into_iter().map(|(_, t)| t.name.as_str()).collect();
-    assert_eq!(names, vec!["Character", "Concept", "Event", "Faction", "Institution", "Item", "Language", "Location", "Polity", "Ship", "Species", "Vehicle"]);
+    assert_eq!(ty.parent.as_ref(), Some(&slug("vehicle")));
+    assert!(ty.fields.is_empty());
+    assert!(project.root().join("codex/vehicle-ships").is_dir());
 
-    // Duplicate sibling name at top level is refused.
-    assert!(project.create_entity_type("Ship").unwrap_err().to_string().contains("already exists"));
-    let city = project.create_entity_type("City").unwrap();
-    assert_eq!(project.entity_type(&city).unwrap().plural.as_str(), "cities");
-    let ty = project.create_entity_type("Type").unwrap();
-    assert_eq!(project.entity_type(&ty).unwrap().plural.as_str(), "types-2", "codex/types is taken");
-    assert!(project.create_entity_type("…").is_err());
-    assert!(project.create_entity_type(" ").is_err());
+    let names: Vec<_> = project.entity_type_children(None).into_iter().map(|(_, t)| t.name.as_str()).collect();
+    assert_eq!(
+        names,
+        vec![
+            "Character", "Concept", "Creature", "Culture", "Event", "Faction",
+            "Institution", "Item", "Language", "Location", "Magic", "Plant",
+            "Polity", "Race", "Technology", "Vehicle",
+        ]
+    );
+
+    // Duplicate sibling name under the same parent is refused.
+    assert!(project.create_entity_subtype(&slug("vehicle"), "Ship").unwrap_err().to_string().contains("already exists"));
+    assert!(project.create_entity_subtype(&slug("vehicle"), "…").is_err());
+    assert!(project.create_entity_subtype(&slug("vehicle"), " ").is_err());
 
     let reopened = Project::open(project.root()).unwrap();
     assert!(reopened.problems.is_empty(), "{:?}", reopened.problems);
-    assert_eq!(reopened.entity_type(&ship).unwrap().fields.len(), 2);
+    assert_eq!(reopened.entity_type(&ship).unwrap().parent.as_ref(), Some(&slug("vehicle")));
     assert_eq!(project.create_entity(&ship, "The Gull").unwrap().as_str(), "the-gull");
 }
 
@@ -55,6 +61,7 @@ fn entity_types_round_trip_with_unknown_keys() {
     let text = r#"
 name = "Ship"
 plural = "ships"
+parent = "vehicle"
 color = "blue"
 
 [[field]]
@@ -71,9 +78,9 @@ to = "character"
 [display]
 compact = true
 "#;
-    fs::write(root.join("codex/types/ship.toml"), text).unwrap();
+    fs::write(root.join("codex/types/vehicle-ship.toml"), text).unwrap();
     let mut project = Project::open(&root).unwrap();
-    let id = slug("ship");
+    let id = slug("vehicle-ship");
     let mut ty = project.entity_type(&id).unwrap().clone();
     ty.icon = Some("anchor".into());
     project.save_entity_type(&id, ty).unwrap();
@@ -92,21 +99,59 @@ compact = true
     assert_eq!(ty.fields[1].to.as_ref(), Some(&slug("character")));
     assert!(ty.fields[0].to.is_none() && !ty.fields[0].multiple);
 
-    // The default types survive a write unchanged in meaning.
+    // Every default type survives a write unchanged in meaning.
     for (id, _) in entity::DEFAULT_TYPES {
         let id = slug(id);
         let mut project = Project::open(&root).unwrap();
         let before = format!("{:?}", project.entity_type(&id).unwrap());
         project.save_entity_type(&id, project.entity_type(&id).unwrap().clone()).unwrap();
         let after = format!("{:?}", Project::open(&root).unwrap().entity_type(&id).unwrap());
-        assert_eq!(before, after);
+        assert_eq!(before, after, "round-trip mismatch for {id}");
     }
+}
+
+#[test]
+fn builtin_top_level_types_cannot_be_renamed_reparented_or_deleted() {
+    let (_dir, mut project) = temp_project();
+    let character = slug("character");
+    let base = project.entity_type(&character).unwrap().clone();
+
+    let mut renamed = base.clone();
+    renamed.name = "People".into();
+    assert!(project.save_entity_type(&character, renamed).unwrap_err().to_string().contains("cannot be renamed"));
+
+    let mut moved_plural = base.clone();
+    moved_plural.plural = slug("people");
+    assert!(project.save_entity_type(&character, moved_plural).unwrap_err().to_string().contains("folder name"));
+
+    let mut reparented = base.clone();
+    reparented.parent = Some(slug("location"));
+    assert!(project.save_entity_type(&character, reparented).unwrap_err().to_string().contains("cannot have a parent"));
+
+    assert!(project.delete_entity_type(&character).unwrap_err().to_string().contains("cannot be deleted"));
+    assert!(project.delete_entity_type(&slug("location")).unwrap_err().to_string().contains("cannot be deleted"));
+
+    // Custom fields and icon can be saved on a built-in type, and only custom
+    // fields are persisted in its overlay file on disk.
+    let mut custom = base;
+    custom.icon = Some("smile".into());
+    custom.fields.push(FieldDef::new("temperament", FieldKind::Text));
+    project.save_entity_type(&character, custom).unwrap();
+    let disk_text = fs::read_to_string(project.entity_type_path(&character)).unwrap();
+    assert!(disk_text.contains("temperament"), "{disk_text}");
+    assert!(!disk_text.contains("first_name"), "built-in field must not be persisted: {disk_text}");
+
+    let reopened = Project::open(project.root()).unwrap();
+    let char_ty = reopened.entity_type(&character).unwrap();
+    assert_eq!(char_ty.icon.as_deref(), Some("smile"));
+    assert!(char_ty.fields.iter().any(|f| f.key == "first_name"));
+    assert!(char_ty.fields.iter().any(|f| f.key == "temperament"));
 }
 
 #[test]
 fn save_entity_type_validates() {
     let (_dir, mut project) = temp_project();
-    let id = slug("character");
+    let id = slug("character-main");
     let base = project.entity_type(&id).unwrap().clone();
     let check = |project: &mut Project, change: &dyn Fn(&mut EntityType), needle: &str| {
         let mut ty = base.clone();
@@ -120,144 +165,117 @@ fn save_entity_type_validates() {
     check(&mut project, &|t| t.plural = slug("types"), "reserved");
     check(&mut project, &|t| t.plural = slug("locations"), "Location");
     check(&mut project, &|t| t.fields.push(FieldDef::new("", FieldKind::Text)), "no key");
-    check(&mut project, &|t| t.fields.push(FieldDef::new("role", FieldKind::Text)), "more than once");
+    check(&mut project, &|t| t.fields.push(FieldDef::new("role", FieldKind::Text)), "inherited");
     check(&mut project, &|t| t.fields.push(FieldDef::new("provenance", FieldKind::Text)), "built in");
     check(&mut project, &|t| t.fields.push(FieldDef::new("Eye Colour", FieldKind::Text)), "lowercase");
     check(&mut project, &|t| t.fields.push(FieldDef::new("mood", FieldKind::Enum)), "option");
+    check(&mut project, &|t| t.parent = Some(slug("location")), "cannot be moved");
     assert_eq!(format!("{:?}", project.entity_type(&id).unwrap()), format!("{base:?}"));
-
-    let mut ty = base.clone();
-    ty.name = " People ".into();
-    ty.fields.push(FieldDef::new("eye_colour_2", FieldKind::Text));
-    let people_id = project.save_entity_type(&id, ty).unwrap();
-    assert_eq!(people_id, slug("people"));
-    assert_eq!(project.entity_type(&people_id).unwrap().name, "People");
-    let names: Vec<_> = project.entity_type_children(None).into_iter().map(|(_, t)| t.name.as_str()).collect();
-    assert_eq!(names, vec!["Concept", "Event", "Faction", "Institution", "Item", "Language", "Location", "People", "Polity", "Species", "Vehicle"]);
 }
 
 #[test]
-fn changing_plural_moves_the_folder() {
+fn deleting_missing_builtin_toml_restores_defaults_on_refresh() {
     let (_dir, mut project) = temp_project();
-    let id = slug("character");
-    let mara = project.create_entity(&id, "Mara").unwrap();
+    let character = slug("character");
+    let mut ty = project.entity_type(&character).unwrap().clone();
+    ty.hidden_fields.push("born".into());
+    project.save_entity_type(&character, ty).unwrap();
+    assert!(project.entity_type(&character).unwrap().hidden_fields.contains(&"born".to_owned()));
+
+    fs::remove_file(project.entity_type_path(&character)).unwrap();
+    let changes = project.refresh();
+    assert!(changes.entity_types.contains(&character));
+    let restored = project.entity_type(&character).expect("built-in must never be evicted");
+    assert!(restored.hidden_fields.is_empty());
+    assert!(restored.fields.iter().any(|f| f.key == "first_name"));
+}
+
+#[test]
+fn bidirectional_hidden_and_shown_field_inheritance() {
+    let (_dir, mut project) = temp_project();
+    let character = slug("character");
+    let main = slug("character-main");
+    let lead = project.create_entity_subtype(&main, "Lead").unwrap();
+
+    // Hide `born` on Character: inherited as hidden on Main and Lead.
+    project.set_entity_field_visible(&character, "born", false).unwrap();
+    let main_born = project.entity_type_resolved_fields(&main).into_iter().find(|f| f.def.key == "born").unwrap();
+    assert!(main_born.hidden);
+    assert!(main_born.inherited_hidden);
+    assert!(matches!(main_born.origin, FieldOrigin::BuiltIn { .. }));
+    assert!(!project.entity_type_effective_fields(&main).iter().any(|f| f.key == "born"));
+
+    // Re-show `born` on Main: visible on Main and Lead, still hidden on Character.
+    project.set_entity_field_visible(&main, "born", true).unwrap();
+    assert!(project.entity_type_effective_fields(&main).iter().any(|f| f.key == "born"));
+    assert!(project.entity_type_effective_fields(&lead).iter().any(|f| f.key == "born"));
+    assert!(!project.entity_type_effective_fields(&character).iter().any(|f| f.key == "born"));
+    assert_eq!(project.entity_type(&main).unwrap().shown_fields, vec!["born"]);
+
+    // Hide `born` again on Lead: overrides Main's re-show.
+    project.set_entity_field_visible(&lead, "born", false).unwrap();
+    assert!(!project.entity_type_effective_fields(&lead).iter().any(|f| f.key == "born"));
+
+    // Re-show `born` on Character: Main now inherits visible, so restoring
+    // visibility on Main clears its `shown_fields` entry.
+    project.set_entity_field_visible(&character, "born", true).unwrap();
+    project.set_entity_field_visible(&main, "born", true).unwrap();
+    assert!(project.entity_type(&main).unwrap().shown_fields.is_empty());
+    assert!(project.entity_type(&main).unwrap().hidden_fields.is_empty());
+}
+
+#[test]
+fn changing_subtype_plural_moves_the_folder() {
+    let (_dir, mut project) = temp_project();
+    let id = project.create_entity_subtype(&slug("vehicle"), "Ship").unwrap();
+    let gull = project.create_entity(&id, "Gull").unwrap();
     let mut ty = project.entity_type(&id).unwrap().clone();
-    ty.plural = slug("people");
+    ty.plural = slug("vessels");
     project.save_entity_type(&id, ty.clone()).unwrap();
-    assert!(!project.root().join("codex/characters").exists());
-    assert_eq!(project.entity_path(&mara).unwrap(), project.root().join("codex/people/mara.md"));
-    assert!(project.entity_path(&mara).unwrap().is_file());
+    assert!(!project.root().join("codex/vehicle-ships").exists());
+    assert_eq!(project.entity_path(&gull).unwrap(), project.root().join("codex/vessels/gull.md"));
+    assert!(project.entity_path(&gull).unwrap().is_file());
     let reopened = Project::open(project.root()).unwrap();
     assert!(reopened.problems.is_empty(), "{:?}", reopened.problems);
-    assert!(reopened.entity(&mara).is_some());
+    assert!(reopened.entity(&gull).is_some());
 
     // A non-empty folder in the way is refused; an empty one isn't.
-    let crowd = project.root().join("codex/crowd");
+    let crowd = project.root().join("codex/fleet");
     fs::create_dir_all(&crowd).unwrap();
     fs::write(crowd.join("x.md"), "").unwrap();
-    ty.plural = slug("crowd");
+    ty.plural = slug("fleet");
     assert!(matches!(project.save_entity_type(&id, ty.clone()), Err(Error::Invalid(_))));
-    assert!(project.entity_path(&mara).unwrap().is_file());
-    fs::create_dir_all(project.root().join("codex/folk")).unwrap();
-    ty.plural = slug("folk");
+    assert!(project.entity_path(&gull).unwrap().is_file());
+    fs::create_dir_all(project.root().join("codex/boats")).unwrap();
+    ty.plural = slug("boats");
     project.save_entity_type(&id, ty).unwrap();
-    assert!(project.root().join("codex/folk/mara.md").is_file());
+    assert!(project.root().join("codex/boats/gull.md").is_file());
 }
 
 #[test]
-fn change_entity_type_id_updates_sheets_and_refs() {
+fn delete_entity_subtype() {
     let (_dir, mut project) = temp_project();
-    let mut fty = project.entity_type(&slug("faction")).unwrap().clone();
-    let mut members = FieldDef::new("members", FieldKind::Ref);
-    members.to = Some(slug("character"));
-    members.multiple = true;
-    fty.fields.push(members);
-    project.save_entity_type(&slug("faction"), fty).unwrap();
-    let old = slug("character");
-    let new = slug("person");
-    let mara = project.create_entity(&old, "Mara").unwrap();
-    assert!(project.change_entity_type_id(&old, &slug("location")).is_err());
-
-    project.change_entity_type_id(&old, &new).unwrap();
-    assert!(project.entity_type(&old).is_none());
-    assert!(!project.entity_type_path(&old).exists());
-    assert_eq!(project.entity(&mara).unwrap().meta().kind, new);
-    let reopened = Project::open(project.root()).unwrap();
-    assert!(reopened.problems.is_empty(), "{:?}", reopened.problems);
-    assert_eq!(reopened.entity(&mara).unwrap().meta().kind, new);
-    assert_eq!(reopened.entity_type(&new).unwrap().plural.as_str(), "characters");
-    let faction = reopened.entity_type(&slug("faction")).unwrap();
-    let members = faction.fields.iter().find(|f| f.key == "members").unwrap();
-    assert_eq!(members.to.as_ref(), Some(&new));
-
-    // A type that refers to itself follows its own rename.
-    project.change_entity_type_id(&slug("location"), &slug("place")).unwrap();
-    let place = project.entity_type(&slug("place")).unwrap();
-    assert_eq!(place.fields.iter().find(|f| f.key == "within").unwrap().to.as_ref(), Some(&slug("place")));
-}
-
-#[test]
-fn delete_entity_type() {
-    let (_dir, mut project) = temp_project();
-    let ship = project.create_entity_type("Ship").unwrap();
+    let ship = project.create_entity_subtype(&slug("vehicle"), "Ship").unwrap();
     let gull = project.create_entity(&ship, "Gull").unwrap();
     assert!(matches!(project.delete_entity_type(&ship), Err(Error::Invalid(_))));
     project.delete_entity(&gull).unwrap();
     project.delete_entity_type(&ship).unwrap();
     assert!(project.entity_type(&ship).is_none());
     assert!(!project.entity_type_path(&ship).exists());
-    assert!(!project.root().join("codex/ships").exists());
+    assert!(!project.root().join("codex/vehicle-ships").exists());
     assert!(project.delete_entity_type(&ship).is_err());
 
-    // A folder with other files in it is kept.
-    let item = slug("item");
-    fs::create_dir_all(project.root().join("codex/items")).unwrap();
-    fs::write(project.root().join("codex/items/README.txt"), "mine").unwrap();
-    project.delete_entity_type(&item).unwrap();
-    assert!(project.root().join("codex/items/README.txt").is_file());
+    // Deleting a subtype with a folder containing other files keeps the folder.
+    let sub = project.create_entity_subtype(&slug("item"), "Relic").unwrap();
+    fs::create_dir_all(project.root().join("codex/item-relics")).unwrap();
+    fs::write(project.root().join("codex/item-relics/README.txt"), "mine").unwrap();
+    project.delete_entity_type(&sub).unwrap();
+    assert!(project.root().join("codex/item-relics/README.txt").is_file());
 }
 
 #[test]
-fn subtypes_folders_and_sibling_uniqueness_are_checked() {
+fn subtypes_inherit_hide_add_fields_and_derive_ids_on_rename() {
     let (_dir, mut project) = temp_project();
-    let ty = project.create_entity_type("Calendar").unwrap();
-    assert_eq!(project.entity_type(&ty).unwrap().plural.as_str(), "calendars-2", "codex/calendars is taken");
-
-    // Duplicate sibling names are refused at top level and under the same parent.
-    assert!(project.create_entity_type("character").unwrap_err().to_string().contains("already exists"));
-    assert!(
-        project
-            .create_entity_subtype(Some(&slug("character")), "Main")
-            .unwrap_err()
-            .to_string()
-            .contains("already exists")
-    );
-    // The same name under a different parent is allowed and gets its own derived ID.
-    let loc_main = project.create_entity_subtype(Some(&slug("location")), "Main").unwrap();
-    assert_eq!(loc_main, slug("location-main"));
-
-    let character = slug("character");
-    let before = project.entity_type(&character).unwrap().clone();
-    let mut refused = |change: &dyn Fn(&mut EntityType)| {
-        let mut ty = before.clone();
-        change(&mut ty);
-        project.save_entity_type(&character, ty).unwrap_err().to_string()
-    };
-    assert!(refused(&|ty| ty.plural = slug("calendars")).contains("reserved"));
-    assert!(refused(&|ty| ty.fields[0].key = "id".into()).contains("built in"));
-    assert!(refused(&|ty| ty.parent = Some(slug("character"))).contains("own parent"));
-    assert!(refused(&|ty| ty.parent = Some(slug("character-main"))).contains("own subtypes"));
-}
-
-#[test]
-fn subtypes_inherit_disable_add_fields_and_derive_ids_on_rename() {
-    let (_dir, mut project) = temp_project();
-    let mut fty = project.entity_type(&slug("faction")).unwrap().clone();
-    let mut members = FieldDef::new("members", FieldKind::Ref);
-    members.to = Some(slug("character"));
-    members.multiple = true;
-    fty.fields.push(members);
-    project.save_entity_type(&slug("faction"), fty).unwrap();
     let main = slug("character-main");
     let inherited: Vec<String> = project.entity_type_effective_fields(&main).into_iter().map(|f| f.key).collect();
     assert_eq!(
@@ -268,7 +286,7 @@ fn subtypes_inherit_disable_add_fields_and_derive_ids_on_rename() {
             "aliases",
             "role",
             "born",
-            "species",
+            "race",
             "appearance",
             "summary",
             "relationships",
@@ -282,53 +300,26 @@ fn subtypes_inherit_disable_add_fields_and_derive_ids_on_rename() {
         ]
     );
 
-    // Disable an inherited field and add a subtype-only field.
+    // Hide an inherited field and add a subtype-only field.
     let mut main_ty = project.entity_type(&main).unwrap().clone();
-    main_ty.disabled_fields.push("born".into());
+    main_ty.hidden_fields.push("born".into());
     main_ty.fields.push(FieldDef::new("arc", FieldKind::Longtext));
     project.save_entity_type(&main, main_ty.clone()).unwrap();
     let effective: Vec<String> = project.entity_type_effective_fields(&main).into_iter().map(|f| f.key).collect();
-    assert_eq!(
-        effective,
-        [
-            "first_name",
-            "last_name",
-            "aliases",
-            "role",
-            "species",
-            "appearance",
-            "summary",
-            "relationships",
-            "preferences",
-            "places",
-            "affiliations",
-            "politics",
-            "possessions",
-            "facts",
-            "knowledge",
-            "arc"
-        ]
-    );
+    assert!(effective.contains(&"arc".to_owned()));
+    assert!(!effective.contains(&"born".to_owned()));
 
-    // Adding an own field with the same key as an inherited field is refused.
-    let mut clash = main_ty.clone();
-    clash.fields.push(FieldDef::new("role", FieldKind::Text));
-    assert!(project.save_entity_type(&main, clash).unwrap_err().to_string().contains("inherited"));
-
-    // Create an entry of the subtype and rename the parent type: IDs cascade automatically.
+    // Renaming a subtype updates its derived ID and its entities.
     let mara = project.create_entity(&main, "Mara Voss").unwrap();
-    let mut char_ty = project.entity_type(&slug("character")).unwrap().clone();
-    char_ty.name = "Person".into();
-    let new_parent = project.save_entity_type(&slug("character"), char_ty).unwrap();
-    assert_eq!(new_parent, slug("person"));
+    let mut renamed = project.entity_type(&main).unwrap().clone();
+    renamed.name = "Hero".into();
+    let new_id = project.save_entity_type(&main, renamed).unwrap();
+    assert_eq!(new_id, slug("character-hero"));
 
     let reopened = Project::open(project.root()).unwrap();
-    assert!(reopened.entity_type(&slug("character")).is_none());
-    assert!(reopened.entity_type(&slug("character-main")).is_none());
-    assert!(reopened.entity_type(&slug("person-main")).is_some());
-    assert_eq!(reopened.entity(&mara).unwrap().meta().kind, slug("person-main"));
-    let members = reopened.entity_type(&slug("faction")).unwrap().fields.iter().find(|f| f.key == "members").unwrap();
-    assert_eq!(members.to, Some(slug("person")));
+    assert!(reopened.entity_type(&main).is_none());
+    assert!(reopened.entity_type(&new_id).is_some());
+    assert_eq!(reopened.entity(&mara).unwrap().meta().kind, new_id);
 }
 
 #[test]
@@ -382,72 +373,57 @@ fn saving_a_schema_does_not_overwrite_an_external_edit() {
     let id = slug("character");
     let mut ty = project.entity_type(&id).unwrap().clone();
     let path = project.entity_type_path(&id);
-    let changed = fs::read_to_string(&path).unwrap().replace("Character", "Person");
+    let changed = fs::read_to_string(&path).unwrap().replace("icon = \"user\"", "icon = \"smile\"");
     fs::write(&path, &changed).unwrap();
-    ty.fields.swap(0, 1);
+    ty.hidden_fields.push("born".into());
     assert!(matches!(project.save_entity_type(&id, ty), Err(Error::ChangedOnDisk(_))));
     assert_eq!(fs::read_to_string(path).unwrap(), changed);
 }
 
 #[test]
-fn deleting_codex_types_can_reassign_move_to_notes_or_delete_all_defaults() {
+fn deleting_subtypes_can_reassign_move_to_notes_or_delete_entries() {
     use crate::project::DeleteTypeEntries;
     use serde_json::json;
 
     let (_dir, mut p) = temp_project();
     let character = slug("character");
-    let location = slug("location");
-    let faction = slug("faction");
-    let mut fty = p.entity_type(&faction).unwrap().clone();
-    let mut members = FieldDef::new("members", FieldKind::Ref);
-    members.to = Some(character.clone());
-    members.multiple = true;
-    fty.fields.push(members);
-    p.save_entity_type(&faction, fty).unwrap();
-    let mara = p.create_entity(&slug("character-main"), "Mara Voss").unwrap();
+    let main = slug("character-main");
+    let lead = p.create_entity_subtype(&main, "Lead").unwrap();
+    let mara = p.create_entity(&lead, "Mara Voss").unwrap();
     let mut meta = p.entity(&mara).unwrap().meta().clone();
     meta.set_field("role", Some(json!("protagonist")));
     p.save_entity(meta, "Hero of the book.").unwrap();
-    let note = p.create_note(None, "Draft bio", Some(&character)).unwrap();
+    let note = p.create_note(None, "Draft bio", Some(&main)).unwrap();
 
-    let impact = p.type_deletion_impact(&character).unwrap();
+    let impact = p.type_deletion_impact(&main).unwrap();
     assert_eq!(impact.entries, 1);
-    assert_eq!(impact.subtypes.len(), 3);
+    assert_eq!(impact.subtypes.len(), 1);
     assert_eq!(impact.template_notes, 1);
-    assert!(impact.ref_fields >= 1, "faction.members targets character");
 
-    // Reassign Character -> Location and delete default Character type (and its subtypes).
-    let outcome = p.delete_entity_type_with(&character, DeleteTypeEntries::Reassign(location.clone())).unwrap();
+    // Reassign Main (and Lead) -> Character.
+    let outcome = p.delete_entity_type_with(&main, DeleteTypeEntries::Reassign(character.clone())).unwrap();
     assert_eq!(outcome.reassigned, std::slice::from_ref(&mara));
-    assert!(p.entity_type(&character).is_none());
-    assert!(p.entity_type(&slug("character-main")).is_none());
+    assert!(p.entity_type(&main).is_none());
+    assert!(p.entity_type(&lead).is_none());
     let reopened = Project::open(p.root()).unwrap();
     let moved = reopened.entity(&mara).unwrap();
-    assert_eq!(moved.meta().kind, location);
+    assert_eq!(moved.meta().kind, character);
     assert_eq!(moved.meta().field("role"), Some(json!("protagonist")));
-    assert_eq!(reopened.note(&note).unwrap().meta().unwrap().template, "location");
-    let members = reopened.entity_type(&faction).unwrap().fields.iter().find(|f| f.key == "members").unwrap();
-    assert_eq!(members.to, Some(location.clone()));
+    assert_eq!(reopened.note(&note).unwrap().meta().unwrap().template, "character");
 
-    // Move Location entries to Notes and delete Location.
-    let outcome = p.delete_entity_type_with(&location, DeleteTypeEntries::MoveToNotes).unwrap();
+    // Move subtype entries to Notes and delete subtype.
+    let supporting = slug("character-supporting");
+    let jess = p.create_entity(&supporting, "Jess").unwrap();
+    let outcome = p.delete_entity_type_with(&supporting, DeleteTypeEntries::MoveToNotes).unwrap();
     assert_eq!(outcome.moved_to_notes.len(), 1);
-    assert!(p.entity(&mara).is_none());
-    assert!(p.entity_type(&location).is_none());
+    assert!(p.entity(&jess).is_none());
+    assert!(p.entity_type(&supporting).is_none());
     assert!(p.note(&outcome.moved_to_notes[0].1).is_some());
 
-    // Delete remaining default types even when one has entries.
-    let sword = p.create_entity(&slug("item"), "Harbour Blade").unwrap();
-    let outcome = p.delete_entity_type_with(&slug("item"), DeleteTypeEntries::Delete).unwrap();
-    assert_eq!(outcome.deleted, [sword]);
-    p.delete_entity_type_with(&faction, DeleteTypeEntries::Forbid).unwrap();
-    p.delete_entity_type_with(&slug("institution"), DeleteTypeEntries::Forbid).unwrap();
-    p.delete_entity_type_with(&slug("polity"), DeleteTypeEntries::Forbid).unwrap();
-    p.delete_entity_type_with(&slug("species"), DeleteTypeEntries::Forbid).unwrap();
-    p.delete_entity_type_with(&slug("language"), DeleteTypeEntries::Forbid).unwrap();
-    p.delete_entity_type_with(&slug("vehicle"), DeleteTypeEntries::Forbid).unwrap();
-    p.delete_entity_type_with(&slug("concept"), DeleteTypeEntries::Forbid).unwrap();
-    p.delete_entity_type_with(&slug("event"), DeleteTypeEntries::Forbid).unwrap();
-    let reopened = Project::open(p.root()).unwrap();
-    assert_eq!(reopened.entity_types().count(), 0);
+    // Delete subtype along with its entries.
+    let minor = slug("character-minor");
+    let guard = p.create_entity(&minor, "Dock Guard").unwrap();
+    let outcome = p.delete_entity_type_with(&minor, DeleteTypeEntries::Delete).unwrap();
+    assert_eq!(outcome.deleted, [guard]);
+    assert!(p.entity_type(&minor).is_none());
 }

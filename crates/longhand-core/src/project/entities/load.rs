@@ -1,22 +1,44 @@
 //! Loading Codex entity type definitions and entity sheets from `codex/`.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use super::super::{Problem, files_with_extension, markdown_files, read_toml};
-use crate::entity::{self, EntityFile, EntityMeta, EntityType};
+use crate::entity::{self, EntityFile, EntityMeta, EntityType, builtins};
 use crate::fsutil::read_to_string;
 use crate::{Project, Slug};
 
 impl Project {
     pub(in crate::project) fn load_codex(&mut self, problems: &mut Vec<Problem>) {
         let types_dir = self.root.join(entity::TYPES_DIR);
+        let mut on_disk: BTreeMap<Slug, (PathBuf, EntityType)> = BTreeMap::new();
         for (id, path) in files_with_extension(&types_dir, "toml", problems) {
             match read_toml::<EntityType>(&path) {
                 Ok(mut ty) => {
                     ty.id = Some(id.clone());
-                    self.entity_types.push((id, ty));
+                    on_disk.insert(id, (path, ty));
                 }
                 Err(e) => problems.push(Problem { path, message: e.to_string() }),
+            }
+        }
+        // Always materialize the 16 built-in top-level types, merging any
+        // on-disk overlay.
+        for raw_id in builtins::BUILTIN_IDS {
+            let id = Slug::new(*raw_id).expect("built-in type id is a valid slug");
+            let disk = on_disk.remove(&id).map(|(_, ty)| ty);
+            self.entity_types.push((id.clone(), builtins::merge_builtin_type(&id, disk)));
+        }
+        // Remaining files on disk must be subtypes.
+        for (id, (path, ty)) in on_disk {
+            if ty.parent.is_some() {
+                self.entity_types.push((id, ty));
+            } else {
+                problems.push(Problem {
+                    path,
+                    message: format!(
+                        "top-level Codex types are built in; unknown top-level type \"{id}\" was skipped"
+                    ),
+                });
             }
         }
         self.entity_types.sort_by_key(|(_, ty)| ty.name.to_lowercase());
