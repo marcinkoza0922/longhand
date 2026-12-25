@@ -97,6 +97,7 @@ fn main() {
             window_bounds: Some(window_state::initial_bounds(cx)),
             titlebar: Some(TitlebarOptions { title: Some("Longhand".into()), ..Default::default() }),
             app_id: Some("longhand".into()),
+            icon: Some(desktop::window_icon().into()),
             window_min_size: Some(size(px(640.), px(400.))),
             ..Default::default()
         };

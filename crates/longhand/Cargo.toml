@@ -33,6 +33,12 @@ tempfile = "3"
 notify = "9.0.0"
 # GPUI exposes plain text, while Writer also offers an HTML clipboard flavor.
 arboard = { version = "3.7", default-features = false, features = ["wayland-data-control"] }
+image.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSImage", "NSWorkspace"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSData", "NSString"] }
 
 # build.rs converts the bundled theme snapshots (crates/longhand-theme/upstream).
 [features]
@@ -43,6 +49,9 @@ pdf = ["dep:longhand-pdf"]
 [build-dependencies]
 longhand-theme.workspace = true
 toml.workspace = true
+resvg = { version = "0.47", default-features = false }
+image = { version = "0.25", default-features = false, features = ["ico"] }
+embed-resource = "3"
 
 [dev-dependencies]
 # GPUI's headless test platform. `gpui` must name the same crate gpui-kit uses,
@@ -50,8 +59,6 @@ toml.workspace = true
 gpui = { version = "0.3.0", features = ["test-support"] }
 gpui-kit = { version = "1.1", features = ["test-support"] }
 gix.workspace = true
-# Test images for adding research.
-image.workspace = true
 # Return a Word document with comments and tracked edits in workspace tests.
 zip = { version = "9.10", default-features = false, features = ["deflate"] }
 

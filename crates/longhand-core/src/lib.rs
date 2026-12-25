@@ -32,6 +32,7 @@ pub mod finding;
 pub mod format;
 pub mod error;
 pub mod filename;
+pub mod folder_icon;
 pub mod frontmatter;
 mod fsutil;
 pub mod generated;

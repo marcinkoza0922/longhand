@@ -129,6 +129,7 @@ impl Walk {
             .and_then(|entries| entries.collect::<io::Result<Vec<_>>>())
             .map_err(|e| Error::io(path, e))?;
         entries.sort_by_key(|e| e.file_name());
+        let parent = path;
         for entry in entries {
             let path = entry.path();
             let child_rel = |n: &str| if rel.is_empty() { n.to_owned() } else { format!("{rel}/{n}") };
@@ -149,6 +150,9 @@ impl Walk {
                 continue;
             }
             let meta = fs::symlink_metadata(&path).map_err(|e| Error::io(&path, e))?;
+            if rel.is_empty() && meta.is_file() && crate::folder_icon::generated(parent, &file_name) {
+                continue;
+            }
             let child_name = format!("{name}/{file_name}");
             if meta.is_dir() {
                 self.dir(zip, &path, &child_name, &child_rel(&file_name))?;

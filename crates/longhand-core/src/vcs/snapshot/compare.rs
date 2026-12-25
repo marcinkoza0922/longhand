@@ -60,7 +60,7 @@ fn changes(
 ) -> Result<BTreeMap<String, ChangeKind>> {
     let mut changes = BTreeMap::new();
     let work = Vcs { root: root.to_owned(), hashes: Default::default() };
-    for file in work.scan_reporting(repo, ignored)? {
+    for file in work.scan_reporting(repo, &old, ignored)? {
         let Some((kind, id)) = old.remove(&file.path) else {
             changes.insert(file.path, ChangeKind::Added);
             continue;

@@ -14,6 +14,9 @@ use std::path::{Path, PathBuf};
 
 use longhand_theme::bundle::{self, AboutRow, Sources, SourcesFile};
 
+#[path = "build/icons.rs"]
+mod icons;
+
 fn main() {
     let manifest_dir = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").expect("set by cargo"));
     let upstream = manifest_dir.join("../longhand-theme/upstream");
@@ -21,6 +24,7 @@ fn main() {
     println!("cargo::rerun-if-changed={}", upstream.display());
     commit(&manifest_dir);
     let out_dir = PathBuf::from(std::env::var_os("OUT_DIR").expect("set by cargo"));
+    icons::generate(&out_dir);
 
     let sources = Sources::snapshot(&upstream);
     let sources_file: SourcesFile = toml::from_str(&read(&upstream.join("SOURCES.toml"))).expect("SOURCES.toml");

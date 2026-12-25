@@ -231,3 +231,33 @@ fn a_repository_inside_the_project_is_packed_without_its_git_folder() {
         assert!(dest.join("research/harbours/tides.md").is_file());
     }
 }
+
+#[test]
+fn folder_icons_stay_local_even_in_older_projects() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = project(dir.path());
+    fs::write(root.join(".gitignore"), "exports/\n").unwrap();
+    fs::write(root.join("research/.directory"), crate::folder_icon::KDE).unwrap();
+    commit(&root, "Before icons");
+    let before = history(&root);
+
+    fs::write(root.join(".directory"), crate::folder_icon::KDE).unwrap();
+    fs::write(root.join("desktop.ini"), crate::folder_icon::windows_ini()).unwrap();
+    fs::write(root.join(".longhand-folder.ico"), b"icon").unwrap();
+    #[cfg(unix)]
+    fs::write(root.join("Icon\r"), b"").unwrap();
+    commit(&root, "After icons");
+    assert_eq!(history(&root), before);
+
+    let archive = dir.path().join("test.longhand.zip");
+    write(&root, &archive, ArchiveOptions::default()).unwrap();
+    let entries = names(&archive);
+    for name in [".directory", "desktop.ini", ".longhand-folder.ico", "Icon\r"] {
+        assert!(!entries.contains(&format!("Harbour/{name}")));
+    }
+    assert!(entries.contains(&"Harbour/research/.directory".to_owned()));
+
+    fs::write(root.join(".directory"), "[Desktop Entry]\nIcon=custom\n").unwrap();
+    write(&root, &archive, ArchiveOptions::default()).unwrap();
+    assert!(names(&archive).contains(&"Harbour/.directory".to_owned()));
+}
