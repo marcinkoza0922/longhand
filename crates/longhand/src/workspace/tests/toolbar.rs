@@ -38,6 +38,127 @@ fn toolbar_applies_to_the_selection_and_returns_to_typing(cx: &mut TestAppContex
     assert_eq!(editor_text(&workspace, cx), "Dear Mara");
 }
 
+fn drag_text(
+    workspace: &gpui::Entity<crate::workspace::Workspace>,
+    range: std::ops::Range<usize>,
+    cx: &mut VisualTestContext,
+) {
+    use gpui::{MouseButton, point};
+    cx.update(|w, cx| w.draw(cx).clear(cx));
+    let rect = workspace.read_with(cx, |ws, cx| {
+        let e = ws.annotated_editor(cx).unwrap().read(cx);
+        e.state().read(cx).range_to_bounds(&range).unwrap()
+    });
+    let start = point(rect.left() + px(1.), rect.center().y);
+    let end = point(rect.right(), rect.center().y);
+    cx.simulate_mouse_move(start, None, Modifiers::none());
+    cx.simulate_mouse_down(start, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(end, MouseButton::Left, Modifiers::none());
+    cx.run_until_parked();
+    cx.simulate_mouse_up(end, MouseButton::Left, Modifiers::none());
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn highlighter_paints_repeatedly_until_escape(cx: &mut TestAppContext) {
+    use longhand_core::annotation::HighlightColor;
+    let (_dir, _root, ws, cx) = setup_with_root(cx);
+    cx.simulate_input("Dear Mara");
+    click("highlight", cx);
+    let inspect = |cx: &mut VisualTestContext| {
+        ws.read_with(cx, |ws, cx| {
+            let e = ws.annotated_editor(cx).unwrap().read(cx);
+            let mark = |r| e.annotations().highlight_at(&r).map(|(a, _)| a.highlight_color());
+            (mark(0..4), mark(5..9), e.selection(cx))
+        })
+    };
+    drag_text(&ws, 0..4, cx);
+    assert_eq!(inspect(cx), (Some(HighlightColor::Gold), None, 4..4));
+    drag_text(&ws, 0..4, cx);
+    assert_eq!(inspect(cx).0, Some(HighlightColor::Gold));
+    click("highlight-color", cx);
+    click("swatch-Sky", cx);
+    cx.run_until_parked();
+    drag_text(&ws, 5..9, cx);
+    assert_eq!(inspect(cx), (Some(HighlightColor::Gold), Some(HighlightColor::Rgb(0x93CEFF)), 9..9));
+    cx.simulate_keystrokes("ctrl-z escape");
+    cx.run_until_parked();
+    drag_text(&ws, 5..9, cx);
+    assert_eq!(inspect(cx), (Some(HighlightColor::Gold), None, 5..9));
+    assert_eq!(editor_text(&ws, cx), "Dear Mara");
+}
+
+#[gpui::test]
+fn custom_highlighter_checks_hex_and_remembers_the_color(cx: &mut TestAppContext) {
+    use longhand_core::annotation::HighlightColor;
+    let (_dir, _root, ws, cx) = setup_with_root(cx);
+    cx.simulate_input("Dear Mara");
+    click("highlight-color", cx);
+    // Up wraps from Automatic to Custom color.
+    cx.simulate_keystrokes("up enter");
+    cx.run_until_parked();
+    cx.simulate_input("#badhex");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(cx.update(|_, cx| crate::editor::highlight::pen(cx)), HighlightColor::Gold);
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("#06A16F");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    drag_text(&ws, 5..9, cx);
+    ws.read_with(cx, |ws, cx| {
+        let e = ws.annotated_editor(cx).unwrap().read(cx);
+        assert_eq!(e.annotations().highlight_at(&(5..9)).unwrap().0.highlight_color(), HighlightColor::Rgb(0x06A16F));
+    });
+    click("highlight-color", cx);
+    assert!(cx.debug_bounds("swatch-#06A16F").is_some());
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(editor_text(&ws, cx), "Dear Mara");
+}
+
+#[gpui::test]
+fn highlights_are_annotations_with_color_and_undo(cx: &mut TestAppContext) {
+    use longhand_core::annotation::HighlightColor;
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    cx.simulate_input("Dear Mara");
+    cx.run_until_parked();
+    let color = |cx: &mut VisualTestContext| {
+        workspace.read_with(cx, |ws, cx| {
+            let e = ws.annotated_editor(cx).unwrap().read(cx);
+            let mark = e.annotations().highlight_at(&(5..9));
+            let frames = e.frame_decorations(cx);
+            assert_eq!(frames.len(), usize::from(mark.is_some()));
+            if let Some(frame) = frames.first() {
+                assert_eq!(frame.style(), gpui_kit::component::input::RangeDecorationStyle::Overlay);
+            }
+            mark.map(|(a, _)| a.highlight_color())
+        })
+    };
+    select(&workspace, 5..9, cx);
+    cx.simulate_keystrokes("ctrl-h");
+    cx.run_until_parked();
+    assert_eq!(color(cx), Some(HighlightColor::Gold));
+    click("highlight-color", cx);
+    click("swatch-Sky", cx);
+    cx.run_until_parked();
+    assert_eq!(color(cx), Some(HighlightColor::Rgb(0x93CEFF)));
+    cx.simulate_keystrokes("ctrl-z");
+    cx.run_until_parked();
+    assert_eq!(color(cx), Some(HighlightColor::Gold));
+    cx.simulate_keystrokes("ctrl-z");
+    cx.run_until_parked();
+    assert_eq!(color(cx), None);
+    cx.simulate_keystrokes("ctrl-y ctrl-y");
+    cx.run_until_parked();
+    assert_eq!(color(cx), Some(HighlightColor::Rgb(0x93CEFF)));
+    select(&workspace, 6..6, cx);
+    cx.simulate_keystrokes("ctrl-h");
+    cx.run_until_parked();
+    assert_eq!(color(cx), None);
+    assert_eq!(editor_text(&workspace, cx), "Dear Mara");
+}
+
 #[gpui::test]
 fn toolbar_size_input_accepts_direct_decimal_entry(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup_with_root(cx);
@@ -84,7 +205,7 @@ fn toolbar_groups_fit_narrow_and_wide_panes(cx: &mut TestAppContext) {
         cx.run_until_parked();
         cx.update(|w, cx| w.draw(cx).clear(cx));
         let bar = cx.debug_bounds("format-toolbar").unwrap();
-        for id in ["fmt-style", "fmt-font", "fmt-size", "fmt-bold", "fmt-highlight", "fmt-clear", "fmt-spacing"] {
+        for id in ["fmt-style", "fmt-font", "fmt-size", "fmt-bold", "highlight", "highlight-color", "fmt-clear", "fmt-spacing"] {
             let control = cx.debug_bounds(id).unwrap();
             assert!(bar.contains(&control.center()), "{width} {id} {control:?} in {bar:?}");
         }
@@ -151,11 +272,13 @@ fn continuous_draft_shows_full_formatting_toolbar_and_applies_formatting(cx: &mu
     let active_text = |workspace: &gpui::Entity<crate::workspace::Workspace>, cx: &mut VisualTestContext| {
         workspace.read_with(cx, |ws, cx| ws.annotated_editor(cx).unwrap().read(cx).text(cx))
     };
-    workspace.update(cx, |ws, cx| {
-        let editor = ws.annotated_editor(cx).unwrap();
-        editor.update(cx, |editor, cx| editor.state().update(cx, |s, cx| s.set_selected_range(5..9, cx)));
+    click("highlight", cx);
+    drag_text(&workspace, 5..9, cx);
+    click("highlight", cx);
+    drag_text(&workspace, 5..9, cx);
+    workspace.read_with(cx, |ws, cx| {
+        assert!(ws.annotated_editor(cx).unwrap().read(cx).annotations().highlight_at(&(5..9)).is_some());
     });
-    cx.run_until_parked();
     click("fmt-underline", cx);
     assert_eq!(active_text(&workspace, cx), "Dear [Mara]{.run underline=yes}");
     click("fmt-center", cx);
@@ -184,7 +307,7 @@ fn toolbar_keeps_selection_highlight_visible(cx: &mut TestAppContext) {
     };
     assert!(has_selection_focus(cx), "initially focused");
 
-    for control in ["fmt-style", "fmt-color", "fmt-highlight", "fmt-spacing", "fmt-size-menu", "fmt-size", "fmt-font"] {
+    for control in ["fmt-style", "fmt-color", "highlight-color", "fmt-spacing", "fmt-size-menu", "fmt-size", "fmt-font"] {
         click(control, cx);
         assert!(has_selection_focus(cx), "{control} must keep selection highlight visible");
         assert_eq!(selected_range(cx), 5..9, "{control} must keep selection range");

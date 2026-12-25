@@ -93,6 +93,12 @@ impl SceneEditor {
                         && a.is_draft_mark()
                         && r.is_some_and(|r| r.start < selection.end && selection.start < r.end)
                 }));
+        let (enabled, current) = self.highlight_target(cx);
+        if enabled {
+            let label = if current.is_some() { "Remove highlight" } else { "Highlight" };
+            notes.push((label.into(), Box::new(super::highlight::ToggleHighlight)));
+            notes.push(("Highlight color…".into(), Box::new(super::highlight::ChooseHighlightColor)));
+        }
         if prose.scene {
             notes.push(("Add comment…".into(), Box::new(AddComment)));
             if !has_draft_mark {

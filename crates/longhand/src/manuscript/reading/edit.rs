@@ -16,6 +16,12 @@ use crate::story::StoryEvent;
 pub const EAGER_EDITOR_LIMIT: usize = 20;
 
 impl ReadingView {
+    pub(super) fn new_highlighter(cx: &mut Context<Self>) -> Entity<bool> {
+        let highlighter = cx.new(|_| false);
+        cx.observe(&highlighter, |_, _, cx| cx.notify()).detach();
+        highlighter
+    }
+
     /// Whether this view should mount inline editors for all its children up front.
     pub fn should_mount_all(&self) -> bool {
         !self.scenes.is_empty() && self.scenes.len() <= EAGER_EDITOR_LIMIT
@@ -26,10 +32,15 @@ impl ReadingView {
         self.scenes.iter().filter(|s| s.editor.is_none()).map(|s| s.id.clone()).collect()
     }
 
+    /// An already mounted scene, including one outside the viewport.
+    pub fn mounted_editor(&self, id: &Slug) -> Option<Entity<SceneEditor>> {
+        self.scenes.iter().find(|s| &s.id == id)?.editor.clone()
+    }
+
     /// The currently active (focused or last-focused) inline editor, if any.
     pub fn active_editor(&self) -> Option<Entity<SceneEditor>> {
         let active = self.active.as_ref()?;
-        self.scenes.iter().find(|s| &s.id == active).and_then(|s| s.editor.clone())
+        self.mounted_editor(active)
     }
 
     /// The inline editor whose formatting toolbar should be shown above the
@@ -95,6 +106,7 @@ impl ReadingView {
         let view_sub = cx.subscribe_in(&editor, window, move |this, ed, event: &SceneEditorEvent, window, cx| {
             this.on_child_editor_event(&id, ed.clone(), event, window, cx);
         });
+        editor.update(cx, |ed, cx| ed.share_highlighter(self.highlighter.clone(), cx));
         let words = editor.read(cx).words();
         if let Some(scene) = self.scenes.get_mut(ix) {
             scene.editor = Some(editor.clone());

@@ -294,6 +294,11 @@ Each is marked with a `// longhand:` comment.
     `(font_size * 0.7).min(shaped_line.ascent)`. File:
     `src/text/inline_flow.rs`.
 
+30. **Highlight selected text.** The optional `RangeDecorationStyle::Overlay`
+    paints a translucent tint after selection and before glyphs. The writer
+    can see a new color while the passage stays selected. Files in
+    `src/input/` include `editor/decorations.rs` and `base/element.rs`.
+
 ## Upstream
 
 Not yet proposed upstream. A cursor-shape option would help any modal

@@ -34,7 +34,7 @@ command palette available with the toolbar hidden in Focus mode.
 
 | Applies to | Controls |
 |---|---|
-| Characters | Font family, size in points, bold, italic, underline, strikethrough, small caps, text color and highlight color |
+| Characters | Font family, size in points, bold, italic, underline, strikethrough, small caps, text color and text background |
 | Paragraphs | Left, center, right or justified alignment, left and right indents, first-line or hanging indent, line spacing and space above and below |
 | Repeated passages | Named character and paragraph styles, with a preview and an option to create a style from the current formatting |
 
@@ -63,8 +63,9 @@ font files into projects or exports.
   character style, then direct overrides. An edited style updates all its
   uses. Preview the count before changing or replacing an in-use style.
   A project may set Body once for the whole draft.
-- Keep highlights for revision out of exports by default. Allow explicit
-  inclusion for a reader. In dark and high-contrast themes give the writer
+- Keep [private highlights](review-mode.md#shared-highlights) in annotations.
+  The existing `highlight` style property is **Text background** and keeps
+  its opt-in export behavior. In dark and high-contrast themes give the writer
   a way to use theme colors on screen without changing the saved colors.
   A screen preview must identify any substitutions. Keep story links,
   findings and editor marks distinguishable from author formatting.

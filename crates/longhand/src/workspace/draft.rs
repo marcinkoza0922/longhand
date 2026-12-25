@@ -45,7 +45,6 @@ impl Workspace {
             let msg =
                 if screen.theme { "Showing theme colors. Draft colors are saved." } else { "Showing draft colors." };
             cx.set_global(screen);
-            self.refresh_styles(cx);
             self.report(msg.into(), cx);
             return;
         }
@@ -124,7 +123,7 @@ impl Workspace {
                 "font" => ("Font family", 430.),
                 "size" => ("Font size", 350.),
                 "color" => ("Text color", 430.),
-                "highlight" => ("Highlight color", 430.),
+                "highlight" => ("Text background", 430.),
                 _ => ("Paragraph", 500.),
             };
             dialog.title(title).w(px(width)).child(panel.clone()).on_ok(move |_, w, cx| {

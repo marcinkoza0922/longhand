@@ -12,8 +12,8 @@ the actual pages. Writers can use every control without editing Typst.
   keyed to its book. Leave the prose and other editions alone.
 - Set trim size, facing pages, inside and outside margins, gutter, body
   font, size and leading. Map [draft styles](draft-formatting.md) onto
-  print styles. Show missing faces and substitutions. Keep draft-only
-  highlights out of the print edition by default.
+  print styles. Show missing faces and substitutions. Keep text
+  backgrounds out of the print edition by default.
 - Use the [chapter and scene templates](chapter-and-scene-templates.md)
   for titles and ornaments. Control opening on a right-hand page, space
   above the title, drop caps, first paragraphs and how short lines fall
@@ -47,7 +47,7 @@ submission settings are unchanged.
 - **Export › Manuscript › PDF › Book** offers the reading copy and
   the selected book’s editions. An edit stays in the dialog until
   **Save edition**. **Make a copy** starts a separate entry. Export can
-  write an unsaved design. Selection, status filter, private highlights
+  write an unsaved design. Selection, status filter, text backgrounds
   and submission presets remain separate from edition settings.
 - The version 1 table in [the manifest](../project-layout.md) has a
   stable slug. Each write checks the original against disk and patches

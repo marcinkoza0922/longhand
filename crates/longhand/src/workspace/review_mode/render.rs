@@ -9,6 +9,8 @@ use gpui_kit::component::{ActiveTheme as _, Disableable as _, Selectable as _, S
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::num::LossyFrom;
+use longhand_core::annotation::HighlightColor;
+use crate::editor::highlight;
 
 use super::book::{MarkKind, Row};
 use super::pages::Line;
@@ -35,7 +37,7 @@ fn highlights(
     row: &Row,
     line: &Line,
     selected: Range<usize>,
-    saved: &[Range<usize>],
+    saved: &[(Range<usize>, HighlightColor)],
     marks: &[(Range<usize>, MarkKind)],
     colors: &ReviewColors,
     theme: &Theme,
@@ -49,7 +51,7 @@ fn highlights(
             continue;
         }
         let mut cuts = vec![start, end];
-        for span in saved.iter().chain(marks.iter().map(|(r, _)| r)).chain([&selected]) {
+        for span in saved.iter().map(|(r, _)| r).chain(marks.iter().map(|(r, _)| r)).chain([&selected]) {
             cuts.extend([span.start.clamp(start, end), span.end.clamp(start, end)]);
         }
         cuts.sort_unstable();
@@ -59,10 +61,15 @@ fn highlights(
                 continue;
             }
             let mut style = *style;
-            if selected.contains(&s) {
+            if let Some((_, color)) = saved.iter().rev().find(|(r, _)| r.contains(&s)) {
+                let ink = highlight::ink(*color, theme);
+                style.background_color = Some(if selected.contains(&s) {
+                    colors.selection.blend(ink.opacity(0.55))
+                } else {
+                    ink.opacity(0.32)
+                });
+            } else if selected.contains(&s) {
                 style.background_color = Some(colors.selection);
-            } else if saved.iter().any(|r| r.contains(&s)) {
-                style.background_color = Some(theme.warning.opacity(0.32));
             } else if let Some((_, kind)) = marks.iter().find(|(r, _)| r.contains(&s)) {
                 let (bg, underline) = match kind {
                     MarkKind::Comment => (theme.info.opacity(0.18), None),
@@ -91,7 +98,7 @@ impl ReviewSession {
     fn line(
         &self,
         index: usize,
-        colors: ReviewColors,
+        mut colors: ReviewColors,
         cx: &mut Context<Workspace>,
     ) -> Option<AnyElement> {
         let line = self.pages.lines.get(index)?;
@@ -157,9 +164,9 @@ impl ReviewSession {
             .and_then(|(scene, _)| self.content.highlights.get(scene))
             .into_iter()
             .flatten()
-            .filter_map(|r| {
+            .filter_map(|(r, color)| {
                 let span = row.shown(r.start)?..row.shown(r.end)?;
-                (!span.is_empty()).then_some(span)
+                (!span.is_empty()).then_some((span, *color))
             })
             .collect::<Vec<_>>();
         let mark_spans = if self.settings.show_marks {
@@ -177,6 +184,7 @@ impl ReviewSession {
             Vec::new()
         };
         let theme = cx.theme();
+        if self.painting { colors.selection = highlight::ink(highlight::pen(cx), theme).opacity(0.42); }
         let style_runs = highlights(row, line, selected, &saved, &mark_spans, &colors, theme);
         let text = StyledText::new(piece.to_string()).with_highlights(style_runs);
         let layout = text.layout().clone();
@@ -208,7 +216,8 @@ impl ReviewSession {
                             session.focus.focus(window, cx);
                             let Some(row) = session.content.rows.get(i) else { return };
                             let at = byte + layout.index_for_position(event.position).unwrap_or_else(|p| p);
-                            if let Some((_, n)) = row.references.iter().find(|(r, _)| r.contains(&at)) {
+                            session.painting = session.highlighter && row.passage.is_some() && !event.modifiers.modified();
+                            if !session.painting && let Some((_, n)) = row.references.iter().find(|(r, _)| r.contains(&at)) {
                                 session.follow(*n);
                             } else {
                                 let point = Place { row: i, byte: at };
@@ -221,7 +230,7 @@ impl ReviewSession {
                                 };
                                 session.selection = Some((start, end));
                                 ws.inspector_dirty = true;
-                                if start == end && has_marks_on_row && session.settings.show_marks {
+                                if !session.painting && start == end && has_marks_on_row && session.settings.show_marks {
                                     let on_mark = row_scene.as_ref().and_then(|s| session.content.marks.get(s)).is_some_and(|list| {
                                         list.iter().any(|m| {
                                             row.shown(m.range.start)
@@ -265,7 +274,8 @@ impl ReviewSession {
                         }
                     }))
             })
-            .child(text);
+            .child(text)
+            .when(self.highlighter && row.passage.is_some(), |s| s.relative().child(highlight::marker(None)));
         Some(label.into_any_element())
     }
 
@@ -287,7 +297,7 @@ impl ReviewSession {
             .border_b_1()
             .border_color(theme.border)
             .child(bar_button("review-jump", "Jump to…", "T · Jump to a division, chapter or scene", cx, "t"))
-            .child(bar_button("review-highlights", "Highlights", "M · Private Review highlights", cx, "m"))
+            .child(bar_button("review-highlights", "Highlights", "M · Private highlights", cx, "m"))
             .when(!self.content.notes.is_empty(), |s| {
                 s.child(bar_button("review-notes", "Notes", "N · Footnotes", cx, "n"))
             })
@@ -311,7 +321,7 @@ impl ReviewSession {
             .child(bar_button("review-size", size_label, "Z · Choose font size (− and = adjust)", cx, "z"))
             .child(bar_button("review-margins", margins_label, "W · Choose column width", cx, "w"))
             .child(bar_button("review-theme", theme_label, "P · Choose reading theme", cx, "p"))
-            .child(bar_button("review-close", "Close", "Escape · Return to the editor", cx, "escape"))
+            .child(bar_button("review-close", "Close", "Escape · Return to the editor", cx, "close"))
     }
 
     fn progress_bar(&self, cx: &App) -> impl IntoElement + use<> {
@@ -377,17 +387,7 @@ impl ReviewSession {
                     })),
             )
             .child(div().flex_1())
-            .child(
-                Button::new("review-highlight")
-                    .small()
-                    .ghost()
-                    .disabled(!has_selection)
-                    .label("Highlight")
-                    .tooltip(if has_selection { "H · Toggle a private highlight" } else { select_tip })
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.review_action("h", window, cx);
-                    })),
-            )
+            .child(highlight::controls(self.focus.clone(), true, self.highlighter, None, self.selected_highlight(), cx))
             .child(
                 Button::new("review-comment")
                     .small()

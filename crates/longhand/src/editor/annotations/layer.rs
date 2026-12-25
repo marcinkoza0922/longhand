@@ -25,6 +25,7 @@ pub(in crate::editor) struct AnnotationLayer {
     pub(super) history: HashMap<u64, StatusChange>,
     /// TODO/provisional draft mark changes that are steps of the editor's undo
     /// history, by step id.
+    pub(in crate::editor) highlights: HashMap<u64, longhand_core::annotation::HighlightChange>,
     pub(super) draft_history: HashMap<u64, DraftChange>,
 }
 
@@ -127,11 +128,16 @@ impl AnnotationLayer {
                 continue;
             };
             let palette = match a.kind {
+                Kind::ReaderHighlight => {
+                    let fill = super::super::highlight::ink(a.highlight_color(), theme).opacity(0.32);
+                    out.push(RangeDecoration::new(range.clone()).with_style(RangeDecorationStyle::Overlay).with_color(fill));
+                    continue;
+                }
                 Kind::Todo => todo,
                 Kind::Provisional => provisional,
                 Kind::Comment | Kind::Suggestion | Kind::Link | Kind::NoLink | Kind::Revision
                 | Kind::NextTime | Kind::Cut | Kind::SceneVersion
-                | Kind::ReaderHighlight | Kind::Other(_) => continue,
+                | Kind::Other(_) => continue,
             };
             out.push(
                 RangeDecoration::new(range.clone())

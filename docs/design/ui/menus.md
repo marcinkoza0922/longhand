@@ -71,7 +71,7 @@ to Cuts, Scene Cuts… (`Ctrl+K C`, enabled when the scene has cuts) · Rename
 
 **Format.** Text formatting only: Bold (`Ctrl+B`), Italic (`Ctrl+I`),
 Underline, Strikethrough, Small caps, Style…, Characters ▸, Paragraph ▸,
-Clear formatting · Quote (`Ctrl+Alt+Q`), Scene Break (`Ctrl+Shift+Enter`).
+Clear formatting, Use Theme Colors on Screen · Quote (`Ctrl+Alt+Q`), Scene Break (`Ctrl+Shift+Enter`).
 
 **View.** Binder (`Ctrl+Alt+B`), Inspector (`Ctrl+Alt+I`), Bottom Panel
 (`Ctrl+Alt+J`) · Split Pane…, Open Item in Other Pane, Close Pane
@@ -97,7 +97,7 @@ Editor, Other Pane (`F6`), Inspector, Bottom Panel (`Ctrl+1`–`Ctrl+4`).
 **Story.** Replaces the former Project, Codex and Revise menus: New Codex Entry
 (`Ctrl+Alt+E`) · Link to Entry… (`Ctrl+Alt+K`), Unlink Entry (`Ctrl+Alt+Shift+K`,
 enabled when the cursor is on a linked name), Review
-Mentions…, Mark Reviewed (`Ctrl+Alt+Enter`), Mark Up to Date · Comment
+Mentions…, Mark Reviewed (`Ctrl+Alt+Enter`), Mark Up to Date · Highlight (`Ctrl+H`), Highlight Color…, Comment
 (`Ctrl+Alt+M`), Suggestion (`Ctrl+Alt+Shift+M`), Project Review (`Ctrl+Shift+R`),
 Spelling and Grammar (`Ctrl+Shift+D`), Revision Pass ▸ (Start, Stop,
 Finish/Reopen/Next Scene Review, Accept All/Rename/Recolor/Delete Pass),

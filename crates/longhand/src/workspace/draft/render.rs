@@ -184,7 +184,7 @@ impl Panel {
         }
         let rows = v_flex().gap_3().child(tabs);
         match self.tab {
-            "Colors" => rows.child(self.colors("color", "Text", cx)).child(self.colors("highlight", "Highlight", cx)),
+            "Colors" => rows.child(self.colors("color", "Text", cx)).child(self.colors("highlight", "Text background", cx)),
             "Paragraph" => rows.child(self.paragraph(cx)),
             _ => rows.child(self.fonts(cx)).child(h_flex().gap_2().child(self.field("size", "Size (pt)"))).child(
                 h_flex().flex_wrap().gap_1().children(
@@ -216,7 +216,7 @@ impl Panel {
             "font" => rows.child(self.fonts(cx)),
             "size" => rows.child(h_flex().child(self.field("size", "Points (6–144)"))),
             "color" => rows.child(self.colors("color", "Text", cx)),
-            "highlight" => rows.child(self.colors("highlight", "Highlight", cx)),
+            "highlight" => rows.child(self.colors("highlight", "Text background", cx)),
             _ => rows.child(self.paragraph(cx)),
         };
         if let Ok((mut p, para)) = self.read(false, cx) {

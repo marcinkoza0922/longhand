@@ -13,8 +13,7 @@
 //!   is edited in the app.
 //! - [`SceneAnnotations::to_jsonl`] rewrites each anchor (quote, prefix,
 //!   suffix, hint) from the current prose before writing.
-//! - [`SceneAnnotations::mark_edit`] marks an edit made during a revision
-//!   pass (`revision`).
+//! - [`SceneAnnotations::mark_edit`] marks edits during a revision pass.
 //!
 //! Lines that don't parse are kept verbatim and written back unchanged, so a
 //! hand-edit gone wrong never loses anything. Unknown keys (in the record
@@ -28,6 +27,8 @@ use crate::mentions::LinkOverride;
 mod attach;
 mod cuts;
 mod draft;
+mod highlight;
+pub use highlight::{HighlightChange, HighlightColor};
 pub use cuts::Places;
 pub use draft::DraftSnapshot;
 mod merge;

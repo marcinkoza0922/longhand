@@ -238,6 +238,8 @@ pub struct Input {
     mask_toggle: bool,
     disabled: bool,
     readonly: bool,
+    // longhand: let the highlighter preview a stroke in its own ink.
+    selection_color: Option<gpui::Hsla>,
     bordered: bool,
     focus_bordered: bool,
     tab_index: isize,
@@ -354,6 +356,7 @@ impl Input {
             mask_toggle: false,
             disabled: false,
             readonly: false,
+            selection_color: None,
             bordered: true,
             focus_bordered: true,
             tab_index: 0,
@@ -502,6 +505,12 @@ impl Input {
     /// made by the user.
     pub fn readonly(mut self, readonly: bool) -> Self {
         self.readonly = readonly;
+        self
+    }
+
+    /// longhand: override the theme selection color for this input.
+    pub fn selection_color(mut self, color: Option<gpui::Hsla>) -> Self {
+        self.selection_color = color;
         self
     }
 
@@ -712,7 +721,7 @@ impl RenderOnce for Input {
                 muted_foreground: cx.theme().muted_foreground,
                 background: cx.theme().editor_background(),
                 border: cx.theme().border,
-                selection: cx.theme().selection,
+                selection: self.selection_color.unwrap_or(cx.theme().selection),
                 caret: cx.theme().caret,
                 diagnostics: gpui_base::input::DiagnosticColors {
                     error: cx.theme().highlight_theme.style.status.error(cx),

@@ -9,7 +9,6 @@ use longhand_core::Slug;
 use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind};
 use longhand_core::finding::{FindingKind, MAX_SUMMARY, PlacedFinding};
 
-use super::super::Doc;
 use super::{ReviewSession, Workspace};
 use crate::binder::BinderRef;
 use crate::editor::annotations::excerpt;
@@ -39,17 +38,10 @@ impl ReviewSession {
         }
         Err("Select a passage in the book first.".into())
     }
-
-    pub(super) fn has_exact_highlight(&self, scene: &Slug, range: &Range<usize>, project: &longhand_core::Project) -> bool {
-        project
-            .annotations(scene)
-            .iter()
-            .any(|(a, r)| a.kind == Kind::ReaderHighlight && a.author == AUTHOR_HUMAN && r == Some(range))
-    }
 }
 
 impl Workspace {
-    fn verify_review_target(&self, scene: &Slug, range: &Range<usize>, cx: &App) -> Result<(), String> {
+    pub(super) fn verify_review_target(&self, scene: &Slug, range: &Range<usize>, cx: &App) -> Result<(), String> {
         let Some(session) = &self.review_mode.open else {
             return Err("Review mode is closed.".into());
         };
@@ -62,8 +54,7 @@ impl Workspace {
             return Err(changed.into());
         }
         for open in self.panes().filter_map(|pane| pane.open.as_ref()) {
-            if open.scene_id() == Some(scene)
-                && let Doc::Scene(editor) = &open.doc
+            if let Some(editor) = Self::review_editor(open, scene, cx)
                 && editor.read(cx).text(cx) != *source
             {
                 return Err(changed.into());
@@ -72,12 +63,10 @@ impl Workspace {
         Ok(())
     }
 
-    fn sync_review_scene(&mut self, scene: &Slug, cx: &mut Context<Self>) {
+    pub(super) fn sync_review_scene(&mut self, scene: &Slug, cx: &mut Context<Self>) {
         self.refresh_review_mode_marks(Some(scene), cx);
         for open in self.panes().filter_map(|pane| pane.open.as_ref()) {
-            if open.scene_id() == Some(scene)
-                && let Doc::Scene(editor) = &open.doc
-            {
+            if let Some(editor) = Self::review_editor(open, scene, cx) {
                 let notes = self.project.annotations(scene);
                 editor.update(cx, |editor, cx| editor.set_annotations(notes, cx));
             }
@@ -85,39 +74,6 @@ impl Workspace {
         self.inspector_dirty = true;
         self.review_dirty = true;
         self.schedule_commit(cx);
-    }
-
-    pub(super) fn review_mode_highlight(&mut self, cx: &mut Context<Self>) {
-        let Some(session) = &self.review_mode.open else { return };
-        let (scene, range) = match session.selected_target() {
-            Ok(target) => target,
-            Err(error) => return self.review_message(error, cx),
-        };
-        if let Err(error) = self.verify_review_target(&scene, &range, cx) {
-            return self.review_message(error, cx);
-        }
-        let Some(file) = self.project.scene(&scene) else { return };
-        let mut notes = self.project.annotations(&scene);
-        let duplicate = notes
-            .iter()
-            .find(|(a, r)| a.kind == Kind::ReaderHighlight && a.author == AUTHOR_HUMAN && *r == Some(&range))
-            .map(|(a, _)| a.id.clone());
-        let removed = if let Some(existing) = duplicate {
-            notes.remove(&existing);
-            true
-        } else {
-            let note = Annotation::new(Kind::ReaderHighlight, AUTHOR_HUMAN);
-            notes.add(note, Some(range), file.prose());
-            false
-        };
-        if let Err(e) = self.project.set_annotations(&scene, notes) {
-            return self.review_message(format!("Couldn’t update highlight: {e}"), cx);
-        }
-        self.sync_review_scene(&scene, cx);
-        self.review_message(
-            if removed { "Highlight removed." } else { "Highlight saved." },
-            cx,
-        );
     }
 
     pub(in crate::workspace) fn review_mode_comment(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -348,19 +304,10 @@ impl Workspace {
         }
         let Some(file) = self.project.scene(scene) else { return };
         let mut notes = self.project.annotations(scene);
-        if notes.range(id).is_some()
-            || !notes
-                .get(id)
-                .is_some_and(|a| a.author == AUTHOR_HUMAN && a.kind == Kind::ReaderHighlight)
-        {
+        let Some(change) = notes.place_highlight(id, range, file.prose()) else {
             return self.review_message("The highlight changed. Reopen Highlights.", cx);
-        }
-        notes.place(id, range, file.prose());
-        if let Err(e) = self.project.set_annotations(scene, notes) {
-            return self.review_message(e.to_string(), cx);
-        }
-        self.sync_review_scene(scene, cx);
-        self.review_message("Highlight placed on the selected passage.", cx);
+        };
+        self.save_highlight(scene, notes, change, cx);
     }
 
     pub(super) fn review_mode_highlights(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -388,7 +335,7 @@ impl Workspace {
                     self.scene_title(&scene.id)
                 };
                 highlights.push((
-                    PickerItem::new(quote).detail(detail),
+                    PickerItem::new(quote).detail(format!("{} · {detail}", crate::editor::highlight::label(note.highlight_color()))),
                     (target, scene.id.clone(), note.id.clone()),
                 ));
             }

@@ -53,12 +53,12 @@ impl MarkSettings {
         match kind {
             // Draft marks and reminders stay visible even on a clean page.
             Kind::Todo | Kind::Provisional => !self.hide_draft_marks,
-            Kind::NextTime => true,
+            Kind::NextTime | Kind::ReaderHighlight => true,
             Kind::Comment => !self.clean_page && !self.hide_comments,
             Kind::Suggestion => !self.clean_page && !self.hide_suggestions,
             Kind::NoLink | Kind::Link => !self.clean_page && !self.hide_links,
             Kind::Revision => !self.clean_page && !self.hide_revision_marks,
-            Kind::Cut | Kind::SceneVersion | Kind::ReaderHighlight | Kind::Other(_) => false,
+            Kind::Cut | Kind::SceneVersion | Kind::Other(_) => false,
         }
     }
 

@@ -45,6 +45,9 @@ impl Passage {
 impl Workspace {
     /// A title field, search box or other pane can have its own selection.
     pub(super) fn prose_selection(&self, window: &Window, cx: &App) -> ProseSelection {
+        if self.in_review_mode() {
+            return ProseSelection { highlight: self.review_highlight_enabled(window, cx), ..Default::default() };
+        }
         self.prose_editor(cx)
             .filter(|e| e.read(cx).text_focused(window, cx))
             .map(|e| e.read(cx).selected_prose(cx))

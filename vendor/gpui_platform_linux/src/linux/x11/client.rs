@@ -2096,6 +2096,10 @@ impl X11ClientState {
     }
 
     fn get_cursor_icon(&mut self, style: CursorStyle) -> Option<xproto::Cursor> {
+        // longhand: keep the platform pointer hidden while the app draws one.
+        if style == CursorStyle::Hidden {
+            return self.get_or_create_invisible_cursor();
+        }
         if let Some(cursor) = self.cursor_cache.get(&style) {
             return *cursor;
         }

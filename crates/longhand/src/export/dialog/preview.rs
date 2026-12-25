@@ -174,7 +174,7 @@ impl ExportDialog {
         let book = &sample.book;
         let request = &proof.request;
         if request.highlights && request.edition.as_ref().is_ok_and(Option::is_some) {
-            column = column.child(div().text_color(cx.theme().warning).child("This copy includes draft highlights."));
+            column = column.child(div().text_color(cx.theme().warning).child("This copy includes text background colors."));
         }
         let contact = &request.manuscript.contact;
         let block = std::iter::once(&contact.legal_name)

@@ -25,6 +25,8 @@ pub struct Editor {
     bordered: bool,
     disabled: bool,
     readonly: bool,
+    // longhand: let the highlighter preview a stroke in its own ink.
+    selection_color: Option<gpui::Hsla>,
     tab_index: isize,
     role: RoleOverride,
     aria_label: Option<SharedString>,
@@ -50,6 +52,7 @@ impl Editor {
             bordered: true,
             disabled: false,
             readonly: false,
+            selection_color: None,
             tab_index: 0,
             role: RoleOverride::default(),
             aria_label: None,
@@ -94,6 +97,12 @@ impl Editor {
     /// made by the user.
     pub fn readonly(mut self, readonly: bool) -> Self {
         self.readonly = readonly;
+        self
+    }
+
+    /// longhand: override the theme selection color for this input.
+    pub fn selection_color(mut self, color: Option<gpui::Hsla>) -> Self {
+        self.selection_color = color;
         self
     }
 
@@ -182,6 +191,7 @@ impl RenderOnce for Editor {
             .focus_bordered(false)
             .disabled(self.disabled)
             .readonly(self.readonly)
+            .selection_color(self.selection_color)
             .tab_index(self.tab_index)
             .role(self.role)
             .when_some(self.height, |this, height| this.h(height))

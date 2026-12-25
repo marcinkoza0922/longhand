@@ -60,6 +60,9 @@ fn review_mode_keeps_workspace_chrome_and_edits_passage(cx: &mut TestAppContext)
         let marks = ws.project.annotations(&scene);
         assert_eq!(marks.iter().next().unwrap().0.kind, Kind::ReaderHighlight);
     });
+    keys(cx, "ctrl-z");
+    assert!(ws.read_with(cx, |ws, _| ws.project.annotations(&scene).is_empty()));
+    keys(cx, "ctrl-y");
     keys(cx, "e");
     ws.read_with(cx, |ws, cx| {
         assert!(!ws.in_review_mode());
@@ -77,6 +80,98 @@ fn review_mode_keeps_workspace_chrome_and_edits_passage(cx: &mut TestAppContext)
             .iter()
             .any(|(a, _)| a.kind == Kind::ReaderHighlight)
     );
+}
+
+#[gpui::test]
+fn review_highlighter_paints_with_the_chosen_pen(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, MouseButton, point, px};
+    use longhand_core::annotation::HighlightColor;
+    let (_dir, _root, ws, cx) = setup_with_root(cx);
+    let scene = id("untitled-scene");
+    cx.simulate_input("Mara waits by the pier.");
+    cx.run_until_parked();
+    cx.dispatch_action(ReviewMode);
+    cx.run_until_parked();
+    let click = |id, cx: &mut VisualTestContext| {
+        cx.update(|w, cx| w.draw(cx).clear(cx));
+        let rect = cx.debug_bounds(id).unwrap();
+        cx.simulate_click(rect.center(), Modifiers::none());
+        cx.run_until_parked();
+    };
+    click("highlight-color", cx);
+    click("swatch-Mint", cx);
+    let index = ws.read_with(cx, |ws, _| {
+        let s = ws.review_mode.open.as_ref().unwrap();
+        assert!(s.highlighter);
+        s.pages.lines.iter().position(|l| s.content.rows[l.point.row].text.starts_with("Mara")).unwrap()
+    });
+    cx.update(|w, cx| w.draw(cx).clear(cx));
+    let rect = cx.debug_bounds(format!("review-line-{index}").leak()).unwrap();
+    let start = point(rect.left() + px(1.), rect.center().y);
+    let end = point(rect.left() + px(64.), rect.center().y);
+    let drag = |from, to, cx: &mut VisualTestContext| {
+        cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+        cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::none());
+        cx.run_until_parked();
+        cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+        cx.run_until_parked();
+    };
+    cx.simulate_click(start, Modifiers::none());
+    cx.run_until_parked();
+    assert!(ws.read_with(cx, |ws, _| ws.project.annotations(&scene).is_empty()));
+    drag(end, start, cx);
+    ws.read_with(cx, |ws, _| {
+        let notes = ws.project.annotations(&scene);
+        assert_eq!(notes.iter().next().unwrap().0.highlight_color(), HighlightColor::Rgb(0x86D9B2));
+        assert!(ws.review_mode.open.as_ref().unwrap().range().is_none());
+    });
+    keys(cx, "ctrl-z escape");
+    drag(start, end, cx);
+    ws.read_with(cx, |ws, _| {
+        assert!(ws.project.annotations(&scene).is_empty());
+        assert!(ws.review_mode.open.as_ref().unwrap().range().is_some());
+    });
+    click("highlight", cx);
+    assert!(ws.read_with(cx, |ws, _| ws.review_mode.open.as_ref().unwrap().highlighter));
+    keys(cx, "escape escape");
+    assert!(!ws.read_with(cx, |ws, _| ws.in_review_mode()));
+}
+
+#[gpui::test]
+fn shared_highlight_color_and_review_history(cx: &mut TestAppContext) {
+    use longhand_core::annotation::HighlightColor;
+    let (_dir, root, ws, cx) = setup_with_root(cx);
+    let scene = id("untitled-scene");
+    cx.simulate_input("Mara waits.");
+    keys(cx, "home shift-right shift-right shift-right shift-right ctrl-h");
+    cx.dispatch_action(ReviewMode);
+    cx.run_until_parked();
+    keys(cx, "home shift-right shift-right shift-right shift-right");
+    let color = |cx: &mut VisualTestContext| {
+        ws.read_with(cx, |ws, _| ws.review_mode.open.as_ref().unwrap().selected_highlight())
+    };
+    assert_eq!(color(cx), Some(HighlightColor::Gold));
+    keys(cx, "shift-h");
+    cx.simulate_input("#35AB78");
+    keys(cx, "enter");
+    assert_eq!(color(cx), Some(HighlightColor::Rgb(0x35AB78)));
+    keys(cx, "h");
+    assert_eq!(color(cx), None);
+    keys(cx, "ctrl-z");
+    assert_eq!(color(cx), Some(HighlightColor::Rgb(0x35AB78)));
+    keys(cx, "ctrl-z");
+    assert_eq!(color(cx), Some(HighlightColor::Gold));
+    keys(cx, "ctrl-shift-z");
+    assert_eq!(color(cx), Some(HighlightColor::Rgb(0x35AB78)));
+    keys(cx, "escape");
+    ws.read_with(cx, |ws, cx| {
+        let e = ws.annotated_editor(cx).unwrap().read(cx);
+        assert_eq!(e.annotations().highlight_at(&(0..4)).unwrap().0.highlight_color(), HighlightColor::Rgb(0x35AB78));
+        assert_eq!(e.frame_decorations(cx).len(), 1);
+    });
+    let project = Project::open(&root).unwrap();
+    assert_eq!(project.scene(&scene).unwrap().prose(), "Mara waits.");
+    assert_eq!(project.annotations(&scene).highlight_at(&(0..4)).unwrap().0.highlight_color(), HighlightColor::Rgb(0x35AB78));
 }
 
 #[test]
@@ -219,6 +314,10 @@ fn orphaned_highlight_is_repaired_only_after_selecting_a_new_passage(cx: &mut Te
     ws.update(cx, |ws, cx| {
         assert_eq!(ws.project.annotations(&scene).range(&mark), None);
         ws.reattach_highlight(&scene, &mark, 0..4, cx);
+        assert_eq!(ws.project.annotations(&scene).range(&mark), Some(0..4));
+        ws.replay_highlight(true, cx);
+        assert_eq!(ws.project.annotations(&scene).range(&mark), None);
+        ws.replay_highlight(false, cx);
         assert_eq!(ws.project.annotations(&scene).range(&mark), Some(0..4));
     });
     let saved = Project::open(dir.path()).unwrap().annotations(&scene);

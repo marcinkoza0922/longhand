@@ -3257,6 +3257,10 @@ pub enum CursorStyle {
     /// corresponds to the CSS cursor value `crosshair`
     Crosshair,
 
+    /// longhand: the application paints a custom pointer at the mouse position.
+    #[cfg(target_os = "linux")]
+    Hidden,
+
     /// A closed hand cursor
     /// corresponds to the CSS cursor value `grabbing`
     ClosedHand,

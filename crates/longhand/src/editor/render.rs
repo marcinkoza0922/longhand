@@ -169,6 +169,9 @@ impl Render for SceneEditor {
                     _ => {}
                 }
             }));
+        let prose = self.highlighter_actions(prose, cx);
+        let stroke = self.stroke_color(cx);
+        let pointer = self.highlighting(cx).then(|| super::highlight::marker(Some(self.state.clone())));
         if self.inline {
             let height = self.inline_height(cx);
             if (height - self.inline_height).abs() > 0.5 {
@@ -198,6 +201,7 @@ impl Render for SceneEditor {
                             prose.child(
                                 Editor::new(&self.state)
                                     .readonly(self.read_only)
+                                    .selection_color(stroke)
                                     .appearance(false)
                                     .bordered(false)
                                     .h_full()
@@ -209,7 +213,7 @@ impl Render for SceneEditor {
                                     .context_menu(move |menu, _, cx| {
                                         this.upgrade().map_or(menu, |editor| editor.read(cx).context_menu(cx))
                                     }),
-                            ),
+                            ).children(pointer),
                         )
                         .child(
                             div()
@@ -253,6 +257,7 @@ impl Render for SceneEditor {
                     div().debug_selector(|| "sheet".into()).relative().h_full().w_full().max_w(column).child(
                         prose.child(Editor::new(&self.state)
                             .readonly(self.read_only)
+                            .selection_color(stroke)
                             .appearance(false)
                             .bordered(false)
                             .h_full()
@@ -263,7 +268,7 @@ impl Render for SceneEditor {
                             .line_height(relative(prose_size(cx).1))
                             .context_menu(move |menu, _, cx| {
                                 this.upgrade().map_or(menu, |editor| editor.read(cx).context_menu(cx))
-                            })),
+                            })).children(pointer),
                     )
                     // After the editor, so it lays out from this frame's text.
                     .children(self.render_title(cx))

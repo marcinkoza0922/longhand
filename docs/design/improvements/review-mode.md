@@ -89,6 +89,34 @@ replacing the entire window in `Workspace::render`:
   the inspector or Project review. Clicking a mark focuses its scene in the
   inspector's **Scene review** tab.
 
+### Shared highlights
+
+Use the same [writer-owned annotation](../file-formats/annotations.md)
+in the scene editor, Continuous draft and Review mode. Keep it visible
+on a clean page and when **Marks** is off. Highlighting adds no formatting
+to prose, changes no style and never appears in a manuscript export.
+
+- **Highlighter** switches on a marker pointer over prose. Drag to preview
+  a stroke in the chosen color. Release to save it and clear the selection.
+  A click alone leaves no mark. Painting the same passage again recolors
+  it or leaves it alone. Keep the tool on for more strokes. Click it again
+  or press `Escape` to stop before leaving Review mode.
+- The swatch opens the same dropdown as **Text color**, with **Automatic**
+  for the theme’s gold, the eight presets, recent colors and **Custom color…**
+  for a six-digit hex value. **Highlight color…** and Review mode’s `Shift+H`
+  open the dialog directly. Remember the pen color for the session.
+- **Story › Highlight** uses `Ctrl+H` in Standard and `H` in Review mode.
+  With no target it toggles the tool. With selected text it adds a highlight
+  or removes an exact match. The draft editor also targets the shortest
+  highlight under a lone caret.
+- The scene editor records a change as one undo step. Review mode saves
+  each change at once and keeps its own undo and redo history across
+  scenes, including placement of unplaced highlights. Leaving or
+  recompiling the book ends this history. Replay checks the source
+  and saved annotation and changes only the affected record.
+- **Highlights** lists the passage, color and scene. Show the same marks
+  when the writer returns to editing.
+
 ## 5. Streamlined controls and UI polish
 
 Follow the [style guide](../ui/style-guide.md) and GPUI Kit design guides:
@@ -147,7 +175,7 @@ disabled states with prerequisite tooltips, and no overlapping overlays.
 - **Toolbar grouping.**
   - Top bar: left group (`Jump to…`, `Highlights`, `Notes`, `Return`, `Marks`);
     right group (`Pages`/`Scroll`, `Font`, `Size`, `Margins`, `Theme`, `Close`).
-  - Bottom bar: paging (`‹`, `›` in Pages mode), passage actions (`Highlight`,
+  - Bottom bar: paging (`‹`, `›` in Pages mode), passage actions (`Highlighter`,
     `Comment`, `Suggest`, `Finding`, `Edit passage`) disabled with tooltips when
     no passage is selected.
 

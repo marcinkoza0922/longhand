@@ -29,7 +29,7 @@ pub enum Kind {
     Cut,
     /// A named copy of a scene's prose.
     SceneVersion,
-    /// Private to Review mode, independent of any draft formatting.
+    /// Private highlight shared by drafting and Review mode.
     ReaderHighlight,
     /// Draft text marked as still to be written or checked (included in collation).
     Todo,

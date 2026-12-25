@@ -50,7 +50,7 @@ Generated headings link to the section and have no editable prose range.
 the page. Store bookmarks and reader highlights as writer-owned
 [annotations](../file-formats/annotations.md), separate from draft
 formatting. They travel in the project and stay out of manuscript
-exports, even when draft highlights are included. Comments use the
+exports, even when text backgrounds are included. Comments use the
 existing threads. If a selection crosses scenes, show the boundary and
 offer separate anchors before saving. **Back** after editing resumes reading.
 

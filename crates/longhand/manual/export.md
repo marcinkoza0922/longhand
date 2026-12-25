@@ -130,7 +130,7 @@ your chapter headings, scene breaks and draft styles. Check the first
 heading and the breaks under Options after setting the status filter.
 **Standard manuscript** uses the binder titles, centered `#` breaks and conventional
 typography and keeps emphasis and small caps. It leaves out colors,
-highlights, underlines and strikethrough.
+text backgrounds, underlines and strikethrough.
 
 EPUB, book PDF and Markdown use templates automatically. EPUB readers
 may override your choices. PDF uses the bundled
@@ -139,8 +139,9 @@ formatting on bracketed spans, which other programs may ignore. Markdown
 puts a two-line heading on one line and marks a hidden chapter with an HTML comment.
 Longhand never copies fonts from your computer.
 
-Highlights are private by default. Choose **Include highlights** to
-share them in a formatted reader copy. This setting has no effect on
+Choose **Include text backgrounds** to share the background colors set
+in **Format › Characters › Text Background…**. Private [highlights](annotations.md#highlights)
+always stay out of manuscript exports. This setting has no effect on
 the original or on a project archive, which includes the scene files
 and style definitions.
 
@@ -228,8 +229,8 @@ saved editions.
   and stays out of word counts and writing goals.
 - **Styles** overrides the family and size of named draft styles for
   this edition. **Reset** starts with the print defaults. Formatting
-  applied directly to a passage takes precedence. Highlights stay private
-  unless you explicitly include them in Export.
+  applied directly to a passage takes precedence. Text backgrounds appear only
+  when you include them in Export.
 
 Use **Chapters** to jump to an opening and **Facing** to see a spread.
 The preview labels physical pages, blanks, heads and folios. **Print size**

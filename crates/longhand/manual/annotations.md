@@ -10,13 +10,38 @@ changes your prose until you say so.
 Annotations belong to scenes. Codex entries get spelling and grammar checks
 but no annotations.
 
+## Highlights
+<!-- keywords: highlighter, color, marker, private, highlight color -->
+
+Click **Highlighter** at the end of the toolbar in a scene or Continuous
+draft, or in the bottom bar in [Review mode](planning.md#review-mode).
+The pointer becomes a marker over the text. Drag across the words you
+want to mark and release to save the highlight. Drag again to mark
+another passage. Press `Escape` or click **Highlighter** again to stop.
+
+Click the swatch beside **Highlighter** to pick a preset or a recent
+color. Choose **Custom color…** to enter a hex value such as `#86D9B2`,
+then click **Apply**. **Automatic** uses the theme’s gold. While the tool
+is on, paint over the same words to change their color. Undo and redo
+work one stroke at a time.
+
+With text selected, **Story › Highlight** ({scene_editor::ToggleHighlight})
+adds a highlight or removes one covering exactly those words. In the
+draft, you can also right-click inside a highlight and choose
+**Highlight color…** or **Remove highlight**. **Clear formatting** leaves
+highlights alone.
+
+In Review mode, press `M` to find them by passage or color. Highlights stay visible
+when you hide other marks or use theme colors. They travel with the
+project and stay out of manuscript exports and agent annotation lists.
+
 ## Comments and suggestions
 <!-- keywords: notes, margin notes, track changes, tracked changes, edits -->
 
 ### Adding a comment
 <!-- keywords: note, annotate, remark, margin note -->
 
-Highlight a passage in the active scene, then choose **Format › Comment…**
+Select a passage in the active scene, then choose **Story › Comment…**
 ({scene_editor::AddComment}) or **Add comment…** in the inspector.
 Type the comment and press
 Ctrl+Enter, or click **Comment**. In this box Enter starts a new line, so a
@@ -28,12 +53,12 @@ gutter to the left of the line.
 ### Suggesting a replacement
 <!-- keywords: track changes, tracked change, propose edit, redline -->
 
-Highlight the text in the active scene and choose **Format › Suggestion…**
+Select the text in the active scene and choose **Story › Suggestion…**
 ({scene_editor::AddSuggestion}). The box starts with the text as it is;
 change it to what you'd write instead, and press Ctrl+Enter. The text is
 underlined until the suggestion is applied or rejected.
 
-Both commands need highlighted scene text. One character is enough.
+Both commands need selected scene text. One character is enough.
 In Helix or Vim, press `v` to select the character under the cursor.
 The dialog quotes the passage as it appears in your current view. The
 replacement field includes any Markdown formatting in the selection.

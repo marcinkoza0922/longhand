@@ -34,6 +34,7 @@ mod diagnostics;
 pub(crate) mod draft;
 pub mod findings;
 mod focus;
+pub(crate) mod highlight;
 mod image_popover;
 mod images;
 mod lacks;
@@ -208,6 +209,7 @@ pub struct SceneEditor {
     inline_boundaries: bool,
     /// When true, prose is displayed read-only (e.g. Codex View mode).
     read_only: bool,
+    highlighter: highlight::Tool,
     /// Last measured height in inline mode, to notify the parent when it grows.
     inline_height: f32,
     /// Last `scroll_beyond_last_line` value applied to `state`.
@@ -275,6 +277,7 @@ impl SceneEditor {
         // only fades.
         let dim = state.update(cx, |state, cx| state.create_decorations_collection(Vec::new(), cx));
         let subscriptions = vec![
+            cx.observe_global::<draft::Screen>(|this, cx| this.restyle(cx)),
             // Emitted before the `Change` that follows it.
             cx.subscribe(&state, |this, _, event: &InputEditsEvent, cx| this.text_edited(event, cx)),
             cx.subscribe_in(&state, window, |this, _, event: &InputEvent, window, cx| match event {
@@ -340,6 +343,7 @@ impl SceneEditor {
             inline: false,
             inline_boundaries: false,
             read_only: false,
+            highlighter: highlight::Tool::new(cx),
             inline_height: 0.,
             applied_beyond: None,
             focus_mode: false,

@@ -175,6 +175,7 @@ context = "SceneEditor"
 "shift-f10" = "scene_editor::ShowContextMenu"
 
 # Annotations: comments, suggestions and link overrides.
+"ctrl-h" = "scene_editor::ToggleHighlight"
 "ctrl-alt-m" = "scene_editor::AddComment"
 "ctrl-alt-shift-m" = "scene_editor::AddSuggestion"
 "ctrl-alt-r" = "scene_editor::ReplyToComment"

@@ -156,6 +156,9 @@ fn is_checked(command: &str, cx: &App) -> bool {
     if cx.try_global::<crate::editor::MarkSettings>().is_some_and(|m| m.checked(command)) {
         return true;
     }
+    if command == "scene_editor::ThemeColors" {
+        return cx.try_global::<crate::editor::draft::Screen>().is_some_and(|s| s.theme);
+    }
     if command == "workspace::ToggleTypewriterScrolling" {
         return cx.try_global::<Config>().is_some_and(|c| c.editor.typewriter);
     }

@@ -120,9 +120,13 @@ choice takes effect immediately and undoes in one step.
   font and its replacement. The draft keeps the requested name. Type a
   point size (6 to 144) directly into the font size box and press Enter,
   or use the arrow beside it to pick a preset or choose **Custom size…**.
-- Open **Text color** or **Highlight color** to pick a swatch, enter a
-  custom color such as `#244989` or choose **Automatic**. **Format › Use
-  theme colors on screen** hides draft colors until you choose it again.
+- Open **Text color** to pick a swatch, enter a custom color such as
+  `#244989` or choose **Automatic**. For a background that belongs to the
+  text, choose **Format › Characters › Text Background…**. **Format › Use
+  Theme Colors on Screen** hides both colors until you choose it again.
+- To mark a passage for yourself, click **Highlighter** at the end of
+  the toolbar and drag over the words. Press `Escape` to stop. [Highlights](annotations.md#highlights)
+  follow the passage into Review mode.
 - The spacing dropdown beside alignment offers common line spacings.
   Choose **Indents…** for left, right and first-line indents, or
   **Paragraph spacing…** for space above and below. These are in points.
@@ -142,7 +146,7 @@ choose **Save changes**. You can edit **Body** here too. Undoing the
 first application of a new style keeps it available in the picker.
 
 The first save of draft formatting upgrades the
-[project format](files.md). Reader copies omit highlights unless you
+[project format](files.md). Reader copies omit text backgrounds unless you
 [include them](export.md#draft-formatting).
 
 ## Typing and editing

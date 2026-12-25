@@ -367,7 +367,8 @@ impl SceneEditor {
     /// the status or draft-mark change that went with it. The text is already
     /// as it was.
     pub(super) fn history_replayed(&mut self, event: &InputHistoryEvent, cx: &mut Context<Self>) {
-        let mut changed = false;
+        let mut changed = self.annotations.highlights.get(&event.step)
+            .is_some_and(|change| change.replay(&mut self.annotations.annotations, event.undo));
         if let Some(change) = self.annotations.history.get(&event.step).cloned() {
             let to = if event.undo { change.before } else { change.after };
             let all = &mut self.annotations.annotations;

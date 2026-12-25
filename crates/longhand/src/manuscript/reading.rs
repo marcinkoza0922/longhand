@@ -65,6 +65,7 @@ struct Scene {
 
 pub struct ReadingView {
     focus: FocusHandle,
+    highlighter: Entity<bool>,
     /// The section read; the whole manuscript if none.
     section: Option<Slug>,
     title: SharedString,
@@ -93,6 +94,7 @@ impl EventEmitter<StoryEvent> for ReadingView {}
 impl ReadingView {
     pub fn new(project: &Project, section: Option<Slug>, cx: &mut Context<Self>) -> Self {
         let mut this = Self {
+            highlighter: Self::new_highlighter(cx),
             focus: cx.focus_handle(),
             section,
             title: SharedString::default(),
@@ -113,7 +115,6 @@ impl ReadingView {
         this.load(project);
         this
     }
-
 
     pub fn set_focus_mode(&mut self, on: bool, cx: &mut Context<Self>) {
         if self.focus_mode != on {
@@ -370,8 +371,7 @@ impl ReadingView {
         (self.list.viewport_bounds().size.height.as_f32() * 0.9).max(LINE)
     }
 
-    /// To the start of the scene after this one, or of this one and then the
-    /// one before.
+    /// Move to the next scene or back to the current or previous scene start.
     fn step_scene(&mut self, forward: bool, cx: &mut Context<Self>) {
         let top = self.list.logical_scroll_top();
         let start = |(ix, row): (usize, &Row)| match row {

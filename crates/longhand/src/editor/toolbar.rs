@@ -190,7 +190,7 @@ impl SceneEditor {
             control(
                 id,
                 trigger
-                    .when(matches!(key, "line" | "color" | "highlight"), |b| b.w(px(36.)))
+                    .when(matches!(key, "line" | "color"), |b| b.w(px(36.)))
                     .dropdown_caret(true)
                     .dropdown_menu(move |menu, _, cx| {
                         let Some(editor) = editor.upgrade() else { return menu };
@@ -242,7 +242,6 @@ impl SceneEditor {
         };
         let colors = group(cx)
             .child(palette("fmt-color", "color", IconName::Baseline, "Text color"))
-            .child(palette("fmt-highlight", "highlight", IconName::Highlighter, "Highlight color"))
             .child(control(
                 "fmt-clear",
                 button("fmt-clear", IconName::RemoveFormatting, "Clear formatting", &ClearFormatting, &focus, cx),
@@ -280,6 +279,9 @@ impl SceneEditor {
                     .accessibility_label("Paragraph"),
             ));
         bar.child(styles).child(fonts).child(emphasis).child(colors).child(paragraphs).child(inserts)
+            .child(group(cx).child(super::highlight::controls(
+                focus, self.can_highlight(), self.highlighting(cx), Some(cx.weak_entity()), self.highlight_target(cx).1, cx,
+            )))
     }
 }
 
@@ -297,11 +299,21 @@ fn apply(item: PopupMenuItem, editor: &Entity<SceneEditor>, change: Change) -> P
     })
 }
 
+pub(super) fn swatch_item(label: &str, ink: Hsla) -> PopupMenuItem {
+    let name = label.to_owned();
+    PopupMenuItem::element(move |_, _| {
+        let selector = format!("swatch-{name}");
+        h_flex().debug_selector(move || selector.clone()).gap_2()
+            .child(div().size(px(14.)).rounded_sm().bg(ink)).child(name.clone())
+    })
+    .accessibility_label(label.to_owned())
+}
+
 fn choices(mut menu: PopupMenu, key: &str, editor: &Entity<SceneEditor>, cx: &App) -> PopupMenu {
     let scene = editor.read(cx);
     let Some(current) = &scene.toolbar_state else { return menu };
     let selected = match current.value(key) {
-        "" if matches!(key, "highlight" | "color") => "auto",
+        "" if key == "color" => "auto",
         value => value,
     };
     let option = |menu: PopupMenu, label: &str, v: &str| {
@@ -310,16 +322,7 @@ fn choices(mut menu: PopupMenu, key: &str, editor: &Entity<SceneEditor>, cx: &Ap
             return menu;
         }
         let change = if key == "line" { Change::Paragraph(p) } else { Change::Character(p) };
-        let label = label.to_owned();
-        let item = if let Some(ink) = color(v) {
-            let name = label.clone();
-            PopupMenuItem::element(move |_, _| {
-                h_flex().gap_2().child(div().size(px(14.)).rounded_sm().bg(ink)).child(label.clone())
-            })
-            .accessibility_label(name)
-        } else {
-            PopupMenuItem::new(label)
-        };
+        let item = color(v).map_or_else(|| PopupMenuItem::new(label.to_owned()), |ink| swatch_item(label, ink));
         menu.item(apply(item.checked(selected == v), editor, change))
     };
     match key {
@@ -367,19 +370,10 @@ fn choices(mut menu: PopupMenu, key: &str, editor: &Entity<SceneEditor>, cx: &Ap
         }
         _ => {
             menu = option(menu, "Automatic", "auto");
-            for (label, v) in SWATCHES {
-                menu = option(menu, label, v);
+            for (label, hex) in palette_colors(cx) {
+                menu = option(menu, &label, &hex);
             }
-            for v in Screen::current(cx).colors {
-                if !SWATCHES.iter().any(|(_, hex)| *hex == v) {
-                    menu = option(menu, &v, &v);
-                }
-            }
-            if key == "color" {
-                menu.separator().menu("Custom color…", Box::new(TextColor))
-            } else {
-                menu.separator().menu("Custom highlight…", Box::new(HighlightColor))
-            }
+            menu.separator().menu("Custom color…", Box::new(TextColor))
         }
     }
 }

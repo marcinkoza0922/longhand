@@ -27,16 +27,20 @@ impl SceneAnnotations {
             }
         }
         for (mark, range) in snapshot.iter().filter(|(a, _)| ids.contains(&a.id)) {
-            match self.index(&mark.id).and_then(|ix| self.at_mut(ix)) {
-                Some((item, slot)) => {
-                    *item = mark.clone();
-                    *slot = range.clone();
-                }
-                None => {
-                    self.lines.push(Line::Parsed(self.items.len()));
-                    self.items.push(mark.clone());
-                    self.ranges.push(range.clone());
-                }
+            self.restore_mark(mark, range);
+        }
+    }
+
+    pub(super) fn restore_mark(&mut self, mark: &Annotation, range: &Option<Range<usize>>) {
+        match self.index(&mark.id).and_then(|ix| self.at_mut(ix)) {
+            Some((item, slot)) => {
+                *item = mark.clone();
+                *slot = range.clone();
+            }
+            None => {
+                self.lines.push(Line::Parsed(self.items.len()));
+                self.items.push(mark.clone());
+                self.ranges.push(range.clone());
             }
         }
     }

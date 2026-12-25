@@ -1,5 +1,8 @@
 //! Scene-only formatting commands, typography and personal display choices.
 
+mod screen;
+pub use screen::{Screen, SWATCHES, palette_colors};
+
 use super::{SceneEditor, ProseKind, prose_font, prose_size};
 use gpui_base::input::{LineHeight, ParagraphLayout, RichRun};
 use gpui_kit::component::input::{InputContent, TextDecoration};
@@ -56,33 +59,6 @@ impl EventEmitter<StyleEdit> for SceneEditor {}
 
 pub struct Request(pub &'static str);
 impl EventEmitter<Request> for SceneEditor {}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(default)]
-pub struct Screen {
-    pub theme: bool,
-    pub fonts: Vec<String>,
-    pub colors: Vec<String>,
-}
-impl Global for Screen {}
-
-impl Screen {
-    pub fn current(cx: &App) -> Self {
-        cx.try_global::<Self>().cloned().unwrap_or_default()
-    }
-
-    pub fn remember(p: &Properties, cx: &mut App) {
-        let mut screen = Self::current(cx);
-        for key in ["font", "color", "highlight"] {
-            let Some(v) = p.get(key).filter(|v| *v != "auto") else { continue };
-            let recent = if key == "font" { &mut screen.fonts } else { &mut screen.colors };
-            recent.retain(|s| s != v);
-            recent.insert(0, v.into());
-            recent.truncate(5);
-        }
-        cx.set_global(screen);
-    }
-}
 
 pub fn face(p: &Properties, cx: &App) -> (SharedString, bool) {
     let Some(font) = p.get("font") else { return (prose_font(cx), false) };
@@ -481,11 +457,6 @@ impl SceneEditor {
         current
     }
 }
-
-pub const SWATCHES: &[(&str, &str)] = &[
-    ("Ink", "#244989"), ("Wine", "#933354"), ("Violet", "#7846A8"), ("Forest", "#17775C"),
-    ("Gold", "#FFDF75"), ("Mint", "#86D9B2"), ("Sky", "#93CEFF"), ("Rose", "#FFA6BD"),
-];
 
 pub fn style_change(id: &str, paragraph: bool) -> Change {
     let mut props = Properties::default();

@@ -13,6 +13,9 @@ use super::{InputBaseState, RopeExt as _};
 pub enum RangeDecorationStyle {
     /// Fill the continuous visual range.
     Fill,
+    // longhand: keep a writer's highlight visible under an active selection.
+    /// Tint a range over the selection and below the glyphs. Use a translucent color.
+    Overlay,
     /// Draw a continuous one-pixel frame around the visual range.
     #[default]
     Frame,

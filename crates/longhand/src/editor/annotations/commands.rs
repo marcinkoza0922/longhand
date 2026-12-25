@@ -369,7 +369,9 @@ impl SceneEditor {
 
     /// Register the annotation commands on the editor's root element.
     pub(in crate::editor) fn annotation_actions(div: Div, cx: &mut Context<Self>) -> Div {
-        div.on_action(cx.listener(Self::on_resolve_comment))
+        div.on_action(cx.listener(Self::on_toggle_highlight))
+            .on_action(cx.listener(Self::on_highlight_color))
+            .on_action(cx.listener(Self::on_resolve_comment))
             .on_action(cx.listener(Self::on_apply_suggestion))
             .on_action(cx.listener(Self::on_reject_suggestion))
             .on_action(cx.listener(Self::on_delete_annotation))

@@ -137,6 +137,9 @@ GPUI); the test-only `AppMenuBar` literal was given the new field so it
 still compiles. Longhand's tests (`crates/longhand/src/app/menu_bar/tests.rs`)
 cover the changes.
 
+- **Selection color.** `Editor` and `Input` accept a per-view selection
+  tint so the highlighter can preview the pen color during a drag.
+
 ## Upstream
 
 Not yet proposed. The key-label hook, greying out unavailable items in the

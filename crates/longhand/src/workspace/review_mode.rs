@@ -17,6 +17,7 @@ use book::{Content, Point as Place};
 use pages::Pages;
 
 mod book;
+mod highlights;
 mod images;
 mod context_menu;
 mod controls;
@@ -109,6 +110,9 @@ struct ReviewSession {
     pending: Option<Place>,
     selection: Option<(Place, Place)>,
     returns: Vec<Place>,
+    highlighter: bool,
+    painting: bool,
+    highlights: highlights::History,
     focus: FocusHandle,
     previous: Option<FocusHandle>,
 }
@@ -295,6 +299,9 @@ impl Workspace {
             pending: None,
             pages: Pages::default(),
             returns: Vec::new(),
+            highlighter: false,
+            painting: false,
+            highlights: highlights::History::default(),
         };
         session.resume();
         let mut notice = None;

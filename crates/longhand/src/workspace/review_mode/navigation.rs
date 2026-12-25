@@ -75,10 +75,16 @@ impl ReviewSession {
 impl Workspace {
     pub(super) fn review_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let key = &event.keystroke;
+        if (key.modifiers.control || key.modifiers.platform) && !key.modifiers.alt && matches!(key.key.as_str(), "z" | "y") {
+            self.replay_highlight(key.key == "z" && !key.modifiers.shift, cx);
+            cx.stop_propagation();
+            return;
+        }
         if key.modifiers.control || key.modifiers.platform || key.modifiers.alt {
             return;
         }
         let value = match key.key.as_str() {
+            "h" if key.modifiers.shift => "highlight-color",
             "left" if key.modifiers.shift => "extend-left",
             "right" if key.modifiers.shift => "extend-right",
             "space" if key.modifiers.shift => "pageup",
@@ -96,7 +102,8 @@ impl Workspace {
             return false;
         };
         match key {
-            "escape" => self.leave_review_mode(window, cx),
+            "escape" if session.highlighter => self.toggle_review_highlighter(cx),
+            "escape" | "close" => self.leave_review_mode(window, cx),
             "left" | "pageup" | "right" | "pagedown" | "space" => {
                 session.pages.turn(matches!(key, "right" | "pagedown" | "space"));
                 session.selection = None;
@@ -152,7 +159,8 @@ impl Workspace {
                     self.inspector_dirty = true;
                 }
             }
-            "h" => self.review_mode_highlight(cx),
+            "h" => self.review_mode_highlight(None, cx),
+            "highlight-color" => self.review_highlight_color(window, cx),
             "c" => self.review_mode_comment(window, cx),
             "g" => self.review_mode_suggest(window, cx),
             "d" => self.review_mode_new_finding(window, cx),

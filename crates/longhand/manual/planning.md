@@ -162,14 +162,20 @@ Review mode respects your collation exclusions and includes written, placed scen
 | Read a footnote and return | Click its number or press `N`, then `Backspace` |
 | Show or hide editorial marks | **Marks** in the top bar |
 | Choose font, size, margins or theme | `F`, `Z` (`−`/`+` adjust), `W`, `P` |
-| Highlight, comment, suggest or note a finding | `H`, `C`, `G`, `D` (or right-click) |
+| Turn the highlighter on or off | **Highlighter** in the bottom bar or `H` with no selection |
+| Highlight a selection, comment, suggest or note a finding | `H`, `C`, `G`, `D` (or right-click) |
+| Choose a highlight color | Click the swatch beside **Highlighter** or press `Shift+H` for a custom color |
+| Undo or redo a highlight change | `Ctrl+Z` or `Ctrl+Y` |
 | Open the selection in the scene editor | `E` or `Enter` |
-| Return to your previous view | `Escape` |
+| Return to your previous view | **Close** or `Escape` with the highlighter off |
 
-Drag over a passage, or extend a selection with `Shift+Left` and `Shift+Right`. Selections stay within a single scene and never cross scene delimiters or footnotes.
+Turn on **Highlighter** and drag over a passage to paint it. Release to save each stroke. Press `Escape` to stop highlighting and stay in Review mode.
 
-- Right-click (or press `Menu` / `Shift+F10`) for **Copy**, **Add comment…**, **Suggest a replacement…**, **Highlight** (or **Remove highlight**), **New finding from selection…**, **Add selection to finding…** and **Edit passage**.
-- Private highlights stay out of all manuscript exports. Press `M` (**Highlights**) to list or jump to them. To place an unplaced highlight, select the new words in its scene, choose it from **Highlights** and confirm.
+With the highlighter off, drag over a passage to select it, or extend a selection with `Shift+Left` and `Shift+Right`. Selections stay within a single scene and never cross scene delimiters or footnotes.
+
+- Right-click (or press `Menu` / `Shift+F10`) for **Copy**, **Add comment…**, **Suggest a replacement…**, **Highlight** (or **Remove highlight**), **Highlight color…**, **New finding from selection…**, **Add selection to finding…** and **Edit passage**.
+- [Highlights](annotations.md#highlights) also appear in the draft. Paint over the same words in a new color to recolor them. To remove a highlight, turn off the tool, select those words and press `H`. You can undo highlight changes across scenes until you leave Review mode or the book reloads.
+- Press `M` (**Highlights**) to list or jump to them. To place an unplaced highlight, select the new words in its scene, choose it from **Highlights** and confirm.
 - Turn on **Marks** to show open comments, suggestions, findings, TODO, provisional and revision marks on the prose. Click a mark to inspect it in **Scene review**.
 - When files change on disk while Review mode is open, it updates in place automatically.
 

@@ -2051,10 +2051,11 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
         window: &Window,
         content_mask: Bounds<Pixels>,
         cx: &App,
-    ) -> (Vec<(Path, Hsla)>, Vec<(Path, Hsla)>) {
+    ) -> (Vec<(Path, Hsla)>, Vec<(Path, Hsla)>, Vec<(Path, Hsla)>) {
         let state = self.state.read(cx);
         let mut fills = Vec::new();
         let mut frames = Vec::new();
+        let mut overlays = Vec::new();
         // Query separate buffer spans across folds instead of scanning annotations
         // in the hidden text between the first and last visible buffer offsets.
         let mut visible_spans: Vec<Range<usize>> = Vec::new();
@@ -2072,6 +2073,15 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
         }
         for decoration in state.extras.range_decorations(&visible_spans) {
             match decoration.style() {
+                // longhand: private highlights use the same continuous geometry as selections.
+                RangeDecorationStyle::Overlay => {
+                    if let Some(path) =
+                        Self::layout_match_range(decoration.range().clone(), last_layout, bounds)
+                    {
+                        let color = decoration.color().unwrap_or(state.editor_style.foreground.opacity(0.12));
+                        overlays.push((path, color));
+                    }
+                }
                 RangeDecorationStyle::Fill => {
                     let color = decoration
                         .color()
@@ -2138,7 +2148,7 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
                 }
             }
         }
-        (fills, frames)
+        (fills, frames, overlays)
     }
 
     fn layout_search_matches(
@@ -4288,6 +4298,7 @@ pub(super) struct PrepaintState {
     document_color_paths: Vec<(Path, Hsla)>,
     range_decoration_fills: Vec<(Path, Hsla)>,
     range_decoration_frames: Vec<(Path, Hsla)>,
+    range_decoration_overlays: Vec<(Path, Hsla)>,
     gutter_decorations: Vec<PaintQuad>,
     hover_definition_hitbox: Option<Hitbox>,
     indent_guides_path: Option<crate::input::indent::IndentGuidePaths>,
@@ -5432,7 +5443,7 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> Element for TextElement<M, R
         let hover_highlight_path = self.layout_hover_highlight(&last_layout, &mut bounds, cx);
         let document_color_paths =
             self.layout_document_colors(&document_colors, &last_layout, &bounds, cx);
-        let (range_decoration_fills, range_decoration_frames) = self.layout_range_decorations(
+        let (range_decoration_fills, range_decoration_frames, range_decoration_overlays) = self.layout_range_decorations(
             &last_layout,
             &bounds,
             window,
@@ -5627,6 +5638,7 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> Element for TextElement<M, R
             document_color_paths,
             range_decoration_fills,
             range_decoration_frames,
+            range_decoration_overlays,
             gutter_decorations,
             indent_guides_path,
             fold_icon_layout,
@@ -5857,6 +5869,11 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> Element for TextElement<M, R
                 if let Some(path) = prepaint.hover_highlight_path.take() {
                     window.paint_path(path, secondary_selection);
                 }
+            }
+
+            // longhand: an opaque selection would otherwise hide a newly applied highlight.
+            for (path, color) in prepaint.range_decoration_overlays.drain(..) {
+                window.paint_path(path, color);
             }
 
             // Paint document colors
@@ -10232,6 +10249,7 @@ mod tests {
                 state.create_range_decorations_collection(
                     vec![
                         RangeDecoration::new(0..text.len()).with_style(RangeDecorationStyle::Fill),
+                        RangeDecoration::new(0..text.len()).with_style(RangeDecorationStyle::Overlay),
                         RangeDecoration::new(0..text.len()),
                         RangeDecoration::new(0..3),
                         RangeDecoration::new(text.len() - 3..text.len()),
@@ -10262,7 +10280,7 @@ mod tests {
             assert!(!all.is_empty());
             assert!(TextElement::<EditorMode>::layout_range_corners(&(0..3), layout).is_none());
             // Also execute the production path building seam, not just the corner helper.
-            let (fills, frames) = TextElement::new(editor.clone()).layout_range_decorations(
+            let (fills, frames, overlays) = TextElement::new(editor.clone()).layout_range_decorations(
                 layout,
                 &state.input_bounds,
                 window,
@@ -10270,6 +10288,7 @@ mod tests {
                 cx,
             );
             assert_eq!(fills.len(), 1);
+            assert_eq!(overlays.len(), 1);
             assert_eq!(frames.len(), 1);
         });
     }
@@ -10364,7 +10383,7 @@ mod tests {
                 assert_eq!(corners.len(), 1);
                 assert!(corners[0].top_right.x > corners[0].top_left.x);
             }
-            let (fills, frames) = TextElement::new(editor.clone()).layout_range_decorations(
+            let (fills, frames, _) = TextElement::new(editor.clone()).layout_range_decorations(
                 layout,
                 &state.input_bounds,
                 window,
@@ -10838,7 +10857,7 @@ mod tests {
                 let layout = state.last_layout.as_ref().unwrap();
                 assert_eq!(layout.visible_buffer_lines, vec![0, 3, 4]);
                 assert!(TextElement::<EditorMode>::layout_range_corners(&hidden, layout).is_none());
-                let (_, frames) = TextElement::new(editor.clone()).layout_range_decorations(
+                let (_, frames, _) = TextElement::new(editor.clone()).layout_range_decorations(
                     layout,
                     &state.input_bounds,
                     window,

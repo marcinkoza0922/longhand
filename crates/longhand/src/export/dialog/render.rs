@@ -86,7 +86,7 @@ impl ExportDialog {
             );
         }
         if is_manuscript(self.format, self.pdf_layout) && !self.draft {
-            column = column.child(note("Uses binder titles and # between scenes. Keeps emphasis and small caps. Uses manuscript typography and omits colors, highlights, underlines and strikeout.".into()));
+            column = column.child(note("Uses binder titles and # between scenes. Keeps emphasis and small caps. Uses manuscript typography and omits colors, text backgrounds, underlines and strikeout.".into()));
         } else {
             let info = match self.format {
                 Format::Pdf => "Uses bundled fonts only. Missing faces fall back to Libertinus Serif.",
@@ -100,7 +100,7 @@ impl ExportDialog {
             };
             column = column.child(note(info.into())).child(
                 Checkbox::new("private-highlights")
-                    .label("Include private highlights")
+                    .label("Include text backgrounds")
                     .checked(self.highlights)
                     .on_click(cx.listener(|this, on: &bool, _, cx| {
                         this.highlights = *on;

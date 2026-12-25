@@ -850,6 +850,10 @@ impl WaylandClientState {
         let Some(style) = self.cursor_style else {
             return;
         };
+        // longhand: a custom pointer stays hidden even after motion.
+        if style == CursorStyle::Hidden {
+            return;
+        }
         let serial = self.serial_tracker.get(SerialKind::MouseEnter);
         if let Some(cursor_shape_device) = &self.cursor_shape_device {
             cursor_shape_device.set_shape(serial.as_raw(), to_shape(style));
@@ -1396,7 +1400,12 @@ impl WaylandConnection {
         }
 
         let serial = state.serial_tracker.get(SerialKind::MouseEnter);
-        if let Some(cursor_shape_device) = &state.cursor_shape_device {
+        // longhand: the compositor has no shape for an app-painted pointer.
+        if style == CursorStyle::Hidden {
+            if let Some(pointer) = &state.wl_pointer {
+                pointer.set_cursor(serial.as_raw(), None, 0, 0);
+            }
+        } else if let Some(cursor_shape_device) = &state.cursor_shape_device {
             cursor_shape_device.set_shape(serial.as_raw(), to_shape(style));
         } else if let Some(focused_window) = &state.mouse_focused_window {
             // cursor-shape-v1 isn't supported, set the cursor using a surface.
@@ -2436,7 +2445,10 @@ impl Dispatch<wl_pointer::WlPointer, ()> for WaylandClientStatePtr {
                     state.enter_token = None;
                     state.restore_cursor_after_hide();
                     if let Some(style) = state.cursor_style {
-                        if let Some(cursor_shape_device) = &state.cursor_shape_device {
+                        if style == CursorStyle::Hidden {
+                            // longhand: reapply the custom pointer on entry.
+                            wl_pointer.set_cursor(serial, None, 0, 0);
+                        } else if let Some(cursor_shape_device) = &state.cursor_shape_device {
                             cursor_shape_device.set_shape(serial, to_shape(style));
                         } else {
                             let scale = window.primary_output_scale();

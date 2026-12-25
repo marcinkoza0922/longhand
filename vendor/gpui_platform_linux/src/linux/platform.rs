@@ -1386,6 +1386,7 @@ pub(super) fn cursor_style_to_icon_names(style: CursorStyle) -> &'static [&'stat
         CursorStyle::Arrow => &[DEFAULT_CURSOR_ICON_NAME],
         CursorStyle::IBeam => &["text", "xterm"],
         CursorStyle::Crosshair => &["crosshair", "cross"],
+        CursorStyle::Hidden => &[], // longhand: handled before theme lookup
         CursorStyle::ClosedHand => &["closedhand", "grabbing", "hand2"],
         CursorStyle::OpenHand => &["openhand", "grab", "hand1"],
         CursorStyle::PointingHand => &["pointer", "hand", "hand2"],

@@ -32,9 +32,13 @@ Kinds:
   placing an overlapping mark of the opposite kind replaces the existing
   one. Clearing the mark from the hover card, context menu or inspector
   removes the annotation and leaves the prose intact.
-- `reader-highlight` is a writer-owned [Review mode](../improvements/review-mode.md)
-  selection using the normal source range and quote selector. Keep it
-  outside draft formatting, exports and agent annotation lists.
+- `reader-highlight` is a [shared highlight](../improvements/review-mode.md#shared-highlights)
+  owned by the writer, anchored like a comment. The optional
+  `highlight_color` stores a six-digit RGB value (`#RRGGBB`) for preset
+  and custom colors. Theme colors use `gold` for **Automatic**. Continue
+  to read `green`, `blue`, `pink` and `red` from existing highlights.
+  Missing or unknown values display as gold. Keep it outside draft
+  formatting, manuscript exports and agent annotation lists.
 - `next-time`, `cut` and `scene-version` belong to the writer
   ([milestone 26](../improvements/coming-back-tomorrow.md)). Each marks
   a point. A reminder's `body` is its text. A cut's `body` is a standalone

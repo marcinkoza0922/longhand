@@ -7,7 +7,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use gpui_kit::*;
-use longhand_core::annotation::Kind;
+use longhand_core::annotation::{HighlightColor, Kind};
 use longhand_core::manuscript::{
     Block, Figure, Inline,
     sample::Sample,
@@ -60,8 +60,8 @@ pub(super) struct Content {
     pub jump_targets: Vec<JumpTarget>,
     pub notes: BTreeMap<usize, usize>,
     pub sources: BTreeMap<Slug, String>,
-    /// Private Review highlights (always drawn).
-    pub highlights: BTreeMap<Slug, Vec<Range<usize>>>,
+    /// Shared highlights (always drawn).
+    pub highlights: BTreeMap<Slug, Vec<(Range<usize>, HighlightColor)>>,
     /// Open editorial marks (drawn when `show_marks` is on).
     pub marks: BTreeMap<Slug, Vec<MarkSpan>>,
     /// Decoded manuscript images for Review mode rendering.
@@ -189,7 +189,7 @@ impl Content {
         for (a, r) in project.annotations(scene).iter() {
             let Some(range) = r.cloned().filter(|r| !r.is_empty()) else { continue };
             match a.kind {
-                Kind::ReaderHighlight => highlights.push(range),
+                Kind::ReaderHighlight => highlights.push((range, a.highlight_color())),
                 Kind::Comment if a.status.is_open() && !a.is_reply() => {
                     marks.push(MarkSpan { range, kind: MarkKind::Comment });
                 }

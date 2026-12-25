@@ -10,6 +10,7 @@ use super::SceneEditor;
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct ProseSelection {
     pub scene: bool,
+    pub highlight: bool,
     pub nonblank: bool,
     pub codex_entry: bool,
 }
@@ -23,6 +24,9 @@ impl ProseSelection {
 
     pub fn lacks(self, command: &str) -> Option<&'static str> {
         match command {
+            "scene_editor::ToggleHighlight" | "scene_editor::ChooseHighlightColor" if !self.highlight => {
+                Some("in a scene or Review mode")
+            }
             "scene_editor::AddComment" | "scene_editor::AddSuggestion" if !self.scene => {
                 Some("with text selected in a scene")
             }
@@ -37,11 +41,12 @@ impl ProseSelection {
 impl SceneEditor {
     /// For the context menu, and for the workspace when the prose has focus.
     pub(crate) fn selected_prose(&self, cx: &App) -> ProseSelection {
+        let highlight = self.can_highlight();
         let codex_entry = self.target_at(self.selection(cx).start).is_some_and(|t| t.is_name());
         let Some(text) = self.text.get(self.passage_range(cx)).filter(|t| !t.is_empty()) else {
-            return ProseSelection { codex_entry, ..ProseSelection::default() };
+            return ProseSelection { highlight, codex_entry, ..ProseSelection::default() };
         };
-        ProseSelection { scene: self.annotations.enabled(), nonblank: !text.trim().is_empty(), codex_entry }
+        ProseSelection { highlight, scene: self.annotations.enabled(), nonblank: !text.trim().is_empty(), codex_entry }
     }
 
     /// Quote what was highlighted, omitting the formatting hidden by this

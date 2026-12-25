@@ -7,3 +7,7 @@ picker only accepts a starting folder for saving files.
 - The Linux backend passes it to the desktop portal as `current_folder`.
 
 [Upstream request](https://github.com/zed-industries/gpui/issues/1031)
+
+- On Linux, `CursorStyle::Hidden` lets Longhand paint the highlighter
+  pointer in the chosen pen color. X11 reuses the invisible cursor
+  and Wayland clears the pointer surface until the style changes.

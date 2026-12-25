@@ -5,6 +5,8 @@ use gpui_kit::component::native_menu::NativeMenu;
 use gpui_kit::*;
 
 use super::Workspace;
+use crate::editor::highlight::{ChooseHighlightColor, SetHighlightColor, ToggleHighlight, ToggleHighlighter};
+use gpui_kit::component::input::{Undo, Redo};
 use crate::editor::annotations::{AddComment, AddSuggestion};
 use crate::workspace::{AddToFinding, NewFinding};
 
@@ -13,8 +15,6 @@ actions!(
     [
         /// Copy the selected passage text.
         CopySelection,
-        /// Toggle a private highlight on the selected passage.
-        ToggleHighlight,
         /// Open the selected passage (or visible scene) for editing.
         EditPassage,
     ]
@@ -23,7 +23,14 @@ actions!(
 impl Workspace {
     pub(super) fn review_context_menu_actions(div: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         div.on_action(cx.listener(|this, _: &CopySelection, _, cx| this.copy_review_selection(cx)))
-            .on_action(cx.listener(|this, _: &ToggleHighlight, _, cx| this.review_mode_highlight(cx)))
+            .capture_any_mouse_up(cx.listener(Self::finish_review_stroke))
+            .on_mouse_up_out(MouseButton::Left, cx.listener(Self::finish_review_stroke))
+            .on_action(cx.listener(|this, _: &ToggleHighlighter, _, cx| this.toggle_review_highlighter(cx)))
+            .on_action(cx.listener(|this, _: &ToggleHighlight, _, cx| this.review_mode_highlight(None, cx)))
+            .on_action(cx.listener(|this, a: &SetHighlightColor, _, cx| this.apply_review_color(a.0, cx)))
+            .on_action(cx.listener(|this, _: &ChooseHighlightColor, w, cx| this.review_highlight_color(w, cx)))
+            .on_action(cx.listener(|this, _: &Undo, _, cx| this.replay_highlight(true, cx)))
+            .on_action(cx.listener(|this, _: &Redo, _, cx| this.replay_highlight(false, cx)))
             .on_action(cx.listener(|this, _: &EditPassage, window, cx| this.edit_passage(None, window, cx)))
     }
 
@@ -39,8 +46,8 @@ impl Workspace {
         let Some(session) = &self.review_mode.open else { return };
         let target = session.selected_target().ok();
         let mut menu = NativeMenu::new();
-        if let Some((scene, range)) = target {
-            let highlight_label = if session.has_exact_highlight(&scene, &range, &self.project) {
+        if target.is_some() {
+            let highlight_label = if session.selected_highlight().is_some() {
                 "Remove highlight"
             } else {
                 "Highlight"
@@ -51,6 +58,7 @@ impl Workspace {
                 .menu("Add comment…", Box::new(AddComment))
                 .menu("Suggest a replacement…", Box::new(AddSuggestion))
                 .menu(highlight_label, Box::new(ToggleHighlight))
+                .menu("Highlight color…", Box::new(ChooseHighlightColor))
                 .separator()
                 .menu("New finding from selection…", Box::new(NewFinding))
                 .menu("Add selection to finding…", Box::new(AddToFinding))
