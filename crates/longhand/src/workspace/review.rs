@@ -60,8 +60,10 @@ impl Workspace {
     /// status bar counts proposals even while the panel is hidden).
     pub(super) fn sync_bottom_panel(&mut self, cx: &mut Context<Self>) {
         let editor = self.prose_editor(cx);
+        let current = self.annotated_scene(cx).map(|(id, _)| id);
         self.bottom_panel.update(cx, |panel, cx| {
             panel.set_editor(editor, cx);
+            panel.set_highlight_scene(current, cx);
         });
         if self.review_dirty {
             self.refresh_review(cx);
@@ -73,14 +75,18 @@ impl Workspace {
         let (proposals, problems) = self.project.proposals();
         let mut items: Vec<ReviewItem> = proposals.iter().map(|p| ReviewItem::Proposal(self.proposal_item(p))).collect();
         items.extend(self.review_finding_items().into_iter().map(ReviewItem::Finding));
-        items.extend(self.note_items(cx).into_iter().map(ReviewItem::Note));
+        let mut highlights = Vec::new();
+        items.extend(self.note_items(cx, &mut highlights).into_iter().map(ReviewItem::Note));
         items.extend(self.stale_items().into_iter().map(ReviewItem::Stale));
         let root = self.project.root().to_path_buf();
         let problems = problems
             .into_iter()
             .map(|p| format!("{}: {}", p.path.strip_prefix(&root).unwrap_or(&p.path).display(), p.message))
             .collect();
-        self.bottom_panel.update(cx, |panel, cx| panel.set_review(items, problems, cx));
+        self.bottom_panel.update(cx, |panel, cx| {
+            panel.set_highlights(highlights, cx);
+            panel.set_review(items, problems, cx);
+        });
     }
 
     /// A story record's name, kind and binder item, for a proposal row.
@@ -133,7 +139,7 @@ impl Workspace {
     /// order: scenes as the manuscript orders them (unplaced ones last),
     /// and in each, by place in the text (orphans last). The open scene's
     /// come live from its editor.
-    fn note_items(&self, cx: &App) -> Vec<NoteItem> {
+    fn note_items(&self, cx: &App, highlights: &mut Vec<crate::bottom_panel::Highlight>) -> Vec<NoteItem> {
         let live = self.annotated_scene(cx).map(|(id, editor)| {
             let editor = editor.read(cx);
             (id, editor.annotations().clone(), editor.text(cx))
@@ -154,6 +160,15 @@ impl Workspace {
             let title = self.scene_title(&scene);
             let mut notes: Vec<(usize, NoteItem)> = Vec::new();
             for (a, range) in annotations.iter() {
+                if a.kind == Kind::ReaderHighlight {
+                    let quote = range.and_then(|r| text.get(r.clone()))
+                        .or_else(|| a.anchor.as_ref().map(|q| q.quote.as_str())).unwrap_or_default();
+                    highlights.push(crate::bottom_panel::Highlight {
+                        color: a.highlight_color(), scene: scene.clone(), title: title.clone(),
+                        id: a.id.clone(), quote: excerpt(quote, QUOTE_CHARS), placed: range.is_some(),
+                    });
+                    continue;
+                }
                 let note = matches!(a.kind, Kind::Comment | Kind::Suggestion) && !a.is_reply();
                 let writers = a.author.is_empty() || a.author == AUTHOR_HUMAN;
                 if !note || writers || !a.status.is_open() || (a.anchor.is_none() && range.is_none()) {
@@ -195,6 +210,12 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         match event {
+            BottomPanelEvent::JumpHighlight(scene, id) => {
+                self.open_scene(scene.clone(), true, window, cx);
+                if self.is_open(&BinderRef::Scene(scene.clone())) {
+                    self.jump_to_annotation(id, window, cx);
+                }
+            }
             BottomPanelEvent::Activate(item) => self.activate_review_item(item, window, cx),
             BottomPanelEvent::SelectPlans(id) => self.plan_selection(id,window,cx),
             BottomPanelEvent::Accept(id) => self.accept_proposal(id.clone(), window, cx),

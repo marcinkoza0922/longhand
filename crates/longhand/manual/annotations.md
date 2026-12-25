@@ -17,13 +17,16 @@ Click **Highlighter** at the end of the toolbar in a scene or Continuous
 draft, or in the bottom bar in [Review mode](planning.md#review-mode).
 The pointer becomes a marker over the text. Drag across the words you
 want to mark and release to save the highlight. Drag again to mark
-another passage. Press `Escape` or click **Highlighter** again to stop.
+another passage. Right-click, press `Escape` or click **Highlighter** again to stop.
 
-Click the swatch beside **Highlighter** to pick a preset or a recent
-color. Choose **Custom color…** to enter a hex value such as `#86D9B2`,
-then click **Apply**. **Automatic** uses the theme’s gold. While the tool
-is on, paint over the same words to change their color. Undo and redo
+Click the swatch beside **Highlighter** to choose a color. Gold is selected
+by default. Paint over the same words to change their color. Undo and redo
 work one stroke at a time.
+
+Open **Highlights** in the bottom panel to browse passages by color. Choose
+**Current scene** or **Project**. Click a passage or select it and press
+`Enter` to jump to it. Use **View › Marks › Highlights** to show or hide
+highlights in the text.
 
 With text selected, **Story › Highlight** ({scene_editor::ToggleHighlight})
 adds a highlight or removes one covering exactly those words. In the

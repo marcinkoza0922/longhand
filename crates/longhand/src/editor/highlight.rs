@@ -161,6 +161,9 @@ impl SceneEditor {
                     }
                 }))
                 .capture_any_mouse_down(cx.listener(|e, event: &MouseDownEvent, _, cx| {
+                    if event.button == MouseButton::Right {
+                        return e.stop_highlighting(cx);
+                    }
                     let plain =
                         event.button == MouseButton::Left && event.click_count == 1 && !event.modifiers.modified();
                     let over_text = e

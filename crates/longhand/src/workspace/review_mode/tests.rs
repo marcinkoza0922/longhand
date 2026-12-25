@@ -152,26 +152,28 @@ fn shared_highlight_color_and_review_history(cx: &mut TestAppContext) {
     };
     assert_eq!(color(cx), Some(HighlightColor::Gold));
     keys(cx, "shift-h");
-    cx.simulate_input("#35AB78");
-    keys(cx, "enter");
-    assert_eq!(color(cx), Some(HighlightColor::Rgb(0x35AB78)));
+    cx.update(|w, cx| w.draw(cx).clear(cx));
+    let mint = cx.debug_bounds("picker-Mint").unwrap().center();
+    cx.simulate_click(mint, gpui::Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(color(cx), Some(HighlightColor::Rgb(0x86D9B2)));
     keys(cx, "h");
     assert_eq!(color(cx), None);
     keys(cx, "ctrl-z");
-    assert_eq!(color(cx), Some(HighlightColor::Rgb(0x35AB78)));
+    assert_eq!(color(cx), Some(HighlightColor::Rgb(0x86D9B2)));
     keys(cx, "ctrl-z");
     assert_eq!(color(cx), Some(HighlightColor::Gold));
     keys(cx, "ctrl-shift-z");
-    assert_eq!(color(cx), Some(HighlightColor::Rgb(0x35AB78)));
+    assert_eq!(color(cx), Some(HighlightColor::Rgb(0x86D9B2)));
     keys(cx, "escape");
     ws.read_with(cx, |ws, cx| {
         let e = ws.annotated_editor(cx).unwrap().read(cx);
-        assert_eq!(e.annotations().highlight_at(&(0..4)).unwrap().0.highlight_color(), HighlightColor::Rgb(0x35AB78));
+        assert_eq!(e.annotations().highlight_at(&(0..4)).unwrap().0.highlight_color(), HighlightColor::Rgb(0x86D9B2));
         assert_eq!(e.frame_decorations(cx).len(), 1);
     });
     let project = Project::open(&root).unwrap();
     assert_eq!(project.scene(&scene).unwrap().prose(), "Mara waits.");
-    assert_eq!(project.annotations(&scene).highlight_at(&(0..4)).unwrap().0.highlight_color(), HighlightColor::Rgb(0x35AB78));
+    assert_eq!(project.annotations(&scene).highlight_at(&(0..4)).unwrap().0.highlight_color(), HighlightColor::Rgb(0x86D9B2));
 }
 
 #[test]

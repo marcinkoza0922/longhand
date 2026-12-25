@@ -100,11 +100,10 @@ to prose, changes no style and never appears in a manuscript export.
   a stroke in the chosen color. Release to save it and clear the selection.
   A click alone leaves no mark. Painting the same passage again recolors
   it or leaves it alone. Keep the tool on for more strokes. Click it again
-  or press `Escape` to stop before leaving Review mode.
-- The swatch opens the same dropdown as **Text color**, with **Automatic**
-  for the theme’s gold, the eight presets, recent colors and **Custom color…**
-  for a six-digit hex value. **Highlight color…** and Review mode’s `Shift+H`
-  open the dialog directly. Remember the pen color for the session.
+  or right-click or press `Escape` to stop before leaving Review mode.
+- The swatch and **Highlight color…** offer eight presets. Gold is the
+  default. Remember the pen color for the session. **View › Marks › Highlights**
+  controls visibility independently of Clean page and Review mode’s **Marks**.
 - **Story › Highlight** uses `Ctrl+H` in Standard and `H` in Review mode.
   With no target it toggles the tool. With selected text it adds a highlight
   or removes an exact match. The draft editor also targets the shortest

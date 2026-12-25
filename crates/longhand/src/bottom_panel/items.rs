@@ -146,6 +146,7 @@ pub enum BottomPanelEvent {
     /// Open what a Review row is about: a note's scene at the note, a
     /// finding, or a proposal's record.
     Activate(Box<ReviewItem>),
+    JumpHighlight(Slug, String),
     SelectPlans(String),
     Accept(String),
     Reject(String),

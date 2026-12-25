@@ -164,12 +164,12 @@ Review mode respects your collation exclusions and includes written, placed scen
 | Choose font, size, margins or theme | `F`, `Z` (`−`/`+` adjust), `W`, `P` |
 | Turn the highlighter on or off | **Highlighter** in the bottom bar or `H` with no selection |
 | Highlight a selection, comment, suggest or note a finding | `H`, `C`, `G`, `D` (or right-click) |
-| Choose a highlight color | Click the swatch beside **Highlighter** or press `Shift+H` for a custom color |
+| Choose a highlight color | Click the swatch beside **Highlighter** or press `Shift+H` to choose a swatch |
 | Undo or redo a highlight change | `Ctrl+Z` or `Ctrl+Y` |
 | Open the selection in the scene editor | `E` or `Enter` |
 | Return to your previous view | **Close** or `Escape` with the highlighter off |
 
-Turn on **Highlighter** and drag over a passage to paint it. Release to save each stroke. Press `Escape` to stop highlighting and stay in Review mode.
+Turn on **Highlighter** and drag over a passage to paint it. Release to save each stroke. Right-click or press `Escape` to stop highlighting and stay in Review mode.
 
 With the highlighter off, drag over a passage to select it, or extend a selection with `Shift+Left` and `Shift+Right`. Selections stay within a single scene and never cross scene delimiters or footnotes.
 

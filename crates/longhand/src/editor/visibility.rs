@@ -18,6 +18,7 @@ pub struct MarkSettings {
     pub clean_page: bool,
     pub hide_links: bool,
     pub hide_comments: bool,
+    pub hide_highlights: bool,
     pub hide_suggestions: bool,
     pub hide_diagnostics: bool,
     pub hide_revision_marks: bool,
@@ -53,7 +54,8 @@ impl MarkSettings {
         match kind {
             // Draft marks and reminders stay visible even on a clean page.
             Kind::Todo | Kind::Provisional => !self.hide_draft_marks,
-            Kind::NextTime | Kind::ReaderHighlight => true,
+            Kind::NextTime => true,
+            Kind::ReaderHighlight => !self.hide_highlights,
             Kind::Comment => !self.clean_page && !self.hide_comments,
             Kind::Suggestion => !self.clean_page && !self.hide_suggestions,
             Kind::NoLink | Kind::Link => !self.clean_page && !self.hide_links,
@@ -66,6 +68,7 @@ impl MarkSettings {
         match command {
             "workspace::ToggleCleanPage" => self.clean_page,
             "workspace::ToggleLinkMarks" => self.links(),
+            "workspace::ToggleHighlightMarks" => !self.hide_highlights,
             "workspace::ToggleCommentMarks" => self.annotation(&Kind::Comment),
             "workspace::ToggleSuggestionMarks" => self.annotation(&Kind::Suggestion),
             "workspace::ToggleDiagnosticMarks" => self.diagnostics(),

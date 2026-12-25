@@ -57,6 +57,13 @@ impl Workspace {
         cx.notify();
     }
 
+    pub(super) fn cancel_review_stroke(&mut self, event: &MouseDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if event.button == MouseButton::Right {
+            self.toggle_review_highlighter(cx);
+            cx.stop_propagation();
+        }
+    }
+
     pub(super) fn finish_review_stroke(&mut self, event: &MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
         let Some(session) = &mut self.review_mode.open else {
             return;

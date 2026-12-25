@@ -86,32 +86,48 @@ fn highlighter_paints_repeatedly_until_escape(cx: &mut TestAppContext) {
     drag_text(&ws, 5..9, cx);
     assert_eq!(inspect(cx), (Some(HighlightColor::Gold), None, 5..9));
     assert_eq!(editor_text(&ws, cx), "Dear Mara");
+    click("highlight", cx);
+    let position = ws.read_with(cx, |ws, cx| ws.annotated_editor(cx).unwrap().read(cx).state().read(cx).range_to_bounds(&(5..9)).unwrap().center());
+    cx.simulate_mouse_down(position, gpui::MouseButton::Right, Modifiers::none());
+    cx.simulate_mouse_up(position, gpui::MouseButton::Right, Modifiers::none());
+    cx.run_until_parked();
+    drag_text(&ws, 5..9, cx);
+    assert_eq!(inspect(cx).1, None);
 }
 
 #[gpui::test]
-fn custom_highlighter_checks_hex_and_remembers_the_color(cx: &mut TestAppContext) {
+fn highlights_panel_jumps_to_a_hidden_highlight(cx: &mut TestAppContext) {
+    let (_dir, _root, ws, cx) = setup_with_root(cx);
+    cx.simulate_input("Dear Mara");
+    select(&ws, 5..9, cx);
+    cx.simulate_keystrokes("ctrl-h home");
+    cx.run_until_parked();
+    cx.dispatch_action(crate::workspace::marks::ToggleHighlightMarks);
+    cx.dispatch_action(crate::workspace::ToggleBottomPanel);
+    click("bottom-tab-highlights", cx);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    ws.read_with(cx, |ws, cx| {
+        let editor = ws.annotated_editor(cx).unwrap().read(cx);
+        assert!(editor.frame_decorations(cx).is_empty());
+        assert_eq!(editor.selection(cx), 5..5);
+    });
+}
+
+#[gpui::test]
+fn gold_highlighter_is_selected_by_default(cx: &mut TestAppContext) {
     use longhand_core::annotation::HighlightColor;
     let (_dir, _root, ws, cx) = setup_with_root(cx);
     cx.simulate_input("Dear Mara");
     click("highlight-color", cx);
-    // Up wraps from Automatic to Custom color.
-    cx.simulate_keystrokes("up enter");
-    cx.run_until_parked();
-    cx.simulate_input("#badhex");
-    cx.simulate_keystrokes("enter");
-    cx.run_until_parked();
-    assert_eq!(cx.update(|_, cx| crate::editor::highlight::pen(cx)), HighlightColor::Gold);
-    cx.simulate_keystrokes("ctrl-a");
-    cx.simulate_input("#06A16F");
-    cx.simulate_keystrokes("enter");
-    cx.run_until_parked();
+    click("swatch-Gold", cx);
     drag_text(&ws, 5..9, cx);
     ws.read_with(cx, |ws, cx| {
         let e = ws.annotated_editor(cx).unwrap().read(cx);
-        assert_eq!(e.annotations().highlight_at(&(5..9)).unwrap().0.highlight_color(), HighlightColor::Rgb(0x06A16F));
+        assert_eq!(e.annotations().highlight_at(&(5..9)).unwrap().0.highlight_color(), HighlightColor::Gold);
     });
     click("highlight-color", cx);
-    assert!(cx.debug_bounds("swatch-#06A16F").is_some());
+    assert!(cx.debug_bounds("swatch-Gold").is_some());
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     assert_eq!(editor_text(&ws, cx), "Dear Mara");

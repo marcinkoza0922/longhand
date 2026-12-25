@@ -47,12 +47,13 @@ bottom panel closed, and Clean page on.
   an entity or story record: whether it is stale, the scenes that mention it
   in reading order, and what refers to it, capped per section/group with an
   inline filter when long. Section collapse choices are kept in `ui.toml`.
-- **Bottom: Project review and Search.** Two sentence-case tabs under the
-  editor (hidden at first). **Project review** unifies open proposals (with diff,
+- **Bottom: Project review, Search and Highlights.** Tabs under the
+  editor (initially hidden). **Project review** unifies open proposals (with diff,
   Accept and Reject), open story findings, open comments and suggestions not
   written by the writer, live spelling and grammar issues for the open
-  document, and stale records. **Search** provides Find and Replace in Project
-  ([Find and replace](../editor/find-replace.md)).
+  document, and stale records. **Search** provides project-wide search
+  ([Find and replace](../editor/find-replace.md)). **Highlights** groups passages by color
+  across the project or in the current scene. Activate a row to jump.
   - `Ctrl+Alt+J` toggles the panel, `Ctrl+4` focuses it, `Ctrl+Shift+R` opens
     Project review and `Ctrl+Shift+D` opens it at the first spelling/grammar
     issue (`leader r` and `leader d` in Helix and Vim), `F7`/`Shift+F7`

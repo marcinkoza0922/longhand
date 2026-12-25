@@ -190,6 +190,7 @@ pub(super) const TITLES: &[(&str, &str)] = &[
     ("workspace::ToggleRevisionMarks", "Show or hide revision marks"),
     ("workspace::ToggleCleanPage", "Hide all marks"),
     ("workspace::ToggleLinkMarks", "Show or hide entry links"),
+    ("workspace::ToggleHighlightMarks", "Show or hide highlights in the prose"),
     ("workspace::ToggleCommentMarks", "Show or hide comments in the prose"),
     ("workspace::ToggleSuggestionMarks", "Show or hide suggestions in the prose"),
     ("workspace::ToggleDiagnosticMarks", "Show or hide spelling and grammar marks"),

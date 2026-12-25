@@ -219,6 +219,7 @@ pub const MENUS: &[Menu] = &[
                     SEP,
                     cmd("Entry Links", "workspace::ToggleLinkMarks"),
                     cmd("Comments", "workspace::ToggleCommentMarks"),
+                    cmd("Highlights", "workspace::ToggleHighlightMarks"),
                     cmd("Suggestions", "workspace::ToggleSuggestionMarks"),
                     cmd("Findings", "workspace::ToggleFindingMarks"),
                     cmd("Revision Marks", "workspace::ToggleRevisionMarks"),
