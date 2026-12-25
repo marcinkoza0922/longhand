@@ -84,6 +84,7 @@ impl SettingsView {
             Control::World => if read_only { None } else { self.source.world() },
             Control::Fields
             | Control::Levels
+            | Control::Folder
             | Control::Cover
             | Control::Switch
             | Control::Choice(_)
@@ -176,6 +177,14 @@ impl SettingsView {
                 .label("Open Schemas")
                 .disabled(read_only)
                 .on_click(cx.listener(|this, _, window, cx| this.show_page("Schemas", window, cx)))
+                .into_any_element(),
+            Control::Folder => Button::new(("settings-folder", ix))
+                .outline()
+                .small()
+                .max_w(px(270.))
+                .child(div().truncate().child(value_label(setting, value)))
+                .disabled(read_only)
+                .on_click(cx.listener(move |this, _, _, cx| this.choose_folder(setting, cx)))
                 .into_any_element(),
             Control::Cover => {
                 let name = value.and_then(toml::Value::as_str);
@@ -318,6 +327,7 @@ impl Render for SettingsView {
                 | Control::Fields
                 | Control::Templates
                 | Control::World
+                | Control::Folder
                 | Control::Cover
                 | Control::Switch
                 | Control::Key

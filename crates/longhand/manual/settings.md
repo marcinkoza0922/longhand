@@ -64,6 +64,8 @@ key you want, with any modifiers. Escape leaves it as it was.
 
 ## Startup
 
+Choose **Default project folder** to change where Longhand saves new projects and where **Open project…** starts. **Reset** restores `~/Documents/Longhand Projects`.
+
 Choose **Startup › Startup view** to set how projects open. **Resume**
 reopens your last document with the cursor where you left it. This is
 the default. You can also choose **Progress**, **Timeline**, **Findings**,

@@ -56,6 +56,7 @@ impl LonghandApp {
     pub(super) fn preview_manuscript_from(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let name = file_name(&path);
         self.manual = None;
+        self.forward.clear();
         self.settings = None;
         self.show_info(format!("Reading {name}…"), cx);
         let task = cx.background_spawn(async move {

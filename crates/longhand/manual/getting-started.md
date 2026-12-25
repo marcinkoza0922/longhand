@@ -15,7 +15,7 @@ A few ideas run through the whole app:
 
 On the welcome screen, choose how to start your project.
 
-- **Start writing** creates a blank novel in `~/Documents/Longhand Projects` and puts the cursor in the first scene.
+- Choose **Start writing…** to name your novel. Longhand selects an unused title. Click **Save folder** to choose another folder, or use the default from **Settings › Startup › Default project folder**. Choose **Create project** to open the first scene.
 - **Customize project…** (**File › New Project…**, {longhand::NewProject}) lets you choose a name, folder and structure, from a short story to a series. You can also set up front and back matter, genre, world and Codex types. Choose **Create project** at any step. The preset adds starter folders and documents. You can change their [roles](structure.md#levels) and rearrange them in the binder.
 - **Import…** opens a list of formats. Choose **Scrivener project (.scriv)** to [import a project](export.md#importing-a-scrivener-project), or choose Word, OpenDocument, Rich Text, Markdown or plain text to [preview a manuscript](export.md#importing-a-manuscript).
 - **Choose theme…** previews colors as you move through the list. Press `Enter` to keep a theme or `Escape` to cancel.
@@ -93,6 +93,8 @@ A document is open in one pane at a time, so opening it again takes you to its p
 <!-- keywords: go back, return, previous, history, navigation, mouse buttons, where was I -->
 
 After following a name, a search result or a finding, {workspace::Back} takes you back to where you were, with the cursor at the same place, and {workspace::Forward} returns. So do the side buttons of a mouse, and **Back** and **Forward** in the **Go** menu. Each pane has its own.
+
+On the welcome screen, use the mouse’s side buttons to go back and forward through the manual and Settings. If you opened the manual from Settings, Back goes through the pages you visited before returning to Settings.
 
 Only places you have been in count: those where you typed, clicked or moved the cursor. Scenes you only looked at while moving through the binder are skipped.
 

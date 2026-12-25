@@ -10,7 +10,6 @@ use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, StyledExt as
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::filename::project_folder;
 use longhand_core::entity::{EntityType, GenrePreset, WorldSetting, builtins, codex_preset_types, custom_entity_subtype};
 
 use super::NewProjectForm;
@@ -279,43 +278,5 @@ impl NewProjectForm {
                     .text_color(muted)
                     .child("You can show or hide built-in fields, add custom fields, or create subtypes anytime in Manuscript settings › Schemas."),
             )
-    }
-}
-
-impl super::LonghandApp {
-    /// Zero-friction quick start: create a blank novel in `default_projects_dir()`
-    /// and open the first scene immediately.
-    pub(in crate::app) fn quick_start_project(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let base = super::default_projects_dir();
-        let (path, title) = next_untitled_project(&base);
-        match longhand_core::Project::create_with_preset(&path, title, longhand_core::levels::ProjectPreset::ChapterOnly, &[]) {
-            Ok(project) => self.show_project(project, crate::workspace::Start::Writing, window, cx),
-            Err(e) => self.show_error(e.to_string(), cx),
-        }
-    }
-}
-
-fn next_untitled_project(base: &std::path::Path) -> (std::path::PathBuf, String) {
-    std::iter::once("Untitled Novel".to_owned())
-        .chain((2..).map(|n| format!("Untitled Novel {n}")))
-        .map(|title| (project_folder(base.join(&title)), title))
-        .find(|(path, _)| path.symlink_metadata().is_err())
-        .expect("some number is free")
-}
-
-#[cfg(test)]
-mod tests {
-    use super::next_untitled_project;
-
-    #[test]
-    fn quick_start_numbers_the_title_before_the_folder_suffix() {
-        let dir = tempfile::tempdir().unwrap();
-        let (first, title) = next_untitled_project(dir.path());
-        assert_eq!(title, "Untitled Novel");
-        assert_eq!(first, dir.path().join("Untitled Novel.longhand"));
-        std::fs::create_dir(first).unwrap();
-        let (second, title) = next_untitled_project(dir.path());
-        assert_eq!(title, "Untitled Novel 2");
-        assert_eq!(second, dir.path().join("Untitled Novel 2.longhand"));
     }
 }

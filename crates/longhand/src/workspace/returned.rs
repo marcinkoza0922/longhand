@@ -100,6 +100,7 @@ impl Workspace {
 
     fn choose_return(&mut self, draft: Snapshot, window: &mut Window, cx: &mut Context<Self>) {
         let paths = cx.prompt_for_paths(PathPromptOptions {
+            directory: None,
             files: true,
             directories: false,
             multiple: false,

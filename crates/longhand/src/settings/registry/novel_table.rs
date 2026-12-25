@@ -76,6 +76,7 @@ fn copy_setting(s: &Setting) -> Setting {
             Control::Fields => Control::Fields,
             Control::World => Control::World,
             Control::Cover => Control::Cover,
+            Control::Folder => Control::Folder,
         },
         default: s.default,
         manual: s.manual,

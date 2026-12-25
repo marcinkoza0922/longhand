@@ -18,6 +18,10 @@ and cursor, and goes through them.
 - Each pane keeps 100 places, until the project closes.
 - **The manual** goes through its own pages first, then on to what was open
   before it. Settings closes to the place before it.
+- **On the welcome screen** the mouse's Back button retraces manual pages,
+  then returns to Settings, the import preview or the welcome screen.
+  Forward restores the views and pages you left. Opening a new view clears
+  that history.
 
 `workspace/places.rs`. The cursor is the one the document was left at; the
 scroll position and the undo history come back with

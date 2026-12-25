@@ -1,6 +1,5 @@
 //! Two ways to create a project.
-//! - **Start writing** creates a blank novel immediately in `default_projects_dir()`
-//!   and opens the first scene.
+//! - **Start writing…** asks for a title and folder before opening the first scene.
 //! - **Customize project…** offers a 3-step guided setup (Basics & Structure → Genre &
 //!   World → Codex Schema) with **Create project** available at every step.
 
@@ -26,13 +25,9 @@ use crate::workspace::Start;
 
 mod codex_step;
 use codex_step::TypeChoice;
+mod title;
+use title::next_untitled_project;
 
-/// Default parent folder for newly created projects (`~/Documents/Longhand Projects`).
-pub(crate) fn default_projects_dir() -> PathBuf {
-    std::env::var_os("HOME")
-        .map(|home| PathBuf::from(home).join("Documents").join("Longhand Projects"))
-        .unwrap_or_else(|| PathBuf::from("Longhand Projects"))
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Step {
@@ -54,6 +49,7 @@ impl Step {
 }
 
 struct NewProjectForm {
+    quick: bool,
     step: Step,
     name: Entity<InputState>,
     location: PathBuf,
@@ -69,9 +65,10 @@ struct NewProjectForm {
 }
 
 impl NewProjectForm {
-    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let location = default_projects_dir();
-        let name = cx.new(|cx| InputState::new(window, cx).default_value("My Novel").placeholder("Project name"));
+    fn new(quick: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let location = cx.global::<crate::config::Config>().startup.projects_dir();
+        let title = if quick { next_untitled_project(&location).1 } else { "My Novel".to_owned() };
+        let name = cx.new(|cx| InputState::new(window, cx).default_value(title).placeholder("Project name"));
         let custom_type_input = cx.new(|cx| InputState::new(window, cx).placeholder("Add subtype (e.g. Spell, Starship)…"));
         let parent_choices: Vec<Choice> = longhand_core::entity::builtins::BUILTIN_IDS
             .iter()
@@ -96,6 +93,7 @@ impl NewProjectForm {
         let genre = GenrePreset::default();
         let world = WorldSetting::default();
         Self {
+            quick,
             step: Step::Structure,
             name,
             location,
@@ -132,6 +130,7 @@ impl NewProjectForm {
 
     fn choose_location(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let paths = cx.prompt_for_paths(PathPromptOptions {
+            directory: Some(self.location.clone()),
             files: false,
             directories: true,
             multiple: false,
@@ -140,7 +139,11 @@ impl NewProjectForm {
         cx.spawn_in(window, async move |this, cx| {
             let Ok(Ok(Some(paths))) = paths.await else { return };
             let Some(dir) = paths.into_iter().next() else { return };
-            this.update(cx, |this, cx| {
+            this.update_in(cx, |this, window, cx| {
+                if this.quick && this.name.read(cx).value() == next_untitled_project(&this.location).1 {
+                    let title = next_untitled_project(&dir).1;
+                    this.name.update(cx, |input, cx| input.set_value(title, window, cx));
+                }
                 this.location = dir;
                 this.error = None;
                 cx.notify();
@@ -197,11 +200,8 @@ impl NewProjectForm {
         col
     }
 
-    fn render_structure_step(&self, cx: &mut Context<Self>) -> Div {
-        let front = self.render_special_column("Front matter", &SpecialLeaf::FRONT, cx);
-        let back = self.render_special_column("Back matter", &SpecialLeaf::BACK, cx);
+    fn render_fields(&self, cx: &mut Context<Self>) -> Div {
         let theme = cx.theme();
-        let manuscript_color = crate::theme::manuscript_color(cx);
         let title = self.name.read(cx).value().trim().to_owned();
         let preview_path = if title.is_empty() {
             self.location.display().to_string()
@@ -209,6 +209,45 @@ impl NewProjectForm {
             project_folder(self.location.join(&title)).display().to_string()
         };
 
+        v_flex()
+            .gap_2p5()
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(div().text_xs().font_semibold().text_color(theme.muted_foreground).child("Project title *"))
+                    .child(Input::new(&self.name)),
+            )
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(div().text_xs().font_semibold().text_color(theme.muted_foreground).child("Save folder"))
+                    .child(
+                        Button::new("new-project-choose-location")
+                            .debug_selector(|| "new-project-choose-location".into())
+                            .outline()
+                            .w_full()
+                            .child(
+                                h_flex().w_full().gap_2()
+                                    .child(Icon::empty().path(LucideIcon::FolderOpen.path()).small())
+                                    .child(div().flex_1().min_w_0().truncate().child(self.location.display().to_string()))
+                            )
+                            .on_click(cx.listener(|this, _, w, cx| this.choose_location(w, cx))),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .truncate()
+                            .child(format!("Creates {preview_path}")),
+                    ),
+            )
+    }
+    fn render_structure_step(&self, cx: &mut Context<Self>) -> Div {
+        let front = self.render_special_column("Front matter", &SpecialLeaf::FRONT, cx);
+        let back = self.render_special_column("Back matter", &SpecialLeaf::BACK, cx);
+        let fields = self.render_fields(cx);
+        let theme = cx.theme();
+        let manuscript_color = crate::theme::manuscript_color(cx);
         let mut presets = v_flex().gap_1();
         for (ix, preset) in ProjectPreset::ALL.into_iter().enumerate() {
             let selected = self.preset == preset;
@@ -275,53 +314,7 @@ impl NewProjectForm {
             .child(front)
             .child(back);
 
-        v_flex()
-            .gap_2p5()
-            .child(
-                v_flex()
-                    .gap_1()
-                    .child(div().text_xs().font_semibold().text_color(theme.muted_foreground).child("NAME *"))
-                    .child(Input::new(&self.name).small()),
-            )
-            .child(
-                v_flex()
-                    .gap_1()
-                    .child(div().text_xs().font_semibold().text_color(theme.muted_foreground).child("LOCATION"))
-                    .child(
-                        h_flex()
-                            .gap_2()
-                            .items_center()
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .px_2()
-                                    .py_1()
-                                    .rounded_sm()
-                                    .border_1()
-                                    .border_color(theme.border)
-                                    .text_sm()
-                                    .truncate()
-                                    .debug_selector(|| "new-project-location".into())
-                                    .child(self.location.display().to_string()),
-                            )
-                            .child(
-                                Button::new("new-project-choose-location")
-                                    .debug_selector(|| "new-project-choose-location".into())
-                                    .small()
-                                    .outline()
-                                    .label("Choose…")
-                                    .on_click(cx.listener(|this, _, w, cx| this.choose_location(w, cx))),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(theme.muted_foreground)
-                            .truncate()
-                            .child(format!("Creates {preview_path}")),
-                    ),
-            )
+        fields
             .child(
                 v_flex()
                     .gap_1()
@@ -359,6 +352,7 @@ impl Render for NewProjectForm {
         }));
 
         let body = match self.step {
+            Step::Structure if self.quick => self.render_fields(cx),
             Step::Structure => self.render_structure_step(cx),
             Step::GenreWorld => self.render_genre_world_step(cx),
             Step::Codex => self.render_codex_step(cx),
@@ -415,9 +409,9 @@ impl Render for NewProjectForm {
         v_flex()
             .debug_selector(|| "new-project-dialog".into())
             .gap_2p5()
-            .child(step_bar)
+            .when(!self.quick, |d| d.child(step_bar))
             .child(body)
-            .child(nav)
+            .when(!self.quick, |d| d.child(nav))
             .children(self.error.clone().map(|e| {
                 div()
                     .px_2p5()
@@ -433,8 +427,8 @@ impl Render for NewProjectForm {
 }
 
 impl LonghandApp {
-    pub(super) fn open_new_project_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let form = cx.new(|cx| NewProjectForm::new(window, cx));
+    pub(super) fn open_new_project_dialog(&mut self, quick: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let form = cx.new(|cx| NewProjectForm::new(quick, window, cx));
         let app = cx.entity().downgrade();
         let first = Cell::new(true);
         window.open_dialog(cx, move |dialog, window, cx| {
@@ -443,8 +437,8 @@ impl LonghandApp {
             }
             let (form_ok, app_ok) = (form.clone(), app.clone());
             dialog
-                .title("Customize project")
-                .w(px(540.))
+                .title(if quick { "Start writing" } else { "Customize project" })
+                .w(px(if quick { 440. } else { 540. }))
                 .child(form.clone())
                 .footer(
                     DialogFooter::new()
@@ -474,7 +468,12 @@ impl LonghandApp {
                             return false;
                         }
                     };
-                    match Project::create_with_setup(&path, title, preset, &specials, &types) {
+                    let result = if quick {
+                        Project::create_with_preset(&path, title, ProjectPreset::ChapterOnly, &[])
+                    } else {
+                        Project::create_with_setup(&path, title, preset, &specials, &types)
+                    };
+                    match result {
                         Ok(project) => {
                             let app_show = app_ok.clone();
                             window.defer(cx, move |window, cx| {

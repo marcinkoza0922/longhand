@@ -97,6 +97,7 @@ impl Setting {
             Control::Guidelines
             | Control::Multiline { .. }
             | Control::Switch
+            | Control::Folder
             | Control::Cover
             | Control::Fields
             | Control::Levels
@@ -169,6 +170,8 @@ pub enum Control {
     World,
     /// The EPUB image chooser shared with Export.
     Cover,
+    /// Select a parent folder using the system picker.
+    Folder,
 }
 
 /// A choice: what it's called and the value written.

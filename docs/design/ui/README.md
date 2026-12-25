@@ -111,7 +111,7 @@ The app, its messages and the manual say (milestone 19):
 | Continuous draft | Read |
 | Scene review | Review in the inspector |
 | Project review | Review in the bottom panel |
-| Start writing | Quick start |
+| Start writing… | Quick start |
 | Customize project… | New project… |
 
 - **Continuous draft** lets the writer edit consecutive scenes on one page.
@@ -172,7 +172,7 @@ The app, its messages and the manual say (milestone 19):
 
 ## Startup
 
-When creating a project, **Start writing** opens the first document. When
+When creating a project, **Start writing…** opens the first document. When
 reopening, by default Longhand restores the last document you edited, with the
 cursor and scroll position where you left them (from `~/.local/state`). This
 is configurable:
@@ -195,7 +195,7 @@ document](views/manuscript.md) at that view (milestone 21). `launch` is what Lon
 Longhand shows the welcome screen until a project opens.
 
 - **A heading**: an icon, "Welcome to Longhand", what it is, and the version.
-- **New project** on the left leads with **Start writing** for a blank novel.
+- **New project** on the left leads with **Start writing…** to accept or change an unused title and the default save folder before creating a blank novel.
   **Customize project…** opens setup. **Import…** asks which format to import in a dialog.
   **Open** below it offers Open project, Open archive and
   [Open the sample novel](../sample-novel.md).

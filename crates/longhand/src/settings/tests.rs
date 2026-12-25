@@ -79,6 +79,7 @@ fn defaults_and_choices_are_what_config_toml_takes() {
             | Control::Theme { .. }
             | Control::Font { .. }
             | Control::Options { .. }
+            | Control::Folder
             | Control::Cover
             | Control::Fields | Control::Templates | Control::Levels | Control::World
             | Control::Rules { .. } => {}
@@ -376,4 +377,20 @@ fn the_system_serif_is_the_choice_after_the_bundled_font(cx: &mut TestAppContext
     cx.run_until_parked();
     assert_eq!(config(cx).prose.font.as_deref(), Some("system-serif"));
     assert_eq!(label(cx).as_deref(), Some("The system's serif"));
+}
+
+#[gpui::test]
+fn default_project_folder_persists_and_resets(cx: &mut TestAppContext) {
+    let (dir, view, _, cx) = setup(cx);
+    let folder = dir.path().to_path_buf();
+    cx.simulate_input("default project folder");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("down enter");
+    cx.run_until_parked();
+    cx.simulate_path_prompt_response(|_| Some(vec![folder.clone()]));
+    cx.run_until_parked();
+    assert_eq!(config(cx).startup.projects_dir, Some(folder.clone()));
+    assert_eq!(crate::config::load(Some(dir.path())).0.startup.projects_dir, Some(folder));
+    view.update(cx, |view, cx| view.reset(setting("startup.projects_dir"), cx));
+    assert_eq!(config(cx).startup.projects_dir, None);
 }

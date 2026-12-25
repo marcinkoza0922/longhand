@@ -91,6 +91,8 @@ mod_module_files = "warn"
 
 # Vendored third-party crates; see AGENTS.md and each crate's LONGHAND.md.
 [patch.crates-io]
+gpui = { path = "vendor/gpui" }
+gpui_platform_linux = { path = "vendor/gpui_platform_linux" }
 gpui-base = { path = "vendor/gpui-base" }
 docx-rs = { path = "vendor/docx-rs" }
 gpui-component = { path = "vendor/gpui-component" }

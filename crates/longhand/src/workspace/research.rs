@@ -54,6 +54,7 @@ impl Workspace {
             _ => research::RESEARCH_DIR.to_owned(),
         };
         let paths = cx.prompt_for_paths(PathPromptOptions {
+            directory: None,
             files: true,
             directories: false,
             multiple: true,

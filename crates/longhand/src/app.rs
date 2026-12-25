@@ -170,6 +170,7 @@ pub struct LonghandApp {
     /// The manual, shown in place of the welcome content, over Settings if
     /// it was opened from there (`welcome_manual`).
     manual: Option<Entity<crate::manual::view::ManualView>>,
+    forward: Vec<welcome_manual::WelcomePage>,
     /// Where an opened project's UI state is kept: in the writer's state
     /// folder, or nowhere in tests.
     ui_state: fn(uuid::Uuid) -> UiStateStore,
@@ -222,6 +223,7 @@ impl LonghandApp {
             manuscript: None,
             settings: None,
             manual: None,
+            forward: Vec::new(),
             ui_state: UiStateStore::for_project,
             sample_dir: sample::default_dir(),
             focus: cx.focus_handle(),
@@ -319,6 +321,7 @@ impl LonghandApp {
         self.settings = None;
         self.manuscript = None;
         self.manual = None;
+        self.forward.clear();
         self.error = None;
         self.info = None;
         self.rebuild_menus(cx);
@@ -341,6 +344,7 @@ impl LonghandApp {
         // An archive too, where the system's dialog can offer files and
         // folders at once (not the Linux portal's: Open project archive…).
         let paths = cx.prompt_for_paths(PathPromptOptions {
+            directory: Some(cx.global::<Config>().startup.projects_dir()),
             files: cx.can_select_mixed_files_and_dirs(),
             directories: true,
             multiple: false,
@@ -356,6 +360,7 @@ impl LonghandApp {
 
     fn on_open_archive(&mut self, _: &OpenArchive, window: &mut Window, cx: &mut Context<Self>) {
         let paths = cx.prompt_for_paths(PathPromptOptions {
+            directory: None,
             files: true,
             directories: false,
             multiple: false,
@@ -378,11 +383,11 @@ impl LonghandApp {
     }
 
     fn on_new_project(&mut self, _: &NewProject, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_new_project_dialog(window, cx);
+        self.open_new_project_dialog(false, window, cx);
     }
 
     fn on_quick_start(&mut self, _: &QuickStartProject, window: &mut Window, cx: &mut Context<Self>) {
-        self.quick_start_project(window, cx);
+        self.open_new_project_dialog(true, window, cx);
     }
 
     // ---- The welcome screen's palette ---------------------------------------
@@ -455,7 +460,13 @@ impl Render for LonghandApp {
             .on_action(cx.listener(Self::on_quit))
             .when(project, |root| root.on_action(cx.listener(Self::on_close_project)))
             .when(!project, |root| {
-                root.on_action(cx.listener(Self::on_welcome_help))
+                root.on_mouse_down(MouseButton::Navigate(NavigationDirection::Back), cx.listener(|this, _, window, cx| {
+                    this.travel_welcome(true, window, cx);
+                }))
+                    .on_mouse_down(MouseButton::Navigate(NavigationDirection::Forward), cx.listener(|this, _, window, cx| {
+                        this.travel_welcome(false, window, cx);
+                    }))
+                    .on_action(cx.listener(Self::on_welcome_help))
                     .on_action(cx.listener(Self::on_welcome_import))
                     .on_action(cx.listener(Self::on_welcome_open_manual))
                     .on_action(cx.listener(Self::on_welcome_keyboard_reference))

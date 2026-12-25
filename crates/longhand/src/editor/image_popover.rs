@@ -299,6 +299,7 @@ impl SceneEditor {
     pub(super) fn replace_popover_image(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(root) = self.images.root.clone() else { return };
         let rx = cx.prompt_for_paths(PathPromptOptions {
+            directory: None,
             files: true,
             directories: false,
             multiple: false,

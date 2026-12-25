@@ -47,8 +47,8 @@ fn click(selector: &'static str, cx: &mut VisualTestContext) {
 fn the_palette_distinguishes_a_blank_novel_from_project_setup(cx: &mut TestAppContext) {
     let (_app, cx) = welcome(&[], cx);
     for (query, expected) in [
-        ("start writing", "Start writing"),
-        ("Quick start", "Start writing"),
+        ("start writing", "Start writing…"),
+        ("Quick start", "Start writing…"),
         ("new project", "Customize project…"),
     ] {
         cx.simulate_keystrokes("ctrl-shift-p");
@@ -180,7 +180,7 @@ fn start_writing_has_the_keyboard_and_a_rail_for_details(cx: &mut TestAppContext
 fn new_project_dialog_uses_documents_dir_and_supports_presets_and_special_leaves(cx: &mut TestAppContext) {
     if let Some(home) = std::env::var_os("HOME") {
         let expected = std::path::PathBuf::from(home).join("Documents").join("Longhand Projects");
-        assert_eq!(crate::app::new_project::default_projects_dir(), expected);
+        assert_eq!(crate::config::StartupConfig::default_projects_dir(), expected);
     }
 
     let dir = tempfile::tempdir().unwrap();
@@ -358,4 +358,45 @@ fn welcome_import_and_theme_open_their_choosers(cx: &mut TestAppContext) {
     cx.run_until_parked();
     click("welcome-theme", cx);
     assert!(dialog(cx));
+}
+
+#[gpui::test]
+fn quick_start_and_open_use_the_configured_folder(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().to_path_buf();
+    std::fs::create_dir(folder.join("Untitled Novel.longhand")).unwrap();
+    let (_, cx) = welcome(&[], cx);
+    cx.update(|_, cx| cx.global_mut::<Config>().startup.projects_dir = Some(folder.clone()));
+    click("open-project", cx);
+    cx.simulate_path_prompt_response(|options| {
+        assert_eq!(options.directory.as_ref(), Some(&folder));
+        None
+    });
+    cx.run_until_parked();
+    click("quick-start-project", cx);
+    let target = folder.join("Untitled Novel 2.longhand");
+    assert!(!target.exists());
+    click("cancel-new-project", cx);
+    assert!(!target.exists());
+    click("quick-start-project", cx);
+    click("confirm-new-project", cx);
+    assert_eq!(Project::open(target).unwrap().title(), "Untitled Novel 2");
+}
+
+#[gpui::test]
+fn quick_start_updates_the_suggestion_in_a_different_folder(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().to_path_buf();
+    std::fs::create_dir(folder.join("Untitled Novel.longhand")).unwrap();
+    let (_, cx) = welcome(&[], cx);
+    cx.update(|_, cx| cx.global_mut::<Config>().startup.projects_dir = Some(folder.join("other")));
+    click("quick-start-project", cx);
+    click("new-project-choose-location", cx);
+    cx.simulate_path_prompt_response(|options| {
+        assert_eq!(options.directory, Some(folder.join("other")));
+        Some(vec![folder.clone()])
+    });
+    cx.run_until_parked();
+    click("confirm-new-project", cx);
+    assert_eq!(Project::open(folder.join("Untitled Novel 2.longhand")).unwrap().title(), "Untitled Novel 2");
 }
