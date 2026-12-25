@@ -148,12 +148,16 @@ Longhand links the names of Codex entries in your prose automatically (see
 [Links in the manuscript](codex.md#links-in-the-manuscript)). When it gets
 one wrong, override it at that place:
 
-- **Link selection to entry…** ({scene_editor::LinkSelectionToEntity}) links
-  the selection, or the name under the cursor, to an entry you pick. Use it
-  for a nickname that should link only here (for one that should link
-  everywhere, choose **Another name for…** in the context menu), or to settle an ambiguous name ("Hale"
-  here means the admiral). For an ambiguous name, the entries that use it
-  are listed first.
+- **Link to entry…** ({scene_editor::LinkSelectionToEntity}) links the
+  selection, or the name under the cursor, to an entry you pick—either to the
+  **Whole entry** or to a specific field on that entry (such as **First name**,
+  **Last name**, an **Alias**, or **Born**). Entries and fields whose values
+  match your selection appear first. Adjacent links to the same entry
+  consolidate into a single hover card. If a linked field later changes in the
+  Codex, hitting **Done** offers to update every linked occurrence, and any
+  skipped link shows an **Update** option on hover. Use a general entry link
+  for a nickname or description that should link only here, or to settle an
+  ambiguous name ("Hale" here means the admiral).
 - **Don't link here** ({scene_editor::DontLinkHere}) stops the selection,
   or the name under the cursor, from linking at that place only.
 - **Remove link override** ({scene_editor::RemoveLinkOverride}) takes an

@@ -204,6 +204,93 @@ pub fn sync_name_from_parts(meta: &mut EntityMeta, previous_composed: Option<&st
     }
 }
 
+/// Keep `first_name` and `last_name` synced when the writer edits `meta.name`
+/// directly, provided the previous `name` matched the composed parts.
+pub fn sync_parts_from_name(meta: &mut EntityMeta, ty: Option<&EntityType>, previous_name: &str) {
+    let has_first = ty.is_some_and(|t| t.fields.iter().any(|f| f.key == FIRST_NAME_KEY))
+        || entity_first_name(meta).is_some();
+    let has_last = ty.is_some_and(|t| t.fields.iter().any(|f| f.key == LAST_NAME_KEY))
+        || entity_last_name(meta).is_some();
+    if !has_first && !has_last {
+        return;
+    }
+    let prev_composed = entity_composed_name(meta);
+    let was_synced = prev_composed.as_deref().is_some_and(|c| c == previous_name.trim());
+    if !was_synced {
+        return;
+    }
+    let (first, last) = split_person_name(&meta.name);
+    if has_first {
+        meta.set_field(FIRST_NAME_KEY, first.map(Value::String));
+    }
+    if has_last {
+        meta.set_field(LAST_NAME_KEY, last.map(Value::String));
+    }
+}
+
+/// Structured name parts collected across base fields and timed `changes`,
+/// used to build field-attributed entity links.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LinkNameParts {
+    pub first_names: Vec<String>,
+    pub last_names: Vec<String>,
+    pub aliases: Vec<String>,
+    pub extra_names: Vec<String>,
+}
+
+/// Collect structured name parts (first names, last names, aliases, and extra
+/// full names from timed `changes`) for building field-level entity links.
+pub fn link_name_parts(meta: &EntityMeta) -> LinkNameParts {
+    let mut out = LinkNameParts::default();
+    let push_unique = |list: &mut Vec<String>, raw: &str| {
+        let trimmed = raw.trim();
+        if !trimmed.is_empty() && !list.iter().any(|s| s == trimmed) {
+            list.push(trimmed.to_owned());
+        }
+    };
+    if let Some(first) = entity_first_name(meta) {
+        push_unique(&mut out.first_names, first);
+    }
+    if let Some(last) = entity_last_name(meta) {
+        push_unique(&mut out.last_names, last);
+    }
+    for alias in &meta.aliases {
+        push_unique(&mut out.aliases, alias);
+    }
+    for change in &meta.changes {
+        match change.field.as_str() {
+            NAME_KEY => {
+                if let Some(s) = change.value.as_str() {
+                    push_unique(&mut out.extra_names, s);
+                }
+            }
+            super::ALIASES_KEY => match &change.value {
+                Value::Array(items) => {
+                    for item in items {
+                        if let Some(s) = item.as_str() {
+                            push_unique(&mut out.aliases, s);
+                        }
+                    }
+                }
+                Value::String(s) => push_unique(&mut out.aliases, s),
+                Value::Null | Value::Bool(_) | Value::Number(_) | Value::Object(_) => {}
+            },
+            FIRST_NAME_KEY => {
+                if let Some(s) = change.value.as_str() {
+                    push_unique(&mut out.first_names, s);
+                }
+            }
+            LAST_NAME_KEY => {
+                if let Some(s) = change.value.as_str() {
+                    push_unique(&mut out.last_names, s);
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
 /// Every name and alias this entity can be linked by across all story times:
 /// its base `name` and `aliases`, timed `name` and `aliases` values, and all
 /// full names composed from base and timed `first_name` / `last_name` pairs.

@@ -1,25 +1,20 @@
-//! Pick spellings, then select whole books, scenes or individual passages.
-//! Render only visible rows, even for a protagonist in a long series.
+//! State and keyboard/selection logic for the Codex update review dialog
+//! (rendering lives in `rows.rs`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
-use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::{
-    ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex,
-};
-use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::component::WindowExt as _;
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
-use longhand_core::mentions::rename::{Book, Review};
+use longhand_core::mentions::rename::{Book, EntrySnapshot, Review};
 use longhand_core::{Project, Slug};
 
 use super::Workspace;
 use crate::picker::{Picker, PickerItem};
 
-enum Row {
-    Mapping(usize),
+pub(super) enum Row {
+    Diff(usize),
     Group { title: String, range: Range<usize>, count: usize, book: bool },
     Hit(usize),
 }
@@ -27,17 +22,27 @@ enum Row {
 pub(super) struct Preview {
     workspace: WeakEntity<Workspace>,
     pub(super) focus: FocusHandle,
-    review: Review,
+    pub(super) review: Review,
+    snapshot: EntrySnapshot,
+    alias_renames: BTreeMap<String, String>,
     active: Book,
     books: Vec<(Book, String)>,
     scenes: Vec<String>,
-    mapping: BTreeMap<usize, usize>,
-    choices: BTreeMap<usize, usize>,
-    rows: Vec<Row>,
-    total: usize,
-    current: usize,
-    scroll: UniformListScrollHandle,
-    error: Option<String>,
+    /// Indices into `review.diffs` that have at least one occurrence in the manuscript.
+    pub(super) active_diffs: Vec<usize>,
+    /// Optional replacement override per diff index (e.g. for a removed alias).
+    pub(super) diff_overrides: BTreeMap<usize, String>,
+    /// Optional custom replacement string per individual occurrence index.
+    custom_replacements: BTreeMap<usize, String>,
+    /// Selected occurrence indices.
+    pub(super) selected: BTreeSet<usize>,
+    pub(super) rows: Vec<Row>,
+    pub(super) total: usize,
+    pub(super) current: usize,
+    pub(super) scroll: UniformListScrollHandle,
+    /// Inline replacement editor `(hit_index, input_state)` when editing a single occurrence.
+    pub(super) editing_hit: Option<(usize, Entity<InputState>, Subscription)>,
+    pub(super) error: Option<String>,
 }
 
 impl Preview {
@@ -45,6 +50,8 @@ impl Preview {
         workspace: WeakEntity<Workspace>,
         project: &Project,
         review: Review,
+        snapshot: EntrySnapshot,
+        alias_renames: BTreeMap<String, String>,
         active: Option<&Slug>,
         cx: &Context<Self>,
     ) -> Self {
@@ -59,56 +66,88 @@ impl Preview {
             .iter()
             .map(|s| project.scene(&s.id).map(crate::scene_title::label).unwrap_or_else(|| s.id.to_string()))
             .collect();
+        let active_diffs: Vec<usize> = (0..review.diffs.len())
+            .filter(|&d| review.hits.iter().any(|h| h.diff == d))
+            .collect();
         let mut this = Self {
             workspace,
             focus: cx.focus_handle(),
             review,
+            snapshot,
+            alias_renames,
             active: active.cloned().map_or(Book::Single, Book::Manuscript),
             books,
             scenes,
-            mapping: BTreeMap::new(),
-            choices: BTreeMap::new(),
+            active_diffs,
+            diff_overrides: BTreeMap::new(),
+            custom_replacements: BTreeMap::new(),
+            selected: BTreeSet::new(),
             rows: Vec::new(),
             total: 0,
             current: 0,
             scroll: UniformListScrollHandle::new(),
+            editing_hit: None,
             error: None,
         };
-        if this.review.old.name() != this.review.new.name() {
-            this.mapping.insert(0, 0);
-        }
-        this.rebuild(0);
+        this.rebuild_rows();
+        this.select_defaults();
         this
     }
 
-    fn target(&self, i: usize) -> Option<usize> {
+    /// Effective replacement string for occurrence `i`, if any.
+    pub(super) fn effective_replacement(&self, i: usize) -> Option<String> {
         let hit = self.review.hits.get(i)?;
-        let target = *self.mapping.get(&hit.spelling)?;
-        let to = self.review.new.spellings().get(target)?;
-        (hit.replacement(to) != hit.context.matched).then_some(target)
+        if let Some(custom) = self.custom_replacements.get(&i) {
+            return (!custom.is_empty() && custom != &hit.context.matched).then(|| custom.clone());
+        }
+        if let Some(override_to) = self.diff_overrides.get(&hit.diff) {
+            let replaced = hit.replacement(override_to);
+            return (!replaced.is_empty() && replaced != hit.context.matched).then_some(replaced);
+        }
+        hit.proposed.clone().filter(|p| !p.is_empty() && p != &hit.context.matched)
     }
 
-    /// Changing one alias leaves the selections for every other spelling alone.
-    fn rebuild(&mut self, changed: usize) {
-        let mut rows: Vec<_> = (0..self.review.old.spellings().len()).map(Row::Mapping).collect();
+    pub(super) fn selected_in(&self, range: Range<usize>) -> usize {
+        range.filter(|&i| self.selected.contains(&i) && self.effective_replacement(i).is_some()).count()
+    }
+
+    pub(super) fn diff_counts(&self, diff_ix: usize) -> (usize, usize) {
+        let mut selected = 0;
+        let mut total = 0;
+        for (i, hit) in self.review.hits.iter().enumerate() {
+            if hit.diff == diff_ix {
+                total += 1;
+                if self.selected.contains(&i) && self.effective_replacement(i).is_some() {
+                    selected += 1;
+                }
+            }
+        }
+        (selected, total)
+    }
+
+    fn select_defaults(&mut self) {
+        self.selected.clear();
+        for scene in &self.review.scenes {
+            if scene.book != self.active {
+                continue;
+            }
+            for i in scene.hits.clone() {
+                if self.effective_replacement(i).is_some() {
+                    self.selected.insert(i);
+                }
+            }
+        }
+    }
+
+    fn rebuild_rows(&mut self) {
+        let mut rows: Vec<Row> = self.active_diffs.iter().copied().map(Row::Diff).collect();
         self.total = 0;
         for (book, label) in &self.books {
             let mut group = Vec::new();
             let mut count = 0;
             let mut range: Option<Range<usize>> = None;
             for (scene, title) in self.review.scenes.iter().zip(&self.scenes).filter(|(s, _)| &s.book == book) {
-                let mut hits = Vec::new();
-                for i in scene.hits.clone() {
-                    let Some(hit) = self.review.hits.get(i) else { continue };
-                    if hit.spelling == changed {
-                        self.choices.remove(&i);
-                    }
-                    let Some(target) = self.target(i) else { continue };
-                    if hit.spelling == changed && book == &self.active {
-                        self.choices.insert(i, target);
-                    }
-                    hits.push(Row::Hit(i));
-                }
+                let hits: Vec<Row> = scene.hits.clone().map(Row::Hit).collect();
                 if !hits.is_empty() {
                     range.get_or_insert_with(|| scene.hits.clone()).end = scene.hits.end;
                     count += hits.len();
@@ -130,24 +169,48 @@ impl Preview {
         self.rows = rows;
     }
 
-    fn choose_mapping(&self, source: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(name) = self.review.old.spellings().get(source) else { return };
+    pub(super) fn set_diff_override(&mut self, diff_ix: usize, to: Option<String>, cx: &mut Context<Self>) {
+        match to {
+            Some(target) => {
+                self.diff_overrides.insert(diff_ix, target);
+                for scene in &self.review.scenes {
+                    if scene.book != self.active {
+                        continue;
+                    }
+                    for i in scene.hits.clone() {
+                        if self.review.hits.get(i).is_some_and(|h| h.diff == diff_ix)
+                            && self.effective_replacement(i).is_some()
+                        {
+                            self.selected.insert(i);
+                        }
+                    }
+                }
+            }
+            None => {
+                self.diff_overrides.remove(&diff_ix);
+                for (i, hit) in self.review.hits.iter().enumerate() {
+                    if hit.diff == diff_ix && self.effective_replacement(i).is_none() {
+                        self.selected.remove(&i);
+                    }
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    fn choose_alias_mapping(&self, diff_ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(diff) = self.review.diffs.get(diff_ix) else { return };
         let mut items = vec![PickerItem::new("Leave unchanged")];
-        items.extend(self.review.new.spellings().iter().map(|s| PickerItem::new(s.clone())));
+        items.extend(self.review.current_spellings.iter().map(|s| PickerItem::new(s.clone())));
+        let spellings = self.review.current_spellings.clone();
         let this = cx.entity().downgrade();
         Picker::open(
-            format!("Replace “{name}” with…"),
+            format!("Replace “{}” with…", diff.old_display),
             items,
             move |i, _, cx| {
-                // The review may have closed with its project.
                 this.update(cx, |this, cx| {
-                    if let Some(target) = i.checked_sub(1) {
-                        this.mapping.insert(source, target);
-                    } else {
-                        this.mapping.remove(&source);
-                    }
-                    this.rebuild(source);
-                    cx.notify();
+                    let target = i.checked_sub(1).and_then(|ix| spellings.get(ix).cloned());
+                    this.set_diff_override(diff_ix, target, cx);
                 })
                 .ok();
             },
@@ -156,44 +219,151 @@ impl Preview {
         );
     }
 
-    fn toggle(&mut self, row: usize, window: &mut Window, cx: &mut Context<Self>) {
-        self.current = row;
-        let range = match self.rows.get(row) {
-            Some(Row::Mapping(i)) => return self.choose_mapping(*i, window, cx),
-            Some(Row::Group { range, .. }) => range.clone(),
-            Some(Row::Hit(i)) => *i..*i + 1,
-            None => return,
-        };
-        let select = range.clone().any(|i| self.target(i).is_some() && !self.choices.contains_key(&i));
-        for i in range {
-            if select {
-                if let Some(target) = self.target(i) {
-                    self.choices.insert(i, target);
+    pub(super) fn edit_replacement(&mut self, hit_ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(hit) = self.review.hits.get(hit_ix) else { return };
+        let current = self.effective_replacement(hit_ix).unwrap_or_else(|| hit.context.matched.clone());
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Replacement text").default_value(current));
+        let sub = cx.subscribe_in(&input, window, move |this, input, event: &InputEvent, window, cx| {
+            if matches!(event, InputEvent::PressEnter { .. }) {
+                let text = input.read(cx).value().to_string();
+                this.commit_edit_replacement(hit_ix, text, window, cx);
+            }
+        });
+        input.update(cx, |inp, cx| inp.focus(window, cx));
+        self.editing_hit = Some((hit_ix, input, sub));
+        cx.notify();
+    }
+
+    pub(super) fn commit_edit_replacement(
+        &mut self,
+        hit_ix: usize,
+        text: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.editing_hit = None;
+        let trimmed = text.trim().to_owned();
+        if trimmed.is_empty() {
+            self.custom_replacements.remove(&hit_ix);
+            if self.effective_replacement(hit_ix).is_none() {
+                self.selected.remove(&hit_ix);
+            }
+        } else {
+            self.custom_replacements.insert(hit_ix, trimmed);
+            if self.effective_replacement(hit_ix).is_some() {
+                self.selected.insert(hit_ix);
+            }
+        }
+        self.focus.focus(window, cx);
+        cx.notify();
+    }
+
+    pub(super) fn cancel_edit_replacement(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.editing_hit = None;
+        self.focus.focus(window, cx);
+        cx.notify();
+    }
+
+    pub(super) fn selectable_count(&self) -> usize {
+        (0..self.review.hits.len()).filter(|&i| self.effective_replacement(i).is_some()).count()
+    }
+
+    pub(super) fn selected_count(&self) -> usize {
+        self.selected.iter().filter(|&&i| self.effective_replacement(i).is_some()).count()
+    }
+
+    pub(super) fn toggle_all(&mut self, cx: &mut Context<Self>) {
+        let all = self.selectable_count();
+        if self.selected_count() == all && all > 0 {
+            self.selected.clear();
+        } else {
+            self.selected.clear();
+            for i in 0..self.review.hits.len() {
+                if self.effective_replacement(i).is_some() {
+                    self.selected.insert(i);
                 }
-            } else {
-                self.choices.remove(&i);
             }
         }
         cx.notify();
     }
 
-    fn find(&self, window: &mut Window, cx: &mut Context<Self>) {
-        let index = match self.rows.get(self.current) {
-            Some(Row::Mapping(i)) => *i,
-            Some(Row::Hit(i)) => self.review.hits.get(*i).map_or(0, |h| h.spelling),
-            Some(Row::Group { .. }) | None => 0,
-        };
-        let Some(name) = self.review.old.spellings().get(index) else { return };
-        window.close_dialog(cx);
-        // Closing the project also closes the search panel.
-        self.workspace.update(cx, |ws, cx| ws.find_old_name(name, window, cx)).ok();
+    pub(super) fn toggle(&mut self, row: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.current = row;
+        match self.rows.get(row) {
+            Some(Row::Diff(diff_ix)) => {
+                let diff_ix = *diff_ix;
+                let unmapped_alias = self
+                    .review
+                    .diffs
+                    .get(diff_ix)
+                    .is_some_and(|d| d.old_alias.is_some() && d.default_replacement.is_none());
+                if unmapped_alias && !self.diff_overrides.contains_key(&diff_ix) {
+                    return self.choose_alias_mapping(diff_ix, window, cx);
+                }
+                let hits: Vec<usize> = self
+                    .review
+                    .hits
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, h)| (h.diff == diff_ix && self.effective_replacement(i).is_some()).then_some(i))
+                    .collect();
+                let select = hits.iter().any(|i| !self.selected.contains(i));
+                for i in hits {
+                    if select {
+                        self.selected.insert(i);
+                    } else {
+                        self.selected.remove(&i);
+                    }
+                }
+            }
+            Some(Row::Group { range, .. }) => {
+                let range = range.clone();
+                let select = range
+                    .clone()
+                    .any(|i| self.effective_replacement(i).is_some() && !self.selected.contains(&i));
+                for i in range {
+                    if select && self.effective_replacement(i).is_some() {
+                        self.selected.insert(i);
+                    } else {
+                        self.selected.remove(&i);
+                    }
+                }
+            }
+            Some(Row::Hit(i)) => {
+                let i = *i;
+                if self.effective_replacement(i).is_none() {
+                    return self.edit_replacement(i, window, cx);
+                }
+                if !self.selected.remove(&i) {
+                    self.selected.insert(i);
+                }
+            }
+            None => return,
+        }
+        cx.notify();
     }
 
-    fn confirm(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.choices.is_empty() || self.error.is_some() {
+    pub(super) fn find(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let query = match self.rows.get(self.current) {
+            Some(Row::Diff(d)) => self.review.diffs.get(*d).map(|d| d.old_display.clone()),
+            Some(Row::Hit(i)) => self.review.hits.get(*i).map(|h| h.context.matched.clone()),
+            Some(Row::Group { .. }) | None => self.review.diffs.first().map(|d| d.old_display.clone()),
+        };
+        let Some(query) = query.filter(|q| !q.is_empty()) else { return };
+        window.close_dialog(cx);
+        self.workspace.update(cx, |ws, cx| ws.find_old_text(&query, window, cx)).ok();
+    }
+
+    pub(super) fn confirm(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let choices: BTreeMap<usize, String> = self
+            .selected
+            .iter()
+            .filter_map(|&i| Some((i, self.effective_replacement(i)?)))
+            .collect();
+        if choices.is_empty() || self.error.is_some() {
             return;
         }
-        match self.workspace.update(cx, |ws, cx| ws.apply_mentions(&self.review, &self.choices, window, cx)) {
+        match self.workspace.update(cx, |ws, cx| ws.apply_mentions(&self.review, &choices, window, cx)) {
             Ok(Err(e)) => {
                 self.error = Some(e);
                 cx.notify();
@@ -202,13 +372,24 @@ impl Preview {
         }
     }
 
-    fn refresh(&self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn refresh(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let id = self.review.id.clone();
+        let snapshot = self.snapshot.clone();
+        let alias_renames = self.alias_renames.clone();
         window.close_dialog(cx);
-        // The project can close while the review is open.
-        self.workspace.update(cx, |ws, cx| ws.review_mentions(&self.review.id, window, cx)).ok();
+        self.workspace
+            .update(cx, |ws, cx| ws.maybe_open_codex_review(&id, snapshot, alias_renames, window, cx))
+            .ok();
     }
 
-    fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.editing_hit.is_some() {
+            if event.keystroke.key.as_str() == "escape" {
+                self.cancel_edit_replacement(window, cx);
+                cx.stop_propagation();
+            }
+            return;
+        }
         let key = &event.keystroke;
         match key.key.as_str() {
             "up" => self.current = self.current.saturating_sub(1),
@@ -216,6 +397,13 @@ impl Preview {
             "home" => self.current = 0,
             "end" => self.current = self.rows.len().saturating_sub(1),
             "space" => self.toggle(self.current, window, cx),
+            "a" if !key.modifiers.control && !key.modifiers.platform => self.toggle_all(cx),
+            "e" => {
+                if let Some(Row::Hit(i)) = self.rows.get(self.current) {
+                    let i = *i;
+                    self.edit_replacement(i, window, cx);
+                }
+            }
             "enter" if key.modifiers.control => self.confirm(window, cx),
             "f" => self.find(window, cx),
             "r" if self.error.is_some() => self.refresh(window, cx),
@@ -224,231 +412,5 @@ impl Preview {
         self.scroll.scroll_to_item(self.current, ScrollStrategy::Nearest);
         cx.stop_propagation();
         cx.notify();
-    }
-
-    fn row(&self, row: &Row, cx: &Context<Self>) -> Div {
-        let muted = cx.theme().muted_foreground;
-        let check = |yes| if yes { "☑" } else { "☐" };
-        let line = h_flex().gap_2().w_full().min_w_0().items_center();
-        match row {
-            Row::Mapping(i) => {
-                let source = *i;
-                let old = self.review.old.spellings().get(source).cloned().unwrap_or_default();
-                let current = self.mapping.get(&source).copied();
-                let new = current
-                    .and_then(|j| self.review.new.spellings().get(j))
-                    .map_or("Leave unchanged", String::as_str)
-                    .to_owned();
-                let spellings: Vec<String> = self.review.new.spellings().to_vec();
-                let alias = if source == 0 { "Name" } else { "Alias" };
-                let view = cx.entity().downgrade();
-                line.child(div().w(px(52.)).text_xs().text_color(muted).child(alias))
-                    .child(div().truncate().font_medium().child(format!("{old}  →")))
-                    .child(
-                        div()
-                            .flex_none()
-                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                            .child(
-                                Button::new(("rename-map", source))
-                                    .outline()
-                                    .xsmall()
-                                    .dropdown_caret(true)
-                                    .label(new)
-                                    .dropdown_menu(move |mut menu: PopupMenu, _, _| {
-                                        let v = view.clone();
-                                        menu = menu.item(
-                                            PopupMenuItem::new("Leave unchanged")
-                                                .checked(current.is_none())
-                                                .on_click(move |_, _, cx| {
-                                                    v.update(cx, |this, cx| {
-                                                        this.mapping.remove(&source);
-                                                        this.rebuild(source);
-                                                        cx.notify();
-                                                    })
-                                                    .ok();
-                                                }),
-                                        );
-                                        if !spellings.is_empty() {
-                                            menu = menu.separator();
-                                        }
-                                        for (target, spelling) in spellings.iter().enumerate() {
-                                            let v = view.clone();
-                                            menu = menu.item(
-                                                PopupMenuItem::new(spelling.clone())
-                                                    .checked(current == Some(target))
-                                                    .on_click(move |_, _, cx| {
-                                                        v.update(cx, |this, cx| {
-                                                            this.mapping.insert(source, target);
-                                                            this.rebuild(source);
-                                                            cx.notify();
-                                                        })
-                                                        .ok();
-                                                    }),
-                                            );
-                                        }
-                                        menu
-                                    }),
-                            ),
-                    )
-            }
-            Row::Group { title, range, count, book } => {
-                let selected = self.choices.range(range.clone()).count();
-                let mark = if selected > 0 && selected < *count { "⊟" } else { check(selected == *count) };
-                line.when(!book, |l| l.pl_4().text_xs())
-                    .when(*book, |l| l.font_semibold())
-                    .child(mark)
-                    .child(div().flex_1().truncate().child(title.clone()))
-                    .child(div().text_xs().text_color(muted).child(format!("{selected} / {count}")))
-            }
-            Row::Hit(i) => {
-                let Some(hit) = self.review.hits.get(*i) else { return line };
-                let snippet = &hit.context;
-                let to = self
-                    .target(*i)
-                    .and_then(|j| self.review.new.spellings().get(j))
-                    .map(|s| hit.replacement(s))
-                    .unwrap_or_default();
-                let context = format!("{}{}{}", snippet.before, snippet.matched, snippet.after);
-                let start = snippet.before.len();
-                let highlight = HighlightStyle {
-                    font_weight: Some(FontWeight::BOLD),
-                    background_color: Some(cx.theme().yellow.opacity(0.25)),
-                    ..Default::default()
-                };
-                let text =
-                    StyledText::new(context).with_highlights([(start..start + snippet.matched.len(), highlight)]);
-                line.pl_8()
-                    .child(check(self.choices.contains_key(i)))
-                    .child(div().flex_1().min_w_0().truncate().child(text))
-                    .child(div().flex_none().max_w(px(240.)).truncate().font_medium().child(format!("→ {to}")))
-            }
-        }
-    }
-
-    fn render_rows(&mut self, range: Range<usize>, _: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let accent = cx.theme().accent;
-        range
-            .filter_map(|i| {
-                let row = self.rows.get(i)?;
-                Some(
-                    h_flex()
-                        .id(("mention", i))
-                        .w_full()
-                        .min_w_0()
-                        .h(px(31.))
-                        .px_2()
-                        .rounded_sm()
-                        .cursor_pointer()
-                        .debug_selector(move || format!("mention-{i}"))
-                        .when(i == self.current, |r| r.bg(accent))
-                        .hover(move |r| r.bg(accent))
-                        .child(self.row(row, cx))
-                        .on_click(cx.listener(move |this, _, window, cx| this.toggle(i, window, cx)))
-                        .into_any_element(),
-                )
-            })
-            .collect()
-    }
-
-    /// A long first book can put the next book thousands of rows away.
-    fn book_links(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
-        let links = self
-            .rows
-            .iter()
-            .enumerate()
-            .filter_map(|(i, row)| {
-                let Row::Group { title, range, count, book: true } = row else { return None };
-                let included = self.choices.range(range.clone()).count();
-                Some(
-                    Button::new(("jump-book", i))
-                        .xsmall()
-                        .outline()
-                        .label(format!("{title}  {included} / {count}"))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.current = i;
-                            this.scroll.scroll_to_item(i, ScrollStrategy::Top);
-                            cx.notify();
-                        })),
-                )
-            })
-            .collect::<Vec<_>>();
-        (links.len() > 1).then(|| h_flex().gap_2().children(links).overflow_x_scrollbar().id("mention-books"))
-    }
-}
-
-impl Render for Preview {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let list = uniform_list("mentions", self.rows.len(), cx.processor(Self::render_rows))
-            .track_scroll(&self.scroll)
-            .size_full();
-        let count = self.choices.len();
-        let total = self.total;
-        let muted = cx.theme().muted_foreground;
-        let summary = if total == 0 {
-            "No linked changes. Choose a replacement for an old spelling or check Find in project.".to_owned()
-        } else {
-            format!("{count} of {total} selected · Choose a spelling, book, scene or mention below.")
-        };
-        v_flex()
-            .gap_2()
-            .text_sm()
-            .track_focus(&self.focus)
-            .capture_key_down(cx.listener(Self::key))
-            .debug_selector(|| "mention-preview".into())
-            .child(summary)
-            .children(self.book_links(cx))
-            .child(
-                div()
-                    .relative()
-                    .h((window.viewport_size().height * 0.46).min(px(460.)))
-                    .child(list)
-                    .vertical_scrollbar(&self.scroll),
-            )
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(muted)
-                    .child("↑ ↓ Move · Space to choose · F to find · Ctrl+Enter to apply in one checkpoint"),
-            )
-            .when_some(self.error.clone(), |body, error| {
-                body.child(
-                    h_flex()
-                        .gap_2()
-                        .debug_selector(|| "mentions-stale".into())
-                        .child(div().flex_1().text_color(cx.theme().warning).child(error))
-                        .child(
-                            Button::new("review-again")
-                                .small()
-                                .outline()
-                                .label("Review again (R)")
-                                .on_click(cx.listener(|this, _, window, cx| this.refresh(window, cx))),
-                        ),
-                )
-            })
-            .child(
-                h_flex()
-                    .gap_2()
-                    .flex_wrap()
-                    .child(
-                        Button::new("find-old")
-                            .ghost()
-                            .label("Find in project")
-                            .on_click(cx.listener(|this, _, window, cx| this.find(window, cx))),
-                    )
-                    .child(div().flex_1())
-                    .child(
-                        Button::new("cancel-rename")
-                            .ghost()
-                            .label("Cancel")
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    )
-                    .child(
-                        Button::new("apply-rename")
-                            .primary()
-                            .label(format!("Apply selected ({count})"))
-                            .disabled(count == 0 || self.error.is_some())
-                            .on_click(cx.listener(|this, _, window, cx| this.confirm(window, cx))),
-                    ),
-            )
     }
 }

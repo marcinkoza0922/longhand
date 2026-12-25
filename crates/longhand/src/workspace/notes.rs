@@ -199,7 +199,8 @@ impl Workspace {
             }
             // A note is not an entity, so it has no staleness, type switching, or entity knowledge links.
             EntitySheetEvent::MarkUpToDate(_)
-            | EntitySheetEvent::NamesFinished
+            | EntitySheetEvent::EditStarted
+            | EntitySheetEvent::EditFinished
             | EntitySheetEvent::ChangeType(_)
             | EntitySheetEvent::EditFact(_)
             | EntitySheetEvent::RemoveSubjectFact { .. }

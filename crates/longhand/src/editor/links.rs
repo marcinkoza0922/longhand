@@ -1,22 +1,20 @@
-//! Automatic entity links in the scene editor
+//! Automatic and manual entity links in the scene editor
 //! (`docs/design/editor/entity-links.md`).
 //!
 //! With [`Links`] set, every change finds the entity names in the text
-//! again (a [`Linker`] pass is linear in the text) and underlines them:
+//! again (a [`Linker`] pass is linear in the text), consolidates adjacent
+//! links that point to the same Codex entry (such as `first_name` +
+//! `last_name`), and underlines them:
 //!
-//! - a **linked** name gets a thin underline in a muted accent color;
+//! - a **linked** span gets a thin underline in a muted accent color;
 //! - an **ambiguous** name (one that more than one entity uses) gets an
 //!   underline in a muted warning color over a faint tint of the same, so the
 //!   two differ by more than color.
 //!
-//! Resting the mouse on a name shows a card: the entity's name, type,
-//! aliases and summary, or for an ambiguous name the candidates. Clicking
-//! the card, or `GoToEntity` with the cursor on a name, emits
-//! [`super::SceneEditorEvent::OpenEntity`].
-//!
-//! The text input only reports hovers over inline tokens, so the pointer is
-//! mapped to a text offset with the input's own `hit_test`, and the card is
-//! anchored to the name's `range_to_bounds`.
+//! Resting the mouse on a linked span shows a consolidated summary card: the
+//! entity's name, type, aliases, summary, any linked field value (with drift
+//! notification if a manual field link no longer matches the Codex), or for
+//! an ambiguous name the candidates.
 
 use std::ops::Range;
 use std::rc::Rc;
@@ -25,14 +23,14 @@ use std::time::Duration;
 use gpui_base::{Align, Placement, Positioner};
 use gpui_kit::component::input::{InputHitArea, TextDecoration};
 use gpui_kit::component::theme::Theme;
-use gpui_kit::component::{ActiveTheme as _, StyledExt as _, ThemeStyled as _, h_flex, v_flex};
-use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::component::{ActiveTheme as _, ThemeStyled as _, v_flex};
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::mentions::{Ambiguous, AmbiguousMention, LinkOverride, Mention};
+use longhand_core::mentions::{Ambiguous, AmbiguousMention, LinkOverride, Mention, consolidated_groups};
 
 use super::{GoToEntity, Links, SceneEditor};
 
+mod card;
 mod finder;
 mod opening;
 #[cfg(test)]
@@ -45,14 +43,14 @@ pub(super) const HOVER_DELAY: Duration = Duration::from_millis(300);
 /// How long a card stays after the mouse leaves its name, so that the mouse
 /// can move onto the card.
 pub(super) const HIDE_DELAY: Duration = Duration::from_millis(150);
-const CARD_WIDTH: f32 = 360.;
+pub(super) const CARD_WIDTH: f32 = 360.;
 
-/// Something in the text that a hover card can show: a linked or ambiguous
-/// name, an annotation (`super::annotations`), a finding's passage
-/// (`super::findings`) or a diagnostic (`super::diagnostics`).
+/// Something in the text that a hover card can show: a linked (possibly
+/// consolidated) or ambiguous name, an annotation (`super::annotations`), a
+/// finding's passage (`super::findings`) or a diagnostic (`super::diagnostics`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Target {
-    Entity { range: Range<usize>, id: Slug },
+    Entity { range: Range<usize>, id: Slug, mentions: Vec<Mention> },
     /// `name` indexes [`Finder::ambiguous`].
     Ambiguous { range: Range<usize>, name: usize },
     /// A comment, suggestion or link override, by id.
@@ -81,12 +79,22 @@ impl Target {
     }
 }
 
+/// One consolidated range of adjacent mentions pointing to the same entity.
+#[derive(Debug, Clone)]
+struct ConsolidatedGroup {
+    range: Range<usize>,
+    entity: Slug,
+    mentions: Range<usize>,
+}
+
 /// The links set on an editor and the names found in its text.
 pub(super) struct LinkState {
-    links: Links,
-    finder: Rc<dyn Finder>,
-    /// Linked names, sorted and non-overlapping, without `links.exclude`.
+    pub(super) links: Links,
+    pub(super) finder: Rc<dyn Finder>,
+    /// Linked mentions, sorted and non-overlapping, without `links.exclude`.
     mentions: Vec<Mention>,
+    /// Adjacent same-entity mentions merged into consolidated ranges.
+    groups: Vec<ConsolidatedGroup>,
     /// Ambiguous names, sorted and non-overlapping.
     ambiguous: Vec<AmbiguousMention>,
 }
@@ -98,31 +106,47 @@ impl LinkState {
         let exclude = self.links.exclude.as_ref();
         let (found, ambiguous) = self.finder.find_all_with(text, overrides);
         self.mentions = found.into_iter().filter(|m| Some(&m.entity) != exclude).collect();
+        self.groups = consolidated_groups(&self.mentions, text)
+            .into_iter()
+            .filter_map(|group| {
+                let first = self.mentions.get(group.start)?;
+                let last = self.mentions.get(group.end.saturating_sub(1))?;
+                Some(ConsolidatedGroup {
+                    range: first.range.start..last.range.end,
+                    entity: first.entity.clone(),
+                    mentions: group,
+                })
+            })
+            .collect();
         self.ambiguous = ambiguous;
     }
 
-    /// Underlines for the names, to add to the Markdown styles. Decorations
-    /// merge property by property, so a name in italics stays italic.
+    /// Underlines for the consolidated spans, to add to the Markdown styles.
+    /// Decorations merge property by property, so a name in italics stays italic.
     pub(super) fn decorations(&self, theme: &Theme) -> impl Iterator<Item = TextDecoration> + '_ {
         let linked = link_style(theme);
         let ambiguous = ambiguous_style(theme);
-        let mentions = self.mentions.iter().map(move |m| TextDecoration::new(m.range.clone(), linked));
+        let mentions = self.groups.iter().map(move |g| TextDecoration::new(g.range.clone(), linked));
         mentions.chain(self.ambiguous.iter().map(move |m| TextDecoration::new(m.range.clone(), ambiguous)))
     }
 
-    /// The linked name at `offset`, counting both edges. Where two names
+    /// The consolidated group at `offset`, counting both edges. Where two
     /// touch, the one starting there wins.
-    fn mention_at(&self, offset: usize) -> Option<&Mention> {
-        name_at(&self.mentions, |m| &m.range, offset)
+    fn group_at(&self, offset: usize) -> Option<&ConsolidatedGroup> {
+        name_at(&self.groups, |g| &g.range, offset)
     }
 
     fn ambiguous_at(&self, offset: usize) -> Option<&AmbiguousMention> {
         name_at(&self.ambiguous, |m| &m.range, offset)
     }
 
-    /// The name at `offset`, linked or ambiguous.
+    /// The consolidated entity link or ambiguous name at `offset`.
     pub(super) fn target_at(&self, offset: usize) -> Option<Target> {
-        let linked = self.mention_at(offset).map(|m| Target::Entity { range: m.range.clone(), id: m.entity.clone() });
+        let linked = self.group_at(offset).map(|g| Target::Entity {
+            range: g.range.clone(),
+            id: g.entity.clone(),
+            mentions: self.mentions.get(g.mentions.clone()).unwrap_or_default().to_vec(),
+        });
         let ambiguous = || self.ambiguous_at(offset).map(|m| Target::Ambiguous { range: m.range.clone(), name: m.name });
         linked.or_else(ambiguous)
     }
@@ -192,7 +216,8 @@ impl SceneEditor {
 
     pub(super) fn install_links(&mut self, links: Option<(Links, Rc<dyn Finder>)>, cx: &mut Context<Self>) {
         self.links = links.map(|(links, finder)| {
-            let mut state = LinkState { links, finder, mentions: Vec::new(), ambiguous: Vec::new() };
+            let mut state =
+                LinkState { links, finder, mentions: Vec::new(), groups: Vec::new(), ambiguous: Vec::new() };
             if !self.defer_sync {
                 state.refresh(&self.text, &self.link_overrides());
             }
@@ -206,9 +231,9 @@ impl SceneEditor {
     }
 
     /// The entity linked at a byte offset into the Markdown source, counting
-    /// the edges of its name.
+    /// the edges of its consolidated span.
     pub fn mention_at(&self, offset: usize) -> Option<Slug> {
-        self.links.as_ref()?.mention_at(offset).map(|m| m.entity.clone())
+        self.links.as_ref()?.group_at(offset).map(|g| g.entity.clone())
     }
 
     /// Every entity's card, when links are set.
@@ -262,12 +287,7 @@ impl SceneEditor {
             return None;
         };
         let target = self.target_at(offset)?;
-        // The hit is the nearest caret position, also past the end of a line
-        // or beside a name: check that the pointer is on one of the
-        // characters on either side of it.
         let range = target.range();
-        // An empty target (a revision mark where text was
-        // deleted) is hovered a few pixels either side of its caret.
         if range.is_empty() {
             let caret = state.range_to_bounds(range)?;
             return caret.dilate(px(4.)).contains(&position).then_some(target);
@@ -339,7 +359,7 @@ impl SceneEditor {
         }
         self.hover.pointer = target;
         if self.hover.pointer.is_some() && self.hover.pointer == self.hover.card {
-            self.hover.task = None; // Back on the name whose card is shown.
+            self.hover.task = None;
             return;
         }
         let delay = if self.hover.pointer.is_some() { HOVER_DELAY } else { HIDE_DELAY };
@@ -360,8 +380,8 @@ impl SceneEditor {
         }));
     }
 
-    /// Where to anchor a name's card: the name, or its first character if
-    /// the name wraps onto a second row.
+    /// Where to anchor a name's card: the span, or its first character if it
+    /// wraps onto a second row.
     fn anchor_bounds(&self, range: &Range<usize>, cx: &App) -> Option<Bounds<Pixels>> {
         let state = self.state.read(cx);
         let first = state.range_to_bounds(&(range.start..next_boundary(&self.text, range.start).min(range.end)))?;
@@ -372,7 +392,7 @@ impl SceneEditor {
     }
 
     /// The key that opens the entity under the cursor, as the writer types it.
-    fn open_hint(&self, window: &Window, cx: &App) -> SharedString {
+    pub(super) fn open_hint(&self, window: &Window, cx: &App) -> SharedString {
         let focus = self.state.read(cx).focus_handle(cx);
         let mod_click = if cfg!(target_os = "macos") { "⌘+click" } else { "Ctrl+click" };
         match window.highest_precedence_binding_for_action_in(&GoToEntity, &focus) {
@@ -402,70 +422,6 @@ impl SceneEditor {
             .occlude()
             .child(card);
         Some(deferred(positioned).with_priority(1).into_any_element())
-    }
-
-    /// The card for a linked or ambiguous name.
-    fn render_link_card(&self, target: &Target, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let links = self.links.as_ref()?;
-        let card = self.card_frame("entity-card", cx);
-        let theme = cx.theme();
-        let muted = theme.muted_foreground;
-        let card = match target {
-            Target::Entity { id, range } => {
-                let (name, type_name, aliases, summary, time_note) = match links.links.cards.get(id) {
-                    Some(c) => (c.name.clone(), c.type_name.clone(), c.aliases.clone(), c.summary.clone(), c.time_note.clone()),
-                    None => (id.to_string(), String::new(), Vec::new(), String::new(), None),
-                };
-                let id = id.clone();
-                card.cursor_pointer()
-                    .on_click(cx.listener(move |this, click, _, cx| this.open_from_card(id.clone(), click, cx)))
-                    .child(
-                        h_flex()
-                            .gap_2()
-                            .items_baseline()
-                            .child(div().font_semibold().child(name))
-                            .child(div().text_xs().text_color(muted).child(type_name)),
-                    )
-                    .children(time_note.map(|note| div().text_xs().text_color(theme.link).child(note)))
-                    .when(!aliases.is_empty(), |card| {
-                        card.child(div().text_xs().text_color(muted).child(format!("Also {}", aliases.join(", "))))
-                    })
-                    .when(!summary.is_empty(), |card| card.child(div().pt_1().line_height(relative(1.4)).child(summary)))
-                    .child(div().pt_1().text_xs().text_color(muted).child(self.open_hint(window, cx)))
-                    .children(self.render_link_override_footer(range, window, cx))
-            }
-            Target::Ambiguous { name, .. } => {
-                let ambiguous = links.finder.ambiguous().get(*name)?;
-                let candidates = ambiguous.entities.iter().enumerate().map(|(ix, id)| {
-                    let info = links.links.cards.get(id);
-                    let name = info.map_or_else(|| id.to_string(), |c| c.name.clone());
-                    let type_name = info.map(|c| c.type_name.clone()).unwrap_or_default();
-                    let id = id.clone();
-                    h_flex()
-                        .id(("entity-candidate", ix))
-                        .debug_selector(move || format!("entity-candidate-{ix}"))
-                        .gap_2()
-                        .items_baseline()
-                        .px_2()
-                        .py_0p5()
-                        .rounded(theme.radius)
-                        .cursor_pointer()
-                        .hover(|s| s.bg(theme.accent))
-                        .on_click(cx.listener(move |this, click, _, cx| this.open_from_card(id.clone(), click, cx)))
-                        .child(div().font_medium().child(name))
-                        .child(div().text_xs().text_color(muted).child(type_name))
-                });
-                card.child(
-                    div()
-                        .text_xs()
-                        .text_color(muted)
-                        .child(format!("“{}” is not linked: more than one entry uses it.", ambiguous.name)),
-                )
-                .children(candidates)
-            }
-            Target::Annotation { .. } | Target::Finding { .. } | Target::Diagnostic { .. } => return None,
-        };
-        Some(card.into_any_element())
     }
 
     /// The common frame of every hover card: hovering it keeps it open.

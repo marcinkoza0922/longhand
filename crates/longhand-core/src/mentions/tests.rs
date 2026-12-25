@@ -130,11 +130,11 @@ fn empty_linker() {
 }
 
 fn link(range: Range<usize>, target: &str) -> LinkOverride {
-    LinkOverride { range, target: Some(slug(target)) }
+    LinkOverride::link(range, slug(target))
 }
 
 fn no_link(range: Range<usize>) -> LinkOverride {
-    LinkOverride { range, target: None }
+    LinkOverride::no_link(range)
 }
 
 /// `(text, entity)` for each mention with overrides.
@@ -250,4 +250,58 @@ fn mention_index_counts() {
     assert!(!index.by_scene.contains_key(&b), "scenes without mentions are dropped");
     index.remove_scene(&a);
     assert!(index.scenes_mentioning(&slug("mara")).is_empty());
+}
+
+#[test]
+fn composed_name_disambiguates_and_decomposes_into_first_and_last_fields() {
+    let m1 = slug("michael-reinford");
+    let m2 = slug("michael-vance");
+    let first1 = vec!["Michael".to_owned()];
+    let last1 = vec!["Reinford".to_owned()];
+    let aliases1 = vec!["Mike".to_owned()];
+    let first2 = vec!["Michael".to_owned()];
+    let last2 = vec!["Vance".to_owned()];
+    let l = Linker::from_entities([
+        LinkEntity {
+            id: &m1,
+            name: "Michael Reinford",
+            first_names: &first1,
+            last_names: &last1,
+            aliases: &aliases1,
+            extra_names: &[],
+        },
+        LinkEntity {
+            id: &m2,
+            name: "Michael Vance",
+            first_names: &first2,
+            last_names: &last2,
+            aliases: &[],
+            extra_names: &[],
+        },
+    ]);
+    let text = "Michael Reinford met Mike and Michael.";
+    let (mentions, ambig) = l.find_all_with(text, &[]);
+    let got: Vec<(&str, &str, Option<&str>)> = mentions
+        .iter()
+        .map(|m| (&text[m.range.clone()], m.entity.as_str(), m.field.as_deref()))
+        .collect();
+    assert_eq!(
+        got,
+        vec![
+            ("Michael", "michael-reinford", Some("first_name")),
+            ("Reinford", "michael-reinford", Some("last_name")),
+            ("Mike", "michael-reinford", Some("aliases")),
+        ]
+    );
+    // Standalone "Michael" is ambiguous, while "Michael Reinford" resolved cleanly.
+    assert_eq!(ambig.len(), 1);
+    assert_eq!(&text[ambig[0].range.clone()], "Michael");
+
+    // Adjacent same-entity mentions consolidate to one group and count as 1 mention.
+    assert_eq!(consolidate_adjacent_range(&mentions, text, 0), 0..2);
+    assert_eq!(consolidate_adjacent_range(&mentions, text, 1), 0..2);
+    assert_eq!(consolidate_adjacent_range(&mentions, text, 2), 2..3);
+    let mut index = MentionIndex::default();
+    index.update_scene(&l, &slug("s"), text, &[]);
+    assert_eq!(index.entities_in(&slug("s")), vec![(m1, 2)]);
 }

@@ -2,7 +2,8 @@
 //! which scenes mention which entities.
 
 use crate::annotation::SceneAnnotations;
-use crate::mentions::{Linker, MentionIndex};
+use crate::entity::{LinkNameParts, link_name_parts};
+use crate::mentions::{LinkEntity, Linker, MentionIndex};
 use crate::{Project, Slug};
 
 impl Project {
@@ -18,25 +19,33 @@ impl Project {
 
     /// Rebuild the linker from the Codex and the index from every scene.
     pub(super) fn rebuild_mentions(&mut self) {
-        let names: Vec<(&Slug, &str, Vec<String>)> = self
+        let entries: Vec<(&Slug, &str, LinkNameParts)> = self
             .entities
             .iter()
             .map(|(id, e)| {
                 let no_auto = self.entity_type(&e.meta().kind).is_some_and(|ty| ty.no_auto_link);
+                let parts = link_name_parts(e.meta());
                 if no_auto {
-                    (id, "", e.meta().aliases.clone())
+                    (id, "", parts)
                 } else {
-                    (id, e.meta().name.as_str(), crate::entity::link_names(e.meta()))
+                    (id, e.meta().name.as_str(), parts)
                 }
             })
             .collect();
-        self.linker = Linker::new(names.iter().map(|(id, name, aliases)| (*id, *name, aliases.as_slice())));
+        self.linker = Linker::from_entities(entries.iter().map(|(id, name, parts)| LinkEntity {
+            id,
+            name,
+            first_names: &parts.first_names,
+            last_names: &parts.last_names,
+            aliases: &parts.aliases,
+            extra_names: &parts.extra_names,
+        }));
         self.mentions = MentionIndex::default();
         if self.linker.is_empty() && self.annotations.is_empty() {
             return;
         }
-        let entries = self.scenes.iter().collect();
-        let counts = super::map_batch(entries, |(id, scene)| {
+        let scenes = self.scenes.iter().collect();
+        let counts = super::map_batch(scenes, |(id, scene)| {
             let overrides = self.annotations.get(id).map(SceneAnnotations::link_overrides).unwrap_or_default();
             (id, MentionIndex::counts(&self.linker, scene.prose(), &overrides))
         });

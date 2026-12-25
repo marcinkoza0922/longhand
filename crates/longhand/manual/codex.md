@@ -395,43 +395,48 @@ the binder:
 An entry's name can change freely: references use its ID, which stays the
 same.
 
-### Reviewing mentions after a rename
-<!-- keywords: review mentions, replace name, change surname, rename character, aliases, find in project -->
+### Updating the manuscript after editing a Codex entry
+<!-- keywords: review mentions, update manuscript, replace name, change surname, rename character, aliases, field link, find in project -->
 
-When you change a name or an existing alias, press Enter, save or leave
-the field. The Codex saves your change. Choose **Keep prose** to leave
-the manuscript alone, or **Review mentions…** to see where the old
-spellings were linked. You can also open the review from **Codex**
-or the entry’s right-click menu. Changes from an agent can offer the
-same review. Only you can apply it.
+When you edit a Codex entry and click **Done** (or switch away while in Edit
+mode, rename the entry in the binder, or accept an agent proposal that alters
+it), Longhand checks whether any altered name, alias, or linked field appears
+in your manuscript. If nothing linked is affected, **Done** returns quietly to
+View mode. Otherwise, the **Update manuscript** dialog opens with every
+affected occurrence listed one by one.
 
-1. Check the old and new names. If Mara Calder becomes Mara Kader, the
-   full name is ready to review. To change “Calder” on its own, it must
-   have been an alias. Add “Kader” to the entry’s aliases, then choose
-   it on the “Calder” row. Every alias starts at **Leave unchanged**.
-2. Read the passages and check the counts. The active book starts
-   selected. Click a book, scene or occurrence to change the selection.
-   Unplaced scenes are separate. Use ↑ and ↓ to move and Space to
-   choose a spelling or toggle a selection.
-3. Choose **Apply selected** or press Ctrl+Enter. If a passage or its
-   links changed, choose **Review again** to check the fresh list.
-   The manuscript edits have their own checkpoint in History. In an
-   open scene you can also undo them in one step.
+1. Review the altered fields at the top (such as **First name**, **Last name**,
+   **Alias**, or **Born**). Editing only a character’s **First name** updates
+   their first name everywhere—both standalone and inside their full name—while
+   leaving their last name alone. For a removed alias with no direct
+   replacement, pick a replacement spelling from its dropdown or leave it
+   unchanged.
+2. Check or uncheck individual occurrences, a scene, a book, a changed field,
+   or use **Select all** / **Select none** (`A`) to toggle everything at once.
+   The active book starts selected and unplaced scenes stay separate. Press
+   **E** (or click a row’s replacement text) to edit the proposed wording for
+   that passage—useful for dates or phrases written out in dialogue.
+3. Click **Update selected** (or press Ctrl+Enter) to apply every checked
+   change in one checkpoint in History (and one undo step in any open scene),
+   or click **Skip** to leave the manuscript as written. If you skip a manually
+   linked field, hovering that link in the scene shows what the Codex now says
+   with an **Update** button.
 
-Shared names need a manual link to this entry. **Don’t link here**,
-links to other entries and descriptions such as “the captain” stay
-as written. To look for other uses, select an old spelling and press
-**F** for **Find in Project**. Finding or cancelling keeps the offer
-available while the project stays open. Applying finishes the review.
+Shared names need a manual link to the entry. **Don’t link here**, links to
+other entries and general descriptions such as “the captain” stay untouched.
+Press **F** or click **Find in project** to search for unlinked occurrences of
+the old text.
 
 ## Links in the manuscript
-<!-- keywords: mentions, nicknames, references, auto link -->
+<!-- keywords: mentions, nicknames, references, auto link, field link -->
 
-Longhand finds every entry's name and aliases in your scenes (and in other
-entries) and underlines them subtly. Rest the mouse on a linked name to see
-a card with the entry's name, type, aliases and summary (the **summary**
-field, or the first paragraph of its notes); click the card to open it. With
-the cursor on a name, {scene_editor::GoToEntity} opens it, and
+Longhand finds every entry’s name, structured first and last name, and aliases
+in your scenes (and in other entries) and underlines them subtly. When a full
+name matches a character’s **First name** and **Last name**, each part links to
+its own field while hovering over either word consolidates them into one
+summary card. Rest the mouse on a linked span to see the entry’s name, type,
+aliases, summary, and any linked field value; click the card to open the entry.
+With the cursor on a link, {scene_editor::GoToEntity} opens it, and
 {scene_editor::GoToEntityToSide} opens it [beside the
 scene](getting-started.md#two-documents-side-by-side).
 

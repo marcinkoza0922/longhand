@@ -97,6 +97,10 @@ pub struct AnnotationInput {
     pub replacement: Option<String>,
     /// For a link.
     pub target: Option<Slug>,
+    /// For a link: optional Codex field key (e.g. `"first_name"`, `"born"`).
+    pub field: Option<String>,
+    /// For a link to a list field such as `aliases`: the specific item value.
+    pub field_value: Option<String>,
     /// For a reply: the id of the comment that starts the thread.
     pub reply_to: Option<String>,
 }

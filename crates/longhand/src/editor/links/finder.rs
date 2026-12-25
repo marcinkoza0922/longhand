@@ -16,7 +16,15 @@ pub(in crate::editor) trait Finder {
     fn find_with(&self, text: &str, overrides: &[LinkOverride]) -> Vec<Mention> {
         let covered = |r: &Range<usize>| overrides.iter().any(|o| o.range.start < r.end && r.start < o.range.end);
         let mut out: Vec<Mention> = self.find(text).into_iter().filter(|m| !covered(&m.range)).collect();
-        out.extend(overrides.iter().filter_map(|o| Some(Mention { range: o.range.clone(), entity: o.target.clone()? })));
+        out.extend(overrides.iter().filter_map(|o| {
+            Some(Mention {
+                range: o.range.clone(),
+                entity: o.target.clone()?,
+                field: o.field.clone(),
+                field_value: o.field_value.clone(),
+                manual: true,
+            })
+        }));
         out.sort_by_key(|m| (m.range.start, m.range.end));
         out
     }

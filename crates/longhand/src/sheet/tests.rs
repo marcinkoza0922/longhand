@@ -84,6 +84,7 @@ fn card(id: &str, name: &str, ty: &str) -> (Slug, EntityCard) {
         aliases: Vec::new(),
         summary: String::new(),
         time_note: None,
+        fields: Vec::new(),
     };
     (slug(id), card)
 }
@@ -130,7 +131,8 @@ fn open(
             cx.subscribe(&sheet, move |_, _, event: &EntitySheetEvent, _| {
                 log.borrow_mut().push(match event {
                     EntitySheetEvent::Changed => "changed".into(),
-                    EntitySheetEvent::NamesFinished => "names finished".into(),
+                    EntitySheetEvent::EditStarted => "edit started".into(),
+                    EntitySheetEvent::EditFinished => "edit finished".into(),
                     EntitySheetEvent::SelectionChanged => "selection".into(),
                     EntitySheetEvent::OpenEntity { id, .. } => format!("open {id}"),
                     EntitySheetEvent::OpenManuscript(item) => format!("open {}", item.id()),

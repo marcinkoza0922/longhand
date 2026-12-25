@@ -1,12 +1,14 @@
 //! View and Edit modes on a Codex [`EntitySheet`]: mode transitions,
 //! content detection, keyboard scrolling in View mode, and the header toggle.
 
+use std::collections::BTreeMap;
+
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{IconName, Sizable as _};
 use gpui_kit::*;
-use longhand_core::entity::{FIRST_NAME_KEY, LAST_NAME_KEY};
+use longhand_core::entity::{ALIASES_KEY, FIRST_NAME_KEY, LAST_NAME_KEY};
 
-use super::{EntitySheet, EntitySheetEvent, PageDown, PageUp, ScrollDown, ScrollUp, ToggleEditMode};
+use super::{Control, EntitySheet, EntitySheetEvent, PageDown, PageUp, ScrollDown, ScrollUp, ToggleEditMode};
 
 /// Whether a Codex entry is being read as a clean dossier or edited as a form.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,7 +59,38 @@ impl EntitySheet {
             return;
         }
         let target = if self.has_meaningful_content(cx) { SheetMode::View } else { SheetMode::Edit };
-        self.apply_mode(target, cx);
+        self.apply_mode(target, false, cx);
+    }
+
+    /// Snapshot each alias row's `uid → trimmed value` at the start of an edit
+    /// session so in-place alias renames can be identified when clicking Done.
+    pub(super) fn capture_alias_origins(&mut self, cx: &App) {
+        self.alias_origins.clear();
+        let Some(field) = self.fields.iter().find(|f| f.def.key == ALIASES_KEY) else { return };
+        let Control::List(items) = &field.control else { return };
+        for item in items {
+            let val = item.input.read(cx).value().trim().to_owned();
+            if !val.is_empty() {
+                self.alias_origins.insert(item.uid, val);
+            }
+        }
+    }
+
+    /// Map of `old_alias → new_alias` for alias rows edited in place during
+    /// the current Edit session.
+    pub fn alias_renames(&self, cx: &App) -> BTreeMap<String, String> {
+        let mut out = BTreeMap::new();
+        let Some(field) = self.fields.iter().find(|f| f.def.key == ALIASES_KEY) else { return out };
+        let Control::List(items) = &field.control else { return out };
+        for item in items {
+            if let Some(old) = self.alias_origins.get(&item.uid) {
+                let next = item.input.read(cx).value().trim().to_owned();
+                if !next.is_empty() && &next != old {
+                    out.insert(old.clone(), next);
+                }
+            }
+        }
+        out
     }
 
     /// Switch explicitly between View and Edit mode (no-op for typed notes).
@@ -65,7 +98,7 @@ impl EntitySheet {
         if self.note.is_some() || self.mode == mode {
             return;
         }
-        self.apply_mode(mode, cx);
+        self.apply_mode(mode, true, cx);
         match mode {
             SheetMode::View => self.view_focus.focus(window, cx),
             SheetMode::Edit => {
@@ -80,20 +113,26 @@ impl EntitySheet {
 
     /// Apply mode state without moving focus (used on initial open and before
     /// a caller moves focus to a specific field or prose).
-    pub(super) fn apply_mode(&mut self, mode: SheetMode, cx: &mut Context<Self>) {
+    pub(super) fn apply_mode(&mut self, mode: SheetMode, emit: bool, cx: &mut Context<Self>) {
         if self.note.is_some() {
             return;
         }
+        let prev = self.mode;
         if mode == SheetMode::View {
             self.editing_change = None;
             self.route_draft = None;
-            if std::mem::take(&mut self.editing_names) {
-                cx.emit(EntitySheetEvent::NamesFinished);
-            }
+        } else {
+            self.capture_alias_origins(cx);
         }
         self.mode = mode;
         let read_only = mode == SheetMode::View;
         self.body.update(cx, |body, cx| body.set_read_only(read_only, cx));
+        if emit && prev != mode {
+            match mode {
+                SheetMode::Edit => cx.emit(EntitySheetEvent::EditStarted),
+                SheetMode::View => cx.emit(EntitySheetEvent::EditFinished),
+            }
+        }
         cx.notify();
     }
 

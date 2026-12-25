@@ -305,9 +305,13 @@ impl Workspace {
                 if reopen {
                     self.save_now(cx);
                 }
+                let snapshot = self.capture_codex_snapshot(&id);
                 let entity = self.project.entity(&id).ok_or("The entry no longer exists.")?;
                 let (mut meta, prose) = (entity.meta().clone(), entity.prose().to_owned());
+                let prev = meta.name.clone();
+                let ty = self.project.resolved_entity_type(&meta.kind);
                 meta.name = name.to_owned();
+                longhand_core::entity::sync_parts_from_name(&mut meta, ty.as_ref(), &prev);
                 self.project.save_entity(meta, &prose).map_err(|e| e.to_string())?;
                 if reopen {
                     self.reopen(false, window, cx);
@@ -315,6 +319,9 @@ impl Workspace {
                 self.refresh_beside(window, cx);
                 self.codex_changed(cx);
                 self.schedule_commit(cx);
+                if let Some(snapshot) = snapshot {
+                    self.maybe_open_codex_review(&id, snapshot, std::collections::BTreeMap::new(), window, cx);
+                }
             }
             BinderRef::Note(path) | BinderRef::NoteFolder(path) => {
                 let current = if self.project.has_note_folder(&path) { path.file_name() } else { path.name() };

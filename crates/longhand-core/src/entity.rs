@@ -31,9 +31,9 @@ pub use lexicon::{
 pub use presets::{GenrePreset, WorldSetting, codex_preset_types, custom_entity_subtype};
 
 pub use changes::{
-    CHANGES_KEY, ChangeAnchor, FIRST_NAME_KEY, FieldChange, LAST_NAME_KEY, NAME_KEY, compose_name,
-    entity_composed_name, entity_first_name, entity_last_name, is_name_field, link_names, populate_name_parts,
-    split_person_name, sync_name_from_parts, type_has_name_parts,
+    CHANGES_KEY, ChangeAnchor, FIRST_NAME_KEY, FieldChange, LAST_NAME_KEY, LinkNameParts, NAME_KEY, compose_name,
+    entity_composed_name, entity_first_name, entity_last_name, is_name_field, link_name_parts, link_names,
+    populate_name_parts, split_person_name, sync_name_from_parts, sync_parts_from_name, type_has_name_parts,
 };
 pub use resolve::{
     NameAnachronism, ResolvedEntity, ResolvedFieldValue, StoryPoint, active_names_at, resolve_entity_at,
@@ -392,7 +392,7 @@ impl EntityMeta {
 }
 
 /// The field stored in [`EntityMeta::aliases`].
-pub(crate) const ALIASES_KEY: &str = "aliases";
+pub const ALIASES_KEY: &str = "aliases";
 
 fn is_empty_value(value: &serde_json::Value) -> bool {
     match value {

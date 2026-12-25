@@ -136,6 +136,8 @@ pub(super) const REVIEW: &[Tool] = &[
                 "body": { "type": "string", "description": "The comment, or the reason for a suggestion." },
                 "replacement": { "type": "string", "description": "For a suggestion: the text to put in place of the quote." },
                 "target": { "type": "string", "description": "For a link: the entity id." },
+                "field": { "type": "string", "description": "For a link: optional Codex field key (such as first_name, last_name, aliases, or born)." },
+                "field_value": { "type": "string", "description": "For a link to a list field such as aliases: the specific item spelling." },
                 "reply_to": { "type": "string", "description": "For a reply: the id of the comment that starts the thread." },
             })
         },

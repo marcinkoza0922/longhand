@@ -219,8 +219,9 @@ impl SceneEditor {
         self.set_link_override(range, Annotation::new(Kind::NoLink, AUTHOR_HUMAN), cx);
     }
 
-    /// `LinkSelectionToEntity`: pick an entity (an ambiguous name's
-    /// candidates first) and link the selection or name to it.
+    /// `LinkSelectionToEntity`: pick an entity (ambiguous candidates and
+    /// entries with matching field values first), then optionally pick a
+    /// specific field on that entry (or the entry as a whole).
     fn on_link_selection(&mut self, _: &LinkSelectionToEntity, window: &mut Window, cx: &mut Context<Self>) {
         if !self.annotations.enabled {
             return;
@@ -232,8 +233,11 @@ impl SceneEditor {
             Some(Target::Ambiguous { name, .. }) => (None, self.ambiguous_entities(*name)),
             _ => (None, Vec::new()),
         };
+        let raw_selected = self.text.get(range.clone()).unwrap_or_default().to_owned();
         let mut entities: Vec<_> = cards.values().collect();
-        entities.sort_by_cached_key(|c| (!candidates.contains(&c.id), c.name.to_lowercase()));
+        entities.sort_by_cached_key(|c| {
+            (!candidates.contains(&c.id), !c.has_matching_field(&raw_selected), c.name.to_lowercase())
+        });
         let targets: Vec<Slug> = entities.iter().map(|c| c.id.clone()).collect();
         let items = entities
             .iter()
@@ -243,26 +247,28 @@ impl SceneEditor {
                     detail.push_str(" · uses this name");
                 } else if current.as_ref() == Some(&c.id) {
                     detail.push_str(" · linked now");
+                } else if let Some(f) = c.fields.iter().find(|f| f.matches_prose(&raw_selected)) {
+                    detail.push_str(&format!(" · matches {}", f.label));
                 }
                 PickerItem::new(c.name.clone()).detail(detail)
             })
             .collect();
-        let quote = excerpt(self.text.get(range.clone()).unwrap_or_default(), 40);
+        let quote = excerpt(&raw_selected, 40);
         let this = cx.entity().downgrade();
         Picker::open_or_create(
             format!("Link “{quote}” to…"),
             items,
             "New entry",
-            move |picked, _, cx| {
+            move |picked, window, cx| {
                 let linked = this.update(cx, |this, cx| match picked {
                     Picked::Item(ix) => {
                         let Some(target) = targets.get(ix).cloned() else { return };
-                        this.link_to(range, target, cx);
+                        this.pick_link_field(range, target, &raw_selected, window, cx);
                     }
                     Picked::New(name) => {
                         let this = cx.entity().downgrade();
                         cx.emit(SceneEditorEvent::Create(Create::new(What::Entry(None), name, move |id, _, cx| {
-                            let linked = this.update(cx, |this, cx| this.link_to(range.clone(), id, cx));
+                            let linked = this.update(cx, |this, cx| this.link_to(range.clone(), id, None, None, cx));
                             linked.ok(); // closed since
                         })));
                     }
@@ -274,14 +280,90 @@ impl SceneEditor {
         );
     }
 
-    /// Link `range` to an entry, unless its name did that by itself.
-    fn link_to(&mut self, range: Range<usize>, target: Slug, cx: &mut Context<Self>) {
-        let by_name = self.links.as_ref().and_then(|links| links.target_at(range.start));
-        if by_name == Some(Target::Entity { range: range.clone(), id: target.clone() }) {
+    /// Second step of `LinkSelectionToEntity`: choose whether to link to the
+    /// whole entry or to a specific field on `target`.
+    fn pick_link_field(
+        &mut self,
+        range: Range<usize>,
+        target: Slug,
+        selected_text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(cards) = self.entity_cards() else {
+            return self.link_to(range, target, None, None, cx);
+        };
+        let Some(card) = cards.get(&target).cloned() else {
+            return self.link_to(range, target, None, None, cx);
+        };
+        if card.fields.is_empty() {
+            return self.link_to(range, target, None, None, cx);
+        }
+        let mut matching = Vec::new();
+        let mut others = Vec::new();
+        for f in &card.fields {
+            if f.matches_prose(selected_text) {
+                matching.push(f.clone());
+            } else {
+                others.push(f.clone());
+            }
+        }
+        let mut choices: Vec<(Option<String>, Option<String>, PickerItem)> = Vec::new();
+        let whole = (None, None, PickerItem::new("Whole entry").detail(format!("General link to {}", card.name)));
+        if matching.is_empty() {
+            choices.push(whole);
+        } else {
+            for f in matching {
+                let detail = format!("{} · matches selection", f.value);
+                choices.push((Some(f.key), f.item_value, PickerItem::new(f.label).detail(detail)));
+            }
+            choices.push(whole);
+        }
+        for f in others {
+            choices.push((Some(f.key), f.item_value, PickerItem::new(f.label).detail(f.value)));
+        }
+        let items: Vec<PickerItem> = choices.iter().map(|(_, _, item)| item.clone()).collect();
+        let fields: Vec<(Option<String>, Option<String>)> =
+            choices.into_iter().map(|(k, v, _)| (k, v)).collect();
+        let quote = excerpt(selected_text, 40);
+        let this = cx.entity().downgrade();
+        Picker::open(
+            format!("Link “{quote}” to {} › field…", card.name),
+            items,
+            move |ix, _, cx| {
+                if let Some((field, field_value)) = fields.get(ix).cloned() {
+                    this.update(cx, |this, cx| this.link_to(range.clone(), target.clone(), field, field_value, cx))
+                        .ok();
+                }
+            },
+            window,
+            cx,
+        );
+    }
+
+    /// Link `range` to an entry (and optional field), unless an automatic link
+    /// already did the exact same thing.
+    fn link_to(
+        &mut self,
+        range: Range<usize>,
+        target: Slug,
+        field: Option<String>,
+        field_value: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
+        if field.is_none()
+            && let Some(Target::Entity { range: existing, id, mentions }) =
+                self.links.as_ref().and_then(|links| links.target_at(range.start))
+            && existing == range
+            && id == target
+            && mentions.iter().all(|m| !m.manual)
+        {
             return;
         }
         let mut link = Annotation::new(Kind::Link, AUTHOR_HUMAN);
         link.target = Some(target);
+        link.field = field;
+        link.field_value = field_value;
         self.set_link_override(range, link, cx);
     }
 

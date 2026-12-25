@@ -97,7 +97,7 @@ pub struct Workspace {
     review_dirty: bool,
     /// Entity names for links, and short descriptions of entities.
     linker: Rc<longhand_core::mentions::Linker>,
-    renames: BTreeMap<Slug, rename::Pending>,
+    edit_baselines: BTreeMap<Slug, rename::EditBaseline>,
     cards: Cards,
     /// Cached timeline, reading order, and continuity for inspector & sheets.
     story_cache: std::cell::RefCell<Option<Rc<StoryCache>>>,
@@ -275,7 +275,7 @@ impl Workspace {
             panels: panels::Panels::new(&restored, cx),
             review_dirty: true,
             linker,
-            renames: BTreeMap::new(),
+            edit_baselines: BTreeMap::new(),
             cards,
             story_cache: std::cell::RefCell::new(None),
             shown_scene_words: std::cell::Cell::new(None),

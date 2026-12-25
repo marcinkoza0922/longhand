@@ -190,10 +190,11 @@ fn dont_link_here_unlinks_the_name_and_the_mention_after_saving(cx: &mut TestApp
     assert_eq!(mentions(&workspace, cx), vec![(slug("mara-voss"), 1)], "the mention index follows on save");
     assert!(fs::read_to_string(root.join(NOTES)).unwrap().contains(r#""kind":"no-link""#));
 
-    // "Link selection to entity…" picks the entity in a picker.
+    // "Link selection to entity…" picks the entity, then the field (Whole entry default).
     select(&workspace, 15..23, cx); // "Dockside"
     run(cx, "ctrl-alt-k");
     cx.simulate_input("Mara");
+    run(cx, "enter");
     run(cx, "enter");
     let linked = workspace.read_with(cx, |ws, cx| ws.annotated_editor(cx).unwrap().read(cx).mention_at(17));
     assert_eq!(linked, Some(slug("mara-voss")));

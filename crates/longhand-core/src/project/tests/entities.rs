@@ -230,8 +230,8 @@ fn mention_index_follows_scenes_and_codex() {
     let (_dir, mut project) = temp_project();
     let chapter = project.structure.sections[0].id.clone();
     let scene = first_scene(&project);
-    let mara = entity_with_aliases(&mut project, "character", "Mara Voss", &["Mara"]);
-    project.save_scene_prose(&scene, "Mara Voss came in. Mara sat. Tobin didn't.").unwrap();
+    let mara = entity_with_aliases(&mut project, "character", "Mara Voss", &["the captain"]);
+    project.save_scene_prose(&scene, "Mara Voss came in. The captain sat. Tobin didn't.").unwrap();
     assert_eq!(project.mentions().scenes_mentioning(&mara), vec![(scene.clone(), 2)]);
 
     // A new entity is linked in existing prose at once.

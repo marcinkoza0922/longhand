@@ -389,8 +389,13 @@ impl SceneAnnotations {
             .filter_map(|(a, r)| {
                 let range = r?.clone();
                 match a.kind {
-                    Kind::Link => Some(LinkOverride { range, target: Some(a.target.clone()?) }),
-                    Kind::NoLink => Some(LinkOverride { range, target: None }),
+                    Kind::Link => Some(LinkOverride {
+                        range,
+                        target: Some(a.target.clone()?),
+                        field: a.field.clone(),
+                        field_value: a.field_value.clone(),
+                    }),
+                    Kind::NoLink => Some(LinkOverride { range, target: None, field: None, field_value: None }),
                     Kind::Comment | Kind::Suggestion | Kind::Revision | Kind::NextTime | Kind::Cut
                     | Kind::SceneVersion | Kind::ReaderHighlight | Kind::Todo | Kind::Provisional
                     | Kind::Other(_) => None,

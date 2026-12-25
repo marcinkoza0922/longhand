@@ -23,6 +23,8 @@ fn note(scene: &Slug, kind: Kind, quote: &str) -> AnnotationInput {
         body: "A note.".into(),
         replacement: None,
         target: None,
+        field: None,
+        field_value: None,
         reply_to: None,
     }
 }

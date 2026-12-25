@@ -106,12 +106,19 @@ impl Workspace {
                     }
                     this.schedule_save(window, cx);
                 }
-                EntitySheetEvent::NamesFinished => {
-                    if this.pane.target() == Some(&BinderRef::Entity(sheet.read(cx).id().clone())) {
+                EntitySheetEvent::EditStarted => {
+                    let entity_id = sheet.read(cx).id().clone();
+                    this.begin_codex_edit(&entity_id);
+                }
+                EntitySheetEvent::EditFinished => {
+                    let entity_id = sheet.read(cx).id().clone();
+                    let alias_renames = sheet.read(cx).alias_renames(cx);
+                    if this.pane.target() == Some(&BinderRef::Entity(entity_id.clone())) {
                         this.save_now(cx);
+                    } else if this.is_beside(&BinderRef::Entity(entity_id.clone())) {
+                        this.in_other_pane(cx, |ws, cx| ws.save_now(cx));
                     }
-                    this.finish_rename(sheet.read(cx).id());
-                    cx.notify();
+                    this.finish_codex_edit(&entity_id, alias_renames, window, cx);
                 }
                 EntitySheetEvent::SelectionChanged => cx.notify(),
                 EntitySheetEvent::OpenEntity { id, to_side } => this.open_linked(id, *to_side, window, cx),
@@ -193,6 +200,7 @@ impl Workspace {
             }
         });
         if !sheet.read(cx).is_view_mode() {
+            self.begin_codex_edit(&id);
             self.restore_cursor(&target, &sheet.read(cx).body().clone(), window, cx);
         }
         self.set_open(OpenDoc { target, doc: Doc::Entity(sheet), _subscription: subscription }, cx);
@@ -394,17 +402,38 @@ impl Workspace {
             return sheet.update(cx, |sheet, cx| sheet.focus_name(window, cx));
         }
         let Some(name) = self.project.entity(&id).map(|e| e.meta().name.clone()) else { return };
-        self.prompt("Rename entry", "Name", name, "Rename", move |this, name, _, cx| {
+        self.prompt("Rename entry", "Name", name, "Rename", move |this, name, window, cx| {
             let name = name.trim();
             if name.is_empty() {
                 return Err("An entry needs a name.".into());
             }
+            let snapshot = this.capture_codex_snapshot(&id);
             let entity = this.project.entity(&id).ok_or("The entry no longer exists.")?;
             let (mut meta, prose) = (entity.meta().clone(), entity.prose().to_owned());
+            let prev = meta.name.clone();
+            let ty = this.project.resolved_entity_type(&meta.kind);
             meta.name = name.to_owned();
+            longhand_core::entity::sync_parts_from_name(&mut meta, ty.as_ref(), &prev);
             this.project.save_entity(meta, &prose).map_err(|e| e.to_string())?;
             this.codex_changed(cx);
             this.schedule_commit(cx);
+            if let Some(snapshot) = snapshot {
+                let id_for_review = id.clone();
+                let ws = cx.entity().downgrade();
+                // Defer until the Rename prompt dialog finishes closing.
+                window.defer(cx, move |window, cx| {
+                    ws.update(cx, |this, cx| {
+                        this.maybe_open_codex_review(
+                            &id_for_review,
+                            snapshot,
+                            std::collections::BTreeMap::new(),
+                            window,
+                            cx,
+                        );
+                    })
+                    .ok();
+                });
+            }
             Ok(())
         }, window, cx);
     }

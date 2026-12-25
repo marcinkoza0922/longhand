@@ -213,9 +213,9 @@ pub fn active_names_at(meta: &EntityMeta, resolved: &ResolvedEntity) -> BTreeSet
     let last = resolved.field_value(LAST_NAME_KEY).and_then(Value::as_str).or_else(|| {
         if resolved.fields.contains_key(LAST_NAME_KEY) { None } else { entity_last_name(meta) }
     });
-    if let Some(composed) = compose_name(first, last) {
-        push(&composed);
-    }
+    if let Some(f) = first { push(f); }
+    if let Some(l) = last { push(l); }
+    if let Some(composed) = compose_name(first, last) { push(&composed); }
     out
 }
 
@@ -241,26 +241,30 @@ pub fn scene_anachronisms(
     let mut cache: BTreeMap<Slug, ResolvedEntity> = BTreeMap::new();
     let mut out = Vec::new();
 
-    for mention in mentions {
-        let Some(entity) = project.entity(&mention.entity) else { continue };
+    for group in crate::mentions::consolidated_groups(&mentions, prose) {
+        let (Some(first), Some(last)) = (mentions.get(group.start), mentions.get(group.end.saturating_sub(1))) else {
+            continue;
+        };
+        let entity_id = &first.entity;
+        let range = first.range.start..last.range.end;
+        let Some(entity) = project.entity(entity_id) else { continue };
         let meta = entity.meta();
         if !meta.changes.iter().any(|c| is_name_field(&c.field)) {
             continue;
         }
         let resolved = cache
-            .entry(mention.entity.clone())
+            .entry(entity_id.clone())
             .or_insert_with(|| resolve_entity_at_with(project, timeline, reading, meta, &point));
-        let Some(matched) = prose.get(mention.range.clone()) else { continue };
+        let Some(matched) = prose.get(range.clone()) else { continue };
         let active = active_names_at(meta, resolved);
         if matches_any(&active, matched) {
             continue;
         }
-        // Only warn if we can point to a placed timed change that explains this mismatch.
         if let Some(reason) = explain_anachronism(project, meta, resolved, matched) {
             out.push(NameAnachronism {
-                entity: mention.entity.clone(),
+                entity: entity_id.clone(),
                 matched: matched.to_owned(),
-                range: mention.range.clone(),
+                range,
                 expected_name: resolved.display_name.clone(),
                 reason,
             });
@@ -339,9 +343,8 @@ fn change_produces_name(meta: &EntityMeta, change: &FieldChange, matched: &str) 
         },
         FIRST_NAME_KEY => {
             let first = change.value.as_str();
-            if let Some(composed) = compose_name(first, entity_last_name(meta)) {
-                candidates.insert(composed);
-            }
+            if let Some(f) = first.map(str::trim).filter(|s| !s.is_empty()) { candidates.insert(f.to_owned()); }
+            if let Some(composed) = compose_name(first, entity_last_name(meta)) { candidates.insert(composed); }
             for other in &meta.changes {
                 if other.field == LAST_NAME_KEY
                     && let Some(composed) = compose_name(first, other.value.as_str())
@@ -352,9 +355,8 @@ fn change_produces_name(meta: &EntityMeta, change: &FieldChange, matched: &str) 
         }
         LAST_NAME_KEY => {
             let last = change.value.as_str();
-            if let Some(composed) = compose_name(entity_first_name(meta), last) {
-                candidates.insert(composed);
-            }
+            if let Some(l) = last.map(str::trim).filter(|s| !s.is_empty()) { candidates.insert(l.to_owned()); }
+            if let Some(composed) = compose_name(entity_first_name(meta), last) { candidates.insert(composed); }
             for other in &meta.changes {
                 if other.field == FIRST_NAME_KEY
                     && let Some(composed) = compose_name(other.value.as_str(), last)

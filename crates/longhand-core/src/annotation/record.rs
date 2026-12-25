@@ -129,6 +129,13 @@ pub struct Annotation {
     /// For a link: the entity.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target: Option<Slug>,
+    /// For a link: optional Codex field key (e.g. `"first_name"`, `"born"`).
+    /// `None` links to the entry as a whole.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub field: Option<String>,
+    /// For a link to a list field such as `aliases`: the specific item value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub field_value: Option<String>,
     /// For a reply: the id of the comment that starts the thread.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reply_to: Option<String>,
@@ -159,6 +166,8 @@ impl Annotation {
             body: String::new(),
             replacement: None,
             target: None,
+            field: None,
+            field_value: None,
             reply_to: None,
             pass: None,
             original: None,

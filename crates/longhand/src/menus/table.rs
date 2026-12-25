@@ -281,7 +281,6 @@ pub const MENUS: &[Menu] = &[
             SEP,
             cmd("Link to Entry…", "scene_editor::LinkSelectionToEntity"),
             cmd("Unlink Entry", "scene_editor::DontLinkHere"),
-            cmd("Review Mentions…", "workspace::ReviewMentions"),
             cmd("Mark Reviewed", "workspace::MarkConfirmed"),
             cmd("Mark Up to Date", "workspace::MarkUpToDate"),
             SEP,

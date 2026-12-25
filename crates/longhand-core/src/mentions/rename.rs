@@ -1,52 +1,34 @@
-//! A writer's review of linked names. The caller keeps the old linker
-//! through autosaves. A review freezes the passages the writer sees, then
-//! validates the entire selection before handing edits to Replace all.
+//! Reviewing manuscript occurrences after editing a Codex entry.
+//!
+//! When the writer finishes editing an entry (or renames it in the binder /
+//! accepts a proposal), [`Review::capture`] compares the pre-edit snapshot
+//! against the updated entry, finds every linked auto-mention and manual
+//! field link affected across the manuscript, and freezes the passages until
+//! [`Review::plan`] validates and hands selected edits to Replace all.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
-use super::{LinkOverride, Linker, capitalize_first};
+use super::{LinkEntity, LinkOverride, Linker, Mention, capitalize_first, mentions_adjacent};
 use crate::draft::projection::Projection;
+use crate::entity::{
+    ALIASES_KEY, EntityMeta, FIRST_NAME_KEY, LAST_NAME_KEY, LinkNameParts, NAME_KEY, StoryPoint, link_name_parts,
+    resolve_entity_at_with,
+};
 use crate::search::{self, Field, Replacement, Snippet};
 use crate::{Error, Project, Result, Slug};
 
-/// Name first, then unique aliases, in sheet order.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Names(Vec<String>);
+pub mod diff;
+#[cfg(test)]
+mod tests;
 
-impl Names {
-    pub fn new(name: &str, aliases: &[String]) -> Self {
-        let mut names = vec![name.trim().to_owned()];
-        for alias in aliases {
-            let alias = alias.trim();
-            if !alias.is_empty() && !names.iter().any(|n| n == alias) {
-                names.push(alias.to_owned());
-            }
-        }
-        Self(names)
-    }
+pub use diff::{FieldDiff, diff_entry, format_field_value};
 
-    pub fn name(&self) -> &str {
-        self.0.first().expect("the full name comes first")
-    }
-
-    pub fn spellings(&self) -> &[String] {
-        &self.0
-    }
-
-    /// Adding or reordering aliases alone doesn't retire a spelling.
-    pub fn changed_to(&self, new: &Self) -> bool {
-        self.name() != new.name() || self.0.iter().any(|old| !new.0.contains(old))
-    }
-
-    fn spelling(&self, found: &str) -> Option<usize> {
-        self.0
-            .iter()
-            .position(|s| s == found)
-            .or_else(|| self.0.iter().position(|s| capitalize_first(s).as_deref() == Some(found)))
-            // A manual link can also identify a name written in capitals.
-            .or_else(|| self.0.iter().position(|s| s.to_uppercase() == found))
-    }
+/// A pre-edit snapshot of one Codex entry and the linker that was active then.
+#[derive(Clone, Debug)]
+pub struct EntrySnapshot {
+    pub meta: EntityMeta,
+    pub linker: Linker,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -73,56 +55,139 @@ impl Book {
 pub struct Scene {
     pub id: Slug,
     pub book: Book,
-    /// Indices into the review's occurrences.
+    /// Indices into [`Review::hits`].
     pub hits: Range<usize>,
     prose: String,
     overrides: Vec<LinkOverride>,
 }
 
+/// One affected passage in a scene's prose.
 pub struct Occurrence {
-    /// Index in the old names. Only the full name has a default mapping.
-    pub spelling: usize,
+    /// Index into [`Review::diffs`].
+    pub diff: usize,
+    /// Short field label shown beside the passage (e.g. `"First name"`, `"Born"`, `"Name"`).
+    pub field_label: String,
+    /// Context snippet around the matched prose.
     pub context: Snippet,
+    /// Suggested replacement text, if deterministic (`None` for cleared/removed
+    /// fields or idiomatic phrasing the writer can fill in or skip).
+    pub proposed: Option<String>,
+    /// Whether this passage came from a manual `link` annotation.
+    pub manual: bool,
+    /// Byte range in the scene's Markdown source.
     range: Range<usize>,
 }
 
 impl Occurrence {
+    /// Case-matched replacement for an arbitrary target spelling.
     pub fn replacement(&self, to: &str) -> String {
         search::matching_case(&self.context.matched, to)
+    }
+
+    pub fn range(&self) -> &Range<usize> {
+        &self.range
     }
 }
 
 pub struct Review {
     pub id: Slug,
-    pub old: Names,
-    pub new: Names,
+    pub entry_name: String,
+    pub old_meta: EntityMeta,
+    pub new_meta: EntityMeta,
+    /// Every altered field on the entry that may affect prose.
+    pub diffs: Vec<FieldDiff>,
+    /// Current name + unique aliases on the updated entry (for quick replacement
+    /// choices on removed aliases).
+    pub current_spellings: Vec<String>,
     pub scenes: Vec<Scene>,
     pub hits: Vec<Occurrence>,
     entry: String,
-    codex: BTreeMap<Slug, Names>,
+    codex_names: BTreeMap<Slug, (String, LinkNameParts)>,
 }
 
-fn names(project: &Project) -> BTreeMap<Slug, Names> {
+fn codex_snapshot(project: &Project) -> BTreeMap<Slug, (String, LinkNameParts)> {
     project
         .entities()
         .map(|(id, entity)| {
-            let meta = entity.meta();
-            (id.clone(), Names::new(&meta.name, &meta.aliases))
+            let no_auto = project.entity_type(&entity.meta().kind).is_some_and(|ty| ty.no_auto_link);
+            let name = if no_auto { String::new() } else { entity.meta().name.clone() };
+            (id.clone(), (name, link_name_parts(entity.meta())))
         })
         .collect()
 }
 
+fn current_spellings(meta: &EntityMeta) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut push = |raw: &str| {
+        let s = raw.trim();
+        if !s.is_empty() && !out.iter().any(|x| x == s) {
+            out.push(s.to_owned());
+        }
+    };
+    push(&meta.name);
+    if let Some(f) = crate::entity::entity_first_name(meta) {
+        push(f);
+    }
+    if let Some(l) = crate::entity::entity_last_name(meta) {
+        push(l);
+    }
+    for alias in &meta.aliases {
+        push(alias);
+    }
+    out
+}
+
 impl Review {
-    pub fn capture(project: &Project, id: &Slug, old: Names, before: &Linker) -> Option<Self> {
-        let entry = project.entity(id)?.to_text();
-        let codex = names(project);
-        let new = codex.get(id)?.clone();
-        // Another entry may have acquired the name since the first save.
-        // Require the same link with today's other entries as well.
-        let checked = Linker::new(codex.iter().map(|(key, names)| {
-            let names = if key == id { &old } else { names };
-            (key, names.name(), names.0.get(1..).unwrap_or_default())
+    /// Capture every linked occurrence in the manuscript affected by edits
+    /// from `before` to the entity's current state in `project`.
+    pub fn capture(
+        project: &Project,
+        id: &Slug,
+        before: &EntrySnapshot,
+        alias_renames: &BTreeMap<String, String>,
+    ) -> Option<Self> {
+        let entity = project.entity(id)?;
+        let entry = entity.to_text();
+        let new_meta = entity.meta().clone();
+        let diffs = diff_entry(project, &before.meta, &new_meta, alias_renames);
+        let codex_names = codex_snapshot(project);
+        let spellings = current_spellings(&new_meta);
+        if diffs.is_empty() {
+            return Some(Self {
+                id: id.clone(),
+                entry_name: new_meta.name.clone(),
+                old_meta: before.meta.clone(),
+                new_meta,
+                diffs,
+                current_spellings: spellings,
+                scenes: Vec::new(),
+                hits: Vec::new(),
+                entry,
+                codex_names,
+            });
+        }
+
+        // Another entry may have acquired an old spelling since Edit started:
+        // require the same auto-link against today's other entries too.
+        let old_no_auto = project.entity_type(&before.meta.kind).is_some_and(|ty| ty.no_auto_link);
+        let old_name = if old_no_auto { String::new() } else { before.meta.name.clone() };
+        let old_parts = link_name_parts(&before.meta);
+        let checked = Linker::from_entities(codex_names.iter().map(|(key, (name, parts))| {
+            let (name, parts) = if key == id { (&old_name, &old_parts) } else { (name, parts) };
+            LinkEntity {
+                id: key,
+                name: name.as_str(),
+                first_names: &parts.first_names,
+                last_names: &parts.last_names,
+                aliases: &parts.aliases,
+                extra_names: &parts.extra_names,
+            }
         }));
+
+        let has_timed = !before.meta.changes.is_empty() || !new_meta.changes.is_empty();
+        let timeline = has_timed.then(|| project.timeline());
+        let reading = has_timed.then(|| project.reading_order());
+
         let mut scenes = Vec::new();
         let mut hits = Vec::new();
         let mut seen = BTreeSet::new();
@@ -134,24 +199,116 @@ impl Review {
             let start = hits.len();
             let prose = file.prose();
             let overrides = project.annotations(scene).link_overrides();
-            let original = before.find_with(prose, &overrides);
+            let original = before.linker.find_with(prose, &overrides);
             if !original.iter().any(|m| &m.entity == id) {
                 continue;
             }
             let valid = checked.find_with(prose, &overrides);
             let projection = Projection::new(prose);
-            for mention in original.into_iter().filter(|m| &m.entity == id) {
-                let range = mention.range;
-                let ix = valid.partition_point(|m| m.range.start < range.start);
-                if !valid.get(ix).is_some_and(|m| &m.entity == id && m.range == range) {
+
+            // If timed changes exist, resolve both snapshots at this scene so
+            // base edits don't propose changes on scenes overridden by a timed span.
+            let scene_resolved = match (&timeline, &reading) {
+                (Some(tl), Some(rd)) => {
+                    let pt = StoryPoint::Scene(scene.clone());
+                    let old_r = resolve_entity_at_with(project, tl, rd, &before.meta, &pt);
+                    let new_r = resolve_entity_at_with(project, tl, rd, &new_meta, &pt);
+                    Some((old_r, new_r))
+                }
+                _ => None,
+            };
+
+            let name_diff_only = diffs.iter().position(|d| d.field == NAME_KEY).filter(|_| {
+                !diffs.iter().any(|d| matches!(d.field.as_str(), FIRST_NAME_KEY | LAST_NAME_KEY))
+            });
+            let entity_mentions: Vec<Mention> = original.into_iter().filter(|m| &m.entity == id).collect();
+            let mut scene_hits: Vec<(Mention, Occurrence)> = Vec::new();
+            let mut idx = 0;
+            while idx < entity_mentions.len() {
+                let Some(mention) = entity_mentions.get(idx) else { break };
+                let is_valid = |m: &Mention| {
+                    if m.manual {
+                        return true;
+                    }
+                    let ix = valid.partition_point(|v| v.range.start < m.range.start);
+                    valid.get(ix).is_some_and(|v| &v.entity == id && v.range == m.range)
+                };
+                // If only top-level `name` changed (custom display name edit),
+                // match a consolidated `first_name` + `last_name` pair spelling `old.name`.
+                if let Some(name_diff_ix) = name_diff_only
+                    && mention.field.as_deref() == Some(FIRST_NAME_KEY)
+                    && let Some(next) = entity_mentions.get(idx + 1)
+                    && next.field.as_deref() == Some(LAST_NAME_KEY)
+                    && mentions_adjacent(mention, next, prose)
+                    && is_valid(mention)
+                    && is_valid(next)
+                {
+                    let full_range = mention.range.start..next.range.end;
+                    let vis = projection.visible(full_range.start)..projection.visible(full_range.end);
+                    if let Some(found) = projection.text.get(vis.clone())
+                        && let Some(diff) = diffs.get(name_diff_ix)
+                        && spelling_matches(&diff.old_display, found)
+                    {
+                        let timed_unchanged = scene_resolved.as_ref().is_some_and(|(old_r, new_r)| {
+                            old_r.display_name == new_r.display_name
+                        });
+                        if !timed_unchanged {
+                            let proposed = diff.propose_replacement(project, found);
+                            let context = search::snippet(&projection.text, &vis);
+                            let mut combined = mention.clone();
+                            combined.range = full_range.clone();
+                            combined.field = Some(NAME_KEY.to_owned());
+                            scene_hits.push((
+                                combined,
+                                Occurrence {
+                                    diff: name_diff_ix,
+                                    field_label: diff.label.clone(),
+                                    context,
+                                    proposed,
+                                    manual: mention.manual || next.manual,
+                                    range: full_range,
+                                },
+                            ));
+                        }
+                        idx += 2;
+                        continue;
+                    }
+                }
+
+                idx += 1;
+                if !is_valid(mention) {
                     continue;
                 }
-                let visible = projection.visible(range.start)..projection.visible(range.end);
+                let visible = projection.visible(mention.range.start)..projection.visible(mention.range.end);
                 let Some(found) = projection.text.get(visible.clone()) else { continue };
-                let Some(spelling) = old.spelling(found) else { continue };
+                let Some(diff_ix) = match_diff(&diffs, mention, found) else { continue };
+                let Some(diff) = diffs.get(diff_ix) else { continue };
+                if let Some((old_r, new_r)) = &scene_resolved
+                    && diff.field != ALIASES_KEY
+                    && old_r.field_value(&diff.field) == new_r.field_value(&diff.field)
+                {
+                    continue;
+                }
+                let proposed = diff.propose_replacement(project, found);
                 let context = search::snippet(&projection.text, &visible);
-                hits.push(Occurrence { spelling, context, range });
+                scene_hits.push((
+                    mention.clone(),
+                    Occurrence {
+                        diff: diff_ix,
+                        field_label: diff.label.clone(),
+                        context,
+                        proposed,
+                        manual: mention.manual,
+                        range: mention.range.clone(),
+                    },
+                ));
             }
+
+            // Merge adjacent `first_name` + `last_name` hits when both parts
+            // changed in the same full name (e.g. "Mara Calder" → "Marina Kader").
+            let merged = merge_adjacent_name_hits(prose, &projection, scene_hits);
+            hits.extend(merged);
+
             if hits.len() > start {
                 scenes.push(Scene {
                     id: scene.clone(),
@@ -162,20 +319,34 @@ impl Review {
                 });
             }
         }
-        Some(Self { id: id.clone(), old, new, scenes, hits, entry, codex })
+
+        Some(Self {
+            id: id.clone(),
+            entry_name: new_meta.name.clone(),
+            old_meta: before.meta.clone(),
+            new_meta,
+            diffs,
+            current_spellings: spellings,
+            scenes,
+            hits,
+            entry,
+            codex_names,
+        })
     }
 
-    /// Each selected occurrence maps to an index in the current names.
-    /// Check the files too, even if the folder watcher hasn't run yet.
-    pub fn plan(&self, project: &Project, choices: &BTreeMap<usize, usize>) -> Result<Vec<(Slug, Vec<Replacement>)>> {
+    /// Validate that neither the Codex nor any selected scene changed on disk
+    /// since capture, then build the per-scene replacement batch.
+    ///
+    /// `choices` maps each selected occurrence index to its replacement text.
+    pub fn plan(&self, project: &Project, choices: &BTreeMap<usize, String>) -> Result<Vec<(Slug, Vec<Replacement>)>> {
         if !project.entity_path(&self.id).is_some_and(|p| p.is_file())
             || project.entity(&self.id).is_none_or(|e| e.to_text() != self.entry)
-            || names(project) != self.codex
+            || codex_snapshot(project) != self.codex_names
         {
-            return Err(Error::Invalid("The Codex changed. Review the names again.".into()));
+            return Err(Error::Invalid("The Codex changed. Review the changes again.".into()));
         }
         project.check_entity_on_disk(&self.id)?;
-        let invalid = || Error::Invalid("The selection changed. Review the mentions again.".into());
+        let invalid = || Error::Invalid("The selection changed. Review the occurrences again.".into());
         let mut batch = Vec::new();
         let mut count = 0;
         for scene in &self.scenes {
@@ -189,22 +360,20 @@ impl Review {
                 || project.annotations(id).link_overrides() != scene.overrides
             {
                 return Err(Error::Invalid(format!(
-                    "The scene “{id}” or its links changed. Review its mentions again."
+                    "The scene “{id}” or its links changed. Review its occurrences again."
                 )));
             }
             project.check_review_target(id)?;
             let markers = crate::draft::markers(&scene.prose);
             let mut edits = Vec::new();
-            for (&i, &target) in selected {
+            for (&i, replacement) in selected {
                 let hit = self.hits.get(i).ok_or_else(invalid)?;
-                let to = self.new.0.get(target).filter(|s| !s.is_empty()).ok_or_else(invalid)?;
-                let with = hit.replacement(to);
-                if with == hit.context.matched {
+                if replacement.is_empty() || replacement == &hit.context.matched {
                     return Err(invalid());
                 }
                 let range = hit.range.clone();
                 let found = scene.prose.get(range.clone()).ok_or_else(invalid)?.to_owned();
-                let with = keep_runs(&scene.prose, &range, &markers, with);
+                let with = diff::keep_runs(&scene.prose, &range, &markers, replacement.clone());
                 edits.push(Replacement { field: Field::Prose, range, found, with });
             }
             count += edits.len();
@@ -217,52 +386,74 @@ impl Review {
     }
 }
 
-/// Surrounding emphasis already falls outside the link. For a draft run
-/// *inside* a name, carry its delimiters to the same word in the new name,
-/// even when the first name or surname changes length.
-fn keep_runs(prose: &str, range: &Range<usize>, markers: &[Range<usize>], mut with: String) -> String {
-    let first = markers.partition_point(|m| m.start < range.start);
-    let mut at = range.start;
-    let mut visible = String::new();
-    let mut inserts = Vec::new();
-    for marker in markers.iter().skip(first).take_while(|m| m.end <= range.end) {
-        visible.push_str(prose.get(at..marker.start).expect("markers in source order"));
-        inserts.push((visible.len(), prose.get(marker.clone()).expect("valid draft marker")));
-        at = marker.end;
+/// Find which [`FieldDiff`] applies to `mention`.
+fn match_diff(diffs: &[FieldDiff], mention: &Mention, found: &str) -> Option<usize> {
+    if let Some(field) = mention.field.as_deref() {
+        return diffs.iter().position(|d| {
+            if d.field != field {
+                return false;
+            }
+            if field == ALIASES_KEY {
+                let Some(old_alias) = d.old_alias.as_deref() else { return false };
+                mention.field_value.as_deref().is_some_and(|v| v == old_alias)
+                    || spelling_matches(old_alias, found)
+            } else {
+                true
+            }
+        });
     }
-    if inserts.is_empty() {
-        return with;
-    }
-    visible.push_str(prose.get(at..range.end).expect("remaining name"));
-    // Map all positions before inserting any syntax. A run's own
-    // attributes can contain spaces and several markers can touch.
-    for (offset, _) in &mut inserts {
-        *offset = word_position(&visible, *offset, &with);
-    }
-    for (offset, marker) in inserts.into_iter().rev() {
-        with.insert_str(offset, marker);
-    }
-    with
+    // General manual link (`field: None`): match only if the linked text
+    // explicitly spells an altered name or alias (e.g. "Cal", not "the captain").
+    diffs.iter().position(|d| match d.field.as_str() {
+        NAME_KEY | FIRST_NAME_KEY | LAST_NAME_KEY => spelling_matches(&d.old_display, found),
+        ALIASES_KEY => d.old_alias.as_deref().is_some_and(|a| spelling_matches(a, found)),
+        _ => false,
+    })
 }
 
-fn word_position(old: &str, offset: usize, new: &str) -> usize {
-    if offset == old.len() {
-        return new.len();
-    }
-    let (before, after) = old.split_at(offset);
-    let word = before.matches(char::is_whitespace).count();
-    let start = std::iter::once(0)
-        .chain(new.match_indices(char::is_whitespace).map(|(i, s)| i + s.len()))
-        .nth(word)
-        .unwrap_or(new.len());
-    let tail = new.get(start..).expect("start of word");
-    let len = tail.find(char::is_whitespace).unwrap_or(tail.len());
-    if after.starts_with(char::is_whitespace) {
-        return start + len;
-    }
-    let within = before.rsplit(char::is_whitespace).next().unwrap_or_default().chars().count();
-    start + tail.char_indices().nth(within).map_or(len, |(i, _)| i.min(len))
+fn spelling_matches(expected: &str, found: &str) -> bool {
+    expected == found
+        || capitalize_first(expected).as_deref() == Some(found)
+        || expected.to_uppercase() == found
 }
 
-#[cfg(test)]
-mod tests;
+fn merge_adjacent_name_hits(
+    prose: &str,
+    projection: &Projection<'_>,
+    mut items: Vec<(Mention, Occurrence)>,
+) -> Vec<Occurrence> {
+    let mut out = Vec::with_capacity(items.len());
+    let mut iter = items.drain(..).peekable();
+    while let Some((first_m, first_occ)) = iter.next() {
+        let can_merge = first_m.field.as_deref() == Some(FIRST_NAME_KEY)
+            && first_occ.proposed.is_some()
+            && iter.peek().is_some_and(|(next_m, next_occ)| {
+                next_m.field.as_deref() == Some(LAST_NAME_KEY)
+                    && next_occ.proposed.is_some()
+                    && mentions_adjacent(&first_m, next_m, prose)
+            });
+        if can_merge && let Some((second_m, second_occ)) = iter.next() {
+            let full_range = first_occ.range.start..second_occ.range.end;
+            let vis = projection.visible(full_range.start)..projection.visible(full_range.end);
+            let between_vis = projection.visible(first_m.range.end)..projection.visible(second_m.range.start);
+            let sep = projection.text.get(between_vis).unwrap_or(" ");
+            let combined = format!(
+                "{}{sep}{}",
+                first_occ.proposed.as_deref().unwrap_or_default(),
+                second_occ.proposed.as_deref().unwrap_or_default()
+            );
+            let context = search::snippet(&projection.text, &vis);
+            out.push(Occurrence {
+                diff: first_occ.diff,
+                field_label: "Name".to_owned(),
+                context,
+                proposed: Some(combined),
+                manual: first_occ.manual || second_occ.manual,
+                range: full_range,
+            });
+        } else {
+            out.push(first_occ);
+        }
+    }
+    out
+}
