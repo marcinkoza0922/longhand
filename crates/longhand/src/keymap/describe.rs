@@ -38,6 +38,8 @@ pub const PLACES: &[(&[&str], &str)] = &[
     (&["CalendarEditor"], "in a calendar"),
     (&["TypeEditor"], "in a type"),
     (&["Welcome", "ManualPage"], "in the manual, on the welcome screen"),
+    (&["ManualSearch"], "in the manual's search field"),
+    (&["ManualResult"], "in the manual's search results"),
     (&["Manual", "Input"], "in the manual's find field"),
     (&["ManualPage"], "in the manual"),
     (&["Manual"], "in the manual"),
@@ -55,6 +57,7 @@ pub const PLACES: &[(&[&str], &str)] = &[
     (&["Settings"], "in Settings"),
     (&["Welcome", "Input"], "on the welcome screen's fields"),
     (&["Welcome"], "on the welcome screen"),
+    (&["Input"], "in a text field"),
     (&["Workspace"], "in a project"),
     (&["Longhand"], "everywhere"),
 ];
