@@ -15,7 +15,7 @@ A few ideas run through the whole app:
 
 On the welcome screen, choose how to start your project.
 
-- **Start writing** creates a blank novel in `~/Documents/Longhand Projects` and puts the cursor in the first scene.
+- Choose **Start writing…** to name your novel. Longhand selects an unused title. Click **Save folder** to choose another folder, or use the default from **Settings › Startup › Default project folder**. Choose **Create project** to open the first scene.
 - **Customize project…** (**File › New Project…**, {longhand::NewProject}) lets you choose a name, folder and structure, from a short story to a series. You can also set up front and back matter, genre, world and Codex types. Choose **Create project** at any step. The preset adds starter folders and documents. You can change their [roles](structure.md#levels) and rearrange them in the binder.
 - **Import…** opens a list of formats. Choose **Scrivener project (.scriv)** to [import a project](export.md#importing-a-scrivener-project), or choose Word, OpenDocument, Rich Text, Markdown or plain text to [preview a manuscript](export.md#importing-a-manuscript).
 - **Choose theme…** previews colors as you move through the list. Press `Enter` to keep a theme or `Escape` to cancel.

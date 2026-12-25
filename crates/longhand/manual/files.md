@@ -41,7 +41,7 @@ This version opens single novels in **format 4** and [series](structure.md#writi
 `stats/sessions.jsonl` is written as you write; see
 [Writing sessions](goals.md#writing-sessions).
 
-**Start writing** creates one chapter holding one scene, the Codex's 16
+**Start writing…** creates one chapter holding one scene, the Codex's 16
 built-in top-level types (plus Main, Supporting and Minor character subtypes)
 and its first commit.
 

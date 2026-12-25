@@ -836,7 +836,17 @@ impl Platform for LinuxPlatform {
                     "Open File"
                 };
 
-                let request = match ashpd::desktop::file_chooser::OpenFileRequest::default()
+                // longhand: pass the initial directory to the desktop portal.
+                let chooser = match ashpd::desktop::file_chooser::OpenFileRequest::default()
+                    .current_folder::<PathBuf>(options.directory)
+                {
+                    Ok(chooser) => chooser,
+                    Err(err) => {
+                        let _ = done_tx.send(Err(err.into()));
+                        return;
+                    }
+                };
+                let request = match chooser
                     .identifier(identifier.await)
                     .modal(true)
                     .title(title)

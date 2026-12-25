@@ -101,10 +101,11 @@ Both places, their search and the reset buttons are built from it.
 - **Key bindings** (milestone 12): every command and its keys, to change;
   a page of its own, not built from the registry
   ([Keymaps](keymaps.md#the-key-binding-editor-milestone-12)).
-- **Startup** has two settings. **Startup view** (`[startup] open`) offers
+- **Startup** has three settings. **Startup view** (`[startup] open`) offers
   Resume, Progress, Timeline, Findings, Corkboard, Outline or Nothing.
   **When Longhand starts** (`[startup] launch`) offers Welcome screen
   (the default) or Last project when [starting without a project](README.md#startup).
+  **Default project folder** (`[startup] projects_dir`) sets the parent folder for new projects and the starting folder for Open project.
 - **Agents** holds the [external agent](../agents/launch.md) default, status
   button visibility, terminal, executable overrides, OpenCode version and
   custom command. Only the writer's settings can select an executable.

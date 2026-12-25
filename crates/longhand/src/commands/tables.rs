@@ -5,7 +5,7 @@
 /// when the command asks for something before it acts.
 pub(super) const TITLES: &[(&str, &str)] = &[
     ("longhand::NewProject", "Customize project…"),
-    ("longhand::QuickStartProject", "Start writing"),
+    ("longhand::QuickStartProject", "Start writing…"),
     ("longhand::OpenProject", "Open project…"),
     ("longhand::OpenArchive", "Open project archive…"),
     ("longhand::ImportScrivener", "Import Scrivener project…"),

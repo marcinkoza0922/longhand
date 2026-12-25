@@ -263,7 +263,7 @@ Every command, with its key in your keymap.
 | **Open the keyboard reference** | {workspace::KeyboardReference} |
 | **Open the sample novel** | {longhand::OpenSampleNovel} |
 | **Reset sample novel…** | {longhand::ResetSampleNovel} |
-| **Start writing** | {longhand::QuickStartProject} |
+| **Start writing…** | {longhand::QuickStartProject} |
 | **Customize project…** | {longhand::NewProject} |
 | **Open project…** | {longhand::OpenProject} |
 | **Open recent project…** | {longhand::OpenRecent} |

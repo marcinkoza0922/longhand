@@ -348,6 +348,7 @@ impl SettingsView {
             // Its switches are reached with Tab.
             Control::Templates | Control::World | Control::Rules { .. } | Control::Guidelines => {}
             Control::Levels | Control::Fields => self.show_page("Schemas", window, cx),
+            Control::Folder => self.choose_folder(setting, cx),
             Control::Cover => self.choose_cover(setting, cx),
             Control::Number(_)
             | Control::Text { .. }
@@ -366,6 +367,7 @@ impl SettingsView {
             }
         }
     }
+
 
     fn choose_cover(&mut self, setting: &'static Setting, cx: &mut Context<Self>) {
         let Some(root) = self.source.project_root(cx) else { return };
@@ -417,7 +419,7 @@ impl SettingsView {
             }
             // Its presets are the way back.
             Control::Levels | Control::Fields | Control::Templates | Control::World => false,
-            Control::Cover
+            Control::Folder | Control::Cover
             | Control::Switch
             | Control::Choice(_)
             | Control::Number(_)

@@ -122,6 +122,7 @@ What to do with an image you add to `research/` (see [Adding research](files.md#
 |---|---|---|---|
 | `open` | `"last-position"` | Choose `"last-position"` to resume where you left off, or use `"progress"`, `"timeline"`, `"findings"`, `"corkboard"`, `"outline"` or `"none"`. Projects can override this setting. | Settings › Startup › Startup view |
 | `launch` | `"welcome"` | What Longhand does when started without a project to open: `"welcome"` (the welcome screen, with your recent projects) or `"last-project"` (open the project you had open last). | Settings › Startup › When Longhand starts |
+| `projects_dir` | `~/Documents/Longhand Projects` | Parent folder for new projects and the starting folder for Open project. Use an absolute path. | Settings › Startup › Default project folder |
 
 See [Startup](settings.md#startup).
 

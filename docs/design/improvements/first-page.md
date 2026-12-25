@@ -4,7 +4,7 @@ The [novelist’s review](novelist-review.md#can-i-just-start-writing) asks
 how to get the first words down, plan a novel or bring in a draft. The
 [welcome screen](../ui/README.md#the-welcome-screen) offers all three.
 
-- **Start writing** opens a blank scene with the keyboard in the prose.
+- **Start writing…** asks for a title and save folder, then opens a blank scene with the keyboard in the prose.
   The inspector starts collapsed. Its [rail](../ui/page-and-panels.md#collapsible-sidebars)
   stays visible, and the usual per-project UI state remembers the choice.
 - **Customize project…** lets the writer choose a name, folder, structure

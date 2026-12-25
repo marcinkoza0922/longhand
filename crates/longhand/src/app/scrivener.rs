@@ -43,6 +43,7 @@ impl LonghandApp {
     pub(super) fn on_import_scrivener(&mut self, _: &ImportScrivener, window: &mut Window, cx: &mut Context<Self>) {
         // A `.scriv` is a folder (a package on macOS): the folder picker.
         let paths = cx.prompt_for_paths(PathPromptOptions {
+            directory: None,
             files: false,
             directories: true,
             multiple: false,

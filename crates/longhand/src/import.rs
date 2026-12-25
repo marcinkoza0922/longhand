@@ -78,6 +78,7 @@ pub fn choose_manuscript(
     cx: &mut App,
 ) -> impl Future<Output = Result<Option<PathBuf>, String>> + use<> {
     let paths = cx.prompt_for_paths(PathPromptOptions {
+        directory: None,
         files: true,
         directories: false,
         multiple: false,

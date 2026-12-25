@@ -341,6 +341,7 @@ impl LonghandApp {
         // An archive too, where the system's dialog can offer files and
         // folders at once (not the Linux portal's: Open project archive…).
         let paths = cx.prompt_for_paths(PathPromptOptions {
+            directory: Some(cx.global::<Config>().startup.projects_dir()),
             files: cx.can_select_mixed_files_and_dirs(),
             directories: true,
             multiple: false,
@@ -356,6 +357,7 @@ impl LonghandApp {
 
     fn on_open_archive(&mut self, _: &OpenArchive, window: &mut Window, cx: &mut Context<Self>) {
         let paths = cx.prompt_for_paths(PathPromptOptions {
+            directory: None,
             files: true,
             directories: false,
             multiple: false,
@@ -378,11 +380,11 @@ impl LonghandApp {
     }
 
     fn on_new_project(&mut self, _: &NewProject, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_new_project_dialog(window, cx);
+        self.open_new_project_dialog(false, window, cx);
     }
 
     fn on_quick_start(&mut self, _: &QuickStartProject, window: &mut Window, cx: &mut Context<Self>) {
-        self.quick_start_project(window, cx);
+        self.open_new_project_dialog(true, window, cx);
     }
 
     // ---- The welcome screen's palette ---------------------------------------

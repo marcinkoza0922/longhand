@@ -130,6 +130,7 @@ fn render_actions(cx: &mut Context<LonghandApp>) -> Div {
     let button = |id: &'static str, label: &'static str, tip: &str, action: &dyn Action| {
         let run = action.boxed_clone();
         Button::new(id)
+            .debug_selector(move || id.to_owned())
             .label(label)
             .tooltip(crate::keys::tooltip(tip, action, cx))
             .on_click(move |_, window, cx| window.dispatch_action(run.boxed_clone(), cx))
@@ -141,7 +142,7 @@ fn render_actions(cx: &mut Context<LonghandApp>) -> Div {
         .child(
             button(
                 "quick-start-project",
-                "Start writing",
+                "Start writing…",
                 "Create a blank novel and open the first scene",
                 &QuickStartProject,
             )

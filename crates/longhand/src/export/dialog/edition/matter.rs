@@ -89,6 +89,7 @@ impl Designer {
                                 let Some(ws) = this.workspace.upgrade() else { return };
                                 let root = ws.read(cx).project().root().to_path_buf();
                                 let paths = cx.prompt_for_paths(PathPromptOptions {
+                                    directory: None,
                                     files: true,
                                     directories: false,
                                     multiple: false,

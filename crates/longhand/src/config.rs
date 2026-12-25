@@ -43,6 +43,25 @@ pub struct StartupConfig {
     pub open: longhand_core::manifest::StartupOpen,
     /// What Longhand does when it starts without a project to open.
     pub launch: Launch,
+    /// Parent folder for new projects and the Open project picker.
+    #[serde(deserialize_with = "project_directory")]
+    pub projects_dir: Option<PathBuf>,
+}
+
+fn project_directory<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<PathBuf>, D::Error> {
+    Ok(Option::<PathBuf>::deserialize(deserializer)?.filter(|path| !path.as_os_str().is_empty()))
+}
+
+impl StartupConfig {
+    pub fn projects_dir(&self) -> PathBuf {
+        self.projects_dir.clone().unwrap_or_else(Self::default_projects_dir)
+    }
+
+    pub fn default_projects_dir() -> PathBuf {
+        std::env::var_os("HOME")
+            .map(|home| PathBuf::from(home).join("Documents").join("Longhand Projects"))
+            .unwrap_or_else(|| PathBuf::from("Longhand Projects"))
+    }
 }
 
 /// `[startup] launch`: what Longhand shows when started without a project.

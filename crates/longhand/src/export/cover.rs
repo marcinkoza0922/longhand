@@ -52,6 +52,7 @@ pub(crate) fn choose<T: 'static>(
     then: impl FnOnce(&mut T, Result<String, String>, &mut Context<T>) + 'static,
 ) {
     let paths = cx.prompt_for_paths(PathPromptOptions {
+        directory: None,
         files: true,
         directories: false,
         multiple: false,

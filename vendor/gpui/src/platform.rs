@@ -3161,6 +3161,9 @@ pub enum TextRenderingMode {
 /// The options that can be configured for a file dialog prompt
 #[derive(Clone, Debug)]
 pub struct PathPromptOptions {
+    // longhand: let the caller suggest the initial folder.
+    /// Initial directory for platforms that support it.
+    pub directory: Option<PathBuf>,
     /// Should the prompt allow files to be selected?
     pub files: bool,
     /// Should the prompt allow directories to be selected?

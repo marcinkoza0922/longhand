@@ -12,6 +12,29 @@ use super::{Field, FieldInput, SettingsView};
 use crate::settings::registry::{self, Control, Lit, NumberRange, Scope, Setting, number, same};
 
 impl SettingsView {
+    pub(super) fn choose_folder(&mut self, setting: &'static Setting, cx: &mut Context<Self>) {
+        let paths = cx.prompt_for_paths(PathPromptOptions {
+            directory: Some(cx.global::<crate::config::Config>().startup.projects_dir()),
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some("Choose folder".into()),
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = paths.await else { return };
+            let Some(dir) = paths.into_iter().next() else { return };
+            this.update(cx, |this, cx| {
+                if let Some(path) = dir.to_str() {
+                    this.write(setting, Some(toml::Value::String(path.to_owned())), cx);
+                } else {
+                    this.set_error(setting.key, Some("Choose a folder with a UTF-8 path.".into()), cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     /// Make `setting`'s text field if it has none, and show its value in it
     /// unless the writer is typing there.
     pub(super) fn sync_field(&mut self, setting: &'static Setting, window: &mut Window, cx: &mut Context<Self>) {
@@ -83,6 +106,7 @@ impl SettingsView {
             | Control::Theme { .. }
             | Control::Font { .. }
             | Control::Options { .. }
+            | Control::Folder
             | Control::Cover
             | Control::Fields | Control::Templates | Control::Levels | Control::World
             | Control::Rules { .. }
@@ -276,6 +300,7 @@ pub(crate) fn value_label(setting: &Setting, value: Option<&toml::Value>) -> Str
         (Control::Theme { absent, .. } | Control::Font { absent } | Control::Options { absent }, None) => {
             (*absent).to_owned()
         }
+        (Control::Folder, None) => crate::config::StartupConfig::default_projects_dir().display().to_string(),
         (Control::Key, Some(toml::Value::String(key))) => key_label(key),
         (Control::Number(_), Some(value)) => number(value).map_or_else(|| plain(value), format_number),
         (_, Some(value)) => plain(value),

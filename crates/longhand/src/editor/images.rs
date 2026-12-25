@@ -394,6 +394,7 @@ impl SceneEditor {
             return;
         }
         let rx = cx.prompt_for_paths(PathPromptOptions {
+            directory: None,
             files: true,
             directories: false,
             multiple: false,

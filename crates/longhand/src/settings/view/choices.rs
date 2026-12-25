@@ -227,6 +227,7 @@ impl SettingsView {
             | Control::Date
             | Control::Key
             | Control::Rules { .. }
+            | Control::Folder
             | Control::Cover
             | Control::Fields | Control::Templates | Control::Levels | Control::World
             | Control::Multiline { .. } | Control::Guidelines => {}
@@ -245,6 +246,7 @@ impl SettingsView {
             | Control::Font { .. }
             | Control::Options { .. }
             | Control::Rules { .. }
+            | Control::Folder
             | Control::Cover
             | Control::Fields | Control::Templates | Control::Levels | Control::World
             | Control::Multiline { .. } | Control::Guidelines => values.iter().position(|(_, _, value)| same(value.as_ref(), current)),
@@ -293,6 +295,7 @@ impl SettingsView {
             | Control::Key
             | Control::Options { .. }
             | Control::Rules { .. }
+            | Control::Folder
             | Control::Cover
             | Control::Fields | Control::Templates | Control::Levels | Control::World
             | Control::Multiline { .. } | Control::Guidelines => (px(200.), px(240.)),
