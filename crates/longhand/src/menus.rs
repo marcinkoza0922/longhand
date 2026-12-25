@@ -132,6 +132,7 @@ pub struct MenuToggles {
     pub review_mode: bool,
     pub typewriter: bool,
     pub has_cuts: bool,
+    pub two_panes: bool,
 }
 
 impl Global for MenuToggles {}
@@ -191,8 +192,10 @@ fn items(items: &[Item], options: Options, cx: &App) -> Vec<MenuItem> {
 fn command_item(label: &str, command: &str, checked: bool, cx: &App) -> Option<MenuItem> {
     let action = cx.build_action(command, None).ok()?;
     let name = label.to_owned().into();
+    let toggles = cx.try_global::<MenuToggles>();
     let disabled = crate::editor::ProseSelection::shown(cx).lacks(command).is_some()
-        || (command == "workspace::ShowCuts" && !cx.try_global::<MenuToggles>().is_some_and(|t| t.has_cuts));
+        || (command == "workspace::ShowCuts" && !toggles.is_some_and(|t| t.has_cuts))
+        || (command == "workspace::ClosePane" && !toggles.is_some_and(|t| t.two_panes));
     Some(MenuItem::Action { name, action, os_action: None, checked, disabled })
 }
 

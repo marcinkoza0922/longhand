@@ -153,3 +153,12 @@ fn clean_page_is_temporary_in_focus_mode(cx: &mut TestAppContext) {
     keys(cx, "ctrl-alt-h");
     assert!(!clean(cx));
 }
+
+#[gpui::test]
+fn escape_exits_focus_mode(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    keys(cx, "ctrl-alt-z");
+    assert!(workspace.read_with(cx, |ws, _| ws.in_focus_mode()));
+    keys(cx, "escape");
+    assert!(!workspace.read_with(cx, |ws, _| ws.in_focus_mode()));
+}

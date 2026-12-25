@@ -28,7 +28,7 @@ impl ProseSelection {
             }
             "workspace::MoveToCuts" if !self.scene || !self.nonblank => Some("with prose selected in a scene"),
             "workspace::SendSelectionToNotes" if !self.nonblank => Some("with prose selected"),
-            "scene_editor::GoToEntity" if !self.codex_entry => Some("on a linked name"),
+            "scene_editor::GoToEntity" | "scene_editor::DontLinkHere" if !self.codex_entry => Some("on a linked name"),
             _ => None,
         }
     }

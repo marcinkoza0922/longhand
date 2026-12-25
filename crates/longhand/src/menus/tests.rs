@@ -143,10 +143,18 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
                 _ => None,
             })
         };
+        let unlink_entry_disabled = |menu: &Menu| {
+            menu.items.iter().find_map(|item| match item {
+                MenuItem::Action { name, disabled, .. } if name.as_ref() == "Unlink Entry" => Some(*disabled),
+                _ => None,
+            })
+        };
         assert_eq!(go_to_entry_disabled(go), Some(true));
+        assert_eq!(unlink_entry_disabled(find(&menus, "Story")), Some(true));
         cx.set_global(crate::editor::ProseSelection { codex_entry: true, ..Default::default() });
         let menus_on_entry = build(Options { project: true, mnemonics: false }, cx);
         assert_eq!(go_to_entry_disabled(find(&menus_on_entry, "Go")), Some(false));
+        assert_eq!(unlink_entry_disabled(find(&menus_on_entry, "Story")), Some(false));
         cx.set_global(crate::editor::ProseSelection::default());
         let story = find(&menus, "Story");
         let story_labels = labels(story);
@@ -156,9 +164,22 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
         assert!(story_labels.contains(&"Unlink Entry".to_owned()));
         assert!(!story_labels.contains(&"Don't Link Here".to_owned()));
         let view = labels(find(&menus, "View"));
+        assert!(view.contains(&"Open Item in Other Pane".to_owned()));
+        assert!(!view.contains(&"Open Selection in Other Pane".to_owned()));
         assert!(view.contains(&"Continuous Draft".to_owned()));
         assert!(view.contains(&"Review Mode".to_owned()));
         assert!(view.contains(&"History".to_owned()));
+        let close_pane_disabled = |menu: &Menu| {
+            menu.items.iter().find_map(|item| match item {
+                MenuItem::Action { name, disabled, .. } if name.as_ref() == "Close Pane" => Some(*disabled),
+                _ => None,
+            })
+        };
+        assert_eq!(close_pane_disabled(find(&menus, "View")), Some(true));
+        cx.set_global(super::MenuToggles { two_panes: true, ..Default::default() });
+        let menus_two_panes = build(Options { project: true, mnemonics: false }, cx);
+        assert_eq!(close_pane_disabled(find(&menus_two_panes, "View")), Some(false));
+        cx.set_global(super::MenuToggles::default());
         assert_eq!(
             labels(submenu(story, "Revision Pass")),
             [
@@ -319,6 +340,7 @@ fn view_toggles_reflect_menu_toggles_and_typewriter(cx: &mut TestAppContext) {
             review_mode: true,
             typewriter: false,
             has_cuts: false,
+            two_panes: false,
         });
         assert_eq!(checked(cx), ["Binder *", "Bottom Panel *", "Review Mode *"]);
 
@@ -331,6 +353,7 @@ fn view_toggles_reflect_menu_toggles_and_typewriter(cx: &mut TestAppContext) {
             review_mode: false,
             typewriter: true,
             has_cuts: false,
+            two_panes: false,
         });
         assert_eq!(checked(cx), ["Inspector *", "Focus Mode *", "Typewriter Scrolling *"]);
     });
