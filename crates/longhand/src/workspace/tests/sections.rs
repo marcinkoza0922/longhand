@@ -159,7 +159,9 @@ fn the_page_works_from_the_keyboard(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert!(workspace.read_with(cx, |ws, _| ws.novel_settings_view()).is_some(), "Enter doesn't close the dialog");
-    assert!(cx.debug_bounds("schema-level:folder").is_some(), "opened the unified Schemas tree");
-    assert!(cx.debug_bounds("schema-level:document").is_some());
+    assert!(cx.debug_bounds("schema-codex").is_some(), "opened the Codex Schemas tree");
+    assert!(cx.debug_bounds("schema-codex:character").is_some());
+    assert!(cx.debug_bounds("schema-level:folder").is_none());
+    assert!(cx.debug_bounds("schema-level:document").is_none());
     assert!(cx.debug_bounds("tree-add-top-level").is_none());
 }

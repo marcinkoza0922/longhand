@@ -9,7 +9,7 @@ use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
-use longhand_core::entity::EntityType;
+use longhand_core::entity::{EntityType, builtins};
 use longhand_core::{Project, Slug};
 
 use super::{Page, SchemaNode};
@@ -17,6 +17,9 @@ use crate::type_editor::TypeEditor;
 
 /// Why a Codex type cannot currently be deleted, or `None` if it can.
 pub(in crate::workspace) fn codex_delete_block_reason(p: &Project, id: &Slug) -> Option<String> {
+    if builtins::is_builtin_top_level(id) {
+        return Some("Built-in Codex types cannot be deleted".into());
+    }
     let subtypes = p.entity_type_children(Some(id)).len();
     if subtypes > 0 {
         return Some(format!(
@@ -144,7 +147,7 @@ impl Page {
         &mut self,
         id: &Slug,
         key: &str,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let Some(ws) = self.workspace.upgrade() else { return };
@@ -153,6 +156,7 @@ impl Page {
             let resolved = ws.project.entity_type_resolved_fields(id);
             let currently_hidden = resolved.iter().find(|f| f.def.key == key).is_some_and(|f| f.hidden);
             ws.project.set_entity_field_visible(id, key, currently_hidden).map_err(|e| e.to_string())?;
+            ws.refresh_open_schemas(id, window, cx);
             ws.codex_changed(cx);
             ws.schedule_commit(cx);
             Ok(())
@@ -167,24 +171,12 @@ impl Page {
         let header = h_flex()
             .gap_2()
             .items_center()
-            .child(div().flex_1().text_base().font_semibold().child("Codex"))
-            .child(
-                Button::new("codex-root-new-type")
-                    .xsmall()
-                    .outline()
-                    .icon(IconName::Plus)
-                    .label("New type…")
-                    .on_click(cx.listener(|this, _, w, cx| {
-                        if let Some(ws) = this.workspace.upgrade() {
-                            ws.update(cx, |ws, cx| ws.new_schema_type(w, cx));
-                        }
-                    })),
-            );
+            .child(div().flex_1().text_base().font_semibold().child("Codex"));
 
         let intro = div()
             .text_sm()
             .text_color(theme.muted_foreground)
-            .child("Shape the types in your Codex. Add types and subtypes, drag types in the tree to reparent them, or select a type to edit its fields.");
+            .child("Shape the types in your Codex. Select a type to show or hide built-in fields, add custom fields, or create subtypes.");
 
         let mut list = v_flex().gap_1().child(
             div()
@@ -207,9 +199,7 @@ impl Page {
             let meta = parts.join(" · ");
             let id_sel = (*id).clone();
             let id_vis = (*id).clone();
-            let id_del = (*id).clone();
             let shown_when_empty = ty.is_shown_when_empty(id);
-            let block = codex_delete_block_reason(p, id);
             let icon = crate::assets::type_icon(p.entity_type_effective_icon(id));
             list = list.child(
                 h_flex()
@@ -245,19 +235,6 @@ impl Page {
                                     this.toggle_show_when_empty(&id_vis, *on, w, cx);
                                 })
                             }),
-                    )
-                    .child(
-                        Button::new(SharedString::from(format!("codex-root-delete-{id}")))
-                            .xsmall()
-                            .danger()
-                            .label("Delete")
-                            .disabled(block.is_some())
-                            .tooltip(block.unwrap_or_else(|| "Delete this type".into()))
-                            .on_click(cx.listener(move |this, _, w, cx| {
-                                if let Some(ws) = this.workspace.upgrade() {
-                                    ws.update(cx, |ws, cx| ws.delete_entity_type(id_del.clone(), w, cx));
-                                }
-                            })),
                     ),
             );
         }
@@ -294,16 +271,72 @@ impl Page {
             1 => "1 entry".to_owned(),
             n => format!("{n} entries"),
         };
-        let meta = match ty.parent.as_ref().and_then(|pid| p.entity_type(pid)) {
-            Some(parent) => format!("Subtype of {} · codex/types/{id}.toml · {usage}", parent.name),
-            None => format!("codex/types/{id}.toml · {usage}"),
+        let is_builtin = builtins::is_builtin_top_level(id);
+        let meta = if is_builtin {
+            format!("Built-in type · codex/types/{id}.toml · {usage}")
+        } else {
+            match ty.parent.as_ref().and_then(|pid| p.entity_type(pid)) {
+                Some(parent) => format!("Subtype of {} · codex/types/{id}.toml · {usage}", parent.name),
+                None => format!("codex/types/{id}.toml · {usage}"),
+            }
         };
         let icon = crate::assets::type_icon(p.entity_type_effective_icon(id));
         let id_vis = id.clone();
+        let id_sub = id.clone();
         let id_del = id.clone();
         let shown_when_empty = ty.is_shown_when_empty(id);
         let block = codex_delete_block_reason(p, id);
         let del_selector = format!("delete-type-{id}");
+        let mut actions = h_flex()
+            .gap_2()
+            .items_center()
+            .flex_wrap()
+            .child(
+                Button::new("schema-details")
+                    .debug_selector(|| "schema-details".into())
+                    .xsmall()
+                    .outline()
+                    .label("Type details…")
+                    .on_click(cx.listener(|this, _, w, cx| this.edit_details(w, cx))),
+            )
+            .child(
+                Button::new("schema-add-subtype")
+                    .debug_selector(|| "schema-add-subtype".into())
+                    .xsmall()
+                    .outline()
+                    .icon(IconName::Plus)
+                    .label("Add subtype…")
+                    .on_click(cx.listener(move |this, _, w, cx| {
+                        if let Some(ws) = this.workspace.upgrade() {
+                            ws.update(cx, |ws, cx| ws.new_schema_subtype(Some(id_sub.clone()), w, cx));
+                        }
+                    })),
+            );
+        if !is_builtin {
+            actions = actions.child(
+                Button::new(SharedString::from(del_selector.clone()))
+                    .debug_selector(move || del_selector)
+                    .xsmall()
+                    .danger()
+                    .label("Delete")
+                    .disabled(block.is_some())
+                    .tooltip(block.unwrap_or_else(|| "Delete this type".into()))
+                    .on_click(cx.listener(move |this, _, w, cx| {
+                        if let Some(ws) = this.workspace.upgrade() {
+                            ws.update(cx, |ws, cx| ws.delete_entity_type(id_del.clone(), w, cx));
+                        }
+                    })),
+            );
+        }
+        actions = actions.child(
+            Checkbox::new("codex-type-show-when-empty")
+                .debug_selector(|| "codex-type-show-when-empty".into())
+                .checked(shown_when_empty)
+                .label("Show in binder when empty")
+                .on_click(cx.listener(move |this, on: &bool, w, cx| {
+                    this.toggle_show_when_empty(&id_vis, *on, w, cx);
+                })),
+        );
         let header = v_flex()
             .gap_1()
             .child(
@@ -315,47 +348,11 @@ impl Page {
                     .child(div().text_base().font_semibold().child(ty.name.clone()))
                     .child(div().text_xs().text_color(theme.muted_foreground).child(meta)),
             )
-            .child(
-                h_flex()
-                    .gap_2()
-                    .items_center()
-                    .flex_wrap()
-                    .child(
-                        Button::new("schema-details")
-                            .debug_selector(|| "schema-details".into())
-                            .xsmall()
-                            .outline()
-                            .label("Type details…")
-                            .on_click(cx.listener(|this, _, w, cx| this.edit_details(w, cx))),
-                    )
-                    .child(
-                        Button::new(SharedString::from(del_selector.clone()))
-                            .debug_selector(move || del_selector)
-                            .xsmall()
-                            .danger()
-                            .label("Delete")
-                            .disabled(block.is_some())
-                            .tooltip(block.unwrap_or_else(|| "Delete this type".into()))
-                            .on_click(cx.listener(move |this, _, w, cx| {
-                                if let Some(ws) = this.workspace.upgrade() {
-                                    ws.update(cx, |ws, cx| ws.delete_entity_type(id_del.clone(), w, cx));
-                                }
-                            })),
-                    )
-                    .child(
-                        Checkbox::new("codex-type-show-when-empty")
-                            .debug_selector(|| "codex-type-show-when-empty".into())
-                            .checked(shown_when_empty)
-                            .label("Show in binder when empty")
-                            .on_click(cx.listener(move |this, on: &bool, w, cx| {
-                                this.toggle_show_when_empty(&id_vis, *on, w, cx);
-                            })),
-                    ),
-            );
+            .child(actions);
 
         v_flex()
             .gap_3()
             .child(header)
-            .child(self.render_codex_field_list(id, format!("{} fields", ty.name), p, cx))
+            .child(self.render_codex_field_list(id, p, cx))
     }
 }

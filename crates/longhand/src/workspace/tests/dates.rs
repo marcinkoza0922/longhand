@@ -32,10 +32,10 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspa
     for (path, text) in [
         ("codex/events/trial.md", "---\nid: trial\ntype: event\nname: The trial\n---\n"),
         (
-            "codex/types/person.toml",
-            "name = \"Person\"\nplural = \"people\"\n[[field]]\nkey = \"born\"\nkind = \"date\"\n",
+            "codex/types/character-person.toml",
+            "name = \"Person\"\nplural = \"people\"\nparent = \"character\"\n",
         ),
-        ("codex/people/mara.md", "---\nid: mara\ntype: person\nname: Mara\nborn: \"1158\"\n---\n"),
+        ("codex/people/mara.md", "---\nid: mara\ntype: character-person\nname: Mara\nborn: \"1158\"\n---\n"),
     ] {
         fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
         fs::write(root.join(path), text).unwrap();

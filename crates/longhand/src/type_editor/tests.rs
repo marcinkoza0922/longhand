@@ -16,6 +16,7 @@ name = "Item"
 plural = "items"
 icon = "box"
 color = "amber"
+parent = "concept"
 
 [[field]]
 key = "aliases"
@@ -50,9 +51,9 @@ fn open(cx: &mut TestAppContext) -> (Entity<TypeEditor>, Rc<RefCell<usize>>, &mu
         let (slot, changes) = (slot.clone(), changes.clone());
         move |window, cx| {
             let mut ty: EntityType = toml::from_str(ITEM).unwrap();
-            ty.id = Some(slug("item"));
+            ty.id = Some(slug("concept-item"));
             let usage = TypeUsage { entities: 3 };
-            let editor = cx.new(|cx| TypeEditor::new(slug("item"), ty, usage, window, cx));
+            let editor = cx.new(|cx| TypeEditor::new(slug("concept-item"), ty, usage, window, cx));
             cx.observe(&editor, move |_, _, _| *changes.borrow_mut() += 1).detach();
             *slot.borrow_mut() = Some(editor.clone());
             gpui_kit::base::Root::new(editor, window, cx)
@@ -81,7 +82,7 @@ fn set(input: impl Fn(&TypeEditor) -> Entity<InputState>, value: &str, editor: &
 fn loads_and_keeps_what_it_does_not_edit(cx: &mut TestAppContext) {
     let (editor, changes, cx) = open(cx);
     let ty = result(&editor, cx).unwrap();
-    assert_eq!(ty.id, Some(slug("item")));
+    assert_eq!(ty.id, Some(slug("concept-item")));
     assert_eq!((ty.name.as_str(), ty.plural.as_str(), ty.icon.as_deref()), ("Item", "items", Some("box")));
     assert_eq!(ty.extra.get("color").and_then(|v| v.as_str()), Some("amber"));
     assert_eq!(keys(&editor, cx), ["aliases", "owner", "state"]);

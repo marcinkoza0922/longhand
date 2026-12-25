@@ -239,23 +239,39 @@ fn deleting_an_entity_asks_and_commits_first(cx: &mut TestAppContext) {
 #[gpui::test]
 fn entity_types_with_children_cannot_be_deleted(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
+    // Built-in top-level types cannot be deleted at all.
     select(&workspace, BinderRef::EntityType(slug("character")), cx);
+    workspace.read_with(cx, |ws, _| {
+        assert!(!ws.can_delete(&BinderRef::EntityType(slug("character"))));
+    });
     cx.simulate_keystrokes("ctrl-1 delete");
     cx.run_until_parked();
-    assert!(root.join("codex/types/character.toml").is_file(), "type with children is kept");
+    assert!(root.join("codex/types/character.toml").is_file(), "built-in type is kept");
+
+    // A subtype with children cannot be deleted.
+    let (parent_id, sub_id) = workspace.update(cx, |ws, cx| {
+        let p = ws.project.create_entity_subtype(&slug("concept"), "Group").unwrap();
+        let c = ws.project.create_entity_subtype(&p, "Note").unwrap();
+        ws.codex_changed(cx);
+        (p, c)
+    });
+    workspace.update_in(cx, |ws, window, cx| ws.on_toggle_empty_types(&ToggleEmptyTypes, window, cx));
+    select(&workspace, BinderRef::EntityType(parent_id.clone()), cx);
+    cx.simulate_keystrokes("ctrl-1 delete");
+    cx.run_until_parked();
+    assert!(root.join(format!("codex/types/{parent_id}.toml")).is_file(), "subtype with children is kept");
     workspace.read_with(cx, |ws, _| {
         let notice = ws.notice.as_deref().unwrap_or_default();
         assert!(notice.contains("Can't delete"), "{notice:?}");
     });
 
-    // An empty one, not listed until asked for.
-    workspace.update_in(cx, |ws, window, cx| ws.on_toggle_empty_types(&ToggleEmptyTypes, window, cx));
-    select(&workspace, BinderRef::EntityType(slug("concept")), cx);
+    // An empty subtype can be deleted.
+    select(&workspace, BinderRef::EntityType(sub_id.clone()), cx);
     cx.simulate_keystrokes("ctrl-1 delete");
     cx.run_until_parked();
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert!(!root.join("codex/types/concept.toml").exists());
+    assert!(!root.join(format!("codex/types/{sub_id}.toml")).exists());
 }
 
 #[gpui::test]
@@ -266,8 +282,8 @@ fn new_entity_type_opens_the_type_editor(cx: &mut TestAppContext) {
     cx.simulate_input("Ship");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert!(root.join("codex/types/ship.toml").is_file());
-    assert!(cx.debug_bounds("add-field-codex:ship").is_some());
+    assert!(root.join("codex/types/concept-ship.toml").is_file());
+    assert!(cx.debug_bounds("add-field-codex:concept-ship").is_some());
 }
 
 #[gpui::test]

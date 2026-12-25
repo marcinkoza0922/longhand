@@ -78,7 +78,7 @@ fn character_appearance_defaults_to_human_and_uses_custom_species_table(cx: &mut
 
     // Define a separate appearance table for another species and link Mara to it.
     let dragonkin = workspace.update(cx, |ws, cx| {
-        let id = ws.project.create_entity(&slug("species"), "Dragonkin").unwrap();
+        let id = ws.project.create_entity(&slug("race"), "Dragonkin").unwrap();
         let mut sp_meta = ws.project.entity(&id).unwrap().meta().clone();
         let custom = vec![
             AppearanceTraitDef::new("scale_color", "Scale color", "e.g. iridescent bronze"),

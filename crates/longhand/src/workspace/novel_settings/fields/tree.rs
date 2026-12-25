@@ -1,13 +1,11 @@
-//! Flat manuscript field targets and the nested, editable Codex types.
-
-use std::collections::BTreeSet;
+//! The nested, editable Codex types tree.
 
 use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
-use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, StyledExt as _, v_flex};
 use gpui_kit::*;
+use longhand_core::entity::builtins;
 use longhand_core::{Project, Slug};
 
 use super::dragging::{DraggedSchema, TreeDrop};
@@ -17,132 +15,24 @@ use super::{Page, SchemaNode};
 impl Page {
     pub(super) fn render_tree(&self, p: &Project, cx: &Context<Self>) -> Stateful<Div> {
         let theme = cx.theme();
-        let [project_color, codex_color] = crate::theme::section_colors(cx);
+        let [_, codex_color] = crate::theme::section_colors(cx);
         let mut rows: Vec<AnyElement> = Vec::new();
-
-        // ---- Project root ----
-        let project_open = self.is_expanded("project", false);
-        let levels = p.levels();
-        let project_root = self
-            .root_row(
-                "project",
-                "schema-project",
-                "Manuscript",
-                LucideIcon::BookOpen.path(),
-                project_color,
-                project_open,
-                self.node == SchemaNode::Project,
-                false,
-                None,
-                cx.listener(|this, _, _, cx| this.select_node(SchemaNode::Project, cx)),
-                cx,
-            );
-        rows.push(project_root.into_any_element());
-
-        if project_open {
-            // Standard manuscript planning targets are Folder and Document, plus any
-            // legacy level target that already has custom fields defined on disk.
-            let visible_levels: Vec<_> = levels
-                .field_types()
-                .filter(|level| matches!(level.id.as_str(), "folder" | "document"))
-                .collect();
-            for level in visible_levels {
-                let id = level.id.clone();
-                let key = format!("level:{id}");
-                let count = self.definitions_for(&key, p).len();
-                let icon = match id.as_str() {
-                    "folder" => LucideIcon::Folder,
-                    "document" | "scene" => LucideIcon::FileText,
-                    _ => LucideIcon::BookOpen,
-                };
-                rows.push(self.branch_row(
-                    &key, format!("schema-{key}"), 1, &level.name,
-                    BranchStyle {
-                        icon_path: icon.path(), icon_color: project_color, label_color: None,
-                        count_badge: (count > 0).then(|| count.to_string()), drop_mark: DropMark::None,
-                    },
-                    false, false, self.node == SchemaNode::Level(id.clone()), None,
-                    |_, _, _| {},
-                    cx.listener(move |this, _, _, cx| this.select_node(SchemaNode::Level(id.clone()), cx)), cx,
-                ).into_any_element());
-            }
-            // Orphaned fields for removed levels (or legacy "scene" fields when no `scene` level exists).
-            let missing: BTreeSet<String> = BTreeSet::new();
-            for target in missing {
-                let selected = self.node == SchemaNode::MissingLevel(target.clone());
-                let label = format!("Missing {target}");
-                let t_click = target.clone();
-                rows.push(
-                    h_flex()
-                        .id(SharedString::from(format!("tree-missing-{target}")))
-                        .pl(px(24.))
-                            .pr_2()
-                            .py_1()
-                            .mx_1()
-                            .gap_1p5()
-                            .rounded_sm()
-                            .cursor_pointer()
-                            .when(selected, |row| row.bg(theme.list_active).font_semibold())
-                            .hover(|row| row.bg(theme.list_hover))
-                            .child(div().text_xs().text_color(theme.warning).child("●"))
-                            .child(div().flex_1().min_w_0().text_sm().truncate().child(label))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.select_node(SchemaNode::MissingLevel(t_click.clone()), cx);
-                            }))
-                            .into_any_element(),
-                    );
-            }
-        }
-
-        // Subtle divider between Project and Codex.
-        rows.push(div().my_2().mx_3().h(px(1.)).bg(theme.border).into_any_element());
 
         // ---- Codex root ----
         let codex_open = self.is_expanded("codex", false);
-        let codex_root = self
-            .root_row(
-                "codex",
-                "schema-codex",
-                "Codex",
-                LucideIcon::Library.path(),
-                codex_color,
-                codex_open,
-                self.node == SchemaNode::Codex,
-                self.tree_drop == Some(TreeDrop::CodexRoot),
-                Some(
-                    Button::new("schema-new")
-                        .debug_selector(|| "schema-new".into())
-                        .ghost()
-                        .xsmall()
-                        .icon(IconName::Plus)
-                        .tooltip("New Codex type…")
-                        .on_click(cx.listener(|this, _, w, cx| {
-                            cx.stop_propagation();
-                            if let Some(ws) = this.workspace.upgrade() {
-                                ws.update(cx, |ws, cx| ws.new_schema_type(w, cx));
-                            }
-                        })),
-                ),
-                cx.listener(|this, _, _, cx| this.select_node(SchemaNode::Codex, cx)),
-                cx,
-            )
-            .on_drag_move(cx.listener(|this, event: &DragMoveEvent<DraggedSchema>, _, cx| {
-                let inside = event.bounds.contains(&event.event.position);
-                if !inside {
-                    if this.tree_drop == Some(TreeDrop::CodexRoot) {
-                        this.set_tree_drop(None, cx);
-                    }
-                    return;
-                }
-                let valid = matches!(event.drag(cx), DraggedSchema::CodexType { id, .. } if this
-                    .workspace
-                    .upgrade()
-                    .is_some_and(|ws| Self::resolve_codex_drop(id, &TreeDrop::CodexRoot, &ws.read(cx).project).is_some()));
-                this.set_tree_drop(valid.then_some(TreeDrop::CodexRoot), cx);
-            }))
-            .on_drop(cx.listener(|this, dragged: &DraggedSchema, w, cx| {
-                this.handle_tree_drop(dragged, TreeDrop::CodexRoot, w, cx);
-            }));
+        let codex_root = self.root_row(
+            "codex",
+            "schema-codex",
+            "Codex",
+            LucideIcon::Library.path(),
+            codex_color,
+            codex_open,
+            self.node == SchemaNode::Codex,
+            false,
+            None,
+            cx.listener(|this, _, _, cx| this.select_node(SchemaNode::Codex, cx)),
+            cx,
+        );
         rows.push(codex_root.into_any_element());
 
         if codex_open {
@@ -231,6 +121,7 @@ impl Page {
         };
         let target_move = id.clone();
         let target_drop = id.clone();
+        let is_builtin = builtins::is_builtin_top_level(id);
         let row = self
             .branch_row(
                 &key,
@@ -267,8 +158,13 @@ impl Page {
                 }),
                 cx.listener(move |this, _, _, cx| this.select_node(SchemaNode::CodexType(id_sel.clone()), cx)),
                 cx,
-            )
-            .on_drag(drag_payload, |dragged, grip, _, cx| cx.new(|_| dragged.clone().with_grip(grip)))
+            );
+        let row = if is_builtin {
+            row
+        } else {
+            row.on_drag(drag_payload, |dragged, grip, _, cx| cx.new(|_| dragged.clone().with_grip(grip)))
+        };
+        let row = row
             .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedSchema>, _, cx| {
                 let inside = event.bounds.contains(&event.event.position);
                 if !inside {

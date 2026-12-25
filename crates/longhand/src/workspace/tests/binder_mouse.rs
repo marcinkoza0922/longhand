@@ -456,10 +456,10 @@ fn codex_plus_offers_all_types_and_calendar_whatever_is_open(cx: &mut TestAppCon
     cx.run_until_parked();
     answer("Ship", cx);
     answer("The Gull", cx);
-    check_entry(&ws, "the-gull", "ship", cx);
+    check_entry(&ws, "the-gull", "concept-ship", cx);
 
     add_to("group:codex", cx);
-    assert_eq!(rows(cx).first().unwrap(), "Ship");
+    assert_eq!(rows(cx).get(..2), Some(&["Concept".to_owned(), "Concept › Ship".to_owned()][..]));
     answer("Calendar", cx);
     cx.simulate_keystrokes("enter"); cx.run_until_parked();
     answer("Tide Reckoning", cx);
@@ -486,13 +486,14 @@ fn codex_context_menu_starts_the_same_picker_in_a_blank_novel(cx: &mut TestAppCo
     click("menu-item-New entry…", cx);
     assert_eq!(rows(cx), [
         "Character", "Character › Main", "Character › Minor", "Character › Supporting",
-        "Concept", "Event", "Faction", "Institution", "Item", "Language", "Location", "Polity", "Species", "Vehicle", "Calendar",
+        "Concept", "Creature", "Culture", "Event", "Faction", "Institution", "Item",
+        "Language", "Location", "Magic", "Plant", "Polity", "Race", "Technology", "Vehicle", "Calendar",
     ]);
     click("picker-create", cx);
     for (a, b, slug) in [("Spell", "The Fog", "the-fog"), ("Boat", "Ferry", "ferry")] {
         if slug == "ferry" { add_to("group:codex", cx); }
         answer(a, cx);
         answer(b, cx);
-        check_entry(&ws, slug, &a.to_lowercase(), cx);
+        check_entry(&ws, slug, &format!("concept-{}", a.to_lowercase()), cx);
     }
 }

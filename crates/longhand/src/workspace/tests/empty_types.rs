@@ -57,6 +57,9 @@ fn an_entry_a_type_of_ones_own_and_a_calendar_are_listed() {
     );
 
     project.create_entity_subtype(&slug("vehicle"), "Ship").unwrap();
+    let mut vehicle = project.entity_type(&slug("vehicle")).unwrap().clone();
+    vehicle.show_when_empty = Some(true);
+    project.save_entity_type(&slug("vehicle"), vehicle).unwrap();
     assert!(rows(&project, "", false).contains(&"Vehicles".to_owned()), "{:?}", rows(&project, "", false));
 
     assert!(!rows(&project, "", false).contains(&"Calendars".to_owned()));
@@ -159,15 +162,15 @@ fn schema_show_when_empty_overrides_default_visibility() {
     let root = new_novel(dir.path());
     let mut project = Project::open(&root).unwrap();
 
-    // By default Species is hidden and Events is shown.
-    assert!(!rows(&project, "", false).contains(&"Species".to_owned()));
+    // By default Race is hidden and Events is shown.
+    assert!(!rows(&project, "", false).contains(&"Races".to_owned()));
     assert!(rows(&project, "", false).contains(&"Events".to_owned()));
 
-    // Declaring Species visible when empty shows it in the binder even with 0 entries.
-    let mut species = project.entity_type(&slug("species")).unwrap().clone();
-    species.show_when_empty = Some(true);
-    project.save_entity_type(&slug("species"), species).unwrap();
-    assert!(rows(&project, "", false).contains(&"Species".to_owned()));
+    // Declaring Race visible when empty shows it in the binder even with 0 entries.
+    let mut race = project.entity_type(&slug("race")).unwrap().clone();
+    race.show_when_empty = Some(true);
+    project.save_entity_type(&slug("race"), race).unwrap();
+    assert!(rows(&project, "", false).contains(&"Races".to_owned()));
 
     // Declaring Events hidden when empty hides it until an entry is added.
     let mut event = project.entity_type(&slug("event")).unwrap().clone();
@@ -188,6 +191,6 @@ fn schema_show_when_empty_overrides_default_visibility() {
 
     // Persists across reopen.
     let reopened = Project::open(&root).unwrap();
-    assert!(rows(&reopened, "", false).contains(&"Species".to_owned()));
+    assert!(rows(&reopened, "", false).contains(&"Races".to_owned()));
     assert!(!rows(&reopened, "", false).contains(&"Events".to_owned()));
 }

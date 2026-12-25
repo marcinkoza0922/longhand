@@ -67,6 +67,7 @@ impl EntitySheet {
         let Some(field) = self.fields.get(ix) else { return false };
         match field.def.kind {
             FieldKind::Facts | FieldKind::Knowledge => self.note.is_none() && self.field_has_value(field),
+            FieldKind::Travel => false,
             FieldKind::Text
             | FieldKind::Longtext
             | FieldKind::List
@@ -82,20 +83,25 @@ impl EntitySheet {
             | FieldKind::Thread
             | FieldKind::Appearance
             | FieldKind::AppearanceTable
-            | FieldKind::Lexicon
-            | FieldKind::Travel => true,
+            | FieldKind::Lexicon => true,
         }
+    }
+
+    pub(super) fn has_travel_field(&self) -> bool {
+        self.fields.iter().any(|f| f.def.kind == FieldKind::Travel)
     }
 
     /// Whether Location's Distances section is currently drawn.
     pub(super) fn is_distances_visible(&self) -> bool {
         self.travel.is_location
+            && self.has_travel_field()
             && self.note.is_none()
             && (!self.travel.routes.is_empty() || !self.travel.warnings.is_empty() || self.route_draft.is_some())
     }
 
     fn distances_hideable(&self) -> bool {
         self.travel.is_location
+            && self.has_travel_field()
             && self.note.is_none()
             && self.travel.routes.is_empty()
             && self.travel.warnings.is_empty()
@@ -217,6 +223,7 @@ impl EntitySheet {
             match field.def.kind {
                 FieldKind::Facts => fact_indices.push(ix),
                 FieldKind::Knowledge => knowledge_indices.push(ix),
+                FieldKind::Travel => {}
                 FieldKind::Text
                 | FieldKind::Longtext
                 | FieldKind::List
@@ -232,8 +239,7 @@ impl EntitySheet {
                 | FieldKind::Thread
                 | FieldKind::Appearance
                 | FieldKind::AppearanceTable
-                | FieldKind::Lexicon
-                | FieldKind::Travel => attr_indices.push(ix),
+                | FieldKind::Lexicon => attr_indices.push(ix),
             }
         }
 

@@ -184,7 +184,7 @@ impl EntitySheet {
             match field.def.kind {
                 FieldKind::Facts if self.field_has_value(field) => fact_indices.push(ix),
                 FieldKind::Knowledge if self.field_has_value(field) => knowledge_indices.push(ix),
-                FieldKind::Facts | FieldKind::Knowledge => {}
+                FieldKind::Facts | FieldKind::Knowledge | FieldKind::Travel => {}
                 FieldKind::Text
                 | FieldKind::Longtext
                 | FieldKind::List
@@ -200,8 +200,7 @@ impl EntitySheet {
                 | FieldKind::Thread
                 | FieldKind::Appearance
                 | FieldKind::AppearanceTable
-                | FieldKind::Lexicon
-                | FieldKind::Travel => {
+                | FieldKind::Lexicon => {
                     let (val, changed) = self.effective_value(&field.def.key);
                     let has_val = Self::value_is_populated(&field.def, val.as_ref());
                     let has_changes = self.preview.is_none() && !self.changes_for_field(&field.def.key).is_empty();

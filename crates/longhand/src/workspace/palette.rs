@@ -261,12 +261,12 @@ impl Workspace {
             BinderRef::Scene(_)
             | BinderRef::Section(_)
             | BinderRef::Entity(_)
-            | BinderRef::EntityType(_)
             | BinderRef::Event(_)
             | BinderRef::Fact(_)
             | BinderRef::Thread(_)
             | BinderRef::Note(_)
             | BinderRef::NoteFolder(_) => true,
+            BinderRef::EntityType(id) => !longhand_core::entity::builtins::is_builtin_top_level(id),
             BinderRef::Calendar(id) => {
                 self.project.calendar_text(id).is_some()
                     && !self.project.calendars().get(id).is_some_and(longhand_core::story::Calendar::is_real_world)

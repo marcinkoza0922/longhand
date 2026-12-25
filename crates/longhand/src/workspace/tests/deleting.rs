@@ -110,8 +110,13 @@ fn a_conflict_found_at_the_last_moment_stops_it(cx: &mut TestAppContext) {
 #[gpui::test]
 fn deleting_a_type_asks_even_though_its_schema_is_a_setting(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
-    let item = BinderRef::EntityType(slug("location"));
-    let path = root.join("codex/types/location.toml");
+    let id = workspace.update(cx, |ws, cx| {
+        let id = ws.project.create_entity_subtype(&slug("location"), "City").unwrap();
+        ws.codex_changed(cx);
+        id
+    });
+    let item = BinderRef::EntityType(id.clone());
+    let path = root.join(format!("codex/types/{id}.toml"));
     ask_to_delete(&workspace, &item, cx);
     assert!(asking(cx));
     press("escape", cx);

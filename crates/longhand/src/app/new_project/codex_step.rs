@@ -5,15 +5,20 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::component::select::Select;
 use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::entity::{EntityType, GenrePreset, WorldSetting, codex_preset_types, custom_entity_subtype};
+use longhand_core::entity::{EntityType, GenrePreset, WorldSetting, builtins, codex_preset_types, custom_entity_subtype};
 
 use super::NewProjectForm;
 
 /// One toggleable Codex type in Step 3.
+///
+/// For built-in top-level types, `enabled` controls initial binder visibility
+/// (`show_when_empty`). For subtypes, `enabled` controls whether the starter
+/// subtype is created.
 pub(super) struct TypeChoice {
     pub id: Slug,
     pub ty: EntityType,
@@ -24,7 +29,14 @@ impl TypeChoice {
     pub(super) fn from_preset(genre: GenrePreset, world: WorldSetting) -> Vec<Self> {
         codex_preset_types(genre, world)
             .into_iter()
-            .map(|(id, ty)| Self { id, ty, enabled: true })
+            .map(|(id, ty)| {
+                let enabled = if builtins::is_builtin_top_level(&id) {
+                    ty.is_shown_when_empty(&id)
+                } else {
+                    true
+                };
+                Self { id, ty, enabled }
+            })
             .collect()
     }
 }
@@ -67,8 +79,21 @@ impl NewProjectForm {
             cx.notify();
             return;
         }
-        let parent = Slug::new("concept").expect("valid built-in slug");
-        let (id, ty) = custom_entity_subtype(parent, id, &name, plural);
+        let parent_raw = self
+            .custom_type_parent
+            .read(cx)
+            .selected_value()
+            .cloned()
+            .flatten()
+            .unwrap_or_else(|| "concept".to_owned());
+        let parent = Slug::new(parent_raw).unwrap_or_else(|_| Slug::new("concept").expect("valid built-in slug"));
+        let sub_id = Slug::new(format!("{parent}-{id}")).unwrap_or_else(|_| id.clone());
+        if self.codex_types.iter().any(|t| t.id == sub_id) {
+            self.error = Some(format!("A Codex subtype with ID “{sub_id}” is already in the list."));
+            cx.notify();
+            return;
+        }
+        let (id, ty) = custom_entity_subtype(parent, sub_id, &name, plural);
         self.codex_types.push(TypeChoice { id, ty, enabled: true });
         self.custom_type_input.update(cx, |input, cx| input.set_value("", window, cx));
         self.error = None;
@@ -147,41 +172,69 @@ impl NewProjectForm {
     pub(super) fn render_codex_step(&self, cx: &mut Context<Self>) -> Div {
         let theme = cx.theme();
         let (muted, border) = (theme.muted_foreground, theme.border);
-        let rows = self.codex_types.iter().enumerate().map(|(ix, choice)| {
-            let field_names: Vec<String> = choice.ty.fields.iter().take(6).map(|f| f.label()).collect();
-            let detail = if field_names.is_empty() {
-                "Notes only".to_owned()
-            } else {
-                let mut s = field_names.join(", ");
-                if choice.ty.fields.len() > 6 {
-                    s.push_str(", …");
+        let mut ordered: Vec<usize> = Vec::with_capacity(self.codex_types.len());
+        for (ix, choice) in self.codex_types.iter().enumerate() {
+            if choice.ty.parent.is_none() {
+                ordered.push(ix);
+                for (sub_ix, sub) in self.codex_types.iter().enumerate() {
+                    if sub.ty.parent.as_ref() == Some(&choice.id) {
+                        ordered.push(sub_ix);
+                    }
                 }
-                s
-            };
+            }
+        }
+        for (ix, choice) in self.codex_types.iter().enumerate() {
+            if !ordered.contains(&ix) && choice.ty.parent.is_some() {
+                ordered.push(ix);
+            }
+        }
+        let rows = ordered.into_iter().filter_map(|ix| {
+            let choice = self.codex_types.get(ix)?;
             let is_subtype = choice.ty.parent.is_some();
-            h_flex()
-                .debug_selector(move || format!("new-project-codex-row-{ix}"))
-                .items_center()
-                .gap_2()
-                .px_2()
-                .py_1()
-                .rounded_sm()
-                .border_1()
-                .border_color(border.opacity(0.6))
-                .when(is_subtype, |el| el.ml_4())
-                .child(
-                    Checkbox::new(SharedString::from(format!("codex-type-{ix}")))
-                        .small()
-                        .checked(choice.enabled)
-                        .label(choice.ty.name.clone())
-                        .on_click(cx.listener(move |this, on: &bool, _, cx| {
-                            if let Some(slot) = this.codex_types.get_mut(ix) {
-                                slot.enabled = *on;
-                                cx.notify();
-                            }
-                        })),
-                )
-                .child(div().flex_1().min_w_0().text_xs().text_color(muted).truncate().child(detail))
+            let detail = if is_subtype {
+                let field_names: Vec<String> = choice.ty.fields.iter().take(4).map(|f| f.label()).collect();
+                if field_names.is_empty() {
+                    "Starter subtype".to_owned()
+                } else {
+                    format!("Subtype · {}", field_names.join(", "))
+                }
+            } else {
+                let field_names: Vec<String> = choice.ty.fields.iter().take(5).map(|f| f.label()).collect();
+                if field_names.is_empty() {
+                    "Built-in".to_owned()
+                } else {
+                    let mut s = field_names.join(", ");
+                    if choice.ty.fields.len() > 5 {
+                        s.push_str(", …");
+                    }
+                    s
+                }
+            };
+            Some(
+                h_flex()
+                    .debug_selector(move || format!("new-project-codex-row-{ix}"))
+                    .items_center()
+                    .gap_2()
+                    .px_2()
+                    .py_1()
+                    .rounded_sm()
+                    .border_1()
+                    .border_color(border.opacity(0.6))
+                    .when(is_subtype, |el| el.ml_4())
+                    .child(
+                        Checkbox::new(SharedString::from(format!("codex-type-{ix}")))
+                            .small()
+                            .checked(choice.enabled)
+                            .label(choice.ty.name.clone())
+                            .on_click(cx.listener(move |this, on: &bool, _, cx| {
+                                if let Some(slot) = this.codex_types.get_mut(ix) {
+                                    slot.enabled = *on;
+                                    cx.notify();
+                                }
+                            })),
+                    )
+                    .child(div().flex_1().min_w_0().text_xs().text_color(muted).truncate().child(detail)),
+            )
         });
 
         v_flex()
@@ -190,7 +243,7 @@ impl NewProjectForm {
                 div()
                     .text_xs()
                     .text_color(muted)
-                    .child("Events and Facts are always included under Codex. Choose the entry types to start with:"),
+                    .child("All 16 Codex categories are always available. Choose which ones start visible in the binder and optionally add starter subtypes:"),
             )
             .child(
                 v_flex()
@@ -204,13 +257,14 @@ impl NewProjectForm {
             .child(
                 h_flex()
                     .gap_1p5()
+                    .child(div().w(px(140.)).child(Select::new(&self.custom_type_parent).small()))
                     .child(div().flex_1().min_w_0().child(Input::new(&self.custom_type_input).small()))
                     .child(
                         Button::new("new-project-add-type")
                             .small()
                             .outline()
                             .icon(IconName::Plus)
-                            .label("Add type")
+                            .label("Add subtype")
                             .on_click(cx.listener(|this, _, window, cx| this.add_custom_type(window, cx))),
                     ),
             )
@@ -222,7 +276,7 @@ impl NewProjectForm {
                     .bg(theme.secondary.opacity(0.4))
                     .text_xs()
                     .text_color(muted)
-                    .child("You can add, edit, or customize Codex types and fields anytime in Manuscript settings › Schemas."),
+                    .child("You can show or hide built-in fields, add custom fields, or create subtypes anytime in Manuscript settings › Schemas."),
             )
     }
 }
