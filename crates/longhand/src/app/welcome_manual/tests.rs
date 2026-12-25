@@ -2,7 +2,7 @@
 //! the manual show it in place of the welcome content; Escape and Back
 //! return to what was showing; Settings hand over to it.
 
-use gpui::{Entity, TestAppContext, VisualTestContext};
+use gpui::{Entity, Modifiers, MouseButton, NavigationDirection, TestAppContext, VisualTestContext, point, px};
 use gpui_kit::AppContext as _;
 use gpui_kit::component::WindowExt as _;
 
@@ -32,6 +32,33 @@ fn welcome(cx: &mut TestAppContext) -> (Entity<LonghandApp>, &mut VisualTestCont
 /// Where the welcome screen's manual is, if it is showing.
 fn manual_at(app: &Entity<LonghandApp>, cx: &mut VisualTestContext) -> Option<String> {
     app.read_with(cx, |app, cx| app.manual.as_ref().map(|view| view.read(cx).location()))
+}
+
+#[gpui::test]
+fn side_buttons_retrace_settings_and_manual_pages(cx: &mut TestAppContext) {
+    use NavigationDirection::{Back, Forward};
+
+    let (app, cx) = welcome(cx);
+    cx.simulate_keystrokes("ctrl-, f1 ]");
+    cx.run_until_parked();
+    let next = manual_at(&app, cx).unwrap();
+    assert_ne!(next, "settings.md");
+    for (direction, settings, manual) in [
+        (Back, true, Some("settings.md")),
+        (Back, true, None),
+        (Back, false, None),
+        (Forward, true, None),
+        (Forward, true, Some("settings.md")),
+        (Forward, true, Some(next.as_str())),
+    ] {
+        let at = point(px(500.), px(300.));
+        let button = MouseButton::Navigate(direction);
+        cx.simulate_mouse_down(at, button, Modifiers::none());
+        cx.simulate_mouse_up(at, button, Modifiers::none());
+        cx.run_until_parked();
+        assert_eq!(manual_at(&app, cx).as_deref(), manual);
+        app.read_with(cx, |app, _| assert_eq!(app.settings.is_some(), settings));
+    }
 }
 
 #[gpui::test]

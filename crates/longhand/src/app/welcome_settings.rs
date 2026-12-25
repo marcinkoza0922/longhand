@@ -20,6 +20,7 @@ impl LonghandApp {
             return;
         }
         // From the manual: Settings take its place.
+        self.forward.clear();
         self.manual = None;
         let view = match &self.settings {
             Some((view, _)) => view.clone(),
@@ -42,7 +43,9 @@ impl LonghandApp {
 
     /// Back to the welcome content.
     pub(super) fn close_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.settings = None;
+        if let Some((view, subscription)) = self.settings.take() {
+            self.forward.push(super::welcome_manual::WelcomePage::Settings(view, subscription));
+        }
         self.focus_welcome(window, cx);
         cx.notify();
     }

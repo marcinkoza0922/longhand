@@ -58,6 +58,7 @@ impl LonghandApp {
             );
         }
         self.manuscript = None;
+        self.forward.clear();
         self.show_info(format!("Importing {source}…"), cx);
         let task = cx.background_spawn({
             let source = source.clone();
