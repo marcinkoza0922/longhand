@@ -94,9 +94,8 @@ Grammar, Zoom ▸ Zoom In (`Ctrl+=`), Zoom Out (`Ctrl+-`), Reset Zoom
 linked name), Next and Previous Review Item (`F7`, `Shift+F7`) · Focus Binder,
 Editor, Other Pane (`F6`), Inspector, Bottom Panel (`Ctrl+1`–`Ctrl+4`).
 
-**Story.** Replaces the former Project, Codex and Revise menus: New Entry
-(`Ctrl+Alt+E`), New Type, New Event, New Fact, New Thread, New Calendar ·
-Link to Entry… (`Ctrl+Alt+K`), Don't Link Here (`Ctrl+Alt+Shift+K`), Review
+**Story.** Replaces the former Project, Codex and Revise menus: New Codex Entry
+(`Ctrl+Alt+E`) · Link to Entry… (`Ctrl+Alt+K`), Unlink Entry (`Ctrl+Alt+Shift+K`), Review
 Mentions…, Mark Reviewed (`Ctrl+Alt+Enter`), Mark Up to Date · Comment
 (`Ctrl+Alt+M`), Suggestion (`Ctrl+Alt+Shift+M`), Project Review (`Ctrl+Shift+R`),
 Spelling and Grammar (`Ctrl+Shift+D`), Revision Pass ▸ (Start, Stop,

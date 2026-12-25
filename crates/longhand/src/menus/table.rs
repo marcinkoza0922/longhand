@@ -62,7 +62,7 @@ pub const MENUS: &[Menu] = &[
     Menu {
         name: "&File",
         items: &[
-            app("Customize Project…", "longhand::NewProject"),
+            app("New Project…", "longhand::NewProject"),
             app("Open Project…", "longhand::OpenProject"),
             Item::Submenu { label: "Open Recent", items: &[Item::RecentProjects] },
             app("Open Project Archive…", "longhand::OpenArchive"),
@@ -277,15 +277,10 @@ pub const MENUS: &[Menu] = &[
     Menu {
         name: "&Story",
         items: &[
-            cmd("New Entry…", "workspace::NewEntity"),
-            cmd("New Type…", "workspace::NewEntityType"),
-            cmd("New Event…", "workspace::NewEvent"),
-            cmd("New Fact…", "workspace::NewFact"),
-            cmd("New Thread…", "workspace::NewThread"),
-            cmd("New Calendar…", "workspace::NewCalendar"),
+            cmd("New Codex Entry…", "workspace::NewEntity"),
             SEP,
             cmd("Link to Entry…", "scene_editor::LinkSelectionToEntity"),
-            cmd("Don't Link Here", "scene_editor::DontLinkHere"),
+            cmd("Unlink Entry", "scene_editor::DontLinkHere"),
             cmd("Review Mentions…", "workspace::ReviewMentions"),
             cmd("Mark Reviewed", "workspace::MarkConfirmed"),
             cmd("Mark Up to Date", "workspace::MarkUpToDate"),

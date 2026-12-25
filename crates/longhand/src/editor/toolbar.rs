@@ -41,6 +41,7 @@ fn button(
     Button::new(id)
         .ghost()
         .small()
+        .tab_stop(false)
         .icon(icon)
         .accessibility_label(title)
         .tooltip(crate::keys::tooltip(title, action, cx))
@@ -55,6 +56,12 @@ fn indicator(color: Hsla) -> Div {
 }
 
 impl SceneEditor {
+    /// Keep the prose selection highlighted while a toolbar popup or input
+    /// holds keyboard focus.
+    pub(super) fn keep_selection_with(&self, focus: Option<FocusHandle>, cx: &mut App) {
+        self.state.update(cx, |s, cx| s.set_selection_focus(focus, cx));
+    }
+
     /// Compact formatting controls (Bold, Italic, Block quote) embedded in the
     /// Notes section header of an entity sheet.
     pub(crate) fn inline_toolbar(&mut self, cx: &mut Context<Self>) -> Div {
@@ -188,6 +195,8 @@ impl SceneEditor {
                     .dropdown_menu(move |menu, _, cx| {
                         let Some(editor) = editor.upgrade() else { return menu };
                         let menu = menu.action_context(focus.clone()).scrollable(true).max_h(px(340.));
+                        let menu_focus = menu.focus_handle(cx);
+                        editor.update(cx, |e, cx| e.keep_selection_with(Some(menu_focus), cx));
                         choices(menu, key, &editor, cx)
                     }),
             )
@@ -220,7 +229,7 @@ impl SceneEditor {
             .flex_none()
             .gap_1()
             .px_1()
-            .child(control("fmt-font", self.render_font_picker(&active_font)))
+            .child(control("fmt-font", self.render_font_picker(&active_font, cx)))
             .child(control(
                 "fmt-size",
                 self.render_size_input(focus.clone(), |menu, editor, cx| choices(menu, "size", editor, cx), cx),

@@ -39,6 +39,7 @@ impl SceneEditor {
         let state = cx.new(|cx| InputState::new(window, cx).default_value(current.to_owned()));
         let sub = cx.subscribe_in(&state, window, |this, input, event: &InputEvent, window, cx| match event {
             InputEvent::Focus => {
+                this.keep_selection_with(Some(input.read(cx).focus_handle(cx)), cx);
                 if let Some(picker) = this.size_input.as_mut() {
                     picker.select_on_mouse_up = true;
                 }
@@ -117,6 +118,8 @@ impl SceneEditor {
             .dropdown_menu(move |menu, _, cx| {
                 let Some(editor) = editor.upgrade() else { return menu };
                 let menu = menu.action_context(focus.clone()).scrollable(true).max_h(px(340.));
+                let menu_focus = menu.focus_handle(cx);
+                editor.update(cx, |e, cx| e.keep_selection_with(Some(menu_focus), cx));
                 menu_builder(menu, &editor, cx)
             });
         div()
@@ -137,8 +140,10 @@ impl SceneEditor {
                 let Some(picker) = this.size_input.as_mut() else { return };
                 if std::mem::take(&mut picker.select_on_mouse_up) {
                     let input = picker.state.clone();
-                    cx.defer_in(window, move |_, window, cx| {
-                        if input.read(cx).focus_handle(cx).is_focused(window) {
+                    cx.defer_in(window, move |this, window, cx| {
+                        let focus = input.read(cx).focus_handle(cx);
+                        if focus.is_focused(window) {
+                            this.keep_selection_with(Some(focus), cx);
                             input.update(cx, |state, cx| state.select_all(window, cx));
                         }
                     });

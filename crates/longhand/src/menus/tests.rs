@@ -99,7 +99,7 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
         let file = labels(find(&menus, "File"));
         assert_eq!(
             &file[..8],
-            ["Customize Project…", "Open Project…", "Open Recent >", "Open Project Archive…", "-", "New Document…", "New Folder…", "New Manuscript…"]
+            ["New Project…", "Open Project…", "Open Recent >", "Open Project Archive…", "-", "New Document…", "New Folder…", "New Manuscript…"]
         );
         assert_eq!(file.last().map(String::as_str), Some("Quit"));
         let settings = file.iter().position(|l| l == "Settings…").expect("File has Settings…");
@@ -149,7 +149,12 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
         assert_eq!(go_to_entry_disabled(find(&menus_on_entry, "Go")), Some(false));
         cx.set_global(crate::editor::ProseSelection::default());
         let story = find(&menus, "Story");
-        assert!(labels(story).contains(&"Project Review".to_owned()));
+        let story_labels = labels(story);
+        assert!(story_labels.contains(&"Project Review".to_owned()));
+        assert_eq!(story_labels.first().map(String::as_str), Some("New Codex Entry…"));
+        assert!(!story_labels.iter().any(|l| l.starts_with("New ") && l != "New Codex Entry…"), "{story_labels:?}");
+        assert!(story_labels.contains(&"Unlink Entry".to_owned()));
+        assert!(!story_labels.contains(&"Don't Link Here".to_owned()));
         let view = labels(find(&menus, "View"));
         assert!(view.contains(&"Continuous Draft".to_owned()));
         assert!(view.contains(&"Review Mode".to_owned()));
@@ -200,7 +205,7 @@ fn the_welcome_screen_has_file_view_and_help(cx: &mut TestAppContext) {
         assert_eq!(names, ["File", "View", "Help"]);
         assert_eq!(
             labels(find(&menus, "File")),
-            ["Customize Project…", "Open Project…", "Open Recent >", "Open Project Archive…", "-", "Import >", "-", "Settings…", "Quit"]
+            ["New Project…", "Open Project…", "Open Recent >", "Open Project Archive…", "-", "Import >", "-", "Settings…", "Quit"]
         );
         assert_eq!(labels(submenu(find(&menus, "File"), "Import")), ["Manuscript…", "Scrivener Project…"]);
         assert_eq!(labels(find(&menus, "View")), ["Color Theme…", "Keymap >"]);
