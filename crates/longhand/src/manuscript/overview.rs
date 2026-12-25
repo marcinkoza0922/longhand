@@ -92,14 +92,9 @@ impl Overview {
 
     fn choices(book: &Manuscript, level: Option<&Slug>) -> Vec<(String, String)> {
         let mut rows = vec![("synopsis".into(), "Synopses".into()), ("titles".into(), "Titles only".into())];
-        if let Some(level) = level {
-            if let Some(s) = book.sections.iter().find(|s| &s.level == level) {
-                rows.extend(s.details.iter().map(|(k, n, _)| (format!("field.{k}"), n.clone())));
-            }
-        } else {
+        if level.is_none() {
             rows.push(("pov".into(), "POV".into()));
             rows.push(("status".into(), "Status".into()));
-            rows.extend(book.fields.iter().filter(|f| f.scene).map(|f| (format!("field.{}", f.key), f.name.clone())));
         }
         if !book.all_threads.is_empty() {
             rows.push(("threads".into(), "Threads".into()));

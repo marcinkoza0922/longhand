@@ -235,6 +235,11 @@ impl<'a> Reader<'a> {
             )
         });
         let pov_index = meta.pov.as_ref().and_then(|id| self.pov_order.get(id).copied());
+        let location = meta
+            .location
+            .as_ref()
+            .map(|id| self.project.entity(id).map_or_else(|| id.to_string(), |e| e.meta().name.clone()));
+        let author = self.project.effective_author_for_scene(id, Some(&meta));
         Some(SceneRow {
             label: crate::scene_title::display(&meta.title, scene.prose()),
             opening: opening_excerpt(scene.prose()),
@@ -245,10 +250,11 @@ impl<'a> Reader<'a> {
             chapter: section.map_or_else(|| "Unplaced".to_owned(), |s| s.title.clone()),
             pov,
             pov_index,
+            location,
+            author,
             when: self.when(&meta, saved, events),
             threads: self.threads(&meta, section_threads, events),
             signals: self.signals.for_scene(self.project, id),
-            answers: Default::default(),
             meta,
         })
     }

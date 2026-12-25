@@ -8,11 +8,8 @@ use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use longhand_core::fields::FieldKind;
-
 use super::cards::words;
 use super::dropdown::{Dropdown, Host, Row};
-use super::model::custom::Condition;
 use super::model::{Filters, Gap, Manuscript};
 use super::ClearFilters;
 use crate::inspector::STATUSES;
@@ -43,7 +40,6 @@ pub(super) fn gap(gap: Gap, cx: &App) -> Div {
 #[derive(Clone)]
 enum Filter {
     Apply(Filters),
-    Prompt(String),
 }
 
 #[derive(Default)]
@@ -60,63 +56,6 @@ impl Choices {
 }
 
 impl Manuscript {
-    fn field_choices(&self, choices: &mut Choices) {
-        let current = &self.planning.filters;
-        for field in &self.fields {
-            let active = current.custom.get(&field.id);
-            let change = |condition: Option<Condition>| {
-                let mut next = current.clone();
-                if let Some(condition) = condition {
-                    next.custom.insert(field.id.clone(), condition);
-                } else {
-                    next.custom.remove(&field.id);
-                }
-                next
-            };
-            let missing = active == Some(&Condition::Missing);
-            choices.add(&field.name, "Missing", &field.id, change((!missing).then_some(Condition::Missing)), missing);
-            let prompt = match field.kind {
-                FieldKind::Number | FieldKind::Date | FieldKind::Time => Some("Range…"),
-                FieldKind::Text | FieldKind::Longtext | FieldKind::List | FieldKind::Quantity => Some("Contains…"),
-                FieldKind::Enum
-                | FieldKind::Bool
-                | FieldKind::Ref
-                | FieldKind::Scene
-                | FieldKind::Section
-                | FieldKind::Thread
-                | FieldKind::Facts
-                | FieldKind::Knowledge
-                | FieldKind::Appearance
-                | FieldKind::AppearanceTable
-                | FieldKind::Lexicon
-                | FieldKind::Travel => None,
-            };
-            if let Some(prompt) = prompt {
-                let mut row = Row::new(prompt, Filter::Prompt(field.id.clone()));
-                row.detail.clone_from(&field.name);
-                row.hint = "Preview".into();
-                choices.0.push(row);
-            }
-            for (value, label) in &field.choices {
-                let mut values = match active {
-                    Some(Condition::Any(values)) => values.clone(),
-                    Some(Condition::Missing | Condition::Contains(_) | Condition::Range { .. }) | None => Vec::new(),
-                };
-                let selected = values.contains(value);
-                if selected {
-                    values.retain(|v| v != value);
-                } else {
-                    if field.kind == FieldKind::Bool {
-                        values.clear();
-                    }
-                    values.push(value.clone());
-                }
-                let next = change((!values.is_empty()).then_some(Condition::Any(values)));
-                choices.add(&field.name, label.clone(), value, next, selected);
-            }
-        }
-    }
-
     /// Include all used POVs and threads, even those with no matches left.
     fn choices(&self) -> Choices {
         let mut choices = Choices::default();
@@ -154,13 +93,11 @@ impl Manuscript {
             next.status = (!active).then_some(status);
             choices.add("Status", status.label(), "", next, active);
         }
-        self.field_choices(&mut choices);
         // Show the result of adding or replacing a filter before it's picked.
         for row in &mut choices.0 {
-            if let Filter::Apply(filters) = &row.action {
-                let count = self.scenes.iter().filter(|scene| filters.matches(scene)).count();
-                row.hint = if row.checked == Some(true) { format!("{count} if cleared") } else { scene_count(count) };
-            }
+            let Filter::Apply(filters) = &row.action;
+            let count = self.scenes.iter().filter(|scene| filters.matches(scene)).count();
+            row.hint = if row.checked == Some(true) { format!("{count} if cleared") } else { scene_count(count) };
         }
         choices
     }
@@ -175,12 +112,8 @@ impl Manuscript {
         menu.render(
             Some(title),
             self.choices().0,
-            |this, choice, window, cx| match choice {
+            |_, choice, _, cx| match choice {
                 Filter::Apply(filters) => cx.emit(StoryEvent::FilterScenes(filters)),
-                Filter::Prompt(id) => {
-                    this.dismiss(window, cx);
-                    cx.emit(StoryEvent::FilterField(id));
-                }
             },
             cx,
         )
@@ -202,15 +135,6 @@ impl Manuscript {
         }
         if filters.missing_synopsis {
             names.push(("Missing synopsis".to_owned(), Filters { missing_synopsis: false, ..filters.clone() }));
-        }
-        for (id, condition) in &filters.custom {
-            let field = self.fields.iter().find(|f| f.id == *id);
-            let mut next = filters.clone();
-            next.custom.remove(id);
-            names.push((
-                field.map_or_else(|| format!("{id} is missing. Clear its filter"), |f| f.label(condition)),
-                next,
-            ));
         }
         names
     }

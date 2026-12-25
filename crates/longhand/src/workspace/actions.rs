@@ -31,7 +31,6 @@ actions!(
         ChangeItemId,
         ChangeTemplate,
         EditStructure,
-        EditSchema,
         ManageSchemas,
         MoveItemUp,
         MoveItemDown,

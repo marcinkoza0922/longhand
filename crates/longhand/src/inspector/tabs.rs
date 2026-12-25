@@ -70,7 +70,6 @@ impl InspectorTab {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) enum Section {
     Scene,
-    Fields,
     Continuity,
     Mentions,
     Ambiguous,
@@ -98,7 +97,6 @@ impl Section {
     pub(super) fn title(self) -> &'static str {
         match self {
             Self::Scene => "Scene",
-            Self::Fields => "Fields",
             Self::Continuity => "Continuity",
             Self::Mentions => "Mentioned in this scene",
             Self::Ambiguous => "Ambiguous names",
@@ -122,7 +120,6 @@ impl Section {
     pub(super) fn key(self) -> &'static str {
         match self {
             Self::Scene => "scene",
-            Self::Fields => "fields",
             Self::Continuity => "continuity",
             Self::Mentions => "mentions",
             Self::Ambiguous => "ambiguous",
@@ -144,9 +141,8 @@ impl Section {
     }
 
     pub(super) fn from_key(key: &str) -> Option<Self> {
-        const ALL: [Section; 19] = [
+        const ALL: [Section; 18] = [
             Section::Scene,
-            Section::Fields,
             Section::Continuity,
             Section::Mentions,
             Section::Ambiguous,
@@ -265,8 +261,7 @@ impl Inspector {
     /// Scene tabs and the hide button share one header.
     pub(super) fn render_scene_header(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         let details_alert = self.time_error.is_some()
-            || matches!(info.time, TimeShown::Wrong(_))
-            || self.fields.iter().any(|f| f.error.is_some());
+            || matches!(info.time, TimeShown::Wrong(_));
 
         let story_alert = !info.continuity.anachronisms.is_empty()
             || !info.ambiguous.is_empty()

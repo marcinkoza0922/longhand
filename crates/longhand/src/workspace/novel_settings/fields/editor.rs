@@ -250,8 +250,7 @@ impl Page {
         }
         let uses: Vec<String> = Vec::new();
         let views = p.views_using_field(&old);
-        let field_id = crate::manuscript::model::custom::id(&old);
-        let filtered = ws.read(cx).planning.filters.custom.contains_key(&field_id);
+        let filtered = false;
         if !review || (uses.is_empty() && views.is_empty() && !removal && !filtered) {
             self.apply_result(&before, fields, false, None, window, cx)?;
             return Ok(ChangeOutcome::Applied);

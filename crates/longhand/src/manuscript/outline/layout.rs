@@ -35,7 +35,8 @@ impl OutlineView {
             | Column::Threads
             | Column::Words
             | Column::Time
-            | Column::Custom(_) => 0.,
+            | Column::Location
+            | Column::Author => 0.,
         }
     }
 

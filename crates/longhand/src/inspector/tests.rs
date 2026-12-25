@@ -57,6 +57,8 @@ fn scene(id: &str, title: &str) -> SceneInfo {
         mentions: vec![(slug("mara-voss"), 3), (slug("brass-key"), 1)],
         ambiguous: vec![("Hale".into(), vec![slug("tom-hale"), slug("hale-and-sons")], 2)],
         time: TimeShown::Undated,
+        inherited_author: String::new(),
+        locations: Vec::new(),
         threads: vec![(slug("the-inheritance"), "The Inheritance".into()), (slug("smuggling"), "Smuggling".into())],
         inherited_threads: Vec::new(),
         event_threads: Vec::new(),
@@ -211,8 +213,10 @@ fn editing_fields_emits_the_whole_meta(cx: &mut TestAppContext) {
     // Tab leaves the synopsis rather than typing a tab.
     cx.simulate_keystrokes("tab");
     assert_eq!(texts(&inspector, cx).1, "Mara arrives.");
-    let time = inspector.read_with(cx, |i, _| i.time.clone());
-    cx.update(|window, cx| assert!(time.read(cx).focus_handle(cx).is_focused(window), "tab moves on to story time"));
+    let location = inspector.read_with(cx, |i, _| i.location.clone());
+    cx.update(|window, cx| {
+        assert!(location.read(cx).focus_handle(cx).is_focused(window), "tab moves on to location")
+    });
 }
 
 #[gpui::test]

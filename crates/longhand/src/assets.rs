@@ -94,7 +94,7 @@ mod tests {
             let id = longhand_core::Slug::new(*raw).unwrap();
             let ty = longhand_core::entity::builtins::builtin_type(&id).unwrap();
             let icon = ty.icon.as_deref().unwrap();
-            assert_eq!(type_icon(Some(&icon)).as_ref(), format!("icons/{icon}.svg"), "{id}");
+            assert_eq!(type_icon(Some(icon)).as_ref(), format!("icons/{icon}.svg"), "{id}");
         }
         assert_eq!(type_icon(Some("sailboat")).as_ref(), "icons/sailboat.svg");
         assert_eq!(type_icon(Some("no-such-icon")), type_icon(None));

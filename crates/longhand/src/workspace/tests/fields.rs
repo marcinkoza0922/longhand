@@ -32,7 +32,7 @@ fn shared_schema_editor_changes_an_open_sheet_and_preserves_its_body(cx: &mut Te
         sheet.read(cx).body().entity_id()
     });
     cx.run_until_parked();
-    cx.dispatch_action(crate::workspace::EditSchema);
+    cx.dispatch_action(crate::workspace::EditEntityType);
     cx.run_until_parked();
     click(cx, "add-field-codex:character");
     cx.simulate_input("Home town");

@@ -20,6 +20,10 @@ pub struct SectionInfo {
     pub level: String,
     pub words: usize,
     pub synopsis: String,
+    /// Optional author override for this folder and its descendants.
+    pub author: Option<String>,
+    /// Inherited author from ancestor folders, manuscript byline, or project author.
+    pub inherited_author: String,
     /// Threads tagged directly on this section.
     pub threads: Vec<Slug>,
     /// Threads inherited from ancestor sections.

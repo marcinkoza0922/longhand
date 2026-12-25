@@ -155,7 +155,7 @@ impl Workspace {
         }
         match self.pane.open.as_ref().map(|open| &open.doc) {
             Some(Doc::Manuscript(doc)) => {
-                doc.has_scenes() || matches!(self.pane.target(), Some(BinderRef::Section(_))) || self.has_section_fields()
+                doc.has_scenes() || matches!(self.pane.target(), Some(BinderRef::Section(_)))
             }
             Some(
                 Doc::Scene(_)

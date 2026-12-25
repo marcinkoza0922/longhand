@@ -6,7 +6,7 @@ use gpui_kit::*;
 use longhand_core::levels::Levels;
 
 use super::super::{
-    DeleteItem, DismissFinding, EditEntityType, EditSchema, EditStructure, MakeFolder, ManageSchemas,
+    DeleteItem, DismissFinding, EditEntityType, EditStructure, MakeFolder, ManageSchemas,
     MergeWithNextScene, MoveNote, MoveTo, MoveToCodex, MoveToGroup, MoveToNotes, NewCalendar, NewEvent, NewFinding,
     OpenCollate, OpenCorkboard, OpenFindings, OpenItem, OpenKnowledge, OpenOutline, OpenReading, OpenThreads,
     OpenTimeline, OpenToSide, RenameItem, ReopenFinding, ResolveFinding, SetHint, SetNoteTemplate, ToggleEmptyTypes,
@@ -153,7 +153,6 @@ fn row_menu(
                 menu
             };
             menu.menu("Merge with next document…", Box::new(MergeWithNextScene))
-                .menu(ctx.schema, Box::new(EditSchema))
                 .separator()
                 .menu("Delete…", Box::new(DeleteItem))
         }
@@ -164,7 +163,6 @@ fn row_menu(
             .separator()
             .menu("Rename…", Box::new(RenameItem))
             .menu("Move to…", Box::new(MoveTo))
-            .menu(ctx.schema, Box::new(EditSchema))
             .separator()
             .menu("Delete…", Box::new(DeleteItem)),
         Some(BinderRef::Entity(_)) => menu

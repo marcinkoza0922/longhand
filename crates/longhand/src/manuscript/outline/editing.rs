@@ -12,7 +12,6 @@ use longhand_core::story::TimeSpec;
 
 use super::super::{ItemRef, edited};
 use super::{Column, OutlineView};
-use crate::binder::BinderRef;
 use crate::inspector::{STATUSES, StatusItem, parse_goal};
 use crate::manuscript::FIELD_CONTEXT;
 use crate::story::{ScenePicker, StoryEvent, time_text};
@@ -100,7 +99,8 @@ impl OutlineView {
             | Column::Words
             | Column::Time
             | Column::Threads
-            | Column::Custom(_) => return,
+            | Column::Location
+            | Column::Author => return,
         };
         self.start_text_edit(ItemRef::Section(id), text, placeholder, window, cx);
     }
@@ -119,16 +119,8 @@ impl OutlineView {
             Column::Status => return self.pick_status(meta, window, cx),
             Column::Pov => return cx.emit(StoryEvent::PickForScene(ScenePicker::Pov)),
             Column::Threads => return cx.emit(StoryEvent::PickForScene(ScenePicker::Threads)),
-            Column::Custom(ix) => {
-                if let Some(field) = self.manuscript.fields.get(ix) {
-                    cx.emit(StoryEvent::EditField {
-                        target: BinderRef::Scene(meta.id),
-                        key: field.key.clone(),
-                    });
-                }
-                return;
-            }
-            Column::Words => return,
+            Column::Author => (meta.author.clone().unwrap_or_default(), "Inherited author"),
+            Column::Words | Column::Location => return,
         };
         self.start_text_edit(ItemRef::Scene(meta.id), text, placeholder, window, cx);
     }
@@ -253,7 +245,8 @@ impl OutlineView {
                 | Column::Words
                 | Column::Time
                 | Column::Threads
-                | Column::Custom(_) => Ok(DraftResult::None),
+                | Column::Location
+                | Column::Author => Ok(DraftResult::None),
             },
             ItemRef::Scene(id) => {
                 let Some(scene) = self.manuscript.scene(id) else { return Ok(DraftResult::None) };
@@ -263,7 +256,11 @@ impl OutlineView {
                     Column::Synopsis => meta.synopsis = typed.to_owned(),
                     Column::Goal => meta.goal_words = parse_goal(typed)?,
                     Column::Time => meta.time = self.read_time(typed, &meta)?,
-                    Column::Status | Column::Pov | Column::Threads | Column::Words | Column::Custom(_) => {
+                    Column::Author => {
+                        let trimmed = typed.trim();
+                        meta.author = (!trimmed.is_empty()).then(|| trimmed.to_owned());
+                    }
+                    Column::Status | Column::Pov | Column::Threads | Column::Words | Column::Location => {
                         return Ok(DraftResult::None);
                     }
                 }

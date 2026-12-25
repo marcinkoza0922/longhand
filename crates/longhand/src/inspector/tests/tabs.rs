@@ -10,8 +10,8 @@ use longhand_core::story::continuity::Answer;
 use longhand_core::story::records::KnowledgeState;
 
 use super::super::continuity::{FactRow, SceneContinuity, StateRow};
-use super::super::{EntityInfo, FieldRow, Inspector, InspectorEvent, InspectorTab, NextTab, PreviousTab, Subject};
-use super::{cards, click, last_event, redraw, scene, setup, show, slug};
+use super::super::{EntityInfo, Inspector, InspectorEvent, InspectorTab, NextTab, PreviousTab, Subject};
+use super::{cards, click, last_event, redraw, scene, setup, slug};
 use crate::binder::BinderRef;
 
 #[gpui::test]
@@ -164,31 +164,4 @@ fn large_entity_lists_cap_expand_and_filter(cx: &mut TestAppContext) {
     redraw(cx);
     assert!(cx.debug_bounds("scene-sc-14").is_some());
     assert!(cx.debug_bounds("scene-sc-1").is_none());
-}
-
-#[gpui::test]
-fn custom_fields_live_in_collapsible_fields_section(cx: &mut TestAppContext) {
-    let (inspector, cx, events) = setup(cx, Subject::Scene(scene("dockside", "Dockside")));
-    cx.update(|_, cx| {
-        inspector.update(cx, |i, cx| {
-            i.fields = vec![FieldRow {
-                key: "setting".into(),
-                name: "Setting".into(),
-                help: String::new(),
-                value: Some("Harbour".into()),
-                bool_value: None,
-                error: None,
-            }];
-            cx.notify();
-        });
-    });
-    redraw(cx);
-
-    assert!(cx.debug_bounds("section-fields").is_some());
-    click(cx, "field-setting");
-    assert_eq!(last_event(&events), InspectorEvent::EditField { key: "setting".into(), clear: false });
-
-    // Switching subjects resets transient filter/expansion state cleanly.
-    show(&inspector, Subject::Scene(scene("night-market", "Night market")), cx);
-    assert!(cx.debug_bounds("section-fields").is_some());
 }

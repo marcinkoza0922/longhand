@@ -7,10 +7,9 @@ use gpui_kit::*;
 use longhand_core::Slug;
 
 use super::{Overview, PlanningView};
-use crate::binder::BinderRef;
+#[cfg(test)]
 use crate::manuscript::cards::words;
 use crate::manuscript::model::{Manuscript, SceneRow, SectionRow, ThreadMark};
-use crate::story::StoryEvent;
 
 impl Overview {
     pub fn visit(&mut self, book: &Manuscript, from: Slug, to: &Slug) -> bool {
@@ -30,14 +29,7 @@ impl Overview {
             "titles" => Body::Titles,
             "synopsis" => Body::Synopsis,
             "threads" => threads(&section.threads),
-            field => {
-                let Some((k, _, value)) =
-                    section.details.iter().find(|(k, _, _)| Some(k.as_str()) == field.strip_prefix("field."))
-                else {
-                    return Body::Synopsis;
-                };
-                Body::Answer(BinderRef::Section(section.id.clone()), k.clone(), value.clone())
-            }
+            _ => Body::Synopsis,
         }
     }
 
@@ -54,19 +46,7 @@ impl Overview {
             "threads" => threads(&scene.threads),
             "pov" => Body::Field(scene.pov.clone().unwrap_or_default()),
             "status" => Body::Field(scene.meta.status.label().to_owned()),
-            field => {
-                let Some(f) = book.fields.iter().find(|f| f.scene && Some(f.key.as_str()) == field.strip_prefix("field."))
-                else {
-                    return Body::Synopsis;
-                };
-                let value = scene.answers.get(&f.id).and_then(Option::as_ref).map(|a| a.display.clone()).unwrap_or_default();
-                if f.kind == longhand_core::fields::FieldKind::Scene {
-                    if value.is_empty() {
-                        return Body::Synopsis;
-                    }
-                }
-                Body::Answer(BinderRef::Scene(scene.id().clone()), f.key.clone(), value)
-            }
+            _ => Body::Synopsis,
         }
     }
 }
@@ -79,7 +59,6 @@ pub enum Body {
     Synopsis,
     Titles,
     Field(String),
-    Answer(BinderRef, String, String),
     Link(Slug, String, String),
 }
 
@@ -90,19 +69,6 @@ impl Body {
         match self {
             Self::Field(value) if value.is_empty() => text.text_color(muted).child("—").into_any_element(),
             Self::Field(value) => text.child(value.clone()).into_any_element(),
-            Self::Answer(target, key, value) => {
-                let (target, key) = (target.clone(), key.clone());
-                text.id(SharedString::from(format!("overview-{source}-{key}")))
-                    .debug_selector(|| format!("overview-{source}-{key}"))
-                    .cursor_pointer()
-                    .hover(|s| s.underline())
-                    .child(if value.is_empty() { "—".to_owned() } else { value.clone() })
-                    .on_click(cx.listener(move |_, _, _, cx| {
-                        cx.stop_propagation();
-                        cx.emit(StoryEvent::EditField { target: target.clone(), key: key.clone() });
-                    }))
-                    .into_any_element()
-            }
             Self::Link(id, label, synopsis) => {
                 let (id, from) = (id.clone(), source.clone());
                 v_flex()
@@ -132,6 +98,7 @@ impl Body {
     }
 }
 
+#[cfg(test)]
 impl Manuscript {
     fn distance(&self, a: &Slug, b: &Slug) -> Option<String> {
         let (a, b) = (self.word_positions.get(a)?, self.word_positions.get(b)?);

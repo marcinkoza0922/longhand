@@ -8,7 +8,6 @@ use longhand_core::scene::SceneMeta;
 use longhand_core::story::{Calendars, Span};
 use longhand_core::{Project, Slug};
 
-pub mod custom;
 mod filtering;
 mod signals;
 pub use filtering::{Filters, Gap, Planning};
@@ -92,10 +91,13 @@ pub struct SceneRow {
     pub pov: Option<String>,
     /// Stable palette slot for the POV character across the board.
     pub pov_index: Option<usize>,
+    /// Resolved Codex location name, if set.
+    pub location: Option<String>,
+    /// Effective author (own override, else inherited).
+    pub author: String,
     pub when: When,
     pub threads: Vec<ThreadMark>,
     pub signals: SceneSignals,
-    pub answers: custom::Answers,
 }
 
 impl SceneRow {
@@ -138,8 +140,6 @@ pub struct SectionRow {
     pub child_levels: Vec<ChildLevel>,
     /// Threads tagged directly on this section (inherited by child scenes).
     pub threads: Vec<ThreadMark>,
-    /// Key, label and displayed answer for each of this level's custom fields.
-    pub details: Vec<(String, String, String)>,
 }
 
 /// A synthetic heading, used for "Unplaced".
@@ -178,7 +178,6 @@ pub struct Manuscript {
     /// The novel's calendars, to read a date as it's typed.
     pub calendars: Calendars,
     pub planning: Planning,
-    pub fields: Vec<custom::Question>,
     /// Project-wide POV choices (characters / entities) for inline pickers & menus.
     pub pov_choices: Vec<(Slug, String)>,
     /// All threads in the project, for inline pickers, context menus & grouping.
@@ -341,7 +340,6 @@ impl Manuscript {
                 holds_scenes: direct_scenes > 0 || direct_containers == 0,
                 child_levels,
                 threads: reader.thread_marks(&sec.threads),
-                details: Vec::new(),
             });
             this.lines.push(Line::Section(sec_ix));
             let sec_threads = section_threads.get(abs_ix).map(Vec::as_slice).unwrap_or_default();

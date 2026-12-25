@@ -16,6 +16,7 @@ use crate::type_editor::TypeUsage;
 
 mod delete_entity;
 mod delete_type;
+mod subtypes;
 
 fn has_appearance_field(ty: Option<&longhand_core::entity::EntityType>) -> bool {
     ty.is_some_and(|ty| {
@@ -342,64 +343,6 @@ impl Workspace {
             .detach();
             Ok(())
         }, window, cx);
-    }
-
-    pub(super) fn on_new_entity_type(&mut self, _: &NewEntityType, window: &mut Window, cx: &mut Context<Self>) {
-        self.new_schema_subtype(None, window, cx);
-    }
-
-    pub(super) fn new_schema_type(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.new_schema_subtype(None, window, cx);
-    }
-
-    pub(super) fn new_schema_subtype(
-        &mut self,
-        parent: Option<Slug>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let (title, detail) = match parent.as_ref().and_then(|p| self.project.entity_type(p)) {
-            Some(parent_ty) => (
-                format!("New subtype of {}", parent_ty.name),
-                "Name, singular (inherits parent fields by default)".to_owned(),
-            ),
-            None => (
-                "New type".to_owned(),
-                "Name, singular (for example “Ship” or “Spell”)".to_owned(),
-            ),
-        };
-        self.prompt(
-            title,
-            detail,
-            String::new(),
-            "Create",
-            move |this, name, window, cx| {
-                let parent_id = parent.clone().unwrap_or_else(|| Slug::new("concept").expect("valid built-in slug"));
-                let id = match this.project.create_entity_subtype(&parent_id, name.trim()) {
-                    Ok(id) => id,
-                    Err(e) => {
-                        let msg = e.to_string();
-                        if let Some(settings) = &this.novel_settings {
-                            let fields = settings.fields.clone();
-                            let err = msg.clone();
-                            cx.defer(move |cx| {
-                                fields.update(cx, |page, cx| page.set_error(Some(err), cx));
-                            });
-                        }
-                        return Err(msg);
-                    }
-                };
-                this.codex_changed(cx);
-                this.schedule_commit(cx);
-                let ws = cx.entity().downgrade();
-                window.defer(cx, move |w, cx| {
-                    ws.update(cx, |ws, cx| ws.open_entity_type(id, false, w, cx)).ok(); // closed with the window
-                });
-                Ok(())
-            },
-            window,
-            cx,
-        );
     }
 
     pub(super) fn on_edit_entity_type(&mut self, _: &EditEntityType, window: &mut Window, cx: &mut Context<Self>) {

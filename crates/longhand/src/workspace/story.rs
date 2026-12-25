@@ -138,8 +138,6 @@ impl Workspace {
             | StoryEvent::PickForScene(_)
             | StoryEvent::OutlineThread(_)
             | StoryEvent::FilterScenes(_)
-            | StoryEvent::FilterField(_)
-            | StoryEvent::EditField { .. }
             | StoryEvent::ChooseTime
             | StoryEvent::SelectRevisionPass(_)
             | StoryEvent::CreateRevisionPass(_)
@@ -272,8 +270,6 @@ impl Workspace {
                 self.switch_manuscript(crate::binder::ManuscriptView::Outline, window, cx);
             }
             StoryEvent::FilterScenes(filters) => self.filter_scenes(filters.clone(), cx),
-            StoryEvent::FilterField(id) => self.filter_field(id, window, cx),
-            StoryEvent::EditField { target, key } => self.edit_field(target.clone(), key, window, cx),
             StoryEvent::SelectRevisionPass(id) => self.set_active_pass(Some(id.clone()), cx),
             StoryEvent::CreateRevisionPass(name) => self.start_new_pass(name, window, cx),
             StoryEvent::SelectRevisionScope(book) => {

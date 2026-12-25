@@ -279,6 +279,9 @@ fn new_entity_type_opens_the_type_editor(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     workspace.update_in(cx, |ws, window, cx| ws.on_new_entity_type(&super::super::NewEntityType, window, cx));
     cx.run_until_parked();
+    cx.simulate_input("Concept");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
     cx.simulate_input("Ship");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();

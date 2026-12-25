@@ -189,6 +189,7 @@ pub fn ref_ids(value: Option<&Value>) -> Vec<String> {
 
 /// Fields the type doesn't define (all of them without a type), as
 /// `(key, text)`, in file order.
+#[cfg(test)]
 pub fn other_fields(meta: &EntityMeta, ty: Option<&EntityType>) -> Vec<(String, String)> {
     other_fields_excluding(meta, ty, &[])
 }

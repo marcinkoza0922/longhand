@@ -186,7 +186,8 @@ impl OutlineView {
                                 | Column::Synopsis
                                 | Column::Goal
                                 | Column::Time
-                                | Column::Custom(_)
+                                | Column::Location
+                                | Column::Author
                                 | Column::Threads => {
                                     if was_here || twice {
                                         this.edit_cell(window, cx);
@@ -283,17 +284,10 @@ impl OutlineView {
                 When::Wrong(why) => text(why.clone()).text_color(danger).into_any_element(),
             },
             Column::Threads => thread_dots(scene.id(), &scene.threads, cx),
-            Column::Custom(_) => {
-                let display = scene
-                    .answers
-                    .get(key)
-                    .and_then(Option::as_ref)
-                    .map_or_else(|| "—".to_owned(), |answer| answer.display.clone());
-                text(if wrap { display.clone() } else { display.replace('\n', " ") })
-                    .id(SharedString::from(format!("value-{}-{key}", scene.id())))
-                    .tooltip(crate::keys::tip(display))
-                    .into_any_element()
-            }
+            Column::Location => text(scene.location.clone().unwrap_or_default()).into_any_element(),
+            Column::Author => text(scene.author.clone())
+                .when(scene.meta.author.is_none(), |d| d.text_color(muted))
+                .into_any_element(),
         }
     }
 }

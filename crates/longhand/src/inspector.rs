@@ -1,8 +1,8 @@
 //! The inspector: the right panel, showing context for the open item
 //! (`docs/design/ui/README.md#layout`).
 //!
-//! For a scene, three tabs separate its tasks: **Details** (its metadata form
-//! and custom fields), **Story** (continuity, Codex mentions, ambiguous names,
+//! For a scene, three tabs separate its tasks: **Details** (its metadata form),
+//! **Story** (continuity, Codex mentions, ambiguous names,
 //! events shown and records derived from it), and **Review** (orphaned notes,
 //! findings, open comments and suggestions, revision marks and closed notes).
 //! For an entity: whether it's stale, the scenes that mention it and what
@@ -34,8 +34,6 @@ use crate::create::Create;
 mod annotations;
 pub(crate) mod continuity;
 mod editing;
-mod fields;
-pub(crate) use fields::FieldRow;
 mod finding;
 mod form;
 mod render;
@@ -101,6 +99,10 @@ pub struct SceneInfo {
     pub ambiguous: Vec<(String, Vec<Slug>, usize)>,
     /// Its story time, resolved.
     pub time: TimeShown,
+    /// Inherited author from enclosing folder, manuscript byline, or project author.
+    pub inherited_author: String,
+    /// All Codex `location` (and subtype) entries, `(id, name)`.
+    pub locations: Vec<(Slug, String)>,
     /// Every thread in the project, `(id, title)`, for the threads field.
     pub threads: Vec<(Slug, String)>,
     /// Threads inherited from enclosing sections, besides the scene's own.
@@ -139,13 +141,12 @@ pub struct EntityInfo {
 #[expect(clippy::large_enum_variant, reason = "held one at a time, not in bulk; boxing would only add indirection")]
 #[derive(Debug, Clone, PartialEq)]
 pub enum InspectorEvent {
-    EditField { key: String, clear: bool },
-    /// Toggle a custom boolean field directly from its checkbox.
-    SetBoolField { key: String, value: bool },
     /// The writer edited the scene's metadata in the inspector.
     SceneMetaChanged(SceneMeta),
     /// The writer edited a section's synopsis in the inspector.
     SectionSynopsisChanged { section: Slug, synopsis: String },
+    /// The writer edited a section's author override in the inspector.
+    SectionAuthorChanged { section: Slug, author: Option<String> },
     /// The writer edited a section's threads in the inspector.
     SectionThreadsChanged { section: Slug, threads: Vec<Slug> },
     /// The writer opened or closed More in the scene's form.
@@ -222,7 +223,6 @@ impl Colors {
 }
 
 pub struct Inspector {
-    pub(crate) fields: Vec<FieldRow>,
     all_facts: bool,
     /// Continuity facts whose extra sources/tracking details are expanded.
     expanded_facts: HashSet<Slug>,
@@ -239,6 +239,9 @@ pub struct Inspector {
     status: Entity<SelectState<Vec<StatusItem>>>,
     pov: Entity<SelectState<ChoiceDelegate<Slug>>>,
     pov_delegate: ChoiceDelegate<Slug>,
+    location: Entity<SelectState<ChoiceDelegate<Slug>>>,
+    location_delegate: ChoiceDelegate<Slug>,
+    author: Entity<InputState>,
     /// Its own, not one of `stops`: those move along when fields appear.
     more_focus: FocusHandle,
     synopsis: Entity<TextareaState>,
@@ -277,6 +280,9 @@ impl Inspector {
         let status = cx.new(|cx| SelectState::new(STATUSES.map(StatusItem).to_vec(), None, window, cx));
         let pov_delegate = editing::pov_delegate(&cards, None);
         let pov = cx.new(|cx| SelectState::new(pov_delegate.clone(), None, window, cx).searchable(true));
+        let location_delegate = editing::location_delegate(&cards, &[], None);
+        let location = cx.new(|cx| SelectState::new(location_delegate.clone(), None, window, cx).searchable(true));
+        let author = cx.new(|cx| InputState::new(window, cx).placeholder("Author"));
         let synopsis = cx.new(|cx| TextareaState::new(window, cx).auto_grow(2, 5));
         let time = cx.new(|cx| InputState::new(window, cx).placeholder("Date, range, or relative to a scene"));
         let list_filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter mentions and references…"));
@@ -284,6 +290,8 @@ impl Inspector {
             cx.subscribe_in(&title, window, Self::on_title_event),
             cx.subscribe_in(&status, window, Self::on_status_event),
             cx.subscribe_in(&pov, window, Self::on_pov_event),
+            cx.subscribe_in(&location, window, Self::on_location_event),
+            cx.subscribe_in(&author, window, Self::on_author_event),
             cx.subscribe_in(&synopsis, window, Self::on_synopsis_event),
             cx.subscribe_in(&time, window, Self::on_time_event),
             cx.subscribe_in(&list_filter, window, |_, _, event: &InputEvent, _, cx| {
@@ -294,7 +302,6 @@ impl Inspector {
         ];
         Self {
             subject: Subject::None,
-            fields: Vec::new(),
             all_facts: false,
             expanded_facts: HashSet::new(),
             expanded_lists: HashSet::new(),
@@ -306,6 +313,9 @@ impl Inspector {
             status,
             pov,
             pov_delegate,
+            location,
+            location_delegate,
+            author,
             more_focus: cx.focus_handle().tab_stop(true),
             synopsis,
             time,
@@ -326,13 +336,14 @@ impl Inspector {
         let same = self.subject.same_identity(&subject);
         self.cards = cards;
         if let Subject::Scene(info) = &subject {
-            self.load_scene(&info.meta, !same, window, cx);
+            self.load_scene(&info.meta, &info.locations, &info.inherited_author, !same, window, cx);
             self.load_time(info, !same, window, cx);
         } else if let Subject::Section(info) = &subject {
             let (focused, text) = textarea_state(&self.synopsis, window, cx);
             if !(same && (focused || text.trim() == info.synopsis)) {
                 self.synopsis.update(cx, |input, cx| input.set_value(info.synopsis.clone(), window, cx));
             }
+            self.sync_author(info.author.as_deref(), &info.inherited_author, !same, window, cx);
         }
         if !same {
             self.draft = None;
@@ -403,7 +414,15 @@ impl Inspector {
     /// Put `meta` in the form. With `reset` (another scene) every field
     /// takes the new value; otherwise a field keeps its text while it has
     /// focus, or when the text already means the same.
-    fn load_scene(&mut self, meta: &SceneMeta, reset: bool, window: &mut Window, cx: &mut Context<Self>) {
+    fn load_scene(
+        &mut self,
+        meta: &SceneMeta,
+        locations: &[(Slug, String)],
+        inherited_author: &str,
+        reset: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let keeps = |focused: bool, same: bool| !reset && (focused || same);
 
         let (focused, text) = input_state(&self.title, window, cx);
@@ -418,6 +437,8 @@ impl Inspector {
         }
 
         self.sync_pov(meta.pov.as_ref(), reset, window, cx);
+        self.sync_location(meta.location.as_ref(), locations, reset, window, cx);
+        self.sync_author(meta.author.as_deref(), inherited_author, reset, window, cx);
 
         let (focused, text) = textarea_state(&self.synopsis, window, cx);
         if !keeps(focused, text.trim() == meta.synopsis) {

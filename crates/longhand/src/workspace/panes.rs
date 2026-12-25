@@ -233,7 +233,6 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_review_mentions))
             .on_action(cx.listener(Self::on_edit_entity_type))
             .on_action(cx.listener(Self::on_edit_structure))
-            .on_action(cx.listener(Self::on_edit_schema))
             .on_action(cx.listener(Self::on_manage_schemas))
             .on_action(cx.listener(Self::on_mark_confirmed))
             .on_action(cx.listener(Self::on_new_event))

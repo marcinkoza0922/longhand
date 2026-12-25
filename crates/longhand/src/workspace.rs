@@ -426,7 +426,6 @@ mod reminders;
 mod history;
 mod import;
 mod inspector;
-mod fields;
 mod kept;
 mod leave;
 mod lexicon;
