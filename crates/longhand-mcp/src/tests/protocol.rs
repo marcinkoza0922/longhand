@@ -62,7 +62,7 @@ fn lists_the_tools() {
             "list_findings", "add_finding", "update_finding",
             "add_annotation", "resolve_annotation", "list_proposals", "begin_task", "end_task",
             "list_datasets", "describe_dataset", "query_dataset",
-            "list_views", "preview_view", "propose_field", "propose_field_values", "propose_view",
+            "list_views", "preview_view", "propose_view",
         ]
     );
     for tool in tools {

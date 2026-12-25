@@ -44,6 +44,13 @@ fn built_in_scene_and_section_authors_appear_in_structure() {
     let structure = h.ok("list_structure", json!({}));
     assert!(structure.contains("author = Chapter Author"), "{structure}");
     assert!(structure.contains("author Scene Author"), "{structure}");
+    // Clearing scene author inherits the chapter author in read_scene.
+    let mut meta = project.scene(&slug("dockside")).unwrap().meta().clone();
+    meta.author = None;
+    project.set_scene_meta(meta).unwrap();
+    h.server.project = Project::open(&h.root).unwrap();
+    let scene = h.ok("read_scene", json!({ "scene": "dockside" }));
+    assert!(scene.contains("Effective author: Chapter Author (inherited)."), "{scene}");
 }
 
 #[test]

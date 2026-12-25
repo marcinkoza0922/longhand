@@ -4,7 +4,6 @@ use super::{Args, Server, Tool, ToolResult};
 use base64::Engine as _;
 use longhand_core::{
     Slug,
-    fields::Field,
     proposal::Proposal,
     views::{self, View},
 };
@@ -77,7 +76,7 @@ pub(super) const TOOLS: &[Tool] = &[
         name: "list_views",
         title: "Discover custom views",
         read_only: true,
-        description: "List saved views, typed planning fields, supported graphics and bindings. Use describe_dataset for query columns.",
+        description: "List saved views, supported graphics and bindings. Use describe_dataset for query columns.",
         required: &[],
         properties: || json!({}),
         run: |s, _| {
@@ -106,57 +105,6 @@ pub(super) const TOOLS: &[Tool] = &[
         required: &["definition"],
         properties: || view_args(false),
         run: preview,
-    },
-    Tool {
-        name: "propose_field",
-        title: "Propose a planning field",
-        read_only: false,
-        description: "Suggest a complete new or revised field for writer review. Reuse compatible fields. Include help explaining each option. Never changes the manuscript or its schema directly.",
-        required: &["field", "reason"],
-        properties: || {
-            json!({"reason":{"type":"string"},"field":{
-                "type":"object","additionalProperties":false,"required":["target","key","name","kind"],"properties":{
-                    "target":{"type":"string","description":"scene or level:<id>"},"key":{"type":"string"},"name":{"type":"string"},
-                    "kind":{"enum":["text","longtext","number","enum","list","bool","date","ref","scene","section"]},
-                    "help":{"type":"string"},"options":{"type":"array","items":{"type":"string"}},"to":{"type":"string"},
-                    "multiple":{"type":"boolean"},"min":{"type":"number"},"max":{"type":"number"}
-                }
-            }})
-        },
-        run: |s, a| {
-            let field: Field =
-                serde_json::from_value(a.raw().get("field").cloned().unwrap_or_default()).map_err(|e| e.to_string())?;
-            if !field.extra.is_empty() {
-                return Err("Unknown field attribute.".into());
-            }
-            let p = s.project.propose_field(&s.agent, &field, a.required_str("reason")?).map_err(|e| e.to_string())?;
-            submit(s, &[p])
-        },
-    },
-    Tool {
-        name: "propose_field_values",
-        title: "Propose planning assessments",
-        read_only: false,
-        description: "Submit up to 200 individually reviewable cells. Give exact supporting passages from read_scene. Skip missing answers. Include pending field definition IDs, if needed. No direct manuscript writes.",
-        required: &["values"],
-        properties: || {
-            json!({"pending":dependencies(),"values":{
-                "type":"array","minItems":1,"maxItems":200,"items":{"type":"object","additionalProperties":false,
-                "required":["target","item","key","value","reason","reading","passages"],"properties":{
-                    "target":{"type":"string","description":"scene or level:<id>"},"item":{"type":"string"},"key":{"type":"string"},
-                    "value":{},"reason":{"type":"string"},"reading":{"enum":["subjective","recorded"]},
-                    "passages":{"type":"array","items":{"type":"object","required":["scene","quote"],"properties":{
-                        "scene":{"type":"string"},"quote":{"type":"string"},"paragraph":{"type":"integer"},"occurrence":{"type":"integer"}
-                    }}}
-                }}
-            }})
-        },
-        run: |s, a| {
-            let values: Vec<_> = serde_json::from_value(a.raw().get("values").cloned().unwrap_or_default())
-                .map_err(|e| e.to_string())?;
-            let drafts = s.project.propose_values(&s.agent, &values, &pending(a)?).map_err(|e| e.to_string())?;
-            submit(s, &drafts)
-        },
     },
     Tool {
         name: "propose_view",

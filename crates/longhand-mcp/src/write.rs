@@ -90,26 +90,53 @@ pub(crate) fn outcome_id(outcome: &WriteOutcome) -> &Slug {
 }
 
 pub fn upsert_entity_type(server: &mut Server, args: &Args) -> ToolResult {
+    use longhand_core::entity::builtins;
+
     let id = args.required_slug("id")?;
     let existing = server.project.entity_type(&id).cloned();
-    let name = match (args.str("name")?.map(str::trim).filter(|n| !n.is_empty()), &existing) {
-        (Some(name), _) => name.to_owned(),
-        (None, Some(ty)) => ty.name.clone(),
-        (None, None) => return Err(format!("to create the type `{id}`, give its `name`")),
-    };
-    let plural = match (args.slug("plural")?, &existing) {
-        (Some(plural), _) => plural,
-        (None, Some(ty)) => ty.plural.clone(),
-        (None, None) => Slug::new(english_plural(id.as_str())).map_err(|e| format!("give a `plural`: {e}"))?,
-    };
-    let icon = match args.str("icon")? {
-        Some(icon) => Some(icon.trim().to_owned()).filter(|i| !i.is_empty()),
-        None => existing.as_ref().and_then(|t| t.icon.clone()),
-    };
+    let builtin = builtins::builtin_type(&id);
     let parent = match args.str("parent")? {
         Some(raw) if raw.trim().is_empty() => None,
         Some(raw) => Some(Slug::new(raw.trim()).map_err(|e| format!("invalid `parent`: {e}"))?),
         None => existing.as_ref().and_then(|t| t.parent.clone()),
+    };
+    if existing.is_none() {
+        let Some(parent_id) = &parent else {
+            return Err(format!(
+                "cannot create top-level type `{id}`; top-level Codex types are built in ({}). \
+                 Provide `parent` to create a subtype under an existing type.",
+                builtins::BUILTIN_IDS.join(", ")
+            ));
+        };
+        if server.project.entity_type(parent_id).is_none() {
+            return Err(format!(
+                "parent type `{parent_id}` does not exist; existing types are: {}",
+                type_ids(&server.project)
+            ));
+        }
+    }
+    let name = if let Some(b) = builtin {
+        b.name.clone()
+    } else {
+        match (args.str("name")?.map(str::trim).filter(|n| !n.is_empty()), &existing) {
+            (Some(name), _) => name.to_owned(),
+            (None, Some(ty)) => ty.name.clone(),
+            (None, None) => return Err(format!("to create the subtype `{id}`, give its `name`")),
+        }
+    };
+    let plural = if let Some(b) = builtin {
+        b.plural.clone()
+    } else {
+        match (args.slug("plural")?, &existing) {
+            (Some(plural), _) => plural,
+            (None, Some(ty)) => ty.plural.clone(),
+            (None, None) => Slug::new(english_plural(id.as_str())).map_err(|e| format!("give a `plural`: {e}"))?,
+        }
+    };
+    let parent = if builtin.is_some() { None } else { parent };
+    let icon = match args.str("icon")? {
+        Some(icon) => Some(icon.trim().to_owned()).filter(|i| !i.is_empty()),
+        None => existing.as_ref().and_then(|t| t.icon.clone()),
     };
     let hidden_fields = match args.array("hidden_fields")? {
         Some(items) => items
@@ -125,7 +152,7 @@ pub fn upsert_entity_type(server: &mut Server, args: &Args) -> ToolResult {
             .collect::<Result<Vec<_>, _>>()?,
         None => existing.as_ref().map(|t| t.shown_fields.clone()).unwrap_or_default(),
     };
-    let items = args.array("fields")?.ok_or("`fields` is required: the type's complete list of fields")?;
+    let items = args.array("fields")?.ok_or("`fields` is required: the type's complete list of custom fields")?;
     let mut fields = Vec::new();
     for (ix, item) in items.iter().enumerate() {
         let mut field: FieldDef = serde_json::from_value(item.clone())
@@ -135,6 +162,18 @@ pub fn upsert_entity_type(server: &mut Server, args: &Args) -> ToolResult {
                 "field `{}` has an unknown key `{unknown}`; a field may have key, kind, name, options, help, to, multiple, min and max",
                 field.key
             ));
+        }
+        if let Some(b) = builtin
+            && let Some(builtin_field) = b.fields.iter().find(|f| f.key == field.key)
+        {
+            if field.kind != builtin_field.kind {
+                return Err(format!(
+                    "built-in field `{}` on `{id}` has kind `{:?}`, not `{:?}`; built-in fields cannot be redefined (use `hidden_fields` to hide it)",
+                    field.key, builtin_field.kind, field.kind
+                ));
+            }
+            // Built-in fields are preserved automatically by merge_builtin_type.
+            continue;
         }
         // Keys only the writer's tools know about survive the agent's rewrite.
         if let Some(old) = existing.as_ref().and_then(|t| t.fields.iter().find(|f| f.key == field.key)) {

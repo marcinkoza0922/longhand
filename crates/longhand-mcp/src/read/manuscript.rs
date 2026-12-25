@@ -197,6 +197,13 @@ pub fn read_scene(server: &mut Server, args: &Args) -> ToolResult {
         }
     }
 
+    let effective_author = project.effective_author_for_scene(&id, None);
+    if !effective_author.is_empty()
+        && meta.author.as_deref().map(str::trim).filter(|s| !s.is_empty()).is_none()
+    {
+        writeln!(out, "Effective author: {effective_author} (inherited).").ok();
+    }
+
     write!(out, "\n## Metadata\n\n{}\n", toml_block(meta)).ok();
     let prose = scene.prose();
     if prose.trim().is_empty() {

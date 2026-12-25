@@ -16,12 +16,6 @@ fn preview_and_task_are_read_only_until_review() {
     let before = fs::read(&path).unwrap();
     h.ok("begin_task", json!({"title":"Chart agency"}));
     assert!(h.err("preview_view", json!({"definition":VIEW})).contains("custom.agency"));
-    let err = h.err(
-        "propose_field",
-        json!({"field":{"key":"agency","target":"scene","name":"Agency",
-        "kind":"enum","options":["Active","Reactive"]},"reason":"Track choices"}),
-    );
-    assert!(err.contains("removed"), "{err}");
     let view = submit(
         &mut h,
         "propose_view",
