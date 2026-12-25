@@ -275,13 +275,6 @@ impl Workspace {
             return;
         };
         let item = match &doc {
-            DocRef::Guide(guide) => {
-                self.open_guide_match(*guide, range, window, cx);
-                if keep_panel && self.is_open(&BinderRef::Editorial(crate::binder::Editorial::Guide(*guide))) {
-                    self.bottom_panel.update(cx, |panel, cx| panel.focus(window, cx));
-                }
-                return;
-            }
             DocRef::Scene(id) => BinderRef::Scene(id.clone()),
             DocRef::Section(id) => BinderRef::Section(id.clone()),
             DocRef::Entity(id) => BinderRef::Entity(id.clone()),

@@ -281,7 +281,6 @@ pub(super) fn tab_for(item: &BinderRef) -> Option<BinderTab> {
         | BinderRef::Research(_)
         | BinderRef::ResearchFolder(_) => Some(BinderTab::Notes),
         BinderRef::Group(_)
-        | BinderRef::Editorial(_)
         | BinderRef::View(binder::StoryView::Findings | binder::StoryView::Progress)
         | BinderRef::Finding(_)
         | BinderRef::Manual

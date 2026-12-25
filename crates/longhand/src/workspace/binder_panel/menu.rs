@@ -136,7 +136,7 @@ fn row_menu(
     };
     let exclude_label = if ctx.excluded { "Include in draft" } else { "Exclude from draft" };
     match item {
-        Some(BinderRef::Editorial(_) | BinderRef::Manuscript(_)) => {
+        Some(BinderRef::Manuscript(_)) => {
             menu.menu("Open", Box::new(OpenItem))
         }
         Some(BinderRef::Research(_)) => menu

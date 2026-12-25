@@ -8,7 +8,7 @@ use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, px
 use longhand_core::{Project, Slug};
 
 use super::{init, open_with_root as open, select};
-use crate::binder::{BinderRef, Editorial, ManuscriptView, StoryView};
+use crate::binder::{BinderRef, ManuscriptView, StoryView};
 use crate::ui_state::UiStateStore;
 use crate::workspace::{SaveState, Workspace};
 
@@ -235,17 +235,6 @@ fn planning_buttons_and_split_menu_keep_the_original_scene(cx: &mut TestAppConte
     novel.keys("down enter");
     assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(board), true));
     assert_eq!(novel.text_beside(), "Wait. Now.");
-}
-
-#[gpui::test]
-fn go_to_anything_finds_the_guide_before_its_manual(cx: &mut TestAppContext) {
-    let mut novel = setup(cx);
-    novel.keys("ctrl-t");
-    novel.type_text("style sheet");
-    novel.keys("ctrl-enter");
-    let guide = BinderRef::Editorial(Editorial::Guide(longhand_core::editorial::Guide::Style));
-    assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(guide), true));
-    assert!(!novel.root.join("editorial/style.md").exists());
 }
 
 #[gpui::test]

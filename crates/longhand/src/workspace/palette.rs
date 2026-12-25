@@ -272,7 +272,6 @@ impl Workspace {
                     && !self.project.calendars().get(id).is_some_and(longhand_core::story::Calendar::is_real_world)
             }
             BinderRef::Group(_)
-            | BinderRef::Editorial(_)
             | BinderRef::Research(_)
             | BinderRef::ResearchFolder(_)
             | BinderRef::View(_)

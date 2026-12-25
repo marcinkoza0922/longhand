@@ -91,7 +91,6 @@ impl Workspace {
             | Doc::Record(_)
             | Doc::Calendar(_)
             | Doc::Research(_)
-            | Doc::Editorial(_)
             | Doc::Manual(_)
             | Doc::Settings(_)
             | Doc::History(_)

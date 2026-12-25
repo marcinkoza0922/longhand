@@ -325,15 +325,12 @@ pub const MENUS: &[Menu] = &[
                 ],
             },
             Item::Submenu {
-                label: "Editorial",
+                label: "Agent",
                 items: &[
-                    cmd("Style Sheet", "workspace::OpenStyleSheet"),
-                    cmd("Agent Instructions…", "workspace::OpenAgentInstructions"),
-                    cmd("Checks and Review Brief", "workspace::OpenEditorialChecks"),
-                    cmd("Rules and Prose Statistics", "workspace::OpenRules"),
-                    SEP,
                     cmd("Open Agent", "workspace::OpenAgent"),
                     cmd("Choose Agent…", "workspace::ChooseAgent"),
+                    SEP,
+                    cmd("Agent Instructions…", "workspace::OpenAgentInstructions"),
                 ],
             },
             SEP,

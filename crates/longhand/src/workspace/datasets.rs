@@ -81,7 +81,7 @@ impl Workspace {
                 Source::Knowledge => BinderRef::Fact(id),
                 Source::Findings => BinderRef::Finding(id),
                 Source::Sessions => BinderRef::View(StoryView::Progress),
-                Source::Scenes | Source::Mentions | Source::Reviews | Source::LocalChecks | Source::Threads => return,
+                Source::Scenes | Source::Mentions | Source::Reviews | Source::Threads => return,
             }
         };
         if !self.exists(&target) {

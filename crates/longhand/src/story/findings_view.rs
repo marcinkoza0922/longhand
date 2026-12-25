@@ -45,7 +45,6 @@ actions!(
         CycleStatus,
         /// Show findings of one kind.
         FilterKind,
-        FilterCheck,
         /// Show only findings with a passage in the scene open last, or all again.
         ToggleInScene,
     ]
@@ -159,9 +158,6 @@ impl FindingsView {
         if let Some(kind) = self.filter.kind {
             state.insert("kind".into(), kind.key().into());
         }
-        if let Some(check) = &self.filter.check {
-            state.insert("check".into(), check.to_string().into());
-        }
         if self.filter.scene.is_some() {
             state.insert("in_scene".into(), true.into());
         }
@@ -177,7 +173,6 @@ impl FindingsView {
         let text = |key: &str| state.get(key).and_then(|v| v.as_str());
         self.filter.status = text("status").and_then(StatusFilter::from_key).unwrap_or_default();
         self.filter.kind = text("kind").and_then(FindingKind::from_key);
-        self.filter.check = text("check").and_then(|s| Slug::new(s).ok());
         let in_scene = state.get("in_scene").and_then(toml::Value::as_bool).unwrap_or(false);
         self.filter.scene = self.scene.as_ref().filter(|_| in_scene).map(|(id, _)| id.clone());
         self.expanded = self.filter.status.expanded();
@@ -203,11 +198,6 @@ impl FindingsView {
         self.filtered(cx);
     }
 
-    pub(super) fn set_check(&mut self, check: Option<Slug>, cx: &mut Context<Self>) {
-        self.filter.check = check;
-        self.filtered(cx);
-    }
-
     fn toggle_in_scene(&mut self, cx: &mut Context<Self>) {
         if self.scene.is_none() && self.filter.scene.is_none() {
             return;
@@ -222,21 +212,6 @@ impl FindingsView {
     fn filtered(&mut self, cx: &mut Context<Self>) {
         self.relist(self.selected_index(), cx);
         cx.emit(StoryEvent::StateChanged);
-    }
-
-    fn pick_check(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let choices: std::collections::BTreeMap<_, _> = self.rows.iter().filter_map(|row| row.check.clone()).collect();
-        let mut items = vec![PickerItem::new("All checks")];
-        items.extend(choices.iter().map(|(id, name)| PickerItem::new(name.clone()).detail(id.to_string())));
-        let this = cx.entity().downgrade();
-        Picker::open("Show findings for a check…", items, move |ix, _, cx| {
-            let selected = ix.checked_sub(1).and_then(|i| choices.keys().nth(i).cloned());
-            // The window may have closed.
-            this.update(cx, |this, cx| {
-                this.filter.check = selected;
-                this.filtered(cx);
-            }).ok();
-        }, window, cx);
     }
 
     fn pick_kind(&mut self, window: &mut Window, cx: &mut Context<Self>) {

@@ -195,7 +195,6 @@ impl Workspace {
             self.search_changed(cx);
         }
         self.refresh_research_status(cx);
-        self.refresh_rules(cx);
         // A changed file: History's Compared with now, or a commit made
         // along with it.
         self.history_changed(cx);
@@ -246,7 +245,6 @@ impl Workspace {
             || !changes.facts.is_empty()
             || !changes.threads.is_empty()
             || !changes.findings.is_empty()
-            || changes.editorial_checks
             || !changes.scenes.is_empty()
             || changes.structure
             || changes.manifest;
@@ -282,7 +280,7 @@ impl Workspace {
             BinderRef::Research(path) => Some(("research file", path.clone(), changes.research)),
             BinderRef::Note(path) => Some(("note", path.to_string(), changes.notes.contains(path))),
             // Views follow every change (`story_changed`); nothing to reload.
-            BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Finding(_) | BinderRef::Editorial(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::History | BinderRef::Import | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => {
+            BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Finding(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::History | BinderRef::Import | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => {
                 None
             }
         };
@@ -301,7 +299,7 @@ impl Workspace {
             | Doc::Findings(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
-            | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
+            | Doc::Research(_) | Doc::Manual(_)
             | Doc::Settings(_)
             | Doc::History(_)
             | Doc::Progress(_)

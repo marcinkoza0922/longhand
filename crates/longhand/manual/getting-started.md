@@ -76,7 +76,7 @@ Longhand remembers which panels were shown, and their sizes, the next time you o
 ### Two documents side by side
 <!-- keywords: split view, splits, two panes, second pane, beside, tabs, look up a character while writing -->
 
-Choose **Split pane** above your first scene. Pick **Corkboard**, **Outline** or **Style sheet** to open it on the right, with the scene still on the left. **Choose document…** searches by name. You can also use **View › Split Pane…**.
+Choose **Split pane** above your first scene. Pick **Corkboard** or **Outline** to open it on the right, with the scene still on the left. **Choose document…** searches by name. You can also use **View › Split Pane…**.
 
 You can open a particular item directly in the other pane.
 

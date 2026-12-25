@@ -1,9 +1,8 @@
 //! What the binder's rows, and whatever can be open in the editor area, are
-//! called: [`BinderRef`], [`ManuscriptView`], [`Editorial`], and [`StoryView`].
+//! called: [`BinderRef`], [`ManuscriptView`], and [`StoryView`].
 
 use gpui_kit::SharedString;
 use longhand_core::Slug;
-use longhand_core::editorial::Guide;
 use longhand_core::note::NotePath;
 use longhand_core::proposal::Target;
 use longhand_core::story::RecordKind;
@@ -24,7 +23,6 @@ pub enum BinderRef {
     /// The Project/Manuscript document at one of its views: Corkboard, Outline,
     /// Threads, or Continuous draft (`docs/design/ui/views/manuscript.md`).
     Manuscript(ManuscriptView),
-    Editorial(Editorial),
     Calendar(Slug),
     Event(Slug),
     Fact(Slug),
@@ -47,40 +45,8 @@ pub enum BinderRef {
     ResearchFolder(String),
 }
 
-/// Editorial destinations have stable IDs even before the first save.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Editorial {
-    Guide(Guide),
-    Checks,
-    Rules,
-}
-
-impl Editorial {
-    pub const ALL: [Self; 3] = [
-        Self::Guide(Guide::Style),
-        Self::Checks,
-        Self::Rules,
-    ];
-
-    fn key(self) -> &'static str {
-        match self {
-            Self::Guide(Guide::Style) => "style",
-            Self::Checks => "checks",
-            Self::Rules => "rules",
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Guide(Guide::Style) => "Style sheet",
-            Self::Checks => "Checks",
-            Self::Rules => "Rules",
-        }
-    }
-}
-
 /// Standalone analysis/overview views: Timeline & Knowledge (under Codex),
-/// Findings (under Editorial), and Progress (under View).
+/// Findings (under Story), and Progress (under View).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum StoryView {
     #[default]
@@ -190,7 +156,6 @@ impl BinderRef {
             Self::Entity(id) => format!("entity:{id}").into(),
             Self::View(view) => format!("view:{}", view.key()).into(),
             Self::Manuscript(view) => format!("manuscript:{}", view.key()).into(),
-            Self::Editorial(view) => format!("editorial:{}", view.key()).into(),
             Self::Calendar(id) => format!("calendar:{id}").into(),
             Self::Event(id) => format!("event:{id}").into(),
             Self::Fact(id) => format!("fact:{id}").into(),
@@ -219,7 +184,6 @@ impl BinderRef {
             "entity" => Self::Entity(slug()?),
             "view" => Self::View(StoryView::from_key(rest)?),
             "manuscript" => Self::Manuscript(ManuscriptView::from_key(rest)?),
-            "editorial" => Self::Editorial(Editorial::ALL.into_iter().find(|v| v.key() == rest)?),
             "calendar" => Self::Calendar(slug()?),
             "event" => Self::Event(slug()?),
             "fact" => Self::Fact(slug()?),
@@ -257,7 +221,6 @@ impl BinderRef {
             | Self::Entity(_)
             | Self::View(_)
             | Self::Manuscript(_)
-            | Self::Editorial(_)
             | Self::Calendar(_)
             | Self::Event(_)
             | Self::Fact(_)

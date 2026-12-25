@@ -128,7 +128,6 @@ impl Workspace {
             | BinderRef::Entity(_)
             | BinderRef::View(_)
             | BinderRef::Manuscript(_)
-            | BinderRef::Editorial(_)
             | BinderRef::Calendar(_)
             | BinderRef::Event(_)
             | BinderRef::Thread(_)
@@ -241,7 +240,6 @@ impl Workspace {
             | BinderRef::Group(_)
             | BinderRef::View(_)
             | BinderRef::Manuscript(_)
-            | BinderRef::Editorial(_)
             | BinderRef::Finding(_)
             | BinderRef::Manual
             | BinderRef::Settings
@@ -362,7 +360,6 @@ impl Workspace {
             | BinderRef::Group(_)
             | BinderRef::View(_)
             | BinderRef::Manuscript(_)
-            | BinderRef::Editorial(_)
             | BinderRef::Finding(_)
             | BinderRef::Manual
             | BinderRef::Settings

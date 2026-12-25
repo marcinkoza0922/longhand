@@ -18,16 +18,16 @@ When the agent uses Longhand’s MCP server, **the agent assists and you decide*
 ## Connecting an agent
 <!-- keywords: ai setup, integration, plug in -->
 
-Choose **Open agent** in the status bar or **Story › Editorial**.
+Choose **Open agent** in the status bar or **Story › Agent**.
 On first use, choose an installed tool and its interface. Review the
 project folder and the files Longhand will prepare. **Open** saves
-your work and starts the tool there. Save any Editorial drafts first.
+your work and starts the tool there.
 Sign in and ask your question in the other app. Try “Check the timeline
 against the scenes I changed today.”
 
 **Make default** is checked the first time. Next time, **Open agent**
 opens that tool directly, preparing its files in the current project.
-Use the arrow or **Story › Editorial › Choose agent…** to switch once.
+Use the arrow or **Story › Agent › Choose Agent…** to switch once.
 Check **Make default** to keep the change. **Set up only** prepares
 files without opening the tool or changing your default.
 
@@ -62,7 +62,7 @@ choose **Custom · Terminal** or **Custom · Desktop**. See
 ### Project files
 
 Longhand keeps the setup in the project. It adds skills for updating the
-Codex, checking continuity and running editorial checks under
+Codex and checking continuity under
 `.agents/skills/` or `.claude/skills/`. It keeps customized skills and
 existing server entries. If setup stops, correct the reported file and
 choose **Retry**. Longhand leaves your agent’s profile alone.
@@ -97,78 +97,6 @@ British spelling in the Codex", "Ask before creating new characters"); they
 are kept. Longhand writes `CLAUDE.md` only if it is missing, and adds its
 entry to `.mcp.json` only if there isn't one, so your changes to those files
 stay too.
-
-## Editorial guidelines
-<!-- keywords: style sheet, editorial, standing instructions, conventions, AGENTS.md -->
-
-Open **Story › Editorial**.
-Each item opens in a pane. To see a convention alongside your prose,
-choose **Split pane › Style sheet**. You can also find these documents
-by name in Go to anything or return to them with Back and Forward.
-
-Use **Preview** to read your Markdown and **Edit** to return to the
-text. **Save**, {workspace::Save} or Ctrl+Enter writes the open document
-in place. Switching panes leaves an unsaved draft intact. Before
-replacing it or closing the project, choose **Save**, **Keep editing**
-or **Discard changes**. Escape keeps the draft. Longhand keeps saved
-guidance in project history and archives and leaves it out of the book.
-
-- Use the **Style sheet** for spellings, punctuation and exceptions. For
-  instance, write “Always use harbourmaster as one word.” Use **Save a
-  copy…** to share the current text alone. Choose
-  `exports/` or a folder outside the project. For spelling and grammar
-  settings, choose **Language settings**. Writing a convention here
-  leaves the checker and draft unchanged.
-- **Standing instructions** apply to every task. An example is “The
-  narrator misremembers dates. Keep the inconsistencies.” Agents receive
-  these instructions when connecting and through `project_info`. For
-  editorial work they can read the style sheet with `get_style_sheet`.
-  Neither document can grant an agent permissions.
-- **Agent instructions** shows the complete `AGENTS.md`. Edit your own
-  text in the boxes above and below Longhand’s read-only section. If
-  the markers are broken, correct them in a text editor and choose
-  **Retry refresh**. Keep exactly one pair in the order shown above.
-
-If a file changes while you edit it, Longhand stops the save. Copy
-your edits before leaving the document. Reopen it to see the new
-version. You can use these documents without connecting an agent.
-
-## Editorial checks
-<!-- keywords: review brief, evidence, questions, read_editorial_check -->
-
-Open **Story › Editorial › Checks and Review Brief**. Each check asks a question of a reader. Use
-**New check** or choose an example, then write your instructions,
-examples and exceptions together. Saving a new enabled check selects it
-for the brief. **Edit** lets you change its name, disable it or delete
-it. Renaming keeps its ID. Its findings remain available after removal.
-
-Use **Duplicate** to start another check from one you already have.
-To bring one to another project, choose **Copy check** and then **Paste
-check** in that project. If the same ID is in use, compare the two and
-save the copy with a new ID.
-
-Select one or more checks, then choose individual scenes, whole
-sections or books, or the whole project. The scene you came from is
-marked **Current**. In a narrow pane, switch between **Questions**
-and **Scope**. Confirm the books and scene count.
-**Copy brief** puts the saved instructions, style sheet,
-questions and scene list on the clipboard for a reader. To make your own
-finding, select text in the scene before opening Checks, select one check
-and choose **New finding from selection…**. Check the quoted passage
-before adding it. If it changed, select it again and reopen Checks.
-
-For an agent, specify checks and a scope with the `editorial_review`
-prompt. Use IDs from `list_editorial_checks` and `list_structure`. For
-example, ask for `voice, earth-references` over `section:chapter-1`.
-Use `scene:` or `section:` to disambiguate a shared ID. Only `all`
-explicitly asks for the whole project. The agent can read the full
-questions with `read_editorial_check`. Listing checks starts no review.
-
-In **View › Findings**, filter by check. The inspector shows the
-question, evidence references and any uncertainty. A change to the
-check is marked separately from a change in its supporting passages.
-Two checks can flag the same line independently. Dismissing one saves
-your reason and leaves the other alone.
 
 ## What agents can do
 <!-- keywords: permissions, tools, capabilities -->

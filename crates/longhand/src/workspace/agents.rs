@@ -18,7 +18,7 @@ mod dialog;
 #[cfg(test)]
 mod tests;
 
-actions!(workspace, [OpenAgent, ChooseAgent]);
+actions!(workspace, [OpenAgent, ChooseAgent, OpenAgentInstructions]);
 
 fn preferences(cx: &App) -> Preferences {
     cx.try_global::<Config>().map(|c| c.agents.clone()).unwrap_or_default()
@@ -78,6 +78,15 @@ impl Workspace {
                     ),
                 ),
         )
+    }
+
+    pub(super) fn on_open_agent_instructions(
+        &mut self,
+        _: &OpenAgentInstructions,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_novel_settings(Some("Agent instructions"), None, window, cx);
     }
 
     pub(super) fn on_choose_agent(&mut self, _: &ChooseAgent, window: &mut Window, cx: &mut Context<Self>) {

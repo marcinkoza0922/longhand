@@ -248,13 +248,12 @@ and where to search ({search::CycleScope} switches):
 
 - **Manuscript**: the scenes, chapters first in reading order, then scenes in no chapter. The default.
 - **Codex**: entries, and the story's events, facts and threads: their prose and the text in their fields.
-- **Everything** includes the manuscript, Codex, [notes](notes.md) and saved editorial guidance.
-- **Editorial** searches the saved style sheet, standing instructions and your part of the agent instructions. Open a match to edit it. Replace and Replace all skip these documents in every scope.
+- **Everything** includes the manuscript, Codex and [notes](notes.md).
 - **Planning fields** searches the names and displayed answers of
   [scene and section fields](structure.md#planning-fields). Open a match
   to edit that answer. Replace and Replace all are unavailable here.
 
-What is searched is what you wrote: a scene's text without its details, Markdown marks included (`*very*` is found by `very` and by `*very*`). Search skips draft formatting markers and finds phrases across a color or font change. Comments and suggestions are kept beside the scene, not in it, so they aren't searched; **Go to annotation…** ({picker::Annotations}) finds those. Search includes unsaved changes in the open document except for editorial guidance, which uses the last saved version.
+What is searched is what you wrote: a scene's text without its details, Markdown marks included (`*very*` is found by `very` and by `*very*`). Search skips draft formatting markers and finds phrases across a color or font change. Comments and suggestions are kept beside the scene, not in it, so they aren't searched; **Go to annotation…** ({picker::Annotations}) finds those. Search includes unsaved changes in the open document.
 
 In the results, `Up` and `Down` (`j` and `k` in Helix and Vim) move, and `Enter` opens the document with the match selected, leaving the keyboard in the panel so you can go on to the next one. Clicking a row does the same. `Escape` returns to the editor. From anywhere, {workspace::NextSearchResult} and {workspace::PreviousSearchResult} go to the next and previous result. A match in a field opens the entry, event, fact or thread it is in.
 

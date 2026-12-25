@@ -193,7 +193,7 @@ impl SearchPanel {
         let areas = match scope {
             Scope::Manuscript | Scope::Planning => SearchIn { manuscript: true, codex: false, notes: false },
             Scope::Codex => SearchIn { manuscript: false, codex: true, notes: false },
-            Scope::Everything | Scope::Editorial => SearchIn::ALL,
+            Scope::Everything => SearchIn::ALL,
         };
         self.set_areas(areas, cx);
     }

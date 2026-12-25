@@ -13,7 +13,7 @@ use crate::ui_state::BinderTab;
 
 mod refs;
 
-pub use refs::{BinderRef, Editorial, ManuscriptView, StoryView};
+pub use refs::{BinderRef, ManuscriptView, StoryView};
 
 pub const MANUSCRIPT: BinderRef = BinderRef::Group("manuscript");
 pub const UNPLACED: BinderRef = BinderRef::Group("unplaced");

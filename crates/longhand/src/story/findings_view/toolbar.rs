@@ -1,7 +1,5 @@
 //! The Findings view's header: `+ New finding` and the filters (status,
-//! kind, check, the open scene).
-
-use std::collections::BTreeMap;
+//! kind, the open scene).
 
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::Button;
@@ -90,51 +88,7 @@ impl FindingsView {
                 this.toggle_in_scene(cx);
             }))
         });
-        let mut controls = Controls::default().segmented("Show", status, chips).control(kind);
-        if self.filter.check.is_some() || self.rows.iter().any(|row| row.check.is_some()) {
-            let checks: BTreeMap<_, _> = self.rows.iter().filter_map(|row| row.check.clone()).collect();
-            let current_check = self.filter.check.clone();
-            let check_label = current_check
-                .as_ref()
-                .and_then(|id| checks.get(id).cloned())
-                .or_else(|| current_check.as_ref().map(ToString::to_string))
-                .unwrap_or_else(|| "All checks".to_owned());
-            let checks: Vec<_> = checks.into_iter().collect();
-            let view = cx.entity().downgrade();
-            controls = controls.control(
-                Button::new("findings-check")
-                    .xsmall()
-                    .outline()
-                    .dropdown_caret(true)
-                    .label(check_label)
-                    .tooltip("Filter by editorial check")
-                    .dropdown_menu(move |mut menu: PopupMenu, _, _| {
-                        let v = view.clone();
-                        menu = menu.item(
-                            PopupMenuItem::new("All checks")
-                                .checked(current_check.is_none())
-                                .on_click(move |_, _, cx| {
-                                    v.update(cx, |this, cx| this.set_check(None, cx)).ok();
-                                }),
-                        );
-                        if !checks.is_empty() {
-                            menu = menu.separator();
-                        }
-                        for (id, name) in &checks {
-                            let v = view.clone();
-                            let id_clone = id.clone();
-                            menu = menu.item(
-                                PopupMenuItem::new(name.clone())
-                                    .checked(current_check.as_ref() == Some(id))
-                                    .on_click(move |_, _, cx| {
-                                        v.update(cx, |this, cx| this.set_check(Some(id_clone.clone()), cx)).ok();
-                                    }),
-                            );
-                        }
-                        menu
-                    }),
-            );
-        }
+        let controls = Controls::default().segmented("Show", status, chips).control(kind);
         header(cx)
             .child(new_button(StoryView::Findings, &self.focus, cx))
             .child(controls.control(in_scene))

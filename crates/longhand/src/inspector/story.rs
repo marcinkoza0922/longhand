@@ -394,7 +394,6 @@ impl Inspector {
             | BinderRef::EntityType(_)
             | BinderRef::View(_)
             | BinderRef::Manuscript(_)
-            | BinderRef::Editorial(_)
             | BinderRef::Manual
             | BinderRef::Settings
             | BinderRef::History

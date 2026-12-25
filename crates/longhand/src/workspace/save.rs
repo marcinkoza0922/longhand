@@ -11,13 +11,7 @@ use crate::ui_state::UiState;
 use crate::zoom::Zoom;
 
 impl Workspace {
-    pub(super) fn on_save(&mut self, _: &Save, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(Doc::Editorial(doc)) = self.pane.open.as_ref().map(|o| &o.doc) {
-            // A check updates the project through its workspace.
-            let doc = doc.clone();
-            window.defer(cx, move |window, cx| { doc.save(window, cx); });
-            return;
-        }
+    pub(super) fn on_save(&mut self, _: &Save, _window: &mut Window, cx: &mut Context<Self>) {
         let already_saved = !self.accept_inspector_draft(cx) && matches!(self.pane.save_state, SaveState::Saved);
         self.save_now(cx);
         if let Some(Doc::Entity(sheet)) = self.pane.open.as_ref().map(|o| &o.doc) {
@@ -77,9 +71,6 @@ impl Workspace {
         }
         let Some(open) = &self.pane.open else { return };
         let result = match &open.doc {
-            // Editorial drafts have an explicit preview and save step. A
-            // pane switch must neither publish a draft nor mark it saved.
-            Doc::Editorial(_) => return,
             Doc::Scene(editor) => {
                 let id = open.scene_id().expect("a scene").clone();
                 if matches!(self.pane.save_state, SaveState::Saved)
@@ -221,7 +212,7 @@ impl Workspace {
             | BinderRef::Manuscript(_)
             | BinderRef::Finding(_)
             | BinderRef::Calendar(_)
-            | BinderRef::Editorial(_) | BinderRef::Manual
+            | BinderRef::Manual
             | BinderRef::Settings
             | BinderRef::History
             | BinderRef::Import
@@ -300,7 +291,7 @@ impl Workspace {
             | Doc::Findings(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
-            | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
+            | Doc::Research(_) | Doc::Manual(_)
             | Doc::Settings(_)
             | Doc::History(_)
             | Doc::Progress(_)
@@ -382,7 +373,6 @@ impl Workspace {
                 | Doc::Progress(_)
                 | Doc::History(_)
                 | Doc::Research(_)
-                | Doc::Editorial(_)
                 | Doc::Import(_) => continue,
             };
             states.insert(key.to_owned(), state);

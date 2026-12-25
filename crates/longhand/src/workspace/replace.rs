@@ -37,7 +37,6 @@ impl Changed {
             DocRef::Entity(_) => self.codex = true,
             DocRef::Event(_) | DocRef::Fact(_) | DocRef::Thread(_) => self.story = true,
             DocRef::Note(_) | DocRef::NoteFolder(_) => self.notes = true,
-            DocRef::Guide(_) => {}
         }
     }
 }
@@ -56,9 +55,6 @@ impl Workspace {
         else {
             return;
         };
-        if matches!(doc, DocRef::Guide(_)) {
-            return self.report("Open the editorial document to edit it.".into(), cx);
-        }
         // The match as the document is now (the results may be stale).
         let corpus = self.search_corpus(areas, entire_project, cx);
         let text = corpus.doc(&doc).and_then(|d| d.text(&field)).unwrap_or_default();
@@ -86,24 +82,21 @@ impl Workspace {
         let panel = self.search.panel.read(cx);
         let Ok(Some(query)) = panel.compiled(cx) else { return };
         let results = panel.results().clone();
-        let editable = results.total - results.guide_matches;
+        let editable = results.total;
         if editable == 0 {
             return self.report("No editable matches.".into(), cx);
         }
         let all_scenes = results.docs.iter().all(|d| matches!(d.doc, DocRef::Scene(_)));
-        let count = short_count(editable, results.total_docs - results.guide_docs, all_scenes);
+        let count = short_count(editable, results.total_docs, all_scenes);
         let matches = if editable == 1 { "match" } else { "matches" };
         let (count, rest) = count.split_once(" in ").unwrap_or((&count, ""));
         let title = format!("Replace {count} {matches} in {rest}?");
-        let mut description = format!(
+        let description = format!(
             "“{}” becomes “{}”. Longhand saves the changes together in History. You can also undo the changes \
              in the open document in one step.",
             query.pattern(),
             panel.replacement(cx)
         );
-        if results.guide_matches > 0 {
-            description.push_str(" Editorial guidance stays unchanged.");
-        }
         let this = cx.entity().downgrade();
         window.open_alert_dialog(cx, move |alert, _, _| {
             let this = this.clone();
@@ -145,8 +138,7 @@ impl Workspace {
             | DocRef::Event(_)
             | DocRef::Fact(_)
             | DocRef::Thread(_)
-            | DocRef::Note(_)
-            | DocRef::Guide(_) => (0, std::cmp::Reverse(0)),
+            | DocRef::Note(_) => (0, std::cmp::Reverse(0)),
         });
         for (doc, edits) in planned {
             match self.apply_replacements(&doc, &edits, window, cx) {
@@ -194,8 +186,7 @@ impl Workspace {
                 | DocRef::Entity(_)
                 | DocRef::Event(_)
                 | DocRef::Fact(_)
-                | DocRef::Thread(_)
-                | DocRef::Guide(_) => None,
+                | DocRef::Thread(_) => None,
             };
             let n = self.project.replace_text(doc, edits, pass.as_deref()).map_err(|e| e.to_string())?;
             if let Some(old) = old_note
@@ -219,8 +210,7 @@ impl Workspace {
                 | DocRef::Event(_)
                 | DocRef::Fact(_)
                 | DocRef::Thread(_)
-                | DocRef::NoteFolder(_)
-                | DocRef::Guide(_) => None,
+                | DocRef::NoteFolder(_) => None,
             };
             let fields: Vec<Replacement> = fields.into_iter().cloned().collect();
             self.project.replace_text(doc, &fields, pass.as_deref()).map_err(|e| e.to_string())?;

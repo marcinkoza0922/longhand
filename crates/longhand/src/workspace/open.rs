@@ -46,7 +46,6 @@ impl Workspace {
             BinderRef::EntityType(id) => self.open_entity_type(id, false, window, cx),
             BinderRef::View(view) => self.open_view(view, focus, window, cx),
             BinderRef::Manuscript(view) => self.open_manuscript(view, focus, window, cx),
-            BinderRef::Editorial(view) => self.open_editorial(view, focus, window, cx),
             BinderRef::Finding(id) => self.open_finding(id, focus, window, cx),
             BinderRef::Event(id) => self.open_entity(id, focus, window, cx),
             BinderRef::Fact(id) => self.open_record(RecordKind::Fact, id, focus, window, cx),
@@ -84,7 +83,7 @@ impl Workspace {
             BinderRef::Fact(id) => self.project.record::<Fact>(id).is_some(),
             BinderRef::Thread(id) => self.project.record::<Thread>(id).is_some(),
             BinderRef::Finding(id) => self.project.finding(id).is_some(),
-            BinderRef::Manual | BinderRef::Settings | BinderRef::History | BinderRef::Editorial(_) => true,
+            BinderRef::Manual | BinderRef::Settings | BinderRef::History => true,
             // The split view's manuscript isn't kept.
             BinderRef::Import => false,
             BinderRef::Note(path) => self.project.note(path).is_some(),
@@ -172,7 +171,6 @@ impl Workspace {
                         return;
                     }
                     let started = this.scene_prose_changed(cx);
-                    this.schedule_rules(cx);
                     let words_changed = this.shown_scene_words.get() != Some(editor.read(cx).words());
                     this.schedule_save_prose(started || words_changed, window, cx);
                 }
@@ -284,7 +282,6 @@ impl Workspace {
             return cx.notify();
         }
         self.sync_focus_mode(cx);
-        self.schedule_rules(cx);
         self.leave_inspector();
         self.select_in_binder(&target, cx);
         if target == BinderRef::Import {
@@ -370,7 +367,7 @@ impl Workspace {
                 | Doc::Findings(_)
                 | Doc::Record(_)
                 | Doc::Calendar(_)
-                | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
+                | Doc::Research(_) | Doc::Manual(_)
                 | Doc::Settings(_)
                 | Doc::History(_)
                 | Doc::Progress(_)

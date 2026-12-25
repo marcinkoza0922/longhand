@@ -69,7 +69,7 @@ pub const DEFAULT_CONFIG: &str = r#"# Longhand user configuration (~/.config/lon
 # [agents]
 # Default agent prepared by Open agent. Leave unset to choose on first use.
 # default = "codex"
-# Hide the Open agent button (keeps it in Story › Editorial and the palette).
+# Hide the Open agent button (keeps it in Story › Agent and the palette).
 # hide_button = false
 # Terminal for command-line agents: "xdg-terminal-exec", "konsole",
 # "gnome-terminal", "kitty", "alacritty", "ghostty", "wezterm", or "xterm".

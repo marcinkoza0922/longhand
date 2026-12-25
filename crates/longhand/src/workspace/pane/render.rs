@@ -10,12 +10,11 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use longhand_core::editorial::Guide;
 
 use super::super::panels::MIN_EDITOR_WIDTH;
 use super::super::{Back, ClosePane, Doc, Forward, Workspace};
 use super::Pane;
-use crate::binder::{BinderRef, Editorial, ManuscriptView};
+use crate::binder::{BinderRef, ManuscriptView};
 use crate::view_switcher::DocumentView as _;
 
 /// How much of the width the left pane can have at most, and the right one.
@@ -361,11 +360,6 @@ impl Workspace {
                 "Outline",
                 IconName::ListTree,
                 BinderRef::Manuscript(ManuscriptView::Outline),
-            ),
-            (
-                "Style sheet",
-                IconName::FileText,
-                BinderRef::Editorial(Editorial::Guide(Guide::Style)),
             ),
         ];
         let button = Button::new("pane-split")
