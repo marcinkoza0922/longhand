@@ -101,7 +101,6 @@ fn timed_change_editor_validates_saves_edits_and_removes(cx: &mut TestAppContext
         }]
     );
     assert!(log.borrow().iter().any(|e| e == "changed"));
-    assert!(log.borrow().iter().any(|e| e == "names finished"));
 
     // Remove the timed change.
     sheet.update_in(cx, |s, _, cx| s.remove_change(0, cx));

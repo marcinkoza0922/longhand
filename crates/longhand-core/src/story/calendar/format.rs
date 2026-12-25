@@ -54,6 +54,15 @@ impl Calendars {
         shown.day(&shown.date(tick))
     }
 
+    /// Format only month and day in `calendar`, either `"April 10"` (`month_first`)
+    /// or `"10 April"`.
+    pub fn format_month_day(&self, tick: i64, calendar: Option<&Slug>, month_first: bool) -> String {
+        let shown = self.shown(calendar);
+        let d = shown.date(tick);
+        let month = shown.month(&d);
+        if month_first { format!("{month} {}", d.day) } else { format!("{} {month}", d.day) }
+    }
+
     /// The weekday name at `tick` in `calendar` (or the default).
     pub fn weekday_at(&self, tick: i64, calendar: Option<&Slug>) -> Option<&str> {
         let shown = self.shown(calendar);

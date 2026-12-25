@@ -35,7 +35,7 @@ impl Finder for Names {
         text.match_indices("Mara")
             .map(|(i, m)| i..i + m.len())
             .filter(|r| !word(text[..r.start].chars().next_back()) && !word(text[r.end..].chars().next()))
-            .map(|range| Mention { range, entity: slug("mara") })
+            .map(|range| Mention::auto(range, slug("mara")))
             .collect()
     }
 
@@ -59,6 +59,7 @@ fn links() -> (Links, Rc<dyn Finder>) {
             aliases: Vec::new(),
             summary: String::new(),
             time_note: None,
+            fields: Vec::new(),
         };
         (slug(id), card)
     };
@@ -449,7 +450,7 @@ fn a_hand_made_link_shows_remove_on_its_card(cx: &mut TestAppContext) {
     cx.simulate_mouse_move(boatman.center(), None, Modifiers::none());
     cx.executor().advance_clock(HOVER_DELAY * 2);
     cx.run_until_parked();
-    assert_eq!(card_shown(&editor, cx), Some(Target::Entity { range: 13..20, id: slug("tobin") }));
+    assert!(matches!(card_shown(&editor, cx), Some(Target::Entity { range, id, .. }) if range == (13..20) && id == slug("tobin")));
     draw(cx);
     let remove = cx.debug_bounds("annotation-remove-link").expect("Remove link, on the entity's card");
     cx.simulate_mouse_move(remove.center(), None, Modifiers::none());

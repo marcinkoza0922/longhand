@@ -231,7 +231,6 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_new_entity))
             .on_action(cx.listener(Self::on_new_entity_type))
             .on_action(cx.listener(Self::on_move_to_group))
-            .on_action(cx.listener(Self::on_review_mentions))
             .on_action(cx.listener(Self::on_edit_entity_type))
             .on_action(cx.listener(Self::on_edit_structure))
             .on_action(cx.listener(Self::on_manage_schemas))
@@ -273,7 +272,6 @@ impl Render for Workspace {
             .size_full()
             .relative()
             .child(div().flex_1().min_h_0().child(main))
-            .children(self.rename_offer(cx))
             .when(!self.in_focus_mode(), |this| this.child(self.render_status_bar(&counts, window, cx)))
             .children(self.render_focus_whisper(&counts, cx))
     }

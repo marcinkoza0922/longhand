@@ -35,7 +35,7 @@ fn occurrences<'a>(text: &'a str, name: &'a str) -> impl Iterator<Item = Range<u
 impl Finder for Names {
     fn find(&self, text: &str) -> Vec<Mention> {
         let mut found: Vec<_> = (self.linked.iter())
-            .flat_map(|(name, id)| occurrences(text, name).map(|range| Mention { range, entity: id.clone() }))
+            .flat_map(|(name, id)| occurrences(text, name).map(|range| Mention::auto(range, id.clone())))
             .collect();
         found.sort_by_key(|m| m.range.start);
         found
@@ -64,6 +64,7 @@ fn card(id: &str, name: &str, type_name: &str, aliases: &[&str], summary: &str) 
         aliases: aliases.iter().map(|a| a.to_string()).collect(),
         summary: summary.into(),
         time_note: None,
+        fields: Vec::new(),
     };
     (slug(id), card)
 }
@@ -243,7 +244,7 @@ fn hovering_a_name_shows_its_card(cx: &mut TestAppContext) {
     assert_eq!(card_shown(&editor, cx), None, "not yet");
     cx.executor().advance_clock(HOVER_DELAY);
     cx.run_until_parked();
-    assert_eq!(card_shown(&editor, cx), Some(Target::Entity { range: 5..9, id: slug("mara") }));
+    assert!(matches!(card_shown(&editor, cx), Some(Target::Entity { range, id, .. }) if range == (5..9) && id == slug("mara")));
     draw(cx);
     let card = cx.debug_bounds("entity-card").expect("the card is drawn");
     assert!(card.top() >= mara.bottom(), "below the name");
@@ -291,5 +292,48 @@ fn hiding_links_preserves_mentions_and_emphasis(cx: &mut TestAppContext) {
         let spans = e.decorations(cx);
         assert!(spans.iter().any(|d| d.style.font_style.is_some()));
         assert!(spans.iter().all(|d| d.style.underline.is_none()));
+    });
+}
+
+#[gpui::test]
+fn adjacent_links_to_the_same_entry_consolidate_for_hover_and_underline(cx: &mut TestAppContext) {
+    let text = "Michael Reinford arrived.";
+    let id = slug("michael-reinford");
+    let first = vec!["Michael".to_owned()];
+    let last = vec!["Reinford".to_owned()];
+    let linker = Rc::new(Linker::from_entities([longhand_core::mentions::LinkEntity {
+        id: &id,
+        name: "Michael Reinford",
+        first_names: &first,
+        last_names: &last,
+        aliases: &[],
+        extra_names: &[],
+    }]));
+    let cards = crate::codex::Cards::new(
+        BTreeMap::from([card("michael-reinford", "Michael Reinford", "Character", &[], "A detective.")]),
+        Default::default(),
+    );
+    let (editor, cx) = {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            let config = Config { keymap: KeymapConfig { preset: Preset::Standard, ..Default::default() }, ..Default::default() };
+            crate::app::init_with(config, None, cx);
+        });
+        cx.add_window_view(|window, cx| {
+            let mut ed = SceneEditor::new_with(text, ProseKind::Formatted, window, cx, |_, _, _| {});
+            ed.set_links(Some(Links { linker: linker.clone(), cards, exclude: None }), cx);
+            ed
+        })
+    };
+    draw(cx);
+    // Single consolidated underline spanning "Michael Reinford" (0..16).
+    editor.read_with(cx, |e, cx| {
+        let underlined: Vec<Range<usize>> =
+            e.decorations(cx).into_iter().filter(|d| d.style.underline.is_some()).map(|d| d.range).collect();
+        assert_eq!(underlined, vec![0..16]);
+        // Hovering either word or the space between them resolves to the same Target.
+        assert_eq!(e.target_at(2), e.target_at(7));
+        assert_eq!(e.target_at(2), e.target_at(11));
+        assert!(matches!(e.target_at(2), Some(Target::Entity { range, ref mentions, .. }) if range == (0..16) && mentions.len() == 2));
     });
 }

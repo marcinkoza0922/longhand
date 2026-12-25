@@ -267,22 +267,33 @@ impl SceneEditor {
         Some(card.into_any_element())
     }
 
-    /// For an entity's card: "Linked by hand" and a way to remove the link,
-    /// if a `link` override made this link.
+    /// For an entity's card: "Linked by hand" and a way to remove manual link
+    /// override(s) covering `range` (supporting consolidated adjacent links).
     pub(in crate::editor) fn render_link_override_footer(
         &self,
         range: &Range<usize>,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let (a, _) = self.annotations.at(range.start, |a| a.kind == Kind::Link)?;
-        if self.annotations.annotations.range(&a.id).as_ref() != Some(range) {
+        let ids: Vec<String> = self
+            .annotations
+            .annotations
+            .iter()
+            .filter_map(|(a, r)| {
+                let r = r?;
+                (a.kind == Kind::Link && r.start < range.end && range.start < r.end).then(|| a.id.clone())
+            })
+            .collect();
+        if ids.is_empty() {
             return None;
         }
-        let id = a.id.clone();
         let muted = cx.theme().muted_foreground;
         let remove = self.card_button("annotation-remove-link", "Remove link", &RemoveLinkOverride, window, cx, {
-            move |this, _, cx| this.remove_annotation(&id, cx)
+            move |this, _, cx| {
+                for id in &ids {
+                    this.remove_annotation(id, cx);
+                }
+            }
         });
         Some(
             h_flex()

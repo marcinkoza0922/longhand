@@ -34,6 +34,9 @@ impl Project {
         if input.target.is_some() && input.kind != Kind::Link {
             return Err(invalid("target is only for links; leave it out, or make the kind link"));
         }
+        if (input.field.is_some() || input.field_value.is_some()) && input.kind != Kind::Link {
+            return Err(invalid("field is only for links; leave it out, or make the kind link"));
+        }
         let range = match &input.reply_to {
             Some(parent) => {
                 let parent = parent.trim();
@@ -102,6 +105,9 @@ impl Project {
                     )));
                 }
                 annotation.target = Some(target.clone());
+                annotation.field = input.field.as_deref().map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned);
+                annotation.field_value =
+                    input.field_value.as_deref().map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned);
             }
             Kind::Comment | Kind::NoLink | Kind::Revision | Kind::NextTime | Kind::Cut
             | Kind::SceneVersion | Kind::ReaderHighlight | Kind::Todo | Kind::Provisional

@@ -299,8 +299,8 @@ fn link_overrides_are_placed_links_and_no_links_sorted() {
     assert_eq!(
         set.link_overrides(),
         vec![
-            LinkOverride { range: 0..4, target: None },
-            LinkOverride { range: 9..20, target: Some(slug("reyes")) },
+            LinkOverride::no_link(0..4),
+            LinkOverride::link(9..20, slug("reyes")),
         ]
     );
     assert_eq!(set.retarget(&slug("reyes"), &slug("holt")), 1);

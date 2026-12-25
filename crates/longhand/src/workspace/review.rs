@@ -311,6 +311,11 @@ impl Workspace {
         if !self.commit_first(&format!("The change to “{name}” wasn't accepted"), cx) {
             return;
         }
+        let snapshot = if let BinderRef::Entity(entity_id) = target {
+            self.capture_codex_snapshot(entity_id)
+        } else {
+            None
+        };
         match self.project.accept_proposal(id) {
             Ok(()) => {
                 self.notice = None;
@@ -321,6 +326,9 @@ impl Workspace {
                 }
                 self.codex_changed(cx);
                 self.schedule_commit(cx);
+                if let (BinderRef::Entity(entity_id), Some(snapshot)) = (target, snapshot) {
+                    self.maybe_open_codex_review(entity_id, snapshot, std::collections::BTreeMap::new(), window, cx);
+                }
             }
             Err(e) => self.report_error(e, cx),
         }

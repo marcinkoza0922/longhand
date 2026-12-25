@@ -67,8 +67,9 @@ fn entities_added_changed_and_removed_outside() {
     assert_eq!(project.refresh().entities, [slug("reyes")].into());
     assert_eq!(project.entity(&slug("reyes")).unwrap().prose(), "Older.");
 
-    // A name.
+    // A name (and structured surname).
     replace_in(&project.entity_path(&mara).unwrap(), "name: Mara Voss", "name: Mara");
+    replace_in(&project.entity_path(&mara).unwrap(), "last_name: Voss\n", "");
     assert_eq!(project.refresh().entities, [mara.clone()].into());
     assert_eq!(project.linker().find("Mara Voss").len(), 1);
     assert_eq!(project.linker().find("Mara Voss")[0].range, 0..4);

@@ -7,8 +7,10 @@ use crate::create::Create;
 pub enum EntitySheetEvent {
     /// A field or the prose changed; the workspace saves after a pause.
     Changed,
-    /// The writer finished typing a name or its aliases.
-    NamesFinished,
+    /// The Codex entry switched from View mode into Edit mode.
+    EditStarted,
+    /// The writer clicked Done (switched from Edit mode back to View mode).
+    EditFinished,
     /// The prose editor's selection moved.
     SelectionChanged,
     /// The writer asked to open another entity (a reference field, a link),
@@ -101,7 +103,7 @@ impl EntitySheetEvent {
     /// The writer asked for something, so they are in this sheet.
     pub fn is_request(&self) -> bool {
         match self {
-            Self::Changed | Self::NamesFinished | Self::SelectionChanged => false,
+            Self::Changed | Self::EditStarted | Self::EditFinished | Self::SelectionChanged => false,
             Self::OpenEntity { .. }
             | Self::Create(_)
             | Self::OpenManuscript(_)

@@ -35,6 +35,7 @@ fn cards() -> Cards {
         aliases: Vec::new(),
         summary: String::new(),
         time_note: None,
+        fields: Vec::new(),
     };
     let all = [
         card("mara-voss", "Mara Voss", "character", "Character"),
@@ -354,6 +355,7 @@ fn pov_list_only_includes_characters() {
             aliases: Vec::new(),
             summary: String::new(),
             time_note: None,
+            fields: Vec::new(),
         },
     );
     let cards = Cards::new(map, [(slug("character"), "Character".into())].into_iter().collect());
@@ -382,6 +384,7 @@ fn pov_list_omits_builtin_narrator_when_a_character_fills_that_role() {
                 aliases: Vec::new(),
                 summary: String::new(),
                 time_note: None,
+                fields: Vec::new(),
             },
         );
         let cards = Cards::new(map, [(slug("character"), "Character".into())].into_iter().collect());

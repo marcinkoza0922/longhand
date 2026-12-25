@@ -289,6 +289,8 @@ pub fn add_annotation(server: &mut Server, args: &Args) -> ToolResult {
     let body = args.str("body")?.unwrap_or_default().trim().to_owned();
     let replacement = args.str("replacement")?.map(str::to_owned);
     let target = args.slug("target")?;
+    let field = args.str("field")?.map(|f| f.trim().to_owned()).filter(|f| !f.is_empty());
+    let field_value = args.str("field_value")?.map(|v| v.trim().to_owned()).filter(|v| !v.is_empty());
     let reply_to = args.str("reply_to")?.map(|r| r.trim().to_owned()).filter(|r| !r.is_empty());
     let paragraph = args.positive("paragraph")?;
     let occurrence = args.positive("occurrence")?;
@@ -319,7 +321,19 @@ pub fn add_annotation(server: &mut Server, args: &Args) -> ToolResult {
     }
 
     let label = kind_name(&kind).to_owned();
-    let input = AnnotationInput { scene: scene.clone(), kind, quote, paragraph, occurrence, body, replacement, target, reply_to: reply_to.clone() };
+    let input = AnnotationInput {
+        scene: scene.clone(),
+        kind,
+        quote,
+        paragraph,
+        occurrence,
+        body,
+        replacement,
+        target,
+        field,
+        field_value,
+        reply_to: reply_to.clone(),
+    };
     let (id, path) = server.project.agent_add_annotation(&server.agent, input).map_err(refused)?;
 
     let mut text = match &reply_to {

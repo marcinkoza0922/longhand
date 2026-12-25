@@ -5,7 +5,7 @@ use gpui_kit::component::input::InputState;
 use gpui_kit::component::select::SelectEvent;
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::entity::{ChangeAnchor, FieldKind, ResolvedEntity, StoryPoint, is_name_field};
+use longhand_core::entity::{ChangeAnchor, FieldKind, ResolvedEntity, StoryPoint};
 use serde_json::Value;
 
 use super::{Choice, ChoiceState, EntitySheet, EntitySheetEvent, choice_state, dates, fields};
@@ -390,16 +390,8 @@ impl EntitySheet {
         self.notify_change_mutated(&removed.field, cx);
     }
 
-    fn notify_change_mutated(&mut self, field: &str, cx: &mut Context<Self>) {
-        let name_field = is_name_field(field) && self.note.is_none();
-        if name_field {
-            self.editing_names = true;
-        }
+    fn notify_change_mutated(&mut self, _field: &str, cx: &mut Context<Self>) {
         cx.emit(EntitySheetEvent::Changed);
-        if name_field {
-            self.editing_names = false;
-            cx.emit(EntitySheetEvent::NamesFinished);
-        }
         if let Some(point) = self.preview.as_ref().map(|p| p.point.clone()) {
             cx.emit(EntitySheetEvent::PreviewAt(Some(point)));
         }

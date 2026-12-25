@@ -59,7 +59,16 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
+        let leaving_edit = match self.pane.open.as_ref().map(|o| &o.doc) {
+            Some(super::Doc::Entity(sheet)) if !sheet.read(cx).is_view_mode() => {
+                Some((sheet.read(cx).id().clone(), sheet.read(cx).alias_renames(cx)))
+            }
+            _ => None,
+        };
         if self.save_to_leave(cx) {
+            if let Some((id, alias_renames)) = leaving_edit {
+                self.finish_codex_edit(&id, alias_renames, window, cx);
+            }
             return true;
         }
         // The binder's selection may already have moved on.

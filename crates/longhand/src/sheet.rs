@@ -10,6 +10,8 @@
 //! out of a multi-line field; `entity_sheet::FocusFields` and
 //! `entity_sheet::FocusProse` jump between the form and the prose.
 
+use std::collections::BTreeMap;
+
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::component::select::{SelectEvent, SelectItem, SelectState};
 use gpui_kit::*;
@@ -166,8 +168,10 @@ pub struct EntitySheet {
     ty: Option<EntityType>,
     cards: Cards,
     name: Entity<InputState>,
-    pub(crate) editing_names: bool,
-    /// Guard to avoid recursive `name_edited` when syncing `first_name` + `last_name` into `name`.
+    /// Alias row `uid → initial trimmed spelling` captured when entering Edit
+    /// mode, so in-place alias edits map cleanly to `old → new` on Done.
+    alias_origins: BTreeMap<usize, String>,
+    /// Guard to avoid recursive sync between `name` and `first_name`/`last_name`.
     syncing_name: bool,
     /// Project events and scenes for time-spanned change anchor pickers.
     story: changes::StoryChoices,
@@ -290,11 +294,10 @@ impl EntitySheet {
                     }
                 })
             }),
-            cx.subscribe(&name, |this, _, event: &InputEvent, cx| {
+            cx.subscribe_in(&name, window, |this, _, event: &InputEvent, window, cx| {
                 if matches!(event, InputEvent::Change) {
-                    this.name_edited(cx);
+                    this.name_edited(window, cx);
                 }
-                this.name_input(event, cx);
             }),
         ];
 
@@ -303,7 +306,7 @@ impl EntitySheet {
             ty,
             cards,
             name,
-            editing_names: false,
+            alias_origins: BTreeMap::new(),
             syncing_name: false,
             story: changes::StoryChoices::default(),
             editing_change: None,
@@ -376,7 +379,7 @@ impl EntitySheet {
     /// typewriter scroll). Outside focus mode, the entire sheet scrolls as one document.
     pub fn set_focus_mode(&mut self, on: bool, cx: &mut Context<Self>) {
         if on && self.is_view_mode() {
-            self.apply_mode(SheetMode::Edit, cx);
+            self.apply_mode(SheetMode::Edit, true, cx);
         }
         self.body.update(cx, |body, cx| {
             body.set_inline_document(!on);
@@ -456,7 +459,7 @@ impl EntitySheet {
     /// Focus the name field (entering Edit mode first if needed).
     pub fn focus_name(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.is_view_mode() {
-            self.apply_mode(SheetMode::Edit, cx);
+            self.apply_mode(SheetMode::Edit, true, cx);
         }
         self.name.update(cx, |name, cx| name.focus(window, cx));
     }
@@ -465,7 +468,7 @@ impl EntitySheet {
     /// if the type has none that takes focus directly).
     pub fn focus_fields(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.is_view_mode() {
-            self.apply_mode(SheetMode::Edit, cx);
+            self.apply_mode(SheetMode::Edit, true, cx);
         }
         let handle_of = |field: &Field| match &field.control {
             Control::Line(input) => Some(input.read(cx).focus_handle(cx)),

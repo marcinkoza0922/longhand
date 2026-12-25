@@ -11,22 +11,7 @@ use crate::create::Create;
 use crate::picker::{Picked, Picker, PickerItem};
 
 impl EntitySheet {
-    pub(super) fn name_input(&mut self, event: &component::input::InputEvent, cx: &mut Context<Self>) {
-        use component::input::InputEvent;
-        if self.note.is_some() {
-            return;
-        }
-        match event {
-            InputEvent::Blur | InputEvent::PressEnter { .. } => {
-                if std::mem::take(&mut self.editing_names) {
-                    cx.emit(EntitySheetEvent::NamesFinished);
-                }
-            }
-            InputEvent::Focus | InputEvent::Change => {}
-        }
-    }
-
-    pub(super) fn name_edited(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn name_edited(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
         if self.syncing_name {
             return;
         }
@@ -36,12 +21,14 @@ impl EntitySheet {
             return;
         }
         self.meta.name = name;
-        self.editing_names = true;
         cx.emit(EntitySheetEvent::Changed);
         cx.notify();
     }
 
     pub(super) fn field_edited(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if self.syncing_name {
+            return;
+        }
         let Some(field) = self.fields.get(ix) else { return };
         let text = match &field.control {
             Control::Line(input) => input.read(cx).value().to_string(),
@@ -96,7 +83,6 @@ impl EntitySheet {
                     self.syncing_name = true;
                     self.name.update(cx, |input, cx| input.set_value(next, window, cx));
                     self.syncing_name = false;
-                    self.editing_names = true;
                     cx.emit(EntitySheetEvent::Changed);
                 }
             }
@@ -139,14 +125,10 @@ impl EntitySheet {
 
     pub(super) fn remove_list_item(&mut self, ix: usize, uid: usize, cx: &mut Context<Self>) {
         let Some(field) = self.fields.get_mut(ix) else { return };
-        let is_aliases = field.def.key == "aliases" && self.note.is_none();
         if let Control::List(items) = &mut field.control {
             items.retain(|it| it.uid != uid);
         }
         self.list_edited(ix, cx);
-        if is_aliases && std::mem::take(&mut self.editing_names) {
-            cx.emit(EntitySheetEvent::NamesFinished);
-        }
     }
 
     /// Set a field, emitting `Changed` if that changed anything.
@@ -154,9 +136,6 @@ impl EntitySheet {
         let before = fields::get(&self.meta, key);
         fields::set(&mut self.meta, key, value);
         if fields::get(&self.meta, key) != before {
-            if key == "aliases" && self.note.is_none() {
-                self.editing_names = true;
-            }
             cx.emit(EntitySheetEvent::Changed);
         }
         cx.notify();
@@ -330,6 +309,11 @@ impl EntitySheet {
         }
     }
 
+    #[cfg(test)]
+    pub(crate) fn set_field_for_test(&mut self, key: &str, value: Option<Value>, cx: &mut Context<Self>) {
+        self.apply(key, value, cx);
+    }
+
     /// The display name of a type, from any card of that type.
     pub(super) fn type_name(&self, ty: &Slug) -> Option<String> {
         self.cards.values().find(|c| &c.type_id == ty).map(|c| c.type_name.clone())
@@ -377,7 +361,7 @@ impl EntitySheet {
 
     pub(super) fn on_focus_fields(&mut self, _: &FocusFields, window: &mut Window, cx: &mut Context<Self>) {
         if self.is_view_mode() {
-            self.apply_mode(super::SheetMode::Edit, cx);
+            self.apply_mode(super::SheetMode::Edit, true, cx);
         }
         self.form_open = true;
         self.fields_collapsed = false;
@@ -389,7 +373,7 @@ impl EntitySheet {
 
     pub(super) fn on_focus_prose(&mut self, _: &FocusProse, window: &mut Window, cx: &mut Context<Self>) {
         if self.is_view_mode() {
-            self.apply_mode(super::SheetMode::Edit, cx);
+            self.apply_mode(super::SheetMode::Edit, true, cx);
         }
         self.form_open = false;
         let focus_mode = self.body.read(cx).focus_mode();

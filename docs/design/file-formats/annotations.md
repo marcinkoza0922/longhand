@@ -9,6 +9,7 @@ in the style of the W3C Web Annotation text-quote selector.
  "body":"Earlier draft had the harbourmaster here — intentional cut?","status":"open"}
 {"id":"b210","kind":"suggestion","author":"harper","anchor":{…},"replacement":"its","status":"open"}
 {"id":"c004","kind":"link","anchor":{…},"target":"captain-reyes"}
+{"id":"c006","kind":"link","anchor":{…},"target":"michael-reinford","field":"born"}
 {"id":"c005","kind":"no-link","anchor":{…}}
 ```
 
@@ -16,7 +17,8 @@ Kinds:
 - `comment`: a margin note.
 - `suggestion`: carries a `replacement` and has an **Apply** button. Apply
   only works if the anchored text still matches exactly; otherwise it asks.
-- `link`: a manual entity link.
+- `link`: a manual entity link, optionally targeting a specific Codex `field`
+  (and `field_value` for list items such as `aliases`).
 - `no-link`: suppresses an automatic link.
 - `revision`: a revision-pass mark (see [Revision tools](../revision-tools.md)).
 - `todo` and `provisional`: draft marks on scene prose that stay in the
@@ -57,9 +59,10 @@ Kinds:
   verbatim on save; unknown keys and kinds survive a round trip.
 - Fields: `id` (short random hex, unique in its file), `kind`, `author`
   (`human` for the writer, `harper`, `agent:<name>`, `reader:<name>`), `created` (RFC 3339,
-  UTC), `anchor`, `body`, `replacement` (suggestions), `target` (links),
-  `reply_to` and `status` (`open`, `resolved`, `applied`, `rejected`).
-  `anchor.hint` is the byte offset of the quote in the prose.
+  UTC), `anchor`, `body`, `replacement` (suggestions), `target`, `field`,
+  `field_value` (links), `reply_to` and `status` (`open`, `resolved`,
+  `applied`, `rejected`). `anchor.hint` is the byte offset of the quote in
+  the prose.
 - A [returned draft](../improvements/returned-drafts.md) adds a
   `returned` object with the `submission` UUID, `file_blake3`, stable
   `item` fingerprint and original `anchor`. A suggested insertion has

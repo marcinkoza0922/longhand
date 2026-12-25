@@ -99,6 +99,8 @@ fn agent_writes_are_own_writes_too() {
         body: "Really?".into(),
         replacement: None,
         target: None,
+        field: None,
+        field_value: None,
         reply_to: None,
     };
     project.agent_add_annotation(&agent, note).unwrap();

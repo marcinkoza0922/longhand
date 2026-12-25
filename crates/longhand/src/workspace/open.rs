@@ -343,7 +343,6 @@ impl Workspace {
     /// the binder and the inspector.
     pub(super) fn codex_changed(&mut self, cx: &mut Context<Self>) {
         self.clear_story_cache();
-        self.remember_renames(cx);
         self.linker = Rc::new(self.project.linker().clone());
         self.language_changed(cx);
         self.cards = codex_data::cards(&self.project);

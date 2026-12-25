@@ -168,7 +168,6 @@ impl Workspace {
             "workspace::SetNoteTemplate" | "workspace::MoveToCodex" => (self.target_note(cx).is_some(), "on a note"),
             "workspace::MoveToGroup" | "workspace::MoveToNotes" => (self.target_entity(cx).is_some(), "on an entry"),
             "workspace::EditEntityType" => (self.target_type(cx).is_some(), "on a type or an entry"),
-            "workspace::ReviewMentions" => (self.rename_target(cx).is_some(), "after renaming a Codex entry or alias"),
             "workspace::MarkConfirmed" => (self.target_is_agents(cx), "on something an agent made"),
             "workspace::MarkUpToDate" => {
                 let record = self.up_to_date_target(cx);

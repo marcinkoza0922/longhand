@@ -55,7 +55,6 @@ actions!(
         ToggleEmptyTypes,
         /// Move the selected entity to another of its type's groups, such as Main or Minor characters.
         MoveToGroup,
-        ReviewMentions,
         /// Mark a generated entity as reviewed, so agents only propose changes to it.
         MarkConfirmed,
         ToggleInspector,

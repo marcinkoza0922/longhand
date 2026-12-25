@@ -195,9 +195,6 @@ impl EntitySheet {
                 }
                 InputEvent::Focus | InputEvent::Blur => cx.notify(),
             }
-            if this.fields.get(ix).is_some_and(|f| f.def.key == "aliases") {
-                this.name_input(event, cx);
-            }
         });
         ListItem { uid, input, _subscription: subscription }
     }
@@ -251,18 +248,11 @@ impl EntitySheet {
                     .placeholder(placeholder.clone())
                     .default_value(text)
             });
-            let is_name_part = matches!(
-                def.key.as_str(),
-                longhand_core::entity::FIRST_NAME_KEY | longhand_core::entity::LAST_NAME_KEY
-            );
             let subscription = cx.subscribe_in(&input, window, move |this, _, event: &InputEvent, window, cx| {
                 match event {
                     InputEvent::Change => this.field_edited(ix, window, cx),
                     InputEvent::Focus | InputEvent::Blur => cx.notify(),
                     InputEvent::PressEnter { .. } => {}
-                }
-                if is_name_part {
-                    this.name_input(event, cx);
                 }
             });
             (Control::Line(input), vec![subscription])
