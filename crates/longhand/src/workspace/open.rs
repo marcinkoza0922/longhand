@@ -135,6 +135,7 @@ impl Workspace {
         let title = meta.title.clone();
         let chapter = self.project.scene_parent(&id).map(|s| s.title.clone());
         let styles = longhand_core::draft::effective_styles(&self.project.manifest.styles);
+        let has_languages = !self.language_entries().is_empty();
         let editor = cx.new(|cx| {
             SceneEditor::new_with(scene.prose(), crate::editor::ProseKind::Formatted, window, cx, |editor, window, cx| {
                 editor.set_styles(&styles, cx);
@@ -145,6 +146,7 @@ impl Workspace {
                 editor.set_revision_pass(active_pass, cx);
                 editor.set_findings(passages, finding_cards, cx);
                 editor.sync_title(&title, chapter.as_deref(), window, cx);
+                editor.set_has_languages(has_languages);
                 editor.set_checker(checker, cx);
             })
         });
@@ -181,6 +183,9 @@ impl Workspace {
                 SceneEditorEvent::Create(create) => this.create_for(create, window, cx),
                 SceneEditorEvent::AddAlias(id, name) => this.add_alias(id, name, window, cx),
                 SceneEditorEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
+                SceneEditorEvent::AddToLanguageLexicon(word) => {
+                    this.add_word_to_language_lexicon(word, window, cx)
+                }
                 SceneEditorEvent::IgnoreDiagnostic { rule, text } => this.ignore_diagnostic(rule, text, cx),
                 SceneEditorEvent::Focused
                 | SceneEditorEvent::HeightChanged
@@ -389,13 +394,17 @@ impl Workspace {
     pub(super) fn language_changed(&mut self, cx: &mut Context<Self>) {
         let build = self.project.language_checker_builder();
         let task = cx.background_spawn(async move { Arc::new(build()) });
+        let has_languages = !self.language_entries().is_empty();
         self.building_checker = Some(cx.spawn(async move |this, cx| {
             let checker = task.await;
             this.update(cx, |this, cx| {
                 this.building_checker = None;
                 this.checker = Some(checker.clone());
                 for editor in this.prose_editors(cx) {
-                    editor.update(cx, |editor, cx| editor.set_checker(Some(checker.clone()), cx));
+                    editor.update(cx, |editor, cx| {
+                        editor.set_has_languages(has_languages);
+                        editor.set_checker(Some(checker.clone()), cx);
+                    });
                 }
             }).ok();
         }));

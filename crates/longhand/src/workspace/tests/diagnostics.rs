@@ -99,3 +99,40 @@ fn ignoring_a_grammar_issue_writes_the_manifest(cx: &mut TestAppContext) {
     let reopened = longhand_core::Project::open(&root).unwrap();
     assert_eq!(reopened.manifest.language.ignored.len(), 1);
 }
+
+#[gpui::test]
+fn language_lexicon_updates_checker_and_clears_squiggles(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = longhand_core::Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
+    fs::create_dir_all(root.join("codex/languages")).unwrap();
+    fs::write(
+        root.join("codex/languages/aelish.md"),
+        "---\nid: aelish\ntype: language\nname: Aelish\n---\n\nSpoken in the north.\n",
+    )
+    .unwrap();
+    let (workspace, cx) = open(cx, &root, UiStateStore::none());
+    let languages = workspace.read_with(cx, |ws, _| ws.language_entries());
+    assert_eq!(languages, vec![(Slug::new("aelish").unwrap(), "Aelish".into(), "lexicon".into())]);
+
+    cx.simulate_input("He whispered zephryx at dusk.");
+    cx.executor().advance_clock(std::time::Duration::from_secs(1));
+    cx.run_until_parked();
+    let editor = workspace.read_with(cx, |ws, _| ws.scene_editor().unwrap().clone());
+    assert!(
+        editor.read_with(cx, |e, _| e.diagnostics().iter().any(|d| d.kind == longhand_core::language::DiagnosticKind::Spelling)),
+        "invented word is initially flagged"
+    );
+
+    workspace.update(cx, |ws, cx| {
+        let id = Slug::new("aelish").unwrap();
+        let entry = longhand_core::entity::LexiconEntry::new("zephryx", vec![], "word", "cold wind");
+        ws.append_lexicon_entry(&id, "lexicon", entry, cx);
+    });
+    cx.executor().advance_clock(std::time::Duration::from_secs(1));
+    cx.run_until_parked();
+    assert!(
+        editor.read_with(cx, |e, _| !e.diagnostics().iter().any(|d| d.kind == longhand_core::language::DiagnosticKind::Spelling)),
+        "lexicon word clears the spelling squiggle"
+    );
+}

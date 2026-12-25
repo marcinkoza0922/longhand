@@ -54,7 +54,7 @@ impl SceneEditor {
                 let fixable = issues.iter().any(|issue| !issue.fixes.is_empty());
                 (self.annotations.enabled() && fixable, "in a scene with spelling or grammar issues")
             }
-            "scene_editor::AddWordToDictionary" => {
+            "scene_editor::AddWordToDictionary" | "scene_editor::AddWordToLanguageLexicon" => {
                 let word = self.diagnostics.index_at(at).is_some() || word_at(&self.text, at).is_some();
                 (word, "on a word")
             }

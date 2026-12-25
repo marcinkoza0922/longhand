@@ -34,6 +34,7 @@ mod events;
 mod fields;
 mod knowledge;
 mod layout;
+mod lexicon;
 mod mode;
 mod refs;
 mod render;
@@ -258,6 +259,7 @@ impl EntitySheet {
                     | SceneEditorEvent::AddAlias(..)
                     | SceneEditorEvent::Finding(_)
                     | SceneEditorEvent::AddToDictionary(_)
+                    | SceneEditorEvent::AddToLanguageLexicon(_)
                     | SceneEditorEvent::IgnoreDiagnostic { .. }
                     | SceneEditorEvent::BoundaryUp
                     | SceneEditorEvent::BoundaryDown => {}
@@ -273,6 +275,7 @@ impl EntitySheet {
                     // Sheets have no annotations; nothing else to save.
                     SceneEditorEvent::Changed | SceneEditorEvent::AnnotationsChanged => EntitySheetEvent::Changed,
                     SceneEditorEvent::AddToDictionary(word) => EntitySheetEvent::AddToDictionary(word.clone()),
+                    SceneEditorEvent::AddToLanguageLexicon(word) => EntitySheetEvent::AddToLanguageLexicon(word.clone()),
                     SceneEditorEvent::IgnoreDiagnostic { rule, text } => {
                         EntitySheetEvent::IgnoreDiagnostic { rule: rule.clone(), text: text.clone() }
                     }

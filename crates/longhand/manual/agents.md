@@ -190,8 +190,8 @@ feedback across the project in the bottom panel. For one scene, open
    note. The selected proposal's changes are shown beside the list: fields
    one per row, prose line by line, with removed text in red with `−`, added
    text in green with `+`, and changed words underlined.
-2. **Findings**: open story findings (plot holes, loose ends, contradictions
-   and editorial checks) across the project.
+2. **Findings**: open story findings (plot holes, loose ends and
+   contradictions) across the project.
 3. **Comments & suggestions**: open comments and suggestions on your scenes
    that someone else wrote (a [reader](export.md#comparing-a-returned-draft),
    an agent or the spelling and grammar checker), by scene in reading order.

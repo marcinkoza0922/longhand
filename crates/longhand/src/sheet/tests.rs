@@ -135,6 +135,7 @@ fn open(
                     EntitySheetEvent::OpenEntity { id, .. } => format!("open {id}"),
                     EntitySheetEvent::OpenManuscript(item) => format!("open {}", item.id()),
                     EntitySheetEvent::AddToDictionary(word) => format!("learn {word}"),
+                    EntitySheetEvent::AddToLanguageLexicon(word) => format!("lexicon {word}"),
                     EntitySheetEvent::IgnoreDiagnostic { rule, text } => format!("ignore {rule}:{text}"),
                     EntitySheetEvent::MarkUpToDate(id) => format!("up to date {id}"),
                     EntitySheetEvent::Create(create) => format!("create {create:?}"),
@@ -161,6 +162,7 @@ fn open(
                     EntitySheetEvent::EditAppearanceTable { field_index } => {
                         format!("edit appearance table {field_index}")
                     }
+                    EntitySheetEvent::EditLexicon { field_index } => format!("edit lexicon {field_index}"),
                 });
             })
             .detach();

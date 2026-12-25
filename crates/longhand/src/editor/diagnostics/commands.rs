@@ -10,8 +10,8 @@ use super::super::SceneEditor;
 use super::super::SceneEditorEvent;
 use super::super::links::Target;
 use super::{
-    AddWordToDictionary, FixDiagnostic, IgnoreDiagnostic, NextDiagnostic, PreviousDiagnostic,
-    TurnDiagnosticsIntoSuggestions, kind_label, word_at,
+    AddWordToDictionary, AddWordToLanguageLexicon, FixDiagnostic, IgnoreDiagnostic, NextDiagnostic,
+    PreviousDiagnostic, TurnDiagnosticsIntoSuggestions, kind_label, word_at,
 };
 use crate::picker::{Picker, PickerItem};
 
@@ -47,6 +47,15 @@ impl SceneEditor {
         self.hide_card(cx);
         self.set_diagnostics(remaining, cx);
         cx.emit(SceneEditorEvent::AddToDictionary(word.to_owned()));
+    }
+
+    /// Ask for `word` to be added to a Language entry's lexicon.
+    pub(super) fn add_to_language_lexicon(&mut self, word: &str, cx: &mut Context<Self>) {
+        if word.is_empty() {
+            return;
+        }
+        self.hide_card(cx);
+        cx.emit(SceneEditorEvent::AddToLanguageLexicon(word.to_owned()));
     }
 
     /// Ask for a specific diagnostic (`rule` on `text`) to be ignored in
@@ -179,6 +188,17 @@ impl SceneEditor {
         self.add_to_dictionary(&word, cx);
     }
 
+    /// `AddWordToLanguageLexicon`: the misspelling at the cursor, else the word there.
+    fn on_add_word_to_lexicon(&mut self, _: &AddWordToLanguageLexicon, _: &mut Window, cx: &mut Context<Self>) {
+        let offset = self.state.read(cx).selected_range().start;
+        let misspelled = (self.diagnostics.diagnostics.iter())
+            .find(|d| d.kind == DiagnosticKind::Spelling && d.range.start <= offset && offset <= d.range.end)
+            .map(|d| d.range.clone());
+        let Some(range) = misspelled.or_else(|| word_at(&self.text, offset)) else { return };
+        let Some(word) = self.text.get(range).map(str::to_owned) else { return };
+        self.add_to_language_lexicon(&word, cx);
+    }
+
     /// `IgnoreDiagnostic`: silence the non-spelling diagnostic at the cursor.
     fn on_ignore_diagnostic(&mut self, _: &IgnoreDiagnostic, _: &mut Window, cx: &mut Context<Self>) {
         let Some(index) = self.diagnostic_at_cursor(cx) else { return };
@@ -223,6 +243,7 @@ impl SceneEditor {
             .on_action(cx.listener(Self::on_previous_diagnostic))
             .on_action(cx.listener(Self::on_fix_diagnostic))
             .on_action(cx.listener(Self::on_add_word))
+            .on_action(cx.listener(Self::on_add_word_to_lexicon))
             .on_action(cx.listener(Self::on_ignore_diagnostic))
             .on_action(cx.listener(Self::on_turn_into_suggestions))
     }

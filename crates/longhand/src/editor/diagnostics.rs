@@ -46,6 +46,8 @@ actions!(
         FixDiagnostic,
         /// Accept the word at the cursor as spelled right in this project.
         AddWordToDictionary,
+        /// Add the word at the cursor to a Language entry's lexicon.
+        AddWordToLanguageLexicon,
         /// Ignore the grammar or style issue at the cursor in this project.
         IgnoreDiagnostic,
         /// Add a suggestion annotation for every issue that has a fix.
@@ -72,6 +74,8 @@ pub(super) struct DiagnosticLayer {
     lint: Option<Arc<dyn Lint>>,
     /// Sorted by start; ranges refer to the editor's current text.
     pub(super) diagnostics: Vec<Diagnostic>,
+    /// Whether the project has at least one Language entry with a lexicon field.
+    pub(super) has_languages: bool,
     /// Bumped by every edit and every new checker: a check started at an
     /// older generation is out of date.
     pub(super) generation: u64,
@@ -184,6 +188,11 @@ impl SceneEditor {
     // ---- Checking ---------------------------------------------------------
 
     /// Check the text with `checker` from now on; `None` turns checking off.
+    /// Tell the editor whether the project has Language entries with a lexicon.
+    pub fn set_has_languages(&mut self, has: bool) {
+        self.diagnostics.has_languages = has;
+    }
+
     pub fn set_checker(&mut self, checker: Option<Arc<Checker>>, cx: &mut Context<Self>) {
         self.set_lint(checker.map(|c| -> Arc<dyn Lint> { c }), cx);
     }

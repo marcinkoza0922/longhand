@@ -429,6 +429,7 @@ mod inspector;
 mod fields;
 mod kept;
 mod leave;
+mod lexicon;
 mod manual;
 mod marks;
 mod manuscript_doc;

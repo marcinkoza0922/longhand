@@ -25,6 +25,8 @@ pub enum EntitySheetEvent {
     AddAlias(Slug, String),
     /// The writer asked to accept a word as spelled right in this project.
     AddToDictionary(String),
+    /// The writer asked to add a word to a Language entry's lexicon.
+    AddToLanguageLexicon(String),
     /// The writer asked to ignore a specific grammar or style issue in this project.
     IgnoreDiagnostic { rule: String, text: String },
     /// The writer checked the stale entity against its changed scenes.
@@ -89,6 +91,10 @@ pub enum EntitySheetEvent {
     EditAppearanceTable {
         field_index: usize,
     },
+    /// Open the Lexicon editor for this field.
+    EditLexicon {
+        field_index: usize,
+    },
 }
 
 impl EntitySheetEvent {
@@ -101,6 +107,7 @@ impl EntitySheetEvent {
             | Self::OpenManuscript(_)
             | Self::AddAlias(..)
             | Self::AddToDictionary(_)
+            | Self::AddToLanguageLexicon(_)
             | Self::IgnoreDiagnostic { .. }
             | Self::MarkUpToDate(_)
             | Self::ChooseDate(_)
@@ -118,7 +125,8 @@ impl EntitySheetEvent {
             | Self::DeleteRoute(_)
             | Self::OpenWorldSettings
             | Self::EditAppearance { .. }
-            | Self::EditAppearanceTable { .. } => true,
+            | Self::EditAppearanceTable { .. }
+            | Self::EditLexicon { .. } => true,
         }
     }
 }

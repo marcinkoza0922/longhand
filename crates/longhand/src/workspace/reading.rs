@@ -61,6 +61,7 @@ impl Workspace {
         let links = self.links(None);
         let annotations = self.project.annotations(scene_id);
         let checker = self.checker.clone();
+        let has_languages = !self.language_entries().is_empty();
         let passes = self.pass_infos();
         let active_pass = self.active_pass().map(|p| p.id.to_string());
         let passages = self.project.scene_passages(scene_id);
@@ -77,6 +78,7 @@ impl Workspace {
                 editor.set_revision_passes(passes, cx);
                 editor.set_revision_pass(active_pass, cx);
                 editor.set_findings(passages, finding_cards, cx);
+                editor.set_has_languages(has_languages);
                 editor.set_checker(checker, cx);
             })
         });
@@ -90,6 +92,9 @@ impl Workspace {
                 SceneEditorEvent::Create(create) => this.create_for(create, window, cx),
                 SceneEditorEvent::AddAlias(id, name) => this.add_alias(id, name, window, cx),
                 SceneEditorEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
+                SceneEditorEvent::AddToLanguageLexicon(word) => {
+                    this.add_word_to_language_lexicon(word, window, cx)
+                }
                 SceneEditorEvent::IgnoreDiagnostic { rule, text } => this.ignore_diagnostic(rule, text, cx),
                 SceneEditorEvent::AnnotationsChanged => this.editor_annotations_changed(window, cx),
                 SceneEditorEvent::TitleChanged(_)

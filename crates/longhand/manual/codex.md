@@ -33,15 +33,16 @@ listed immediately; the rest appear once you add an entry):
 | Species | aliases, summary, Other facts |
 | Vehicle | aliases, mode, speed, summary, Ownership, Other facts |
 | Concept | aliases, kind (theme, motif, magic, technology, custom, other), summary, Other facts |
+| Language | aliases, kind (language, dialect, slang, cant, pidgin, sign, script, other), parent language, speakers, script, Lexicon, summary, Other facts |
 
 You can change these and add your own: a ship, a spell, a family.
 
 ### Types with no entries
 <!-- keywords: empty types, hidden types, where are items, factions, concepts, missing type -->
 
-Until a novel has institutions, items, factions, polities, species, vehicles or
-concepts, the binder doesn't list those types; Characters, Events and Locations,
-and the types you made, are always there.
+Until a novel has institutions, items, factions, polities, species, vehicles,
+concepts or languages, the binder doesn't list those types; Characters, Events
+and Locations, and the types you made, are always there.
 Click **+** on **Codex** or right-click it and choose **New entry…**.
 Search all types (shown with their icons, parent types always above their
 subtypes), including hidden ones. Making the first entry brings its type into
@@ -125,6 +126,7 @@ The kinds of field:
 | Knowledge | what this entry knows over time across tracked facts and lazily promoted Codex fields (self-known structured facts stay out unless tracked as a secret) | Codex types only (at most one per type) |
 | Appearance | opens the **Appearance** menu for physical traits (driven by the character's species table or the standard Human table) and miscellaneous distinguishing features (scars, beauty marks, tattoos) | Codex types only |
 | Appearance table | defines the physical traits shown in the **Appearance** menu for characters of this species (falls back to the Human default when empty) | Codex types only |
+| Lexicon | structured vocabulary table of words, inflections (`forms`), category (`kind`) and meanings/idioms; unrecognized words here are accepted by the spell checker without auto-linking in prose | Codex types only |
 
 Every canonical Codex field (anything not marked **Author metadata** in the
 field editor — fields such as **Role**, **Summary**, **Depicted in**, and

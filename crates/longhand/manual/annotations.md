@@ -231,11 +231,17 @@ unless an open suggestion already proposes the same change. Then apply or
 reject them like any suggestion. They appear in Project review too.
 
 ### The dictionary
-<!-- keywords: custom dictionary, ignore word, learn spelling, british spelling, american spelling -->
+<!-- keywords: custom dictionary, ignore word, learn spelling, british spelling, american spelling, language lexicon, conlang -->
 
 Names and aliases of your entries are never flagged: the Codex is part of
-the dictionary. Words you add with **Add to dictionary** go into the
-project's `longhand.toml`:
+the dictionary. Words and alternate forms stored in a **Language** entry's
+**Lexicon** field (under **Codex › Languages**) are also accepted by the
+spell checker without auto-linking in prose. Right-click a misspelled word
+and choose **Add “word” to language lexicon…** to file a conlang word or
+idiom directly into a Language entry.
+
+For one-off real-world foreign words, uncommon surnames and house spellings,
+words you add with **Add to dictionary** go into the project's `longhand.toml`:
 
 ```toml
 [language]
