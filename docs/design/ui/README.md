@@ -196,8 +196,8 @@ Longhand shows the welcome screen until a project opens.
 
 - **A heading**: an icon, "Welcome to Longhand", what it is, and the version.
 - **New project** on the left leads with **Start writing** for a blank novel.
-  **Customize project…** opens setup. The other choices are Import a manuscript and
-  Import from Scrivener. **Open** below it offers Open project, Open archive and
+  **Customize project…** opens setup. **Import…** asks which format to import in a dialog.
+  **Open** below it offers Open project, Open archive and
   [Open the sample novel](../sample-novel.md).
 - **Recent projects**, in a box in the middle: each one's title, words, when
   it was open last ("today", "3 days ago", then the date) and folder. The
@@ -205,8 +205,9 @@ Longhand shows the welcome screen until a project opens.
   no project is read to show them. Clear list
   (`longhand::ClearRecentProjects`) forgets them all. An empty list says so.
 - **Help**, on the right: the manual, its search, the keyboard reference,
-  the command palette, Settings and About, each with its key in the active
+  the command palette, Choose theme, Settings and About, each with its key in the active
   keymap.
+  Settings and the manual use a left arrow beside the Back label.
 - **Show this screen when Longhand starts**, a checkbox for
   `[startup] launch`.
 

@@ -137,15 +137,17 @@ fn every_kind_of_document_asks(cx: &mut TestAppContext) {
         for state in [SaveState::Conflict, SaveState::Failed("disk full".into())] {
             workspace.update_in(cx, |ws, window, cx| ws.open_item(item.clone(), true, window, cx));
             cx.run_until_parked();
+            let is_codex = matches!(item, BinderRef::Entity(_));
             let failed = matches!(state, SaveState::Failed(_));
             workspace.update(cx, |ws, _| ws.pane.save_state = state);
             ask_to_delete(&workspace, &item, cx);
             assert!(asking(cx));
             press("enter", cx);
-            // A save that failed was tried again, and worked: the dialog
-            // was already the one about deleting.
-            assert_eq!(asking(cx), !failed, "{path}");
-            if failed {
+            // Non-Codex saves that failed are retried; Codex entries are never
+            // autosaved, so leaving/deleting prompts first.
+            let should_still_ask = is_codex || !failed;
+            assert_eq!(asking(cx), should_still_ask, "{path}");
+            if !should_still_ask {
                 assert!(!root.join(path).exists(), "{path}");
             } else {
                 press("escape", cx);

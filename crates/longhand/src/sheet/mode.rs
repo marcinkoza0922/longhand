@@ -4,9 +4,9 @@
 use std::collections::BTreeMap;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{IconName, Sizable as _};
+use gpui_kit::component::{IconName, Sizable as _, StyledExt as _};
 use gpui_kit::*;
-use longhand_core::entity::{ALIASES_KEY, FIRST_NAME_KEY, LAST_NAME_KEY};
+use longhand_core::entity::ALIASES_KEY;
 
 use super::{Control, EntitySheet, EntitySheetEvent, PageDown, PageUp, ScrollDown, ScrollUp, ToggleEditMode};
 
@@ -31,39 +31,8 @@ impl EntitySheet {
         self.note.is_none() && self.mode == SheetMode::View
     }
 
-    /// Whether this entry has any content beyond its name (and auto-split
-    /// first/last name parts), used to decide whether opening it starts in
-    /// View mode or Edit mode.
-    pub fn has_meaningful_content(&self, cx: &App) -> bool {
-        if !self.prose(cx).trim().is_empty()
-            || !self.others.is_empty()
-            || !self.meta.changes.is_empty()
-            || !self.knowledge.subject_facts.is_empty()
-            || !self.knowledge.knowledge.is_empty()
-            || self.knowledge.structured_sections.values().any(|v| !v.is_empty())
-            || !self.travel.routes.is_empty()
-            || !self.travel.warnings.is_empty()
-        {
-            return true;
-        }
-        self.fields.iter().any(|field| {
-            !matches!(field.def.key.as_str(), FIRST_NAME_KEY | LAST_NAME_KEY) && self.field_has_value(field)
-        })
-    }
-
-    /// Choose the initial mode after the workspace finishes attaching
-    /// knowledge, travel, and targets: populated Codex entries open in View
-    /// mode, while blank entries open directly in Edit mode.
-    pub fn enter_initial_mode(&mut self, cx: &mut Context<Self>) {
-        if self.note.is_some() {
-            return;
-        }
-        let target = if self.has_meaningful_content(cx) { SheetMode::View } else { SheetMode::Edit };
-        self.apply_mode(target, false, cx);
-    }
-
     /// Snapshot each alias row's `uid → trimmed value` at the start of an edit
-    /// session so in-place alias renames can be identified when clicking Done.
+    /// session so in-place alias renames can be identified when saving.
     pub(super) fn capture_alias_origins(&mut self, cx: &App) {
         self.alias_origins.clear();
         let Some(field) = self.fields.iter().find(|f| f.def.key == ALIASES_KEY) else { return };
@@ -91,6 +60,15 @@ impl EntitySheet {
             }
         }
         out
+    }
+
+    /// Switch to View mode without moving focus or emitting `EditFinished`
+    /// (used after a save succeeds so saved entries always show read mode).
+    pub fn set_view_mode(&mut self, cx: &mut Context<Self>) {
+        if self.note.is_some() || self.mode == SheetMode::View {
+            return;
+        }
+        self.apply_mode(SheetMode::View, false, cx);
     }
 
     /// Switch explicitly between View and Edit mode (no-op for typed notes).
@@ -140,11 +118,10 @@ impl EntitySheet {
         if self.note.is_some() {
             return;
         }
-        let next = match self.mode {
-            SheetMode::View => SheetMode::Edit,
-            SheetMode::Edit => SheetMode::View,
-        };
-        self.set_mode(next, window, cx);
+        match self.mode {
+            SheetMode::View => self.set_mode(SheetMode::Edit, window, cx),
+            SheetMode::Edit => cx.emit(EntitySheetEvent::SaveRequested),
+        }
     }
 
     pub(super) fn on_scroll_up(&mut self, _: &ScrollUp, _: &mut Window, cx: &mut Context<Self>) {
@@ -218,16 +195,16 @@ impl EntitySheet {
             SheetMode::Edit => Button::new("sheet-toggle-mode")
                 .debug_selector(|| "sheet-toggle-mode".into())
                 .primary()
-                .xsmall()
-                .h_auto()
-                .py_0p5()
-                .text_size(text_xs)
+                .small()
+                .px_3()
+                .py_1()
+                .font_semibold()
                 .tab_stop(false)
                 .icon(IconName::Check)
-                .label("Done")
-                .tooltip(tip("Finish editing"))
-                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                    this.set_mode(SheetMode::View, window, cx);
+                .label("Save")
+                .tooltip(tip("Save changes"))
+                .on_click(cx.listener(|_, _: &ClickEvent, _, cx| {
+                    cx.emit(EntitySheetEvent::SaveRequested);
                 })),
         };
         Some(btn.into_any_element())

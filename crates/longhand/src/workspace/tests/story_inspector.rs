@@ -340,7 +340,8 @@ fn stale_marks_follow_scene_edits_and_mark_up_to_date(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("ctrl-alt-p");
     cx.run_until_parked();
     cx.simulate_input("More. ");
-    save(cx);
+    cx.simulate_keystrokes("ctrl-s");
+    cx.run_until_parked();
     let text = fs::read_to_string(root.join(MARA)).unwrap();
     assert!(text.contains(&hash) && text.contains("More."), "{text}");
 

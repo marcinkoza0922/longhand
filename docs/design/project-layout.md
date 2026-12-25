@@ -1,10 +1,17 @@
 # Project layout
 
-A project is a plain folder. The `longhand.toml` manifest marks it as a project
-and is the file the OS associates with Longhand: opening it opens the project.
+A project is a folder named `<Title>.longhand`. The app adds the suffix when
+creating a project, importing a book, opening a snapshot copy or unpacking
+an archive. It stays out of the book title. The manifest `longhand.toml`
+identifies the project even if the folder is renamed or cloned under another
+name. Opening either the folder or its manifest opens the same project in place.
+
+On Linux, file managers can browse the folder. Desktop integration registers
+the manifest and [project archives](import-export/export.md) (`.longhand.zip`)
+for opening with Longhand. Git and agents work in the project folder directly.
 
 ```
-MyNovel/
+MyNovel.longhand/
   longhand.toml              # manifest: uuid, title, author, project settings
   AGENTS.md                  # generated: how agents should work with this project
   CLAUDE.md                  # generated: "@AGENTS.md"

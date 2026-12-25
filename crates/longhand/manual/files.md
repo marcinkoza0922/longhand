@@ -1,9 +1,10 @@
 # Files and version control
 <!-- keywords: git, backup, storage -->
 
-A Longhand project is an ordinary folder of text files. Everything that
-matters is in it, in formats you can read and edit with any text editor,
-and Longhand keeps it all under version control so nothing is lost.
+Move or copy the whole `.longhand` folder to keep your writing, research
+and history together. Longhand recognizes a project by the `longhand.toml`
+file inside, even if you rename the folder. For a single file you can
+send or back up, [export a project archive](export.md#project-archives).
 
 This version opens single novels in **format 4** and [series](structure.md#writing-a-series) in **format 5**. Both use HTML scenes. Format 6 adds [draft formatting](writing.md#draft-formatting), format 7 adds [templates](structure.md#templates), format 8 added planning fields, and **format 9** stores events and facts under `codex/events/` and `codex/facts/`. **Format 10** added roles for documents and folders. **Format 11** replaces roles and manuscript schemas with plain folders and documents, subtree `excluded` flags, non-enforcing [collation hints](structure.md#levels) and interactive collation. Opening a project or changing your screen font leaves the format alone. It cannot open or convert earlier project formats. Changing the number in `longhand.toml` won’t convert the files.
 

@@ -13,9 +13,8 @@ use jiff::Timestamp;
 use jiff::tz::TimeZone;
 
 use super::sample::OpenSampleNovel;
-use super::{ImportScrivener, LonghandApp, NewProject, OpenArchive, OpenProject, QuickStartProject};
+use super::{LonghandApp, NewProject, OpenArchive, OpenProject, QuickStartProject};
 use crate::assets::APP_ICON;
-use crate::import::ImportManuscript;
 use crate::config::{Config, Launch};
 use crate::recent_projects::{self, OpenRecentProject, Recent};
 use crate::settings::{ConfigSource, OpenSettings, SettingsSource as _};
@@ -127,7 +126,7 @@ fn render_heading(cx: &App) -> impl IntoElement + use<> {
 }
 
 /// Ways to start: buttons that run commands.
-fn render_actions(cx: &App) -> Div {
+fn render_actions(cx: &mut Context<LonghandApp>) -> Div {
     let button = |id: &'static str, label: &'static str, tip: &str, action: &dyn Action| {
         let run = action.boxed_clone();
         Button::new(id)
@@ -154,24 +153,19 @@ fn render_actions(cx: &App) -> Div {
             "Choose a name, location, structure and starting Codex",
             &NewProject,
         ))
-        .child(button(
-            "import-manuscript",
-            "Import manuscript…",
-            "Start a project from Word, OpenDocument, Markdown or plain text",
-            &ImportManuscript,
-        ))
-        .child(button(
-            "import-scrivener",
-            "Import Scrivener project…",
-            "Make a new project from a Scrivener project (.scriv)",
-            &ImportScrivener,
-        ))
+        .child(
+            Button::new("welcome-import")
+                .debug_selector(|| "welcome-import".into())
+                .label("Import…")
+                .tooltip("Start a project from a manuscript or Scrivener project")
+                .on_click(cx.listener(|this, _, window, cx| this.show_import_options(window, cx))),
+        )
         .child(div().mt_3().font_semibold().child("Open"))
-        .child(button("open-project", "Open project…", "Open an existing project folder", &OpenProject))
+        .child(button("open-project", "Open project…", "Choose a .longhand project folder", &OpenProject))
         .child(button(
             "open-archive",
             "Open project archive…",
-            "Unpack a .longhand file into a folder and open it",
+            "Unpack a .longhand.zip file into a folder and open it",
             &OpenArchive,
         ))
         .child(div().debug_selector(|| "open-sample".into()).child(
@@ -276,6 +270,7 @@ fn render_help(cx: &App) -> Div {
             .gap_2()
             .child(
                 Button::new(id)
+                    .debug_selector(move || id.to_owned())
                     .ghost()
                     .small()
                     .compact()
@@ -294,6 +289,7 @@ fn render_help(cx: &App) -> Div {
         .child(item("help-search", "Search the manual…", &crate::picker::Manual))
         .child(item("help-keyboard", "Keyboard reference", &KeyboardReference))
         .child(item("help-commands", "Command palette…", &crate::picker::Commands))
+        .child(item("welcome-theme", "Choose theme…", &crate::theme::Themes))
         .child(item("help-settings", "Settings…", &OpenSettings))
         .child(item("help-about", "About Longhand…", &crate::about::About))
 }

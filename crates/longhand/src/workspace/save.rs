@@ -11,7 +11,15 @@ use crate::ui_state::UiState;
 use crate::zoom::Zoom;
 
 impl Workspace {
-    pub(super) fn on_save(&mut self, _: &Save, _window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn on_save(&mut self, _: &Save, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(Doc::Entity(sheet)) = self.pane.open.as_ref().map(|o| &o.doc)
+            && !sheet.read(cx).is_view_mode()
+        {
+            let id = sheet.read(cx).id().clone();
+            let sheet = sheet.clone();
+            self.request_codex_save(&sheet, &id, window, cx);
+            return;
+        }
         let already_saved = !self.accept_inspector_draft(cx) && matches!(self.pane.save_state, SaveState::Saved);
         self.save_now(cx);
         if already_saved && matches!(self.pane.save_state, SaveState::Saved)
@@ -19,6 +27,18 @@ impl Workspace {
         {
             self.record_local_save();
         }
+    }
+
+    /// Mark the open document as having unsaved edits without scheduling an
+    /// autosave (used for Codex entries, which require an explicit Save).
+    pub(super) fn mark_unsaved(&mut self, cx: &mut Context<Self>) {
+        if matches!(self.pane.save_state, SaveState::Conflict) {
+            cx.notify();
+            return;
+        }
+        self.pane.pending_save = None;
+        self.pane.save_state = SaveState::Pending;
+        cx.notify();
     }
 
     pub(super) fn schedule_save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -164,6 +184,17 @@ impl Workspace {
             }
         };
         self.finish_save(result, codex_changed, cx);
+        self.finish_entry_save(cx);
+    }
+
+    fn finish_entry_save(&mut self, cx: &mut Context<Self>) {
+        if self.pane.is_saved()
+            && let Some(Doc::Entity(sheet)) = self.pane.open.as_ref().map(|o| &o.doc)
+            && !sheet.read(cx).is_view_mode()
+        {
+            self.edit_baselines.remove(sheet.read(cx).id());
+            sheet.update(cx, |sheet, cx| sheet.set_view_mode(cx));
+        }
     }
 
     /// Record how a save went, then what follows from it.
@@ -254,6 +285,7 @@ impl Workspace {
         if matches!(self.pane.save_state, SaveState::Saved) {
             self.save_pending_meta(cx);
         }
+        self.finish_entry_save(cx);
         self.record_local_save();
         cx.notify();
     }

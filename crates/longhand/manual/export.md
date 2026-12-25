@@ -265,14 +265,14 @@ See [longhand.toml](configuration.md#the-projects-export) for the details, and [
 ## Project archives
 <!-- keywords: zip, share project, send project -->
 
-A project archive is the whole project folder in one file, ending in `.longhand`: a backup, or a way to take the novel to another computer or send it to someone who uses Longhand.
+A project archive is the whole project folder in one file, ending in `.longhand.zip`: a backup, or a way to take the novel to another computer or send it to someone who uses Longhand.
 
 **Export project archive…** ({workspace::ExportArchive}) asks one question, **Include history**:
 
 - Unchecked (the default), the archive holds the project's files as they are now. The recovered project starts fresh history. It keeps snapshot names, but the earlier drafts are unavailable.
 - Checked, it also holds every version Longhand has committed, so the copy has the whole history.
 
-Then it asks where to save the archive, like an export, named after the novel (`Harbour.longhand`). The `exports/` folder is never included. If a folder in the project is a git repository of its own (reference material you cloned into `research/`, say), its files are included but its `.git` folder isn't.
+Then it asks where to save the archive, like an export, named after the novel (`Harbour.longhand.zip`). The `exports/` folder is never included. If a folder in the project is a git repository of its own (reference material you cloned into `research/`, say), its files are included but its `.git` folder isn't.
 
 An archive includes recorded exports and their text even without history.
 It includes ordinary files even if Git ignores them or Longhand
@@ -283,9 +283,9 @@ shows the last successful archive, where you saved it and any skipped files.
 ### Opening an archive
 <!-- keywords: unzip, restore backup -->
 
-**Open project archive…** ({longhand::OpenArchive}), on the welcome screen and in the [command palette](keyboard.md#the-command-palette), asks for a `.longhand` file. So does starting Longhand with one, `longhand Harbour.longhand`, or double-clicking one once [Longhand is set up for it](#opening-archives-with-a-double-click). On systems whose file dialog can choose files and folders at once, **Open project…** opens archives too.
+**Open project archive…** ({longhand::OpenArchive}), on the welcome screen and in the [command palette](keyboard.md#the-command-palette), asks for a `.longhand.zip` file. So does starting Longhand with one, `longhand Harbour.longhand.zip`, or double-clicking one once [Longhand is set up for it](#opening-archives-with-a-double-click). On systems whose file dialog can choose files and folders at once, **Open project…** opens archives too.
 
-Longhand asks where to unpack it. It suggests a folder beside the archive, named after it (`Harbour`, or `Harbour (2)` if that is taken); a folder that already has files in it is never overwritten. It unpacks the project there and opens it. If the archive had no history, the project starts one, with a first commit "Unpacked from Harbour.longhand".
+Longhand asks where to unpack it. It suggests `Harbour.longhand` beside the archive, or `Harbour (2).longhand` if that name is taken. Longhand leaves existing files alone and opens the unpacked project. If the archive had no history, the project starts one with the first commit "Unpacked from Harbour.longhand.zip".
 
 The unpacked project is the same book as the one exported: it keeps its id, so Longhand remembers your place in it (the open scene, the cursor) as it does in the original.
 
@@ -298,17 +298,17 @@ On Linux, run this once in a terminal:
 longhand install-desktop
 ```
 
-It adds Longhand to your desktop's applications and teaches it the two kinds of file Longhand opens: project archives (`.longhand`) and projects' `longhand.toml` files. From then on, double-clicking either opens Longhand. It writes three files: `~/.local/share/applications/longhand.desktop`, `~/.local/share/mime/packages/longhand.xml` and `~/.local/share/icons/hicolor/scalable/apps/longhand.svg` (under `$XDG_DATA_HOME` if you set it), then asks the desktop to read them again. Run it again if you move the `longhand` program; delete the three files to undo it.
+It adds Longhand to your desktop's applications and teaches it the two kinds of file Longhand opens: project archives (`.longhand.zip`) and projects' `longhand.toml` files. From then on, double-clicking either opens Longhand. It writes three files: `~/.local/share/applications/longhand.desktop`, `~/.local/share/mime/packages/longhand.xml` and `~/.local/share/icons/hicolor/scalable/apps/longhand.svg` (under `$XDG_DATA_HOME` if you set it), then asks the desktop to read them again. Run it again if you move the `longhand` program; delete the three files to undo it.
 
 ## Importing
 <!-- keywords: bring in, migrate -->
 
-Longhand imports a Scrivener project as a new project, and a Word, OpenDocument or Markdown manuscript into the open project. It first shows what it will make, and writes nothing until you choose **Import**. The import is one entry in the project's history ("Imported 42 scenes from Harbour.scriv").
+Longhand imports a Scrivener project as a new project, and a manuscript into a new or open project. It first shows what it will make, and writes nothing until you choose **Import**. The import is one entry in the project's history ("Imported 42 scenes from Harbour.scriv").
 
 ### Importing a Scrivener project
 <!-- keywords: scrivx, migrate, switch apps -->
 
-**Import Scrivener project…** ({longhand::ImportScrivener}) is on the welcome screen and in the [command palette](keyboard.md#the-command-palette). Choose the `.scriv` folder (Scrivener 3 or 2); it is never changed.
+On the welcome screen, choose **Import… › Scrivener project (.scriv)**. The [command palette](keyboard.md#the-command-palette) also offers **Import Scrivener project…** ({longhand::ImportScrivener}). Choose the `.scriv` folder (Scrivener 3 or 2); it is never changed.
 
 A preview shows the new project's title (the `.scriv` folder's name), its parts and chapters, the counts of scenes, words, notes and research files, and warnings about what couldn't come along as it was. **Import…** then asks where to create the project. It suggests a folder beside the `.scriv`, named after it; a folder that already has files in it is refused. Longhand creates the project there and opens it.
 
@@ -324,9 +324,11 @@ How Scrivener's binder becomes chapters and scenes:
 ### Importing a manuscript
 <!-- keywords: word document, text file, split chapters -->
 
-Choose a Word (`.docx`), OpenDocument (`.odt`), Markdown (`.md`) or text (`.txt`) file with **File › Import › Manuscript…** ({workspace::ImportManuscript}). Where you start matters.
+Rich Text import keeps paragraphs, bold and italics. Check the preview for missing content such as pictures and footnotes.
 
-- On the **welcome screen**, **Import a manuscript…** starts a new novel with just the chapters in the preview. Its title comes from the file name. **Create project…** asks for a new or empty folder and suggests one beside the original file. Cancel the folder picker to return to the preview.
+Choose a Word (`.docx`), OpenDocument (`.odt`), Rich Text (`.rtf`), Markdown (`.md`) or text (`.txt`) file with **File › Import › Manuscript…** ({workspace::ImportManuscript}). Where you start matters.
+
+- On the **welcome screen**, choose **Import…** and the file format. This starts a new novel with just the chapters in the preview. Its title comes from the file name. **Create project…** asks for a new or empty folder and suggests one beside the original file. Cancel the folder picker to return to the preview.
 - **Inside a project**, **Import** adds the chapters after the last chapter of the selected manuscript. Check its title in the preview. If several books are possible, choose one when prompted. To start a separate project, use **File › Close Project** first.
 
 The manuscript opens in a view of its own. The **rules** on the left split it into chapters and scenes. The **result** on the right shows totals, warnings and a list of chapters with each scene's word count and opening words. The preview updates as you change the rules.

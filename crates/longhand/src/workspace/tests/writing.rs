@@ -125,6 +125,8 @@ fn entity_sheets_dont_count(cx: &mut TestAppContext) {
     });
     cx.simulate_keystrokes("ctrl-alt-p");
     type_and_save("A smuggler's daughter.", cx);
+    cx.simulate_keystrokes("ctrl-s");
+    cx.run_until_parked();
     let prose = fs::read_to_string(root.join("codex/characters/mara-voss.md")).unwrap();
     assert!(prose.contains("smuggler"), "typed into the sheet: {prose}");
     assert_eq!(running(&workspace, cx), None);

@@ -1758,12 +1758,22 @@ impl<M: InputModeKind> InputBaseState<M> {
 
     /// Set read-only mode. Making the input read-only clears its undo and redo history.
     pub fn set_readonly(&mut self, readonly: bool, cx: &mut Context<Self>) {
+        if readonly && !self.readonly {
+            self.undo_manager.clear();
+        }
+        self.set_readonly_preserving_history(readonly, cx);
+    }
+
+    // longhand: switching a document to View mode should keep its undo stack.
+    /// Temporarily restrict editing without replacing the document. Do not
+    /// change its text programmatically while reusing the same history.
+    pub fn set_readonly_preserving_history(&mut self, readonly: bool, cx: &mut Context<Self>) {
         if self.readonly == readonly {
             return;
         }
 
         self.readonly = readonly;
-        self.undo_manager.set_enabled(self.is_editable());
+        self.undo_manager.resume_or_pause(self.is_editable());
         if readonly {
             M::hide_context_menu(self, cx);
             M::clear_inline_completion(self, cx);

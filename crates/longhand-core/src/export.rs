@@ -1,6 +1,6 @@
 //! Export (`docs/design/import-export/export.md`): a [`Book`] written as
 //! Markdown, DOCX or ODT in Standard Manuscript Format, or EPUB 3; and the
-//! `.longhand` project archive ([`archive`]). PDF is `crates/longhand-pdf`,
+//! `.longhand.zip` project archive ([`archive`]). PDF is `crates/longhand-pdf`,
 //! so this crate never builds Typst.
 //!
 //! Writers return the file's bytes; [`write_file`] puts them on disk

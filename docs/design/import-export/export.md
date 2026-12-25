@@ -130,19 +130,19 @@ manuscript formats links to the writer's Settings.
   Disabling it removes PDF from the dialog.
 
 *Project archive.* "Export project archive…" (`workspace::ExportArchive`)
-zips the project folder into `<Title>.longhand`: the files under one
+zips the project folder into `<Title>.longhand.zip`: the files under one
 folder named like the project's, without `.git` unless "Include history"
-is checked, and never `exports/`. Opening a `.longhand` (Open project…,
+is checked, and never `exports/`. Opening a `.longhand.zip` (Open project…,
 the command line, or a double-click) asks where to unpack it (default:
-beside the archive, in a folder named after it; an existing folder is
-never overwritten, " (2)" is added), unpacks, starts a git repository if
-the archive had none (first commit "Unpacked from Harbour.longhand") and
+beside the archive, in `Harbour.longhand` or `Harbour (2).longhand` if
+the first name is taken), unpacks, starts a git repository if
+the archive had none (first commit "Unpacked from Harbour.longhand.zip") and
 opens the project. The project id is kept: it is the same book. Entries
 that would land outside the folder (`..`, absolute paths, links) are
 refused. Desktop integration: `longhand install-desktop` writes a desktop
 entry, an application icon (`icons/hicolor/scalable/apps/longhand.svg`)
 and a shared-mime-info package for `application/x-longhand`
-(`*.longhand`) and `longhand.toml` under `~/.local/share` and runs
+(`*.longhand.zip`) and `longhand.toml` under `~/.local/share` and runs
 `update-mime-database` and `update-desktop-database`; the manual explains
 it. On Linux only, for now; other systems are for packaging.
 

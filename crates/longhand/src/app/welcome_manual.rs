@@ -121,6 +121,7 @@ pub(super) fn render(view: &Entity<ManualView>, label: &'static str, cx: &mut Co
         .child(
             h_flex().flex_none().px_2().py_1().border_b_1().border_color(theme.border).child(
                 Button::new("welcome-manual-back")
+                    .icon(assets::IconName::ArrowLeft)
                     .ghost()
                     .small()
                     .label(label)

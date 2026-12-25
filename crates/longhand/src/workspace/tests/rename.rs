@@ -68,11 +68,11 @@ fn rename_and_hit_done(ws: &Entity<Workspace>, cx: &mut VisualTestContext) {
     cx.simulate_input("Mara K");
     cx.executor().advance_clock(AUTOSAVE_DELAY * 2);
     cx.run_until_parked();
-    ws.read_with(cx, |ws, _| assert_eq!(ws.cards[&slug("mara-calder")].name, "Mara K"));
-    assert!(cx.debug_bounds("mention-preview").is_none(), "autosaves while editing never open the dialog");
+    ws.read_with(cx, |ws, _| assert_eq!(ws.cards[&slug("mara-calder")].name, "Mara Calder", "codex entries must not autosave"));
+    assert!(cx.debug_bounds("mention-preview").is_none(), "no dialog before Save");
     cx.simulate_input("ader");
     finish_edit(ws, cx);
-    assert!(cx.debug_bounds("mention-preview").is_some(), "hitting Done opens the review dialog");
+    assert!(cx.debug_bounds("mention-preview").is_some(), "hitting Save opens the review dialog");
 }
 
 #[gpui::test]
@@ -265,4 +265,168 @@ fn field_link_to_birthdate_updates_when_born_changes_on_done(cx: &mut TestAppCon
     assert!(cx.debug_bounds("mention-preview").is_some(), "changing born opens review for linked date");
     run(cx, "ctrl-enter");
     assert_eq!(Project::open(&root).unwrap().scene(&scene).unwrap().prose(), "Michael was born on June 3.");
+}
+
+#[gpui::test]
+fn dismissing_rename_dialog_returns_to_editing_without_saving(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup(cx);
+    run(cx, "ctrl-1 f2 ctrl-a");
+    cx.simulate_input("Mara Kader");
+    cx.run_until_parked();
+    // Click Save (ctrl-s) -> rename dialog opens before saving to disk.
+    run(cx, "ctrl-s");
+    assert!(cx.debug_bounds("mention-preview").is_some(), "Save opens the review dialog");
+    assert_eq!(
+        Project::open(&root).unwrap().entity(&slug("mara-calder")).unwrap().meta().name,
+        "Mara Calder",
+        "must not write to disk before review resolves"
+    );
+    ws.read_with(cx, |ws, cx| {
+        let crate::workspace::Doc::Entity(sheet) = &ws.pane.open.as_ref().unwrap().doc else { panic!() };
+        assert_eq!(sheet.read(cx).mode(), SheetMode::Edit, "stays in Edit mode while review is open");
+    });
+
+    // Dismiss the dialog (Escape / close button `x`).
+    run(cx, "escape");
+    assert!(cx.debug_bounds("mention-preview").is_none(), "dialog closed");
+    assert_eq!(
+        Project::open(&root).unwrap().entity(&slug("mara-calder")).unwrap().meta().name,
+        "Mara Calder",
+        "dismissing must not save the codex entry"
+    );
+    ws.read_with(cx, |ws, cx| {
+        let crate::workspace::Doc::Entity(sheet) = &ws.pane.open.as_ref().unwrap().doc else { panic!() };
+        assert_eq!(sheet.read(cx).mode(), SheetMode::Edit, "returns to Edit mode");
+        assert!(!ws.pane.is_saved(), "remains marked unsaved");
+    });
+
+    // Hitting Save again still opens the review dialog with the original baseline.
+    run(cx, "ctrl-s");
+    assert!(cx.debug_bounds("mention-preview").is_some(), "baseline preserved after dismissing");
+}
+
+#[gpui::test]
+fn leaving_unsaved_codex_entry_prompts_save_or_discard(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup(cx);
+    run(cx, "ctrl-1 f2 ctrl-a");
+    cx.simulate_input("Mara Kader");
+    cx.run_until_parked();
+
+    // Cancel keeps editing with unsaved edits intact.
+    ws.read_with(cx, |ws, _| assert!(!ws.pane.is_saved()));
+    ws.update_in(cx, |ws, window, cx| {
+        assert!(!ws.save_to_leave(cx), "unsaved codex entry must block silent exit");
+        ws.ask_to_leave(|_, _| {}, window, cx);
+    });
+    cx.run_until_parked();
+    let cancel = cx.debug_bounds("leave-cancel").expect("Cancel button");
+    cx.simulate_click(cancel.center(), gpui::Modifiers::default());
+    cx.run_until_parked();
+    assert_eq!(
+        Project::open(&root).unwrap().entity(&slug("mara-calder")).unwrap().meta().name,
+        "Mara Calder",
+        "Cancel must not save"
+    );
+
+    // Discard drops unsaved edits.
+    ws.update_in(cx, |ws, window, cx| {
+        ws.ask_to_leave(|_, _| {}, window, cx);
+    });
+    cx.run_until_parked();
+    let discard = cx.debug_bounds("leave-discard").expect("Discard button");
+    cx.simulate_click(discard.center(), gpui::Modifiers::default());
+    cx.run_until_parked();
+    assert_eq!(
+        Project::open(&root).unwrap().entity(&slug("mara-calder")).unwrap().meta().name,
+        "Mara Calder",
+        "Discard must not save"
+    );
+    ws.read_with(cx, |ws, _| assert!(ws.pane.is_saved(), "Discard clears unsaved state"));
+
+    // Save triggers the actual Codex save control: since "Mara Calder" is
+    // linked in the manuscript, the rename review dialog opens first.
+    let left_flag = std::rc::Rc::new(std::cell::Cell::new(false));
+    let left_for_cb = left_flag.clone();
+    run(cx, "ctrl-1 f2 ctrl-a");
+    cx.simulate_input("Mara Hale");
+    cx.run_until_parked();
+    ws.update_in(cx, |ws, window, cx| {
+        ws.ask_to_leave(move |_, _| left_for_cb.set(true), window, cx);
+    });
+    cx.run_until_parked();
+    let save = cx.debug_bounds("leave-save").expect("Save button");
+    cx.simulate_click(save.center(), gpui::Modifiers::default());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("mention-preview").is_some(), "Save on exit opens rename review dialog");
+    assert!(!left_flag.get(), "must not exit while rename review is open");
+    assert_eq!(
+        Project::open(&root).unwrap().entity(&slug("mara-calder")).unwrap().meta().name,
+        "Mara Calder",
+        "must not write to disk before rename review resolves"
+    );
+
+    // Dismissing the rename review dialog cancels exit and keeps edits unsaved.
+    run(cx, "escape");
+    assert!(cx.debug_bounds("mention-preview").is_none());
+    assert!(!left_flag.get(), "dismissing rename review cancels exit");
+    assert_eq!(
+        Project::open(&root).unwrap().entity(&slug("mara-calder")).unwrap().meta().name,
+        "Mara Calder"
+    );
+
+    // Trying to leave again and confirming the rename review saves and continues exit.
+    let left_for_cb = left_flag.clone();
+    ws.update_in(cx, |ws, window, cx| {
+        ws.ask_to_leave(move |_, _| left_for_cb.set(true), window, cx);
+    });
+    cx.run_until_parked();
+    let save = cx.debug_bounds("leave-save").expect("Save button");
+    cx.simulate_click(save.center(), gpui::Modifiers::default());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("mention-preview").is_some());
+    run(cx, "ctrl-enter");
+    assert!(left_flag.get(), "confirming rename review completes exit");
+    assert_eq!(
+        Project::open(&root).unwrap().entity(&slug("mara-calder")).unwrap().meta().name,
+        "Mara Hale",
+        "Save writes edits to disk"
+    );
+    ws.read_with(cx, |ws, _| assert!(ws.pane.is_saved()));
+}
+
+#[gpui::test]
+fn saving_from_leave_prompt_returns_entry_to_view_mode(cx: &mut TestAppContext) {
+    let (_dir, _root, ws, cx) = setup(cx);
+    // Enter Edit mode and make a prose edit (no rename dialog needed).
+    cx.simulate_keystrokes("ctrl-alt-p");
+    cx.run_until_parked();
+    cx.simulate_input("Extra note. ");
+    cx.run_until_parked();
+    let edited = ws.read_with(cx, |ws, cx| {
+        let crate::workspace::Doc::Entity(sheet) = &ws.pane.open.as_ref().unwrap().doc else { panic!() };
+        assert_eq!(sheet.read(cx).mode(), SheetMode::Edit);
+        sheet.clone()
+    });
+
+    // Navigate to another file not open in the other pane; prompt appears; click Save.
+    let mara = BinderRef::Entity(slug("mara-calder"));
+    let scene = BinderRef::Scene(slug("dock"));
+    ws.update_in(cx, |ws, window, cx| ws.open_item(scene.clone(), true, window, cx));
+    cx.run_until_parked();
+    let save = cx.debug_bounds("leave-save").expect("Save button");
+    cx.simulate_click(save.center(), gpui::Modifiers::default());
+    cx.run_until_parked();
+    ws.read_with(cx, |ws, cx| {
+        assert_eq!(ws.pane.target(), Some(&scene));
+        assert_eq!(edited.read(cx).mode(), SheetMode::View);
+        assert!(ws.project.entity(&slug("mara-calder")).unwrap().prose().contains("Extra note."));
+    });
+
+    // Returning to the saved entry must show View (read) mode.
+    ws.update_in(cx, |ws, window, cx| ws.open_item(mara, true, window, cx));
+    cx.run_until_parked();
+    ws.read_with(cx, |ws, cx| {
+        let crate::workspace::Doc::Entity(sheet) = &ws.pane.open.as_ref().unwrap().doc else { panic!() };
+        assert_eq!(sheet.read(cx).mode(), SheetMode::View, "saved entry must reopen in View mode");
+    });
 }

@@ -154,7 +154,9 @@ impl Workspace {
             return;
         }
         self.accept_inspector_draft(cx);
-        self.save_now(cx);
+        if !matches!(self.pane.open.as_ref().map(|o| &o.doc), Some(super::Doc::Entity(_))) {
+            self.save_now(cx);
+        }
         self.swap_panes();
         self.lead_right = !self.lead_right;
         self.lead_changed(cx);

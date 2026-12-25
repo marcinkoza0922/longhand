@@ -234,18 +234,20 @@ ending and punctuation are left out, so “Lira’s” becomes "Lira". This work
 in notes and in the prose of entries too.
 
 An entry has two modes — **View** and **Edit** — toggled with **Edit** /
-**Done** in the top-right of the header or {entity_sheet::ToggleEditMode}
+**Save** in the top-right of the header or {entity_sheet::ToggleEditMode}
 (and `e` while viewing):
 
-- **View mode** opens automatically for entries that already have details or
-  notes. It hides empty fields, form borders, quick-add buttons and the Notes
+- **View mode** opens whenever you return to an entry, even if it only has
+  a name. It hides empty fields, form borders, quick-add buttons and the Notes
   formatting bar, turns references into clickable links, resolves **View as
   of…** values in place, and keeps Notes read-only (with text copying and
   Codex links active).
-- **Edit mode** opens automatically for new or empty entries, or when you
-  click **Edit**, rename an open entry, or jump to the fields or prose. All
-  edits save on their own after a pause; click **Done** when you want the
-  clean reference view back.
+- **Edit mode** opens when you create an entry,
+  click **Edit**, rename an open entry, or jump to the fields or prose. Edits
+  to Codex entries are never autosaved: click **Save** (or press `Ctrl+S`) to
+  save them and return to the clean reference view. Leaving or quitting with
+  unsaved edits asks whether to **Save**, **Discard**, or **Cancel**. Choose
+  **Save** to continue and see the entry in **View mode** when you return.
 
 An entry holds:
 
@@ -398,12 +400,14 @@ same.
 ### Updating the manuscript after editing a Codex entry
 <!-- keywords: review mentions, update manuscript, replace name, change surname, rename character, aliases, field link, find in project -->
 
-When you edit a Codex entry and click **Done** (or switch away while in Edit
-mode, rename the entry in the binder, or accept an agent proposal that alters
-it), Longhand checks whether any altered name, alias, or linked field appears
-in your manuscript. If nothing linked is affected, **Done** returns quietly to
-View mode. Otherwise, the **Update manuscript** dialog opens with every
-affected occurrence listed one by one.
+When you edit a Codex entry and click **Save** (or press `Ctrl+S`, rename
+the entry in the binder, or accept an agent proposal that alters it), Longhand
+checks whether any altered name, alias, or linked field appears in your
+manuscript. If nothing linked is affected, **Save** writes the entry and
+returns quietly to View mode. Otherwise, the **Update manuscript** dialog
+opens before saving, with every affected occurrence listed one by one. Closing
+the dialog with **×** or `Escape` returns to editing without saving or changing
+anything.
 
 1. Review the altered fields at the top (such as **First name**, **Last name**,
    **Alias**, or **Born**). Editing only a character’s **First name** updates

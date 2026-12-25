@@ -56,9 +56,10 @@ pub(super) fn render(view: &Entity<SettingsView>, cx: &mut Context<LonghandApp>)
         .child(
             h_flex().flex_none().px_2().py_1().border_b_1().border_color(theme.border).child(
                 Button::new("settings-back")
+                    .icon(assets::IconName::ArrowLeft)
                     .ghost()
                     .small()
-                    .label("Back")
+                    .label("Back to the welcome screen")
                     .tooltip("Back (Escape)")
                     .on_click(cx.listener(|this, _, window, cx| this.close_settings(window, cx))),
             ),

@@ -53,7 +53,7 @@ fn root(app: &Entity<LonghandApp>, cx: &mut VisualTestContext) -> PathBuf {
 #[gpui::test]
 fn the_welcome_screen_opens_a_copy_to_change(cx: &mut TestAppContext) {
     let home = tempfile::tempdir().unwrap();
-    let dir = home.path().join("longhand/Harbour");
+    let dir = home.path().join("longhand/Harbour.longhand");
     let (app, cx) = welcome(&dir, cx);
     cx.update(|window, cx| window.draw(cx).clear(cx));
     let button = cx.debug_bounds("open-sample").expect("the button is drawn");

@@ -97,7 +97,7 @@ impl SceneEditor {
             return;
         }
         self.read_only = read_only;
-        self.state.update(cx, |state, cx| state.set_readonly(read_only, cx));
+        self.state.update(cx, |state, cx| state.set_readonly_preserving_history(read_only, cx));
         self.hide_card(cx);
         self.sync_diagnostic_marks(cx);
         self.restyle(cx);

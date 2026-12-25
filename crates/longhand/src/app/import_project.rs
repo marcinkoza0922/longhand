@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use gpui_kit::*;
 use longhand_core::Error;
+use longhand_core::filename::{project_folder, safe_name};
 use longhand_core::import::{self, ImportPlan, ImportSummary};
 use longhand_core::vcs::Vcs;
 
@@ -22,10 +23,11 @@ impl LonghandApp {
     ) {
         let source = crate::import::file_name(path);
         let folder = path.parent().map_or_else(|| PathBuf::from("."), Path::to_path_buf);
-        let dest = cx.prompt_for_new_path(&folder, Some(crate::export::file_name(&title, "x").trim_end_matches(".x")));
+        let name = project_folder(safe_name(&title).into());
+        let dest = cx.prompt_for_new_path(&folder, name.to_str());
         cx.spawn_in(window, async move |this, cx| {
             let dest = match dest.await {
-                Ok(Ok(Some(dest))) => dest,
+                Ok(Ok(Some(dest))) => project_folder(dest),
                 Ok(Err(e)) => {
                     let message = format!("Couldn't ask where to create the project: {e}");
                     this.update(cx, |this, cx| this.show_error(message, cx)).ok();

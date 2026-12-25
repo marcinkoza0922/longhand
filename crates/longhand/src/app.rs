@@ -8,7 +8,8 @@ use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Project;
-use longhand_core::export::archive;
+use longhand_core::export::archive::{self, is_archive};
+use longhand_core::filename::project_folder;
 
 use crate::config::{self, Config, ConfigDir, Preset};
 use crate::keymap;
@@ -36,7 +37,7 @@ actions!(
         /// Start a blank novel immediately in the default projects folder.
         QuickStartProject,
         OpenProject,
-        /// Unpack a `.longhand` project archive into a folder and open it.
+        /// Unpack a `.longhand.zip` project archive into a folder and open it.
         OpenArchive,
         /// Make a new project from a Scrivener project (`.scriv`).
         ImportScrivener,
@@ -276,7 +277,7 @@ impl LonghandApp {
         let dest = cx.prompt_for_new_path(&folder, name.as_deref());
         cx.spawn_in(window, async move |this, cx| {
             let dest = match dest.await {
-                Ok(Ok(Some(dest))) => dest,
+                Ok(Ok(Some(dest))) => project_folder(dest),
                 Ok(Err(e)) => {
                     this.update(cx, |this, cx| this.show_error(format!("Couldn't ask where to unpack: {e}"), cx)).ok();
                     return;
@@ -364,7 +365,7 @@ impl LonghandApp {
                     this.unpack(path, window, cx);
                 } else {
                     let name = path.file_name().unwrap_or_default().display().to_string();
-                    this.show_error(format!("{name} isn't a project archive (a .longhand file)."), cx);
+                    this.show_error(format!("{name} isn't a project archive (a .longhand.zip file)."), cx);
                 }
             })
             .ok();
@@ -476,11 +477,6 @@ impl Render for LonghandApp {
             .children(self.render_menu_bar(cx))
             .child(v_flex().flex_1().min_h_0().w_full().child(body))
     }
-}
-
-/// A `.longhand` project archive, to unpack rather than open.
-fn is_archive(path: &Path) -> bool {
-    path.extension().is_some_and(|e| e.eq_ignore_ascii_case(archive::EXTENSION)) && path.is_file()
 }
 
 #[cfg(test)]

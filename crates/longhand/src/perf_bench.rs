@@ -443,7 +443,7 @@ fn profile_app() {
     // Typing, switching scenes and closing the workspace can save edits.
     // Snapshot the project outside the measured interval.
     if let Some(path) = env::var_os("LONGHAND_PERF_PROJECT").map(PathBuf::from) {
-        let snapshot = tmp.path().join("benchmark.longhand");
+        let snapshot = tmp.path().join("benchmark.longhand.zip");
         let summary = archive::write(&path, &snapshot, archive::ArchiveOptions::default()).unwrap();
         assert!(summary.skipped.is_empty(), "benchmark copy skipped {:?}", summary.skipped);
         let copy = archive::unpack(&snapshot, &tmp.path().join("large")).unwrap();

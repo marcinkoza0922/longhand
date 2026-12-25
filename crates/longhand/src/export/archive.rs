@@ -39,7 +39,7 @@ impl Render for ArchiveDialog {
             .on_action(cx.listener(Self::on_help))
             .gap_3()
             .child(div().text_sm().text_color(muted).child(
-                "The whole project folder in one .longhand file, to keep as a backup or open on another computer. \
+                "The whole project folder in one .longhand.zip file, to keep as a backup or open on another computer. \
                  Includes ignored and held-back files. The exports folder is left out.",
             ))
             .child(Checkbox::new("archive-history").label("Include history").checked(self.include_history).on_click(

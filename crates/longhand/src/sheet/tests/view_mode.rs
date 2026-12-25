@@ -14,7 +14,7 @@ fn view_mode_hides_empty_fields_navigates_refs_and_toggles_to_edit(cx: &mut Test
     meta.extra.insert("mentor".into(), json!("tomas"));
     let (sheet, log, cx) = open(cx, meta, character());
     sheet.update_in(cx, |s, window, cx| {
-        s.enter_initial_mode(cx);
+        s.set_view_mode(cx);
         s.focus(window, cx);
     });
     cx.simulate_resize(size(px(1000.), px(700.)));
@@ -53,8 +53,11 @@ fn view_mode_hides_empty_fields_navigates_refs_and_toggles_to_edit(cx: &mut Test
     assert_eq!(sheet.read_with(cx, |s, _| s.mode()), SheetMode::Edit);
     assert!(cx.debug_bounds("entity-sheet-fields").is_some(), "Edit mode shows full form");
 
-    // ToggleEditMode returns to View mode, and `e` enters Edit mode again.
+    // ToggleEditMode requests save in Edit mode (handled by workspace); set_mode(View) switches back.
     cx.dispatch_action(ToggleEditMode);
+    cx.run_until_parked();
+    assert_eq!(sheet.read_with(cx, |s, _| s.mode()), SheetMode::Edit, "ToggleEditMode does not bypass SaveRequested");
+    sheet.update_in(cx, |s, window, cx| s.set_mode(SheetMode::View, window, cx));
     cx.update(|window, cx| window.draw(cx).clear(cx));
     cx.run_until_parked();
     assert_eq!(sheet.read_with(cx, |s, _| s.mode()), SheetMode::View);
@@ -73,7 +76,7 @@ fn view_mode_hides_empty_fields_navigates_refs_and_toggles_to_edit(cx: &mut Test
 }
 
 #[gpui::test]
-fn empty_entry_starts_in_edit_mode_and_typed_notes_stay_in_edit_mode(cx: &mut TestAppContext) {
+fn empty_entry_starts_in_view_mode_and_typed_notes_stay_in_edit_mode(cx: &mut TestAppContext) {
     let ty: longhand_core::entity::EntityType = toml::from_str(
         r#"
 name = "Character"
@@ -100,9 +103,9 @@ kind = "text"
         state.update(cx, |st, cx| st.set_value("", window, cx));
     });
     cx.run_until_parked();
-    sheet.update(cx, |s, cx| s.enter_initial_mode(cx));
+    sheet.update(cx, |s, cx| s.set_view_mode(cx));
     cx.run_until_parked();
-    assert_eq!(sheet.read_with(cx, |s, _| s.mode()), SheetMode::Edit, "blank entry opens in Edit mode");
+    assert_eq!(sheet.read_with(cx, |s, _| s.mode()), SheetMode::View, "a saved name alone opens in View mode");
 
     // Switching a completely empty entry (no fields, no prose) to View shows the empty fallback.
     let empty_meta = EntityMeta::new(slug("harbor"), slug("character"), "Harbor");
@@ -122,7 +125,7 @@ kind = "text"
     let (note, _, cx) = open(cx, mara(), character());
     note.update_in(cx, |s, window, cx| {
         s.show_as_note("character".into());
-        s.enter_initial_mode(cx);
+        s.set_view_mode(cx);
         s.set_mode(SheetMode::View, window, cx);
     });
     cx.run_until_parked();
@@ -134,7 +137,7 @@ kind = "text"
 fn view_mode_resolves_preview_and_scales_entire_dossier_with_zoom(cx: &mut TestAppContext) {
     let (sheet, _, cx) = open(cx, mara(), character());
     sheet.update_in(cx, |s, _, cx| {
-        s.enter_initial_mode(cx);
+        s.set_view_mode(cx);
         let mut resolved = ResolvedEntity {
             display_name: "Mara Kader".into(),
             name_changed: true,

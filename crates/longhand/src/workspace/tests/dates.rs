@@ -90,6 +90,7 @@ fn a_scenes_time(cx: &mut TestAppContext) {
 fn an_events_time(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     open(&workspace, BinderRef::Entity(slug("trial")), cx);
+    keys(cx, "e");
     let panel = press(&workspace, "sheet-choose-time", cx);
     // Nothing to go on with yet: the panel stays.
     keys(cx, "enter");
@@ -103,6 +104,7 @@ fn an_events_time(cx: &mut TestAppContext) {
     let ok = cx.debug_bounds("date-ok").expect("the panel's button");
     cx.simulate_click(ok.center(), Modifiers::default());
     cx.run_until_parked();
+    keys(cx, "ctrl-s");
     let text = saved(&root, "codex/events/trial.md", cx);
     assert!(text.contains("scene: untitled-scene"), "{text}");
 }
@@ -111,7 +113,6 @@ fn an_events_time(cx: &mut TestAppContext) {
 fn a_codex_entrys_date(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     open(&workspace, BinderRef::Entity(slug("mara")), cx);
-    // Mara has a birth date so she opens in View mode; `e` enters Edit mode.
     keys(cx, "e");
     press(&workspace, "sheet-choose-born", cx);
     keys(cx, "escape");
@@ -119,6 +120,7 @@ fn a_codex_entrys_date(cx: &mut TestAppContext) {
     assert!(text.contains("1158"), "closing it changes nothing: {text}");
     press(&workspace, "sheet-choose-born", cx);
     keys(cx, "ctrl-a 1 1 6 0 enter");
+    keys(cx, "ctrl-s");
     let text = saved(&root, "codex/people/mara.md", cx);
     assert!(text.contains("1160") && !text.contains("calendar"), "{text}");
 }

@@ -89,7 +89,7 @@ fn a_scrivener_project_becomes_a_new_project(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(cx.did_prompt_for_new_path(), "Import asks where to create the project");
     let dir = tempfile::tempdir().unwrap();
-    let dest = dir.path().join("Harbour");
+    let dest = dir.path().join("Harbour.longhand");
     let mut folder = None;
     cx.simulate_new_path_selection(|suggested| {
         folder = Some(suggested.to_path_buf());
@@ -124,7 +124,7 @@ fn cancelling_the_preview_imports_nothing(cx: &mut TestAppContext) {
 fn a_folder_with_files_is_refused(cx: &mut TestAppContext) {
     let (app, cx) = welcome(cx);
     let dir = tempfile::tempdir().unwrap();
-    let dest = dir.path().join("Taken");
+    let dest = dir.path().join("Taken.longhand");
     std::fs::create_dir(&dest).unwrap();
     std::fs::write(dest.join("notes.txt"), "mine").unwrap();
     pick_scrivener(&app, &harbour(), cx);
@@ -133,7 +133,7 @@ fn a_folder_with_files_is_refused(cx: &mut TestAppContext) {
     cx.simulate_new_path_selection(|_| Some(dest.clone()));
     cx.run_until_parked();
     let error = error(&app, cx).expect("refused, with a message");
-    assert!(error.starts_with("Taken already has files in it."), "{error}");
+    assert!(error.starts_with("Taken.longhand already has files in it."), "{error}");
     assert_eq!(std::fs::read_dir(&dest).unwrap().count(), 1, "nothing written");
     app.read_with(cx, |app, _| assert!(matches!(app.screen, Screen::Welcome)));
 }

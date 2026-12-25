@@ -1,4 +1,4 @@
-//! The `.longhand` project archive (`docs/design/import-export/export.md`,
+//! The `.longhand.zip` project archive (`docs/design/import-export/export.md`,
 //! "Project archive"): the project folder zipped under one folder named like
 //! it, without `.git` unless asked, never `exports/`; and unpacking one safely.
 //!
@@ -21,8 +21,9 @@ use crate::{Error, Result};
 #[cfg(test)]
 mod tests;
 
-/// The archive's file extension, without the dot.
-pub const EXTENSION: &str = "longhand";
+mod naming;
+pub use naming::{EXTENSION, archive_path, default_destination, is_archive};
+
 /// Its MIME type.
 pub const MIME_TYPE: &str = "application/x-longhand";
 
@@ -209,21 +210,6 @@ fn dos_time(at: jiff::Timestamp) -> DateTime {
 
 fn zip_error(path: &Path, e: impl std::fmt::Display) -> Error {
     Error::parse(path, e)
-}
-
-/// Where [`unpack`] puts an archive by default: beside it, in a folder
-/// named after it, with " (2)", " (3)"… added if that exists.
-pub fn default_destination(archive: &Path) -> PathBuf {
-    let stem = archive.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "Project".into());
-    let taken = |path: &Path| fs::symlink_metadata(path).is_ok();
-    let first = archive.with_file_name(&stem);
-    if !taken(&first) {
-        return first;
-    }
-    (2..)
-        .map(|n| archive.with_file_name(format!("{stem} ({n})")))
-        .find(|candidate| !taken(candidate))
-        .expect("some number is free")
 }
 
 /// Unpack `archive` into `dest`, which must not exist or be empty.

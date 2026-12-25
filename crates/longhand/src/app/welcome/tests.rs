@@ -149,7 +149,7 @@ fn create_through_dialog(
 #[gpui::test]
 fn start_writing_has_the_keyboard_and_a_rail_for_details(cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().unwrap();
-    let root = dir.path().join("Quiet");
+    let root = dir.path().join("Quiet.longhand");
     let (app, cx) = welcome(&[], cx);
     cx.update(|_, cx| cx.global_mut::<Config>().startup.open = longhand_core::manifest::StartupOpen::Timeline);
     cx.simulate_keystrokes("ctrl-shift-n");
@@ -184,7 +184,7 @@ fn new_project_dialog_uses_documents_dir_and_supports_presets_and_special_leaves
     }
 
     let dir = tempfile::tempdir().unwrap();
-    let root = dir.path().join("Trilogy");
+    let root = dir.path().join("Trilogy.longhand");
     let (_app, cx) = welcome(&[], cx);
     cx.simulate_keystrokes("ctrl-shift-n");
     cx.run_until_parked();
@@ -251,7 +251,9 @@ fn split_before_creating_and_keep_the_rules_through_help_and_a_refused_folder(cx
     });
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
-    for dest in [None, Some(dir.path().to_owned())] {
+    let taken = dir.path().join("Draft.longhand");
+    std::fs::write(&taken, "keep me").unwrap();
+    for dest in [None, Some(taken)] {
         cx.simulate_keystrokes("ctrl-enter");
         cx.run_until_parked();
         assert!(cx.did_prompt_for_new_path());
@@ -260,15 +262,15 @@ fn split_before_creating_and_keep_the_rules_through_help_and_a_refused_folder(cx
             dest
         });
         cx.run_until_parked();
-        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 2);
     }
     app.read_with(cx, |app, _| assert!(app.error.as_deref().unwrap().contains("already has files")));
 
-    let root = dir.path().join("Book");
+    let root = dir.path().join("Book.longhand");
     std::fs::create_dir(&root).unwrap();
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    cx.simulate_new_path_selection(|_| Some(root.clone()));
+    cx.simulate_new_path_selection(|_| Some(dir.path().join("Book")));
     cx.run_until_parked();
     app.read_with(cx, |app, cx| {
         assert!(app.manuscript.is_none());
@@ -332,4 +334,28 @@ fn new_project_codex_list_shows_scrollbar_and_scrolls(cx: &mut TestAppContext) {
     cx.update(|window, cx| window.draw(cx).clear(cx));
     let last_after = cx.debug_bounds("new-project-codex-row-10").expect("eleventh codex type is laid out");
     assert!(last_after.origin.y < last_before.origin.y, "codex list scrolls vertically");
+}
+
+#[gpui::test]
+fn welcome_import_and_theme_open_their_choosers(cx: &mut TestAppContext) {
+    let (_app, cx) = welcome(&[], cx);
+    let dialog = |cx: &mut VisualTestContext| cx.update(gpui_kit::component::WindowExt::has_active_dialog);
+    click("welcome-import", cx);
+    assert!(dialog(cx));
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("Rich Text (.rtf)").is_some());
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(!dialog(cx));
+    click("welcome-import", cx);
+    click("Rich Text (.rtf)", cx);
+    assert!(!dialog(cx));
+    assert!(cx.did_prompt_for_paths());
+    cx.simulate_path_prompt_response(|options| {
+        assert!(options.files && !options.directories);
+        None
+    });
+    cx.run_until_parked();
+    click("welcome-theme", cx);
+    assert!(dialog(cx));
 }

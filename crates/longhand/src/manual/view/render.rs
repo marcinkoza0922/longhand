@@ -2,6 +2,7 @@
 //! Settings), the chapter list on the left, and either the page (one
 //! Markdown view per section) or the ranked search results on the right.
 
+use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
 use gpui_kit::component::scroll::ScrollableElement as _;
@@ -23,6 +24,7 @@ impl ManualView {
                 .debug_selector(move || id.to_owned())
                 .ghost()
                 .xsmall()
+                .icon(if back { IconName::ArrowLeft } else { IconName::ArrowRight })
                 .label(label)
                 .tooltip(tooltip)
                 .on_click(cx.listener(move |this, _, window, cx| {

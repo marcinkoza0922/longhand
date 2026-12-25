@@ -164,7 +164,7 @@ fn setup_travels_in_archives_and_a_repeat_makes_no_git_diff() {
             .commit
             .is_none()
     );
-    let archive = dir.path().join("backup.longhand");
+    let archive = dir.path().join("backup.longhand.zip");
     archive::write(&root, &archive, archive::ArchiveOptions::default()).unwrap();
     let copy = dir.path().join("copy");
     archive::unpack(&archive, &copy).unwrap();

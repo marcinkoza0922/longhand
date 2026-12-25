@@ -9,7 +9,7 @@ have anything of their own (milestone 20).
   screen, in the Help menu and in the palette. The first time it makes the
   writer's copy; later it opens that copy as they left it.
 - **The copy is the writer's to change.** It is an ordinary project in
-  `$XDG_DATA_HOME/longhand/Harbour` (`~/.local/share`), so nothing asks where
+  `$XDG_DATA_HOME/longhand/Harbour.longhand` (`~/.local/share`), so nothing asks where
   to put it, and it is listed in Open Recent like any other.
 - **Reset sample novel…** (`longhand::ResetSampleNovel`, in
   the palette) asks, then replaces the copy with a new one, with a new

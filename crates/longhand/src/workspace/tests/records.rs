@@ -191,6 +191,9 @@ fn editing_a_sheet_autosaves_and_marks_it_human(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(!read(&root, WEDDING).contains("Saint Aldric"), "saved before the pause");
     pause(cx);
+    assert!(!read(&root, WEDDING).contains("Saint Aldric"), "codex entries must not autosave");
+    cx.simulate_keystrokes("ctrl-s");
+    cx.run_until_parked();
     let text = read(&root, WEDDING);
     assert!(text.contains("name: The wedding at Saint Aldric"), "{text}");
     assert!(text.contains("provenance: human"), "edited in the app: {text}");

@@ -19,6 +19,9 @@ ruler and spacers, which needed inline tokens there and a few small hooks
 
 ## Changes
 
+- Added `set_readonly_preserving_history` so switching a Codex entry to
+  View mode keeps Notes undo and redo available for the next edit.
+
 Each is marked with a `// longhand:` comment.
 
 1. **Block caret.** `CursorShape { Bar, Block }`, exported from

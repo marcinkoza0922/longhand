@@ -412,6 +412,12 @@ impl UndoManager {
     }
 
     /// Disabling history discards both stacks and any open transaction.
+    // longhand: keep transactions across temporary read-only views.
+    pub(super) fn resume_or_pause(&mut self, enabled: bool) {
+        self.break_transaction_coalescing();
+        self.enabled = enabled;
+    }
+
     pub(super) fn set_enabled(&mut self, enabled: bool) {
         self.enabled = enabled;
         if !enabled {

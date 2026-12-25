@@ -9,7 +9,11 @@ pub enum EntitySheetEvent {
     Changed,
     /// The Codex entry switched from View mode into Edit mode.
     EditStarted,
-    /// The writer clicked Done (switched from Edit mode back to View mode).
+    /// The writer clicked Save (or pressed Ctrl+E/Ctrl+S) while in Edit mode.
+    /// The workspace validates/reviews any manuscript impacts before saving
+    /// and switching back to View mode.
+    SaveRequested,
+    /// The Codex entry switched from Edit mode back to View mode.
     EditFinished,
     /// The prose editor's selection moved.
     SelectionChanged,
@@ -103,7 +107,7 @@ impl EntitySheetEvent {
     /// The writer asked for something, so they are in this sheet.
     pub fn is_request(&self) -> bool {
         match self {
-            Self::Changed | Self::EditStarted | Self::EditFinished | Self::SelectionChanged => false,
+            Self::Changed | Self::EditStarted | Self::SaveRequested | Self::EditFinished | Self::SelectionChanged => false,
             Self::OpenEntity { .. }
             | Self::Create(_)
             | Self::OpenManuscript(_)

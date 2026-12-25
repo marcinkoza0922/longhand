@@ -83,7 +83,7 @@ fn main() {
         std::process::exit(desktop::run(args));
     }
     // `longhand [PROJECT]`: a project folder or its longhand.toml, or a
-    // `.longhand` archive to unpack.
+    // `.longhand.zip` archive to unpack.
     // An explicit path needs no settings. Read it concurrently with
     // platform startup, font discovery, and keymap and theme setup.
     let requested = first.map(PathBuf::from).map(app::Startup::for_path);
