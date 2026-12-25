@@ -10,6 +10,13 @@ On Linux, file managers can browse the folder. Desktop integration registers
 the manifest and [project archives](import-export/export.md) (`.longhand.zip`)
 for opening with Longhand. Git and agents work in the project folder directly.
 
+After `longhand install-desktop`, opening a project in the GUI requests a
+folder icon. KDE uses `.directory`, GNOME uses GIO metadata, Windows uses
+`desktop.ini` with a relative `.longhand-folder.ico`, and Finder uses a
+resource fork. Preserve existing customizations. Generated icons at the
+root are local to the desktop and stay out of automatic history, snapshots
+and archives. Opening in the MCP server never installs icons.
+
 ```
 MyNovel.longhand/
   longhand.toml              # manifest: uuid, title, author, project settings

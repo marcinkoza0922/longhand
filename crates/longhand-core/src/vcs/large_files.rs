@@ -89,7 +89,7 @@ impl super::Vcs {
     pub fn inclusion(&self, path: &str, limits: &Versioning) -> crate::Result<Inclusion> {
         let repo = gix::open(self.root()).map_err(super::vcs)?;
         let old = super::head_files(&repo, repo.head_id().ok().map(|id| id.detach()))?;
-        let mut files = self.scan(&repo)?;
+        let mut files = self.scan_reporting(&repo, &old, None)?;
         let held = hold_back(&mut files, &old, limits);
         if let Some(file) = held.iter().find(|file| file.path == path) {
             return Ok(Inclusion::HeldBack(file.reason));

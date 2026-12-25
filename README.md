@@ -108,11 +108,17 @@ You can also open a `.longhand` project folder, its `longhand.toml` file, or a `
 cargo run --release -p longhand -- path/to/MyNovel.longhand
 ```
 
-To register Longhand with your Linux desktop environment so `.longhand.zip` archives and `longhand.toml` files open with a double-click, build a release binary and run:
+For desktop and project folder icons, build a release binary and run
 
 ```sh
 ./target/release/longhand install-desktop
 ```
+
+On Linux this adds the Longhand launcher and registers `.longhand.zip` and
+`longhand.toml` for double-clicking. Open a project in Longhand to give its
+folder a quill icon in KDE Dolphin or GNOME Files. The [desktop setup
+guide](crates/longhand/manual/export.md#opening-archives-with-a-double-click)
+also covers Windows and macOS.
 
 ### Try the sample novel
 

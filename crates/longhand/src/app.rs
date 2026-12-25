@@ -309,6 +309,10 @@ impl LonghandApp {
         }
         window.set_window_title(&format!("{} — Longhand", project.title()));
         crate::recent_projects::opened(&project, cx);
+        if cx.has_global::<WatchFiles>() {
+            let root = project.root().to_owned();
+            cx.background_executor().spawn(async move { crate::desktop::mark_project(&root) }).detach();
+        }
         let store = (self.ui_state)(project.manifest.id);
         let workspace = cx.new(|cx| Workspace::new(project, store, start, window, cx));
         self.screen = Screen::Workspace(workspace);

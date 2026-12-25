@@ -290,15 +290,37 @@ Longhand asks where to unpack it. It suggests `Harbour.longhand` beside the arch
 The unpacked project is the same book as the one exported: it keeps its id, so Longhand remembers your place in it (the open scene, the cursor) as it does in the original.
 
 ### Opening archives with a double-click
-<!-- keywords: file association, double click -->
+<!-- keywords: file association, double click, desktop icon, folder icon, KDE, Dolphin, GNOME, Finder, Explorer -->
 
-On Linux, run this once in a terminal:
+To install the desktop icons, run this once in a terminal after putting Longhand where you want to keep it.
 
 ```
 longhand install-desktop
 ```
 
-It adds Longhand to your desktop's applications and teaches it the two kinds of file Longhand opens: project archives (`.longhand.zip`) and projects' `longhand.toml` files. From then on, double-clicking either opens Longhand. It writes three files: `~/.local/share/applications/longhand.desktop`, `~/.local/share/mime/packages/longhand.xml` and `~/.local/share/icons/hicolor/scalable/apps/longhand.svg` (under `$XDG_DATA_HOME` if you set it), then asks the desktop to read them again. Run it again if you move the `longhand` program; delete the three files to undo it.
+**On Linux**, launch Longhand from the applications menu or double-click a
+project archive (`.longhand.zip`) or a project's `longhand.toml`. Run the
+command again if you move the program. It lists the launcher, file associations
+and icons it writes under `~/.local/share` (or `$XDG_DATA_HOME`). Remove those
+files to undo the installation.
+
+Open or create a project in Longhand to give its folder a quill icon. You
+can still browse the folder as usual. Refresh the file manager if needed.
+
+- **KDE Dolphin** reads a hidden `.directory` file. Longhand leaves an existing
+  one alone, including any view settings or icon you chose.
+- **GNOME Files** and compatible file managers can show the icon when GIO
+  supports custom icon metadata. Your own icon takes precedence.
+- **Windows** builds include the application icon. The command enables
+  Explorer folder icons. Longhand adds hidden `desktop.ini` and
+  `.longhand-folder.ico` files and sets the folder's read-only attribute
+  for Explorer. You can still edit the files inside.
+- **macOS** copies Longhand to `~/Applications/Longhand.app`. Launch that
+  copy for the Dock icon. Run the command again after rebuilding the app.
+  Finder stores the folder icon in a hidden file.
+
+Longhand leaves its folder icons out of automatic history and project
+archives. On another computer, run the command there and open the project.
 
 ## Importing
 <!-- keywords: bring in, migrate -->

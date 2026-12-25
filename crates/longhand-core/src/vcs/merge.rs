@@ -111,7 +111,7 @@ fn capture(root: &Path, repo: &Repository, head: &Files) -> Result<Saved> {
     let limits: Manifest = toml::from_str(&crate::fsutil::read_to_string(&root.join(MANIFEST_FILE))?)
         .map_err(|e| Error::parse(MANIFEST_FILE, e))?;
     let mut ignored = Vec::new();
-    let mut scanned = work.scan_reporting(repo, Some(&mut ignored))?;
+    let mut scanned = work.scan_reporting(repo, head, Some(&mut ignored))?;
     let held = hold_back(&mut scanned, head, &limits.versioning);
     let mut files = Files::new();
     for file in scanned {

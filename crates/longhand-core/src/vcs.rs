@@ -26,6 +26,10 @@ pub const DEFAULT_GITIGNORE: &str = "\
 # Editor and OS clutter
 .DS_Store
 Thumbs.db
+/.directory
+/desktop.ini
+/.longhand-folder.ico
+/Icon[\r]
 *~
 .*.swp
 # Longhand's own temporary files
@@ -156,7 +160,7 @@ impl Vcs {
         let head_commit = repo.head_id().ok().map(|id| id.detach());
         let old = head_files(&repo, head_commit)?;
 
-        let mut files = self.scan_reporting(&repo, ignored)?;
+        let mut files = self.scan_reporting(&repo, &old, ignored)?;
         let held_back = hold_back(&mut files, &old, limits);
         let mut new = BTreeMap::new();
         for file in &files {
@@ -199,7 +203,7 @@ impl Vcs {
 
         // Scan everything, so size limits (the total of binaries) are
         // judged exactly as `commit_all` would.
-        let mut files = self.scan(&repo)?;
+        let mut files = self.scan_reporting(&repo, &old, None)?;
         let held = hold_back(&mut files, &old, limits);
         let wanted: BTreeSet<String> = paths.iter().filter_map(|p| relative_slash_path(p.as_ref())).collect();
         let held_back: Vec<HeldBack> = held.into_iter().filter(|h| wanted.contains(&h.path)).collect();
@@ -240,7 +244,7 @@ impl Vcs {
     pub fn left_out(&self, paths: &[String], limits: &Versioning) -> Result<Vec<String>> {
         let repo = gix::open(&self.root).map_err(vcs)?;
         let old = head_files(&repo, repo.head_id().ok().map(|id| id.detach()))?;
-        let mut files = self.scan(&repo)?;
+        let mut files = self.scan_reporting(&repo, &old, None)?;
         hold_back(&mut files, &old, limits);
         let versioned: BTreeSet<&str> = files.iter().map(|f| f.path.as_str()).collect();
         Ok(paths.iter().filter(|path| !versioned.contains(path.as_str())).cloned().collect())
@@ -280,11 +284,12 @@ impl Vcs {
     /// folder that is a repository of its own (a clone in `research/`) is
     /// versioned as plain files, without its `.git`: git allows no such name
     /// in a tree.
-    fn scan(&self, repo: &gix::Repository) -> Result<Vec<FileEntry>> {
-        self.scan_reporting(repo, None)
-    }
-
-    fn scan_reporting(&self, repo: &gix::Repository, mut ignored: Option<&mut Vec<String>>) -> Result<Vec<FileEntry>> {
+    fn scan_reporting(
+        &self,
+        repo: &gix::Repository,
+        tracked: &BTreeMap<String, (EntryKind, ObjectId)>,
+        mut ignored: Option<&mut Vec<String>>,
+    ) -> Result<Vec<FileEntry>> {
         let index = gix::index::State::new(repo.object_hash());
         let mut excludes = repo
             .excludes(&index, None, gix::worktree::stack::state::ignore::Source::WorktreeThenIdMappingIfNotSkipped)
@@ -308,6 +313,13 @@ impl Vcs {
                 }
                 let rel = if dir.is_empty() { name } else { format!("{dir}/{name}") };
                 let file_type = entry.file_type().map_err(|e| Error::io(entry.path(), e))?;
+                // Older projects lack the ignore rules. Don't edit their
+                // .gitignore on open or count local icons as unsaved work.
+                if dir.is_empty() && file_type.is_file() && !tracked.contains_key(&rel)
+                    && crate::folder_icon::generated(&self.root, &rel)
+                {
+                    continue;
+                }
                 let mode = if file_type.is_dir() { gix::index::entry::Mode::DIR } else { gix::index::entry::Mode::FILE };
                 let excluded = excludes.at_path(&rel, Some(mode)).map_err(vcs)?.is_excluded();
                 if excluded || !(file_type.is_dir() || file_type.is_file()) {

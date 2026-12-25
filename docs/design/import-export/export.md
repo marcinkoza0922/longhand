@@ -139,12 +139,12 @@ the first name is taken), unpacks, starts a git repository if
 the archive had none (first commit "Unpacked from Harbour.longhand.zip") and
 opens the project. The project id is kept: it is the same book. Entries
 that would land outside the folder (`..`, absolute paths, links) are
-refused. Desktop integration: `longhand install-desktop` writes a desktop
-entry, an application icon (`icons/hicolor/scalable/apps/longhand.svg`)
-and a shared-mime-info package for `application/x-longhand`
-(`*.longhand.zip`) and `longhand.toml` under `~/.local/share` and runs
-`update-mime-database` and `update-desktop-database`; the manual explains
-it. On Linux only, for now; other systems are for packaging.
+refused. Generated [folder icons](../project-layout.md) stay local.
+
+On Linux, `longhand install-desktop` registers `longhand.desktop`, hicolor
+icons and MIME associations for `*.longhand.zip` and `longhand.toml`.
+Wayland matches the app ID. X11 gets a bitmap. Windows embeds the icon
+in the executable. macOS installation creates a per-user app bundle.
 
 *Agents.* No MCP tools for import and export in this milestone.
 
