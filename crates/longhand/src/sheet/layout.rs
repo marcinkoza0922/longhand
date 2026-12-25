@@ -34,7 +34,7 @@ impl EntitySheet {
             FieldKind::Appearance => fields::get(&self.meta, &field.def.key)
                 .and_then(|v| AppearanceValue::from_json(&v).ok())
                 .is_some_and(|a| !a.cleaned().is_empty()),
-            FieldKind::Lexicon => fields::get(&self.meta, &field.def.key)
+            FieldKind::Lexicon | FieldKind::Travel => fields::get(&self.meta, &field.def.key)
                 .and_then(|v| longhand_core::entity::parse_lexicon(&v).ok())
                 .is_some_and(|t| !t.is_empty()),
             FieldKind::AppearanceTable => fields::get(&self.meta, &field.def.key)
@@ -67,6 +67,7 @@ impl EntitySheet {
         let Some(field) = self.fields.get(ix) else { return false };
         match field.def.kind {
             FieldKind::Facts | FieldKind::Knowledge => self.note.is_none() && self.field_has_value(field),
+            FieldKind::Travel => false,
             FieldKind::Text
             | FieldKind::Longtext
             | FieldKind::List
@@ -86,15 +87,21 @@ impl EntitySheet {
         }
     }
 
+    pub(super) fn has_travel_field(&self) -> bool {
+        self.fields.iter().any(|f| f.def.kind == FieldKind::Travel)
+    }
+
     /// Whether Location's Distances section is currently drawn.
     pub(super) fn is_distances_visible(&self) -> bool {
         self.travel.is_location
+            && self.has_travel_field()
             && self.note.is_none()
             && (!self.travel.routes.is_empty() || !self.travel.warnings.is_empty() || self.route_draft.is_some())
     }
 
     fn distances_hideable(&self) -> bool {
         self.travel.is_location
+            && self.has_travel_field()
             && self.note.is_none()
             && self.travel.routes.is_empty()
             && self.travel.warnings.is_empty()
@@ -216,6 +223,7 @@ impl EntitySheet {
             match field.def.kind {
                 FieldKind::Facts => fact_indices.push(ix),
                 FieldKind::Knowledge => knowledge_indices.push(ix),
+                FieldKind::Travel => {}
                 FieldKind::Text
                 | FieldKind::Longtext
                 | FieldKind::List

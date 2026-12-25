@@ -18,31 +18,41 @@ away from a scene that mentions them.
 <!-- keywords: entity types, categories, character template, custom fields, kinds -->
 
 Every entry has a type, and the type decides which fields it has. A new
-novel comes with these built-in types (Characters, Events and Locations are
-listed immediately; the rest appear once you add an entry):
+novel comes with **16 fixed top-level built-in types** (Characters, Events
+and Locations are listed immediately; the other 13 appear once you add an
+entry):
 
 | Type | Fields |
 |---|---|
-| Character | first name, last name, aliases, role, born, summary, Relationships, Likes & dislikes, Places, Affiliations, Other facts, Knowledge |
+| Character | first name, last name, aliases, race, role, born, appearance, summary, Relationships, Likes & dislikes, Places, Affiliations, Other facts, Knowledge |
+| Location | aliases, type, climate, sovereignty, coordinates, Distances & travel, summary, Geography & borders, Polity & rule, Residents & visitors, Workplaces & owners, Other facts |
 | Event | aliases, When (story time), Location, Participants, Leads to, Depicted in, Threads, summary, Facts |
-| Location | aliases, type, climate, sovereignty, coordinates, summary, Geography & borders, Polity & rule, Residents & visitors, Workplaces & owners, Other facts |
-| Institution | aliases, kind (school, university, company, government, guild, hospital, religious, military, other), summary, Affiliations, Relationships, Other facts |
-| Item | aliases, summary, Ownership, Other facts |
-| Faction | aliases, summary, Members & leaders, Relationships, Other facts |
 | Polity | aliases, kind, summary, Polity & rule, Relationships, Other facts |
-| Species | aliases, summary, Other facts |
+| Institution | aliases, kind (school, university, company, government, guild, hospital, religious, military, other), summary, Affiliations, Relationships, Other facts |
+| Faction | aliases, summary, Members & leaders, Relationships, Other facts |
+| Item | aliases, summary, Ownership, Other facts |
 | Vehicle | aliases, mode, speed, summary, Ownership, Other facts |
-| Concept | aliases, kind (theme, motif, magic, technology, custom, other), summary, Other facts |
+| Race | aliases, lifespan, typical height, typical mass, preferred climate, diet, senses & traits, appearance table, default travel mode, summary, Facts & biology |
+| Creature | aliases, kind, habitat, preferred climate, lifespan, typical size, typical mass, diet, traits & behavior, summary, Facts & ecology |
+| Plant | aliases, kind, habitat, preferred climate, uses & properties, summary, Facts & botany |
 | Language | aliases, kind (language, dialect, slang, cant, pidgin, sign, script, other), parent language, speakers, script, Lexicon, summary, Other facts |
+| Magic | aliases, kind, source & fuel, rules & limitations, summary, Practitioners & orders, Canonical facts |
+| Technology | aliases, kind, era / tech level, constraints & requirements, summary, Inventors & users, How it works & facts |
+| Culture | aliases, kind, region / homeland, languages, values & beliefs, customs & traditions, summary, Regions & homelands, Polities, Relations, Other facts |
+| Concept | aliases, kind (theme, motif, magic, technology, custom, other), summary, Other facts |
 
-You can change these and add your own: a ship, a spell, a family.
+Top-level types are always available and cannot be created, renamed,
+reparented or deleted. You can hide or show their built-in fields, add custom
+fields, and create **subtypes** underneath them (such as *Ship* under Vehicle
+or *Spell* under Magic).
 
 ### Types with no entries
 <!-- keywords: empty types, hidden types, where are items, factions, concepts, missing type -->
 
-Until a novel has institutions, items, factions, polities, species, vehicles,
-concepts or languages, the binder doesn't list those types; Characters, Events
-and Locations, and the types you made, are always there.
+Until a novel has entries in Polities, Institutions, Factions, Items, Vehicles,
+Races, Creatures, Plants, Languages, Magic, Technology, Cultures or Concepts,
+the binder doesn't list those types; Characters, Events and Locations (plus any
+subtypes you create) are always there.
 Click **+** on **Codex** or right-click it and choose **New entry…**.
 Search all types (shown with their icons, parent types always above their
 subtypes), including hidden ones. Making the first entry brings its type into
@@ -57,47 +67,56 @@ also declare per type (or subtype) whether it stays visible in the binder when
 empty using **Show in binder when empty** in **Project settings › Schemas** (or
 in **Type details…**).
 
-### Creating a type
-<!-- keywords: new category -->
+### Creating a subtype
+<!-- keywords: new category, new type, subtype -->
 
-In the **New entry…** picker, click **New type…** or press {picker::PromptCreate}.
-Give it a singular name, such as “Ship”. Escape returns to the same search.
-You can also type a new name straight into the search and choose the row
-that creates it. Either way, Longhand then asks for the name of the first entry.
+The 16 top-level Codex types are built in. To create a more specific kind,
+add a **subtype** under one of them:
 
-To define a type on its own, open **Project settings › Schemas** and choose
-**+** on **Codex** (or **New type…** on the Codex overview). You can also use **Codex › New Type…**
-or right-click a type in the binder. The new type starts with an **aliases**
-list and a **summary** field. Longhand opens its schema in the tree.
+- In **Project settings › Schemas**, click **+** beside any type (or choose
+  **Add subtype…** in its header).
+- Or use **Codex › New Subtype…** or right-click a type in the binder and pick
+  its parent type first.
+
+Give it a singular name, such as “Starship” under **Vehicle**. The new subtype
+inherits its parent's fields and visibility, and you can hide or re-show
+inherited fields or add custom fields of its own.
 
 ### The type editor
-<!-- keywords: field types, template, schema -->
+<!-- keywords: field types, template, schema, hide field, show field -->
 
 Open **Project settings › Schemas** and select a Codex type in the tree, including
 one with no entries. Expand a type that has [subtypes](#subtypes) to see them,
-click **+** beside a type to add a new subtype, or drag a type onto another type
-or onto **Codex** to reparent it. Types with no subtypes have nothing to expand.
+click **+** beside a type to add a new subtype, or drag a subtype onto another
+type in the **same top-level family** to reparent it. Top-level built-in types
+cannot be dragged or deleted. Types with no subtypes have nothing to expand.
 You can also right-click **Characters** or a character
 and choose **Edit character schema…**. Pressing Enter on a type or running
 **Edit type** on an entry opens the same page.
 
-Choose **Add field** or **Edit** in the right-hand pane to open the field
-editor, just as for [manuscript fields](structure.md#planning-fields).
-Give the field a **Name** and choose its **Kind**. Leave **Key** blank
-to derive it from the name. For example, *First appearance* gives
-`first_appearance`. Renaming a field keeps its key and answers.
-**Help** appears under the field on each entry. Try an answer in
-**Test value**, then click **Save field**. Drag fields or use **Up** and **Down** to reorder.
+The right-hand pane splits fields into two sections:
+
+- **Built-in & inherited fields**: click **Hide** to omit a field from the
+  entry (any values already stored stay safe on disk and won't spill into
+  **Other fields**), or **Show** to bring it back. On a subtype, you can both
+  hide a field inherited as visible and **Show** a field hidden on a parent.
+- **Custom fields**: click **Add field** or **Edit** to define your own fields
+  on either a top-level type or a subtype. Give the field a **Name** and choose
+  its **Kind**. Leave **Key** blank to derive it from the name (for example,
+  *First appearance* gives `first_appearance`). Renaming a field keeps its key
+  and answers. **Help** appears under the field on each entry. Try an answer
+  in **Test value**, then click **Save field**. Drag custom fields or use
+  **Up** and **Down** to reorder.
 
 For the type itself, open **Type details…** to edit it in a modal dialog and finish with **Save type**.
 
-- **Name**: what the type is called ("Character"). The type's ID is derived
-  automatically from its name (and parent, for subtypes), so two sibling types
-  on the same level cannot share a name.
+- **Name**: what the type is called ("Character"). On built-in top-level types,
+  the name and folder are fixed. On subtypes, the ID is derived automatically
+  from the name and parent, so two sibling subtypes cannot share a name.
 - **Plural**: the folder under `codex/` that holds its entries
-  (`characters`). Lowercase letters, digits and dashes. Changing it renames
-  the folder. `types`, `calendars` and `facts` are folders of the
-  Codex's own and can't be used.
+  (`characters`). Lowercase letters, digits and dashes. Fixed on built-in
+  top-level types. On subtypes, changing it renames the folder. `types`,
+  `calendars` and `facts` are folders of the Codex's own and can't be used.
 - **Icon** appears beside the type in the binder. Click it to browse the
   icon grid or search for a name like `sailboat`. Click an icon or press
   Enter for the highlighted one. **Use general icon** clears the choice.
@@ -124,9 +143,10 @@ The kinds of field:
 | Thread reference | plot thread chips, picked or created inline | Codex types only; **Multiple** |
 | Facts | live list of [facts](story.md#events-facts-and-threads) about this entry — either a viewpoint-projected structured section (**Relationships**, **Likes & dislikes**, **Places**, **Affiliations**) or **Other facts**; each row shows a single compacted tag that opens the fact modal when clicked, and **Add…** opens the modal to add a new fact | Codex types only; optional Category |
 | Knowledge | what this entry knows over time across tracked facts and lazily promoted Codex fields (self-known structured facts stay out unless tracked as a secret) | Codex types only (at most one per type) |
-| Appearance | opens the **Appearance** menu for physical traits (driven by the character's species table or the standard Human table) and miscellaneous distinguishing features (scars, beauty marks, tattoos) | Codex types only |
-| Appearance table | defines the physical traits shown in the **Appearance** menu for characters of this species (falls back to the Human default when empty) | Codex types only |
-| Lexicon | structured vocabulary table of words, inflections (`forms`), category (`kind`) and meanings/idioms; unrecognized words here are accepted by the spell checker without auto-linking in prose | Codex types only |
+| Appearance | opens the **Appearance** menu for physical traits (driven by the character's race table or the standard Human table) and miscellaneous distinguishing features (scars, beauty marks, tattoos) | Codex types only (built-in) |
+| Appearance table | defines the physical traits shown in the **Appearance** menu for characters of this race (falls back to the Human default when empty) | Codex types only (built-in) |
+| Distances & travel | pairwise distances, routes and travel times on **Location** entries | Codex types only (built-in) |
+| Lexicon | structured vocabulary table of words, inflections (`forms`), category (`kind`) and meanings/idioms; unrecognized words here are accepted by the spell checker without auto-linking in prose | Codex types only (built-in) |
 
 Every canonical Codex field (anything not marked **Author metadata** in the
 field editor — fields such as **Role**, **Summary**, **Depicted in**, and
@@ -153,10 +173,12 @@ The keys `id`, `type`, `name`, `provenance` and `source_hashes`
 belong to every entry and can't be used for fields. The editor explains
 problems such as a duplicate key or a choice with no options.
 
-**Delete…** on a field shows which answers are affected. Longhand keeps them
-under **Other fields**. Restore the field with the same key and kind to
-edit those answers again. A Codex type can be deleted once it has no subtypes
-and no entries.
+**Delete…** on a custom field shows which answers are affected. Longhand
+keeps them under **Other fields**. Restore the field with the same key and
+kind to edit those answers again. Built-in fields cannot be deleted, only
+hidden with **Hide** (and restored with **Show**). A **subtype** can be
+deleted once it has no children and no entries (or after reassigning/moving/deleting
+them). Top-level built-in types cannot be deleted.
 
 ### Subtypes
 <!-- keywords: groups, main characters, supporting characters, minor characters, subfolders, organise, organize, sort -->
@@ -166,12 +188,13 @@ Any Codex type can have subtypes nested under it. In a new novel,
 **Minor**. Click **+** next to a type in **Project settings › Schemas** to
 add a subtype.
 
-Subtypes inherit their parent's fields by default (and its icon unless you
-choose another). On a subtype's schema page, inherited fields appear with
-**Disable** and **Enable** buttons so you can turn off any parent field you
-don't need, while adding the subtype's own fields below. A reference field
-targeting a parent type (such as Faction's **members**) accepts entries of
-that type and any of its subtypes.
+Subtypes inherit their parent's fields and visibility by default (and its icon
+unless you choose another). On a subtype's schema page, built-in and inherited
+fields appear with **Hide** and **Show** buttons so you can hide a field the
+parent shows or re-show a field hidden on a parent, while adding the subtype's
+own custom fields below. A reference field targeting a parent type (such as
+Faction's **members** or Character's **race**) accepts entries of that type
+and any of its subtypes.
 
 To move an entry to a subtype or another type:
 
@@ -433,13 +456,13 @@ hand, or stop a name from linking in one place: see [Link
 overrides](annotations.md#link-overrides).
 
 ## Units and travel
-<!-- keywords: location, polity, climate, sovereignty, border, distance, route, road, raw distance, travel, units, league, lightyear, currency, vehicle, species, possessions, inventory, coordinates, brachistochrone -->
+<!-- keywords: location, polity, climate, sovereignty, border, distance, route, road, raw distance, travel, units, league, lightyear, currency, vehicle, race, creature, plant, magic, technology, culture, possessions, inventory, coordinates, brachistochrone -->
 
-Longhand includes structured Codex types for **Locations**, **Polities**,
-**Vehicles**, **Species**, **Institutions**, **Items**, **Factions**, and
-**Concepts** (unused default types stay hidden in the binder until you add an
-entry). Magic systems stay deliberately free-form on **Concepts** (with a
-**Facts** section for any rules you want to track).
+Longhand includes 16 built-in Codex types, including **Locations**,
+**Polities**, **Vehicles**, **Races**, **Creatures**, **Plants**,
+**Institutions**, **Items**, **Factions**, **Languages**, **Magic**,
+**Technology**, **Cultures** and **Concepts** (unused types stay hidden in
+the binder until you add an entry or turn on **Show empty types**).
 
 - **Locations and Polities.** A **Location** stores its **Type**, **Climate**,
   **Sovereignty**, optional **Coordinates**, and time-spanned **Geography &
@@ -468,13 +491,13 @@ entry). Magic systems stay deliberately free-form on **Concepts** (with a
   modes (`codex/travel/modes.toml`, with an **Advanced** fold for
   constant-acceleration brachistochrone flight and non-Euclidean jumps). Named
   **Vehicle** Codex entries also act as travel modes automatically.
-- **Character appearance and species tables.** Characters include an
+- **Character appearance and race tables.** Characters include an
   **Appearance** field that opens a dedicated menu for physical traits (Height,
   Build, Eye color, Hair color, Hair style, Skin color by default for humans)
   plus miscellaneous distinguishing features (scars, beauty marks, tattoos, etc.).
-  Any **Species** entry can define its own **Appearance table** — directly on
-  the species entry or from **Species tables…** inside the Appearance menu — so
-  non-human species get their own physical trait fields.
+  Any **Race** entry can define its own **Appearance table** — directly on
+  the race entry or from **Race tables…** inside the Appearance menu — so
+  non-human races get their own physical trait fields.
 - **Travel continuity checks.** Longhand warns when a non-portal route is
   shorter than raw distance or when raw distances violate the triangle
   inequality. Agents can call `estimate_travel` and `audit_travel` during

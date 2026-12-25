@@ -168,10 +168,6 @@ impl Workspace {
             "workspace::SetNoteTemplate" | "workspace::MoveToCodex" => (self.target_note(cx).is_some(), "on a note"),
             "workspace::MoveToGroup" | "workspace::MoveToNotes" => (self.target_entity(cx).is_some(), "on an entry"),
             "workspace::EditEntityType" => (self.target_type(cx).is_some(), "on a type or an entry"),
-            "workspace::EditSchema" => (
-                self.target(cx).and_then(|item| self.schema_for(&item)).is_some(),
-                "on a scene, section, type or entry",
-            ),
             "workspace::ReviewMentions" => (self.rename_target(cx).is_some(), "after renaming a Codex entry or alias"),
             "workspace::MarkConfirmed" => (self.target_is_agents(cx), "on something an agent made"),
             "workspace::MarkUpToDate" => {
@@ -261,12 +257,12 @@ impl Workspace {
             BinderRef::Scene(_)
             | BinderRef::Section(_)
             | BinderRef::Entity(_)
-            | BinderRef::EntityType(_)
             | BinderRef::Event(_)
             | BinderRef::Fact(_)
             | BinderRef::Thread(_)
             | BinderRef::Note(_)
             | BinderRef::NoteFolder(_) => true,
+            BinderRef::EntityType(id) => !longhand_core::entity::builtins::is_builtin_top_level(id),
             BinderRef::Calendar(id) => {
                 self.project.calendar_text(id).is_some()
                     && !self.project.calendars().get(id).is_some_and(longhand_core::story::Calendar::is_real_world)

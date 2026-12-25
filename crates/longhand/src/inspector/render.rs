@@ -3,7 +3,7 @@
 //! subject.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::Textarea;
+use gpui_kit::component::input::{Input, Textarea};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -270,7 +270,7 @@ impl Render for Inspector {
         };
         let body = match &subject {
             Subject::Section(info) => {
-                let mut blocks = vec![
+                let blocks = vec![
                     v_flex()
                         .gap_2()
                         .px_1()
@@ -293,16 +293,17 @@ impl Render for Inspector {
                             None,
                             c,
                         ))
+                        .child(field(
+                            "Author",
+                            div()
+                                .debug_selector(|| "inspector-section-author".into())
+                                .child(Input::new(&self.author).small().aria_label("Author")),
+                            None,
+                            c,
+                        ))
                         .child(self.render_section_threads_field(info, c, cx))
                         .into_any_element(),
                 ];
-                if !self.fields.is_empty() {
-                    let filled = self.fields.iter().filter(|f| f.value.is_some()).count();
-                    let detail = Some(format!("{filled}/{}", self.fields.len()));
-                    blocks.push(self.section(Section::Fields, detail, c, cx, |this, cx| {
-                        this.render_fields(c, cx).into_any_element()
-                    }));
-                }
                 section_stack(blocks, c)
             }
             Subject::None => div().pt_2().child(Empty::Inspector.render(Room::Section, cx)).into_any_element(),

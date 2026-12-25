@@ -302,6 +302,9 @@ pub fn describe_field(field: &FieldDef) -> String {
         FieldKind::Lexicon => {
             out.push_str(": list of {\"term\": ..., \"forms\": [...], \"kind\": ..., \"meaning\": ...} lexicon entries")
         }
+        FieldKind::Travel => {
+            out.push_str(": pairwise distances, routes and travel times (managed in codex/travel/)")
+        }
         FieldKind::Text | FieldKind::Longtext => {}
     }
     out.push(')');

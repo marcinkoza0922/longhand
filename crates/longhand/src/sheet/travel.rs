@@ -69,7 +69,11 @@ impl SheetTravel {
         };
         let loc_slug = Slug::new("location").expect("location slug");
         let pol_slug = Slug::new("polity").expect("polity slug");
-        let is_location = project.entity_type_is_or_subtype_of(&entity.meta().kind, &loc_slug);
+        let has_travel_field = project
+            .resolved_entity_type(&entity.meta().kind)
+            .is_some_and(|t| t.fields.iter().any(|f| f.kind == longhand_core::entity::FieldKind::Travel));
+        let is_location = has_travel_field
+            && project.entity_type_is_or_subtype_of(&entity.meta().kind, &loc_slug);
         let is_polity = project.entity_type_is_or_subtype_of(&entity.meta().kind, &pol_slug);
         if !is_location && !is_polity {
             return Self::default();

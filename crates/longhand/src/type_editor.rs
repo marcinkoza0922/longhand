@@ -5,7 +5,7 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::entity::{EntityType, RESERVED_FOLDERS};
+use longhand_core::entity::{EntityType, RESERVED_FOLDERS, builtins};
 
 use crate::sheet::{form_row, tab_moves_focus};
 
@@ -59,24 +59,30 @@ impl TypeEditor {
     }
 
     pub fn entity_type(&self, cx: &App) -> Result<EntityType, String> {
-        let text = |input: &Entity<InputState>| input.read(cx).value().trim().to_owned();
-        let name = text(&self.name);
-        if name.is_empty() {
-            return Err("The type needs a name.".into());
-        }
-        if Slug::from_title(&name).is_none() {
-            return Err("A type name needs at least one letter or digit.".into());
-        }
-        let plural = text(&self.plural);
-        if plural.is_empty() {
-            return Err("The type needs a folder name (plural).".into());
-        }
-        let plural = Slug::new(plural.clone()).map_err(|_| {
-            format!("“{plural}” can't be a folder name: use lowercase letters, digits and single dashes.")
-        })?;
-        if RESERVED_FOLDERS.contains(&plural.as_str()) {
-            return Err(format!("“{plural}” is a folder of the Codex's own; choose another folder name."));
-        }
+        let is_builtin = builtins::is_builtin_top_level(&self.id);
+        let (name, plural) = if is_builtin {
+            (self.ty.name.clone(), self.ty.plural.clone())
+        } else {
+            let text = |input: &Entity<InputState>| input.read(cx).value().trim().to_owned();
+            let name = text(&self.name);
+            if name.is_empty() {
+                return Err("The type needs a name.".into());
+            }
+            if Slug::from_title(&name).is_none() {
+                return Err("A type name needs at least one letter or digit.".into());
+            }
+            let plural = text(&self.plural);
+            if plural.is_empty() {
+                return Err("The type needs a folder name (plural).".into());
+            }
+            let plural = Slug::new(plural.clone()).map_err(|_| {
+                format!("“{plural}” can't be a folder name: use lowercase letters, digits and single dashes.")
+            })?;
+            if RESERVED_FOLDERS.contains(&plural.as_str()) {
+                return Err(format!("“{plural}” is a folder of the Codex's own; choose another folder name."));
+            }
+            (name, plural)
+        };
         let icon = self.ty.icon.clone();
         let default_shown = EntityType::default_shown_when_empty(&self.id, self.ty.parent.is_some());
         let show_when_empty = if self.ty.show_when_empty.is_none() && self.show_when_empty == default_shown {
@@ -90,7 +96,8 @@ impl TypeEditor {
             plural,
             icon,
             parent: self.ty.parent.clone(),
-            disabled_fields: self.ty.disabled_fields.clone(),
+            hidden_fields: self.ty.hidden_fields.clone(),
+            shown_fields: self.ty.shown_fields.clone(),
             no_auto_link: self.ty.no_auto_link,
             show_when_empty,
             fields: self.ty.fields.clone(),
@@ -120,6 +127,33 @@ impl Render for TypeEditor {
             1 => "1 entry uses this type.".to_owned(),
             n => format!("{n} entries use this type."),
         };
+        let is_builtin = builtins::is_builtin_top_level(&self.id);
+        let name_row = if is_builtin {
+            form_row("Name", cx).child(div().flex_1().min_w_0().text_sm().child(self.ty.name.clone()))
+        } else {
+            form_row("Name", cx).child(div().flex_1().min_w_0().child(Input::new(&self.name).small()))
+        };
+        let plural_row = if is_builtin {
+            form_row("Plural", cx).child(
+                v_flex()
+                    .gap_0p5()
+                    .flex_1()
+                    .min_w_0()
+                    .child(div().text_sm().child(self.ty.plural.to_string()))
+                    .child(div().text_xs().text_color(muted).child("Built-in type names and folders are fixed.")),
+            )
+        } else {
+            form_row("Plural", cx).child(
+                v_flex()
+                    .gap_0p5()
+                    .flex_1()
+                    .min_w_0()
+                    .child(Input::new(&self.plural).small())
+                    .child(div().text_xs().text_color(muted).child(
+                        "Folder under codex/. Use lowercase letters, digits and dashes.",
+                    )),
+            )
+        };
         let header = v_flex()
             .gap_1p5()
             .child(
@@ -129,19 +163,8 @@ impl Render for TypeEditor {
                     .child(div().text_xs().text_color(muted).child(format!("codex/types/{}.toml", self.id)))
                     .child(div().text_xs().text_color(muted).child(usage)),
             )
-            .child(form_row("Name", cx).child(div().flex_1().min_w_0().child(Input::new(&self.name).small())))
-            .child(
-                form_row("Plural", cx).child(
-                    v_flex()
-                        .gap_0p5()
-                        .flex_1()
-                        .min_w_0()
-                        .child(Input::new(&self.plural).small())
-                        .child(div().text_xs().text_color(muted).child(
-                            "Folder under codex/. Use lowercase letters, digits and dashes.",
-                        )),
-                ),
-            )
+            .child(name_row)
+            .child(plural_row)
             .child(form_row("Icon", cx).child(self.icon_button(cx)))
             .child(
                 form_row("Binder", cx).child(

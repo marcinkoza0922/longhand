@@ -33,21 +33,24 @@ fn project_info_and_structure() {
 }
 
 #[test]
-fn custom_fields_are_typed_and_read_only() {
-    use longhand_core::fields::{Field, FieldKind};
+fn built_in_scene_and_section_authors_appear_in_structure() {
     let mut h = Harness::new();
     let mut project = Project::open(&h.root).unwrap();
-    project.set_fields(vec![
-        Field::new("scene", "clue", "Clue", FieldKind::Bool),
-        Field::new("level:chapter", "question", "Dramatic question", FieldKind::Text),
-    ]).unwrap();
-    project.set_scene_field(&slug("dockside"), "clue", Some(json!(false))).unwrap();
-    project.set_section_field(&slug("chapter-1"), "question", Some(json!("Why?"))).unwrap();
+    project.set_section_author(&slug("chapter-1"), Some("Chapter Author".into())).unwrap();
+    let mut meta = project.scene(&slug("dockside")).unwrap().meta().clone();
+    meta.author = Some("Scene Author".into());
+    project.set_scene_meta(meta).unwrap();
+    h.server.project = Project::open(&h.root).unwrap();
     let structure = h.ok("list_structure", json!({}));
-    assert!(structure.contains("Dramatic question") && structure.contains("\"question\":\"Why?\""), "{structure}");
-    assert!(structure.contains("\"clue\":false"), "{structure}");
+    assert!(structure.contains("author = Chapter Author"), "{structure}");
+    assert!(structure.contains("author Scene Author"), "{structure}");
+    // Clearing scene author inherits the chapter author in read_scene.
+    let mut meta = project.scene(&slug("dockside")).unwrap().meta().clone();
+    meta.author = None;
+    project.set_scene_meta(meta).unwrap();
+    h.server.project = Project::open(&h.root).unwrap();
     let scene = h.ok("read_scene", json!({ "scene": "dockside" }));
-    assert!(scene.contains("clue = false"), "{scene}");
+    assert!(scene.contains("Effective author: Chapter Author (inherited)."), "{scene}");
 }
 
 #[test]
@@ -192,26 +195,31 @@ fn subtypes_are_read_and_written() {
     let read = h.ok("read_entity", json!({ "id": "reyes" }));
     assert!(read.contains("Subtype of `character`.") && read.contains("`role`"), "{read}");
 
-    // Subtypes keep their parent and disabled_fields when omitted in an update.
-    let ship = json!({ "id": "ship", "name": "Ship", "fields": [{ "key": "hull", "kind": "text" }] });
+    // Subtypes keep their parent and hidden_fields when omitted in an update.
+    let ship = json!({
+        "id": "vehicle-ship",
+        "name": "Ship",
+        "parent": "vehicle",
+        "fields": [{ "key": "hull", "kind": "text" }]
+    });
     h.ok("upsert_entity_type", ship);
     let navy = json!({
-        "id": "ship-navy",
+        "id": "vehicle-ship-navy",
         "name": "Navy",
-        "parent": "ship",
-        "disabled_fields": ["hull"],
+        "parent": "vehicle-ship",
+        "hidden_fields": ["hull"],
         "fields": [],
     });
     h.ok("upsert_entity_type", navy);
     let types = h.ok("list_entity_types", json!({}));
-    assert!(types.contains("parent = \"ship\"") && types.contains("disabled_fields = [\"hull\"]"), "{types}");
-    let rig = json!({ "id": "ship-navy", "fields": [{ "key": "rig", "kind": "text" }] });
+    assert!(types.contains("parent = \"vehicle-ship\"") && types.contains("hidden_fields = [\"hull\"]"), "{types}");
+    let rig = json!({ "id": "vehicle-ship-navy", "fields": [{ "key": "rig", "kind": "text" }] });
     h.ok("upsert_entity_type", rig);
     let proposals = h.server.project.proposals().0;
-    let navy_prop = proposals.iter().find(|p| p.path == "codex/types/ship-navy.toml").unwrap();
+    let navy_prop = proposals.iter().find(|p| p.path == "codex/types/vehicle-ship-navy.toml").unwrap();
     assert!(
-        navy_prop.proposed.contains("parent = \"ship\"")
-            && navy_prop.proposed.contains("disabled_fields = [\"hull\"]")
+        navy_prop.proposed.contains("parent = \"vehicle-ship\"")
+            && navy_prop.proposed.contains("hidden_fields = [\"hull\"]")
             && navy_prop.proposed.contains("rig"),
         "{}",
         navy_prop.proposed

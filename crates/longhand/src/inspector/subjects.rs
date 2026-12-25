@@ -31,21 +31,7 @@ impl Inspector {
     }
 
     fn render_scene_details(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
-        let mut sections = vec![self.render_form(info, c, cx)];
-        if !self.fields.is_empty() {
-            let filled = self.fields.iter().filter(|f| f.value.is_some()).count();
-            let has_error = self.fields.iter().any(|f| f.error.is_some());
-            let opts = SectionOpts {
-                detail: Some(format!("{filled}/{}", self.fields.len())),
-                tooltip: Some("Custom planning fields for this scene"),
-                alert: has_error,
-                expand_when_alert: true,
-            };
-            sections.push(self.section_with(Section::Fields, opts, c, cx, |this, cx| {
-                this.render_fields(c, cx).into_any_element()
-            }));
-        }
-        section_stack(sections, c)
+        section_stack(vec![self.render_form(info, c, cx)], c)
     }
 
     fn render_scene_story_tab(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {

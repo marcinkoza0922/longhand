@@ -70,10 +70,18 @@ impl FieldEditor {
             fact_categories.push(Choice::new(longhand_core::story::category_label(cat), Some(cat.clone())));
         }
         let selected = |kind| (kind == f.kind).then(|| f.to.as_ref().map(Slug::to_string)).flatten();
-        let is_codex = target.starts_with("codex:");
         let kinds: Vec<Choice> = FieldKind::ALL
             .into_iter()
-            .filter(|k| is_codex || !k.is_codex_only())
+            .filter(|k| {
+                !matches!(
+                    k,
+                    FieldKind::Travel
+                        | FieldKind::Appearance
+                        | FieldKind::AppearanceTable
+                        | FieldKind::Lexicon
+                        | FieldKind::Knowledge
+                ) || original.as_ref().is_some_and(|o| o.kind == *k)
+            })
             .map(|k| Choice::new(k.label(), Some(k.label().into())))
             .collect();
         let kind = choice_state(kinds, Some(f.kind.label().into()), window, cx);
@@ -346,10 +354,18 @@ impl Render for FieldEditor {
             | FieldKind::Knowledge
             | FieldKind::Appearance
             | FieldKind::AppearanceTable
-            | FieldKind::Lexicon => {}
+            | FieldKind::Lexicon
+            | FieldKind::Travel => {}
         }
         let show_metadata = self.target.starts_with("codex:")
-            && !matches!(kind, FieldKind::Facts | FieldKind::Knowledge | FieldKind::AppearanceTable | FieldKind::Lexicon);
+            && !matches!(
+                kind,
+                FieldKind::Facts
+                    | FieldKind::Knowledge
+                    | FieldKind::AppearanceTable
+                    | FieldKind::Lexicon
+                    | FieldKind::Travel
+            );
         form = form.when(show_metadata, |form| {
             form.child(
                 form_row("In-world fact", cx).child(

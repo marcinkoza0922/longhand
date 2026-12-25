@@ -20,7 +20,8 @@ pub enum Column {
     Words,
     Time,
     Threads,
-    Custom(usize),
+    Location,
+    Author,
 }
 
 #[derive(Clone, Copy)]
@@ -40,9 +41,7 @@ impl OutlineView {
     }
 
     pub(super) fn all_columns(&self) -> impl Iterator<Item = Column> + '_ {
-        Column::ALL.into_iter().chain(
-            self.manuscript.fields.iter().enumerate().filter_map(|(ix, f)| f.scene.then_some(Column::Custom(ix))),
-        )
+        Column::ALL.into_iter()
     }
 
     /// The current cell and the sorted column must both be visible.
@@ -153,11 +152,21 @@ impl OutlineView {
 }
 
 impl Column {
-    pub const ALL: [Self; 8] =
-        [Self::Title, Self::Status, Self::Pov, Self::Synopsis, Self::Goal, Self::Words, Self::Time, Self::Threads];
+    pub const ALL: [Self; 10] = [
+        Self::Title,
+        Self::Status,
+        Self::Pov,
+        Self::Synopsis,
+        Self::Goal,
+        Self::Words,
+        Self::Time,
+        Self::Threads,
+        Self::Location,
+        Self::Author,
+    ];
 
     /// Its name in the UI state.
-    pub fn key(self, book: &Manuscript) -> &str {
+    pub fn key(self, _book: &Manuscript) -> &str {
         match self {
             Self::Title => "title",
             Self::Status => "status",
@@ -167,18 +176,16 @@ impl Column {
             Self::Words => "words",
             Self::Time => "time",
             Self::Threads => "threads",
-            Self::Custom(ix) => book.fields.get(ix).map_or("", |q| q.id.as_str()),
+            Self::Location => "location",
+            Self::Author => "author",
         }
     }
 
     pub fn from_key(key: &str, book: &Manuscript) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|column| column.key(book) == key)
-            .or_else(|| book.fields.iter().position(|q| q.scene && q.id == key).map(Self::Custom))
+        Self::ALL.into_iter().find(|column| column.key(book) == key)
     }
 
-    pub fn label(self, book: &Manuscript) -> &str {
+    pub fn label(self, _book: &Manuscript) -> &str {
         match self {
             Self::Title => "Scene",
             Self::Status => "Status",
@@ -188,7 +195,8 @@ impl Column {
             Self::Words => "Words",
             Self::Time => "Time",
             Self::Threads => "Threads",
-            Self::Custom(ix) => book.fields.get(ix).map_or("Unknown field", |q| q.name.as_str()),
+            Self::Location => "Location",
+            Self::Author => "Author",
         }
     }
 
@@ -197,9 +205,9 @@ impl Column {
             Self::Title => 220,
             Self::Synopsis => 184,
             Self::Status => 82,
-            Self::Pov => 112,
+            Self::Pov | Self::Location | Self::Author => 112,
             Self::Goal | Self::Words => 78,
-            Self::Time | Self::Custom(_) => 160,
+            Self::Time => 160,
             Self::Threads => 94,
         }
     }
@@ -220,10 +228,8 @@ pub(super) fn sorted(book: &Manuscript, column: Column, descending: bool) -> Vec
         Column::Words => by(&mut rows, |scene| Some(scene.words), way),
         Column::Time => by(&mut rows, |scene| scene.when.span().map(|span| (span.start, span.end)), way),
         Column::Threads => by(&mut rows, |scene| text(&thread_names(scene)), way),
-        Column::Custom(_) => {
-            let key = column.key(book);
-            by(&mut rows, |scene| scene.answers.get(key)?.as_ref()?.order.clone(), way);
-        }
+        Column::Location => by(&mut rows, |scene| text(scene.location.as_deref().unwrap_or_default()), way),
+        Column::Author => by(&mut rows, |scene| text(&scene.author), way),
     }
     rows.into_iter().map(|(ix, _)| ix).collect()
 }
@@ -253,44 +259,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn field_order_uses_the_schema_and_breaks_ties_in_reading_order() {
-        use longhand_core::fields::{Field, FieldKind};
-        use serde_json::json;
+    fn outline_includes_location_and_author_columns() {
         let dir = tempfile::tempdir().unwrap();
-        let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
-        let chapter = project.structure.sections[0].id.clone();
-        let mut purpose = Field::new("scene", "purpose", "Purpose", FieldKind::Enum);
-        purpose.options = vec!["Twist".into(), "Clue".into()];
-        project
-            .set_fields(vec![
-                purpose,
-                Field::new("scene", "tension", "Tension", FieldKind::Number),
-                Field::new("scene", "date", "Date", FieldKind::Date),
-                Field::new("scene", "echo", "Echo", FieldKind::Scene),
-            ])
-            .unwrap();
-        for (name, purpose, tension, date) in
-            [("A", "Clue", 2, "1182-02-14"), ("B", "Twist", 10, "1182-02-12"), ("C", "Clue", 2, "1182-02-13")]
-        {
-            let id = project.create_scene(&chapter, name).unwrap();
-            for (key, value) in [("purpose", json!(purpose)), ("tension", json!(tension)), ("date", json!({"at":date}))]
-            {
-                project.set_scene_field(&id, key, Some(value)).unwrap();
-            }
-        }
-        for (key, title) in [("a", "Zigzag"), ("b", "Arrival")] {
-            let id = Slug::new(key).unwrap();
-            let mut meta = project.scene(&id).unwrap().meta().clone();
-            meta.title = title.into();
-            project.set_scene_meta(meta).unwrap();
-            project.set_scene_field(&id, "echo", Some(json!(key))).unwrap();
-        }
+        let project = Project::create(dir.path().join("novel"), "Novel").unwrap();
         let book = Manuscript::of(&project, &Pending::new());
-        assert_eq!(sorted(&book, Column::Custom(0), false), [2, 1, 3, 0]);
-        assert_eq!(sorted(&book, Column::Custom(1), false), [1, 3, 2, 0]);
-        assert_eq!(sorted(&book, Column::Custom(1), true), [2, 1, 3, 0]);
-        assert_eq!(sorted(&book, Column::Custom(2), true), [1, 3, 2, 0]);
-        assert_eq!(sorted(&book, Column::Custom(3), false), [2, 1, 0, 3]);
+        assert_eq!(Column::from_key("location", &book), Some(Column::Location));
+        assert_eq!(Column::from_key("author", &book), Some(Column::Author));
     }
 
     #[test]

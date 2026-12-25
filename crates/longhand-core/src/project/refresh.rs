@@ -246,15 +246,6 @@ impl Project {
         if changes.manifest || changes.structure || !changes.scenes.is_empty() {
             self.check_templates();
         }
-        if changes.manifest
-            || changes.structure
-            || !changes.scenes.is_empty()
-            || !changes.entities.is_empty()
-            || !changes.entity_types.is_empty()
-            || !changes.calendars.is_empty()
-        {
-            self.check_fields();
-        }
         changes
     }
 

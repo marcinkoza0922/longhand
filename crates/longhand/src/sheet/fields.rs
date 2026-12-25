@@ -189,8 +189,22 @@ pub fn ref_ids(value: Option<&Value>) -> Vec<String> {
 
 /// Fields the type doesn't define (all of them without a type), as
 /// `(key, text)`, in file order.
+#[cfg(test)]
 pub fn other_fields(meta: &EntityMeta, ty: Option<&EntityType>) -> Vec<(String, String)> {
-    let known = |key: &str| ty.is_some_and(|ty| ty.fields.iter().any(|f| f.key == key));
+    other_fields_excluding(meta, ty, &[])
+}
+
+/// Like [`other_fields`], also skipping keys in `hidden_keys` (hidden built-in
+/// or inherited fields whose stored values must stay hidden).
+pub fn other_fields_excluding(
+    meta: &EntityMeta,
+    ty: Option<&EntityType>,
+    hidden_keys: &[String],
+) -> Vec<(String, String)> {
+    let known = |key: &str| {
+        ty.is_some_and(|ty| ty.fields.iter().any(|f| f.key == key))
+            || hidden_keys.iter().any(|k| k == key)
+    };
     let mut out = Vec::new();
     if !meta.aliases.is_empty() && !known(ALIASES) {
         out.push((ALIASES.to_owned(), meta.aliases.join(", ")));

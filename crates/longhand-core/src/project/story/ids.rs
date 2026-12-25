@@ -10,12 +10,10 @@ use std::collections::BTreeSet;
 
 use super::{StoryReference, StoryTarget, Stored};
 use crate::entity::{EntityMeta, FieldKind};
-use crate::fields::Values;
 use crate::finding::PlacedFinding;
 use crate::fsutil::write_atomic;
 use crate::manifest::{MANIFEST_FILE, TimelineSettings};
 use crate::note::NotePath;
-use crate::project::fields::retarget;
 use crate::project::{no_entity, no_scene};
 use crate::scene::SceneMeta;
 use crate::story::records::{Event, Fact, RecordKind, Thread};
@@ -23,7 +21,7 @@ use crate::{Project, Result, Slug};
 
 mod helpers;
 use helpers::{
-    retarget_entity, retarget_epoch, retarget_fact, retarget_finding, retarget_option, retarget_scene, retarget_slugs,
+    retarget_entity, retarget_epoch, retarget_fact, retarget_finding, retarget_scene, retarget_slugs,
     retarget_thread,
 };
 
@@ -37,7 +35,6 @@ pub(crate) struct Retarget {
     pub threads: Vec<Thread>,
     /// Scenes' new frontmatter.
     pub scenes: Vec<SceneMeta>,
-    pub sections: Vec<(Slug, Values)>,
     pub section_threads: Vec<(Slug, Vec<Slug>)>,
     /// Entities' new frontmatter.
     pub entities: Vec<EntityMeta>,
@@ -149,22 +146,6 @@ impl Project {
                 plan.threads.push(thread);
             }
         }
-        let custom = &self.manifest.manuscript.fields;
-        let kind = match target {
-            StoryTarget::Entity(_) => Some(FieldKind::Ref),
-            StoryTarget::Scene(_) => Some(FieldKind::Scene),
-            StoryTarget::Calendar(_) => Some(FieldKind::Date),
-            StoryTarget::Event(_) | StoryTarget::Thread(_) | StoryTarget::Fact(_) => None,
-        };
-        if let Some(kind) = kind {
-            for section in &self.structure.sections {
-                let mut values = section.custom.clone();
-                if retarget(custom, Some(&section.level), &mut values, kind, target.id(), new) {
-                    plan.refs.insert(StoryReference::Section(section.id.clone()));
-                    plan.sections.push((section.id.clone(), values));
-                }
-            }
-        }
         if let StoryTarget::Thread(old) = target {
             for section in &self.structure.sections {
                 let mut threads = section.threads.clone();
@@ -176,13 +157,7 @@ impl Project {
         }
         for (id, scene) in &self.scenes {
             let mut meta = scene.meta().clone();
-            let mut fields = retarget_scene(&mut meta, target, new);
-            if kind.is_some_and(|k| retarget(custom, None, &mut meta.custom, k, target.id(), new)) {
-                if let StoryTarget::Entity(old) = target {
-                    retarget_option(&mut meta.pov, old, new);
-                }
-                fields.push("custom");
-            }
+            let fields = retarget_scene(&mut meta, target, new);
             if !fields.is_empty() {
                 plan.refs.extend(fields.into_iter().map(|field| StoryReference::Scene { scene: id.clone(), field }));
                 plan.scenes.push(meta);
@@ -223,8 +198,13 @@ impl Project {
         if let Some(Err(e)) = &plan.views {
             return Err(crate::Error::Invalid(e.to_string()));
         }
-        if !plan.sections.is_empty() || !plan.section_threads.is_empty() {
-            self.check_field_structure()?;
+        if !plan.section_threads.is_empty() {
+            let path_on_disk = self.root.join(crate::structure::STRUCTURE_FILE);
+            if (path_on_disk.is_file() || !self.structure.sections.is_empty())
+                && self.read_structure_on_disk()? != self.structure
+            {
+                return Err(crate::Error::ChangedOnDisk(path_on_disk));
+            }
         }
         if plan.timeline.is_some()
             && self.read_current_manifest()?.1.timeline.calendar != self.manifest.timeline.calendar
@@ -264,13 +244,8 @@ impl Project {
             self.retarget_notes(&notes, kind, &old, &new)?;
             written += notes.len();
         }
-        if !plan.sections.is_empty() || !plan.section_threads.is_empty() {
+        if !plan.section_threads.is_empty() {
             let mut structure = self.structure.clone();
-            for (id, custom) in plan.sections {
-                if let Some(section) = structure.section_mut(&id) {
-                    section.custom = custom;
-                }
-            }
             for (id, threads) in plan.section_threads {
                 if let Some(section) = structure.section_mut(&id) {
                     section.threads = threads;

@@ -181,7 +181,7 @@ impl Project {
         let mut files: BTreeSet<String> = BTreeSet::new();
         for r in self.references_to(id) {
             match r {
-                entity::Reference::ScenePov(scene) => {
+                entity::Reference::ScenePov(scene) | entity::Reference::SceneLocation(scene) => {
                     files.insert(format!("scene:{scene}"));
                 }
                 entity::Reference::EntityField { entity, .. } if &entity != id => {

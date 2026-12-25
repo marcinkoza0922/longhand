@@ -5,7 +5,7 @@ A Longhand project is an ordinary folder of text files. Everything that
 matters is in it, in formats you can read and edit with any text editor,
 and Longhand keeps it all under version control so nothing is lost.
 
-This version opens single novels in **format 4** and [series](structure.md#writing-a-series) in **format 5**. Both use HTML scenes. Format 6 adds [draft formatting](writing.md#draft-formatting), format 7 adds [templates](structure.md#templates), format 8 adds [planning fields](structure.md#planning-fields), and **format 9** stores events and facts under `codex/events/` and `codex/facts/`. **Format 10** added roles for documents and folders. **Format 11** replaces roles and manuscript schemas with plain folders and documents, subtree `excluded` flags, non-enforcing [collation hints](structure.md#levels) and interactive collation. Opening a project or changing your screen font leaves the format alone. It cannot open or convert earlier project formats. Changing the number in `longhand.toml` won’t convert the files.
+This version opens single novels in **format 4** and [series](structure.md#writing-a-series) in **format 5**. Both use HTML scenes. Format 6 adds [draft formatting](writing.md#draft-formatting), format 7 adds [templates](structure.md#templates), format 8 added planning fields, and **format 9** stores events and facts under `codex/events/` and `codex/facts/`. **Format 10** added roles for documents and folders. **Format 11** replaces roles and manuscript schemas with plain folders and documents, subtree `excluded` flags, non-enforcing [collation hints](structure.md#levels) and interactive collation. Opening a project or changing your screen font leaves the format alone. It cannot open or convert earlier project formats. Changing the number in `longhand.toml` won’t convert the files.
 
 ## The project folder
 <!-- keywords: folder structure, directory layout, where is my novel saved -->
@@ -15,7 +15,7 @@ This version opens single novels in **format 4** and [series](structure.md#writi
 | `longhand.toml` | The project's title, author and settings (see [Configuration](configuration.md#longhandtoml)). Opening this file opens the project. |
 | `manuscript/structure.toml` | The order of [parts, chapters and scenes](#the-manuscripts-structure). |
 | `manuscript/scenes/<id>.html` | One scene per file: its details (title, POV, status, …) at the top, then the prose. |
-| `codex/types/<type>.toml` | The Codex's types and [subtypes](codex.md#subtypes), and the fields each kind of entry has. |
+| `codex/types/<type>.toml` | Overlays for the 16 built-in Codex types (icon, visibility, `hidden_fields`, custom fields) and definitions of [subtypes](codex.md#subtypes) (with `parent` and optional `shown_fields`). |
 | `codex/<plural>/<id>.md` | Codex entries, such as `codex/characters/mara-voss.md`. |
 | `codex/calendars/<id>.toml` | Your calendars. |
 | `codex/events/<id>.md` | Events (first-class Codex entries: YAML frontmatter + prose notes). |
@@ -40,9 +40,9 @@ This version opens single novels in **format 4** and [series](structure.md#writi
 `stats/sessions.jsonl` is written as you write; see
 [Writing sessions](goals.md#writing-sessions).
 
-**Start writing** creates one chapter holding one scene, the Codex's default
-types (character, event, location, item, faction, institution, polity, species,
-vehicle and concept) and its first commit.
+**Start writing** creates one chapter holding one scene, the Codex's 16
+built-in top-level types (plus Main, Supporting and Minor character subtypes)
+and its first commit.
 
 Order is kept in `manuscript/structure.toml`, never in file names, so
 moving a scene changes one file.
@@ -81,9 +81,10 @@ excluded = true
 
 `excluded = true` excludes an item and its subtree from the active draft.
 `hint` gives an optional non-enforcing [collation hint](structure.md#levels).
-`level` selects the planning fields (`folder` or `document` on new items) and
-`in` gives the parent folder's ID. A document lists its prose file's ID in
-`scenes`. A scene file outside the order is an unplaced scene.
+`author` optionally overrides the author for a folder and its descendants.
+`level` stores `folder` or `document` on new items, and `in` gives the
+parent folder's ID. A document lists its prose file's ID in `scenes`. A scene
+file outside the order is an unplaced scene.
 
 ## Ids
 <!-- keywords: slugs, file names, identifiers -->

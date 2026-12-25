@@ -77,14 +77,7 @@ impl Project {
             .filter(|(other, _)| !subtree.contains(other))
             .flat_map(|(_, ty)| &ty.fields)
             .filter(|f| f.kind == FieldKind::Ref && f.to.as_ref().is_some_and(|to| subtree.contains(to)))
-            .count()
-            + self
-                .manifest
-                .manuscript
-                .fields
-                .iter()
-                .filter(|f| f.kind == FieldKind::Ref && f.to.as_ref().is_some_and(|to| subtree.contains(to)))
-                .count();
+            .count();
         Some(impact)
     }
 
@@ -102,6 +95,12 @@ impl Project {
         entries: DeleteTypeEntries,
     ) -> Result<DeleteTypeOutcome> {
         let old_ty = self.entity_type(id).ok_or_else(|| no_type(id))?.clone();
+        if entity::builtins::is_builtin_top_level(id) {
+            return Err(Error::Invalid(format!(
+                "{} is a built-in Codex type and cannot be deleted.",
+                old_ty.name
+            )));
+        }
         let descendants = self.entity_type_descendants(id);
         // Remove deepest subtypes first, ending with `id`.
         let mut removal_order: Vec<Slug> = descendants.into_iter().rev().collect();
@@ -146,17 +145,6 @@ impl Project {
                 let notes: Vec<NotePath> =
                     removal_order.iter().flat_map(|tid| self.notes_of_template(tid)).collect();
                 self.check_notes_on_disk(&notes)?;
-                let mut fields = self.manifest.manuscript.fields.clone();
-                for field in &mut fields {
-                    if field.kind == FieldKind::Ref && field.to.as_ref().is_some_and(|to| subtree.contains(to)) {
-                        field.to = Some(target.clone());
-                    }
-                }
-                if fields != self.manifest.manuscript.fields
-                    && self.read_current_manifest()?.1.manuscript != self.manifest.manuscript
-                {
-                    return Err(Error::ChangedOnDisk(self.root.join(crate::manifest::MANIFEST_FILE)));
-                }
                 let mut view_changes = Vec::new();
                 for tid in &removal_order {
                     view_changes.extend(self.view_entry_type_changes(tid, &target)?);
@@ -193,7 +181,6 @@ impl Project {
                         write_toml(&self.entity_type_path(&other_id), &other, "entity type")?;
                     }
                 }
-                self.set_fields(fields)?;
                 self.write_view_changes(&view_changes)?;
                 notes.iter().try_for_each(|note| self.set_note_template(note, Some(&target)))?;
             }
@@ -230,7 +217,6 @@ impl Project {
             }
         }
         self.rebuild_mentions();
-        self.check_fields();
         Ok(outcome)
     }
 }

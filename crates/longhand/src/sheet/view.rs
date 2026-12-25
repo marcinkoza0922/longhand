@@ -35,6 +35,7 @@ impl EntitySheet {
                 .ok()
                 .is_some_and(|a| !a.cleaned().is_empty()),
             FieldKind::Lexicon => parse_lexicon(val).ok().is_some_and(|t| !t.is_empty()),
+            FieldKind::Travel => false,
             FieldKind::AppearanceTable => parse_appearance_table(val).ok().is_some_and(|t| !t.is_empty()),
             FieldKind::List => !fields::list_items(Some(val)).is_empty(),
             FieldKind::Ref | FieldKind::Scene | FieldKind::Section | FieldKind::Thread => {
@@ -183,7 +184,7 @@ impl EntitySheet {
             match field.def.kind {
                 FieldKind::Facts if self.field_has_value(field) => fact_indices.push(ix),
                 FieldKind::Knowledge if self.field_has_value(field) => knowledge_indices.push(ix),
-                FieldKind::Facts | FieldKind::Knowledge => {}
+                FieldKind::Facts | FieldKind::Knowledge | FieldKind::Travel => {}
                 FieldKind::Text
                 | FieldKind::Longtext
                 | FieldKind::List

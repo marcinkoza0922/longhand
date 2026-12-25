@@ -194,7 +194,7 @@ pub const MENUS: &[Menu] = &[
             cmd("Bottom Panel", "workspace::ToggleBottomPanel"),
             SEP,
             cmd("Split Pane…", "workspace::SplitPane"),
-            cmd("Open Selection in Other Pane", "workspace::OpenToSide"),
+            cmd("Open Item in Other Pane", "workspace::OpenToSide"),
             cmd("Close Pane", "workspace::ClosePane"),
             SEP,
             cmd("Corkboard", "workspace::OpenCorkboard"),

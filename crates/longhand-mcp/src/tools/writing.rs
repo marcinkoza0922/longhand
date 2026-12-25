@@ -54,24 +54,32 @@ pub(super) const CODEX: &[Tool] = &[
     },
     Tool {
         name: "upsert_entity_type",
-        title: "Create or change an entity type",
-        description: "Create an entity type (a template for entity sheets), or propose a change to an existing one; \
-            types are the writer's, so changing one is always a proposal. Give the complete list of fields: for an \
-            existing type, start from list_entity_types, since fields left out are removed in the proposal. Field \
-            kinds: text, longtext, number, enum (with `options`), list, bool, ref, scene, section, date. \
-            Check that no existing type already fits.",
+        title: "Create a subtype or change an entity type",
+        description: "Create a subtype under one of the 16 built-in Codex top-level types (character, location, \
+            event, polity, institution, faction, item, vehicle, race, creature, plant, language, magic, \
+            technology, culture, concept), or propose a change to an existing type; types are the writer's, \
+            so changing one is always a proposal. Top-level types are fixed and cannot be created, renamed, \
+            deleted, or reparented. On built-in top-level types, `fields` lists custom fields only (built-in \
+            fields are preserved automatically; use `hidden_fields` to hide them). On subtypes, give the \
+            complete list of own custom fields. Field kinds: text, longtext, number, enum (with `options`), \
+            list, bool, ref, scene, section, date. Check that no existing type already fits.",
         read_only: false,
         properties: || {
             json!({
-                "id": { "type": "string", "description": "The type id, a singular slug, e.g. `ship`." },
-                "name": { "type": "string", "description": "Display name, e.g. \"Ship\". Required when creating." },
-                "plural": { "type": "string", "description": "The folder under codex/ for its sheets, e.g. `ships`. Defaults to the existing one, or the id made plural." },
+                "id": { "type": "string", "description": "The type id, a singular slug, e.g. `vehicle-ship`." },
+                "name": { "type": "string", "description": "Display name, e.g. \"Ship\". Required when creating a subtype; locked on built-in top-level types." },
+                "plural": { "type": "string", "description": "The folder under codex/ for its sheets, e.g. `vehicle-ships`. Locked on built-in top-level types." },
                 "icon": { "type": "string", "description": "Optional icon name." },
-                "parent": { "type": "string", "description": "Optional parent type id when creating a subtype (e.g. `character`). Empty string clears it." },
-                "disabled_fields": {
+                "parent": { "type": "string", "description": "Parent type id. Required when creating a new subtype; must stay within the same top-level family when updating. Locked to none on built-in top-level types." },
+                "hidden_fields": {
                     "type": "array",
                     "items": { "type": "string" },
-                    "description": "Keys of inherited parent fields to disable on this subtype. Omit to keep existing ones.",
+                    "description": "Keys of built-in or inherited fields to hide on this type. Omit to keep existing ones.",
+                },
+                "shown_fields": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Subtypes only: keys of ancestor-hidden fields to re-show on this subtype. Omit to keep existing ones.",
                 },
                 "show_when_empty": {
                     "type": "boolean",
@@ -79,7 +87,7 @@ pub(super) const CODEX: &[Tool] = &[
                 },
                 "fields": {
                     "type": "array",
-                    "description": "The type's fields, in order.",
+                    "description": "The type's custom fields, in order.",
                     "items": {
                         "type": "object",
                         "properties": {

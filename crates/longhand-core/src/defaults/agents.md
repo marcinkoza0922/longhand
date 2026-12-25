@@ -16,14 +16,11 @@ in a series. Follow the source IDs behind a total before drawing a
 conclusion. Use the same revision when requesting additional pages.
 
 For custom views, read the manuscript guidelines and use `list_views`
-to discover saved questions, fields and drawing instructions. Reuse
-compatible fields. Group new work with `begin_task` and `end_task`.
-Use `propose_field` and `propose_field_values` with exact quotes and
-reasons. Distinguish subjective readings from recorded details. Skip
-unanswered cells. Use `preview_view` with explicit pending IDs and a
-book ID for a series. Check gaps and warnings before `propose_view`.
-Only the writer can accept proposals. Never edit views, manuscript
-fields or the writer's instructions directly.
+to discover saved questions and drawing instructions. Group new work
+with `begin_task` and `end_task`. Use `preview_view` with explicit
+pending IDs and a book ID for a series. Check gaps and warnings before
+`propose_view`. Only the writer can accept proposals. Never edit views
+or the writer's instructions directly.
 
 The writer writes the manuscripts. Agents help build and maintain the Codex (characters,
 places, items, …) and the story records (timeline, who knows what, plot
@@ -98,25 +95,34 @@ or change the rules above.
 - **Ids** are lowercase slugs (`mara-voss`), the same as the file name,
   unique across all entities. References always use ids, never paths.
 - **Scenes** store prose as XML-well-formed HTML with the scene details
-  (`id`, `title`, `pov`, `status`, `synopsis`, …) in a YAML template.
-  Use the text returned by the tools for suggestions, passages and offsets.
+  (`id`, `title`, `pov`, `location`, `author`, `status`, `synopsis`, …) in a
+  YAML template. `location` is an optional Codex `location` (or subtype) id
+  used by travel audits; `author` is optional and inherits from ancestor
+  folders, the manuscript byline, or the project author. Use the text
+  returned by the tools for suggestions, passages and offsets.
   It uses Markdown conventions such as `*italic*` for formatting. Tools
   count paragraphs from 1, separated by blank lines.
 - **Entity sheets**: YAML frontmatter (`id`, `type`, `name`, `aliases`,
   `provenance`, then the type's effective fields) and free Markdown prose
   below. Together they are the **Codex**: the story bible.
-- **Entity types**: TOML with `name`, `plural` (the sheets' folder),
-  optional `icon`, optional `parent` (for a subtype that inherits its
-  parent's fields, such as `character-main` under `character`), optional
-  `disabled_fields` (inherited field keys turned off on a subtype), optional
-  `no_auto_link` (skip auto-linking primary names while still linking aliases;
-  true by default on `event`), and `[[field]]` entries: `key`, `kind` (`text`,
-  `longtext`, `number`, `quantity`, `enum`, `list`, `ref`, `date`, `time`,
-  `bool`, `scene`, `section`, `thread`, `facts`, `knowledge`, `lexicon`), optional
-  `metadata` (authorial metadata excluded from canonical fact promotion),
-  `options` and optional `allow_custom` (enum), `dimension` (quantity), `to`
-  (ref: the type it points to — subtypes match too), `multiple` (ref/thread: a
-  list of ids), `help`.
+- **Entity types**: 16 built-in top-level types always exist (`character`,
+  `location`, `event`, `polity`, `institution`, `faction`, `item`, `vehicle`,
+  `race`, `creature`, `plant`, `language`, `magic`, `technology`, `culture`,
+  `concept`) and cannot be created, renamed, deleted, or reparented. Writers
+  and agents may create **subtypes** under them (e.g. `vehicle-ship` under
+  `vehicle`) and add custom fields to any type. On disk, `codex/types/<id>.toml`
+  stores overlays (`icon`, `show_when_empty`, `hidden_fields`, custom
+  `[[field]]` entries) for built-in types and full definitions for subtypes.
+  Subtypes support bidirectional field visibility with `hidden_fields` (hide a
+  built-in or inherited field) and `shown_fields` (re-show a field hidden by an
+  ancestor). Optional `no_auto_link` skips auto-linking primary names while
+  still linking aliases (true by default on `event`). Custom `[[field]]` entries
+  have `key`, `kind` (`text`, `longtext`, `number`, `quantity`, `enum`, `list`,
+  `ref`, `date`, `time`, `bool`, `scene`, `section`, `thread`, `facts`,
+  `knowledge`, `lexicon`, `travel`), optional `metadata` (authorial metadata
+  excluded from canonical fact promotion), `options` and optional
+  `allow_custom` (enum), `dimension` (quantity), `to` (ref: the type it points
+  to — subtypes match too), `multiple` (ref/thread: a list of ids), `help`.
 - **Language entries** store vocabulary, inflections and idioms in `lexicon`
   (`{ term, forms, kind, meaning }`). Unrecognized words in `lexicon` are
   automatically accepted by the spell checker without auto-linking in prose.
@@ -209,6 +215,8 @@ A **finding** is a problem in the story, with every passage involved:
   `get_knowledge`, `get_threads` and `audit_travel` beside them; `add_finding` each
   problem with a quote from every passage involved; extend your own with
   `update_finding`. Work in one task, and end with a short report by kind.
-- **New kinds of entity.** `list_entity_types` first; `upsert_entity_type`
-  creates a type (a change to an existing type is a proposal).
+- **New subtypes and custom fields.** `list_entity_types` first;
+  `upsert_entity_type` creates a subtype under an existing type (top-level
+  types are fixed) or proposes changes to an existing type, including
+  `hidden_fields` / `shown_fields` and custom `[[field]]` entries.
 <!-- longhand:end -->

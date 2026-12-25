@@ -152,6 +152,15 @@ impl Workspace {
         cx.notify();
     }
 
+    /// Leave focus mode on plain `Escape`. Dialogs, pickers and popovers
+    /// consume `Escape` before it bubbles here.
+    pub(super) fn on_focus_mode_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.in_focus_mode() && event.keystroke.key == "escape" && !event.keystroke.modifiers.modified() {
+            self.on_toggle_focus_mode(&ToggleFocusMode, window, cx);
+            cx.stop_propagation();
+        }
+    }
+
     fn hide_for_focus(&mut self, fullscreen: bool, cx: &App) {
         self.focus_mode = Some(FocusMode {
             binder: std::mem::take(&mut self.show_binder),

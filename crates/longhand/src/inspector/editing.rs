@@ -100,6 +100,97 @@ impl Inspector {
         }
     }
 
+    pub(super) fn on_location_event(
+        &mut self,
+        _: &Entity<SelectState<ChoiceDelegate<Slug>>>,
+        event: &SelectEvent<ChoiceDelegate<Slug>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let SelectEvent::Confirm(Some(choice)) = event else { return };
+        match choice.clone() {
+            ChoiceValue::None => self.apply(|meta| meta.location = None, cx),
+            ChoiceValue::Item(id) => self.apply(|meta| meta.location = Some(id), cx),
+            ChoiceValue::Create(name) => {
+                let (what, _) = self.cards.types.new_entry(Some("location"));
+                let (current, locations) = match &self.subject {
+                    Subject::Scene(info) => (info.meta.location.clone(), info.locations.clone()),
+                    Subject::None | Subject::Section(_) | Subject::Entity(_) | Subject::Record(_) | Subject::Finding(_) => {
+                        return;
+                    }
+                };
+                self.sync_location(current.as_ref(), &locations, true, window, cx);
+                self.create(what, name, |form, id, cx| form.apply(|meta| meta.location = Some(id), cx), cx);
+            }
+        }
+    }
+
+    pub(super) fn sync_location(
+        &mut self,
+        current: Option<&Slug>,
+        locations: &[(Slug, String)],
+        force: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !force && self.location.read(cx).is_open() {
+            return;
+        }
+        let delegate = location_delegate(&self.cards, locations, current);
+        if !self.location_delegate.same_source(&delegate) {
+            self.location_delegate = delegate.clone();
+            self.location.update(cx, |select, cx| select.set_items(delegate, window, cx));
+        }
+        let target = match current {
+            Some(id) => ChoiceValue::Item(id.clone()),
+            None => ChoiceValue::None,
+        };
+        if self.location.read(cx).selected_value() != Some(&target) {
+            self.location.update(cx, |select, cx| select.set_selected_value(&target, window, cx));
+        }
+    }
+
+    pub(super) fn on_author_event(
+        &mut self,
+        _: &Entity<InputState>,
+        event: &InputEvent,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !matches!(event, InputEvent::Change) {
+            return;
+        }
+        let raw = self.author.read(cx).value();
+        let trimmed = raw.trim();
+        let author = (!trimmed.is_empty()).then(|| trimmed.to_owned());
+        if let Subject::Section(info) = &mut self.subject {
+            if info.author != author {
+                info.author.clone_from(&author);
+                cx.emit(InspectorEvent::SectionAuthorChanged { section: info.id.clone(), author });
+                cx.notify();
+            }
+            return;
+        }
+        self.apply(|meta| meta.author = author, cx);
+    }
+
+    pub(super) fn sync_author(
+        &mut self,
+        current: Option<&str>,
+        inherited: &str,
+        reset: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let placeholder = author_placeholder(inherited);
+        self.author.update(cx, |input, cx| input.set_placeholder(placeholder, window, cx));
+        let (focused, text) = super::input_state(&self.author, window, cx);
+        let value = current.unwrap_or("");
+        if reset || (!focused && text.trim() != value) {
+            self.author.update(cx, |input, cx| input.set_value(value.to_owned(), window, cx));
+        }
+    }
+
     pub(super) fn on_synopsis_event(&mut self, _: &Entity<TextareaState>, event: &InputEvent, _: &mut Window, cx: &mut Context<Self>) {
         if !matches!(event, InputEvent::Change) {
             return;
@@ -248,6 +339,42 @@ pub(super) fn pov_delegate(cards: &Cards, current: Option<&Slug>) -> ChoiceDeleg
     items.push(ChoiceItem::none("None", Some("No point-of-view character".into())));
     let (_, create) = cards.types.new_entry(Some("character"));
     ChoiceDelegate::new(items, Some(create.into()))
+}
+
+/// The Location dropdown's choices: Codex location entries (including subtypes), then "None".
+pub(super) fn location_delegate(
+    cards: &Cards,
+    locations: &[(Slug, String)],
+    current: Option<&Slug>,
+) -> ChoiceDelegate<Slug> {
+    let mut items: Vec<ChoiceItem<Slug>> = locations
+        .iter()
+        .map(|(id, name)| {
+            let detail = cards
+                .get(id)
+                .filter(|c| c.type_id.as_str() != "location")
+                .map(|c| c.type_name.clone().into());
+            ChoiceItem::item(name.clone(), detail, id.clone())
+        })
+        .collect();
+    items.sort_by_cached_key(|item| item.label.to_lowercase());
+    if let Some(id) = current
+        && !items.iter().any(|item| item.value == ChoiceValue::Item(id.clone()))
+    {
+        let label = cards.get(id).map_or_else(|| id.to_string(), |c| c.name.clone());
+        items.push(ChoiceItem::item(label, None, id.clone()));
+    }
+    items.push(ChoiceItem::none("None", Some("No location".into())));
+    let (_, create) = cards.types.new_entry(Some("location"));
+    ChoiceDelegate::new(items, Some(create.into()))
+}
+
+fn author_placeholder(inherited: &str) -> String {
+    if inherited.is_empty() {
+        "Author".to_owned()
+    } else {
+        format!("Inherited: {inherited}")
+    }
 }
 
 /// A word goal as typed: empty for none, else a positive whole number

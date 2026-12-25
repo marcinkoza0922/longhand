@@ -76,6 +76,7 @@ impl Workspace {
             review_mode: self.in_review_mode(),
             typewriter: cx.try_global::<crate::config::Config>().is_some_and(|c| c.editor.typewriter),
             has_cuts,
+            two_panes: self.shows_both(),
         };
         if cx.try_global::<crate::menus::MenuToggles>() != Some(&toggles) {
             cx.set_global(toggles);
@@ -233,7 +234,6 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_review_mentions))
             .on_action(cx.listener(Self::on_edit_entity_type))
             .on_action(cx.listener(Self::on_edit_structure))
-            .on_action(cx.listener(Self::on_edit_schema))
             .on_action(cx.listener(Self::on_manage_schemas))
             .on_action(cx.listener(Self::on_mark_confirmed))
             .on_action(cx.listener(Self::on_new_event))
@@ -269,6 +269,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_open_novel_settings))
             .on_action(cx.listener(Self::on_toggle_focus_mode))
             .on_action(cx.listener(Self::on_toggle_typewriter))
+            .on_key_down(cx.listener(Self::on_focus_mode_key))
             .size_full()
             .relative()
             .child(div().flex_1().min_h_0().child(main))

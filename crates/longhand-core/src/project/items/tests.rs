@@ -264,12 +264,7 @@ fn a_document_chapter_becomes_a_folder_without_moving_the_prose_file() {
     let path = p.scene_path(&doc);
     let before = std::fs::read(&path).unwrap();
     p.set_section_role(&id, Chapter).unwrap();
-    let field = crate::fields::Field::new("level:chapter", "place", "Place", crate::fields::FieldKind::Text);
-    p.set_fields(vec![field.clone()]).unwrap();
-    p.set_scene_field(&doc, "place", Some("Here".into())).unwrap();
-    assert_eq!(p.field_uses(&field).len(), 1);
     p.make_folder(&doc).unwrap();
-    assert_eq!(p.structure.section(&id).unwrap().custom["place"], "Here");
     p.create_document(Scene, "End", Some(&id), None, "More.", |_| {})
         .unwrap();
     let p = Project::open(p.root()).unwrap();

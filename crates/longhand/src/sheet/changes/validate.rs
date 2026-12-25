@@ -151,7 +151,8 @@ impl EntitySheet {
             | FieldKind::Knowledge
             | FieldKind::Appearance
             | FieldKind::AppearanceTable
-            | FieldKind::Lexicon => Ok(Value::String(trimmed.to_owned())),
+            | FieldKind::Lexicon
+            | FieldKind::Travel => Ok(Value::String(trimmed.to_owned())),
         }
     }
 
@@ -243,7 +244,8 @@ impl EntitySheet {
             | FieldKind::Knowledge
             | FieldKind::Appearance
             | FieldKind::AppearanceTable
-            | FieldKind::Lexicon => {
+            | FieldKind::Lexicon
+            | FieldKind::Travel => {
                 if value.is_array() {
                     fields::list_text(value)
                 } else {

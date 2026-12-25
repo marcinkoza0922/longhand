@@ -11,6 +11,7 @@ use crate::structure::schema::{LevelChange, Reshaped};
 use crate::structure::{STRUCTURE_FILE, Section, Structure};
 use crate::{Error, Project, Result, Slug};
 
+mod author;
 mod levels;
 mod outlining;
 use levels::with_levels;
@@ -206,7 +207,9 @@ impl Project {
             }
         }
         let views = self.view_changes(None, id, new_id)?;
-        self.rename_section_refs(id, new_id, &mut structure)?;
+        let links = self.sheet_links(None, id, new_id);
+        self.check_retarget(&links)?;
+        self.apply_retarget(links)?;
         self.write_view_changes(&views)?;
         if self.manuscript(id).is_some() {
             return self.move_book_settings(id, Some(new_id), &structure);
@@ -304,7 +307,6 @@ impl Project {
         let min = structure.has_format_12().then_some(crate::manifest::IMAGE_FORMAT)
             .or_else(|| structure.has_format_11().then_some(crate::manifest::COLLATION_FORMAT))
             .or_else(|| structure.has_roles().then_some(crate::manifest::ITEM_FORMAT))
-            .or_else(|| structure.sections.iter().any(|s| !s.custom.is_empty()).then_some(crate::manifest::FIELDS_FORMAT))
             .or_else(|| structure.sections.iter().any(|s| s.template.is_some()).then_some(crate::manifest::TEMPLATE_FORMAT));
         if let Some(version) = min { self.ensure_format(version)?; }
         self.write_structure(structure)
@@ -318,7 +320,6 @@ impl Project {
         let mistakes = self.structure_problems();
         self.problems.extend(mistakes);
         self.check_templates();
-        self.check_fields();
         Ok(())
     }
 
@@ -338,13 +339,11 @@ impl Project {
         let now = self.structure_problems();
         self.problems.extend(now);
         self.check_templates();
-        self.check_fields();
     }
 
     /// What `change` to the levels would come to, changing nothing.
     pub fn plan_levels(&self, change: &LevelChange) -> Result<Reshaped> {
         let mut plan = self.structure.reshaped(self.levels(), change)?;
-        self.level_field_effects(&mut plan);
         let before_ms = self.levels().has_manuscripts();
         let after_ms = plan.levels.has_manuscripts();
         match (before_ms, after_ms) {
@@ -401,36 +400,13 @@ impl Project {
             .filter(|s| self.levels().is_manuscript(&s.level) && !planned.levels.is_manuscript(&s.level))
             .map(|s| s.id.clone())
             .collect();
-        let mut edited = with_levels(&text, &planned.levels, planned.replaced.as_ref(), &stale_books)
+        let edited = with_levels(&text, &planned.levels, planned.replaced.as_ref(), &stale_books)
             .map_err(|e| Error::parse(&path, e))?;
         let mut view_changes = Vec::new();
         let mut codex_changes = Vec::new();
         if let Some((old, new)) = &planned.replaced
             && old != new
         {
-            let mut fields = self.manifest.manuscript.fields.clone();
-            let mut fields_changed = false;
-            for field in &mut fields {
-                if field.on_level(old) {
-                    field.target = format!("level:{new}");
-                    fields_changed = true;
-                }
-                if field.kind == FieldKind::Section && field.to.as_ref() == Some(old) {
-                    field.to = Some(new.clone());
-                    fields_changed = true;
-                }
-            }
-            if fields_changed {
-                let table = |data: &crate::levels::ManuscriptSettings| {
-                    toml::Table::try_from(data).map_err(|e| Error::serialize("manuscript fields", e))
-                };
-                let mut before_ms = disk.manuscript.clone();
-                before_ms.levels = planned.levels.clone();
-                let mut after_ms = before_ms.clone();
-                after_ms.fields = fields;
-                edited = crate::manifest::edit::section(&edited, "manuscript", &table(&before_ms)?, &table(&after_ms)?)
-                    .map_err(Error::Invalid)?;
-            }
             view_changes = self.view_level_changes(old, new)?;
             for (type_id, ty) in &self.entity_types {
                 let mut next = ty.clone();

@@ -38,44 +38,23 @@ In the binder, use **+** or right-click and choose **New document…** or **New 
 
 The order of parts, chapters and scenes is kept in one file, `manuscript/structure.toml`, never in file names, so reordering changes only that file. See [Files and version control](files.md#the-manuscripts-structure).
 
-## Planning fields
-<!-- keywords: custom, metadata, planning, choices, location, tension, dramatic question -->
+## Scene and folder metadata
+<!-- keywords: metadata, planning, location, author, byline -->
 
-Open **Project settings › Schemas** or run **Manage schemas…**.
-Under **Manuscript**, select **Document**, **Folder** or a role such as
-**Chapter**. Under **Codex**, select an [entry type](codex.md#the-type-editor)
-or subtype. Choose **Add field** or **Edit** in the right-hand pane.
-Drag fields up or down to reorder them. You can also right-click a chapter
-and choose **Edit chapter schema…** to open its shared fields.
+Scenes have two built-in optional fields under **More** in the inspector:
 
-To set a scene’s location, choose **Scene › Add field**, name it *Location*, choose **Codex
-reference**, and limit it to the Location type. Try an entry ID in
-**Test value**. **Save field** adds the control to the scene inspector.
-Open a chapter in the binder to see fields defined on the chapter level.
-Each part, chapter or manuscript has its own answers.
+- **Location** links the scene to a Codex **Location** entry (or subtype). It
+  appears in the location's references and feeds travel continuity audits.
+- **Author** overrides the author for that scene. When left blank, it inherits
+  from the enclosing folder, then the manuscript's **Byline**, and finally the
+  project's **Author**.
 
-You can also use short or long text, numbers with optional limits,
-Yes or No, choices, dates, comma-separated lists and references to scenes
-or sections. For choices and references, **Multiple** lets you pick
-several items. Pick an item again to remove it. **Clear** leaves a
-field unanswered. Zero, No and an empty list count as answers.
-
-**Up**, **Down**, or dragging a field row sets the order in the inspector. Renaming a field
-keeps its key. When you **Delete…** a field, Longhand shows the affected
-answers and saves a checkpoint in History. If another field can accept
-some of those answers, you can copy them there. Existing answers stay
-intact. After deleting a field, you can show the old answers by
-adding it again with the same key and kind on the same level. If an
-answer no longer fits or its target is missing, the inspector shows the
-problem so you can correct it. Planning fields never appear in exports
-or add to your word count.
-
-On a split the first scene keeps the answers. On a merge the second
-fills any gaps. If two answers differ, choose which one to keep, or
-press `Escape` to cancel. [History](files.md#history) keeps the originals.
-
-The first save of a field requires **format 8**. Older versions of
-Longhand cannot open the upgraded project.
+Folders also have an optional **Author** override in the inspector, stored in
+`manuscript/structure.toml`, which cascades to everything inside them. Both
+**Location** and **Author** can be shown as optional columns in the
+[Outline](planning.md#the-outline). On a split, both fields are copied to the
+second scene; on a merge, empty fields on the first scene adopt the second
+scene's values.
 
 ## Templates
 <!-- keywords: heading, numbering, roman numerals, decimal, divider, ornament, marker, separator, POV -->
@@ -247,9 +226,9 @@ Rest on a collapsed row to open it, or near the top or bottom of the binder to s
 
 Right-click a row for its commands. The menu leaves your current page in place. **Open in right pane** or **Open in left pane** opens the item [in the other pane](getting-started.md#two-documents-side-by-side). Each folder offers only the **New** commands for the roles or entry type it can contain, along with **Rename…**, **Move to…**, **Edit … schema…** and **Delete…**.
 
-- **Manuscript** offers **New document…**, **New folder…**, **Collate…**, **Manuscript fields…**, and links to **Corkboard**, **Outline**, **Threads** and **Continuous draft**.
-- A placed folder or document offers **Exclude from draft** / **Include in draft**, **Collation hint…**, **Convert to folder** (on documents), **Rename…**, **Move to…**, **Merge with next document…** (on documents), **Edit … fields…** and **Delete…**.
-- **Codex** offers **New entry…**, **Manage schemas…** and **Show empty types**. A Codex type or subtype offers **New \<type\>…**, **Edit … schema…** and **Delete…** (and **Events** also offers **Open timeline**). An entry offers **Rename…**, **Change type…**, **Edit … schema…**, **Move to Notes…** and **Delete…**. **Timeline** and **Knowledge Matrix** offer quick shortcuts to open their view or create an event or fact.
+- **Manuscript** offers **New document…**, **New folder…**, **Collate…**, and links to **Corkboard**, **Outline**, **Threads** and **Continuous draft**.
+- A placed folder or document offers **Exclude from draft** / **Include in draft**, **Collation hint…**, **Convert to folder** (on documents), **Rename…**, **Move to…**, **Merge with next document…** (on documents) and **Delete…**.
+- **Codex** offers **New entry…**, **Manage schemas…** and **Show empty types**. A Codex type or subtype offers **New \<type\>…**, **Edit … schema…** (and **Delete…** on subtypes; **Events** also offers **Open timeline**). An entry offers **Rename…**, **Change type…**, **Edit … schema…**, **Move to Notes…** and **Delete…**. **Timeline** and **Knowledge Matrix** offer quick shortcuts to open their view or create an event or fact.
 - **Editorial** includes **Findings** (showing the open findings count).
 - The rows of **Notes** have [their own commands](notes.md#making-and-arranging-notes).
 
@@ -282,9 +261,11 @@ The inspector shows the details of what is open. It starts closed in the corkboa
 
 **For a scene**, three tabs keep the panel tidy ({inspector::PreviousTab} and {inspector::NextTab} switch between them, and Longhand remembers your active tab):
 
-- **Details** shows the scene's **Status**, **POV** (choose from the Codex, [make a character](keyboard.md#making-what-isnt-listed), or open the one it has) and **Synopsis** (plus **Title** when inspecting a scene from Corkboard, Outline or Timeline; in the scene editor the title is editable directly on the page), followed by a compact **More** row holding **Goal**, **Time** and **Threads**, and any custom [planning fields](#planning-fields) under **Fields**. When **More** is collapsed, any filled-in goal, time or thread count is summarized on the row. Press `Enter`, choose **Save** or leave Goal or Time to apply a valid value. `Escape` cancels the edit. If the value is invalid when you leave, Longhand keeps the previous one.
+- **Details** shows the scene's **Status**, **POV** (choose from the Codex, [make a character](keyboard.md#making-what-isnt-listed), or open the one it has) and **Synopsis** (plus **Title** when inspecting a scene from Corkboard, Outline or Timeline; in the scene editor the title is editable directly on the page), followed by a compact **More** row holding **Goal**, **Time**, **Location**, **Author** and **Threads**. When **More** is collapsed, any filled-in goal, time, location, author override or thread count is summarized on the row. Press `Enter`, choose **Save** or leave Goal, Time or Author to apply a valid value. `Escape` cancels the edit. If the value is invalid when you leave, Longhand keeps the previous one.
   - The **Goal** is how many words the scene should have, or empty for none; the words it has are shown against it.
   - **Time** is written as text, such as `14 March 1182` or `after the-wedding + 2d`, or [chosen in a panel](story.md#choosing-a-date) with the button beside it. The date it means is shown under the field; see [Times](story.md#times).
+  - **Location** links a Codex **Location** entry (or subtype), or creates one on the fly.
+  - **Author** overrides the author for this scene; leave blank to inherit from the enclosing folder, manuscript byline, or project author.
   - **Threads** are chips: click one to open the thread, × to take the scene out of it, **Add…** to pick another or make one.
   - **More** stays open until you choose **Less**.
 - **Story** groups story context for the scene, with a dot on the tab when a conflict, timed-name warning, ambiguous name or stale item needs attention:
@@ -296,7 +277,7 @@ The inspector shows the details of what is open. It starts closed in the corkboa
   - **Orphaned** and **Findings** appear first when present, so problems stay at the top. Click a finding passage to go to its text; one whose text is gone has **Place at selection**.
   - **Comments & suggestions**, **Revision marks** and **Closed** list the scene's annotations (**Revision marks** and **Closed** start collapsed). See [comments and suggestions](annotations.md#comments-and-suggestions).
 
-**For a section (act, part or chapter):** its level, rolled-up word count, editable **Synopsis**, threads, and any custom [planning fields](#planning-fields) under **Fields**.
+**For a section (act, part or chapter):** its level, rolled-up word count, editable **Synopsis**, **Author** override, and threads.
 
 **For a Codex entry:** whether it is stale, the scenes that mention it, in reading order (**Mentioned in**), and what refers to it (**Referenced by**). Long lists show a filter box and **Show all** toggles so major characters stay easy to scan.
 

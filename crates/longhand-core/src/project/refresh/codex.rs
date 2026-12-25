@@ -16,15 +16,27 @@ impl Project {
         let mut touched = BTreeSet::new();
 
         let ids: HashSet<&Slug> = listed.iter().map(|(id, _)| id).collect();
-        let before = self.entity_types.len();
-        self.entity_types.retain(|(id, _)| {
-            let keep = ids.contains(id);
-            if !keep {
-                changes.entity_types.insert(id.clone());
+        let mut changed = false;
+        // Never evict a built-in top-level type if its overlay file disappears:
+        // reset it to its hardcoded default instead.
+        let mut keep_types = Vec::with_capacity(self.entity_types.len());
+        for (id, ty) in std::mem::take(&mut self.entity_types) {
+            if ids.contains(&id) {
+                keep_types.push((id, ty));
+            } else if entity::builtins::is_builtin_top_level(&id) {
+                let default = entity::builtins::merge_builtin_type(&id, None);
+                if !same_toml(&ty, &default) {
+                    changed = true;
+                    changes.entity_types.insert(id.clone());
+                    touched.insert(id.clone());
+                }
+                keep_types.push((id, default));
+            } else {
+                changed = true;
+                changes.entity_types.insert(id);
             }
-            keep
-        });
-        let mut changed = before != self.entity_types.len();
+        }
+        self.entity_types = keep_types;
 
         for (id, path) in listed {
             if self.disk.check(&path) != Seen::Changed {
@@ -38,8 +50,21 @@ impl Project {
                     continue;
                 }
             };
-            self.replace_problems(&path, []);
-            ty.id = Some(id.clone());
+            if entity::builtins::is_builtin_top_level(&id) {
+                self.replace_problems(&path, []);
+                ty = entity::builtins::merge_builtin_type(&id, Some(ty));
+            } else if ty.parent.is_none() {
+                self.report(
+                    &path,
+                    format!(
+                        "top-level Codex types are built in; unknown top-level type \"{id}\" was skipped"
+                    ),
+                );
+                continue;
+            } else {
+                self.replace_problems(&path, []);
+                ty.id = Some(id.clone());
+            }
             match self.entity_types.iter_mut().find(|(t, _)| t == &id) {
                 Some((_, old)) if same_toml(old, &ty) => continue,
                 Some((_, old)) => *old = ty,

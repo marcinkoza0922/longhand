@@ -17,7 +17,7 @@ use crate::workspace::{ShowHistory, UndoAgentTask, Workspace};
 const TOBIN: &str = "codex/characters/tobin.md";
 const WEDDING: &str = "codex/events/the-wedding.md";
 const CALDER: &str = "codex/calendars/calder.toml";
-const LOCATION: &str = "codex/types/location.toml";
+const SUBTYPE: &str = "codex/types/location-city.toml";
 
 fn slug(s: &str) -> Slug {
     Slug::new(s).unwrap()
@@ -33,6 +33,7 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspa
         (TOBIN, "---\nid: tobin\ntype: character\nname: Tobin\n---\n\nA boatman.\n"),
         (WEDDING, "---\nid: the-wedding\ntype: event\nname: The wedding\n---\n"),
         (CALDER, "name = \"Calder\"\n\n[[month]]\nname = \"Thaw\"\ndays = 365\n"),
+        (SUBTYPE, "name = \"City\"\nplural = \"cities\"\nparent = \"location\"\n"),
     ] {
         fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
         fs::write(root.join(path), text).unwrap();
@@ -82,7 +83,7 @@ fn nothing_is_deleted_if_the_commit_before_fails(cx: &mut TestAppContext) {
     let deletes: [(&str, Delete); 5] = [
         (SCENE, |ws, _, cx| ws.delete_scene(&slug("untitled-scene"), cx)),
         (TOBIN, |ws, window, cx| ws.delete_entity(slug("tobin"), window, cx)),
-        (LOCATION, |ws, window, cx| ws.delete_entity_type(slug("location"), window, cx)),
+        (SUBTYPE, |ws, window, cx| ws.delete_entity_type(slug("location-city"), window, cx)),
         (WEDDING, |ws, window, cx| ws.delete_entity(slug("the-wedding"), window, cx)),
         (CALDER, |ws, window, cx| ws.delete_calendar(slug("calder"), window, cx)),
     ];

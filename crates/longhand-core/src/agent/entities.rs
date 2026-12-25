@@ -71,17 +71,32 @@ impl Project {
             }
         }
         self.check_entity_type(id, &ty)?;
-        let proposed = toml::to_string_pretty(&ty).map_err(|e| Error::serialize("entity type", e))?;
+        let is_builtin = crate::entity::builtins::is_builtin_top_level(id);
+        let disk_ty = if is_builtin {
+            crate::entity::builtins::overlay_for_disk(id, &ty)
+        } else {
+            ty.clone()
+        };
+        let proposed = toml::to_string_pretty(&disk_ty).map_err(|e| Error::serialize("entity type", e))?;
         let Some(current) = self.entity_type(id) else {
             let path = self.add_entity_type(id, ty)?;
             return Ok(WriteOutcome::Created { id: id.clone(), path: self.relative(&path) });
         };
         let unchanged = WriteOutcome::Unchanged { id: id.clone() };
-        if toml::to_string_pretty(current).ok().as_deref() == Some(proposed.as_str()) {
+        let current_disk = if is_builtin {
+            crate::entity::builtins::overlay_for_disk(id, current)
+        } else {
+            current.clone()
+        };
+        if toml::to_string_pretty(&current_disk).ok().as_deref() == Some(proposed.as_str()) {
             return Ok(unchanged);
         }
         let abs = self.entity_type_path(id);
-        let base = fs::read_to_string(&abs).map_err(|e| Error::io(&abs, e))?;
+        let base = if is_builtin && !abs.is_file() {
+            toml::to_string_pretty(&current_disk).map_err(|e| Error::serialize("entity type", e))?
+        } else {
+            fs::read_to_string(&abs).map_err(|e| Error::io(&abs, e))?
+        };
         if base == proposed {
             return Ok(unchanged);
         }

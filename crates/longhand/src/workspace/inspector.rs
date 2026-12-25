@@ -34,7 +34,6 @@ impl Workspace {
             self.schedule_save(window, cx);
         }
         self.inspector_dirty = false;
-        let fields = self.field_rows();
         let subject = match self.inspected() {
             Some(BinderRef::Section(id)) => self.project.structure.section(&id).map_or(Subject::None, |sec| {
                 let mut inherited_threads = Vec::new();
@@ -51,12 +50,15 @@ impl Workspace {
                     .values()
                     .map(|t| (t.id.clone(), t.title.clone()))
                     .collect();
+                let inherited_author = self.project.inherited_author_for_section(&sec.id);
                 Subject::Section(SectionInfo {
                     id: sec.id.clone(),
                     title: sec.title.clone(),
                     level: self.project.level_name(sec),
                     words: self.project.section_word_count(&sec.id),
                     synopsis: sec.synopsis.clone(),
+                    author: sec.author.clone(),
+                    inherited_author,
                     threads: sec.threads.clone(),
                     inherited_threads,
                     all_threads,
@@ -80,7 +82,6 @@ impl Workspace {
         };
         let annotations = self.annotation_list(cx);
         self.inspector.update(cx, |inspector, cx| {
-            inspector.fields = fields;
             inspector.set_subject(subject, cards, window, cx);
             inspector.set_annotations(annotations, cx);
         });
@@ -125,12 +126,23 @@ impl Workspace {
                 self.pane.open.as_ref().map(|open| (&open.target, &open.doc)),
                 Some((BinderRef::Scene(open), Doc::Scene(_))) if open == id
             );
+        let inherited_author = self.project.inherited_author_for_scene(id);
+        let location_slug = Slug::new("location").ok();
+        let mut locations: Vec<(Slug, String)> = self
+            .cards
+            .values()
+            .filter(|c| location_slug.as_ref().is_some_and(|loc| c.matches_type(loc)))
+            .map(|c| (c.id.clone(), c.name.clone()))
+            .collect();
+        locations.sort_by_cached_key(|(_, name)| name.to_lowercase());
         Some(SceneInfo {
             meta,
             show_title,
             mentions: self.project.mentions().entities_in(id),
             ambiguous,
             time: story.time,
+            inherited_author,
+            locations,
             threads: story.threads,
             inherited_threads: story.inherited_threads,
             event_threads: story.event_threads,
@@ -156,6 +168,10 @@ impl Workspace {
             .map(|reference| match reference {
                 Reference::ScenePov(scene) => {
                     let label = format!("POV of {}", self.scene_title(&scene));
+                    (BinderRef::Scene(scene), label, String::new())
+                }
+                Reference::SceneLocation(scene) => {
+                    let label = format!("Location of {}", self.scene_title(&scene));
                     (BinderRef::Scene(scene), label, String::new())
                 }
                 Reference::EntityField { entity, field } => {
@@ -214,18 +230,6 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         match event {
-            InspectorEvent::EditField { key, clear } => {
-                let Some(target) = self.inspected() else { return };
-                if *clear {
-                    self.clear_field(target, key, cx);
-                } else {
-                    self.edit_field(target, key, window, cx);
-                }
-            }
-            InspectorEvent::SetBoolField { key, value } => {
-                let Some(target) = self.inspected() else { return };
-                self.set_bool_field(target, key, *value, cx);
-            }
             InspectorEvent::SceneMetaChanged(meta) => {
                 if self.inspected_scene().as_ref() == Some(&meta.id) {
                     if self.planning.filters.missing_synopsis && self.inspector.read(cx).editing_synopsis(window, cx) {
@@ -236,6 +240,15 @@ impl Workspace {
             }
             InspectorEvent::SectionSynopsisChanged { section, synopsis } => {
                 self.section_synopsis_edited(section, synopsis, cx);
+            }
+            InspectorEvent::SectionAuthorChanged { section, author } => {
+                if let Err(e) = self.project.set_section_author(section, author.clone()) {
+                    self.report_error(e, cx);
+                } else {
+                    self.inspector_dirty = true;
+                    self.refresh_open_view(cx);
+                    self.schedule_commit(cx);
+                }
             }
             InspectorEvent::SectionThreadsChanged { section, threads } => {
                 if let Err(e) = self.project.set_section_threads(section, threads.clone()) {

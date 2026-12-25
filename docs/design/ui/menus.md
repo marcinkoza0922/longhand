@@ -74,8 +74,8 @@ Underline, Strikethrough, Small caps, Style…, Characters ▸, Paragraph ▸,
 Clear formatting · Quote (`Ctrl+Alt+Q`), Scene Break (`Ctrl+Shift+Enter`).
 
 **View.** Binder (`Ctrl+Alt+B`), Inspector (`Ctrl+Alt+I`), Bottom Panel
-(`Ctrl+Alt+J`) · Split Pane…, Open Selection in Other Pane, Close Pane
-(`Ctrl+W`) · Corkboard (`Ctrl+Alt+V C`), Outline (`Ctrl+Alt+V O`), Threads
+(`Ctrl+Alt+J`) · Split Pane…, Open Item in Other Pane, Close Pane
+(`Ctrl+W`, enabled when two panes are shown) · Corkboard (`Ctrl+Alt+V C`), Outline (`Ctrl+Alt+V O`), Threads
 (`Ctrl+Alt+V G`), Continuous Draft (`Ctrl+Alt+V R`) · Timeline
 (`Ctrl+Alt+V T`), Knowledge Matrix (`Ctrl+Alt+V K`), Findings
 (`Ctrl+Alt+V F`), Progress (`Ctrl+Alt+V P`), History (`Ctrl+Shift+H`) · Focus
@@ -95,7 +95,8 @@ linked name), Next and Previous Review Item (`F7`, `Shift+F7`) · Focus Binder,
 Editor, Other Pane (`F6`), Inspector, Bottom Panel (`Ctrl+1`–`Ctrl+4`).
 
 **Story.** Replaces the former Project, Codex and Revise menus: New Codex Entry
-(`Ctrl+Alt+E`) · Link to Entry… (`Ctrl+Alt+K`), Unlink Entry (`Ctrl+Alt+Shift+K`), Review
+(`Ctrl+Alt+E`) · Link to Entry… (`Ctrl+Alt+K`), Unlink Entry (`Ctrl+Alt+Shift+K`,
+enabled when the cursor is on a linked name), Review
 Mentions…, Mark Reviewed (`Ctrl+Alt+Enter`), Mark Up to Date · Comment
 (`Ctrl+Alt+M`), Suggestion (`Ctrl+Alt+Shift+M`), Project Review (`Ctrl+Shift+R`),
 Spelling and Grammar (`Ctrl+Shift+D`), Revision Pass ▸ (Start, Stop,

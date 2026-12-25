@@ -102,8 +102,6 @@ pub enum StoryEvent {
     FilterScenes(crate::manuscript::model::Filters),
     /// Follow a thread into the outline within the current section.
     OutlineThread(Slug),
-    FilterField(String),
-    EditField { target: BinderRef, key: String },
     /// Mount an inline prose editor for `scene` inside the active ReadingView,
     /// optionally focusing at byte offset `at`.
     MountEditor { scene: Slug, at: Option<usize> },

@@ -131,15 +131,8 @@ impl OutlineView {
         let place = self.selected_row();
         let filtered = self.manuscript.planning.filters != manuscript.planning.filters;
         let scope_changed = self.manuscript.scope_id != manuscript.scope_id;
-        // The schema may have been reordered or had a field removed.
-        // Rebind visible columns and sort keys by their durable IDs.
-        let state = (self.manuscript.fields != manuscript.fields).then(|| self.view_state());
         self.overview.enter(&self.manuscript, &manuscript);
         self.manuscript = manuscript;
-        if let Some(state) = state {
-            self.dropdown = None;
-            self.restore_view_state(&state, cx);
-        }
         if self.editing.as_ref().is_some_and(|editing| !self.item_exists(&editing.target)) {
             self.editing = None;
         }

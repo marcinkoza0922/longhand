@@ -91,8 +91,9 @@ impl Project {
             || meta.pov.is_some()
             || meta.time.is_some()
             || meta.goal_words.is_some()
+            || meta.location.is_some()
+            || meta.author.is_some()
             || !meta.threads.is_empty()
-            || !meta.custom.is_empty()
             || meta.status != crate::scene::SceneStatus::default()
             || !self.annotations(id).is_empty()
         {
@@ -110,7 +111,7 @@ impl Project {
         if !section.scenes.is_empty()
             || !self.structure.direct_children(Some(id)).is_empty()
             || !section.synopsis.trim().is_empty()
-            || !section.custom.is_empty()
+            || section.author.is_some()
             || self.book_settings(Some(id)).is_some()
         {
             return false;

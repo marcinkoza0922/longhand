@@ -32,21 +32,15 @@ pub enum FieldKind {
     #[serde(rename = "appearance_table")]
     AppearanceTable,
     Lexicon,
+    Travel,
 }
 
 impl FieldKind {
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 19] = [
         Self::Text, Self::Longtext, Self::Number, Self::Quantity, Self::Enum, Self::List,
         Self::Bool, Self::Date, Self::Time, Self::Ref, Self::Scene, Self::Section,
         Self::Thread, Self::Facts, Self::Knowledge, Self::Appearance, Self::AppearanceTable,
-        Self::Lexicon,
-    ];
-
-    /// Field kinds valid on manuscript levels and scenes (excludes Codex-only
-    /// knowledge-base, appearance, and event-timeline projections).
-    pub const MANUSCRIPT: [Self; 11] = [
-        Self::Text, Self::Longtext, Self::Number, Self::Quantity, Self::Enum, Self::List,
-        Self::Bool, Self::Date, Self::Ref, Self::Scene, Self::Section,
+        Self::Lexicon, Self::Travel,
     ];
 
     pub fn is_codex_only(self) -> bool {
@@ -59,6 +53,7 @@ impl FieldKind {
                 | Self::Appearance
                 | Self::AppearanceTable
                 | Self::Lexicon
+                | Self::Travel
         )
     }
 
@@ -82,6 +77,7 @@ impl FieldKind {
             Self::Appearance => "appearance",
             Self::AppearanceTable => "appearance_table",
             Self::Lexicon => "lexicon",
+            Self::Travel => "travel",
         }
     }
 
@@ -105,6 +101,7 @@ impl FieldKind {
             Self::Appearance => "Appearance",
             Self::AppearanceTable => "Appearance table",
             Self::Lexicon => "Lexicon",
+            Self::Travel => "Distances & travel",
         }
     }
 
@@ -231,7 +228,7 @@ impl Field {
                 FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::Quantity | FieldKind::List
                 | FieldKind::Bool | FieldKind::Date | FieldKind::Time | FieldKind::Enum | FieldKind::Scene
                 | FieldKind::Thread | FieldKind::Facts | FieldKind::Knowledge
-                | FieldKind::Appearance | FieldKind::AppearanceTable | FieldKind::Lexicon => false,
+                | FieldKind::Appearance | FieldKind::AppearanceTable | FieldKind::Lexicon | FieldKind::Travel => false,
             };
             if !valid {
                 return Err(Error::Invalid(format!("Unknown reference type “{to}”")));
@@ -305,7 +302,7 @@ impl Field {
             FieldKind::Lexicon => {
                 crate::entity::parse_lexicon(value).map_err(Error::Invalid)?;
             }
-            FieldKind::Facts | FieldKind::Knowledge => {}
+            FieldKind::Facts | FieldKind::Knowledge | FieldKind::Travel => {}
         }
         Ok(())
     }
@@ -336,7 +333,8 @@ impl Field {
             FieldKind::Thread => Some(&project.record::<crate::story::Thread>(&id)?.title),
             FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::Quantity | FieldKind::List
             | FieldKind::Bool | FieldKind::Date | FieldKind::Time | FieldKind::Enum | FieldKind::Facts
-            | FieldKind::Knowledge | FieldKind::Appearance | FieldKind::AppearanceTable | FieldKind::Lexicon => None,
+            | FieldKind::Knowledge | FieldKind::Appearance | FieldKind::AppearanceTable | FieldKind::Lexicon
+            | FieldKind::Travel => None,
         }
     }
 
@@ -354,7 +352,7 @@ impl Field {
             FieldKind::Bool => vec![("true".into(), "Yes".into()), ("false".into(), "No".into())],
             FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::Quantity | FieldKind::List
             | FieldKind::Date | FieldKind::Time | FieldKind::Facts | FieldKind::Knowledge
-            | FieldKind::Appearance | FieldKind::AppearanceTable | FieldKind::Lexicon => Vec::new(),
+            | FieldKind::Appearance | FieldKind::AppearanceTable | FieldKind::Lexicon | FieldKind::Travel => Vec::new(),
         }
     }
 
@@ -384,7 +382,7 @@ impl Field {
                 FieldKind::Text | FieldKind::Longtext => input.into(),
                 FieldKind::Enum | FieldKind::Ref | FieldKind::Scene | FieldKind::Section | FieldKind::Thread
                 | FieldKind::List | FieldKind::Facts | FieldKind::Knowledge
-                | FieldKind::Appearance | FieldKind::AppearanceTable | FieldKind::Lexicon => text.into(),
+                | FieldKind::Appearance | FieldKind::AppearanceTable | FieldKind::Lexicon | FieldKind::Travel => text.into(),
             }
         };
         self.validate(project, &value)?;

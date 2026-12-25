@@ -1,6 +1,6 @@
 //! The scene's form: Status, POV and Synopsis (plus Title when inspecting a
-//! scene from a planning or story view), and Place on timeline and Threads tucked
-//! behind a compact **More** summary row by default.
+//! scene from a planning or story view), and Location, Author, Place on
+//! timeline and Threads tucked behind a compact **More** summary row by default.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, Textarea};
@@ -41,6 +41,16 @@ impl Inspector {
                 field("Synopsis", Textarea::new(&self.synopsis).small().aria_label("Synopsis"), None, c)
                     .debug_selector(|| "inspector-synopsis".into()),
             )
+            .when(show_threads, |this| {
+                this.child(
+                    field("Location", self.render_location(&info.meta, cx), None, c)
+                        .debug_selector(|| "inspector-location".into()),
+                )
+                .child(
+                    field("Author", Input::new(&self.author).small().aria_label("Author"), None, c)
+                        .debug_selector(|| "inspector-author".into()),
+                )
+            })
             .when(show_time, |this| {
                 this.child(
                     self.render_time_field(info, c, cx)
@@ -81,9 +91,48 @@ impl Inspector {
             })
     }
 
-    /// Compact summary of Place on timeline and Threads shown on the collapsed More row.
-    fn more_summary(info: &SceneInfo) -> Option<String> {
+    fn render_location(&self, meta: &SceneMeta, cx: &mut Context<Self>) -> Div {
+        h_flex()
+            .gap_1()
+            .child(
+                div().debug_selector(|| "scene-location".into()).flex_1().min_w_0().child(
+                    Select::new(&self.location)
+                        .small()
+                        .menu_width(px(240.))
+                        .accessibility_label("Location")
+                        .search_placeholder("Search or type a new name…"),
+                ),
+            )
+            .when_some(meta.location.as_ref().filter(|id| self.cards.get(id).is_some()).cloned(), |row, id| {
+                row.child(
+                    Button::new("inspector-open-location")
+                        .small()
+                        .ghost()
+                        .icon(IconName::ArrowRight)
+                        .tooltip("Open the scene's location")
+                        .on_click(cx.listener(move |_, _, _, cx| {
+                            cx.emit(InspectorEvent::Open(BinderRef::Entity(id.clone())))
+                        })),
+                )
+            })
+    }
+
+    /// Compact summary of Location, Author, Place on timeline and Threads shown on the collapsed More row.
+    fn more_summary(&self, info: &SceneInfo) -> Option<String> {
         let mut parts = Vec::new();
+        if let Some(id) = &info.meta.location {
+            let name = info
+                .locations
+                .iter()
+                .find(|(loc_id, _)| loc_id == id)
+                .map(|(_, n)| n.clone())
+                .or_else(|| self.cards.get(id).map(|c| c.name.clone()))
+                .unwrap_or_else(|| id.to_string());
+            parts.push(name);
+        }
+        if let Some(author) = info.meta.author.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            parts.push(author.to_owned());
+        }
         match &info.time {
             TimeShown::Own(date) | TimeShown::FromEvents(date) => parts.push(date.clone()),
             TimeShown::Undated | TimeShown::Wrong(_) => {}
@@ -98,11 +147,15 @@ impl Inspector {
 
     /// More (with a compact summary when collapsed), or Less when expanded.
     fn render_more(&self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
-        let summary = (!self.more).then(|| Self::more_summary(info)).flatten();
+        let summary = (!self.more).then(|| self.more_summary(info)).flatten();
         let (label, icon, tip) = match (self.more, &summary) {
-            (true, _) => ("Less", IconName::ChevronUp, "Hide place on timeline and threads".to_owned()),
-            (false, Some(s)) => ("More", IconName::ChevronDown, format!("Show place on timeline and threads · {s}")),
-            (false, None) => ("More", IconName::ChevronDown, "Show place on timeline and threads".to_owned()),
+            (true, _) => ("Less", IconName::ChevronUp, "Hide location, author, place on timeline and threads".to_owned()),
+            (false, Some(s)) => {
+                ("More", IconName::ChevronDown, format!("Show location, author, place on timeline and threads · {s}"))
+            }
+            (false, None) => {
+                ("More", IconName::ChevronDown, "Show location, author, place on timeline and threads".to_owned())
+            }
         };
         h_flex()
             .id("inspector-more")

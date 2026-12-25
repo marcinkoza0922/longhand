@@ -123,7 +123,7 @@ impl SettingsSource for NovelSource {
         let ws = self.workspace.upgrade()?;
         let project = &ws.read(cx).project;
         let path = project.root().join(MANIFEST_FILE);
-        project.problems.iter().find(|p| p.path == path && !p.is_template_warning() && !p.is_field_warning())
+        project.problems.iter().find(|p| p.path == path && !p.is_template_warning())
             .map(|p| p.message.clone().into())
     }
 

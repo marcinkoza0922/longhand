@@ -24,7 +24,6 @@ pub struct Filters {
     pub thread: Option<Slug>,
     pub status: Option<SceneStatus>,
     pub missing_synopsis: bool,
-    pub custom: BTreeMap<String, super::custom::Condition>,
 }
 
 impl Filters {
@@ -37,9 +36,6 @@ impl Filters {
             && self.thread.as_ref().is_none_or(|id| scene.threads.iter().any(|t| t.id == *id))
             && self.status.is_none_or(|status| scene.meta.status == status)
             && (!self.missing_synopsis || scene.meta.synopsis.trim().is_empty())
-            && self.custom.iter().all(|(id, condition)| {
-                scene.answers.get(id).is_some_and(|answer| condition.matches(answer.as_ref()))
-            })
     }
 
     pub fn toggle_thread(&mut self, id: &Slug) {

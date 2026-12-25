@@ -25,6 +25,20 @@ impl EntitySheet {
                 self.type_label = label;
                 cx.notify();
             }
+            let hidden_keys: Vec<String> = project
+                .entity_type_resolved_fields(&self.meta.kind)
+                .into_iter()
+                .filter(|f| f.hidden)
+                .map(|f| f.def.key)
+                .collect();
+            if self.hidden_keys != hidden_keys {
+                self.hidden_keys = hidden_keys;
+                self.others = fields::other_fields_excluding(&self.meta, self.ty.as_ref(), &self.hidden_keys)
+                    .into_iter()
+                    .map(|(key, text)| (fields::humanize(&key), text))
+                    .collect();
+                cx.notify();
+            }
         }
         let mut events: Vec<(String, String)> = project
             .records::<longhand_core::story::Event>()
@@ -109,6 +123,16 @@ impl EntitySheet {
         cx: &mut Context<Self>,
     ) {
         self.ty = Some(ty);
+        self.hidden_keys = if self.note.is_none() {
+            project
+                .entity_type_resolved_fields(&self.meta.kind)
+                .into_iter()
+                .filter(|f| f.hidden)
+                .map(|f| f.def.key)
+                .collect()
+        } else {
+            Vec::new()
+        };
         self.build_form(window, cx);
         self.update_targets(project, cx);
         self.set_type_family(project, window, cx);
@@ -132,8 +156,8 @@ impl EntitySheet {
             fields.push(field);
             subscriptions.extend(subscription);
         }
-        let (meta, ty) = (&self.meta, &self.ty);
-        let others = fields::other_fields(meta, ty.as_ref())
+        let (meta, ty, hidden) = (&self.meta, &self.ty, &self.hidden_keys);
+        let others = fields::other_fields_excluding(meta, ty.as_ref(), hidden)
             .into_iter()
             .map(|(key, text)| (fields::humanize(&key), text))
             .collect();
@@ -218,7 +242,8 @@ impl EntitySheet {
             | FieldKind::Knowledge
             | FieldKind::Appearance
             | FieldKind::AppearanceTable
-            | FieldKind::Lexicon => "".into(),
+            | FieldKind::Lexicon
+            | FieldKind::Travel => "".into(),
         };
         let line = |text: String, window: &mut Window, cx: &mut Context<Self>| {
             let input = cx.new(|cx| {
@@ -367,7 +392,8 @@ impl EntitySheet {
             | FieldKind::Knowledge
             | FieldKind::Appearance
             | FieldKind::AppearanceTable
-            | FieldKind::Lexicon => (Control::Ref, Vec::new()),
+            | FieldKind::Lexicon
+            | FieldKind::Travel => (Control::Ref, Vec::new()),
         };
         let targets = if def.kind == FieldKind::Enum && def.multiple {
             def.options.iter().map(|o| (o.clone(), o.clone())).collect()

@@ -121,9 +121,6 @@ fn date_anchored_knowledge_resolves_in_story_order_and_at_point() {
 #[test]
 fn knowledge_field_is_singleton_and_codex_only() {
     let (_dir, mut project) = temp_project();
-    assert!(project.set_fields(vec![crate::fields::Field::new("scene", "k", "K", FieldKind::Knowledge)]).is_err());
-    assert!(project.set_fields(vec![crate::fields::Field::new("scene", "f", "F", FieldKind::Facts)]).is_err());
-
     let mut ty = project.entity_type(&slug("character")).unwrap().clone();
     ty.fields.push(FieldDef::new("extra_knowledge", FieldKind::Knowledge));
     assert!(project.save_entity_type(&slug("character"), ty).is_err());

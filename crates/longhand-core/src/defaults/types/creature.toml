@@ -1,0 +1,66 @@
+name = "Creature"
+plural = "creatures"
+icon = "paw-print"
+
+[[field]]
+key = "aliases"
+kind = "list"
+help = "Other names for this creature. Used for automatic links."
+
+[[field]]
+key = "kind"
+name = "Kind"
+kind = "enum"
+allow_custom = true
+options = ["animal", "monster", "mount", "pest", "spirit", "construct", "other"]
+
+[[field]]
+key = "habitat"
+name = "Habitat"
+kind = "text"
+help = "Typical environment or biome."
+
+[[field]]
+key = "preferred_climate"
+name = "Preferred climate"
+kind = "enum"
+allow_custom = true
+options = ["tropical", "arid", "mediterranean", "temperate", "continental", "oceanic", "alpine", "polar", "subterranean", "vacuum", "toxic", "artificial", "other"]
+
+[[field]]
+key = "lifespan"
+name = "Lifespan"
+kind = "text"
+
+[[field]]
+key = "typical_height"
+name = "Typical size"
+kind = "quantity"
+dimension = "length"
+
+[[field]]
+key = "typical_mass"
+name = "Typical mass"
+kind = "quantity"
+dimension = "mass"
+
+[[field]]
+key = "diet"
+name = "Diet"
+kind = "text"
+
+[[field]]
+key = "traits"
+name = "Traits & behavior"
+kind = "list"
+
+[[field]]
+key = "summary"
+kind = "longtext"
+metadata = true
+
+[[field]]
+key = "facts"
+name = "Facts & ecology"
+kind = "facts"
+help = "Canonical facts about this creature."

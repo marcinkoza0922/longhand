@@ -23,11 +23,25 @@ fn refuses_bad_writes_before_writing() {
     assert!(h.err("add_annotation", json!({ "scene": "nowhere", "kind": "comment", "quote": "x", "body": "y" })).contains("no scene"));
     assert!(h.err("add_annotation", json!({ "scene": "dockside", "kind": "comment", "quote": "tide", "body": "y", "reply_to": "abcd" })).contains("without `quote`"));
 
-    assert!(h.err("upsert_entity_type", json!({ "id": "ship", "fields": [] })).contains("give its `name`"));
-    let kind = h.err("upsert_entity_type", json!({ "id": "ship", "name": "Ship", "fields": [{ "key": "tonnage", "kind": "weight" }] }));
+    let top_level = h.err("upsert_entity_type", json!({ "id": "ship", "name": "Ship", "fields": [] }));
+    assert!(
+        top_level.contains("top-level Codex types are built in")
+            && top_level.contains("character")
+            && top_level.contains("concept")
+            && top_level.contains("race")
+            && top_level.contains("creature")
+            && top_level.contains("plant"),
+        "{top_level}"
+    );
+    let missing_parent = h.err("upsert_entity_type", json!({ "id": "ship", "parent": "nonexistent", "name": "Ship", "fields": [] }));
+    assert!(missing_parent.contains("does not exist"), "{missing_parent}");
+    assert!(h.err("upsert_entity_type", json!({ "id": "vehicle-ship", "parent": "vehicle", "fields": [] })).contains("give its `name`"));
+    let kind = h.err("upsert_entity_type", json!({ "id": "vehicle-ship", "parent": "vehicle", "name": "Ship", "fields": [{ "key": "tonnage", "kind": "weight" }] }));
     assert!(kind.contains("field 1 isn't valid") && kind.contains("unknown variant"), "{kind}");
-    let key = h.err("upsert_entity_type", json!({ "id": "ship", "name": "Ship", "fields": [{ "key": "x", "kind": "text", "colour": "red" }] }));
+    let key = h.err("upsert_entity_type", json!({ "id": "vehicle-ship", "parent": "vehicle", "name": "Ship", "fields": [{ "key": "x", "kind": "text", "colour": "red" }] }));
     assert!(key.contains("unknown key `colour`"), "{key}");
+    let bad_builtin = h.err("upsert_entity_type", json!({ "id": "character", "fields": [{ "key": "first_name", "kind": "number" }] }));
+    assert!(bad_builtin.contains("built-in field `first_name`") && bad_builtin.contains("hidden_fields"), "{bad_builtin}");
 
     assert!(h.err("resolve_annotation", json!({ "scene": "dockside", "id": "zzzz" })).contains("no annotation `zzzz`"));
     // There's no tool that writes to a scene at all.
@@ -76,16 +90,44 @@ fn upserts_entities_and_proposes_changes_to_the_writers() {
 fn creates_types_and_proposes_type_changes() {
     let mut h = Harness::new();
     let created = h.ok("upsert_entity_type", json!({
-        "id": "ship", "name": "Ship",
+        "id": "vehicle-ship", "name": "Ship", "parent": "vehicle",
         "fields": [{ "key": "home_port", "kind": "ref", "to": "location" }, { "key": "rig", "kind": "enum", "options": ["brig", "sloop"] }],
     }));
-    assert!(created.contains("Created entity type `ship`"), "{created}");
-    assert!(h.ok("list_entity_types", json!({})).contains("codex/ships/"));
-    h.ok("upsert_entity", json!({ "type": "ship", "name": "The Gull", "fields": { "home_port": "port-calder", "rig": "sloop" } }));
+    assert!(created.contains("Created entity type `vehicle-ship`"), "{created}");
+    assert!(h.ok("list_entity_types", json!({})).contains("codex/vehicle-ships/"));
+    h.ok("upsert_entity", json!({ "type": "vehicle-ship", "name": "The Gull", "fields": { "home_port": "port-calder", "rig": "sloop" } }));
 
-    let proposed = h.ok("upsert_entity_type", json!({ "id": "character", "fields": [{ "key": "aliases", "kind": "list" }], "note": "Simpler." }));
+    let proposed = h.ok("upsert_entity_type", json!({ "id": "character", "fields": [{ "key": "nickname", "kind": "text" }], "note": "Useful." }));
     assert!(proposed.contains("proposal `p-"), "{proposed}");
     assert!(h.ok("list_proposals", json!({})).contains("entity type `character`"));
+
+    // Updating a built-in type ignores matching built-in field keys, locks name/plural/parent,
+    // and supports hidden_fields.
+    let hidden = h.ok("upsert_entity_type", json!({
+        "id": "character",
+        "name": "Ignored Name",
+        "plural": "ignored-plural",
+        "hidden_fields": ["appearance"],
+        "fields": [{ "key": "first_name", "kind": "text" }, { "key": "nickname", "kind": "text" }],
+        "note": "Hide appearance."
+    }));
+    assert!(hidden.contains("proposal `p-"), "{hidden}");
+    let char_prop = h.server.project.proposals().0.into_iter().find(|p| p.path == "codex/types/character.toml").unwrap();
+    assert!(char_prop.proposed.contains("hidden_fields = [\"appearance\"]"), "{}", char_prop.proposed);
+    assert!(char_prop.proposed.contains("nickname"), "{}", char_prop.proposed);
+    assert!(!char_prop.proposed.contains("Ignored Name"), "{}", char_prop.proposed);
+    assert!(!char_prop.proposed.contains("ignored-plural"), "{}", char_prop.proposed);
+
+    // Subtypes support shown_fields to re-show an ancestor-hidden field.
+    let shown = h.ok("upsert_entity_type", json!({
+        "id": "vehicle-ship-shown",
+        "name": "Shown Ship",
+        "parent": "vehicle-ship",
+        "shown_fields": ["rig"],
+        "fields": [],
+    }));
+    assert!(shown.contains("Created entity type `vehicle-ship-shown`"), "{shown}");
+    assert!(h.ok("list_entity_types", json!({})).contains("shown_fields = [\"rig\"]"));
 }
 
 #[test]

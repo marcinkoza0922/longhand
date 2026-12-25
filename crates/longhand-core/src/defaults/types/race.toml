@@ -1,11 +1,11 @@
-name = "Species"
-plural = "species"
-icon = "paw-print"
+name = "Race"
+plural = "races"
+icon = "dna"
 
 [[field]]
 key = "aliases"
 kind = "list"
-help = "Other names for this species or people. Used for automatic links."
+help = "Other names for this race or people. Used for automatic links."
 
 [[field]]
 key = "lifespan"
@@ -47,7 +47,7 @@ key = "appearance_table"
 name = "Appearance table"
 kind = "appearance_table"
 metadata = true
-help = "Physical traits shown in the Appearance menu for characters of this species. Leave empty to use the Human default."
+help = "Physical traits shown in the Appearance menu for characters of this race. Leave empty to use the Human default."
 
 [[field]]
 key = "default_travel_mode"
@@ -64,4 +64,4 @@ metadata = true
 key = "facts"
 name = "Facts & biology"
 kind = "facts"
-help = "Canonical facts about this species."
+help = "Canonical facts about this race."

@@ -338,37 +338,22 @@ fn manuscript_with_titles(project: &Project, docs: &mut Vec<Doc>) {
 }
 
 fn manuscript(project: &Project, docs: &mut Vec<Doc>, planning: bool) {
-    let fields = |target: &str, values: &crate::fields::Values| {
-        project.manifest.manuscript.fields.iter().filter(|f| f.target == target).map(|f| {
-            let text = values.get(&f.key).map_or_else(|| f.name.clone(), |v| {
-                format!("{} — {}", f.name, f.display(project, v))
-            });
-            (Field::Value(f.key.clone()), text)
-        }).collect()
-    };
-    let leaf_fields = |leaf: Option<&Slug>, values: &crate::fields::Values| {
-        project
-            .manifest
-            .manuscript
-            .fields
-            .iter()
-            .filter(|f| f.matches_leaf(leaf))
-            .map(|f| {
-                let text = values.get(&f.key).map_or_else(|| f.name.clone(), |v| {
-                    format!("{} — {}", f.name, f.display(project, v))
-                });
-                (Field::Value(f.key.clone()), text)
-            })
-            .collect()
-    };
     let scene_doc = |id: &Slug, group: &str| {
         let scene = project.scene(id)?;
         let title = scene.meta().title.clone();
-        let leaf = project.scene_level(id).map(|l| &l.id);
         Some(if planning {
+            let mut fields = Vec::new();
+            if let Some(loc) = &scene.meta().location {
+                let name = project.entity(loc).map_or_else(|| loc.to_string(), |e| e.meta().name.clone());
+                fields.push((Field::Value("location".into()), format!("Location — {name}")));
+            }
+            let author = project.effective_author_for_scene(id, None);
+            if !author.is_empty() {
+                fields.push((Field::Value("author".into()), format!("Author — {author}")));
+            }
             Doc {
                 target: DocRef::Scene(id.clone()), title, group: group.to_owned(),
-                fields: leaf_fields(leaf, &scene.meta().custom),
+                fields,
             }
         } else {
             Doc::scene(id.clone(), title, group, scene.prose())
@@ -377,11 +362,15 @@ fn manuscript(project: &Project, docs: &mut Vec<Doc>, planning: bool) {
     let places = project.chapter_places();
     for section in &project.structure.sections {
         if planning && !section.is_file(project.levels()) {
+            let mut fields = Vec::new();
+            if let Some(author) = section.author.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                fields.push((Field::Value("author".into()), format!("Author — {author}")));
+            }
             docs.push(Doc {
                 target: DocRef::Section(section.id.clone()),
                 title: section.title.clone(),
                 group: "Sections".into(),
-                fields: fields(&format!("level:{}", section.level), &section.custom),
+                fields,
             });
         }
         docs.extend(section.scenes.iter().filter_map(|id| {
@@ -459,7 +448,8 @@ fn sheet_fields(ty: Option<&EntityType>, meta: &EntityMeta) -> Vec<(Field, Strin
                 | FieldKind::Knowledge
                 | FieldKind::Appearance
                 | FieldKind::AppearanceTable
-                | FieldKind::Lexicon,
+                | FieldKind::Lexicon
+                | FieldKind::Travel,
                 _,
             ) => {}
         }

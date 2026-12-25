@@ -194,7 +194,7 @@ fn hand_made_lists_keep_everything() {
                 excluded: false,
                 hint: None,
                 template: None,
-                custom: Default::default(),
+                author: None,
                 level: slug(&format!("l{}", random.below(5))),
                 id: slug(&format!("x{ix}")),
                 parent: (random.below(3) > 0).then(|| slug(&format!("x{}", random.below(count + 1)))),

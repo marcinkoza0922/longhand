@@ -71,7 +71,7 @@ pub fn is_canonical_field(def: &FieldDef) -> bool {
     !def.metadata
         && !matches!(
             def.kind,
-            FieldKind::Facts | FieldKind::Knowledge | FieldKind::AppearanceTable | FieldKind::Lexicon
+            FieldKind::Facts | FieldKind::Knowledge | FieldKind::AppearanceTable | FieldKind::Lexicon | FieldKind::Travel
         )
 }
 

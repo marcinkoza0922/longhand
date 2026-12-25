@@ -1,5 +1,4 @@
-//! Split editor for manuscript planning fields and
-//! Codex types (`docs/design/ui/novel-settings.md`).
+//! Split editor for Codex types and fields (`docs/design/ui/novel-settings.md`).
 
 use std::collections::HashSet;
 
@@ -18,7 +17,6 @@ pub(in crate::workspace) use codex::codex_delete_block_reason;
 mod dragging;
 mod editor;
 mod field_dialog;
-mod level;
 mod list;
 mod tree;
 mod tree_rows;
@@ -26,37 +24,18 @@ mod tree_rows;
 /// What is selected in the left-hand schema tree.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum SchemaNode {
-    Project,
-    Level(Slug),
-    MissingLevel(String),
     Codex,
     CodexType(Slug),
 }
 
 impl SchemaNode {
     pub(super) fn from_target(target: &str) -> Self {
-        if target == "project" {
-            return Self::Project;
-        }
-        if target == "codex" {
-            return Self::Codex;
-        }
-        if target == "scene"
-            && let Ok(slug) = Slug::new("scene")
-        {
-            return Self::Level(slug);
-        }
-        if let Some(id) = target.strip_prefix("level:")
-            && let Ok(slug) = Slug::new(id)
-        {
-            return Self::Level(slug);
-        }
         if let Some(id) = target.strip_prefix("codex:")
             && let Ok(slug) = Slug::new(id)
         {
             return Self::CodexType(slug);
         }
-        Self::MissingLevel(target.to_owned())
+        Self::Codex
     }
 }
 
@@ -86,7 +65,7 @@ impl Page {
     pub(super) fn new(workspace: WeakEntity<Workspace>) -> Self {
         Self {
             workspace,
-            node: SchemaNode::Project,
+            node: SchemaNode::Codex,
             collapsed: HashSet::new(),
             expanded_types: HashSet::new(),
             expand_selected_ancestors: false,
@@ -137,10 +116,7 @@ impl Page {
     pub(super) fn codex_id(&self) -> Option<Slug> {
         match &self.node {
             SchemaNode::CodexType(id) => Some(id.clone()),
-            SchemaNode::Project
-            | SchemaNode::Level(_)
-            | SchemaNode::MissingLevel(_)
-            | SchemaNode::Codex => None,
+            SchemaNode::Codex => None,
         }
     }
 
@@ -154,40 +130,16 @@ impl Page {
                 .map(|def| def.field(&target))
                 .collect();
         }
-        p.manifest.manuscript.fields.clone()
-    }
-
-    pub(super) fn definitions_for(&self, target: &str, p: &Project) -> Vec<Field> {
-        if let Some(id) = target.strip_prefix("codex:").and_then(|s| Slug::new(s).ok()) {
-            return p
-                .entity_type(&id)
-                .into_iter()
-                .flat_map(|ty| &ty.fields)
-                .map(|def| def.field(target))
-                .collect();
-        }
-        p.manifest
-            .manuscript
-            .fields
-            .iter()
-            .filter(|f| f.target == target || (target == "level:scene" && f.target == "scene"))
-            .cloned()
-            .collect()
+        Vec::new()
     }
 
     pub(super) fn target_title(&self, target: &str, p: &Project) -> String {
-        if target == "scene" {
-            return "Scene".into();
-        }
         if let Some(id) = target.strip_prefix("codex:").and_then(|s| Slug::new(s).ok())
             && let Some(ty) = p.entity_type(&id)
         {
             return ty.name.clone();
         }
-        p.levels()
-            .field_types()
-            .find(|level| target.strip_prefix("level:") == Some(level.id.as_str()))
-            .map_or_else(|| format!("Missing {target}"), |l| l.name.clone())
+        "Codex".into()
     }
 
     /// Toggle collapse/expand on a tree row.
@@ -216,21 +168,12 @@ impl Render for Page {
         let Some(ws) = self.workspace.upgrade() else {
             return v_flex().size_full();
         };
-        let project_levels_missing = match &self.node {
-            SchemaNode::Level(id) => ws.read(cx).project.levels().field_type(id).is_none(),
+        let missing_type = match &self.node {
             SchemaNode::CodexType(id) => ws.read(cx).project.entity_type(id).is_none(),
-            SchemaNode::Project | SchemaNode::MissingLevel(_) | SchemaNode::Codex => false,
+            SchemaNode::Codex => false,
         };
-        if project_levels_missing {
-            match &self.node {
-                SchemaNode::Level(_) => {
-                    self.node = SchemaNode::Project;
-                }
-                SchemaNode::CodexType(_) => {
-                    self.node = SchemaNode::Codex;
-                }
-                SchemaNode::Project | SchemaNode::MissingLevel(_) | SchemaNode::Codex => {}
-            }
+        if missing_type {
+            self.node = SchemaNode::Codex;
         }
 
         if std::mem::take(&mut self.expand_selected_ancestors)
@@ -247,9 +190,6 @@ impl Render for Page {
         let p = &ws.read(cx).project;
         let tree = self.render_tree(p, cx);
         let detail = match self.node.clone() {
-            SchemaNode::Project => self.render_project_root(p, cx),
-            SchemaNode::Level(id) => self.render_level_detail(&id, p, cx),
-            SchemaNode::MissingLevel(target) => self.render_missing_detail(&target, p, cx),
             SchemaNode::Codex => self.render_codex_root(p, cx),
             SchemaNode::CodexType(id) => self.render_codex_type(&id, p, cx),
         };
@@ -281,6 +221,34 @@ impl Render for Page {
 }
 
 impl Workspace {
+    pub(super) fn refresh_open_schemas(&mut self, id: &Slug, window: &mut Window, cx: &mut Context<Self>) {
+        for pane in self.panes() {
+            let (sheet, schema) = match pane.open.as_ref().map(|o| &o.doc) {
+                Some(Doc::Entity(sheet))
+                    if sheet
+                        .read(cx)
+                        .entity_type()
+                        .and_then(|t| t.id.as_ref())
+                        .is_some_and(|open_id| self.project.entity_type_is_or_subtype_of(open_id, id)) =>
+                {
+                    let open_id = sheet.read(cx).meta(cx).kind;
+                    (sheet, self.project.resolved_entity_type(&open_id))
+                }
+                Some(Doc::Note(NoteDoc::Fields { sheet, meta }))
+                    if meta
+                        .kind()
+                        .is_some_and(|open_id| self.project.entity_type_is_or_subtype_of(&open_id, id)) =>
+                {
+                    (sheet, self.note_type(meta))
+                }
+                _ => continue,
+            };
+            if let Some(schema) = schema {
+                sheet.update(cx, |sheet, cx| sheet.set_schema(schema, &self.project, window, cx));
+            }
+        }
+    }
+
     pub(super) fn save_schema(
         &mut self,
         id: &Slug,
@@ -309,31 +277,7 @@ impl Workspace {
                 self.open_entity(eid, false, window, cx);
             }
         }
-        for pane in self.panes() {
-            let (sheet, schema) = match pane.open.as_ref().map(|o| &o.doc) {
-                Some(Doc::Entity(sheet))
-                    if sheet
-                        .read(cx)
-                        .entity_type()
-                        .and_then(|t| t.id.as_ref())
-                        .is_some_and(|open_id| self.project.entity_type_is_or_subtype_of(open_id, &new_id)) =>
-                {
-                    let open_id = sheet.read(cx).meta(cx).kind;
-                    (sheet, self.project.resolved_entity_type(&open_id))
-                }
-                Some(Doc::Note(NoteDoc::Fields { sheet, meta }))
-                    if meta
-                        .kind()
-                        .is_some_and(|open_id| self.project.entity_type_is_or_subtype_of(&open_id, &new_id)) =>
-                {
-                    (sheet, self.note_type(meta))
-                }
-                _ => continue,
-            };
-            if let Some(schema) = schema {
-                sheet.update(cx, |sheet, cx| sheet.set_schema(schema, &self.project, window, cx));
-            }
-        }
+        self.refresh_open_schemas(&new_id, window, cx);
         self.codex_changed(cx);
         self.search_changed(cx);
         self.refresh_planning(cx);

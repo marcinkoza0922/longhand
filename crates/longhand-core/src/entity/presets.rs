@@ -1,9 +1,14 @@
 //! Genre and world-setting Codex schema presets offered when creating a new project.
+//!
+//! Every preset keeps all 16 built-in top-level types and the 3 default
+//! character subtypes, customizing only `show_when_empty` and adding optional
+//! starter subtypes.
 
 use crate::Slug;
-use crate::entity::{DEFAULT_TYPES, EntityType, FieldDef, FieldKind};
+use crate::entity::{EntityType, FieldDef, FieldKind, builtins};
 
-/// Broad genre categories that tailor the initial Codex entity types.
+/// Broad genre categories that tailor which built-in types and starter subtypes
+/// are shown in a new project.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum GenrePreset {
     #[default]
@@ -38,12 +43,12 @@ impl GenrePreset {
 
     pub const fn description(self) -> &'static str {
         match self {
-            Self::General => "Characters, Places, Items, and Factions",
-            Self::Fantasy => "Adds Magic, Creatures, and Lore",
-            Self::SciFi => "Adds Technology, Vessels, and Species",
-            Self::Mystery => "Adds Clues and Leads alongside Characters and Places",
-            Self::Historical => "Adds Period Notes and Alternate History",
-            Self::Nonfiction => "People, Places, Concepts, and Sources",
+            Self::General => "Characters, Locations, and Events",
+            Self::Fantasy => "Shows Magic, Races, Creatures, and Plants",
+            Self::SciFi => "Shows Technology, Vehicles, Races, and Starship subtype",
+            Self::Mystery => "Shows Items, Factions, and adds Clues and Leads subtypes",
+            Self::Historical => "Shows Polities, Institutions, Cultures, and Period Note subtype",
+            Self::Nonfiction => "Shows Institutions, Concepts, and Source subtype",
         }
     }
 }
@@ -69,178 +74,118 @@ impl WorldSetting {
     pub const fn description(self) -> &'static str {
         match self {
             Self::RealWorld => "Standard Gregorian calendar and real-world baseline",
-            Self::SecondaryWorld => "Adds worldbuilding types (Lore, Cultures / Species) for invented settings",
+            Self::SecondaryWorld => "Shows Polities, Cultures, Races, and Languages with Lore subtype",
         }
     }
 }
 
-/// Build the recommended starter Codex entity types for `(genre, world)`.
+/// Build the starter Codex entity types for `(genre, world)`.
+///
+/// Always includes all 16 built-in top-level types plus the 3 default
+/// character subtypes. Genre and world settings only toggle `show_when_empty`
+/// on relevant built-ins and append starter subtypes.
 pub fn codex_preset_types(genre: GenrePreset, world: WorldSetting) -> Vec<(Slug, EntityType)> {
-    let mut types = default_parsed_types();
+    let mut types = builtins::builtin_types();
+    types.extend(builtins::default_subtypes());
+
+    let show = |types: &mut Vec<(Slug, EntityType)>, ids: &[&str]| {
+        for (id, ty) in types.iter_mut() {
+            if ids.contains(&id.as_str()) {
+                ty.show_when_empty = Some(true);
+            }
+        }
+    };
 
     match genre {
         GenrePreset::General => {
             if world == WorldSetting::SecondaryWorld {
-                types.push(make_type(
-                    "lore",
+                show(&mut types, &["polity", "culture", "race", "language"]);
+                types.push(make_subtype(
+                    "concept",
+                    "concept-lore",
                     "Lore",
                     "lore",
-                    "book-open",
-                    vec![
-                        text_field("era", "Era / Period"),
-                        longtext_field("summary", "Summary"),
-                        facts_field(),
-                    ],
-                ));
-                types.push(make_type(
-                    "culture",
-                    "Culture",
-                    "cultures",
-                    "globe",
-                    vec![
-                        text_field("region", "Region"),
-                        longtext_field("customs", "Customs & traditions"),
-                        facts_field(),
-                    ],
+                    vec![text_field("era", "Era / Period")],
                 ));
             }
         }
         GenrePreset::Fantasy => {
-            types.push(make_type(
-                "magic",
-                "Magic",
-                "magic",
-                "sparkles",
-                vec![longtext_field("summary", "Description"), facts_field()],
-            ));
-            types.push(make_type(
-                "creature",
-                "Creature",
-                "creatures",
-                "paw-print",
-                vec![
-                    text_field("habitat", "Habitat"),
-                    longtext_field("traits", "Traits & behavior"),
-                    facts_field(),
-                ],
-            ));
+            show(&mut types, &["magic", "race", "creature", "plant"]);
             if world == WorldSetting::SecondaryWorld {
-                types.push(make_type(
-                    "lore",
+                show(&mut types, &["polity", "culture"]);
+                types.push(make_subtype(
+                    "concept",
+                    "concept-lore",
                     "Lore",
                     "lore",
-                    "book-open",
-                    vec![
-                        text_field("era", "Era / Age"),
-                        longtext_field("summary", "Summary"),
-                        facts_field(),
-                    ],
+                    vec![text_field("era", "Era / Age")],
                 ));
             }
         }
         GenrePreset::SciFi => {
-            types.push(make_type(
-                "technology",
-                "Technology",
-                "technology",
-                "cpu",
-                vec![
-                    text_field("limits", "Constraints"),
-                    longtext_field("function", "How it works"),
-                    facts_field(),
-                ],
+            show(&mut types, &["technology", "vehicle", "race", "creature", "polity"]);
+            types.push(make_subtype(
+                "vehicle",
+                "vehicle-starship",
+                "Starship",
+                "starships",
+                Vec::new(),
             ));
         }
         GenrePreset::Mystery => {
-            types.push(make_type(
-                "clue",
+            show(&mut types, &["item", "faction"]);
+            types.push(make_subtype(
+                "item",
+                "item-clue",
                 "Clue",
                 "clues",
-                "search",
                 vec![
                     enum_field("status", "Status", &["Unexamined", "Investigating", "Verified", "Red herring"]),
-                    ref_field("found_at", "Found at", "place"),
+                    ref_field("found_at", "Found at", "location"),
                     ref_field("linked_to", "Points to", "character"),
-                    facts_field(),
                 ],
             ));
-            types.push(make_type(
-                "lead",
+            types.push(make_subtype(
+                "concept",
+                "concept-lead",
                 "Lead",
                 "leads",
-                "compass",
-                vec![
-                    enum_field("status", "Status", &["Open", "Dead end", "Solved"]),
-                    longtext_field("summary", "Summary"),
-                    facts_field(),
-                ],
+                vec![enum_field("status", "Status", &["Open", "Dead end", "Solved"])],
             ));
         }
         GenrePreset::Historical => {
-            types.push(make_type(
-                "era-note",
+            show(&mut types, &["polity", "institution", "culture"]);
+            types.push(make_subtype(
+                "concept",
+                "concept-period-note",
                 "Period Note",
                 "period-notes",
-                "scroll-text",
-                vec![
-                    text_field("year", "Year / Era"),
-                    longtext_field("details", "Historical details"),
-                    text_field("source", "Reference / Source"),
-                    facts_field(),
-                ],
+                vec![text_field("year", "Year / Era"), text_field("source", "Reference / Source")],
             ));
             if world == WorldSetting::SecondaryWorld {
-                types.push(make_type(
-                    "lore",
+                types.push(make_subtype(
+                    "concept",
+                    "concept-alternate-history",
                     "Alternate History",
                     "alternate-history",
-                    "book-open",
                     vec![
                         text_field("divergence", "Point of divergence"),
                         longtext_field("consequences", "Consequences"),
-                        facts_field(),
                     ],
                 ));
             }
         }
         GenrePreset::Nonfiction => {
-            types.retain(|(id, _)| matches!(id.as_str(), "place" | "location" | "institution"));
-            types.insert(
-                0,
-                make_type(
-                    "person",
-                    "Person",
-                    "people",
-                    "user",
-                    vec![
-                        text_field("role", "Role / Profession"),
-                        text_field("era", "Dates / Era"),
-                        fact_section("relationships", "Relationships", "relationships"),
-                        fact_section("preferences", "Likes & dislikes", "preferences"),
-                        fact_section("places", "Places", "places"),
-                        fact_section("affiliations", "Affiliations", "affiliations"),
-                        facts_field(),
-                        knowledge_field(),
-                    ],
-                ),
-            );
-            types.push(make_type(
+            show(&mut types, &["institution", "concept"]);
+            types.push(make_subtype(
                 "concept",
-                "Concept",
-                "concepts",
-                "lightbulb",
-                vec![longtext_field("definition", "Definition"), facts_field()],
-            ));
-            types.push(make_type(
-                "source",
+                "concept-source",
                 "Source",
                 "sources",
-                "book-open",
                 vec![
                     text_field("author", "Author"),
                     text_field("year", "Year"),
                     text_field("citation", "Citation / URL"),
-                    facts_field(),
                 ],
             ));
         }
@@ -249,47 +194,42 @@ pub fn codex_preset_types(genre: GenrePreset, world: WorldSetting) -> Vec<(Slug,
     types
 }
 
-/// Build a blank custom Codex entity type for quick addition during project setup.
-pub fn custom_entity_type(id: Slug, name: &str, plural: Slug) -> (Slug, EntityType) {
-    let mut summary = longtext_field("summary", "Summary");
-    summary.metadata = true;
+/// Build a blank custom Codex subtype under `parent` for quick addition during project setup.
+pub fn custom_entity_subtype(parent: Slug, id: Slug, name: &str, plural: Slug) -> (Slug, EntityType) {
     let ty = EntityType {
         id: Some(id.clone()),
         name: name.to_owned(),
         plural,
-        icon: Some("file-text".to_owned()),
-        parent: None,
-        disabled_fields: Vec::new(),
+        icon: None,
+        parent: Some(parent),
+        hidden_fields: Vec::new(),
+        shown_fields: Vec::new(),
         no_auto_link: false,
         show_when_empty: None,
-        fields: vec![summary, facts_field()],
+        fields: Vec::new(),
         extra: toml::Table::new(),
     };
     (id, ty)
 }
 
-fn default_parsed_types() -> Vec<(Slug, EntityType)> {
-    DEFAULT_TYPES
-        .iter()
-        .filter_map(|(id, text)| {
-            let slug = Slug::new(*id).ok()?;
-            let mut ty: EntityType = toml::from_str(text).ok()?;
-            ty.id = Some(slug.clone());
-            Some((slug, ty))
-        })
-        .collect()
-}
-
-fn make_type(id: &str, name: &str, plural: &str, icon: &str, fields: Vec<FieldDef>) -> (Slug, EntityType) {
-    let slug = Slug::new(id).expect("preset type id is a valid slug");
+fn make_subtype(
+    parent: &str,
+    id: &str,
+    name: &str,
+    plural: &str,
+    fields: Vec<FieldDef>,
+) -> (Slug, EntityType) {
+    let slug = Slug::new(id).expect("preset subtype id is a valid slug");
     let plural = Slug::new(plural).expect("preset plural is a valid slug");
+    let parent = Slug::new(parent).expect("preset parent id is a valid slug");
     let ty = EntityType {
         id: Some(slug.clone()),
         name: name.to_owned(),
         plural,
-        icon: Some(icon.to_owned()),
-        parent: None,
-        disabled_fields: Vec::new(),
+        icon: None,
+        parent: Some(parent),
+        hidden_fields: Vec::new(),
+        shown_fields: Vec::new(),
         no_auto_link: false,
         show_when_empty: None,
         fields,
@@ -324,25 +264,6 @@ fn ref_field(key: &str, label: &str, target: &str) -> FieldDef {
     f
 }
 
-fn fact_section(key: &str, label: &str, category: &str) -> FieldDef {
-    let mut f = FieldDef::new(key, FieldKind::Facts);
-    f.name = label.to_owned();
-    f.category = Some(category.to_owned());
-    f
-}
-
-fn facts_field() -> FieldDef {
-    let mut f = FieldDef::new("facts", FieldKind::Facts);
-    f.name = "Other facts".to_owned();
-    f
-}
-
-fn knowledge_field() -> FieldDef {
-    let mut f = FieldDef::new("knowledge", FieldKind::Knowledge);
-    f.name = "Knowledge".to_owned();
-    f
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -353,7 +274,13 @@ mod tests {
         for (i, genre) in GenrePreset::ALL.into_iter().enumerate() {
             for (j, world) in WorldSetting::ALL.into_iter().enumerate() {
                 let types = codex_preset_types(genre, world);
-                assert!(!types.is_empty(), "{genre:?} / {world:?} should have types");
+                assert!(types.len() >= 19, "{genre:?} / {world:?} should have all 16 built-ins + 3 character subtypes");
+                for builtin_id in builtins::BUILTIN_IDS {
+                    assert!(
+                        types.iter().any(|(id, _)| id.as_str() == *builtin_id),
+                        "{genre:?}/{world:?} missing built-in {builtin_id}"
+                    );
+                }
                 for (id, ty) in &types {
                     let knowledge_count = ty.fields.iter().filter(|f| f.kind == FieldKind::Knowledge).count();
                     assert!(knowledge_count <= 1, "{id} has more than one knowledge field");

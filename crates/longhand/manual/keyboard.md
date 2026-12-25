@@ -288,7 +288,7 @@ Every command, with its key in your keymap.
 | **Move to…** | {workspace::MoveTo} |
 | **Split scene here** | {workspace::SplitScene} |
 | **Merge with next scene…** | {workspace::MergeWithNextScene} |
-| **Open selection in other pane** | {workspace::OpenToSide} |
+| **Open item in other pane** | {workspace::OpenToSide} |
 | **Split pane…** | {workspace::SplitPane} |
 | **Focus other pane** | {workspace::FocusOtherPane} |
 | **Close pane** | {workspace::ClosePane} |
@@ -381,7 +381,7 @@ In a Codex entry, **Edit or view entry** ({entity_sheet::ToggleEditMode}) switch
 | Command | Key |
 |---|---|
 | **Open item** | {workspace::OpenItem} |
-| **Open selection in other pane** | {workspace::OpenToSide} |
+| **Open item in other pane** | {workspace::OpenToSide} |
 | **Filter binder** | {workspace::FilterBinder} |
 | **Move item up** | {workspace::MoveItemUp} |
 | **Move item down** | {workspace::MoveItemDown} |

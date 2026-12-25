@@ -3,7 +3,7 @@
 use gpui::TestAppContext;
 use longhand_core::entity::{
     APPEARANCE_KEY, APPEARANCE_TABLE_KEY, AppearanceFeature, AppearanceTraitDef, AppearanceValue,
-    SPECIES_KEY, appearance_table_to_json,
+    RACE_KEY, appearance_table_to_json,
 };
 use longhand_core::{Project, Slug};
 use serde_json::json;
@@ -78,7 +78,7 @@ fn character_appearance_defaults_to_human_and_uses_custom_species_table(cx: &mut
 
     // Define a separate appearance table for another species and link Mara to it.
     let dragonkin = workspace.update(cx, |ws, cx| {
-        let id = ws.project.create_entity(&slug("species"), "Dragonkin").unwrap();
+        let id = ws.project.create_entity(&slug("race"), "Dragonkin").unwrap();
         let mut sp_meta = ws.project.entity(&id).unwrap().meta().clone();
         let custom = vec![
             AppearanceTraitDef::new("scale_color", "Scale color", "e.g. iridescent bronze"),
@@ -88,7 +88,7 @@ fn character_appearance_defaults_to_human_and_uses_custom_species_table(cx: &mut
         sp_meta.extra.insert(APPEARANCE_TABLE_KEY.into(), appearance_table_to_json(&custom).unwrap());
         ws.project.save_entity(sp_meta, "").unwrap();
         let mut m_meta = ws.project.entity(&mara).unwrap().meta().clone();
-        m_meta.extra.insert(SPECIES_KEY.into(), json!(id.as_str()));
+        m_meta.extra.insert(RACE_KEY.into(), json!(id.as_str()));
         ws.project.save_entity(m_meta, "").unwrap();
         ws.codex_changed(cx);
         id

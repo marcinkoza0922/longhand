@@ -189,6 +189,9 @@ pub struct EntitySheet {
     appearance_table: ResolvedAppearanceTable,
     /// Expanded inline quick-add draft for a Location's Distances & Travel section.
     route_draft: Option<travel::RouteDraft>,
+    /// Keys of built-in or inherited fields hidden on this entry's type, so
+    /// their stored values never leak into `others` ("Other fields").
+    hidden_keys: Vec<String>,
     /// Fields the type doesn't define, as `(label, text)`.
     others: Vec<(String, String)>,
     body: Entity<SceneEditor>,
@@ -313,6 +316,7 @@ impl EntitySheet {
             travel: SheetTravel::default(),
             appearance_table: ResolvedAppearanceTable::human_default(),
             route_draft: None,
+            hidden_keys: Vec::new(),
             others: Vec::new(),
             form_subscriptions: Vec::new(),
             body,

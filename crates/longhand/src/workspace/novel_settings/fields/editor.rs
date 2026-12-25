@@ -5,15 +5,13 @@ use std::cell::Cell;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter, DialogId};
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::select::Select;
-use gpui_kit::component::{Sizable as _, WindowExt as _, v_flex};
+use gpui_kit::component::{WindowExt as _, v_flex};
 use gpui_kit::*;
 use longhand_core::fields::Field;
-use longhand_core::project::FieldCopies;
 
 use super::Page;
 use super::field_dialog::FieldEditor;
-use crate::sheet::{Choice, choice_state};
+use crate::sheet::Choice;
 
 pub(super) enum ChangeOutcome {
     Applied,
@@ -155,11 +153,11 @@ impl Page {
         before: &[Field],
         fields: Vec<Field>,
         checkpoint: bool,
-        copies: Option<&FieldCopies>,
+        _copies: Option<&()>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.error = self.apply_result(before, fields, checkpoint, copies, window, cx).err();
+        self.error = self.apply_result(before, fields, checkpoint, None, window, cx).err();
         cx.notify();
     }
 
@@ -168,7 +166,7 @@ impl Page {
         before: &[Field],
         fields: Vec<Field>,
         checkpoint: bool,
-        copies: Option<&FieldCopies>,
+        _copies: Option<&()>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Result<(), String> {
@@ -180,9 +178,6 @@ impl Page {
             }
             if checkpoint && !ws.commit_first("The fields weren't changed", cx) {
                 return Err("Could not save the previous fields in History.".into());
-            }
-            if let Some(copies) = copies {
-                ws.project.copy_field_answers(copies).map_err(|e| e.to_string())?;
             }
             if let Some(id) = self.codex_id() {
                 let mut ty = ws.project.entity_type(&id).ok_or("This type was removed.")?.clone();
@@ -200,10 +195,7 @@ impl Page {
                     .collect();
                 ws.save_schema(&id, ty, window, cx)?;
             } else {
-                ws.project.set_fields(fields).map_err(|e| e.to_string())?;
-                ws.structure_changed(cx);
-                ws.refresh_planning(cx);
-                ws.search_changed(cx);
+                return Err("Custom manuscript fields have been removed.".into());
             }
             if checkpoint {
                 ws.commit(Some("Change schema fields".into()), cx);
@@ -256,21 +248,16 @@ impl Page {
         if let Some(field) = next {
             fields.insert(i, field);
         }
-        let uses = p.field_uses(&old);
+        let uses: Vec<String> = Vec::new();
         let views = p.views_using_field(&old);
-        let field_id = crate::manuscript::model::custom::id(&old);
-        let filtered = ws.read(cx).planning.filters.custom.contains_key(&field_id);
+        let filtered = false;
         if !review || (uses.is_empty() && views.is_empty() && !removal && !filtered) {
             self.apply_result(&before, fields, false, None, window, cx)?;
             return Ok(ChangeOutcome::Applied);
         }
         let action = if removal { "Delete" } else { "Change" };
         let title = format!("{action} “{}”?", old.name);
-        let copies = if removal {
-            fields.iter().filter_map(|f| p.field_copies(&old, f)).collect::<Vec<_>>()
-        } else {
-            Vec::new()
-        };
+        let _copies: Vec<()> = Vec::new();
         let mut detail = if removal {
             format!("{} answers remain in the files under “{}” for recovery.", uses.len(), old.key)
         } else {
@@ -286,23 +273,11 @@ impl Page {
         if filtered {
             detail.push_str(" This field is in an active filter.");
         }
-        let destination = (!copies.is_empty()).then(|| {
-            detail.push_str(" You can also copy compatible answers to an empty field on the same item.");
-            let mut choices = vec![Choice::new("Keep for recovery only", None)];
-            choices.extend(copies.iter().map(|plan| {
-                let field = plan.destination();
-                Choice::new(
-                    format!("Copy {} to {} · {}", plan.count(), field.name, field.key),
-                    Some(field.key.clone()),
-                )
-            }));
-            choice_state(choices, None, window, cx)
-        });
         detail.push_str(&format!(" The current project will be saved in History first.\n\n{}", uses.join("\n")));
         let this = cx.entity().downgrade();
         window.open_alert_dialog(cx, move |alert, _, _| {
             let (this, before, fields) = (this.clone(), before.clone(), fields.clone());
-            let (copies, destination, editor) = (copies.clone(), destination.clone(), editor.clone());
+            let editor = editor.clone();
             alert
                 .confirm()
                 .title(title.clone())
@@ -317,17 +292,11 @@ impl Page {
                                 .child(detail.clone())
                                 .overflow_y_scrollbar()
                                 .id("field-impact"),
-                        )
-                        .children(destination.as_ref().map(|choice| Select::new(choice).small())),
+                        ),
                 )
                 .on_ok(move |_, window, cx| {
-                    let key = destination
-                        .as_ref()
-                        .and_then(|state| state.read(cx).selected_value())
-                        .and_then(Option::as_ref);
-                    let plan = key.and_then(|key| copies.iter().find(|c| c.destination().key == *key));
                     let result = this.update(cx, |this, cx| {
-                        this.apply_result(&before, fields.clone(), true, plan, window, cx)
+                        this.apply_result(&before, fields.clone(), true, None, window, cx)
                     });
                     match result {
                         Ok(Ok(())) => {

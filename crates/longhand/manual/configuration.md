@@ -276,30 +276,22 @@ is called `chapters` or `scenes`. Put the default ID first. An omitted list
 inherits the project choices, initially all definitions in file order.
 An omitted marker inherits the break. An empty marker leaves blank space.
 
-### [[manuscript.field]]
+### Codex types (`codex/types/<id>.toml`)
 
-Manuscript settings › Schemas › Project and Codex schemas controls the Project hierarchy, Codex types, custom questions and
-their display order. The target is `scene` or `level:` followed by a
-level ID. Keys stay the same when you edit a name. Each scene or section
-stores its own answers under `custom`. See [Planning fields](structure.md#planning-fields).
+Manuscript settings › Schemas › Codex schemas edits [Codex types](codex.md#the-type-editor)
+only. Custom manuscript fields (`[[manuscript.field]]`) have been removed in
+favor of built-in `location` and `author` fields on scenes and `author` on
+folders.
 
-```toml
-[[manuscript.field]]
-target = "scene"
-key = "tension"
-name = "Tension"
-kind = "number"
-min = 1
-max = 10
-```
-
-The same page edits [Codex types](codex.md#the-type-editor). Each type has
-its own `codex/types/<id>.toml` file. Its fields use `[[field]]` and omit
-`target`. If you omit `name`, Longhand displays a label made from the key.
-Both formats support `min` and `max` for numbers, `allow_custom = true` for
-flexible choices, `dimension` for quantities, and `multiple = true` for
-choices and references. Use `to` to limit a `ref` to a Codex type or a
-`section` to a manuscript level.
+Each type has its own `codex/types/<id>.toml` file. For the 16 built-in
+top-level types, the file acts as an overlay storing your `icon`,
+`show_when_empty`, `hidden_fields`, and any custom `[[field]]` definitions.
+Subtypes also store `parent` and optional `shown_fields` (to re-show fields
+hidden on an ancestor). If you omit `name` on a custom field, Longhand
+displays a label made from the key. Fields support `min` and `max` for
+numbers, `allow_custom = true` for flexible choices, `dimension` for
+quantities, and `multiple = true` for choices and references. Use `to` to
+limit a `ref` to a Codex type or a `section` to a manuscript level.
 
 ### Units, coordinates and travel
 
@@ -312,8 +304,8 @@ modes (`codex/travel/modes.toml`). See [Units and travel](codex.md#units-and-tra
 <!-- keywords: parts, acts, levels, structure -->
 
 Existing projects can define legacy levels here. Items without an explicit
-hint still use their original settings. Use **Manuscript settings › Schemas › Manuscript fields**
-to edit shared Folder and Document fields. Use **Collation hint…** in the binder
+hint still use their original settings. Use **Collation hint…** in the binder
+(see Manuscript settings › Schemas › Collation hints)
 to assign an optional [hint](structure.md#levels) to an individual document or
 folder, or **Exclude from draft** to set it aside. Longhand stores these in
 [structure.toml](files.md#the-manuscripts-structure).

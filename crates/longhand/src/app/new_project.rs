@@ -20,6 +20,7 @@ use longhand_core::levels::{ProjectPreset, SpecialLeaf};
 use longhand_core::{Project, Slug};
 
 use super::LonghandApp;
+use crate::sheet::{Choice, ChoiceState, choice_state};
 use crate::workspace::Start;
 
 mod codex_step;
@@ -60,6 +61,7 @@ struct NewProjectForm {
     genre: GenrePreset,
     world: WorldSetting,
     codex_types: Vec<TypeChoice>,
+    custom_type_parent: Entity<ChoiceState>,
     custom_type_input: Entity<InputState>,
     error: Option<String>,
     _subs: Vec<Subscription>,
@@ -69,7 +71,16 @@ impl NewProjectForm {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let location = default_projects_dir();
         let name = cx.new(|cx| InputState::new(window, cx).default_value("My Novel").placeholder("Project name"));
-        let custom_type_input = cx.new(|cx| InputState::new(window, cx).placeholder("Add custom type (e.g. Spell, Ship)…"));
+        let custom_type_input = cx.new(|cx| InputState::new(window, cx).placeholder("Add subtype (e.g. Spell, Starship)…"));
+        let parent_choices: Vec<Choice> = longhand_core::entity::builtins::BUILTIN_IDS
+            .iter()
+            .filter_map(|raw| {
+                let id = Slug::new(*raw).ok()?;
+                let ty = longhand_core::entity::builtins::builtin_type(&id)?;
+                Some(Choice::new(ty.name.clone(), Some((*raw).to_owned())))
+            })
+            .collect();
+        let custom_type_parent = choice_state(parent_choices, Some("concept".to_owned()), window, cx);
         let sub_name = cx.subscribe(&name, |this, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
                 this.error = None;
@@ -92,6 +103,7 @@ impl NewProjectForm {
             genre,
             world,
             codex_types: TypeChoice::from_preset(genre, world),
+            custom_type_parent,
             custom_type_input,
             error: None,
             _subs: vec![sub_name, sub_custom],
@@ -149,14 +161,17 @@ impl NewProjectForm {
     }
 
     fn selected_types(&self) -> Vec<(Slug, EntityType)> {
-        let enabled_ids: std::collections::HashSet<&Slug> =
-            self.codex_types.iter().filter(|t| t.enabled).map(|t| &t.id).collect();
         self.codex_types
             .iter()
-            .filter(|t| t.enabled)
-            // Drop subtypes whose parent was unchecked so the schema stays valid.
-            .filter(|t| t.ty.parent.as_ref().is_none_or(|p| enabled_ids.contains(p)))
-            .map(|t| (t.id.clone(), t.ty.clone()))
+            .filter_map(|choice| {
+                if longhand_core::entity::builtins::is_builtin_top_level(&choice.id) {
+                    let mut ty = choice.ty.clone();
+                    ty.show_when_empty = Some(choice.enabled);
+                    Some((choice.id.clone(), ty))
+                } else {
+                    choice.enabled.then(|| (choice.id.clone(), choice.ty.clone()))
+                }
+            })
             .collect()
     }
 

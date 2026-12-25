@@ -305,9 +305,6 @@ impl Workspace {
             // The open document has edits that can't be saved: it asks.
             return;
         }
-        if matches!(doc, DocRef::Scene(_) | DocRef::Section(_)) && let Field::Value(key) = &field {
-            return self.edit_field(item, key, window, cx);
-        }
         if field == Field::Prose
             && let Some(editor) = self.prose_editor(cx)
         {

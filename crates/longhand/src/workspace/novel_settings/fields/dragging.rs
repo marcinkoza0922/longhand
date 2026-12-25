@@ -2,6 +2,7 @@
 
 use gpui_kit::component::{ActiveTheme as _, StyledExt as _};
 use gpui_kit::*;
+use longhand_core::entity::builtins;
 use longhand_core::{Project, Slug};
 
 use super::{Page, SchemaNode};
@@ -36,7 +37,6 @@ impl Render for DraggedSchema {
 /// Where a dragged schema tree node would land.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum TreeDrop {
-    CodexRoot,
     CodexInto(Slug),
 }
 
@@ -97,14 +97,19 @@ impl Page {
         }
     }
 
-    /// Resolve a proposed Codex type drop into its new parent (`Some(None)` =
-    /// top-level Codex root, `Some(Some(parent))` = subtype of `parent`).
+    /// Resolve a proposed Codex type drop into its new parent (`Some(Some(parent))`
+    /// = subtype of `parent` within the same top-level family).
     pub(super) fn resolve_codex_drop(dragged: &Slug, drop: &TreeDrop, p: &Project) -> Option<Option<Slug>> {
+        if builtins::is_builtin_top_level(dragged) {
+            return None;
+        }
         let ty = p.entity_type(dragged)?;
         let new_parent = match drop {
-            TreeDrop::CodexRoot => None,
             TreeDrop::CodexInto(target) => {
                 if target == dragged || p.entity_type_ancestors(target).iter().any(|a| a == dragged) {
+                    return None;
+                }
+                if p.entity_type_root(dragged) != p.entity_type_root(target) {
                     return None;
                 }
                 Some(target.clone())
@@ -154,9 +159,9 @@ impl Page {
                 .as_ref()
                 .map(|pid| {
                     ws.project
-                        .entity_type_effective_fields(pid)
+                        .entity_type_resolved_fields(pid)
                         .into_iter()
-                        .map(|f| f.key)
+                        .map(|f| f.def.key)
                         .collect()
                 })
                 .unwrap_or_default();
@@ -170,7 +175,8 @@ impl Page {
             }
             ty.parent = new_parent.clone();
             ty.fields = next_own;
-            ty.disabled_fields.retain(|k| next_inherited.contains(k));
+            ty.hidden_fields.retain(|k| next_inherited.contains(k));
+            ty.shown_fields.retain(|k| next_inherited.contains(k));
             ws.save_schema(id, ty, window, cx)
         });
         match res {

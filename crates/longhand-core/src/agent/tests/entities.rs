@@ -153,7 +153,7 @@ fn checks_refs() {
 fn checks_numbers_and_dates() {
     let (_dir, mut project) = project();
     ship_type(&mut project);
-    let ship = |fields| input("ship", Some("gull"), Some("Gull"), fields);
+    let ship = |fields| input("vehicle-ship", Some("gull"), Some("Gull"), fields);
 
     let error = message(project.agent_upsert_entity(&claude(), ship(json!({ "tons": "heavy" }))));
     assert!(error.contains("tons takes a number"), "{error}");
@@ -179,7 +179,7 @@ fn checks_numbers_and_dates() {
     let meta = project.entity(&slug("gull")).unwrap().meta().clone();
     assert_eq!(meta.field("launched"), Some(json!({ "at": "1159", "calendar": "calder" })));
     assert_eq!(meta.field("tons"), Some(json!(7)));
-    project.agent_upsert_entity(&claude(), input("ship", None, Some("Tern"), json!({ "launched": "1160" }))).unwrap();
+    project.agent_upsert_entity(&claude(), input("vehicle-ship", None, Some("Tern"), json!({ "launched": "1160" }))).unwrap();
     assert_eq!(project.entity(&slug("tern")).unwrap().meta().field("launched"), Some(json!("1160")));
 }
 

@@ -74,7 +74,8 @@ impl Field {
             | FieldKind::Knowledge
             | FieldKind::Appearance
             | FieldKind::AppearanceTable
-            | FieldKind::Lexicon => Some(Order::Text(self.display(project, value).to_lowercase())),
+            | FieldKind::Lexicon
+            | FieldKind::Travel => Some(Order::Text(self.display(project, value).to_lowercase())),
         }
     }
 }

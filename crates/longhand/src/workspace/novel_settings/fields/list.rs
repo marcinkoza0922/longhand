@@ -1,11 +1,11 @@
-//! Field list rendering, drag-and-drop reordering and ordering controls shared
-//! by Project levels, Scene and Codex types (including inherited fields on
-//! Codex subtypes).
+//! Field list rendering, drag-and-drop reordering and visibility controls for
+//! Codex types (built-in & inherited fields separated from custom fields).
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use longhand_core::entity::{FieldOrigin, builtins};
 use longhand_core::fields::Field;
 use longhand_core::{Project, Slug};
 
@@ -26,44 +26,63 @@ impl Page {
         }
     }
 
-    pub(super) fn render_field_list(&self, target: String, title: String, p: &Project, cx: &Context<Self>) -> Div {
-        let definitions = self.definitions_for(&target, p);
-        let mut group = self.field_list_header(target, title, cx);
-        if definitions.is_empty() {
-            group = group.child(div().text_sm().text_color(cx.theme().muted_foreground).child("No fields yet."));
-        }
-        for (i, f) in definitions.iter().enumerate() {
-            group = group.child(self.own_field_row(f, i, definitions.len(), cx));
-        }
-        group
-    }
-
-    pub(super) fn render_codex_field_list(&self, id: &Slug, title: String, p: &Project, cx: &Context<Self>) -> Div {
+    pub(super) fn render_codex_field_list(&self, id: &Slug, p: &Project, cx: &Context<Self>) -> Div {
         let target = format!("codex:{id}");
+        let is_builtin = builtins::is_builtin_top_level(id);
+        let ty_name = p.entity_type(id).map_or_else(|| id.to_string(), |t| t.name.clone());
         let resolved = p.entity_type_resolved_fields(id);
-        let own_total = resolved.iter().filter(|f| f.inherited_from.is_none()).count();
-        let mut group = self.field_list_header(target.clone(), title, cx);
-        if resolved.is_empty() {
-            group = group.child(div().text_sm().text_color(cx.theme().muted_foreground).child("No fields yet."));
-        }
-        let mut own_index = 0;
+
+        let mut base_entries = Vec::new();
+        let mut own_entries = Vec::new();
         for entry in resolved {
-            if let Some((_, origin_name)) = entry.inherited_from {
+            match entry.origin {
+                FieldOrigin::BuiltIn { .. } | FieldOrigin::Inherited { .. } => base_entries.push(entry),
+                FieldOrigin::Own => own_entries.push(entry),
+            }
+        }
+
+        let mut root = v_flex().gap_4();
+
+        if !base_entries.is_empty() {
+            let mut section = v_flex().gap_1().child(
+                div()
+                    .text_xs()
+                    .font_semibold()
+                    .text_color(cx.theme().muted_foreground)
+                    .child("BUILT-IN & INHERITED FIELDS"),
+            );
+            for entry in base_entries {
+                let origin_name = match &entry.origin {
+                    FieldOrigin::BuiltIn { root_name, .. } => root_name.clone(),
+                    FieldOrigin::Inherited { ancestor_name, .. } => ancestor_name.clone(),
+                    FieldOrigin::Own => continue,
+                };
                 let key = entry.def.key.clone();
                 let label = entry.def.label();
                 let kind = entry.def.kind.label();
-                let disabled = entry.disabled;
-                let action = if disabled { "Enable" } else { "Disable" };
+                let hidden = entry.hidden;
+                let inherited_hidden = entry.inherited_hidden;
+                let action = if hidden { "Show" } else { "Hide" };
                 let selector = format!("{target}-{key}-{action}");
                 let id_toggle = id.clone();
                 let key_toggle = key.clone();
-                let sub = if disabled {
-                    format!("{key} · {kind} · Disabled (from {origin_name})")
+                let sub = if is_builtin {
+                    if hidden {
+                        format!("{key} · {kind} · Hidden")
+                    } else {
+                        format!("{key} · {kind} · Built-in")
+                    }
+                } else if hidden && !inherited_hidden {
+                    format!("{key} · {kind} · Hidden on {ty_name}")
+                } else if hidden && inherited_hidden {
+                    format!("{key} · {kind} · Hidden on {origin_name}")
+                } else if !hidden && inherited_hidden {
+                    format!("{key} · {kind} · Shown (overrides {origin_name})")
                 } else {
                     format!("{key} · {kind} · Inherited from {origin_name}")
                 };
-                let title_color = if disabled { cx.theme().muted_foreground } else { cx.theme().foreground };
-                group = group.child(
+                let title_color = if hidden { cx.theme().muted_foreground } else { cx.theme().foreground };
+                section = section.child(
                     h_flex()
                         .gap_1()
                         .px_2()
@@ -90,13 +109,26 @@ impl Page {
                                 })),
                         ),
                 );
-            } else {
+            }
+            root = root.child(section);
+        }
+
+        let mut custom = self.field_list_header(target.clone(), "Custom fields".into(), cx);
+        if own_entries.is_empty() {
+            custom = custom.child(
+                div()
+                    .text_sm()
+                    .text_color(cx.theme().muted_foreground)
+                    .child("No custom fields yet."),
+            );
+        } else {
+            let own_total = own_entries.len();
+            for (own_index, entry) in own_entries.into_iter().enumerate() {
                 let f = entry.def.field(&target);
-                group = group.child(self.own_field_row(&f, own_index, own_total, cx));
-                own_index += 1;
+                custom = custom.child(self.own_field_row(&f, own_index, own_total, cx));
             }
         }
-        group
+        root.child(custom)
     }
 
     fn field_list_header(&self, target: String, title: String, cx: &Context<Self>) -> Div {

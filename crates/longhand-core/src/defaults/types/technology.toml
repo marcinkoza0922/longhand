@@ -1,0 +1,44 @@
+name = "Technology"
+plural = "technologies"
+icon = "cpu"
+
+[[field]]
+key = "aliases"
+kind = "list"
+help = "Other names for this technology. Used for automatic links."
+
+[[field]]
+key = "kind"
+name = "Kind"
+kind = "enum"
+allow_custom = true
+options = ["device", "system", "weapon", "medicine", "infrastructure", "software", "science", "material", "other"]
+
+[[field]]
+key = "era"
+name = "Era / tech level"
+kind = "text"
+
+[[field]]
+key = "limits"
+name = "Constraints & requirements"
+kind = "longtext"
+help = "Power, cost, maintenance, scarcity and failure modes."
+
+[[field]]
+key = "summary"
+kind = "longtext"
+metadata = true
+
+[[field]]
+key = "affiliations"
+name = "Inventors & users"
+kind = "facts"
+category = "affiliations"
+help = "People, polities or institutions that build or rely on this technology."
+
+[[field]]
+key = "facts"
+name = "How it works & facts"
+kind = "facts"
+help = "Canonical facts about this technology."

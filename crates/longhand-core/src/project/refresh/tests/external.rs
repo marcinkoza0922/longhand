@@ -122,16 +122,30 @@ fn types_structure_and_manifest() {
     project.refresh();
     let root = project.root().to_path_buf();
 
-    fs::write(root.join("codex/types/ship.toml"), "name = \"Ship\"\nplural = \"ships\"\n").unwrap();
-    replace_in(&project.entity_type_path(&slug("item")), "name = \"Item\"", "name = \"Object\"");
+    fs::write(
+        root.join("codex/types/vehicle-ship.toml"),
+        "name = \"Ship\"\nplural = \"ships\"\nparent = \"vehicle\"\n",
+    )
+    .unwrap();
+    replace_in(&project.entity_type_path(&slug("item")), "icon = \"box\"", "icon = \"package\"");
+    // Built-in top-level types are never evicted when their overlay file is deleted;
+    // instead they revert to their hardcoded defaults.
+    let mut concept_ty = project.entity_type(&slug("concept")).unwrap().clone();
+    concept_ty.hidden_fields.push("summary".into());
+    project.save_entity_type(&slug("concept"), concept_ty).unwrap();
     fs::remove_file(project.entity_type_path(&slug("concept"))).unwrap();
     let changes = project.refresh();
-    assert_eq!(changes.entity_types, [slug("concept"), slug("item"), slug("ship")].into());
-    assert_eq!(project.entity_type(&slug("item")).unwrap().name, "Object");
-    assert!(project.entity_type(&slug("concept")).is_none());
-    // Sheets of a new type are found.
+    assert_eq!(changes.entity_types, [slug("concept"), slug("item"), slug("vehicle-ship")].into());
+    assert_eq!(project.entity_type(&slug("item")).unwrap().icon.as_deref(), Some("package"));
+    assert!(project.entity_type(&slug("concept")).is_some());
+    assert!(project.entity_type(&slug("concept")).unwrap().hidden_fields.is_empty());
+    // Sheets of a new subtype are found.
     fs::create_dir_all(root.join("codex/ships")).unwrap();
-    fs::write(root.join("codex/ships/gull.md"), "---\nid: gull\ntype: ship\nname: The Gull\n---\n").unwrap();
+    fs::write(
+        root.join("codex/ships/gull.md"),
+        "---\nid: gull\ntype: vehicle-ship\nname: The Gull\n---\n",
+    )
+    .unwrap();
     assert_eq!(project.refresh().entities, [slug("gull")].into());
 
     let structure = root.join(STRUCTURE_FILE);

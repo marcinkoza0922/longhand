@@ -90,13 +90,11 @@ mod tests {
 
     #[test]
     fn type_icons_are_lucides_by_name() {
-        for (id, text) in longhand_core::entity::DEFAULT_TYPES {
-            let ty: longhand_core::entity::EntityType = toml::from_str(text).unwrap();
-            if ty.parent.is_some() {
-                continue;
-            }
-            let icon = ty.icon.unwrap();
-            assert_eq!(type_icon(Some(&icon)).as_ref(), format!("icons/{icon}.svg"), "{id}");
+        for raw in longhand_core::entity::builtins::BUILTIN_IDS {
+            let id = longhand_core::Slug::new(*raw).unwrap();
+            let ty = longhand_core::entity::builtins::builtin_type(&id).unwrap();
+            let icon = ty.icon.as_deref().unwrap();
+            assert_eq!(type_icon(Some(icon)).as_ref(), format!("icons/{icon}.svg"), "{id}");
         }
         assert_eq!(type_icon(Some("sailboat")).as_ref(), "icons/sailboat.svg");
         assert_eq!(type_icon(Some("no-such-icon")), type_icon(None));

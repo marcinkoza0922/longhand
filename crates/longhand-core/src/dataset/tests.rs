@@ -136,31 +136,18 @@ fn list_expansion_is_explicit_and_shared_records_link_back_once() {
 }
 
 #[test]
-fn configured_fields_are_typed_on_their_own_level() {
-    use crate::fields::{Field, FieldKind};
+fn built_in_scene_location_and_author_columns_work() {
     let root = tempfile::tempdir().unwrap();
     let mut p = crate::sample::create(root.path()).unwrap();
-    p.set_fields(vec![
-        Field::new("scene", "value", "Tension", FieldKind::Number),
-        Field::new("scene", "date", "Date", FieldKind::Date),
-        Field::new("level:chapter", "value", "Payoff", FieldKind::Bool),
-    ]).unwrap();
-    p.set_scene_field(&slug("the-letter"), "value", Some(json!(0))).unwrap();
-    p.set_section_field(&slug("chapter-1"), "value", Some(json!(false))).unwrap();
-    let q = Query { measure: Some("count(custom.value)".into()), ..Query::default() };
-    assert_eq!(table(&p, &q).rows[0].values["value"], 1);
-    p.set_scene_field(&slug("the-letter"), "date", Some(json!({"at":"1182-02-14"}))).unwrap();
-    let by_date = |value| Query {
-        filter: vec![Condition { field: "custom.date".into(), op: Op::Ge, value }], ..Query::default()
-    };
-    assert_eq!(table(&p, &by_date(json!("1182-02-14"))).matched, 1);
-    assert_eq!(table(&p, &by_date(json!({"at":"1182-02-15"}))).matched, 0);
-    assert!(query(&p, &by_date(json!("bad date")), &Page::default()).is_err());
-    let q = Query { source: Source::Sections, level: Some(slug("chapter")), ..Query::default() };
+    let mut meta = p.scene(&slug("the-letter")).unwrap().meta().clone();
+    meta.author = Some("Guest Author".into());
+    p.set_scene_meta(meta).unwrap();
+    let q = Query { source: Source::Scenes, ..Query::default() };
     let t = table(&p, &q);
-    assert_eq!(t.rows[0].values["custom.value"], false);
-    assert!(t.rows[1].values["custom.value"].is_null());
-    assert_eq!(t.columns.last().unwrap().label, "Payoff");
+    assert!(t.columns.iter().any(|c| c.key == "location"));
+    assert!(t.columns.iter().any(|c| c.key == "author"));
+    let row = t.rows.iter().find(|r| r.values["scene"] == "the-letter").unwrap();
+    assert_eq!(row.values["author"], "Guest Author");
 }
 
 #[test]
@@ -185,19 +172,3 @@ fn reopened_reviews_link_to_the_saved_scene_without_writes() {
     assert!(!p.root().join("AGENTS.md").exists());
 }
 
-#[test]
-fn choice_order_is_the_same_as_in_the_outline_and_missing_stays_last() {
-    use crate::fields::{Field, FieldKind};
-    let root = tempfile::tempdir().unwrap();
-    let mut p = crate::sample::create(root.path()).unwrap();
-    let mut field = Field::new("scene", "purpose", "Purpose", FieldKind::Enum);
-    field.options = vec!["Setup".into(), "Clue".into()];
-    p.set_fields(vec![field]).unwrap();
-    p.set_scene_field(&slug("the-lantern"), "purpose", Some(json!("Clue"))).unwrap();
-    p.set_scene_field(&slug("the-letter"), "purpose", Some(json!("Setup"))).unwrap();
-    for (key, first) in [("custom.purpose", "Setup"), ("-custom.purpose", "Clue")] {
-        let t = table(&p, &Query { order: Some(key.to_owned()), ..Query::default() });
-        assert_eq!(t.rows[0].values["custom.purpose"], first);
-        assert!(t.rows[2].values["custom.purpose"].is_null());
-    }
-}

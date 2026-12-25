@@ -27,8 +27,8 @@ use source::NovelSource;
 
 use super::Workspace;
 use super::remote::VersionControlSettings;
-use super::{EditSchema, EditStructure, ManageSchemas};
-use crate::binder::{self, BinderRef};
+use super::{EditStructure, ManageSchemas};
+use crate::binder::BinderRef;
 use crate::settings::registry::{self, Scope, VERSION_CONTROL_PAGE};
 use crate::settings::{SettingsEvent, SettingsView, file};
 
@@ -61,29 +61,31 @@ impl Workspace {
         let codex =
             |id: &longhand_core::Slug| Some((format!("codex:{id}"), self.project.entity_type(id)?.name.clone()));
         match item {
-            BinderRef::Scene(_) => Some(("level:document".into(), "Document".into())),
-            BinderRef::Section(_) => Some(("level:folder".into(), "Folder".into())),
             BinderRef::EntityType(id) => codex(id),
             BinderRef::Entity(id) => codex(&self.project.entity(id)?.meta().kind),
-            BinderRef::Group(_) | BinderRef::View(_) | BinderRef::Manuscript(_)
-            | BinderRef::Calendar(_) | BinderRef::Event(_) | BinderRef::Fact(_)
-            | BinderRef::Thread(_) | BinderRef::Finding(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::History
-            | BinderRef::Import | BinderRef::Note(_) | BinderRef::NoteFolder(_) | BinderRef::Research(_)
+            BinderRef::Scene(_)
+            | BinderRef::Section(_)
+            | BinderRef::Group(_)
+            | BinderRef::View(_)
+            | BinderRef::Manuscript(_)
+            | BinderRef::Calendar(_)
+            | BinderRef::Event(_)
+            | BinderRef::Fact(_)
+            | BinderRef::Thread(_)
+            | BinderRef::Finding(_)
+            | BinderRef::Manual
+            | BinderRef::Settings
+            | BinderRef::History
+            | BinderRef::Import
+            | BinderRef::Note(_)
+            | BinderRef::NoteFolder(_)
+            | BinderRef::Research(_)
             | BinderRef::ResearchFolder(_) => None,
         }
     }
 
     pub(super) fn on_manage_schemas(&mut self, _: &ManageSchemas, window: &mut Window, cx: &mut Context<Self>) {
-        let codex = self.command_row(cx) == Some(binder::CODEX.id());
-        self.open_schema(if codex { "codex".into() } else { "project".into() }, window, cx);
-    }
-
-    pub(super) fn on_edit_schema(&mut self, _: &EditSchema, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some((target, _)) = self.target(cx).and_then(|item| self.schema_for(&item)) {
-            self.open_schema(target, window, cx);
-        } else {
-            self.report("Select a scene, section, Codex type or entry.".into(), cx);
-        }
+        self.open_schema("codex".into(), window, cx);
     }
 
     pub(super) fn open_schema(&mut self, target: String, window: &mut Window, cx: &mut Context<Self>) {

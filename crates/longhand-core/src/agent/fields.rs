@@ -136,9 +136,9 @@ impl Project {
                     None => return Ok(None),
                 }
             }
-            FieldKind::Facts | FieldKind::Knowledge => {
+            FieldKind::Facts | FieldKind::Knowledge | FieldKind::Travel => {
                 return Err(FieldError::Invalid(format!(
-                    "{key} is backed by the knowledge base (codex/facts/); use upsert_fact instead"
+                    "{key} is a built-in projection field and cannot be set directly"
                 )));
             }
         };
@@ -373,7 +373,8 @@ pub(super) fn field_list(ty: &EntityType) -> String {
             | FieldKind::Knowledge
             | FieldKind::Appearance
             | FieldKind::AppearanceTable
-            | FieldKind::Lexicon) => {
+            | FieldKind::Lexicon
+            | FieldKind::Travel) => {
                 format!("{} ({})", f.key, kind.key())
             }
         });

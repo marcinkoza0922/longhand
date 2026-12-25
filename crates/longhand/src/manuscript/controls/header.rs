@@ -415,34 +415,8 @@ pub(in crate::manuscript) fn drill_button<V: EventEmitter<StoryEvent>>(
 
 /// Section answers stay below the heading even when the card grid narrows.
 pub(in crate::manuscript) fn details<V: EventEmitter<StoryEvent>>(
-    section: &SectionRow,
-    cx: &mut Context<V>,
+    _section: &SectionRow,
+    _cx: &mut Context<V>,
 ) -> Vec<AnyElement> {
-    let id = &section.id;
-    section
-        .details
-        .iter()
-        .map(|(key, name, value)| {
-            let label = format!("{name} · {value}");
-            let target = BinderRef::Section(id.clone());
-            let key = key.clone();
-            div()
-                .id(SharedString::from(format!("detail-{id}-{key}")))
-                .debug_selector(|| format!("detail-{id}-{key}"))
-                .px_4()
-                .w_full()
-                .text_xs()
-                .text_color(cx.theme().muted_foreground)
-                .truncate()
-                .cursor_pointer()
-                .hover(|s| s.underline())
-                .tooltip(crate::keys::tip(label.clone()))
-                .child(label.replace('\n', " "))
-                .on_click(cx.listener(move |_, _, _, cx| {
-                    cx.stop_propagation();
-                    cx.emit(StoryEvent::EditField { target: target.clone(), key: key.clone() });
-                }))
-                .into_any_element()
-        })
-        .collect()
+    Vec::new()
 }

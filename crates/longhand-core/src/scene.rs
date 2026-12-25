@@ -53,6 +53,13 @@ pub struct SceneMeta {
     pub template: Option<Slug>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pov: Option<Slug>,
+    /// Optional Codex location (or subtype) where this scene takes place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub location: Option<Slug>,
+    /// Optional author override for this scene; inherits from enclosing folder,
+    /// manuscript byline, or project author when omitted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
     #[serde(default)]
     pub status: SceneStatus,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -64,8 +71,6 @@ pub struct SceneMeta {
     /// The scene's story time; else the events it depicts give it one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub time: Option<crate::story::TimeSpec>,
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub custom: crate::fields::Values,
     /// Fields this version doesn't model yet, or that the
     /// writer or an agent added. Kept so they survive a save.
     #[serde(flatten)]
@@ -79,12 +84,13 @@ impl SceneMeta {
             title: title.into(),
             template: None,
             pov: None,
+            location: None,
+            author: None,
             status: SceneStatus::default(),
             synopsis: String::new(),
             threads: Vec::new(),
             goal_words: None,
             time: None,
-            custom: BTreeMap::new(),
             extra: BTreeMap::new(),
         }
     }

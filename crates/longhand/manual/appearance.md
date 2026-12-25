@@ -206,7 +206,8 @@ focus mode**. Clear it to restore **Auto**. A longer line length you set
 in Appearance or the current layout takes precedence.
 
 Toggle it with **Toggle focus mode** ({workspace::ToggleFocusMode}). The
-same command brings back what was shown before. You can still show a panel
+same command (or `Escape` when no dialog is open) brings back what was
+shown before. You can still show a panel
 with its key while in focus mode. Longhand always starts outside focus
 mode.
 

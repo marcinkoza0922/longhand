@@ -6,7 +6,7 @@ use gpui_kit::*;
 use longhand_core::levels::Levels;
 
 use super::super::{
-    DeleteItem, DismissFinding, EditEntityType, EditSchema, EditStructure, MakeFolder, ManageSchemas,
+    DeleteItem, DismissFinding, EditEntityType, EditStructure, MakeFolder, ManageSchemas,
     MergeWithNextScene, MoveNote, MoveTo, MoveToCodex, MoveToGroup, MoveToNotes, NewCalendar, NewEvent, NewFinding,
     OpenCollate, OpenCorkboard, OpenFindings, OpenItem, OpenKnowledge, OpenOutline, OpenReading, OpenThreads,
     OpenTimeline, OpenToSide, RenameItem, ReopenFinding, ResolveFinding, SetHint, SetNoteTemplate, ToggleEmptyTypes,
@@ -153,7 +153,6 @@ fn row_menu(
                 menu
             };
             menu.menu("Merge with next document…", Box::new(MergeWithNextScene))
-                .menu(ctx.schema, Box::new(EditSchema))
                 .separator()
                 .menu("Delete…", Box::new(DeleteItem))
         }
@@ -164,7 +163,6 @@ fn row_menu(
             .separator()
             .menu("Rename…", Box::new(RenameItem))
             .menu("Move to…", Box::new(MoveTo))
-            .menu(ctx.schema, Box::new(EditSchema))
             .separator()
             .menu("Delete…", Box::new(DeleteItem)),
         Some(BinderRef::Entity(_)) => menu
@@ -174,11 +172,16 @@ fn row_menu(
             .separator()
             .menu("Move to Notes…", Box::new(MoveToNotes))
             .menu("Delete…", Box::new(DeleteItem)),
-        Some(BinderRef::EntityType(_)) => {
+        Some(BinderRef::EntityType(ref id)) => {
             let additions = ctx.codex_type_name.as_deref().map_or_else(in_codex, in_entity_type);
             let menu = add_items(menu, &additions);
             let menu = if ctx.is_event_type { menu.menu("Open timeline", Box::new(OpenTimeline)) } else { menu };
-            menu.separator().menu(ctx.schema, Box::new(EditEntityType)).separator().menu("Delete…", Box::new(DeleteItem))
+            let menu = menu.separator().menu(ctx.schema, Box::new(EditEntityType));
+            if longhand_core::entity::builtins::is_builtin_top_level(id) {
+                menu
+            } else {
+                menu.separator().menu("Delete…", Box::new(DeleteItem))
+            }
         }
         Some(BinderRef::ResearchFolder(_)) => menu
             .menu("Add research…", Box::new(super::super::research::AddResearch))

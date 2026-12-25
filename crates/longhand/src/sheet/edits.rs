@@ -67,7 +67,8 @@ impl EntitySheet {
             | FieldKind::Knowledge
             | FieldKind::Appearance
             | FieldKind::AppearanceTable
-            | FieldKind::Lexicon => {
+            | FieldKind::Lexicon
+            | FieldKind::Travel => {
                 return;
             }
         };
@@ -362,7 +363,8 @@ impl EntitySheet {
             | FieldKind::Knowledge
             | FieldKind::Appearance
             | FieldKind::AppearanceTable
-            | FieldKind::Lexicon => {}
+            | FieldKind::Lexicon
+            | FieldKind::Travel => {}
         }
     }
 

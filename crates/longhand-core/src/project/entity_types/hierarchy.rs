@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use crate::entity::{EntityFile, EntityType, FieldDef, ResolvedField};
+use crate::entity::{EntityFile, EntityType, FieldDef, FieldOrigin, ResolvedField, builtins};
 use crate::{Error, Project, Result, Slug};
 
 /// Derive the canonical ID for a Codex type from its optional parent and name.
@@ -156,66 +156,116 @@ impl Project {
         None
     }
 
-    /// All fields of `id` in display order, including inherited fields (and
-    /// whether each inherited field is disabled on `id`) followed by `id`'s own
-    /// fields.
+    /// All fields of `id` in display order, including built-in and inherited
+    /// fields with bidirectional `hidden_fields` / `shown_fields` visibility,
+    /// followed by `id`'s own custom fields.
     pub fn entity_type_resolved_fields(&self, id: &Slug) -> Vec<ResolvedField> {
-        let Some(ty) = self.entity_type(id) else {
+        if self.entity_type(id).is_none() {
             return Vec::new();
-        };
+        }
         let mut chain = self.entity_type_ancestors(id);
         chain.reverse();
+        chain.push(id.clone());
 
-        // Walk ancestors from root down to direct parent, keeping each field's
-        // originating type and filtering out fields disabled along the way.
-        let mut inherited: Vec<(FieldDef, Slug, String)> = Vec::new();
-        for anc_id in chain {
-            let Some(anc) = self.entity_type(&anc_id) else { continue };
-            inherited.retain(|(def, _, _)| !anc.disabled_fields.iter().any(|k| k == &def.key));
-            for def in &anc.fields {
-                if !inherited.iter().any(|(existing, _, _)| existing.key == def.key) {
-                    inherited.push((def.clone(), anc_id.clone(), anc.name.clone()));
+        let mut entries: Vec<ResolvedField> = Vec::new();
+        for step_id in chain {
+            let Some(ty) = self.entity_type(&step_id) else { continue };
+            let is_current = step_id == *id;
+            // Snapshot visibility before applying this step's overrides.
+            if is_current {
+                for entry in &mut entries {
+                    entry.inherited_hidden = entry.hidden;
+                }
+            }
+            if let Some(builtin) = builtins::builtin_type(&step_id) {
+                for def in &builtin.fields {
+                    if !entries.iter().any(|e| e.def.key == def.key) {
+                        entries.push(ResolvedField {
+                            def: def.clone(),
+                            origin: FieldOrigin::BuiltIn {
+                                root_id: step_id.clone(),
+                                root_name: builtin.name.clone(),
+                            },
+                            hidden: false,
+                            inherited_hidden: false,
+                        });
+                    }
+                }
+                for def in &ty.fields {
+                    if !entries.iter().any(|e| e.def.key == def.key) {
+                        let origin = if is_current {
+                            FieldOrigin::Own
+                        } else {
+                            FieldOrigin::Inherited {
+                                ancestor_id: step_id.clone(),
+                                ancestor_name: ty.name.clone(),
+                            }
+                        };
+                        entries.push(ResolvedField {
+                            def: def.clone(),
+                            origin,
+                            hidden: false,
+                            inherited_hidden: false,
+                        });
+                    }
+                }
+            } else {
+                for def in &ty.fields {
+                    if !entries.iter().any(|e| e.def.key == def.key) {
+                        let origin = if is_current {
+                            FieldOrigin::Own
+                        } else {
+                            FieldOrigin::Inherited {
+                                ancestor_id: step_id.clone(),
+                                ancestor_name: ty.name.clone(),
+                            }
+                        };
+                        entries.push(ResolvedField {
+                            def: def.clone(),
+                            origin,
+                            hidden: false,
+                            inherited_hidden: false,
+                        });
+                    }
+                }
+            }
+            for key in &ty.hidden_fields {
+                if let Some(entry) = entries.iter_mut().find(|e| e.def.key == *key) {
+                    entry.hidden = true;
+                }
+            }
+            for key in &ty.shown_fields {
+                if let Some(entry) = entries.iter_mut().find(|e| e.def.key == *key) {
+                    entry.hidden = false;
                 }
             }
         }
-
-        let mut out: Vec<ResolvedField> = inherited
-            .into_iter()
-            .map(|(def, origin_id, origin_name)| {
-                let disabled = ty.disabled_fields.iter().any(|k| k == &def.key);
-                ResolvedField { def, inherited_from: Some((origin_id, origin_name)), disabled }
-            })
-            .collect();
-
-        for def in &ty.fields {
-            if !out.iter().any(|existing| existing.def.key == def.key) {
-                out.push(ResolvedField { def: def.clone(), inherited_from: None, disabled: false });
-            }
-        }
-        out
+        entries
     }
 
-    /// Active (non-disabled) effective fields of `id`: active inherited fields
-    /// followed by `id`'s own fields.
+    /// Active (non-hidden) effective fields of `id`: visible built-in and
+    /// inherited fields followed by `id`'s own custom fields.
     pub fn entity_type_effective_fields(&self, id: &Slug) -> Vec<FieldDef> {
         self.entity_type_resolved_fields(id)
             .into_iter()
-            .filter(|f| !f.disabled)
+            .filter(|f| !f.hidden)
             .map(|f| f.def)
             .collect()
     }
 
-    /// Inherited field definitions available to `id` (from its parent chain,
-    /// before applying `id`'s own `disabled_fields`).
+    /// All field definitions inherited from `parent`'s chain (including hidden
+    /// ones, since a subtype can re-show a parent-hidden field).
     pub(crate) fn inherited_fields_of_parent(&self, parent: Option<&Slug>) -> Vec<(FieldDef, Slug, String)> {
         let Some(parent_id) = parent else { return Vec::new() };
         let Some(parent_ty) = self.entity_type(parent_id) else { return Vec::new() };
         self.entity_type_resolved_fields(parent_id)
             .into_iter()
-            .filter(|f| !f.disabled)
             .map(|f| {
-                let (origin_id, origin_name) =
-                    f.inherited_from.unwrap_or_else(|| (parent_id.clone(), parent_ty.name.clone()));
+                let (origin_id, origin_name) = match f.origin {
+                    FieldOrigin::BuiltIn { root_id, root_name } => (root_id, root_name),
+                    FieldOrigin::Inherited { ancestor_id, ancestor_name } => (ancestor_id, ancestor_name),
+                    FieldOrigin::Own => (parent_id.clone(), parent_ty.name.clone()),
+                };
                 (f.def, origin_id, origin_name)
             })
             .collect()
