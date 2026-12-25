@@ -132,6 +132,7 @@ fn open(
                 log.borrow_mut().push(match event {
                     EntitySheetEvent::Changed => "changed".into(),
                     EntitySheetEvent::EditStarted => "edit started".into(),
+                    EntitySheetEvent::SaveRequested => "save requested".into(),
                     EntitySheetEvent::EditFinished => "edit finished".into(),
                     EntitySheetEvent::SelectionChanged => "selection".into(),
                     EntitySheetEvent::OpenEntity { id, .. } => format!("open {id}"),

@@ -323,6 +323,10 @@ fn editing_a_sheet_autosaves_and_marks_it_human(cx: &mut TestAppContext) {
     cx.simulate_input("Mara Hale");
     cx.executor().advance_clock(AUTOSAVE_DELAY * 2);
     cx.run_until_parked();
+    let unsaved = fs::read_to_string(root.join(MARA)).unwrap();
+    assert!(!unsaved.contains("name: Mara Hale"), "codex entries must not autosave: {unsaved}");
+    cx.simulate_keystrokes("ctrl-s");
+    cx.run_until_parked();
     let text = fs::read_to_string(root.join(MARA)).unwrap();
     assert!(text.contains("name: Mara Hale"), "{text}");
     assert!(text.contains("provenance: human"), "edited in the app: {text}");
@@ -333,14 +337,19 @@ fn editing_a_sheet_autosaves_and_marks_it_human(cx: &mut TestAppContext) {
         assert_eq!(ws.cards[&slug("mara-voss")].name, "Mara Hale", "hover cards follow");
     });
 
-    // The prose autosaves too.
-    cx.simulate_keystrokes("escape");
+    // Editing prose also requires an explicit save.
+    cx.simulate_keystrokes("ctrl-alt-p");
+    cx.run_until_parked();
     workspace.update_in(cx, |ws, window, cx| {
         let editor = ws.prose_editor(cx).unwrap();
         editor.update(cx, |editor, cx| editor.set_cursor(usize::MAX, window, cx));
     });
     cx.simulate_input("More.");
     cx.executor().advance_clock(AUTOSAVE_DELAY * 2);
+    cx.run_until_parked();
+    let unsaved = fs::read_to_string(root.join(MARA)).unwrap();
+    assert!(!unsaved.contains("More."), "prose must not autosave: {unsaved}");
+    cx.simulate_keystrokes("ctrl-s");
     cx.run_until_parked();
     let text = fs::read_to_string(root.join(MARA)).unwrap();
     assert!(text.ends_with("daughter.\nMore."), "{text}");

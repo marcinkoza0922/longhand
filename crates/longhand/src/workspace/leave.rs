@@ -1,22 +1,24 @@
-//! Leaving the open document: it is saved first, and if it can't be (the
-//! file changed on disk, the disk is full, a calendar has a mistake in it),
-//! the writer is asked before the edits are dropped. Opening another
-//! document, deleting the open one, closing the project and quitting all go
-//! through here.
+//! Leaving the open document: scenes and other documents are saved first, and
+//! if a save can't finish (the file changed on disk, the disk is full, a
+//! calendar has a mistake in it), the writer is asked before the edits are
+//! dropped. Codex entries are never autosaved, so leaving one with unsaved
+//! edits prompts the writer to Save, Discard, or Cancel.
 
 use std::cell::Cell;
 use std::rc::Rc;
 
-use gpui_kit::component::WindowExt as _;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::{ActiveTheme as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 
-use super::{SaveState, Workspace};
+use super::{Doc, SaveState, Workspace};
 use crate::binder::BinderRef;
 
 impl Workspace {
     /// Save everything before the project is left. `false` if a document has
-    /// edits that couldn't be saved: it is the open one now, and
-    /// [`Self::ask_to_leave`] asks about them.
+    /// unsaved edits (a Codex entry waiting for explicit save, or a save that
+    /// failed/conflicted): it is the open one now, and [`Self::ask_to_leave`]
+    /// asks about them.
     pub(crate) fn save_all_to_leave(&mut self, cx: &mut Context<Self>) -> bool {
         if !self.save_to_leave(cx) {
             return false;
@@ -28,9 +30,12 @@ impl Workspace {
         true
     }
 
-    /// Save the open document before it is left. `false` if it has edits
-    /// that couldn't be saved; [`Self::ask_to_leave`] then asks about them.
+    /// Save the open document before it is left. Codex entries are never
+    /// autosaved, so an edited Codex entry returns `false` and prompts first.
     pub(super) fn save_to_leave(&mut self, cx: &mut Context<Self>) -> bool {
+        if matches!(self.pane.open.as_ref().map(|o| &o.doc), Some(Doc::Entity(_))) {
+            return self.pane.is_saved();
+        }
         self.accept_inspector_draft(cx);
         self.save_now(cx);
         self.pane.open.is_none() || matches!(self.pane.save_state, SaveState::Saved)
@@ -50,24 +55,22 @@ impl Workspace {
         !(self.is_open_in(item) || inspected)
     }
 
-    /// Save the open document so that another can take its place. If it
-    /// can't be saved, `false`: the writer is asked, and `open` runs if
-    /// they give up the edits.
+    /// Save the open document so that another can take its place. If it has
+    /// unsaved Codex edits or can't be saved, returns `false`: the writer is
+    /// asked, and `open` runs if they save or discard the edits.
     pub(super) fn may_open(
         &mut self,
         open: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>) + 'static,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        let leaving_edit = match self.pane.open.as_ref().map(|o| &o.doc) {
-            Some(super::Doc::Entity(sheet)) if !sheet.read(cx).is_view_mode() => {
-                Some((sheet.read(cx).id().clone(), sheet.read(cx).alias_renames(cx)))
-            }
+        let leaving_entity = match self.pane.open.as_ref().map(|o| &o.doc) {
+            Some(Doc::Entity(sheet)) => Some(sheet.read(cx).id().clone()),
             _ => None,
         };
         if self.save_to_leave(cx) {
-            if let Some((id, alias_renames)) = leaving_edit {
-                self.finish_codex_edit(&id, alias_renames, window, cx);
+            if let Some(id) = leaving_entity {
+                self.edit_baselines.remove(&id);
             }
             return true;
         }
@@ -83,8 +86,8 @@ impl Workspace {
         false
     }
 
-    /// Ask whether to give up the open document's unsaved edits; if so,
-    /// drop them, then run `then`.
+    /// Ask whether to save or discard the open document's unsaved edits; if
+    /// saved or discarded, run `then`.
     pub(crate) fn ask_to_leave(
         &mut self,
         then: impl FnOnce(&mut Window, &mut App) + 'static,
@@ -92,6 +95,91 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let name = self.pane.open.as_ref().and_then(|open| self.title_of(&open.target)).unwrap_or_default();
+        let codex_pending = matches!(self.pane.open.as_ref().map(|o| &o.doc), Some(Doc::Entity(_)))
+            && matches!(self.pane.save_state, SaveState::Pending);
+        let entity_info = match self.pane.open.as_ref().map(|o| &o.doc) {
+            Some(Doc::Entity(sheet)) => Some((sheet.clone(), sheet.read(cx).id().clone())),
+            _ => None,
+        };
+        let this = cx.entity().downgrade();
+        let then = Rc::new(Cell::new(Some(then)));
+
+        if codex_pending {
+            // Once a prompt or picker that led here has closed: closing one
+            // closes whichever dialog is on top.
+            window.defer(cx, move |window, cx| {
+                window.open_dialog(cx, move |dialog, _, cx| {
+                    let (this_save, then_save, entity_save) = (this.clone(), then.clone(), entity_info.clone());
+                    let (this_discard, then_discard) = (this.clone(), then.clone());
+                    let danger = cx.theme().danger;
+                    dialog
+                        .title(format!("Save changes to “{name}”?"))
+                        .child(
+                            v_flex()
+                                .gap_4()
+                                .child(div().text_sm().text_color(cx.theme().muted_foreground).child(
+                                    "Your edits to this Codex entry haven’t been saved yet.",
+                                ))
+                                .child(
+                                    h_flex()
+                                        .justify_end()
+                                        .gap_2()
+                                        .child(
+                                            Button::new("leave-cancel")
+                                                .debug_selector(|| "leave-cancel".into())
+                                                .ghost()
+                                                .label("Cancel")
+                                                .on_click(|_, window, cx| window.close_dialog(cx)),
+                                        )
+                                        .child(
+                                            Button::new("leave-discard")
+                                                .debug_selector(|| "leave-discard".into())
+                                                .outline()
+                                                .text_color(danger)
+                                                .label("Discard")
+                                                .on_click(move |_, window, cx| {
+                                                    window.close_dialog(cx);
+                                                    let Some(then) = then_discard.take() else { return };
+                                                    this_discard
+                                                        .update(cx, |this, cx| this.discard_edits(window, cx))
+                                                        .ok();
+                                                    then(window, cx);
+                                                }),
+                                        )
+                                        .child(
+                                            Button::new("leave-save")
+                                                .debug_selector(|| "leave-save".into())
+                                                .primary()
+                                                .label("Save")
+                                                .on_click(move |_, window, cx| {
+                                                    window.close_dialog(cx);
+                                                    let Some(then) = then_save.take() else { return };
+                                                    let Some((sheet, id)) = entity_save.clone() else { return };
+                                                    let this_save = this_save.clone();
+                                                    window.defer(cx, move |window, cx| {
+                                                        this_save
+                                                            .update(cx, |this, cx| {
+                                                                this.request_codex_save_then(
+                                                                    &sheet,
+                                                                    &id,
+                                                                    Some(Box::new(move |window, cx| {
+                                                                        then(window, cx);
+                                                                    })),
+                                                                    window,
+                                                                    cx,
+                                                                );
+                                                            })
+                                                            .ok();
+                                                    });
+                                                }),
+                                        ),
+                                ),
+                        )
+                });
+            });
+            return;
+        }
+
         let description: SharedString = match &self.pane.save_state {
             SaveState::Conflict => "Its file changed on disk, so Longhand stopped saving it. To keep your edits, \
                                     cancel and choose Keep mine in the status bar."
@@ -101,8 +189,6 @@ impl Workspace {
             }
             SaveState::Saved | SaveState::Pending => "To keep them, cancel and save first.".into(),
         };
-        let this = cx.entity().downgrade();
-        let then = Rc::new(Cell::new(Some(then)));
         // Once a prompt or picker that led here has closed: closing one
         // closes whichever dialog is on top.
         window.defer(cx, move |window, cx| {
@@ -126,6 +212,10 @@ impl Workspace {
     /// Show the open document as the project has it, without the edits that
     /// weren't saved.
     fn discard_edits(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(Doc::Entity(sheet)) = self.pane.open.as_ref().map(|o| &o.doc) {
+            let id = sheet.read(cx).id().clone();
+            self.edit_baselines.remove(&id);
+        }
         self.reopen(false, window, cx);
     }
 }

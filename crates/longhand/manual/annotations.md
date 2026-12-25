@@ -154,7 +154,7 @@ one wrong, override it at that place:
   **Last name**, an **Alias**, or **Born**). Entries and fields whose values
   match your selection appear first. Adjacent links to the same entry
   consolidate into a single hover card. If a linked field later changes in the
-  Codex, hitting **Done** offers to update every linked occurrence, and any
+  Codex, hitting **Save** offers to update every linked occurrence, and any
   skipped link shows an **Update** option on hover. Use a general entry link
   for a nickname or description that should link only here, or to settle an
   ambiguous name ("Hale" here means the admiral).

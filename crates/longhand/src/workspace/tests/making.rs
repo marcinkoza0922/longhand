@@ -93,6 +93,8 @@ fn a_record_form_makes_what_it_refers_to(cx: &mut TestAppContext) {
         id
     });
     open_item(&workspace, BinderRef::story(RecordKind::Event, id.clone()), cx);
+    cx.simulate_keystrokes("e");
+    cx.run_until_parked();
     for (field, name, kind_choice) in [
         ("participants", "Mara", Some("character")),
         ("location", "Dockside", None),

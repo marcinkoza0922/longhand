@@ -232,6 +232,10 @@ impl Workspace {
         }
         let Some(body) = open.prose(cx) else { return false };
         body.update(cx, |body, cx| body.resume(cx));
+        // A kept sheet can still be in Edit after leaving an unchanged form.
+        if let Doc::Entity(sheet) = &open.doc {
+            sheet.update(cx, |sheet, cx| sheet.set_view_mode(cx));
+        }
         self.set_open(open, cx);
         self.refresh_open_doc(cx);
         if focus {

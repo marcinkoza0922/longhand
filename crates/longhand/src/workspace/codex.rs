@@ -90,7 +90,7 @@ impl Workspace {
                 let appearance_meta = sheet.meta(cx);
                 sheet.set_appearance_table(self.project.appearance_table_for_entity(&appearance_meta), cx);
             }
-            sheet.enter_initial_mode(cx);
+            sheet.set_view_mode(cx);
             sheet
         });
         let subscription = cx.subscribe_in(&sheet, window, |this, sheet, event, window, cx| {
@@ -104,11 +104,16 @@ impl Workspace {
                         let table = this.project.appearance_table_for_entity(&meta);
                         sheet.update(cx, |s, cx| s.set_appearance_table(table, cx));
                     }
-                    this.schedule_save(window, cx);
+                    this.mark_unsaved(cx);
                 }
                 EntitySheetEvent::EditStarted => {
                     let entity_id = sheet.read(cx).id().clone();
                     this.begin_codex_edit(&entity_id);
+                }
+                EntitySheetEvent::SaveRequested => {
+                    let entity_id = sheet.read(cx).id().clone();
+                    let sheet = sheet.clone();
+                    this.request_codex_save(&sheet, &entity_id, window, cx);
                 }
                 EntitySheetEvent::EditFinished => {
                     let entity_id = sheet.read(cx).id().clone();
@@ -199,10 +204,7 @@ impl Workspace {
                 EntitySheetEvent::EditLexicon { field_index } => this.edit_lexicon(sheet.clone(), *field_index, window, cx),
             }
         });
-        if !sheet.read(cx).is_view_mode() {
-            self.begin_codex_edit(&id);
-            self.restore_cursor(&target, &sheet.read(cx).body().clone(), window, cx);
-        }
+        self.restore_cursor(&target, &sheet.read(cx).body().clone(), window, cx);
         self.set_open(OpenDoc { target, doc: Doc::Entity(sheet), _subscription: subscription }, cx);
         if focus {
             self.focus_open(window, cx);

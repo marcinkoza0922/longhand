@@ -147,8 +147,31 @@ impl Review {
         alias_renames: &BTreeMap<String, String>,
     ) -> Option<Self> {
         let entity = project.entity(id)?;
-        let entry = entity.to_text();
-        let new_meta = entity.meta().clone();
+        Self::capture_inner(project, id, before, entity.meta().clone(), entity.to_text(), alias_renames)
+    }
+
+    /// Capture every linked occurrence in the manuscript affected by unsaved
+    /// draft edits (`new_meta`) relative to `before`, while recording the
+    /// current on-disk entry text for stale-check validation.
+    pub fn capture_draft(
+        project: &Project,
+        id: &Slug,
+        before: &EntrySnapshot,
+        new_meta: EntityMeta,
+        alias_renames: &BTreeMap<String, String>,
+    ) -> Option<Self> {
+        let entity = project.entity(id)?;
+        Self::capture_inner(project, id, before, new_meta, entity.to_text(), alias_renames)
+    }
+
+    fn capture_inner(
+        project: &Project,
+        id: &Slug,
+        before: &EntrySnapshot,
+        new_meta: EntityMeta,
+        entry: String,
+        alias_renames: &BTreeMap<String, String>,
+    ) -> Option<Self> {
         let diffs = diff_entry(project, &before.meta, &new_meta, alias_renames);
         let codex_names = codex_snapshot(project);
         let spellings = current_spellings(&new_meta);

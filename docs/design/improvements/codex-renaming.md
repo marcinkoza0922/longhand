@@ -1,13 +1,15 @@
 # Updating the manuscript from the Codex (milestone 38, redesigned)
 
-When the writer edits a Codex entry and clicks **Done** (or leaves Edit mode,
-renames an entry in the binder, or accepts an agent proposal that modifies a
-Codex entry), Longhand diffs the pre-edit snapshot against the updated entry.
-If any altered data has linked occurrences in the manuscript — whether
-automatic name/alias links or manual field-level links such as `born` — the
-**Update manuscript** dialog opens immediately. If no manuscript occurrences
-are affected, **Done** returns cleanly to View mode with no interruption.
-Keep **Change ID** separate.
+When the writer edits a Codex entry and clicks **Save** (or presses `Ctrl+S`
+/ `Ctrl+E`, renames an entry in the binder, or accepts an agent proposal that
+modifies a Codex entry), Longhand diffs the pre-edit snapshot against the
+draft entry before writing it to disk. If any altered data has linked
+occurrences in the manuscript — whether automatic name/alias links or manual
+field-level links such as `born` — the **Update manuscript** dialog opens
+first. Dismissing the dialog with **×** or `Escape` returns to editing
+without saving or making other changes. If no manuscript occurrences are
+affected, **Save** writes the entry and returns cleanly to View mode with no
+interruption. Keep **Change ID** separate.
 
 The old bottom rename bar (`rename-offer`) and **Story › Review Mentions…**
 command are removed.
@@ -15,8 +17,8 @@ command are removed.
 ## Decide which occurrences qualify
 
 Capture the entry's `EntityMeta` and active `Linker` when entering Edit mode
-(surviving autosaves while typing) or right before a binder rename or accepted
-proposal.
+(Codex entries are never autosaved while editing) or right before a binder
+rename or accepted proposal.
 
 - **Field-level diffs:** Track changes to `first_name`, `last_name`, `name`,
   renamed or removed `aliases`, and any other Codex field with manual links

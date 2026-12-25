@@ -156,7 +156,13 @@ fn an_entity_edited_outside_with_unsaved_edits_is_a_conflict(cx: &mut TestAppCon
     refresh(&workspace, cx);
     assert_eq!(save_state(&workspace, cx), "Saved", "our own write is no change");
 
-    // Reload takes theirs.
+    // Keep mine finished editing. Start another edit before testing Reload.
+    workspace.read_with(cx, |ws, cx| {
+        let Some(Doc::Entity(sheet)) = ws.pane.open.as_ref().map(|open| &open.doc) else { panic!() };
+        assert!(sheet.read(cx).is_view_mode());
+    });
+    cx.simulate_keystrokes("ctrl-alt-p");
+    cx.run_until_parked();
     cx.simulate_input("Again. ");
     fs::write(root.join(MARA), &theirs).unwrap();
     refresh(&workspace, cx);

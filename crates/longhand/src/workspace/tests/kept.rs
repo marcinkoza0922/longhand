@@ -86,16 +86,30 @@ fn sheets_and_notes_keep_theirs_too(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
     for item in [BinderRef::Entity(slug("mara")), BinderRef::Note(NotePath::new("Ideas.md").unwrap())] {
         go(&workspace, item.clone(), cx);
+        if matches!(item, BinderRef::Entity(_)) {
+            cx.simulate_keystrokes("ctrl-alt-p");
+            cx.run_until_parked();
+        }
         cx.simulate_input(PROSE);
         cx.run_until_parked();
         cx.simulate_keystrokes("left left");
         let left = prose(&workspace, cx);
+        if matches!(item, BinderRef::Entity(_)) {
+            workspace.update(cx, |ws, cx| ws.save_now(cx));
+        }
         go(&workspace, scene("harbour"), cx);
         go(&workspace, item.clone(), cx);
         assert_eq!(prose(&workspace, cx), left, "{item:?}");
+        if matches!(item, BinderRef::Entity(_)) {
+            cx.simulate_keystrokes("ctrl-alt-p");
+            cx.run_until_parked();
+        }
         cx.simulate_keystrokes("ctrl-z");
         cx.run_until_parked();
         assert_eq!(prose(&workspace, cx).0, "", "{item:?}");
+        if matches!(item, BinderRef::Entity(_)) {
+            workspace.update(cx, |ws, cx| ws.save_now(cx));
+        }
     }
 }
 
@@ -114,6 +128,33 @@ fn a_document_changed_meanwhile_opens_anew_at_its_cursor(cx: &mut TestAppContext
     cx.simulate_keystrokes("ctrl-z");
     cx.run_until_parked();
     assert_eq!(prose(&workspace, cx).0, changed, "undo can't bring back text from before the change");
+}
+
+#[gpui::test]
+fn saved_name_only_entry_stays_read_only_after_reopening(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    let mara = BinderRef::Entity(slug("mara"));
+    let is_view = |cx: &mut VisualTestContext| {
+        workspace.read_with(cx, |ws, cx| {
+            let super::super::Doc::Entity(sheet) = &ws.pane.open.as_ref().unwrap().doc else { panic!() };
+            sheet.read(cx).is_view_mode()
+        })
+    };
+    go(&workspace, mara.clone(), cx);
+    cx.simulate_keystrokes("ctrl-e");
+    cx.run_until_parked();
+    assert!(!is_view(cx));
+    cx.simulate_keystrokes("ctrl-s");
+    cx.run_until_parked();
+    assert!(is_view(cx));
+    go(&workspace, scene("harbour"), cx);
+    go(&workspace, mara.clone(), cx);
+    assert!(is_view(cx));
+    go(&workspace, scene("harbour"), cx);
+    // Force a fresh sheet, as after cache eviction or restarting Longhand.
+    workspace.update(cx, |ws, _| drop(ws.kept.take(&mara)));
+    go(&workspace, mara, cx);
+    assert!(is_view(cx));
 }
 
 #[gpui::test]

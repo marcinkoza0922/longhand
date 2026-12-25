@@ -1,8 +1,10 @@
 //! State and keyboard/selection logic for the Codex update review dialog
 //! (rendering lives in `rows.rs`).
 
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
+use std::rc::Rc;
 
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -43,9 +45,19 @@ pub(super) struct Preview {
     /// Inline replacement editor `(hit_index, input_state)` when editing a single occurrence.
     pub(super) editing_hit: Option<(usize, Entity<InputState>, Subscription)>,
     pub(super) error: Option<String>,
+    /// True when the Codex entry has not yet been saved to disk; Skip/Update
+    /// save it, whereas dismissing the modal (`x` / `Escape`) leaves it unsaved.
+    defer_save: bool,
+    /// Continuation run after saving completes (e.g. finishing quit or opening
+    /// the next document when Save was chosen from the leave prompt).
+    after_save: Option<super::AfterCodexSave>,
+    /// Marks that the dialog closed via Skip, Update, Find, or Refresh rather
+    /// than dismissing via `x` / `Escape`.
+    handled: Rc<Cell<bool>>,
 }
 
 impl Preview {
+    #[expect(clippy::too_many_arguments, reason = "dialog preview state initialized from workspace review context")]
     pub(super) fn new(
         workspace: WeakEntity<Workspace>,
         project: &Project,
@@ -53,6 +65,9 @@ impl Preview {
         snapshot: EntrySnapshot,
         alias_renames: BTreeMap<String, String>,
         active: Option<&Slug>,
+        defer_save: bool,
+        after_save: Option<super::AfterCodexSave>,
+        handled: Rc<Cell<bool>>,
         cx: &Context<Self>,
     ) -> Self {
         let mut books: Vec<_> =
@@ -88,6 +103,9 @@ impl Preview {
             scroll: UniformListScrollHandle::new(),
             editing_hit: None,
             error: None,
+            defer_save,
+            after_save,
+            handled,
         };
         this.rebuild_rows();
         this.select_defaults();
@@ -350,8 +368,26 @@ impl Preview {
             Some(Row::Group { .. }) | None => self.review.diffs.first().map(|d| d.old_display.clone()),
         };
         let Some(query) = query.filter(|q| !q.is_empty()) else { return };
+        self.handled.set(true);
         window.close_dialog(cx);
         self.workspace.update(cx, |ws, cx| ws.find_old_text(&query, window, cx)).ok();
+    }
+
+    pub(super) fn skip(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.handled.set(true);
+        let saved = if self.defer_save {
+            let id = self.review.id.clone();
+            self.workspace
+                .update(cx, |ws, cx| ws.complete_deferred_codex_save(&id, window, cx))
+                .unwrap_or(false)
+        } else {
+            true
+        };
+        let after = if saved { self.after_save.take() } else { None };
+        window.close_dialog(cx);
+        if let Some(after) = after {
+            window.defer(cx, move |window, cx| after(window, cx));
+        }
     }
 
     pub(super) fn confirm(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -363,22 +399,42 @@ impl Preview {
         if choices.is_empty() || self.error.is_some() {
             return;
         }
-        match self.workspace.update(cx, |ws, cx| ws.apply_mentions(&self.review, &choices, window, cx)) {
+        let id = self.review.id.clone();
+        let defer_save = self.defer_save;
+        match self.workspace.update(cx, |ws, cx| {
+            ws.apply_mentions_for_save(&self.review, &choices, defer_save, &id, window, cx)
+        }) {
             Ok(Err(e)) => {
                 self.error = Some(e);
                 cx.notify();
             }
-            Ok(Ok(())) | Err(_) => window.close_dialog(cx),
+            Ok(Ok(())) | Err(_) => {
+                self.handled.set(true);
+                let after = self.after_save.take();
+                window.close_dialog(cx);
+                if let Some(after) = after {
+                    window.defer(cx, move |window, cx| after(window, cx));
+                }
+            }
         }
     }
 
-    pub(super) fn refresh(&self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn refresh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let id = self.review.id.clone();
         let snapshot = self.snapshot.clone();
         let alias_renames = self.alias_renames.clone();
+        let defer_save = self.defer_save;
+        let after_save = self.after_save.take();
+        self.handled.set(true);
         window.close_dialog(cx);
         self.workspace
-            .update(cx, |ws, cx| ws.maybe_open_codex_review(&id, snapshot, alias_renames, window, cx))
+            .update(cx, |ws, cx| {
+                if defer_save {
+                    ws.refresh_deferred_codex_review(&id, after_save, window, cx);
+                } else {
+                    ws.maybe_open_codex_review(&id, snapshot, alias_renames, window, cx);
+                }
+            })
             .ok();
     }
 

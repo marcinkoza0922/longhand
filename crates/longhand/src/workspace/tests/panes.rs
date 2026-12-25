@@ -130,6 +130,7 @@ fn opens_to_the_side_and_the_keyboard_goes_there(cx: &mut TestAppContext) {
     assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(entity("mara")), true));
     assert!(novel.cx.debug_bounds("pane-left").is_some() && novel.cx.debug_bounds("pane-right").is_some());
 
+    novel.keys("ctrl-alt-p");
     novel.type_text("A pilot.");
     novel.save();
     assert_eq!(novel.text_beside(), "Mara came in.");
