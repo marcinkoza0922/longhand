@@ -121,7 +121,7 @@ fn list_expansion_is_explicit_and_shared_records_link_back_once() {
     assert_eq!(table(&p, &q).matched, total);
     for source in Source::ALL {
         let t = table(&p, &Query { source, ..Query::default() });
-        if !matches!(source, Source::Reviews | Source::LocalChecks) {
+        if source != Source::Reviews {
             assert!(!t.rows.is_empty(), "{source:?}");
         }
         for row in t.rows {
@@ -164,8 +164,7 @@ fn configured_fields_are_typed_on_their_own_level() {
 }
 
 #[test]
-fn local_hits_and_reopened_reviews_link_to_the_saved_scene_without_writes() {
-    use crate::rules::{self, Rule, Rules};
+fn reopened_reviews_link_to_the_saved_scene_without_writes() {
     let root = tempfile::tempdir().unwrap();
     let mut p = crate::sample::create(root.path()).unwrap();
     let scene = slug("the-letter");
@@ -180,38 +179,10 @@ fn local_hits_and_reopened_reviews_link_to_the_saved_scene_without_writes() {
     let t = table(&p, &q);
     assert_eq!(t.total_rows, 1);
     assert_eq!(t.rows[0].values["finished"], false);
-    let rule = Rule::literal("same word", &Rules::default());
-    rules::save(root.path(), None, &Rules::with_rule("", &rule).unwrap()).unwrap();
-    let q = Query { source: Source::LocalChecks, ..Query::default() };
-    let t = table(&p, &q);
-    assert_eq!(t.total_rows, 2);
-    assert_eq!(t.rows[0].sources[0].scene, Some(scene));
-    assert_eq!(t.rows[0].sources[0].passage, Some(0..10));
-    assert_eq!(t.rows[0].values["word_offset"], 610 + 82 + p.scene_word_count(&slug("the-audience")));
-    assert!(t.rows[0].sources[0].current("Same *word* twice. Same word again."));
-    assert!(!t.rows[0].sources[0].current("Edit. Same *word* twice. Same word again."));
     std::fs::remove_file(p.root().join("AGENTS.md")).unwrap();
     let (_, saved) = preview_saved(p.root(), &q, &Page::default());
     assert_eq!(saved.unwrap(), t);
     assert!(!p.root().join("AGENTS.md").exists());
-}
-
-#[test]
-fn checked_findings_keep_their_attribution_when_a_check_is_retired() {
-    use crate::editorial::{Check, Evidence};
-    use crate::finding::FindingKind;
-    let root = tempfile::tempdir().unwrap();
-    let mut p = Project::create(root.path(), "Novel").unwrap();
-    let check = Check::compose(None, slug("voice"), "Voice", true, "Listen for a change.").unwrap();
-    p.save_check(None, &check).unwrap();
-    let scene = slug("untitled-scene");
-    p.save_scene_prose(&scene, "Mara shivered.").unwrap();
-    let id = p.create_review_finding(FindingKind::Other, "A shift", "human", &[(scene, 0..4, String::new())],
-        Vec::new(), Evidence { check: Some(check.id.clone()), ..Evidence::default() }).unwrap();
-    p.delete_check(&check).unwrap();
-    let t = table(&p, &Query { source: Source::Findings, ..Query::default() });
-    assert_eq!(t.rows[0].sources[0].id, id.as_str());
-    assert_eq!(t.rows[0].values["check"], "voice");
 }
 
 #[test]

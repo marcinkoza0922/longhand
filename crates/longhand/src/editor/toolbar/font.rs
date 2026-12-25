@@ -141,10 +141,20 @@ impl SceneEditor {
         Some(self.font_picker.as_ref()?.options.label(ix)?.as_ref())
     }
 
-    pub(super) fn render_font_picker(&self, current: &str) -> AnyElement {
+    pub(super) fn render_font_picker(&self, current: &str, cx: &Context<Self>) -> AnyElement {
         let Some(picker) = self.font_picker.as_ref() else { return div().into_any_element() };
+        let keep_selection = cx.listener(|this, _, window, cx| {
+            let Some(cb) = this.font_picker.as_ref().map(|p| p.state.clone()) else { return };
+            cx.defer_in(window, move |this, _, cx| {
+                if cb.read(cx).is_open() {
+                    let focus = cb.read(cx).focus_handle(cx);
+                    this.keep_selection_with(Some(focus), cx);
+                }
+            });
+        });
         div()
             .w(px(136.))
+            .capture_any_mouse_up(keep_selection)
             .child(
                 Combobox::new(&picker.state)
                     .small()

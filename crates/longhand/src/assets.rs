@@ -1,5 +1,6 @@
-//! The app's assets: every Lucide icon. The default bundle holds only the
-//! icons components use, and an entity type's file can name any.
+//! The app's assets: the Longhand mark and every Lucide icon. The default
+//! bundle holds only the icons components use, and an entity type's file can
+//! name any.
 
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -8,6 +9,9 @@ use std::sync::{Mutex, OnceLock};
 use gpui_kit::*;
 
 pub struct Assets;
+
+/// The Longhand quill mark (from `website/static/quill.svg`).
+pub const APP_ICON: &str = "longhand.svg";
 
 pub const BOOK_FONT: &str = "Source Serif 4";
 pub const SYSTEM_SERIF: &str = "system-serif";
@@ -27,6 +31,9 @@ pub fn register_fonts(cx: &App) {
 
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+        if path == APP_ICON {
+            return Ok(Some(Cow::Borrowed(include_bytes!("../assets/longhand.svg"))));
+        }
         assets::AllAssets.load(path)
     }
 
@@ -68,6 +75,11 @@ mod tests {
     use super::{Assets, type_icon};
 
     /// An icon that isn't bundled draws nothing, without an error.
+    #[test]
+    fn app_icon_is_bundled() {
+        assert!(Assets.load(super::APP_ICON).unwrap().is_some());
+    }
+
     #[test]
     fn every_finding_kinds_icon_is_bundled() {
         for kind in FindingKind::ALL {

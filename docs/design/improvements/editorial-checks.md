@@ -1,5 +1,10 @@
 # Editorial checks (milestone 46)
 
+> **Superseded.** Checks and Review Brief were removed in favor of
+> [Manuscript settings](manuscript-settings.md) and
+> [Editorial cleanup and Language Codex category](editorial-cleanup-and-languages/README.md).
+> Kept here for historical links.
+
 Let the writer ask for a specific reading of a draft. “Look for
 expressions that give this fantasy world a connection to Earth” is
 different from a general request to find plot holes. A human editor

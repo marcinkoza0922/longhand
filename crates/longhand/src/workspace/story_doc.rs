@@ -146,7 +146,7 @@ impl Workspace {
             | Doc::Note(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
-            | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
+            | Doc::Research(_) | Doc::Manual(_)
             | Doc::Settings(_)
             | Doc::History(_)
             | Doc::Import(_) => {}
@@ -175,7 +175,7 @@ impl Workspace {
             | Doc::Note(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
-            | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
+            | Doc::Research(_) | Doc::Manual(_)
             | Doc::Settings(_)
             | Doc::History(_)
             | Doc::Progress(_)
@@ -217,7 +217,6 @@ impl Workspace {
                     row,
                     BinderRef::View(_)
                         | BinderRef::Manuscript(_)
-                        | BinderRef::Editorial(_)
                         | BinderRef::Manual
                         | BinderRef::Settings
                         | BinderRef::History

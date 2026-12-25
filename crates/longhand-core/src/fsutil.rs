@@ -78,6 +78,14 @@ pub(crate) fn read_to_string(path: &Path) -> Result<String> {
     fs::read_to_string(path).map_err(|e| Error::io(path, e))
 }
 
+pub(crate) fn read_optional(root: &Path, relative: &str) -> Result<Option<String>> {
+    match checked_path(root, relative) {
+        Ok(path) => read_to_string(&path).map(Some),
+        Err(Error::Io { source, .. }) if source.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
 /// A single ordinary file name in a slash-separated project path.
 pub(crate) fn ordinary_name(part: &str) -> bool {
     let mut components = Path::new(part).components();

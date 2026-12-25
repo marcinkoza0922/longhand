@@ -201,7 +201,7 @@ fn a_failed_save_never_removes_the_selected_words(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn undo_the_cut_reanchors_a_comment_and_keeps_the_copy(cx: &mut TestAppContext) {
+fn undo_the_cut_reanchors_a_comment_and_deletes_the_cut(cx: &mut TestAppContext) {
     let (_dir, _root, ws, window) = setup_with_root(cx);
     window.simulate_input("The boat sank.");
     select(&ws, 4..8, window);
@@ -213,9 +213,20 @@ fn undo_the_cut_reanchors_a_comment_and_keeps_the_copy(cx: &mut TestAppContext) 
     window.run_until_parked();
     assert_eq!(editor_text(&ws, window), "The sank.");
     assert_eq!(comment(&ws, window), None);
+    ws.read_with(window, |ws, cx| {
+        let editor = ws.annotated_editor(cx).unwrap().read(cx);
+        assert_eq!(editor.annotations().iter().find_map(|(a, _)| a.cut_text()), Some("boat "));
+    });
     keys(window, "ctrl-z");
     assert_eq!(editor_text(&ws, window), "The boat sank.");
     assert_eq!(comment(&ws, window), Some(4..8));
+    ws.read_with(window, |ws, cx| {
+        let editor = ws.annotated_editor(cx).unwrap().read(cx);
+        assert_eq!(editor.annotations().iter().find_map(|(a, _)| a.cut_text()), None);
+    });
+    keys(window, "ctrl-y");
+    assert_eq!(editor_text(&ws, window), "The sank.");
+    assert_eq!(comment(&ws, window), None);
     ws.read_with(window, |ws, cx| {
         let editor = ws.annotated_editor(cx).unwrap().read(cx);
         assert_eq!(editor.annotations().iter().find_map(|(a, _)| a.cut_text()), Some("boat "));

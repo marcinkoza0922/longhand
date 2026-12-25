@@ -126,7 +126,7 @@ const THIS_MANUSCRIPT: &[Setting] = &[
             Choice { label: "Mixed / epistolary", value: Lit::Str("mixed") },
         ]),
         default: Lit::Absent,
-        manual: "agents.md#editorial-guidelines",
+        manual: "agents.md#your-own-instructions",
     },
     Setting {
         scope: Scope::Novel,
@@ -162,7 +162,7 @@ const THIS_MANUSCRIPT: &[Setting] = &[
             Choice { label: "Other", value: Lit::Str("other") },
         ]),
         default: Lit::Absent,
-        manual: "agents.md#editorial-guidelines",
+        manual: "agents.md#your-own-instructions",
     },
     Setting {
         scope: Scope::Novel,
@@ -174,7 +174,7 @@ const THIS_MANUSCRIPT: &[Setting] = &[
         keywords: &["era", "period", "place", "world", "anachronism"],
         control: Control::Text { placeholder: "e.g. 1920s London, or pre-industrial secondary world" },
         default: Lit::Absent,
-        manual: "agents.md#editorial-guidelines",
+        manual: "agents.md#your-own-instructions",
     },
     Setting {
         scope: Scope::Novel,
@@ -216,7 +216,7 @@ const THIS_MANUSCRIPT: &[Setting] = &[
         keywords: &["voice", "register", "tone", "audience", "genre"],
         control: Control::Text { placeholder: "e.g. Adult literary fiction; dry, restrained prose" },
         default: Lit::Absent,
-        manual: "agents.md#editorial-guidelines",
+        manual: "agents.md#your-own-instructions",
     },
     // ---- This manuscript: Agent instructions --------------------------------
     Setting {
@@ -229,7 +229,7 @@ const THIS_MANUSCRIPT: &[Setting] = &[
         keywords: &["agents", "AGENTS.md", "anachronism", "factual", "earth", "pov", "voice", "repetition", "instructions", "standing"],
         control: Control::Guidelines,
         default: Lit::Absent,
-        manual: "agents.md#editorial-guidelines",
+        manual: "agents.md#your-own-instructions",
     },
     Setting {
         scope: Scope::Novel,
@@ -241,7 +241,7 @@ const THIS_MANUSCRIPT: &[Setting] = &[
         keywords: &["agents", "AGENTS.md", "prompt", "standing instructions", "editorial", "notes"],
         control: Control::Multiline { placeholder: "e.g. The narrator is unreliable about dates in 1157 — do not flag contradictions in her memory." },
         default: Lit::Absent,
-        manual: "agents.md#editorial-guidelines",
+        manual: "agents.md#your-own-instructions",
     },
     // ---- This manuscript: Language ------------------------------------------
     Setting {

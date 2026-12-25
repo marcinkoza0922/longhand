@@ -15,6 +15,7 @@ use std::sync::OnceLock;
 
 use gpui_kit::{App, Global, KeyContext};
 
+pub mod search;
 pub mod view;
 
 /// The chapters, in reading order: file name and text.

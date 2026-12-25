@@ -10,7 +10,10 @@ use longhand_core::language::DiagnosticKind;
 use super::super::SceneEditor;
 use super::super::annotations::glow_card;
 use super::super::links::Target;
-use super::{AddWordToDictionary, FixDiagnostic, IgnoreDiagnostic, NextDiagnostic, kind_color, kind_label};
+use super::{
+    AddWordToDictionary, AddWordToLanguageLexicon, FixDiagnostic, IgnoreDiagnostic, NextDiagnostic, kind_color,
+    kind_label,
+};
 
 /// Fixes shown on a card; the picker (`FixDiagnostic`) lists them all.
 const CARD_FIXES: usize = 4;
@@ -61,6 +64,7 @@ impl SceneEditor {
             .active(theme.secondary_active);
         let has_word = !word.is_empty();
         let add = spelling.then(|| {
+            let word = word.clone();
             Button::new("diagnostic-add-word")
                 .debug_selector(|| "diagnostic-add-word".into())
                 .custom(quiet_style)
@@ -73,6 +77,21 @@ impl SceneEditor {
                     cx,
                 ))
                 .on_click(cx.listener(move |this, _, _, cx| this.add_to_dictionary(&word, cx)))
+        });
+        let add_lexicon = (spelling && self.diagnostics.has_languages && has_word).then(|| {
+            let word = word.clone();
+            Button::new("diagnostic-add-lexicon")
+                .debug_selector(|| "diagnostic-add-lexicon".into())
+                .custom(quiet_style)
+                .outline()
+                .xsmall()
+                .label("Add to lexicon…")
+                .tooltip(crate::keys::tooltip(
+                    "Add the word to a Language entry's lexicon",
+                    &AddWordToLanguageLexicon,
+                    cx,
+                ))
+                .on_click(cx.listener(move |this, _, _, cx| this.add_to_language_lexicon(&word, cx)))
         });
         let ignore = (!spelling && !diagnostic.rule.is_empty() && has_word).then(|| {
             let rule = diagnostic.rule.clone();
@@ -93,8 +112,18 @@ impl SceneEditor {
         let card = glow_card(card, color)
             .child(header)
             .child(div().line_height(relative(1.4)).child(diagnostic.message.clone()))
-            .when(!diagnostic.fixes.is_empty() || add.is_some() || ignore.is_some(), |card| {
-                card.child(h_flex().pt_1().gap_1().items_center().flex_wrap().children(fixes).children(add).children(ignore))
+            .when(!diagnostic.fixes.is_empty() || add.is_some() || add_lexicon.is_some() || ignore.is_some(), |card| {
+                card.child(
+                    h_flex()
+                        .pt_1()
+                        .gap_1()
+                        .items_center()
+                        .flex_wrap()
+                        .children(fixes)
+                        .children(add)
+                        .children(add_lexicon)
+                        .children(ignore),
+                )
             })
             .children(self.fix_hint(window, cx).map(|hint| div().pt_1().text_xs().text_color(muted).child(hint)));
         Some(card.into_any_element())

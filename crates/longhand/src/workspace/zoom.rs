@@ -61,7 +61,6 @@ impl Workspace {
                     super::Doc::Scene(_)
                     | super::Doc::Note(super::doc::NoteDoc::Text(_))
                     | super::Doc::Research(_)
-                    | super::Doc::Editorial(_)
                     | super::Doc::Timeline(_)
                     | super::Doc::Knowledge(_)
                     | super::Doc::Findings(_)

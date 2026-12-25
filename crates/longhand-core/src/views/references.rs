@@ -24,8 +24,7 @@ fn field_of(project: &Project, q: &Query, key: &str) -> Option<FieldKind> {
     let target = match q.source {
         Source::Scenes => "scene".into(),
         Source::Sections => format!("level:{}", q.level.as_ref()?),
-        Source::LocalChecks
-        | Source::Sessions
+        Source::Sessions
         | Source::Reviews
         | Source::Knowledge
         | Source::Codex

@@ -201,6 +201,7 @@ impl EntitySheet {
             Control::Ref if field.def.kind == FieldKind::AppearanceTable => {
                 self.render_appearance_table_field(ix, &field.def, cx)
             }
+            Control::Ref if field.def.kind == FieldKind::Lexicon => self.render_lexicon_field(ix, &field.def, cx),
             Control::Ref => self.render_ref(ix, &field.def, cx).into_any_element(),
         };
 

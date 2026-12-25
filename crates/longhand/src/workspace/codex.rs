@@ -116,6 +116,7 @@ impl Workspace {
                 EntitySheetEvent::OpenEntity { id, to_side } => this.open_linked(id, *to_side, window, cx),
                 EntitySheetEvent::OpenManuscript(item) => this.go_to(item.clone(), false, window, cx),
                 EntitySheetEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
+                EntitySheetEvent::AddToLanguageLexicon(word) => this.add_word_to_language_lexicon(word, window, cx),
                 EntitySheetEvent::IgnoreDiagnostic { rule, text } => this.ignore_diagnostic(rule, text, cx),
                 EntitySheetEvent::AddAlias(id, name) => this.add_alias(id, name, window, cx),
                 EntitySheetEvent::Create(create) => this.create_for(create, window, cx),
@@ -184,15 +185,10 @@ impl Workspace {
                     }
                     Err(e) => this.report(e.to_string().into(), cx),
                 },
-                EntitySheetEvent::OpenWorldSettings => {
-                    this.open_novel_settings(Some("Units & Travel"), None, window, cx);
-                }
-                EntitySheetEvent::EditAppearance { field_index } => {
-                    this.edit_appearance(sheet.clone(), *field_index, window, cx);
-                }
-                EntitySheetEvent::EditAppearanceTable { field_index } => {
-                    this.edit_appearance_table(sheet.clone(), *field_index, window, cx);
-                }
+                EntitySheetEvent::OpenWorldSettings => this.open_novel_settings(Some("Units & Travel"), None, window, cx),
+                EntitySheetEvent::EditAppearance { field_index } => this.edit_appearance(sheet.clone(), *field_index, window, cx),
+                EntitySheetEvent::EditAppearanceTable { field_index } => this.edit_appearance_table(sheet.clone(), *field_index, window, cx),
+                EntitySheetEvent::EditLexicon { field_index } => this.edit_lexicon(sheet.clone(), *field_index, window, cx),
             }
         });
         if !sheet.read(cx).is_view_mode() {

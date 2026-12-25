@@ -233,7 +233,6 @@ impl Workspace {
             BinderRef::Research(path) => self.ask_to_remove_research(path, false, window, cx),
             BinderRef::ResearchFolder(path) => self.ask_to_remove_research(path, true, window, cx),
             // Nothing that can be deleted.
-            BinderRef::Editorial(_)
             | BinderRef::Group(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::History | BinderRef::Import => {}
         }
     }

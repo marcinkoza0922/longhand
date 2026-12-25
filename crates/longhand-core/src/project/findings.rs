@@ -105,10 +105,11 @@ impl Project {
         passages: &[(Slug, Range<usize>, String)],
         records: Vec<String>,
     ) -> Result<Slug> {
-        self.create_review_finding(kind, summary, author, passages, records, Default::default())
+        self.create_review_finding(kind, summary, author, passages, records, Vec::new(), false)
     }
 
-    /// Store evidence and the original check name and hash in the same write.
+    /// Store evidence and uncertainty alongside the finding in the same write.
+    #[expect(clippy::too_many_arguments, reason = "stores evidence and uncertainty alongside the finding in one write")]
     pub fn create_review_finding(
         &mut self,
         kind: FindingKind,
@@ -116,7 +117,8 @@ impl Project {
         author: &str,
         passages: &[(Slug, Range<usize>, String)],
         records: Vec<String>,
-        review: crate::editorial::Evidence,
+        evidence: Vec<String>,
+        uncertain: bool,
     ) -> Result<Slug> {
         if summary.trim().is_empty() {
             return Err(Error::Invalid("a finding needs a summary: what is wrong".into()));
@@ -131,9 +133,8 @@ impl Project {
         });
         let mut finding = Finding::new(id.clone(), kind, summary, author, passages);
         finding.records = records;
-        finding.check = self.attribution(review.check.as_ref())?;
-        finding.evidence = review.sources;
-        finding.uncertain = review.uncertain;
+        finding.evidence = evidence;
+        finding.uncertain = uncertain;
         let placed = self.placed(finding);
         self.write_finding(placed)?;
         Ok(id)

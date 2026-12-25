@@ -217,7 +217,8 @@ impl EntitySheet {
             | FieldKind::Facts
             | FieldKind::Knowledge
             | FieldKind::Appearance
-            | FieldKind::AppearanceTable => "".into(),
+            | FieldKind::AppearanceTable
+            | FieldKind::Lexicon => "".into(),
         };
         let line = |text: String, window: &mut Window, cx: &mut Context<Self>| {
             let input = cx.new(|cx| {
@@ -365,7 +366,8 @@ impl EntitySheet {
             | FieldKind::Facts
             | FieldKind::Knowledge
             | FieldKind::Appearance
-            | FieldKind::AppearanceTable => (Control::Ref, Vec::new()),
+            | FieldKind::AppearanceTable
+            | FieldKind::Lexicon => (Control::Ref, Vec::new()),
         };
         let targets = if def.kind == FieldKind::Enum && def.multiple {
             def.options.iter().map(|o| (o.clone(), o.clone())).collect()

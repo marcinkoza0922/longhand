@@ -77,12 +77,6 @@ impl Workspace {
             id: id.clone(),
             kind: finding.kind,
             summary: finding.summary.clone(),
-            check: finding.check.as_ref().map(|c| {
-                let state = if c.changed(&self.project) { " · Check changed or removed" } else { "" };
-                let body = self.project.editorial_checks().get(&c.id)
-                    .map_or("This check is no longer available.", |check| check.instructions());
-                format!("{} ({}){state}\n{body}", c.name, c.id)
-            }),
             evidence: finding.evidence.clone(),
             uncertain: finding.uncertain,
             status: finding.status,

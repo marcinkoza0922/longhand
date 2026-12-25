@@ -5,7 +5,7 @@ use std::fs;
 use gpui::{Modifiers, TestAppContext};
 use gpui_kit::component::WindowExt as _;
 
-use super::{ChooseAgent, OpenAgent, Selection, Target, preferences};
+use super::{ChooseAgent, OpenAgent, OpenAgentInstructions, Selection, Target, preferences};
 use crate::config::Config;
 use crate::workspace::tests::setup_with_root;
 
@@ -42,7 +42,7 @@ fn missing_default_can_be_prepared_without_starting_it(cx: &mut TestAppContext) 
     cx.run_until_parked();
     assert!(!cx.update(|window, cx| window.has_active_dialog(cx)));
     assert!(root.join(".pi/mcp.json").is_file());
-    assert!(root.join(".agents/skills/longhand-editorial/SKILL.md").is_file());
+    assert!(root.join(".agents/skills/longhand-codex/SKILL.md").is_file());
     assert!(!ws.read_with(cx, |ws, _| ws.agent_launching));
 }
 
@@ -68,23 +68,6 @@ fn hide_button_keeps_action_and_malformed_settings_block_setup(cx: &mut TestAppC
     assert!(cx.update(|window, cx| window.has_active_dialog(cx)));
     assert!(!root.join(".agents").exists());
     assert_eq!(fs::read_to_string(file).unwrap(), "[");
-}
-
-#[gpui::test]
-fn an_unsaved_editorial_draft_in_the_other_pane_stops_setup(cx: &mut TestAppContext) {
-    let (_dir, root, ws, cx) = setup_with_root(cx);
-    let style = crate::binder::BinderRef::parse("editorial:style").unwrap();
-    ws.update_in(cx, |ws, w, cx| ws.open_to_side(style, w, cx));
-    cx.run_until_parked();
-    cx.simulate_input("Private draft");
-    cx.simulate_keystrokes("f6");
-    cx.run_until_parked();
-    ws.update(cx, |ws, cx| {
-        let selection = Selection::new(Target::find("codex").unwrap(), &root, preferences(cx));
-        assert!(ws.prepare_agent(&selection, false, false, cx).is_err());
-        assert!(ws.beside_unsaved());
-    });
-    assert!(!root.join("editorial").exists() && !root.join(".agents").exists());
 }
 
 #[gpui::test]
@@ -114,6 +97,15 @@ fn remember_only_after_open_and_guard_against_a_second_click(cx: &mut TestAppCon
     assert!(!cx.update(|window, cx| window.has_active_dialog(cx)));
     cx.executor().advance_clock(std::time::Duration::from_secs(1));
     cx.run_until_parked();
+}
+
+#[gpui::test]
+fn agent_instructions_opens_manuscript_settings(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    cx.dispatch_action(OpenAgentInstructions);
+    cx.run_until_parked();
+    let view = workspace.read_with(cx, |ws, _| ws.novel_settings_view());
+    assert!(view.is_some(), "Manuscript settings dialog should open");
 }
 
 #[gpui::test]

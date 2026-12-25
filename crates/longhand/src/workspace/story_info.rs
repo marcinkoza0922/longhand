@@ -54,7 +54,7 @@ impl Workspace {
             | Doc::Note(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
-            | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
+            | Doc::Research(_) | Doc::Manual(_)
             | Doc::Settings(_)
             | Doc::History(_)
             | Doc::Progress(_)
@@ -78,7 +78,7 @@ impl Workspace {
             | BinderRef::Event(_)
             | BinderRef::Fact(_)
             | BinderRef::Thread(_)
-            | BinderRef::Editorial(_) | BinderRef::Manual
+            | BinderRef::Manual
             | BinderRef::Settings
             | BinderRef::History
             | BinderRef::Import
@@ -251,7 +251,7 @@ impl Workspace {
             }
             BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::Scene(_) | BinderRef::EntityType(_)
             | BinderRef::Entity(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Finding(_)
-            | BinderRef::Calendar(_) | BinderRef::Editorial(_) | BinderRef::Manual
+            | BinderRef::Calendar(_) | BinderRef::Manual
             | BinderRef::Settings | BinderRef::History | BinderRef::Import | BinderRef::Note(_) | BinderRef::Research(_)
             | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => return None,
         };
@@ -333,7 +333,7 @@ pub(super) fn record_ref(item: &BinderRef) -> Option<RecordRef> {
         BinderRef::Thread(id) => RecordRef::Thread(id.clone()),
         BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::Scene(_) | BinderRef::EntityType(_)
         | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Finding(_) | BinderRef::Calendar(_)
-        | BinderRef::Editorial(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::History
+        | BinderRef::Manual | BinderRef::Settings | BinderRef::History
         | BinderRef::Import | BinderRef::Note(_) | BinderRef::Research(_)
         | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => return None,
     })

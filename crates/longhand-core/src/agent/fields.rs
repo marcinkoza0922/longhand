@@ -129,6 +129,13 @@ impl Project {
                     None => return Ok(None),
                 }
             }
+            FieldKind::Lexicon => {
+                let parsed = crate::entity::parse_lexicon(value).map_err(FieldError::Invalid)?;
+                match crate::entity::lexicon_to_json(&parsed) {
+                    Some(v) => v,
+                    None => return Ok(None),
+                }
+            }
             FieldKind::Facts | FieldKind::Knowledge => {
                 return Err(FieldError::Invalid(format!(
                     "{key} is backed by the knowledge base (codex/facts/); use upsert_fact instead"
@@ -365,7 +372,8 @@ pub(super) fn field_list(ty: &EntityType) -> String {
             | FieldKind::Facts
             | FieldKind::Knowledge
             | FieldKind::Appearance
-            | FieldKind::AppearanceTable) => {
+            | FieldKind::AppearanceTable
+            | FieldKind::Lexicon) => {
                 format!("{} ({})", f.key, kind.key())
             }
         });

@@ -62,7 +62,7 @@ impl Workspace {
             BinderRef::Note(path) => (self.project.note_file(path), DiffKind::Entity),
             BinderRef::Research(path) => (self.project.root().join(path), DiffKind::Research),
             BinderRef::NoteFolder(_) | BinderRef::ResearchFolder(_) => return None,
-            BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Editorial(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::History | BinderRef::Import => {
+            BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::History | BinderRef::Import => {
                 return None;
             }
         };
@@ -79,7 +79,7 @@ impl Workspace {
             BinderRef::Note(_) => "Note",
             BinderRef::Research(_) => "Research",
             BinderRef::NoteFolder(_) | BinderRef::ResearchFolder(_) => "",
-            BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Editorial(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::History | BinderRef::Import => "",
+            BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::History | BinderRef::Import => "",
         };
         let title = self.title_of(target).unwrap_or_else(|| path.clone());
         let label = if kind_label.is_empty() { title } else { format!("{kind_label} {title}") };

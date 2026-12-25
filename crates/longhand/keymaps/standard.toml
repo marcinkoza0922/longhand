@@ -13,7 +13,8 @@
 # Search, under the editor), Search (the bottom panel's Search tab: its
 # results `SearchResults`, its fields `SearchQuery > Input` and
 # `SearchReplace > Input`), Manual (the manual: its page and chapter list are
-# `Manual > ManualPage`, its find field `Manual > Input`).
+# `Manual > ManualPage`, its search field `ManualSearch > Input`, its search
+# results `ManualResult`).
 
 [[section]]
 # Everywhere, including the welcome screen.
@@ -162,6 +163,7 @@ context = "SceneEditor"
 "ctrl-f" = "workspace::Find"
 "ctrl-i" = "scene_editor::ToggleItalic"
 "ctrl-b" = "scene_editor::ToggleBold"
+"ctrl-shift-v" = "scene_editor::PastePlain"
 "ctrl-shift-enter" = "scene_editor::InsertSceneBreak"
 "ctrl-alt-q" = "scene_editor::ToggleQuote"
 "f12" = "scene_editor::GoToEntity"
@@ -187,6 +189,14 @@ context = "SceneEditor"
 # reject) accept and revert the mark under the cursor.
 "ctrl-alt-]" = "scene_editor::NextRevisionMark"
 "ctrl-alt-[" = "scene_editor::PreviousRevisionMark"
+
+# Show Ctrl+V as the default Paste binding (gpui-base registers
+# Shift+Insert after Ctrl+V).
+[[section]]
+context = "Input"
+
+[section.bindings]
+"ctrl-v" = "input::Paste"
 
 [[section]]
 # Takes precedence over the text box's own Ctrl+. (code actions, which
@@ -554,9 +564,8 @@ context = "ManualPage"
 "escape" = "workspace::FocusBinder"
 
 [[section]]
-# The manual, its find field included: Ctrl+F finds in the chapter, F3 and
-# Shift+F3 (or Enter and Shift+Enter in the field) go to the next and
-# previous match.
+# The manual, its search field included: Ctrl+F focuses the search bar, F3
+# and Shift+F3 step through search results.
 context = "Manual"
 
 [section.bindings]
@@ -567,10 +576,29 @@ context = "Manual"
 "alt-right" = "manual::Forward"
 
 [[section]]
-# Escape leaves the find field.
+# Escape clears the search field and returns focus to the page.
 context = "Manual > Input"
 
 [section.bindings]
+"escape" = "manual::CloseFind"
+
+[[section]]
+# Down moves from the search bar into the results.
+context = "ManualSearch > Input"
+
+[section.bindings]
+"down" = "manual::FindNext"
+"up" = "manual::FindPrevious"
+"escape" = "manual::CloseFind"
+
+[[section]]
+# Moving through and opening manual search results.
+context = "ManualResult"
+
+[section.bindings]
+"down" = "manual::FindNext"
+"up" = "manual::FindPrevious"
+"enter" = "manual::OpenResult"
 "escape" = "manual::CloseFind"
 
 [[section]]

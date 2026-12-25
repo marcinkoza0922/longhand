@@ -170,7 +170,6 @@ impl Workspace {
     fn lead_changed(&mut self, cx: &mut Context<Self>) {
         self.inspector_dirty = true;
         self.sync_focus_mode(cx);
-        self.schedule_rules(cx);
         if let Some(target) = self.pane.target().cloned() {
             self.select_open_in_binder(cx);
             self.remember_item(&target, cx);

@@ -46,7 +46,6 @@ impl Workspace {
             BinderRef::EntityType(id) => self.open_entity_type(id, false, window, cx),
             BinderRef::View(view) => self.open_view(view, focus, window, cx),
             BinderRef::Manuscript(view) => self.open_manuscript(view, focus, window, cx),
-            BinderRef::Editorial(view) => self.open_editorial(view, focus, window, cx),
             BinderRef::Finding(id) => self.open_finding(id, focus, window, cx),
             BinderRef::Event(id) => self.open_entity(id, focus, window, cx),
             BinderRef::Fact(id) => self.open_record(RecordKind::Fact, id, focus, window, cx),
@@ -84,7 +83,7 @@ impl Workspace {
             BinderRef::Fact(id) => self.project.record::<Fact>(id).is_some(),
             BinderRef::Thread(id) => self.project.record::<Thread>(id).is_some(),
             BinderRef::Finding(id) => self.project.finding(id).is_some(),
-            BinderRef::Manual | BinderRef::Settings | BinderRef::History | BinderRef::Editorial(_) => true,
+            BinderRef::Manual | BinderRef::Settings | BinderRef::History => true,
             // The split view's manuscript isn't kept.
             BinderRef::Import => false,
             BinderRef::Note(path) => self.project.note(path).is_some(),
@@ -136,6 +135,7 @@ impl Workspace {
         let title = meta.title.clone();
         let chapter = self.project.scene_parent(&id).map(|s| s.title.clone());
         let styles = longhand_core::draft::effective_styles(&self.project.manifest.styles);
+        let has_languages = !self.language_entries().is_empty();
         let editor = cx.new(|cx| {
             SceneEditor::new_with(scene.prose(), crate::editor::ProseKind::Formatted, window, cx, |editor, window, cx| {
                 editor.set_styles(&styles, cx);
@@ -146,6 +146,7 @@ impl Workspace {
                 editor.set_revision_pass(active_pass, cx);
                 editor.set_findings(passages, finding_cards, cx);
                 editor.sync_title(&title, chapter.as_deref(), window, cx);
+                editor.set_has_languages(has_languages);
                 editor.set_checker(checker, cx);
             })
         });
@@ -172,7 +173,6 @@ impl Workspace {
                         return;
                     }
                     let started = this.scene_prose_changed(cx);
-                    this.schedule_rules(cx);
                     let words_changed = this.shown_scene_words.get() != Some(editor.read(cx).words());
                     this.schedule_save_prose(started || words_changed, window, cx);
                 }
@@ -183,6 +183,9 @@ impl Workspace {
                 SceneEditorEvent::Create(create) => this.create_for(create, window, cx),
                 SceneEditorEvent::AddAlias(id, name) => this.add_alias(id, name, window, cx),
                 SceneEditorEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
+                SceneEditorEvent::AddToLanguageLexicon(word) => {
+                    this.add_word_to_language_lexicon(word, window, cx)
+                }
                 SceneEditorEvent::IgnoreDiagnostic { rule, text } => this.ignore_diagnostic(rule, text, cx),
                 SceneEditorEvent::Focused
                 | SceneEditorEvent::HeightChanged
@@ -284,7 +287,6 @@ impl Workspace {
             return cx.notify();
         }
         self.sync_focus_mode(cx);
-        self.schedule_rules(cx);
         self.leave_inspector();
         self.select_in_binder(&target, cx);
         if target == BinderRef::Import {
@@ -370,7 +372,7 @@ impl Workspace {
                 | Doc::Findings(_)
                 | Doc::Record(_)
                 | Doc::Calendar(_)
-                | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
+                | Doc::Research(_) | Doc::Manual(_)
                 | Doc::Settings(_)
                 | Doc::History(_)
                 | Doc::Progress(_)
@@ -392,13 +394,17 @@ impl Workspace {
     pub(super) fn language_changed(&mut self, cx: &mut Context<Self>) {
         let build = self.project.language_checker_builder();
         let task = cx.background_spawn(async move { Arc::new(build()) });
+        let has_languages = !self.language_entries().is_empty();
         self.building_checker = Some(cx.spawn(async move |this, cx| {
             let checker = task.await;
             this.update(cx, |this, cx| {
                 this.building_checker = None;
                 this.checker = Some(checker.clone());
                 for editor in this.prose_editors(cx) {
-                    editor.update(cx, |editor, cx| editor.set_checker(Some(checker.clone()), cx));
+                    editor.update(cx, |editor, cx| {
+                        editor.set_has_languages(has_languages);
+                        editor.set_checker(Some(checker.clone()), cx);
+                    });
                 }
             }).ok();
         }));

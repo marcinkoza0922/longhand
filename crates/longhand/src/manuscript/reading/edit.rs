@@ -200,6 +200,7 @@ impl ReadingView {
             | SceneEditorEvent::AddAlias(..)
             | SceneEditorEvent::Finding(_)
             | SceneEditorEvent::AddToDictionary(_)
+            | SceneEditorEvent::AddToLanguageLexicon(_)
             | SceneEditorEvent::IgnoreDiagnostic { .. } => {}
         }
     }

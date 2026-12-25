@@ -161,8 +161,6 @@ pub struct Finding {
     pub evidence: Vec<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub uncertain: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub check: Option<crate::editorial::Attribution>,
     /// At least one; tables, so last.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub passages: Vec<Passage>,
@@ -255,7 +253,6 @@ impl Finding {
             author: author.into(),
             created: now_rfc3339(),
             records: Vec::new(),
-            check: None,
             evidence: Vec::new(),
             uncertain: false,
             passages,

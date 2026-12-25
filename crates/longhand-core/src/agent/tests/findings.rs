@@ -19,7 +19,8 @@ fn passage(scene: &Slug, quote: &str) -> PassageInput {
 
 fn tide(scene: &Slug, quote: &str) -> FindingInput {
     FindingInput {
-        review: Default::default(),
+        evidence: Vec::new(),
+        uncertain: false,
         kind: FindingKind::Contradiction,
         summary: "The tide is both out and in.".into(),
         passages: vec![passage(scene, quote)],
@@ -124,26 +125,29 @@ fn only_the_agents_own_open_findings_change() {
 }
 
 #[test]
-fn only_the_relevant_check_can_reopen_a_question_after_the_text_changes() {
-    use crate::editorial::Check;
-    let (_dir, mut project, scene) = with_prose();
-    let input = |key: &str, quote: &str| {
-        let mut input = tide(&scene, quote);
-        input.review.check = Some(Slug::new(key).unwrap());
-        input
-    };
-    for key in ["time", "voice"] {
-        let check = Check::compose(None, Slug::new(key).unwrap(), key, true, "Review.").unwrap();
-        project.save_check(None, &check).unwrap();
-    }
-    let (id, _) = project.agent_add_finding(&claude(), input("time", "The tide was out")).unwrap();
-    let (voice, _) = project.agent_add_finding(&claude(), input("voice", "The tide was out")).unwrap();
-    project.set_finding_status(&id, FindingStatus::Dismissed, Some("Two days")).unwrap();
-    let again = message(project.agent_add_finding(&claude(), input("time", "The tide was out")));
-    assert!(again.contains("Two days"));
-    project.save_scene_prose(&scene, &PROSE.replace("tide was out", "tide was nearly out")).unwrap();
-    let (new, _) = project.agent_add_finding(&claude(), input("time", "The tide was nearly out")).unwrap();
-    assert_ne!(new, id);
-    assert_eq!(project.finding(&id).unwrap().finding().status, FindingStatus::Dismissed);
-    assert_eq!(project.finding(&voice).unwrap().finding().status, FindingStatus::Open);
+fn legacy_finding_with_check_table_still_deserializes() {
+    let id = Slug::new("tide-check").unwrap();
+    let toml = r#"
+id = "tide-check"
+kind = "contradiction"
+summary = "The tide drifts."
+status = "open"
+evidence = ["chapter 1"]
+uncertain = true
+
+[check]
+id = "time"
+name = "Time"
+hash = "abc123"
+
+[[passages]]
+scene = "scene-1"
+quote = "The tide was out."
+"#;
+    let finding = crate::finding::Finding::parse(toml, &id).unwrap();
+    assert_eq!(finding.evidence, vec!["chapter 1"]);
+    assert!(finding.uncertain);
+    assert!(finding.extra.contains_key("check"));
+    let rewritten = finding.to_toml().unwrap();
+    assert!(rewritten.contains("[check]"), "{rewritten}");
 }

@@ -303,8 +303,6 @@ mod feel;
 mod findings;
 mod focus;
 mod empty_places;
-mod editorial;
-mod rules;
 mod empty_types;
 mod history;
 mod import;

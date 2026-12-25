@@ -77,7 +77,7 @@ pub(super) const TOOLS: &[Tool] = &[
         name: "list_views",
         title: "Discover custom views",
         read_only: true,
-        description: "List saved views, typed planning fields, supported graphics and bindings. Use describe_dataset for query columns and get_style_sheet for editorial guidance.",
+        description: "List saved views, typed planning fields, supported graphics and bindings. Use describe_dataset for query columns.",
         required: &[],
         properties: || json!({}),
         run: |s, _| {

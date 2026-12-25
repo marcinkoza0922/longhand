@@ -21,7 +21,7 @@ use super::annotations::{
     AddComment, AddProvisionalText, AddTodoText, ClearDraftMark, DontLinkHere, LinkSelectionToEntity,
     MarkAsProvisional, MarkAsTodo,
 };
-use super::diagnostics::{AddWordToDictionary, IgnoreDiagnostic};
+use super::diagnostics::{AddWordToDictionary, AddWordToLanguageLexicon, IgnoreDiagnostic};
 use super::{GoToEntity, GoToEntityToSide, SceneEditor};
 use super::to_codex::{AddAlias, AddToCodex};
 use crate::workspace::{NewEntity, SplitScene};
@@ -63,6 +63,12 @@ impl SceneEditor {
                 && let Some(word) = self.text.get(diagnostic.range.clone())
             {
                 fixes.push((format!("Add “{word}” to dictionary").into(), Box::new(AddWordToDictionary)));
+                if self.diagnostics.has_languages {
+                    fixes.push((
+                        format!("Add “{word}” to language lexicon…").into(),
+                        Box::new(AddWordToLanguageLexicon),
+                    ));
+                }
             } else if diagnostic.kind != DiagnosticKind::Spelling && !diagnostic.rule.is_empty() {
                 fixes.push(("Ignore".into(), Box::new(IgnoreDiagnostic)));
             }

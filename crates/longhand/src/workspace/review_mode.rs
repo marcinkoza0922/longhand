@@ -369,7 +369,6 @@ impl Workspace {
             | BinderRef::Entity(_)
             | BinderRef::View(_)
             | BinderRef::Manuscript(_)
-            | BinderRef::Editorial(_)
             | BinderRef::Calendar(_)
             | BinderRef::Event(_)
             | BinderRef::Fact(_)

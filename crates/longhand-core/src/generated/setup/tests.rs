@@ -25,7 +25,7 @@ fn preview_then_share_skills_and_keep_customizations() {
     let skill = root.join(".agents/skills/longhand-codex/SKILL.md");
     let config = root.join(".codex/config.toml");
     let plan = AgentSetup::preview(&root, Client::Codex).unwrap();
-    assert_eq!(plan.changes().count(), 4);
+    assert_eq!(plan.changes().count(), 3);
     assert!(!config.exists() && !skill.exists());
     fs::create_dir(root.join(".codex")).unwrap();
     fs::write(&config, "# mine\n[mcp_servers.books]\ncommand = 'books'\n").unwrap();

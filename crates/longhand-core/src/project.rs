@@ -74,7 +74,6 @@ pub struct Project {
     reviews: BTreeMap<Slug, reviews::SceneReviews>,
     notes: notes::NoteStore,
     pub(crate) research: BTreeMap<String, crate::research::Entry>,
-    pub(crate) checks: BTreeMap<Slug, crate::editorial::Check>,
 }
 
 impl Project {
@@ -269,7 +268,6 @@ impl Project {
             reviews: Default::default(),
             notes: Default::default(),
             research: Default::default(),
-            checks: BTreeMap::new(),
         };
         project.load_scenes_and_codex(&mut problems);
         if project.structure.normalize_legacy(&project.manifest.manuscript.levels) {

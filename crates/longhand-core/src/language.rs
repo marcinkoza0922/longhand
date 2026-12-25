@@ -107,7 +107,7 @@ pub struct Diagnostic {
 }
 
 /// Checks prose with Harper. Build one with [`Checker::new`]; rebuild it
-/// when the settings or the Codex's names change.
+/// when the settings, the Codex's names, or Language lexicons change.
 pub struct Checker {
     dictionary: Arc<MergedDictionary>,
     /// Harper's linters take `&mut self` (they cache), and so does our
@@ -116,6 +116,9 @@ pub struct Checker {
     /// Capitalized words of entity names; a diagnostic that covers only
     /// these is dropped.
     name_words: HashSet<String>,
+    /// Lowercased non-curated words from Language lexicons; a diagnostic
+    /// covering only these (possessives included) is dropped.
+    lexicon_words: HashSet<String>,
     /// Specific `(rule, text)` diagnostics ignored by the writer.
     ignored: HashSet<(String, String)>,
     /// Optional narrative tense check config: `(target, quote_style, thoughts)`.
@@ -171,6 +174,18 @@ impl Checker {
         style: &StyleSettings,
         names: impl IntoIterator<Item = &'a str>,
     ) -> Self {
+        Self::new_with_style_and_lexicon(settings, style, names, std::iter::empty())
+    }
+
+    /// Like [`Self::new_with_style`], but also ingests unknown words from
+    /// Language Codex `lexicon` fields without weakening Harper's curated
+    /// English dictionary entries.
+    pub fn new_with_style_and_lexicon<'a>(
+        settings: &LanguageSettings,
+        style: &StyleSettings,
+        names: impl IntoIterator<Item = &'a str>,
+        lexicon: impl IntoIterator<Item = &'a str>,
+    ) -> Self {
         let mut unknown_settings = Vec::new();
         let dialect = match settings.dialect.as_deref().map(str::to_ascii_lowercase).as_deref() {
             None | Some("american") => Dialect::American,
@@ -187,6 +202,7 @@ impl Checker {
         let curated = FstDictionary::curated();
         let mut project = MutableDictionary::new();
         let mut name_words = HashSet::new();
+        let mut lexicon_words = HashSet::new();
         for word in &settings.dictionary {
             let word = word.trim();
             if !word.is_empty() {
@@ -201,6 +217,24 @@ impl Checker {
                 if capitalized {
                     name_words.insert(word.replace('’', "'"));
                 }
+            }
+        }
+        for phrase in lexicon {
+            for word in words(phrase) {
+                if dictionary::is_curated_word(&*curated, word) {
+                    continue;
+                }
+                let capitalized = word.chars().next().is_some_and(char::is_uppercase);
+                let meta = if capitalized {
+                    proper_noun()
+                } else {
+                    DictWordMetadata {
+                        noun: Some(harper_core::NounData { is_proper: Some(false), ..Default::default() }),
+                        ..Default::default()
+                    }
+                };
+                add_word(&mut project, &*curated, word, meta);
+                lexicon_words.insert(word.replace('’', "'").to_lowercase());
             }
         }
         let mut dictionary = MergedDictionary::new();
@@ -246,7 +280,7 @@ impl Checker {
         };
 
         let state = State { linter, paragraphs: HashMap::new(), checks: 0 };
-        Self { dictionary, state: Mutex::new(state), name_words, ignored, tense, unknown_settings }
+        Self { dictionary, state: Mutex::new(state), name_words, lexicon_words, ignored, tense, unknown_settings }
     }
 
     /// Diagnostics for a scene's Markdown, sorted by start.
@@ -301,7 +335,7 @@ impl Checker {
             for (rule, lint) in &cached.lints {
                 let span = lint.span.pushed_by(range.start);
                 let text = span.get_content_string(&chars);
-                if !self.is_name(&text) {
+                if !self.is_name(&text) && !self.is_lexicon(&text) {
                     let mut d = diagnostic(rule.clone(), lint, span, &offsets);
                     d.range = projection.source(d.range);
                     let flagged = source_markdown.get(d.range.clone()).unwrap_or(&text);
@@ -392,6 +426,23 @@ impl Checker {
         for word in words(text) {
             let word = word.replace('’', "'");
             if !self.name_words.contains(strip_possessive(&word)) {
+                return false;
+            }
+            any = true;
+        }
+        any
+    }
+
+    /// Whether `text` is made only of non-curated words from Language lexicons
+    /// (possessives included).
+    fn is_lexicon(&self, text: &str) -> bool {
+        if self.lexicon_words.is_empty() {
+            return false;
+        }
+        let mut any = false;
+        for word in words(text) {
+            let word = word.replace('’', "'").to_lowercase();
+            if !self.lexicon_words.contains(strip_possessive(&word)) {
                 return false;
             }
             any = true;

@@ -38,7 +38,6 @@ impl Workspace {
             Some(Doc::Calendar(editor)) => editor.update(cx, |editor, cx| editor.focus(window, cx)),
             Some(Doc::Research(v)) => v.read(cx).focus.clone().focus(window, cx),
             Some(Doc::Manual(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
-            Some(Doc::Editorial(doc)) => doc.focus(window, cx),
             Some(Doc::Settings(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::History(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::Progress(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
@@ -66,6 +65,9 @@ impl Workspace {
 
     /// Keep the menu bar's View toggle checkmarks in sync with the workspace.
     pub(super) fn sync_menu_toggles(&self, cx: &mut Context<Self>) {
+        let has_cuts = self.annotated_editor(cx).is_some_and(|editor| {
+            editor.read(cx).annotations().iter().any(|(a, _)| a.is_cut())
+        });
         let toggles = crate::menus::MenuToggles {
             binder: self.show_binder,
             inspector: self.inspector_shown(),
@@ -73,6 +75,7 @@ impl Workspace {
             focus_mode: self.in_focus_mode(),
             review_mode: self.in_review_mode(),
             typewriter: cx.try_global::<crate::config::Config>().is_some_and(|c| c.editor.typewriter),
+            has_cuts,
         };
         if cx.try_global::<crate::menus::MenuToggles>() != Some(&toggles) {
             cx.set_global(toggles);
@@ -98,7 +101,6 @@ impl Workspace {
             Some(Doc::Calendar(editor)) => editor.clone().into_any_element(),
             Some(Doc::Research(v)) => v.clone().into_any_element(),
             Some(Doc::Manual(v)) => v.clone().into_any_element(),
-            Some(Doc::Editorial(doc)) => doc.element(),
             Some(Doc::Settings(v)) => v.clone().into_any_element(),
             Some(Doc::History(v)) => v.clone().into_any_element(),
             Some(Doc::Progress(v)) => v.clone().into_any_element(),
@@ -155,7 +157,6 @@ impl Render for Workspace {
         let root = Self::finding_actions(Self::story_doc_actions(v_flex().id("workspace"), cx), cx);
         let root = Self::note_actions(self.zoom_actions(root, cx), cx);
         let root = Self::cut_actions(Self::reminder_actions(Self::reading_actions(root, cx), cx), cx);
-        let root = Self::editorial_actions(root, cx);
         let root = Self::split_merge_actions(Self::manuscript_doc_actions(Self::pane_actions(root, cx), cx), cx);
         let root = Self::mark_actions(root, cx);
         Self::search_actions(Self::revision_actions(root, cx), cx)
@@ -215,6 +216,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_export))
             .on_action(cx.listener(Self::on_open_agent))
             .on_action(cx.listener(Self::on_choose_agent))
+            .on_action(cx.listener(Self::on_open_agent_instructions))
             .on_action(cx.listener(Self::on_export_archive))
             .on_action(cx.listener(Self::on_import_manuscript))
             .on_action(cx.listener(Self::on_compare_returned_draft))

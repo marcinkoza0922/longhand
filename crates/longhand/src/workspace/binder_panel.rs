@@ -217,7 +217,6 @@ impl Workspace {
     pub(super) fn select_in_current_tab(&self, item: &BinderRef, cx: &mut Context<Self>) {
         let id = match item {
             BinderRef::View(binder::StoryView::Progress | binder::StoryView::Findings)
-            | BinderRef::Editorial(_)
             | BinderRef::Finding(_)
             | BinderRef::Manual
             | BinderRef::Settings

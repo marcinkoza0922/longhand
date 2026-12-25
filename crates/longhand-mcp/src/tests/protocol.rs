@@ -55,11 +55,11 @@ fn lists_the_tools() {
     assert_eq!(
         names,
         [
-            "project_info", "get_style_sheet", "list_structure", "read_scene", "list_entity_types", "list_entities", "read_entity",
+            "project_info", "list_structure", "read_scene", "list_entity_types", "list_entities", "read_entity",
             "search", "list_mentions", "list_annotations", "get_timeline", "get_knowledge", "get_threads",
             "list_stale", "get_world_travel", "estimate_travel", "audit_travel", "upsert_route", "upsert_unit",
             "upsert_travel_mode", "upsert_coordinate_frame", "upsert_entity", "upsert_entity_type", "upsert_event", "upsert_fact", "upsert_thread",
-            "list_editorial_checks", "read_editorial_check", "list_findings", "add_finding", "update_finding",
+            "list_findings", "add_finding", "update_finding",
             "add_annotation", "resolve_annotation", "list_proposals", "begin_task", "end_task",
             "list_datasets", "describe_dataset", "query_dataset",
             "list_views", "preview_view", "propose_field", "propose_field_values", "propose_view",
@@ -97,12 +97,8 @@ fn finds_the_project_above() {
 }
 
 #[test]
-fn editorial_guidance_is_read_only_and_current() {
+fn manuscript_guidelines_are_current() {
     let mut h = Harness::new();
-    assert!(h.ok("get_style_sheet", json!({})).contains("No style sheet"));
-    let dir = h.root.join("editorial");
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("style.md"), "**One word** for harbourmaster.").unwrap();
     let manifest_path = h.root.join(longhand_core::manifest::MANIFEST_FILE);
     let manifest = std::fs::read_to_string(&manifest_path).unwrap();
     std::fs::write(
@@ -113,11 +109,6 @@ fn editorial_guidance_is_read_only_and_current() {
     let response = h.request("initialize", json!({}));
     let instructions = response["result"]["instructions"].as_str().unwrap();
     assert!(instructions.contains("misremembers dates"));
-    assert!(!instructions.contains("harbourmaster"));
-    assert_eq!(h.ok("get_style_sheet", json!({})), "**One word** for harbourmaster.");
-    let matches = h.ok("search", json!({ "query": "harbourmaster", "scope": "editorial" }));
-    assert!(matches.contains("editorial `editorial/style.md`"), "{matches}");
-    assert!(h.err("get_style_sheet", json!({"path": "AGENTS.md"})).contains("takes no arguments"));
     let updated = std::fs::read_to_string(&manifest_path)
         .unwrap()
         .replace("The narrator misremembers dates.", "Dates are reliable now.");

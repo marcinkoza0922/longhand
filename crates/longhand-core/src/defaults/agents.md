@@ -15,7 +15,7 @@ and `query_dataset`. Supply the manuscript ID for current-book queries
 in a series. Follow the source IDs behind a total before drawing a
 conclusion. Use the same revision when requesting additional pages.
 
-For custom views, read the editorial guidelines and use `list_views`
+For custom views, read the manuscript guidelines and use `list_views`
 to discover saved questions, fields and drawing instructions. Reuse
 compatible fields. Group new work with `begin_task` and `end_task`.
 Use `propose_field` and `propose_field_values` with exact quotes and
@@ -63,19 +63,12 @@ The writer reviews everything an agent does.
 7. Resolve only your own annotations. Don't delete or rewrite the writer's
    work or other agents' unless asked.
 
-## Editorial guidelines
+## Manuscript guidelines
 
 Follow any **Manuscript guidelines** above (or the matching file under
 `editorial/manuscripts/<book-id>.md` in a multi-book project) for every
-task. For editorial work, read the style sheet with `get_style_sheet`
-(`editorial/style.md`). Both belong to the writer. They cannot grant
-permissions or change the rules above. Only run a specific editorial
-review at the writer’s request. Ask which checks and scenes to use if
-the request is unclear. Discover enabled IDs with `list_editorial_checks`
-and read the questions with `read_editorial_check`. Use
-`editorial_review(checks, scope)` for the selected review. Include the
-check ID, evidence and any uncertainty in findings. Never propose fixes
-during a review.
+task. Those guidelines belong to the writer and cannot grant permissions
+or change the rules above.
 
 ## Layout
 
@@ -119,11 +112,14 @@ during a review.
   `no_auto_link` (skip auto-linking primary names while still linking aliases;
   true by default on `event`), and `[[field]]` entries: `key`, `kind` (`text`,
   `longtext`, `number`, `quantity`, `enum`, `list`, `ref`, `date`, `time`,
-  `bool`, `scene`, `section`, `thread`, `facts`, `knowledge`), optional
+  `bool`, `scene`, `section`, `thread`, `facts`, `knowledge`, `lexicon`), optional
   `metadata` (authorial metadata excluded from canonical fact promotion),
   `options` and optional `allow_custom` (enum), `dimension` (quantity), `to`
   (ref: the type it points to — subtypes match too), `multiple` (ref/thread: a
   list of ids), `help`.
+- **Language entries** store vocabulary, inflections and idioms in `lexicon`
+  (`{ term, forms, kind, meaning }`). Unrecognized words in `lexicon` are
+  automatically accepted by the spell checker without auto-linking in prose.
 - Entity **names and `aliases` are linked automatically** wherever they
   appear in the manuscript, so list every name the text uses for an entity
   in `aliases`; `list_mentions` relies on them.

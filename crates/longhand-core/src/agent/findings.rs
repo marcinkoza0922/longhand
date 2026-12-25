@@ -32,7 +32,8 @@ pub struct PassageInput {
 /// `add_finding`'s input.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FindingInput {
-    pub review: crate::editorial::Evidence,
+    pub evidence: Vec<String>,
+    pub uncertain: bool,
     pub kind: FindingKind,
     pub summary: String,
     pub passages: Vec<PassageInput>,
@@ -43,7 +44,6 @@ pub struct FindingInput {
 /// `update_finding`'s input; what isn't given stays.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct FindingUpdate {
-    pub check: Option<Slug>,
     pub evidence: Option<Vec<String>>,
     pub uncertain: Option<bool>,
     pub summary: Option<String>,
@@ -69,8 +69,16 @@ impl Project {
         }
         let records = self.checked_records(&input.records)?;
         let passages = self.locate_passages(&input.passages)?;
-        self.check_not_raised(input.kind, input.review.check.as_ref(), &passages, None)?;
-        let id = self.create_review_finding(input.kind, summary, &agent.author(), &passages, records, input.review)?;
+        self.check_not_raised(input.kind, &passages, None)?;
+        let id = self.create_review_finding(
+            input.kind,
+            summary,
+            &agent.author(),
+            &passages,
+            records,
+            input.evidence,
+            input.uncertain,
+        )?;
         let path = self.relative(&self.finding_path(&id));
         Ok((id, path))
     }
@@ -80,7 +88,7 @@ impl Project {
         self.own_open_finding(agent, id)?;
         if update == FindingUpdate::default() {
             return Err(invalid(
-                "nothing to change: give summary, kind, check, evidence, uncertain, add_passages, remove_passages or records, or withdraw: true",
+                "nothing to change: give summary, kind, evidence, uncertain, add_passages, remove_passages or records, or withdraw: true",
             ));
         }
         let summary = update.summary.as_deref().map(checked_summary).transpose()?.map(str::to_owned);
@@ -103,15 +111,12 @@ impl Project {
         }
         // What it will cover, which a new kind can make a repeat too.
         let kind = update.kind.unwrap_or(current.finding().kind);
-        let original = current.finding().check.as_ref();
-        let revised = self.attribution(update.check.as_ref())?;
-        let check = revised.as_ref().or(original).map(|c| &c.id);
         let mut covers = added.clone();
-        if kind != current.finding().kind || original.map(|c| &c.id) != check {
+        if kind != current.finding().kind {
             let kept = (current.passages().enumerate()).filter(|(ix, _)| !removed.contains(ix));
             covers.extend(kept.filter_map(|(_, (p, range))| Some((p.scene.clone(), range?.clone(), String::new()))));
         }
-        self.check_not_raised(kind, check, &covers, Some(id))?;
+        self.check_not_raised(kind, &covers, Some(id))?;
 
         self.edit_finding(id, |project, placed| {
             project.own_open_finding(agent, id)?;
@@ -123,9 +128,6 @@ impl Project {
             }
             placed.edit(|finding| {
                 finding.kind = kind;
-                if let Some(check) = revised {
-                    finding.check = Some(check);
-                }
                 if let Some(sources) = update.evidence {
                     finding.evidence = sources;
                 }
@@ -223,11 +225,10 @@ impl Project {
     /// Fail if a finding of `kind` on one of `passages` repeats an open one
     /// (other than `own`), or one the writer dismissed whose text there is
     /// still the same.
-    fn check_not_raised(&self, kind: FindingKind, check: Option<&Slug>, passages: &[Located], own: Option<&Slug>) -> Result<()> {
+    fn check_not_raised(&self, kind: FindingKind, passages: &[Located], own: Option<&Slug>) -> Result<()> {
         for other in self.findings() {
             let finding = other.finding();
-            if finding.check.as_ref().map(|c| &c.id) != check || (check.is_none() && finding.kind != kind)
-                || own == Some(&finding.id) {
+            if finding.kind != kind || own == Some(&finding.id) {
                 continue;
             }
             let overlapping = |ix: usize| covers(other, ix, passages);

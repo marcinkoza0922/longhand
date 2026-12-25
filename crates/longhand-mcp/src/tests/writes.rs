@@ -153,3 +153,41 @@ fn upserts_and_resolves_timed_entity_changes() {
     }));
     assert!(bad.contains("no event no-such-event"), "{bad}");
 }
+
+#[test]
+fn round_trips_language_lexicon() {
+    let mut h = Harness::new();
+    let created = h.ok("upsert_entity", json!({
+        "type": "language",
+        "name": "Aelish",
+        "fields": {
+            "kind": "language",
+            "script": "Runic",
+            "lexicon": [
+                {
+                    "term": "darin",
+                    "forms": ["darini"],
+                    "kind": "word",
+                    "meaning": "hearth-guard"
+                },
+                "qareth"
+            ]
+        },
+        "prose": "Spoken in the northern reach."
+    }));
+    assert!(created.contains("Created language `aelish`"), "{created}");
+
+    let read = h.ok("read_entity", json!({ "id": "aelish" }));
+    assert!(read.contains("term = \"darin\""), "{read}");
+    assert!(read.contains("\"darini\""), "{read}");
+    assert!(read.contains("meaning = \"hearth-guard\""), "{read}");
+    assert!(read.contains("term = \"qareth\""), "{read}");
+    assert!(read.contains("`lexicon` (lexicon:"), "{read}");
+
+    let bad = h.err("upsert_entity", json!({
+        "type": "language",
+        "id": "aelish",
+        "fields": { "lexicon": "not-a-list" }
+    }));
+    assert!(bad.contains("lexicon must be a list of entries"), "{bad}");
+}

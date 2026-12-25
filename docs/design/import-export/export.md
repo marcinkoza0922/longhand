@@ -140,7 +140,8 @@ the archive had none (first commit "Unpacked from Harbour.longhand") and
 opens the project. The project id is kept: it is the same book. Entries
 that would land outside the folder (`..`, absolute paths, links) are
 refused. Desktop integration: `longhand install-desktop` writes a desktop
-entry and a shared-mime-info package for `application/x-longhand`
+entry, an application icon (`icons/hicolor/scalable/apps/longhand.svg`)
+and a shared-mime-info package for `application/x-longhand`
 (`*.longhand`) and `longhand.toml` under `~/.local/share` and runs
 `update-mime-database` and `update-desktop-database`; the manual explains
 it. On Linux only, for now; other systems are for packaging.

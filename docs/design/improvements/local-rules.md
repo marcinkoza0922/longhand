@@ -1,5 +1,9 @@
 # Local rules and prose statistics (milestone 47)
 
+> **Superseded.** Local rules and prose statistics were removed in
+> [Editorial cleanup and Language Codex category](editorial-cleanup-and-languages/README.md).
+> Kept here for historical links.
+
 “How often do I use *for a moment*?” has a countable answer. “Does it
 sound repetitive in this chapter?” is a question for the writer or an
 [editorial check](editorial-checks.md). Make it easy to move from the

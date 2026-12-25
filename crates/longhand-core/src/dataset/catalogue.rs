@@ -65,9 +65,9 @@ pub struct Description {
 }
 
 impl Source {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 10] = [
         Self::Scenes, Self::Sections, Self::Codex, Self::Mentions, Self::Events, Self::Threads,
-        Self::Knowledge, Self::Findings, Self::Sessions, Self::Reviews, Self::LocalChecks,
+        Self::Knowledge, Self::Findings, Self::Sessions, Self::Reviews,
     ];
 
     pub fn label(self) -> &'static str {
@@ -82,7 +82,6 @@ impl Source {
             Self::Findings => "Findings",
             Self::Sessions => "Sessions",
             Self::Reviews => "Reviews",
-            Self::LocalChecks => "Local checks",
         }
     }
 
@@ -98,7 +97,6 @@ impl Source {
             Self::Findings => "One finding, regardless of passage count",
             Self::Sessions => "One recorded writing session",
             Self::Reviews => "Latest decision for a scene in a revision pass",
-            Self::LocalChecks => "One occurrence flagged by an enabled local rule",
         }
     }
 
@@ -111,7 +109,7 @@ impl Source {
             Self::Threads => "Explicit scene membership or a member event depicted in the scene.",
             Self::Sessions => "Totals for saves in the selected book, with duration for the whole session.",
             Self::Sections => "All sections in the book or at the specified level.",
-            Self::Scenes | Self::Mentions | Self::Reviews | Self::LocalChecks =>
+            Self::Scenes | Self::Mentions | Self::Reviews =>
                 "Placed scenes in manuscript order. Query unplaced scenes separately.",
         }
     }
@@ -175,7 +173,7 @@ pub fn describe(project: &Project, source: Source, level: Option<&Slug>, entry_t
             add("state source?", Text);
         }
         Source::Findings => {
-            add("finding check? scenes*", Reference);
+            add("finding scenes*", Reference);
             add("kind author status summary", Text);
         }
         Source::Sessions => {
@@ -187,11 +185,6 @@ pub fn describe(project: &Project, source: Source, level: Option<&Slug>, entry_t
             add("date", Date);
             add("finished changed?", Boolean);
         }
-        Source::LocalChecks => {
-            add("rule scene book?", Reference);
-            add("passage", Text);
-            add("word_offset?", Number);
-        }
     }
     for field in &project.manifest.manuscript.fields {
         use crate::fields::FieldKind as K;
@@ -199,13 +192,13 @@ pub fn describe(project: &Project, source: Source, level: Option<&Slug>, entry_t
             Source::Scenes => field.on_text_files(project.levels()),
             Source::Sections => level.is_some_and(|l| field.on_level(l)),
             Source::Codex | Source::Events | Source::Threads | Source::Mentions | Source::Knowledge
-            | Source::Reviews | Source::Sessions | Source::Findings | Source::LocalChecks => false,
+            | Source::Reviews | Source::Sessions | Source::Findings => false,
         };
         if !applies {
             continue;
         }
         let kind = match field.kind {
-            K::Text | K::Longtext | K::List | K::Enum | K::Quantity | K::Appearance | K::AppearanceTable => Text,
+            K::Text | K::Longtext | K::List | K::Enum | K::Quantity | K::Appearance | K::AppearanceTable | K::Lexicon => Text,
             K::Number => Number,
             K::Date | K::Time => Date,
             K::Bool => Boolean,
@@ -223,7 +216,7 @@ pub fn describe(project: &Project, source: Source, level: Option<&Slug>, entry_t
         use crate::entity::FieldKind as K;
         for field in &ty.fields {
             let kind = match field.kind {
-                K::Text | K::Longtext | K::List | K::Enum | K::Quantity | K::Appearance | K::AppearanceTable => Text,
+                K::Text | K::Longtext | K::List | K::Enum | K::Quantity | K::Appearance | K::AppearanceTable | K::Lexicon => Text,
                 K::Number => Number,
                 K::Date | K::Time => Date,
                 K::Bool => Boolean,

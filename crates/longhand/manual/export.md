@@ -298,7 +298,7 @@ On Linux, run this once in a terminal:
 longhand install-desktop
 ```
 
-It adds Longhand to your desktop's applications and teaches it the two kinds of file Longhand opens: project archives (`.longhand`) and projects' `longhand.toml` files. From then on, double-clicking either opens Longhand. It writes two files, `~/.local/share/applications/longhand.desktop` and `~/.local/share/mime/packages/longhand.xml` (under `$XDG_DATA_HOME` if you set it), then asks the desktop to read them again. Run it again if you move the `longhand` program; delete the two files to undo it.
+It adds Longhand to your desktop's applications and teaches it the two kinds of file Longhand opens: project archives (`.longhand`) and projects' `longhand.toml` files. From then on, double-clicking either opens Longhand. It writes three files: `~/.local/share/applications/longhand.desktop`, `~/.local/share/mime/packages/longhand.xml` and `~/.local/share/icons/hicolor/scalable/apps/longhand.svg` (under `$XDG_DATA_HOME` if you set it), then asks the desktop to read them again. Run it again if you move the `longhand` program; delete the three files to undo it.
 
 ## Importing
 <!-- keywords: bring in, migrate -->

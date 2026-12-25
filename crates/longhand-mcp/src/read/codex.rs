@@ -299,6 +299,9 @@ pub fn describe_field(field: &FieldDef) -> String {
         FieldKind::AppearanceTable => {
             out.push_str(": list of {\"key\": ..., \"label\": ..., \"placeholder\": ...} trait definitions")
         }
+        FieldKind::Lexicon => {
+            out.push_str(": list of {\"term\": ..., \"forms\": [...], \"kind\": ..., \"meaning\": ...} lexicon entries")
+        }
         FieldKind::Text | FieldKind::Longtext => {}
     }
     out.push(')');

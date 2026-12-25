@@ -18,26 +18,6 @@ fn slug(s: &str) -> Slug {
     Slug::new(s).unwrap()
 }
 
-#[test]
-fn check_filters_match_ids_even_after_rename_and_flag_changes_separately() {
-    use longhand_core::editorial::{Check, Evidence};
-    let (_dir, mut project, _) = novel();
-    let check = Check::compose(None, slug("voice"), "Voice", true, "Review dialogue.").unwrap();
-    project.save_check(None, &check).unwrap();
-    let review = Evidence { check: Some(check.id.clone()), ..Default::default() };
-    project.create_review_finding(FindingKind::Other, "Whose voice?", "human", &[(slug("dock"), 0..8, String::new())],
-        vec![], review).unwrap();
-    let edited = Check::compose(Some(&check), check.id.clone(), "Speech", true, check.instructions()).unwrap();
-    project.save_check(Some(&check), &edited).unwrap();
-    let rows = rows(&project);
-    let filter = Filter { check: Some(slug("voice")), ..Default::default() };
-    let list = items(&rows, &filter, &BTreeSet::new());
-    let [Item::Finding(ix)] = list.as_slice() else { panic!("only Voice should match") };
-    let row = &rows[*ix];
-    assert!(row.check_changed && !row.changed);
-    assert_eq!(row.check.as_ref().unwrap().1, "Voice");
-}
-
 /// Two scenes and four findings: two open (a contradiction with a passage
 /// in each scene, a loose end in the second), one dismissed, one resolved.
 fn novel() -> (tempfile::TempDir, Project, [Slug; 4]) {
@@ -83,7 +63,7 @@ fn filters_choose_what_is_listed() {
     let rows = rows(&project);
     let heading = |status, expanded| Item::Heading { status, count: 1, expanded };
     let list = |status: StatusFilter, kind, scene: Option<&str>| {
-        items(&rows, &Filter { check: None, status, kind, scene: scene.map(slug) }, &status.expanded())
+        items(&rows, &Filter { status, kind, scene: scene.map(slug) }, &status.expanded())
     };
     let (dismissed, resolved) = (FindingStatus::Dismissed, FindingStatus::Resolved);
     assert_eq!(
@@ -183,7 +163,7 @@ fn it_remembers_its_filters_and_selection(cx: &mut TestAppContext) {
         })
     });
     again.read_with(cx, |view, _| {
-        assert_eq!(view.filter, Filter { check: None, status: StatusFilter::Open, kind: Some(FindingKind::LooseEnd), scene: Some(slug("dock")) });
+        assert_eq!(view.filter, Filter { status: StatusFilter::Open, kind: Some(FindingKind::LooseEnd), scene: Some(slug("dock")) });
         assert_eq!(view.selected(), Some(BinderRef::Finding(loose)));
     });
 }

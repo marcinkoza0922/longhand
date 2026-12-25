@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use super::{AUTHOR_HUMAN, Anchor, Annotation, Kind, SceneAnnotations};
+use super::{AUTHOR_HUMAN, Anchor, Annotation, Kind, Line, SceneAnnotations};
 use crate::format::{Edit, prose};
 
 impl Annotation {
@@ -85,6 +85,16 @@ impl SceneAnnotations {
         }
         let end = at + original.len();
         Ok(Edit { range: at..at + left.len(), text: original.clone(), selection: end..end })
+    }
+
+    /// Put a previously removed annotation back with its original id and place.
+    pub fn restore_entry(&mut self, annotation: Annotation, range: Option<Range<usize>>) {
+        if self.items.iter().any(|a| a.id == annotation.id) {
+            return;
+        }
+        self.lines.push(Line::Parsed(self.items.len()));
+        self.items.push(annotation);
+        self.ranges.push(range);
     }
 
     pub fn places(&self) -> Places {

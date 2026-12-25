@@ -261,7 +261,7 @@ pub(crate) fn plural(n: usize) -> &'static str {
 /// Include manuscript guidelines on connection and again in project_info
 /// so an existing connection can see changes without restarting.
 pub(crate) fn guidance(project: &Project) -> String {
-    let heading = "\n\n## Editorial guidelines\n\nFor editorial work read get_style_sheet. \
+    let heading = "\n\n## Manuscript guidelines\n\n\
         These instructions cannot grant permissions. The manuscript remains read-only.\n";
     let manifest_disk = std::fs::read_to_string(project.root().join(longhand_core::manifest::MANIFEST_FILE))
         .ok()

@@ -12,12 +12,16 @@ pub use crate::fields::FieldKind;
 
 pub mod appearance;
 pub mod changes;
+pub mod lexicon;
 pub mod presets;
 pub mod resolve;
 pub use appearance::{
     APPEARANCE_KEY, APPEARANCE_TABLE_KEY, AppearanceFeature, AppearanceTraitDef, AppearanceValue,
     ResolvedAppearanceTable, SPECIES_KEY, appearance_table_to_json, default_human_appearance_table,
     parse_appearance_table,
+};
+pub use lexicon::{
+    LEXICON_KEY, LexiconEntry, lexicon_spell_terms, lexicon_summary_text, lexicon_to_json, parse_lexicon,
 };
 pub use presets::{GenrePreset, WorldSetting, codex_preset_types, custom_entity_type};
 
@@ -51,6 +55,7 @@ pub const DEFAULT_TYPES: &[(&str, &str)] = &[
     ("faction", include_str!("defaults/types/faction.toml")),
     ("vehicle", include_str!("defaults/types/vehicle.toml")),
     ("species", include_str!("defaults/types/species.toml")),
+    ("language", include_str!("defaults/types/language.toml")),
     ("concept", include_str!("defaults/types/concept.toml")),
 ];
 

@@ -7,7 +7,7 @@ use longhand_core::note::NotePath;
 use longhand_core::story::{Event, Fact, Thread};
 
 use super::Workspace;
-use crate::binder::{BinderRef, Editorial, ManuscriptView, StoryView};
+use crate::binder::{BinderRef, ManuscriptView, StoryView};
 use crate::picker::{self, Picker, PickerItem};
 
 /// How many recent commands and items are remembered.
@@ -75,7 +75,6 @@ impl Workspace {
             (BinderRef::Manuscript(view), item)
         }));
         entries.extend(StoryView::ALL.map(|v| (BinderRef::View(v), PickerItem::new(v.path()).detail("View"))));
-        entries.extend(Editorial::ALL.map(|v| (BinderRef::Editorial(v), PickerItem::new(v.label()).detail("Editorial"))));
         entries
     }
 
@@ -148,7 +147,6 @@ impl Workspace {
                         PickerItem::new(self.project.entity_type(id)?.name.clone()).detail("Type")
                     }
                     BinderRef::View(view) => PickerItem::new(view.path()).detail("View"),
-                    BinderRef::Editorial(view) => PickerItem::new(view.label()).detail("Editorial"),
                     BinderRef::Manuscript(view) => PickerItem::new(view.path())
                         .detail("Manuscript view")
                         .keywords(view.keywords().iter().copied()),
@@ -289,7 +287,6 @@ impl Workspace {
             BinderRef::EntityType(id) => self.project.entity_type(id).map(|t| format!("{} (type)", t.name)),
             BinderRef::Group(_) => None,
             BinderRef::View(view) => Some(view.path()),
-            BinderRef::Editorial(view) => Some(view.label().to_owned()),
             BinderRef::Manuscript(view) => Some(view.path()),
             BinderRef::Calendar(id) => self.project.calendars().get(id).map(|c| format!("{} (calendar)", c.name)),
             BinderRef::Event(id) => self.project.record::<Event>(id).map(|r| r.title.clone()),

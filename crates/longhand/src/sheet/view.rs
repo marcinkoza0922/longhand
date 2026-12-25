@@ -7,7 +7,7 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::entity::{
-    AppearanceValue, FieldDef, FieldKind, NAME_KEY, Provenance, parse_appearance_table,
+    AppearanceValue, FieldDef, FieldKind, NAME_KEY, Provenance, parse_appearance_table, parse_lexicon,
 };
 use serde_json::Value;
 
@@ -34,6 +34,7 @@ impl EntitySheet {
             FieldKind::Appearance => AppearanceValue::from_json(val)
                 .ok()
                 .is_some_and(|a| !a.cleaned().is_empty()),
+            FieldKind::Lexicon => parse_lexicon(val).ok().is_some_and(|t| !t.is_empty()),
             FieldKind::AppearanceTable => parse_appearance_table(val).ok().is_some_and(|t| !t.is_empty()),
             FieldKind::List => !fields::list_items(Some(val)).is_empty(),
             FieldKind::Ref | FieldKind::Scene | FieldKind::Section | FieldKind::Thread => {
@@ -197,7 +198,8 @@ impl EntitySheet {
                 | FieldKind::Section
                 | FieldKind::Thread
                 | FieldKind::Appearance
-                | FieldKind::AppearanceTable => {
+                | FieldKind::AppearanceTable
+                | FieldKind::Lexicon => {
                     let (val, changed) = self.effective_value(&field.def.key);
                     let has_val = Self::value_is_populated(&field.def, val.as_ref());
                     let has_changes = self.preview.is_none() && !self.changes_for_field(&field.def.key).is_empty();

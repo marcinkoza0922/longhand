@@ -10,7 +10,7 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use longhand_core::search::{DocRef, Field, Hit, Options, SearchIn};
+use longhand_core::search::{Field, Hit, Options, SearchIn};
 
 use super::{
     CONTEXT, CycleScope, QUERY_CONTEXT, REPLACE_CONTEXT, RESULTS_CONTEXT, Replace, ReplaceAll, SearchEvent,
@@ -122,13 +122,9 @@ impl SearchPanel {
                 cx,
             ),
         ];
-        let no_results = self.results.total == self.results.guide_matches;
-        let selected_guide = self.selected().is_some_and(|(_, doc, _)| matches!(doc.doc, DocRef::Guide(_)));
+        let no_results = self.results.total == 0;
         let replace_all_tip = match no_results {
             true => "No editable matches".into(),
-            false if self.results.guide_matches > 0 => {
-                "Replace editable matches only. Editorial guidance stays unchanged.".into()
-            }
             false => crate::keys::tooltip("Replace every match, after asking", &ReplaceAll, cx),
         };
         let replace_tip = match self.selected() {
@@ -235,12 +231,8 @@ impl SearchPanel {
                                     .outline()
                                     .xsmall()
                                     .label("Replace")
-                                    .disabled(selected_guide || self.selected().is_none())
-                                    .tooltip(if selected_guide {
-                                        "Open the editorial document to edit it".into()
-                                    } else {
-                                        replace_tip
-                                    })
+                                    .disabled(self.selected().is_none())
+                                    .tooltip(replace_tip)
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if this.selected().is_some() {
                                             cx.emit(SearchEvent::Replace(this.selected));

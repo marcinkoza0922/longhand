@@ -1,5 +1,10 @@
 # Editorial guidelines (milestone 45)
 
+> **Superseded.** Style Sheet, Checks and Review Brief, and Rules and Prose
+> Statistics were removed in favor of [Manuscript settings](manuscript-settings.md)
+> and [Editorial cleanup and Language Codex category](editorial-cleanup-and-languages/README.md).
+> Kept here for historical links.
+
 The narrator remembers the summer of 1157 differently each time. The
 writer wants an editor to preserve the inconsistencies and an agent to
 keep them in mind when comparing scenes. They also want a list of

@@ -107,6 +107,8 @@ pub enum SceneEditorEvent {
     Finding(findings::FindingRequest),
     /// The writer asked to accept a word as spelled right in this project.
     AddToDictionary(String),
+    /// The writer asked to add a word to a Language entry's lexicon.
+    AddToLanguageLexicon(String),
     /// The writer asked to ignore a specific grammar or style issue in this project.
     IgnoreDiagnostic { rule: String, text: String },
     /// The editor received keyboard focus (used by inline parent views).
@@ -123,19 +125,10 @@ impl SceneEditorEvent {
     /// change, which can also come from outside it.
     pub fn is_request(&self) -> bool {
         match self {
-            Self::Changed
-            | Self::SelectionChanged
-            | Self::AnnotationsChanged
-            | Self::Focused
-            | Self::HeightChanged
-            | Self::BoundaryUp
-            | Self::BoundaryDown => false,
-            Self::TitleChanged(_)
-            | Self::OpenEntity { .. }
-            | Self::Create(_)
-            | Self::AddAlias(..)
-            | Self::Finding(_)
-            | Self::AddToDictionary(_)
+            Self::Changed | Self::SelectionChanged | Self::AnnotationsChanged | Self::Focused
+            | Self::HeightChanged | Self::BoundaryUp | Self::BoundaryDown => false,
+            Self::TitleChanged(_) | Self::OpenEntity { .. } | Self::Create(_) | Self::AddAlias(..)
+            | Self::Finding(_) | Self::AddToDictionary(_) | Self::AddToLanguageLexicon(_)
             | Self::IgnoreDiagnostic { .. } => true,
         }
     }
@@ -162,6 +155,7 @@ pub struct SceneEditor {
     style_history: std::collections::BTreeMap<u64, draft::StyleEdit>,
     resolved_runs: std::cell::OnceCell<Vec<longhand_core::draft::edit::Run>>,
     toolbar_state: Option<draft::Current>,
+    pending_style: draft::PendingStyle,
     font_picker: Option<toolbar::ToolbarFontPicker>,
     size_input: Option<toolbar::ToolbarFontSize>,
     draft_size: (Pixels, u32, SharedString),
@@ -283,8 +277,8 @@ impl SceneEditor {
         let subscriptions = vec![
             // Emitted before the `Change` that follows it.
             cx.subscribe(&state, |this, _, event: &InputEditsEvent, cx| this.text_edited(event, cx)),
-            cx.subscribe_in(&state, window, |this, _, event: &InputEvent, _, cx| match event {
-                InputEvent::Change => this.text_changed(cx),
+            cx.subscribe_in(&state, window, |this, _, event: &InputEvent, window, cx| match event {
+                InputEvent::Change => { this.text_changed(cx); this.apply_pending_style(window, cx); }
                 InputEvent::Focus => cx.emit(SceneEditorEvent::Focused),
                 InputEvent::Blur | InputEvent::PressEnter { .. } => {}
             }),
@@ -312,6 +306,7 @@ impl SceneEditor {
             style_history: Default::default(),
             resolved_runs: Default::default(),
             toolbar_state: None,
+            pending_style: draft::PendingStyle::default(),
             font_picker: None,
             size_input: None,
             draft_size: Default::default(),

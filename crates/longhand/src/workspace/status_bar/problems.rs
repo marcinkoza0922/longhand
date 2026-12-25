@@ -46,7 +46,7 @@ impl Workspace {
                                     .tooltip("Inspect the markers and retry refresh")
                                     .on_click(|_, window, cx| {
                                         window.close_dialog(cx);
-                                        window.dispatch_action(super::super::editorial::OpenAgentInstructions.boxed_clone(), cx);
+                                        window.dispatch_action(super::super::agents::OpenAgentInstructions.boxed_clone(), cx);
                                     }),
                             )
                         })

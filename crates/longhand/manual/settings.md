@@ -107,7 +107,7 @@ binder; clicking the title opens them too) hold this manuscript's own
 settings alongside project-wide ones. Longhand keeps Codex schemas in
 `codex/types/` and other settings in `longhand.toml`. They travel with the
 book, are committed with it, and apply whoever opens it.
-**Story › Editorial › Agent Instructions…** opens them at the **Agent instructions** page.
+**Story › Agent › Agent Instructions…** opens them at the **Agent instructions** page.
 **Version control settings…** opens them at the **Version control** page.
 
 They open in a dialog over the window, laid out as Settings are: the

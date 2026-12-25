@@ -73,7 +73,8 @@ impl Field {
             | FieldKind::Facts
             | FieldKind::Knowledge
             | FieldKind::Appearance
-            | FieldKind::AppearanceTable => Some(Order::Text(self.display(project, value).to_lowercase())),
+            | FieldKind::AppearanceTable
+            | FieldKind::Lexicon => Some(Order::Text(self.display(project, value).to_lowercase())),
         }
     }
 }

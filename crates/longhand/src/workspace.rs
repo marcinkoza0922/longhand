@@ -186,7 +186,6 @@ pub struct Workspace {
     progress_dialog: Option<writing::ProgressDialog>,
     /// Find in Project's tab and the search waiting to run (`search`).
     search: search::SearchState,
-    local_rules: rules::Live,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -325,7 +324,6 @@ impl Workspace {
             focus_mode: None,
             zoom_scrolled: Rc::default(),
             search: search::SearchState::new(&restored.search, window, cx),
-            local_rules: Default::default(),
             _dialog_subscription: None,
             novel_settings: None,
             progress_dialog: None,
@@ -414,9 +412,6 @@ mod date_panel;
 mod datasets;
 mod diagnostics;
 mod draft;
-mod checks;
-mod editorial;
-mod rules;
 mod export;
 mod external;
 mod fact_review;
@@ -434,6 +429,7 @@ mod inspector;
 mod fields;
 mod kept;
 mod leave;
+mod lexicon;
 mod manual;
 mod marks;
 mod manuscript_doc;

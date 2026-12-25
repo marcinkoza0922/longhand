@@ -167,3 +167,31 @@ fn continuous_draft_shows_full_formatting_toolbar_and_applies_formatting(cx: &mu
     cx.update(|w, cx| w.draw(cx).clear(cx));
     assert!(cx.debug_bounds("format-toolbar").is_none(), "toolbar hidden in focus mode");
 }
+
+#[gpui::test]
+fn toolbar_keeps_selection_highlight_visible(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    cx.simulate_input("Dear Mara");
+    select(&workspace, 5..9, cx);
+    let has_selection_focus = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            let editor = workspace.read(cx).annotated_editor(cx).unwrap();
+            editor.read(cx).state().read(cx).has_selection_focus(window, cx)
+        })
+    };
+    let selected_range = |cx: &mut VisualTestContext| {
+        workspace.read_with(cx, |ws, cx| ws.annotated_editor(cx).unwrap().read(cx).state().read(cx).selected_range())
+    };
+    assert!(has_selection_focus(cx), "initially focused");
+
+    for control in ["fmt-style", "fmt-color", "fmt-highlight", "fmt-spacing", "fmt-size-menu", "fmt-size", "fmt-font"] {
+        click(control, cx);
+        assert!(has_selection_focus(cx), "{control} must keep selection highlight visible");
+        assert_eq!(selected_range(cx), 5..9, "{control} must keep selection range");
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+    }
+
+    click("fmt-underline", cx);
+    assert!(has_selection_focus(cx), "fmt-underline must keep selection highlight visible");
+}

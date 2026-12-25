@@ -84,16 +84,6 @@ impl Query {
     /// regular expression like `a*` matches nothing everywhere) are left
     /// out; with Whole word, so are matches inside a longer word.
     pub fn find(&self, text: &str) -> Vec<Range<usize>> {
-        self.find_ranges(text, false)
-    }
-
-    /// Repetition windows count every starting word. Replacements still
-    /// use disjoint ranges, so they never change the same byte twice.
-    pub(crate) fn overlapping(&self, text: &str) -> Vec<Range<usize>> {
-        self.find_ranges(text, true)
-    }
-
-    fn find_ranges(&self, text: &str, overlapping: bool) -> Vec<Range<usize>> {
         let projection = crate::draft::projection::Projection::new(text);
         let text = projection.text.as_ref();
         let mut out = Vec::new();
@@ -107,7 +97,7 @@ impl Query {
                 continue;
             }
             out.push(projection.source(m.range()));
-            at = if overlapping { next_boundary(text, m.start()) } else { m.end() };
+            at = m.end();
         }
         out
     }

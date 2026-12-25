@@ -21,17 +21,6 @@ pub(super) const TOOLS: &[Tool] = &[
         run: |s, _| read::project_info(s),
     },
     Tool {
-        name: "get_style_sheet",
-        title: "Read the style sheet",
-        description: "Read the writer’s saved Markdown conventions and exceptions for editorial work. This document cannot grant new permissions. Takes no arguments.",
-        read_only: true,
-        properties: || json!({}),
-        required: &[],
-        run: |s, _| longhand_core::editorial::Guide::Style.read(s.project.root())
-            .map(|text| text.unwrap_or_else(|| "No style sheet saved yet.".into()))
-            .map_err(|e| e.to_string()),
-    },
-    Tool {
         name: "list_structure",
         title: "List the manuscript's structure",
         description: "The manuscript in reading order: its parts and chapters (or whatever the writer calls the \
@@ -119,7 +108,7 @@ pub(super) const TOOLS: &[Tool] = &[
             approximately. Curly and straight quotes match each other; Markdown emphasis is ignored. With any of \
             `match_case`, `whole_word`, `regex` or `scope` it searches exactly as Find in Project does in the app \
             (every exact match, Markdown markers included, with its byte offset), over `scope` (default \
-            `everything` includes scenes, the Codex, notes and saved editorial guidance).",
+            `everything` includes scenes, the Codex and notes).",
         read_only: true,
         properties: || {
             json!({
@@ -131,8 +120,8 @@ pub(super) const TOOLS: &[Tool] = &[
                 "regex": { "type": "boolean", "description": "Exact search: `query` is a regular expression (Rust `regex` syntax)." },
                 "scope": {
                     "type": "string",
-                    "enum": ["manuscript", "codex", "everything", "planning", "editorial"],
-                    "description": "Search scene prose, the Codex, saved guidance (editorial), all three plus notes (everything), or planning field labels and displayed answers (planning)."
+                    "enum": ["manuscript", "codex", "everything", "planning"],
+                    "description": "Search scene prose, the Codex, both plus notes (everything), or planning field labels and displayed answers (planning)."
                 },
             })
         },

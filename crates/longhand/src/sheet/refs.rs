@@ -202,7 +202,8 @@ impl EntitySheet {
             | FieldKind::Facts
             | FieldKind::Knowledge
             | FieldKind::Appearance
-            | FieldKind::AppearanceTable => "Search…",
+            | FieldKind::AppearanceTable
+            | FieldKind::Lexicon => "Search…",
         };
         let box_el = div()
             .flex_1()

@@ -11,8 +11,7 @@
 use std::fs;
 use std::path::Path;
 
-use crate::editorial;
-use crate::fsutil::{checked_path, read_to_string, write_checked};
+use crate::fsutil::{checked_path, read_optional, read_to_string, write_checked};
 use crate::{Error, Problem, Project};
 
 mod setup;
@@ -33,11 +32,10 @@ const CLAUDE_TEXT: &str = "@AGENTS.md\n";
 pub const MCP_SERVER_NAME: &str = "longhand";
 
 /// Bring the generated files in `root` up to date. Problems never stop
-/// the project opening or the writer using their editorial documents.
+/// the project opening.
 pub fn update_agent_files(root: &Path) -> Vec<Problem> {
     let mut problems = update_client_files(root);
-    let checks = editorial::checks(root, &mut problems);
-    if let Err(error) = refresh_agents(root, &editorial::index(&checks)) {
+    if let Err(error) = refresh_agents(root) {
         problems.push(Problem { path: root.join(AGENTS_FILE), message: error.to_string() });
     }
     problems
@@ -47,7 +45,7 @@ pub(crate) fn update_client_files(root: &Path) -> Vec<Problem> {
     let mut problems = Vec::new();
     for name in [CLAUDE_FILE, MCP_FILE] {
         let path = root.join(name);
-        let existing = match editorial::read_optional(root, name) {
+        let existing = match read_optional(root, name) {
             Ok(text) => text,
             Err(e) => {
                 problems.push(Problem { path, message: e.to_string() });
@@ -68,21 +66,44 @@ pub(crate) fn update_client_files(root: &Path) -> Vec<Problem> {
     problems
 }
 
-pub(crate) fn refresh_agents(root: &Path, index: &str) -> crate::Result<bool> {
-    refresh_agents_with_guidelines(root, index, "")
+pub(crate) fn refresh_agents(root: &Path) -> crate::Result<bool> {
+    refresh_agents_with_guidelines(root, "")
 }
 
 pub(crate) fn refresh_agents_with_guidelines(
     root: &Path,
-    index: &str,
     manuscript_guidelines: &str,
 ) -> crate::Result<bool> {
-    let before = editorial::read_optional(root, AGENTS_FILE)?;
-    let replacement = format!("{manuscript_guidelines}{index}## Layout");
+    let before = read_optional(root, AGENTS_FILE)?;
+    let replacement = format!("{manuscript_guidelines}## Layout");
     let block = AGENTS_SECTION.replace("## Layout", &replacement);
     let Some(text) = update_section(before.as_deref(), &block).map_err(Error::Invalid)? else { return Ok(false) };
     write_checked(&root.join(AGENTS_FILE), before.as_deref(), &text)?;
     Ok(true)
+}
+
+impl Project {
+    /// Sync `editorial/manuscripts/<book-id>.md` (for multi-book projects) and
+    /// refresh `AGENTS.md` with the current manuscript guidelines.
+    pub fn refresh_guidance(&mut self) -> crate::Result<bool> {
+        let path = self.root().join(AGENTS_FILE);
+        self.problems.retain(|p| p.path != path);
+        let guidelines = match sync_manuscript_guidelines(self) {
+            Ok(text) => text,
+            Err(error) => {
+                self.problems.push(Problem {
+                    path: self.root().join(MANUSCRIPT_GUIDELINES_DIR),
+                    message: error.to_string(),
+                });
+                String::new()
+            }
+        };
+        let result = refresh_agents_with_guidelines(self.root(), &guidelines);
+        if let Err(error) = &result {
+            self.problems.push(Problem { path, message: error.to_string() });
+        }
+        result
+    }
 }
 
 /// Build the `## Manuscript guidelines` section for `AGENTS.md`.
@@ -125,7 +146,7 @@ pub(crate) fn sync_manuscript_guidelines(project: &Project) -> crate::Result<Str
             "<!-- Longhand generates this file from Manuscript settings. -->\n\n# {}\n\n{body}",
             book.title
         );
-        let before = editorial::read_optional(root, &relative)?;
+        let before = read_optional(root, &relative)?;
         if before.as_deref() != Some(content.as_str()) {
             let path = root.join(&relative);
             write_checked(&path, before.as_deref(), &content)?;
