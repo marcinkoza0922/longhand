@@ -425,7 +425,7 @@ pub(super) const KEYWORDS: &[(&str, &[&str])] = &[
     ("workspace::ToggleExcluded", &["exclude", "include", "set aside", "cut", "omit", "draft"]),
     ("workspace::SetHint", &["hint", "role", "volume", "book", "part", "act", "chapter", "scene", "group", "prologue", "interlude", "denouement", "epilogue", "foreword", "preface", "introduction", "afterword", "acknowledgments", "appendix", "glossary"]),
     ("workspace::ExportArchive", &["zip", "backup", "share project"]),
-    ("workspace::ImportManuscript", &["docx", "odt", "opendocument", "word document", "open document", "text file"]),
+    ("workspace::ImportManuscript", &["docx", "odt", "rtf", "rich text", "markdown", "opendocument", "word document", "open document", "text file"]),
     ("workspace::CompareReturnedDraft", &["docx", "word", "review", "tracked changes", "submission", "reader", "comments"]),
     ("workspace::ShowDiagnostics", &["diagnostics", "spell check", "spellcheck", "grammar check", "proofread", "problems"]),
     ("workspace::ShowReview", &["Review proposals, comments and suggestions", "proposals", "agent", "ai", "track changes"]),

@@ -27,7 +27,7 @@ pub(super) struct ImportSession {
 
 impl Workspace {
     pub(super) fn on_import_manuscript(&mut self, _: &ImportManuscript, window: &mut Window, cx: &mut Context<Self>) {
-        let file = crate::import::choose_manuscript(cx);
+        let file = crate::import::choose_manuscript(None, cx);
         cx.spawn_in(window, async move |this, cx| {
             let result = file.await;
             this.update_in(cx, |this, window, cx| match result {
@@ -52,7 +52,7 @@ impl Workspace {
         let name = file_name(&path);
         if ManuscriptKind::of(&path).is_none() {
             let message =
-                format!("Longhand can't import {name}: choose a Word (.docx), OpenDocument (.odt), Markdown (.md) or text (.txt) file.");
+                format!("Longhand can't import {name}: choose a Word (.docx), OpenDocument (.odt), Rich Text (.rtf), Markdown (.md) or text (.txt) file.");
             return self.report(message.into(), cx);
         }
         self.report_info(format!("Reading {name}…").into(), None, cx);

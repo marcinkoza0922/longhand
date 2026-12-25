@@ -303,12 +303,12 @@ It adds Longhand to your desktop's applications and teaches it the two kinds of 
 ## Importing
 <!-- keywords: bring in, migrate -->
 
-Longhand imports a Scrivener project as a new project, and a Word, OpenDocument or Markdown manuscript into the open project. It first shows what it will make, and writes nothing until you choose **Import**. The import is one entry in the project's history ("Imported 42 scenes from Harbour.scriv").
+Longhand imports a Scrivener project as a new project, and a manuscript into a new or open project. It first shows what it will make, and writes nothing until you choose **Import**. The import is one entry in the project's history ("Imported 42 scenes from Harbour.scriv").
 
 ### Importing a Scrivener project
 <!-- keywords: scrivx, migrate, switch apps -->
 
-**Import Scrivener project…** ({longhand::ImportScrivener}) is on the welcome screen and in the [command palette](keyboard.md#the-command-palette). Choose the `.scriv` folder (Scrivener 3 or 2); it is never changed.
+On the welcome screen, choose **Import… › Scrivener project (.scriv)**. The [command palette](keyboard.md#the-command-palette) also offers **Import Scrivener project…** ({longhand::ImportScrivener}). Choose the `.scriv` folder (Scrivener 3 or 2); it is never changed.
 
 A preview shows the new project's title (the `.scriv` folder's name), its parts and chapters, the counts of scenes, words, notes and research files, and warnings about what couldn't come along as it was. **Import…** then asks where to create the project. It suggests a folder beside the `.scriv`, named after it; a folder that already has files in it is refused. Longhand creates the project there and opens it.
 
@@ -324,9 +324,11 @@ How Scrivener's binder becomes chapters and scenes:
 ### Importing a manuscript
 <!-- keywords: word document, text file, split chapters -->
 
-Choose a Word (`.docx`), OpenDocument (`.odt`), Markdown (`.md`) or text (`.txt`) file with **File › Import › Manuscript…** ({workspace::ImportManuscript}). Where you start matters.
+Rich Text import keeps paragraphs, bold and italics. Check the preview for missing content such as pictures and footnotes.
 
-- On the **welcome screen**, **Import a manuscript…** starts a new novel with just the chapters in the preview. Its title comes from the file name. **Create project…** asks for a new or empty folder and suggests one beside the original file. Cancel the folder picker to return to the preview.
+Choose a Word (`.docx`), OpenDocument (`.odt`), Rich Text (`.rtf`), Markdown (`.md`) or text (`.txt`) file with **File › Import › Manuscript…** ({workspace::ImportManuscript}). Where you start matters.
+
+- On the **welcome screen**, choose **Import…** and the file format. This starts a new novel with just the chapters in the preview. Its title comes from the file name. **Create project…** asks for a new or empty folder and suggests one beside the original file. Cancel the folder picker to return to the preview.
 - **Inside a project**, **Import** adds the chapters after the last chapter of the selected manuscript. Check its title in the preview. If several books are possible, choose one when prompted. To start a separate project, use **File › Close Project** first.
 
 The manuscript opens in a view of its own. The **rules** on the left split it into chapters and scenes. The **result** on the right shows totals, warnings and a list of chapters with each scene's word count and opening words. The preview updates as you change the rules.

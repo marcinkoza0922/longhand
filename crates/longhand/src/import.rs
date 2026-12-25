@@ -26,7 +26,7 @@ use crate::workspace::format_count;
 actions!(
     workspace,
     [
-        /// Split a Word, OpenDocument or Markdown manuscript into a new or open project.
+        /// Split a Word, OpenDocument, Rich Text or Markdown manuscript into a new or open project.
         ImportManuscript,
     ]
 );
@@ -41,34 +41,59 @@ pub const SCRIVENER_HELP: &str = "export.md#importing-a-scrivener-project";
 pub enum ManuscriptKind {
     Docx,
     Odt,
-    /// Markdown, or plain text read as Markdown.
+    Rtf,
+    Markdown,
+    /// Plain text read as Markdown.
     Text,
 }
 
 impl ManuscriptKind {
-    /// By the file's extension: `.docx`, `.odt`, or `.md`, `.markdown`, `.txt`.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Docx => "Word (.docx)",
+            Self::Odt => "OpenDocument (.odt)",
+            Self::Rtf => "Rich Text (.rtf)",
+            Self::Markdown => "Markdown (.md, .markdown)",
+            Self::Text => "Plain text (.txt)",
+        }
+    }
+
+    /// By the file's extension: `.docx`, `.odt`, `.rtf`, or `.md`, `.markdown`, `.txt`.
     pub fn of(path: &Path) -> Option<Self> {
         let extension = path.extension()?.to_str()?.to_ascii_lowercase();
         match extension.as_str() {
             "docx" => Some(Self::Docx),
             "odt" => Some(Self::Odt),
-            "md" | "markdown" | "txt" => Some(Self::Text),
+            "rtf" => Some(Self::Rtf),
+            "md" | "markdown" => Some(Self::Markdown),
+            "txt" => Some(Self::Text),
             _ => None,
         }
     }
 }
 
 /// The same file prompt on the welcome screen and inside a project.
-pub fn choose_manuscript(cx: &mut App) -> impl Future<Output = Result<Option<PathBuf>, String>> + use<> {
+pub fn choose_manuscript(
+    kind: Option<ManuscriptKind>,
+    cx: &mut App,
+) -> impl Future<Output = Result<Option<PathBuf>, String>> + use<> {
     let paths = cx.prompt_for_paths(PathPromptOptions {
         files: true,
         directories: false,
         multiple: false,
-        prompt: Some("Import manuscript".into()),
+        prompt: Some(kind.map_or("Import manuscript", ManuscriptKind::label).into()),
     });
     async move {
         match paths.await {
-            Ok(Ok(Some(paths))) => Ok(paths.into_iter().next()),
+            Ok(Ok(Some(paths))) => {
+                let path = paths.into_iter().next();
+                if let (Some(kind), Some(file)) = (kind, &path)
+                    && ManuscriptKind::of(file) != Some(kind)
+                {
+                    return Err(format!("Choose a file in {} format instead of {}.", kind.label(), file_name(file)));
+                }
+                Ok(path)
+            }
             Ok(Err(e)) => Err(format!("Couldn't ask for the manuscript: {e}")),
             Ok(Ok(None)) | Err(_) => Ok(None),
         }
@@ -79,12 +104,18 @@ pub fn choose_manuscript(cx: &mut App) -> impl Future<Output = Result<Option<Pat
 /// DOCX is a few megabytes of XML.
 pub fn read_manuscript(path: &Path) -> Result<SourceDoc, String> {
     let kind = ManuscriptKind::of(path)
-        .ok_or_else(|| format!("{} isn't a Word (.docx), OpenDocument (.odt), Markdown (.md) or text (.txt) file", file_name(path)))?;
+        .ok_or_else(|| format!("{} isn't a Word (.docx), OpenDocument (.odt), Rich Text (.rtf), Markdown (.md) or text (.txt) file", file_name(path)))?;
     let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
     match kind {
         ManuscriptKind::Docx => docx::read(&bytes).map_err(|e| e.to_string()),
         ManuscriptKind::Odt => odt::read(&bytes).map_err(|e| e.to_string()),
-        ManuscriptKind::Text => Ok(split::read_markdown(&longhand_core::import::rtf::decode_text(&bytes))),
+        ManuscriptKind::Rtf => {
+            let converted = longhand_core::import::rtf::to_markdown(&bytes);
+            let mut doc = split::read_markdown(&converted.markdown);
+            doc.warnings.extend(converted.warnings);
+            Ok(doc)
+        }
+        ManuscriptKind::Markdown | ManuscriptKind::Text => Ok(split::read_markdown(&longhand_core::import::rtf::decode_text(&bytes))),
     }
 }
 
@@ -313,11 +344,20 @@ mod tests {
     use super::{ManuscriptKind, totals};
 
     #[test]
+    fn standalone_rtf_preserves_emphasis() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("draft.RTF");
+        std::fs::write(&path, br"{\rtf1 A \i story\i0 .}").unwrap();
+        let doc = super::read_manuscript(&path).unwrap();
+        assert_eq!(doc.blocks[0].text, "A *story*.");
+    }
+
+    #[test]
     fn manuscripts_are_known_by_extension() {
         assert_eq!(ManuscriptKind::of(Path::new("Draft.docx")), Some(ManuscriptKind::Docx));
         assert_eq!(ManuscriptKind::of(Path::new("Draft.DOCX")), Some(ManuscriptKind::Docx));
-        assert_eq!(ManuscriptKind::of(Path::new("draft.md")), Some(ManuscriptKind::Text));
-        assert_eq!(ManuscriptKind::of(Path::new("draft.markdown")), Some(ManuscriptKind::Text));
+        assert_eq!(ManuscriptKind::of(Path::new("draft.md")), Some(ManuscriptKind::Markdown));
+        assert_eq!(ManuscriptKind::of(Path::new("draft.markdown")), Some(ManuscriptKind::Markdown));
         assert_eq!(ManuscriptKind::of(Path::new("draft.txt")), Some(ManuscriptKind::Text));
         assert_eq!(ManuscriptKind::of(Path::new("draft.ODT")), Some(ManuscriptKind::Odt));
         assert_eq!(ManuscriptKind::of(Path::new("draft")), None);

@@ -333,3 +333,27 @@ fn new_project_codex_list_shows_scrollbar_and_scrolls(cx: &mut TestAppContext) {
     let last_after = cx.debug_bounds("new-project-codex-row-10").expect("eleventh codex type is laid out");
     assert!(last_after.origin.y < last_before.origin.y, "codex list scrolls vertically");
 }
+
+#[gpui::test]
+fn welcome_import_and_theme_open_their_choosers(cx: &mut TestAppContext) {
+    let (_app, cx) = welcome(&[], cx);
+    let dialog = |cx: &mut VisualTestContext| cx.update(gpui_kit::component::WindowExt::has_active_dialog);
+    click("welcome-import", cx);
+    assert!(dialog(cx));
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("Rich Text (.rtf)").is_some());
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(!dialog(cx));
+    click("welcome-import", cx);
+    click("Rich Text (.rtf)", cx);
+    assert!(!dialog(cx));
+    assert!(cx.did_prompt_for_paths());
+    cx.simulate_path_prompt_response(|options| {
+        assert!(options.files && !options.directories);
+        None
+    });
+    cx.run_until_parked();
+    click("welcome-theme", cx);
+    assert!(dialog(cx));
+}

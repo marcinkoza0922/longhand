@@ -43,7 +43,7 @@ its ID until import. Map headings to the levels inside that manuscript.
   page breaks dropped, typographic characters kept as Unicode; anything
   else is plain text. Inline comments and footnotes in the RTF are dropped
   with a warning for now.
-- **DOCX, ODT or Markdown** (`workspace::ImportManuscript`, "Import
+- **DOCX, ODT, RTF, Markdown or plain text** (`workspace::ImportManuscript`, "Import
   manuscript…") adds chapters to the **open project**, after the last
   chapter. On the welcome screen it makes a **new project** (milestone
   25). The same split preview uses the default levels. Create project…
@@ -52,6 +52,7 @@ its ID until import. Map headings to the levels inside that manuscript.
   the chosen destination and rename it into place on success. The title
   comes from the file name without its extension. Only the chapters shown
   are in the new novel.
+  Standalone RTF uses the Scrivener RTF reader and passes its warnings to the split preview.
   DOCX is read with our
   own forgiving reader over `word/document.xml` and `styles.xml` with
   `quick-xml` (docx-rs's reader hangs on some damaged files): paragraphs,

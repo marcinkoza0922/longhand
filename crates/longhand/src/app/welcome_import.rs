@@ -3,17 +3,44 @@
 
 use std::path::PathBuf;
 
-use gpui_kit::component::{ActiveTheme as _, v_flex};
+use gpui_kit::component::button::Button;
+use gpui_kit::component::{ActiveTheme as _, WindowExt as _, v_flex};
 use gpui_kit::*;
 use longhand_core::import::split::SourceDoc;
 
 use super::{LonghandApp, Screen};
 use crate::import::view::{ImportView, ImportViewEvent};
-use crate::import::{ImportManuscript, choose_manuscript, file_name, read_manuscript};
+use crate::import::{ImportManuscript, ManuscriptKind, choose_manuscript, file_name, read_manuscript};
 
 impl LonghandApp {
+    pub(super) fn show_import_options(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let app = cx.entity();
+        window.open_dialog(cx, move |dialog, _, _| {
+            use ManuscriptKind::{Docx, Markdown, Odt, Rtf, Text};
+            let scrivener = app.clone();
+            let options = v_flex().gap_2()
+                .child(Button::new("import-scrivener").label("Scrivener project (.scriv)").on_click(move |_, window, cx| {
+                    window.close_dialog(cx);
+                    scrivener.update(cx, |app, cx| app.on_import_scrivener(&super::ImportScrivener, window, cx));
+                }))
+                .children([Docx, Odt, Rtf, Markdown, Text].into_iter().map(|kind| {
+                    let app = app.clone();
+                    Button::new(kind.label()).debug_selector(move || kind.label().to_owned())
+                        .label(kind.label()).on_click(move |_, window, cx| {
+                            window.close_dialog(cx);
+                            app.update(cx, |app, cx| app.choose_import(Some(kind), window, cx));
+                        })
+                }));
+            dialog.title("What would you like to import?").w(px(380.)).child(options)
+        });
+    }
+
     pub(super) fn on_welcome_import(&mut self, _: &ImportManuscript, window: &mut Window, cx: &mut Context<Self>) {
-        let file = choose_manuscript(cx);
+        self.choose_import(None, window, cx);
+    }
+
+    fn choose_import(&mut self, kind: Option<ManuscriptKind>, window: &mut Window, cx: &mut Context<Self>) {
+        let file = choose_manuscript(kind, cx);
         cx.spawn_in(window, async move |this, cx| {
             let result = file.await;
             this.update_in(cx, |this, window, cx| match result {
