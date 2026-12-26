@@ -18,7 +18,7 @@ All interview questions are resolved. Known technical risks are listed under
 - [Version control](version-control/README.md): automatic commits, remotes, images and large files.
 - [UI](ui/README.md): layout, startup, the views, keymaps, themes and help.
 - [Import and export](import-export/README.md): manuscripts, the project archive, Scrivener, DOCX and ODT import.
-- [Improvements](improvements/README.md) covers milestones 18 to 51, their dependencies and the [novelist’s review](improvements/novelist-review.md).
+- [Improvements](improvements/README.md) includes [Unified review and manuscript stages](improvements/unified-review/README.md) and the [novelist’s review](improvements/novelist-review.md).
 - [The sample novel](sample-novel.md): a novel under way to look around in, shared with the development tools (milestone 20, done).
 - [Risks](risks.md): technical risks and how each turned out.
 - [Backlog](backlog.md): changes asked for that still need design.

@@ -2,6 +2,7 @@
 
 ## Workspace usability
 
+- [Unified review and manuscript stages](unified-review/README.md) specifies one Issues page, manuscript and Codex feedback, shared suggestion controls, review progress without passes and optional stages starting at Draft.
 - [Codex schema redesign and manuscript field simplification](codex-schema-redesign/README.md) removes custom manuscript fields, adds built-in scene/folder `location` and `author` fields, hardcodes the 16 top-level Codex types (including `Race`, `Creature`, `Plant`, `Magic`, `Technology`, and `Culture`), and supports bidirectional Show/Hide visibility for built-in and inherited fields.
 - [Editorial cleanup and Language Codex category](editorial-cleanup-and-languages/README.md) removes redundant Style Sheet, Editorial Checks and Local Rules/Prose Statistics screens, simplifies Story › Editorial into Story › Agent, and adds a Language Codex type with a Lexicon field wired into Harper spell checking.
 - [Manuscript images and two-page spreads](manuscript-images/README.md) adds inline images, block figures, full-page plates, panoramic and paired two-page spreads, `media/` storage, two-pass verso-floating Typst pagination and print preflight checks.
