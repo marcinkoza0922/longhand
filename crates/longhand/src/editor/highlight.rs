@@ -12,7 +12,7 @@ use gpui_kit::component::menu::DropdownMenu as _;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, Theme, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use longhand_core::annotation::HighlightColor;
+use longhand_core::annotation::{HighlightChange, HighlightColor};
 
 use super::SceneEditor;
 
@@ -27,7 +27,10 @@ pub(crate) fn pen(cx: &App) -> HighlightColor {
 
 pub(crate) fn ink(color: HighlightColor, theme: &Theme) -> Hsla {
     match color {
-        HighlightColor::Gold => theme.warning,
+        HighlightColor::Gold => ink(
+            HighlightColor::from_hex(super::draft::GOLD).expect("Gold is a six-digit hex swatch"),
+            theme,
+        ),
         HighlightColor::Green => theme.green,
         HighlightColor::Blue => theme.blue,
         HighlightColor::Pink => theme.magenta,
@@ -42,6 +45,7 @@ pub(crate) fn controls(
     active: bool,
     editor: Option<WeakEntity<SceneEditor>>,
     current: Option<HighlightColor>,
+    compact: bool,
     cx: &App,
 ) -> Div {
     let color = current.filter(|_| !active).unwrap_or_else(|| pen(cx));
@@ -67,7 +71,7 @@ pub(crate) fn controls(
                     .toggled(active)
                     .accessibility_label(title)
                     .icon(IconName::Highlighter)
-                    .when(review, |b| b.label("Highlighter"))
+                    .when(!compact, |b| b.label("Highlighter"))
                     .tooltip(tip)
                     .on_click(move |_, w, cx| {
                         target.focus(w, cx);
@@ -153,7 +157,8 @@ impl SceneEditor {
             }
         }))
         .when(self.highlighting(cx), |div| {
-            div.capture_action(cx.listener(|e, _: &gpui_base::input::Escape, _, cx| e.stop_highlighting(cx)))
+            div.on_modifiers_changed(cx.listener(|_, _, _, cx| cx.notify()))
+                .capture_action(cx.listener(|e, _: &gpui_base::input::Escape, _, cx| e.stop_highlighting(cx)))
                 .capture_action(cx.listener(|e, _: &super::modal::NormalMode, _, cx| e.stop_highlighting(cx)))
                 .capture_key_down(cx.listener(|e, event: &KeyDownEvent, _, cx| {
                     if event.keystroke.key == "escape" {
@@ -161,6 +166,9 @@ impl SceneEditor {
                     }
                 }))
                 .capture_any_mouse_down(cx.listener(|e, event: &MouseDownEvent, _, cx| {
+                    if event.button == MouseButton::Right {
+                        return e.stop_highlighting(cx);
+                    }
                     let plain =
                         event.button == MouseButton::Left && event.click_count == 1 && !event.modifiers.modified();
                     let over_text = e
@@ -168,6 +176,14 @@ impl SceneEditor {
                         .read(cx)
                         .text_bounds()
                         .is_some_and(|b| b.contains(&event.position));
+                    if over_text && event.button == MouseButton::Left && event.modifiers == Modifiers::shift() {
+                        let at = e.state.read(cx).index_for_mouse_position(event.position).0;
+                        if let Some(change) = e.annotations.annotations.erase_highlight(at) {
+                            e.record_highlight(change, cx);
+                        }
+                        cx.stop_propagation();
+                        return;
+                    }
                     e.highlighter.start = (plain && over_text).then_some(event.position);
                     cx.notify();
                 }))
@@ -267,6 +283,18 @@ impl SceneEditor {
         else {
             return;
         };
+        self.record_highlight(change, cx);
+    }
+
+    pub(crate) fn edit_highlight(&mut self, id: &str, color: Option<HighlightColor>, cx: &mut Context<Self>) {
+        if self.can_highlight()
+            && let Some(change) = self.annotations.annotations.edit_highlight(id, color)
+        {
+            self.record_highlight(change, cx);
+        }
+    }
+
+    fn record_highlight(&mut self, change: HighlightChange, cx: &mut Context<Self>) {
         let step = self.state.update(cx, |s, _| s.push_undo_marker());
         self.annotations.highlights.insert(step, change);
         self.annotations_changed(cx);

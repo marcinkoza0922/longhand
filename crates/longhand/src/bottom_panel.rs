@@ -1,5 +1,5 @@
 //! The bottom panel, under the editor (`docs/design/ui/README.md#layout`):
-//! two tabs — **Project review** and **Search**.
+//! **Project review**, **Search** and **Highlights**.
 //!
 //! Review unifies open proposals (with diff beside the list), open story
 //! findings, open comments and suggestions not written by the writer (grouped
@@ -17,6 +17,8 @@ use crate::editor::SceneEditor;
 
 mod diagnostics;
 pub(crate) mod diff_view;
+mod highlights;
+pub(crate) use highlights::Highlight;
 mod items;
 mod render;
 mod review;
@@ -53,6 +55,7 @@ actions!(
 pub enum Tab {
     Review,
     Search,
+    Highlights,
 }
 
 impl Tab {
@@ -60,6 +63,7 @@ impl Tab {
         match self {
             Self::Review => "review",
             Self::Search => "search",
+            Self::Highlights => "highlights",
         }
     }
 
@@ -67,6 +71,7 @@ impl Tab {
         match key {
             "review" | "diagnostics" => Some(Self::Review),
             "search" => Some(Self::Search),
+            "highlights" => Some(Self::Highlights),
             _ => None,
         }
     }
@@ -74,6 +79,7 @@ impl Tab {
 
 pub struct BottomPanel {
     tab: Tab,
+    highlights: highlights::List,
     /// Project-level review items (proposals, findings, notes, stale) before
     /// merging the open editor's live spelling and grammar diagnostics.
     project_review: Vec<ReviewItem>,
@@ -111,6 +117,7 @@ impl BottomPanel {
     pub fn new(tab: Tab, cx: &mut Context<Self>) -> Self {
         Self {
             tab,
+            highlights: Default::default(),
             project_review: Vec::new(),
             review: Vec::new(),
             problems: Vec::new(),
@@ -292,6 +299,7 @@ impl BottomPanel {
     fn move_selection(&mut self, to: impl Fn(usize, usize) -> usize, cx: &mut Context<Self>) {
         match self.tab {
             Tab::Review => self.select_review(to(self.review_selected, self.review.len()), cx),
+            Tab::Highlights => self.highlights.select(to(self.highlights.selected, self.highlights.len()), cx),
             // The Search tab handles its own keys.
             Tab::Search => {}
         }
@@ -322,25 +330,27 @@ impl BottomPanel {
                 Some(item) => cx.emit(BottomPanelEvent::Activate(Box::new(item))),
                 None => {}
             },
+            Tab::Highlights => self.highlights.activate(cx),
             Tab::Search => {}
         }
     }
 
     fn on_next_tab(&mut self, _: &NextTab, window: &mut Window, cx: &mut Context<Self>) {
-        self.switch_tab(cx);
+        self.switch_tab(true, cx);
         // Search's list has the keyboard in its tab, the panel elsewhere.
         self.focus(window, cx);
     }
 
     fn on_previous_tab(&mut self, _: &PreviousTab, window: &mut Window, cx: &mut Context<Self>) {
-        self.switch_tab(cx);
+        self.switch_tab(false, cx);
         self.focus(window, cx);
     }
 
-    fn switch_tab(&mut self, cx: &mut Context<Self>) {
-        let tab = match self.tab {
-            Tab::Review => Tab::Search,
-            Tab::Search => Tab::Review,
+    fn switch_tab(&mut self, forward: bool, cx: &mut Context<Self>) {
+        let tab = match (self.tab, forward) {
+            (Tab::Review, true) | (Tab::Highlights, false) => Tab::Search,
+            (Tab::Search, true) | (Tab::Review, false) => Tab::Highlights,
+            (Tab::Highlights, true) | (Tab::Search, false) => Tab::Review,
         };
         self.set_tab(tab, cx);
     }

@@ -1,7 +1,7 @@
 //! The manual from the welcome screen (`docs/design/ui/help.md`):
 //! F1, Help › Manual, Search the Manual and Keyboard Reference show the
-//! manual's view in place of the welcome content, with a Back button, as
-//! Settings does there (`welcome_settings`). Escape or Back returns to what
+//! manual's view in place of the welcome content, with a Back button.
+//! Escape or Back returns to what
 //! was showing: the welcome content, or Settings if the manual was opened
 //! from it. In a project the workspace handles these commands first and
 //! opens the manual in the editor area.
@@ -23,11 +23,6 @@ actions!(
     ]
 );
 
-pub(super) enum WelcomePage {
-    Manual(Entity<ManualView>),
-    Settings(Entity<crate::settings::SettingsView>, Subscription),
-}
-
 impl LonghandApp {
     pub(super) fn travel_welcome(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
         if window.has_active_dialog(cx) {
@@ -41,20 +36,10 @@ impl LonghandApp {
         if back {
             if self.manual.is_some() {
                 self.close_manual(window, cx);
-            } else if self.settings.is_some() {
-                self.close_settings(window, cx);
             }
-        } else if let Some(page) = self.forward.pop() {
-            match page {
-                WelcomePage::Manual(view) => {
-                    view.update(cx, |view, cx| view.focus(window, cx));
-                    self.manual = Some(view);
-                }
-                WelcomePage::Settings(view, subscription) => {
-                    view.update(cx, |view, cx| view.focus(window, cx));
-                    self.settings = Some((view, subscription));
-                }
-            }
+        } else if let Some(view) = self.forward.pop() {
+            view.update(cx, |view, cx| view.focus(window, cx));
+            self.manual = Some(view);
             cx.notify();
         }
     }
@@ -64,6 +49,9 @@ impl LonghandApp {
     pub(super) fn open_welcome_manual(&mut self, location: Option<&str>, window: &mut Window, cx: &mut Context<Self>) {
         if !matches!(self.screen, Screen::Welcome) {
             return;
+        }
+        if self.settings.is_some() && self.manual.is_none() && window.has_active_dialog(cx) {
+            window.close_dialog(cx);
         }
         let view = match &self.manual {
             Some(view) => {
@@ -140,10 +128,10 @@ impl LonghandApp {
     /// Back to Settings, the split preview or the welcome content.
     pub(super) fn close_manual(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(view) = self.manual.take() {
-            self.forward.push(WelcomePage::Manual(view));
+            self.forward.push(view);
         }
         match &self.settings {
-            Some((settings, _)) => settings.update(cx, |view, cx| view.focus(window, cx)),
+            Some((settings, _)) => self.show_settings(settings.clone(), window, cx),
             None => self.focus_welcome(window, cx),
         }
         cx.notify();
@@ -172,4 +160,4 @@ pub(super) fn render(view: &Entity<ManualView>, label: &'static str, cx: &mut Co
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

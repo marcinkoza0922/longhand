@@ -112,7 +112,7 @@ impl MarkKind {
         }
     }
 
-    fn icon(self) -> IconName {
+    pub(super) fn icon(self) -> IconName {
         match self {
             Self::Reminder => IconName::Bell,
             Self::Todo => IconName::TriangleAlert,

@@ -114,6 +114,7 @@ impl BottomPanel {
                     &ShowReview,
                     cx,
                 ),
+                Tab::Highlights => "Browse highlights by color".into(),
                 Tab::Search => crate::keys::tooltip("Find and replace in the whole novel", &FindInProject, cx),
             };
             crate::choice_button::tab(tab.key(), label, active, cx)
@@ -138,6 +139,7 @@ impl BottomPanel {
             .border_color(c.border)
             .child(tab(Tab::Review, "Project review", review_count, cx))
             .child(tab(Tab::Search, "Search", self.search.as_ref().map_or(0, |s| s.read(cx).results().total), cx))
+            .child(tab(Tab::Highlights, "Highlights", self.highlights.len(), cx))
             .child(div().flex_1())
             .child(
                 Button::new("bottom-panel-close")
@@ -194,6 +196,7 @@ impl Render for BottomPanel {
         let tabs = self.render_tabs(c, cx);
         let body = match self.tab {
             Tab::Review => self.render_review(focused, c, cx),
+            Tab::Highlights => self.render_highlights(focused, c, cx),
             Tab::Search => match &self.search {
                 Some(search) => search.clone().into_any_element(),
                 None => empty("", c),

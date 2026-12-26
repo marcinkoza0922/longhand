@@ -108,6 +108,8 @@ impl SettingsView {
                 .on_click(cx.listener(move |this, _, _, cx| this.reset(setting, cx)))
         });
         let active = focus.contains_focused(window, cx) || self.row_dropdown_open(setting.key, cx);
+        // The world editor has its own focus indicators for each field.
+        let world = matches!(setting.control, Control::World);
         let theme = cx.theme();
         div()
             .id(("settings-row", ix))
@@ -116,9 +118,10 @@ impl SettingsView {
             .px_3()
             .py_2()
             .rounded_md()
-            .when(active, |this| this.bg(theme.list_active))
+            .when(active && !world, |this| this.bg(theme.list_active))
             .child(
                 h_flex()
+                    .when(active && world, |header| header.rounded_md().bg(theme.list_active))
                     .flex_wrap()
                     .gap_x_4()
                     .gap_y_2()
@@ -419,6 +422,9 @@ impl Render for SettingsView {
             .id("settings")
             .key_context(CONTEXT)
             .track_focus(&self.focus)
+            .on_action(cx.listener(|_, _: &crate::workspace::Help, _, cx| {
+                cx.emit(SettingsEvent::OpenManual("settings.md"));
+            }))
             .on_action(cx.listener(Self::on_select_next))
             .on_action(cx.listener(Self::on_select_previous))
             .on_action(cx.listener(Self::on_activate))

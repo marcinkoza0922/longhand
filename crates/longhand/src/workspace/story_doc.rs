@@ -147,7 +147,6 @@ impl Workspace {
             | Doc::Record(_)
             | Doc::Calendar(_)
             | Doc::Research(_) | Doc::Manual(_)
-            | Doc::Settings(_)
             | Doc::History(_)
             | Doc::Import(_) => {}
         }
@@ -176,7 +175,6 @@ impl Workspace {
             | Doc::Record(_)
             | Doc::Calendar(_)
             | Doc::Research(_) | Doc::Manual(_)
-            | Doc::Settings(_)
             | Doc::History(_)
             | Doc::Progress(_)
             | Doc::Import(_) => None,

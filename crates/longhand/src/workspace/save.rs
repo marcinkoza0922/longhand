@@ -172,7 +172,6 @@ impl Workspace {
             | Doc::Record(_)
             | Doc::Calendar(_)
             | Doc::Research(_) | Doc::Manual(_)
-            | Doc::Settings(_)
             | Doc::History(_)
             | Doc::Progress(_)
             | Doc::Manuscript(_)
@@ -320,7 +319,6 @@ impl Workspace {
             | Doc::Record(_)
             | Doc::Calendar(_)
             | Doc::Research(_) | Doc::Manual(_)
-            | Doc::Settings(_)
             | Doc::History(_)
             | Doc::Progress(_)
             | Doc::Manuscript(_)
@@ -356,6 +354,7 @@ impl Workspace {
             bottom_tab: Some(self.bottom_panel.read(cx).tab().key().to_owned()),
             inspector_tab: Some(self.inspector.read(cx).tab().key().to_owned()),
             marks: self.chosen_marks(),
+            toolbars: self.toolbars,
             pane_split: self.panels.saved_split(),
             show_empty_types: self.show_empty_types,
             show_more_fields: self.inspector.read(cx).shows_more(),
@@ -384,6 +383,9 @@ impl Workspace {
     /// The story views' remembered modes, the open view's as it is now.
     pub(super) fn current_view_states(&self, cx: &App) -> std::collections::BTreeMap<String, toml::Table> {
         let mut states = self.view_states.clone();
+        if let Some((view, _)) = &self.settings {
+            states.insert(settings::VIEW_KEY.to_owned(), settings::view_state(view.read(cx).page()));
+        }
         self.save_review_mode_place(&mut states);
         for open in self.panes().filter_map(|pane| pane.open.as_ref()) {
             let (key, state) = match &open.doc {
@@ -392,7 +394,6 @@ impl Workspace {
                 Doc::Findings(v) => (StoryView::Findings.key(), v.read(cx).view_state()),
                 Doc::Manuscript(doc) => (doc.view().key(), doc.view_state(cx)),
                 Doc::Manual(v) => (manual::VIEW_KEY, manual::view_state(&v.read(cx).location())),
-                Doc::Settings(v) => (settings::VIEW_KEY, settings::view_state(v.read(cx).page())),
                 Doc::Scene(_)
                 | Doc::Entity(_)
                 | Doc::Note(_)

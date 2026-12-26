@@ -74,7 +74,7 @@ Underline, Strikethrough, Small caps, Style…, Characters ▸, Paragraph ▸,
 Clear formatting, Use Theme Colors on Screen · Quote (`Ctrl+Alt+Q`), Scene Break (`Ctrl+Shift+Enter`).
 
 **View.** Binder (`Ctrl+Alt+B`), Inspector (`Ctrl+Alt+I`), Bottom Panel
-(`Ctrl+Alt+J`) · Split Pane…, Open Item in Other Pane, Close Pane
+(`Ctrl+Alt+J`), Toolbars (Formatting Toolbar, Editorial Toolbar) · Split Pane…, Open Item in Other Pane, Close Pane
 (`Ctrl+W`, enabled when two panes are shown) · Corkboard (`Ctrl+Alt+V C`), Outline (`Ctrl+Alt+V O`), Threads
 (`Ctrl+Alt+V G`), Continuous Draft (`Ctrl+Alt+V R`) · Timeline
 (`Ctrl+Alt+V T`), Knowledge Matrix (`Ctrl+Alt+V K`), Findings

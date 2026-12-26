@@ -16,7 +16,7 @@
 //! Project settings (`docs/design/ui/novel-settings.md`) reuse all of it with
 //! a source for `longhand.toml`.
 
-use gpui_kit::{App, actions};
+use gpui_kit::{App, Entity, Window, div, px, actions, ParentElement as _, Styled as _};
 
 pub mod bindings;
 pub mod file;
@@ -65,4 +65,46 @@ pub fn set_problem(problem: Option<String>, cx: &mut App) {
 #[cfg(test)]
 pub fn reload(cx: &mut App) {
     watch::reload(cx);
+}
+
+pub(crate) fn dialog(
+    dialog: gpui_kit::component::dialog::Dialog,
+    window: &Window,
+    view: &Entity<SettingsView>,
+) -> gpui_kit::component::dialog::Dialog {
+    use gpui_kit::component::dialog::{DialogClose, DialogFooter};
+    let size = window.viewport_size();
+
+    let width = (size.width * 0.78).max(px(900.)).min((size.width - px(40.)).max(px(760.)));
+    let height = (size.height * 0.75).max(px(520.)).min((size.height - px(80.)).max(px(420.)));
+    dialog
+        .w(width)
+        .p_0()
+        .pb_3()
+        .close_button(false)
+        .child(div().h(height).child(view.clone()))
+        .footer(DialogFooter::new().px_4().child(DialogClose::new().trigger(|button| button.label("Close"))))
+        // Enter doesn't close the dialog: it is the fields' and the
+        // rows', or the focused button's, which needs it passed on.
+        .on_ok(|_, _, cx| {
+            cx.propagate();
+            false
+        })
+}
+
+pub(crate) fn open_dialog(
+    view: Entity<SettingsView>,
+    window: &mut Window,
+    cx: &mut App,
+    close: impl Fn(&mut App) + Clone + 'static,
+) {
+    use gpui_kit::component::WindowExt as _;
+    let first = std::cell::Cell::new(true);
+    window.open_dialog(cx, move |surface, window, cx| {
+        if first.replace(false) {
+            view.update(cx, |view, cx| view.focus(window, cx));
+        }
+        let close = close.clone();
+        dialog(surface, window, &view).on_close(move |_, _, cx| close(cx))
+    });
 }

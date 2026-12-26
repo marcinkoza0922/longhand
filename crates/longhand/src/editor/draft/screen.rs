@@ -1,4 +1,4 @@
-//! Personal display preferences and recent choices shared by both color palettes.
+//! Personal display preferences and recent choices for draft formatting.
 
 use gpui_kit::{App, Global};
 use longhand_core::draft::Properties;
@@ -15,12 +15,6 @@ impl Global for Screen {}
 impl Screen {
     pub fn current(cx: &App) -> Self {
         cx.try_global::<Self>().cloned().unwrap_or_default()
-    }
-
-    pub fn remember_color(hex: String, cx: &mut App) {
-        let mut screen = Self::current(cx);
-        screen.add_recent("color", &hex);
-        cx.set_global(screen);
     }
 
     fn add_recent(&mut self, key: &str, value: &str) {
@@ -46,18 +40,19 @@ impl Screen {
     }
 }
 
+pub const GOLD: &str = "#FFDF75";
 pub const SWATCHES: &[(&str, &str)] = &[
     ("Ink", "#244989"),
     ("Wine", "#933354"),
     ("Violet", "#7846A8"),
     ("Forest", "#17775C"),
-    ("Gold", "#FFDF75"),
+    ("Gold", GOLD),
     ("Mint", "#86D9B2"),
     ("Sky", "#93CEFF"),
     ("Rose", "#FFA6BD"),
 ];
 
-/// Both toolbar palettes offer the same named swatches and recent colors.
+/// The formatting palettes offer the same named swatches and recent colors.
 pub fn palette_colors(cx: &App) -> Vec<(String, String)> {
     let mut colors = SWATCHES
         .iter()

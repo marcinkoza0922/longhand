@@ -94,7 +94,7 @@ A document is open in one pane at a time, so opening it again takes you to its p
 
 After following a name, a search result or a finding, {workspace::Back} takes you back to where you were, with the cursor at the same place, and {workspace::Forward} returns. So do the side buttons of a mouse, and **Back** and **Forward** in the **Go** menu. Each pane has its own.
 
-On the welcome screen, use the mouse’s side buttons to go back and forward through the manual and Settings. If you opened the manual from Settings, Back goes through the pages you visited before returning to Settings.
+On the welcome screen, use the mouse’s side buttons to go back and forward through the manual. If you opened the manual from Settings, Back goes through the pages you visited before returning to Settings.
 
 Only places you have been in count: those where you typed, clicked or moved the cursor. Scenes you only looked at while moving through the binder are skipped.
 

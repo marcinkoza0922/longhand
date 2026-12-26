@@ -5,12 +5,16 @@ use gpui_kit::*;
 use super::Workspace;
 use crate::editor::MarkSettings;
 
-actions!(workspace, [ToggleCleanPage, ToggleLinkMarks, ToggleCommentMarks, ToggleSuggestionMarks, ToggleDiagnosticMarks,]);
+actions!(workspace, [ToggleHighlightMarks, ToggleCleanPage, ToggleLinkMarks, ToggleCommentMarks, ToggleSuggestionMarks, ToggleDiagnosticMarks,]);
 
 impl Workspace {
     pub(super) fn mark_actions(div: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         div.on_action(cx.listener(|this, _: &ToggleCleanPage, _, cx| {
             this.marks.clean_page = !this.marks.clean_page;
+            this.marks_changed(cx);
+        }))
+        .on_action(cx.listener(|this, _: &ToggleHighlightMarks, _, cx| {
+            this.marks.hide_highlights = !this.marks.hide_highlights;
             this.marks_changed(cx);
         }))
         .on_action(cx.listener(|this, _: &ToggleLinkMarks, _, cx| {

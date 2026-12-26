@@ -193,6 +193,13 @@ pub const MENUS: &[Menu] = &[
             cmd("Binder", "workspace::ToggleBinder"),
             cmd("Inspector", "workspace::ToggleInspector"),
             cmd("Bottom Panel", "workspace::ToggleBottomPanel"),
+            Item::Submenu {
+                label: "Toolbars",
+                items: &[
+                    cmd("Formatting Toolbar", "workspace::ToggleFormattingToolbar"),
+                    cmd("Editorial Toolbar", "workspace::ToggleEditorialToolbar"),
+                ],
+            },
             SEP,
             cmd("Split Pane…", "workspace::SplitPane"),
             cmd("Open Item in Other Pane", "workspace::OpenToSide"),
@@ -219,6 +226,7 @@ pub const MENUS: &[Menu] = &[
                     SEP,
                     cmd("Entry Links", "workspace::ToggleLinkMarks"),
                     cmd("Comments", "workspace::ToggleCommentMarks"),
+                    cmd("Highlights", "workspace::ToggleHighlightMarks"),
                     cmd("Suggestions", "workspace::ToggleSuggestionMarks"),
                     cmd("Findings", "workspace::ToggleFindingMarks"),
                     cmd("Revision Marks", "workspace::ToggleRevisionMarks"),

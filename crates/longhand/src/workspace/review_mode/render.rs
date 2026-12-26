@@ -2,18 +2,14 @@
 //! with visible non-selectable scene delimiters and optional editorial marks,
 //! subtle progress bar, and fixed bottom action bar.
 
-use std::ops::Range;
-
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, Theme, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::num::LossyFrom;
-use longhand_core::annotation::HighlightColor;
 use crate::editor::highlight;
 
-use super::book::{MarkKind, Row};
-use super::pages::Line;
+use super::highlights::highlights;
 use super::{Place, ReviewColors, ReviewSession, Workspace};
 
 fn bar_button(
@@ -31,67 +27,6 @@ fn bar_button(
         .on_click(cx.listener(move |this, _, window, cx| {
             this.review_action(action, window, cx);
         }))
-}
-
-fn highlights(
-    row: &Row,
-    line: &Line,
-    selected: Range<usize>,
-    saved: &[(Range<usize>, HighlightColor)],
-    marks: &[(Range<usize>, MarkKind)],
-    colors: &ReviewColors,
-    theme: &Theme,
-) -> Vec<(Range<usize>, HighlightStyle)> {
-    let from = line.point.byte;
-    let mut result = Vec::new();
-    for (range, style) in &row.styles {
-        let start = range.start.max(from);
-        let end = range.end.min(line.end);
-        if start >= end {
-            continue;
-        }
-        let mut cuts = vec![start, end];
-        for span in saved.iter().map(|(r, _)| r).chain(marks.iter().map(|(r, _)| r)).chain([&selected]) {
-            cuts.extend([span.start.clamp(start, end), span.end.clamp(start, end)]);
-        }
-        cuts.sort_unstable();
-        cuts.dedup();
-        for (&s, &e) in cuts.iter().zip(cuts.iter().skip(1)) {
-            if e <= s {
-                continue;
-            }
-            let mut style = *style;
-            if let Some((_, color)) = saved.iter().rev().find(|(r, _)| r.contains(&s)) {
-                let ink = highlight::ink(*color, theme);
-                style.background_color = Some(if selected.contains(&s) {
-                    colors.selection.blend(ink.opacity(0.55))
-                } else {
-                    ink.opacity(0.32)
-                });
-            } else if selected.contains(&s) {
-                style.background_color = Some(colors.selection);
-            } else if let Some((_, kind)) = marks.iter().find(|(r, _)| r.contains(&s)) {
-                let (bg, underline) = match kind {
-                    MarkKind::Comment => (theme.info.opacity(0.18), None),
-                    MarkKind::Suggestion => (theme.success.opacity(0.18), Some(theme.success)),
-                    MarkKind::Finding => (theme.danger.opacity(0.16), Some(theme.danger)),
-                    MarkKind::Todo => (theme.warning.opacity(0.28), None),
-                    MarkKind::Provisional => (theme.cyan.opacity(0.24), None),
-                    MarkKind::Revision => (theme.accent.opacity(0.22), Some(theme.accent)),
-                };
-                style.background_color = Some(bg);
-                if let Some(color) = underline {
-                    style.underline = Some(UnderlineStyle {
-                        thickness: px(1.5),
-                        color: Some(color),
-                        wavy: false,
-                    });
-                }
-            }
-            result.push((s - from..e - from, style));
-        }
-    }
-    result
 }
 
 impl ReviewSession {
@@ -161,6 +96,7 @@ impl ReviewSession {
         let saved = row
             .passage
             .as_ref()
+            .filter(|_| !cx.global::<crate::editor::MarkSettings>().hide_highlights)
             .and_then(|(scene, _)| self.content.highlights.get(scene))
             .into_iter()
             .flatten()
@@ -216,6 +152,17 @@ impl ReviewSession {
                             session.focus.focus(window, cx);
                             let Some(row) = session.content.rows.get(i) else { return };
                             let at = byte + layout.index_for_position(event.position).unwrap_or_else(|p| p);
+                            if session.highlighter && event.modifiers == Modifiers::shift()
+                                && let Some((scene, _)) = &row.passage
+                            {
+                                let scene = scene.clone();
+                                if let Some(ch) = row.text.get(at..).and_then(|s| s.chars().next())
+                                    && let Some(range) = row.source(at..at + ch.len_utf8())
+                                {
+                                    ws.erase_review_highlight(&scene, range.start, cx);
+                                }
+                                return;
+                            }
                             session.painting = session.highlighter && row.passage.is_some() && !event.modifiers.modified();
                             if !session.painting && let Some((_, n)) = row.references.iter().find(|(r, _)| r.contains(&at)) {
                                 session.follow(*n);
@@ -387,7 +334,7 @@ impl ReviewSession {
                     })),
             )
             .child(div().flex_1())
-            .child(highlight::controls(self.focus.clone(), true, self.highlighter, None, self.selected_highlight(), cx))
+            .child(highlight::controls(self.focus.clone(), true, self.highlighter, None, self.selected_highlight(), false, cx))
             .child(
                 Button::new("review-comment")
                     .small()
@@ -469,6 +416,10 @@ impl Workspace {
             .bg(colors.surface)
             .text_color(colors.ink)
             .on_key_down(cx.listener(Self::review_key))
+            .when(session.highlighter, |root| {
+                root.on_modifiers_changed(cx.listener(|_, _, _, cx| cx.notify()))
+                    .capture_any_mouse_down(cx.listener(Self::cancel_review_stroke))
+            })
             .on_scroll(cx.listener(|ws, event: &ScrollEvent, window, cx| {
                 if let Some(session) = &mut ws.review_mode.open {
                     let delta = event.delta.pixel_delta(window.line_height()).y;

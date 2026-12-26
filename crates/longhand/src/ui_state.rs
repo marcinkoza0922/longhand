@@ -40,6 +40,14 @@ impl BinderTab {
     }
 }
 
+/// Local choices shared by both draft panes. Focus mode temporarily hides both.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Toolbars {
+    pub hide_formatting: bool,
+    pub hide_editorial: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct UiState {
@@ -79,6 +87,7 @@ pub struct UiState {
     pub inspector_tab: Option<String>,
     #[serde(flatten)]
     pub marks: crate::editor::MarkSettings,
+    pub toolbars: Toolbars,
     /// The binder lists the Codex's empty types too.
     pub show_empty_types: bool,
     /// More is open in the inspector's scene form.
@@ -141,6 +150,7 @@ impl Default for UiState {
             bottom_tab: None,
             inspector_tab: None,
             marks: crate::editor::MarkSettings::quiet(),
+            toolbars: Toolbars::default(),
             show_empty_types: false,
             show_more_fields: false,
             inspector_collapsed: Vec::new(),

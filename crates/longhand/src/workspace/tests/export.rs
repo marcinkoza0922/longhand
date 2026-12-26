@@ -38,8 +38,7 @@ fn contact_settings_opens_from_the_keyboard_without_exporting(cx: &mut TestAppCo
         assert!(!cx.did_prompt_for_new_path(), "{key} should leave Export");
         cx.update(|window, cx| {
             let ws = workspace.read(cx);
-            let Some(crate::workspace::Doc::Settings(view)) = ws.pane.open.as_ref().map(|o| &o.doc)
-            else { panic!("expected Settings after {key}") };
+            let (view, _) = ws.settings.as_ref().expect("Settings");
             assert_eq!(view.read(cx).query(), "export.contact");
             assert!(view.read(cx).search_focus(cx).is_focused(window));
         });

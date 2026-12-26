@@ -175,12 +175,14 @@ pub struct Workspace {
     revision_pass: Option<String>,
     /// Which marks to draw in both panes.
     marks: crate::editor::MarkSettings,
+    toolbars: crate::ui_state::Toolbars,
     /// In focus mode: what was shown before it (`focus`).
     focus_mode: Option<focus::FocusMode>,
     /// A smooth scroll with `Ctrl`, short of a zoom level yet (`zoom`).
     zoom_scrolled: Rc<std::cell::Cell<f32>>,
     _dialog_subscription: Option<Subscription>,
     /// The open Project settings dialog (`novel_settings`).
+    settings: Option<(Entity<crate::settings::SettingsView>, Subscription)>,
     novel_settings: Option<novel_settings::NovelSettings>,
     /// The open Progress modal dialog (`writing`).
     progress_dialog: Option<writing::ProgressDialog>,
@@ -321,10 +323,12 @@ impl Workspace {
             writing: writing::Writing::new(restored.progress.clone()),
             revision_pass: restored.revision_pass.clone(),
             marks: restored.marks,
+            toolbars: restored.toolbars,
             focus_mode: None,
             zoom_scrolled: Rc::default(),
             search: search::SearchState::new(&restored.search, window, cx),
             _dialog_subscription: None,
+            settings: None,
             novel_settings: None,
             progress_dialog: None,
             _subscriptions: subscriptions,

@@ -59,6 +59,8 @@ context = "Workspace"
 "ctrl-2" = "workspace::FocusEditor"
 "ctrl-3" = "workspace::FocusInspector"
 "ctrl-alt-i" = "workspace::ToggleInspector"
+"ctrl-alt-1" = "workspace::ToggleFormattingToolbar"
+"ctrl-alt-2" = "workspace::ToggleEditorialToolbar"
 # Project review includes spelling and grammar for the open document.
 "ctrl-4" = "workspace::FocusBottomPanel"
 "ctrl-alt-j" = "workspace::ToggleBottomPanel"

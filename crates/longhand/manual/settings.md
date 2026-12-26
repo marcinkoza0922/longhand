@@ -2,9 +2,9 @@
 
 **Settings** ({workspace::OpenSettings}, or **Open settings** in the
 command palette) are your own settings: how Longhand looks and behaves for
-you, in every novel. They open as a page in the editor area, like this
-manual, and reopen at the page you left them on. On the welcome screen they
-take the place of the welcome screen until you press **Back** or Escape.
+you, in every novel. Settings open in a dialog over the current view or
+welcome screen. Choose **Close** or press Escape to dismiss it. In a project,
+Settings reopen at the last page you visited.
 
 A novel's own settings, which travel with it (its title, dictionary,
 goals), are kept apart from yours, in the novel's `longhand.toml`: see

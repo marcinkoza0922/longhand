@@ -8,7 +8,7 @@ use gpui_kit::component::WindowExt as _;
 
 use crate::app::{LonghandApp, WELCOME_COMMANDS};
 
-fn welcome(cx: &mut TestAppContext) -> (Entity<LonghandApp>, &mut VisualTestContext) {
+pub(in crate::app) fn welcome(cx: &mut TestAppContext) -> (Entity<LonghandApp>, &mut VisualTestContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
         crate::app::init_with(crate::config::Config::default(), None, cx);
@@ -35,7 +35,7 @@ fn manual_at(app: &Entity<LonghandApp>, cx: &mut VisualTestContext) -> Option<St
 }
 
 #[gpui::test]
-fn side_buttons_retrace_settings_and_manual_pages(cx: &mut TestAppContext) {
+fn side_buttons_retrace_manual_pages_from_settings(cx: &mut TestAppContext) {
     use NavigationDirection::{Back, Forward};
 
     let (app, cx) = welcome(cx);
@@ -45,10 +45,6 @@ fn side_buttons_retrace_settings_and_manual_pages(cx: &mut TestAppContext) {
     assert_ne!(next, "settings.md");
     for (direction, settings, manual) in [
         (Back, true, Some("settings.md")),
-        (Back, true, None),
-        (Back, false, None),
-        (Forward, true, None),
-        (Forward, true, Some("settings.md")),
         (Forward, true, Some(next.as_str())),
     ] {
         let at = point(px(500.), px(300.));
@@ -159,13 +155,13 @@ fn the_manual_opened_from_settings_goes_back_to_them(cx: &mut TestAppContext) {
     cx.run_until_parked();
     cx.update(|window, cx| assert!(!window.has_active_dialog(cx)));
 
-    // Settings from the manual take its place.
+    // Settings open over the manual.
     cx.dispatch_action(crate::workspace::OpenManual);
     cx.run_until_parked();
     assert!(manual_at(&app, cx).is_some());
     cx.simulate_keystrokes("ctrl-,");
     cx.run_until_parked();
-    assert_eq!(manual_at(&app, cx), None);
+    assert!(manual_at(&app, cx).is_some());
     app.read_with(cx, |app, _| assert!(app.settings.is_some()));
 }
 

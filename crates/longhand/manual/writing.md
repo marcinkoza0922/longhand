@@ -46,9 +46,20 @@ Go to another scene and come back, and everything is as you left it: the cursor,
 <!-- keywords: wysiwyg, toolbar, rich text, formatting -->
 
 Write directly on the formatted page. Longhand saves scenes as HTML and
-keeps the formatting marks hidden while you edit. The [formatting toolbar](#draft-formatting)
-above each scene works on that scene. Hover over a button for its command
-and shortcut. [Focus mode](appearance.md#focus-mode) hides the toolbar.
+keeps the formatting marks hidden while you edit. Scenes and Continuous
+draft have two toolbars. Use the [formatting toolbar](#draft-formatting)
+to style the manuscript and the [editorial toolbar](annotations.md#highlights)
+to comment, flag unfinished text or highlight a passage. Hover over a button
+for its command and shortcut.
+
+Press `Ctrl+Alt+1` to toggle the formatting toolbar or `Ctrl+Alt+2` to
+toggle the editorial toolbar. Choose **View › Toolbars › Formatting Toolbar** or **Editorial Toolbar** to
+show or hide each row. In the command palette, use **Toggle formatting
+toolbar** or **Toggle editorial toolbar**. Longhand remembers your choices
+for this project.
+In narrow panes, open the alignment menu to change alignment and **+** for
+a block quote, image or scene break.
+[Focus mode](appearance.md#focus-mode) temporarily hides both.
 
 Codex entries and Markdown notes have a shorter toolbar for emphasis,
 quotes and scene breaks. Plain text notes keep all punctuation visible.
@@ -124,8 +135,8 @@ choice takes effect immediately and undoes in one step.
   `#244989` or choose **Automatic**. For a background that belongs to the
   text, choose **Format › Characters › Text Background…**. **Format › Use
   Theme Colors on Screen** hides both colors until you choose it again.
-- To mark a passage for yourself, click **Highlighter** at the end of
-  the toolbar and drag over the words. Press `Escape` to stop. [Highlights](annotations.md#highlights)
+- To mark a passage for yourself, click **Highlighter** on the editorial
+  toolbar and drag over the words. Press `Escape` to stop. [Highlights](annotations.md#highlights)
   follow the passage into Review mode.
 - The spacing dropdown beside alignment offers common line spacings.
   Choose **Indents…** for left, right and first-line indents, or

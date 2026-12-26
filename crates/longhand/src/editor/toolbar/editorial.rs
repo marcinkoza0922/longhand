@@ -1,0 +1,76 @@
+//! Passage actions for the current draft pane, separate from manuscript formatting.
+
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::menu::DropdownMenu as _;
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+
+use super::{SceneEditor, button, control, group};
+use crate::editor::annotations::{AddComment, AddProvisionalText, AddTodoText, MarkAsProvisional, MarkAsTodo};
+use crate::editor::{highlight, marks::MarkKind};
+
+impl SceneEditor {
+    pub(super) fn editorial_toolbar(&self, compact: bool, cx: &Context<Self>) -> Div {
+        let focus = self.state.read(cx).focus_handle(cx);
+        let enabled = self.annotations.enabled() && !self.read_only;
+        let selected = self.selected_prose(cx).scene;
+        let comment = button("editorial-comment", MarkKind::Comment.icon(), "Add comment…", &AddComment, &focus, cx)
+            .disabled(!enabled || !selected)
+            .when(!selected, |b| b.tooltip("Select text to add a comment"))
+            .when(!compact, |b| b.label("Comment…"));
+        let todo: (&str, &dyn Action) = if selected {
+            ("Mark as TODO…", &MarkAsTodo)
+        } else {
+            ("Add TODO text…", &AddTodoText)
+        };
+        let provisional: (&str, &dyn Action) = if selected {
+            ("Mark as provisional…", &MarkAsProvisional)
+        } else {
+            ("Add provisional text…", &AddProvisionalText)
+        };
+        let marks = if compact {
+            let editor = cx.weak_entity();
+            let target = focus.clone();
+            let menu = Button::new("editorial-mark")
+                .small()
+                .ghost()
+                .label("Mark")
+                .disabled(!enabled)
+                .dropdown_caret(true)
+                .dropdown_menu(move |menu, _, cx| {
+                    let handle = menu.focus_handle(cx);
+                    if let Some(editor) = editor.upgrade() {
+                        editor.update(cx, |e, cx| e.keep_selection_with(Some(handle), cx));
+                    }
+                    menu.action_context(target.clone())
+                        .menu_with_icon(todo.0, MarkKind::Todo.icon(), todo.1.boxed_clone())
+                        .menu_with_icon(provisional.0, MarkKind::Provisional.icon(), provisional.1.boxed_clone())
+                });
+            group(cx).child(control("editorial-mark", menu))
+        } else {
+            let mark = |id, kind: MarkKind, label, (title, action): (&'static str, &dyn Action)| {
+                control(id, button(id, kind.icon(), title, action, &focus, cx).label(label).disabled(!enabled))
+            };
+            group(cx)
+                .child(mark("editorial-todo", MarkKind::Todo, "TODO…", todo))
+                .child(mark("editorial-provisional", MarkKind::Provisional, "Provisional…", provisional))
+        };
+        h_flex()
+            .debug_selector(|| "editorial-toolbar".into())
+            .flex_none()
+            .w_full()
+            .flex_wrap()
+            .justify_center()
+            .gap_1()
+            .p_1()
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .bg(cx.theme().sidebar)
+            .child(control("editorial-comment", comment))
+            .child(marks)
+            .child(group(cx).child(highlight::controls(
+                focus, enabled, self.highlighting(cx), Some(cx.weak_entity()), self.highlight_target(cx).1, compact, cx,
+            )))
+    }
+}

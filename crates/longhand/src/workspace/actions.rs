@@ -25,6 +25,8 @@ actions!(
         Save,
         Checkpoint,
         ToggleBinder,
+        ToggleFormattingToolbar,
+        ToggleEditorialToolbar,
         FocusBinder,
         FocusEditor,
         RenameItem,

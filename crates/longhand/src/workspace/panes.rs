@@ -38,7 +38,6 @@ impl Workspace {
             Some(Doc::Calendar(editor)) => editor.update(cx, |editor, cx| editor.focus(window, cx)),
             Some(Doc::Research(v)) => v.read(cx).focus.clone().focus(window, cx),
             Some(Doc::Manual(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
-            Some(Doc::Settings(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::History(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::Progress(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::Import(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
@@ -70,6 +69,7 @@ impl Workspace {
         });
         let toggles = crate::menus::MenuToggles {
             binder: self.show_binder,
+            toolbars: self.toolbars,
             inspector: self.inspector_shown(),
             bottom_panel: self.show_bottom_panel,
             focus_mode: self.in_focus_mode(),
@@ -102,7 +102,6 @@ impl Workspace {
             Some(Doc::Calendar(editor)) => editor.clone().into_any_element(),
             Some(Doc::Research(v)) => v.clone().into_any_element(),
             Some(Doc::Manual(v)) => v.clone().into_any_element(),
-            Some(Doc::Settings(v)) => v.clone().into_any_element(),
             Some(Doc::History(v)) => v.clone().into_any_element(),
             Some(Doc::Progress(v)) => v.clone().into_any_element(),
             Some(Doc::Import(v)) => v.clone().into_any_element(),
@@ -192,6 +191,16 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_save_snapshot))
             .on_action(cx.listener(Self::on_show_snapshots))
             .on_action(cx.listener(Self::on_toggle_binder))
+            .on_action(cx.listener(|this, _: &super::ToggleFormattingToolbar, window, cx| {
+                this.toolbars.hide_formatting = !this.toolbars.hide_formatting;
+                this.persist_ui_state(cx);
+                window.refresh();
+            }))
+            .on_action(cx.listener(|this, _: &super::ToggleEditorialToolbar, window, cx| {
+                this.toolbars.hide_editorial = !this.toolbars.hide_editorial;
+                this.persist_ui_state(cx);
+                window.refresh();
+            }))
             .on_action(cx.listener(Self::on_focus_binder))
             .on_action(cx.listener(Self::on_focus_editor))
             .on_action(cx.listener(Self::on_rename))

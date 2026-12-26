@@ -3,7 +3,7 @@
 Two places to configure Longhand (milestone 11), kept apart on purpose:
 
 - **Settings** (this doc): the writer's own settings, for every novel, in
-  `~/.config/longhand/config.toml`. A page in the editor area.
+  `~/.config/longhand/config.toml`. A modal dialog.
 - **[Novel settings](novel-settings.md)**: this novel's settings, in its
   `longhand.toml`, committed with the book. A dialog, opened from the gear
   beside the novel's title in the binder.
@@ -15,10 +15,9 @@ of the two, and that is how the app presents them.
 ## The page
 
 - **Settings…** (`workspace::OpenSettings`, `Ctrl+,` in every preset; File
-  menu) opens it as a page in the editor area, like the manual. In the
-  binder's terms it is one item, `settings:`, and it reopens where it was
-  left (`views.settings.page` in the UI state). On the welcome screen it
-  takes the place of the welcome content, with a Back button.
+  menu) opens a modal over the current view or welcome screen. Close or
+  Escape dismisses it. In a project it remembers the last selected page
+  (views.settings.page in the UI state).
 - **Layout**: the search field on top; on the left, the list of pages; on
   the right, the selected page's settings in groups. The title is
   "Settings".
@@ -132,7 +131,7 @@ Both places, their search and the reset buttons are built from it.
   recording a key); Escape in a field goes back to its row. Clicking a
   page in the list doesn't take the keyboard: the search field keeps it,
   rather than losing it to the view and getting it back (a flash). Escape with no
-  search goes back to the item open before Settings (the binder if none).
+  search closes the dialog.
 - **Ranking.** Name, then page, group or key, then keywords (each fuzzy,
   with nucleo), then the description, where every word of the query must
   appear: fuzzy matching finds almost any query in a sentence.
@@ -143,9 +142,9 @@ Both places, their search and the reset buttons are built from it.
   defaults, which only apply at startup), and the page is read-only until
   it parses again or Start over renames it (`config.toml.broken`, or
   `.broken-2` if that is taken).
-- **On the welcome screen** Settings are the same view, in place of the
-  welcome content, with Back. Rows link to the manual and no match offers
-  to search it there too: the manual shows over Settings, and its Back
+- **On the welcome screen** Settings open over the
+  welcome content, with Close. Rows link to the manual and no match offers
+  to search it there too: the manual replaces Settings, and its Back
   returns to them ([Help](help.md)).
 - **Where it is in code.** `crates/longhand/src/settings/`: `registry`
   (the table, a `Scope` per file), `search`, `source` (the

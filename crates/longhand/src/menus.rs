@@ -125,6 +125,7 @@ pub fn build(options: Options, cx: &App) -> Vec<Menu> {
 /// [`crate::editor::MarkSettings`] and the keymap preset.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MenuToggles {
+    pub toolbars: crate::ui_state::Toolbars,
     pub binder: bool,
     pub inspector: bool,
     pub bottom_panel: bool,
@@ -142,6 +143,8 @@ impl MenuToggles {
     pub fn checked(self, command: &str) -> bool {
         match command {
             "workspace::ToggleBinder" => self.binder,
+            "workspace::ToggleFormattingToolbar" => !self.toolbars.hide_formatting,
+            "workspace::ToggleEditorialToolbar" => !self.toolbars.hide_editorial,
             "workspace::ToggleInspector" => self.inspector,
             "workspace::ToggleBottomPanel" => self.bottom_panel,
             "workspace::ToggleFocusMode" => self.focus_mode,

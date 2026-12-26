@@ -13,17 +13,26 @@ but no annotations.
 ## Highlights
 <!-- keywords: highlighter, color, marker, private, highlight color -->
 
-Click **Highlighter** at the end of the toolbar in a scene or Continuous
+Click **Highlighter** on the editorial toolbar in a scene or Continuous
 draft, or in the bottom bar in [Review mode](planning.md#review-mode).
 The pointer becomes a marker over the text. Drag across the words you
 want to mark and release to save the highlight. Drag again to mark
-another passage. Press `Escape` or click **Highlighter** again to stop.
+another passage. Right-click, press `Escape` or click **Highlighter** again to stop.
 
-Click the swatch beside **Highlighter** to pick a preset or a recent
-color. Choose **Custom color…** to enter a hex value such as `#86D9B2`,
-then click **Apply**. **Automatic** uses the theme’s gold. While the tool
-is on, paint over the same words to change their color. Undo and redo
-work one stroke at a time.
+Click the swatch beside **Highlighter** to choose a color. Gold is selected
+by default. Drag across any part of a highlight to change its color.
+Painting within a highlight of the same color leaves it alone. Paint the
+gap between two highlights of the same color to join them.
+
+While **Highlighter** is on, hold `Shift` to switch to the eraser.
+Click a highlight to erase it. Release `Shift` to switch back.
+Undo and redo work one stroke or erasure at a time.
+
+Open **Highlights** in the bottom panel to browse passages by color. Choose
+**Current scene** or **Project**. Click a passage or select it and press
+`Enter` to jump to it. Right-click a passage and choose **Change highlight color…**
+or **Remove highlight**. Use **View › Marks › Highlights** to show or hide
+highlights in the text.
 
 With text selected, **Story › Highlight** ({scene_editor::ToggleHighlight})
 adds a highlight or removes one covering exactly those words. In the
@@ -41,7 +50,8 @@ project and stay out of manuscript exports and agent annotation lists.
 ### Adding a comment
 <!-- keywords: note, annotate, remark, margin note -->
 
-Select a passage in the active scene, then choose **Story › Comment…**
+Select a passage in the active scene, then click **Comment…** on the
+editorial toolbar or choose **Story › Comment…**
 ({scene_editor::AddComment}) or **Add comment…** in the inspector.
 Type the comment and press
 Ctrl+Enter, or click **Comment**. In this box Enter starts a new line, so a
@@ -151,9 +161,12 @@ Text cannot be marked as both **TODO** and **provisional** at the same
 time. Marking a passage with the opposite kind replaces any overlapping
 draft mark.
 
-To mark existing text, select it in the scene and choose **Mark as TODO…**
-or **Mark as provisional…** from the context menu or command palette (with
-an optional note). To insert new marked text at the cursor, choose
+Choose **TODO…** or **Provisional…** on the editorial toolbar. Select text
+first to mark it with an optional note, or place the cursor where you want
+to insert new text. In a narrow pane, open **Mark** to find both commands.
+
+From the context menu or command palette, select text and choose **Mark as TODO…**
+or **Mark as provisional…**. To insert new marked text at the cursor, choose
 **Add TODO text…** or **Add provisional text…**.
 
 To unmark text while keeping the prose, right-click it and choose

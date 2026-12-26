@@ -165,12 +165,12 @@ pub struct LonghandApp {
     scrivener_preview: Option<WeakEntity<crate::import::ScrivenerPreview>>,
     /// A manuscript split preview before a project exists.
     manuscript: Option<(Entity<crate::import::view::ImportView>, Subscription)>,
-    /// Settings, shown in place of the welcome content (`welcome_settings`).
+    /// Settings dialog over the welcome content (`welcome_settings`).
     settings: Option<(Entity<crate::settings::SettingsView>, Subscription)>,
     /// The manual, shown in place of the welcome content, over Settings if
     /// it was opened from there (`welcome_manual`).
     manual: Option<Entity<crate::manual::view::ManualView>>,
-    forward: Vec<welcome_manual::WelcomePage>,
+    forward: Vec<Entity<crate::manual::view::ManualView>>,
     /// Where an opened project's UI state is kept: in the writer's state
     /// folder, or nowhere in tests.
     ui_state: fn(uuid::Uuid) -> UiStateStore,
@@ -431,11 +431,10 @@ impl LonghandApp {
 impl Render for LonghandApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let body = match &self.screen {
-            Screen::Welcome => match (&self.manual, &self.settings, &self.manuscript) {
-                (Some(manual), _, _) => welcome_manual::render(manual, self.back_label(), cx),
-                (None, Some((settings, _)), _) => welcome_settings::render(settings, cx),
-                (None, None, Some((view, _))) => self.render_preview(view, cx),
-                (None, None, None) => self.render_welcome(window, cx).into_any_element(),
+            Screen::Welcome => match (&self.manual, &self.manuscript) {
+                (Some(manual), _) => welcome_manual::render(manual, self.back_label(), cx),
+                (None, Some((view, _))) => self.render_preview(view, cx),
+                (None, None) => self.render_welcome(window, cx).into_any_element(),
             },
             Screen::Workspace(ws) => ws.clone().into_any_element(),
         };

@@ -51,6 +51,21 @@ fn familiar_searches_find_the_renamed_views(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn the_palette_toggles_each_toolbar(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    for (command, expected) in [
+        ("Toggle formatting toolbar", (true, false)),
+        ("Toggle editorial toolbar", (true, true)),
+        ("Toggle formatting toolbar", (false, true)),
+        ("Toggle editorial toolbar", (false, false)),
+    ] {
+        run(command, cx);
+        let settings = workspace.read_with(cx, |ws, _| ws.toolbars);
+        assert_eq!((settings.hide_formatting, settings.hide_editorial), expected);
+    }
+}
+
+#[gpui::test]
 fn the_palette_starts_with_what_fits(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup_with_root(cx);
     cx.simulate_input("Gulls.");

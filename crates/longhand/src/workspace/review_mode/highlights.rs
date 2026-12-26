@@ -1,7 +1,13 @@
-//! Review writes highlights immediately. Undo replays one record at a time
+//! Review writes highlights immediately. Undo replays one stroke at a time
 //! in book-wide order, after the same disk checks as a fresh edit.
 
+use std::ops::Range;
+
+use gpui_kit::component::Theme;
 use gpui_kit::*;
+use super::book::{MarkKind, Row};
+use super::pages::Line;
+use super::ReviewColors;
 use longhand_core::Slug;
 use longhand_core::annotation::{HighlightChange, HighlightColor, SceneAnnotations};
 
@@ -55,6 +61,13 @@ impl Workspace {
         session.highlighter = !session.highlighter;
         session.painting = false;
         cx.notify();
+    }
+
+    pub(super) fn cancel_review_stroke(&mut self, event: &MouseDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if event.button == MouseButton::Right {
+            self.toggle_review_highlighter(cx);
+            cx.stop_propagation();
+        }
     }
 
     pub(super) fn finish_review_stroke(&mut self, event: &MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
@@ -132,6 +145,39 @@ impl Workspace {
         }
     }
 
+    pub(super) fn erase_review_highlight(&mut self, scene: &Slug, at: usize, cx: &mut Context<Self>) {
+        let mut notes = self.project.annotations(scene);
+        let Some(change) = notes.erase_highlight(at) else { return };
+        if let Err(error) = self.verify_review_target(scene, change.range(), cx) {
+            return self.review_message(error, cx);
+        }
+        self.save_highlight(scene, notes, change, cx);
+    }
+
+    pub(in crate::workspace) fn edit_listed_highlight(
+        &mut self,
+        scene: &Slug,
+        id: &str,
+        color: Option<HighlightColor>,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.in_review_mode()
+            && let Some(editor) = self.panes().filter_map(|pane| pane.open.as_ref())
+                .find_map(|open| Self::review_editor(open, scene, cx))
+        {
+            editor.update(cx, |editor, cx| editor.edit_highlight(id, color, cx));
+            return;
+        }
+        let mut notes = self.project.annotations(scene);
+        let Some(change) = notes.edit_highlight(id, color) else { return };
+        if self.in_review_mode()
+            && let Err(error) = self.verify_review_target(scene, change.range(), cx)
+        {
+            return self.review_message(error, cx);
+        }
+        self.save_highlight(scene, notes, change, cx);
+    }
+
     pub(super) fn save_highlight(
         &mut self,
         scene: &Slug,
@@ -143,6 +189,7 @@ impl Workspace {
             return self.review_message(format!("Couldn’t update highlight. {e}"), cx);
         }
         let Some(session) = &mut self.review_mode.open else {
+            self.sync_review_scene(scene, cx);
             return;
         };
         let message = if change.removed() {
@@ -205,4 +252,65 @@ impl Workspace {
             cx,
         );
     }
+}
+
+pub(super) fn highlights(
+    row: &Row,
+    line: &Line,
+    selected: Range<usize>,
+    saved: &[(Range<usize>, HighlightColor)],
+    marks: &[(Range<usize>, MarkKind)],
+    colors: &ReviewColors,
+    theme: &Theme,
+) -> Vec<(Range<usize>, HighlightStyle)> {
+    let from = line.point.byte;
+    let mut result = Vec::new();
+    for (range, style) in &row.styles {
+        let start = range.start.max(from);
+        let end = range.end.min(line.end);
+        if start >= end {
+            continue;
+        }
+        let mut cuts = vec![start, end];
+        for span in saved.iter().map(|(r, _)| r).chain(marks.iter().map(|(r, _)| r)).chain([&selected]) {
+            cuts.extend([span.start.clamp(start, end), span.end.clamp(start, end)]);
+        }
+        cuts.sort_unstable();
+        cuts.dedup();
+        for (&s, &e) in cuts.iter().zip(cuts.iter().skip(1)) {
+            if e <= s {
+                continue;
+            }
+            let mut style = *style;
+            if let Some((_, color)) = saved.iter().rev().find(|(r, _)| r.contains(&s)) {
+                let ink = highlight::ink(*color, theme);
+                style.background_color = Some(if selected.contains(&s) {
+                    colors.selection.blend(ink.opacity(0.55))
+                } else {
+                    ink.opacity(0.32)
+                });
+            } else if selected.contains(&s) {
+                style.background_color = Some(colors.selection);
+            } else if let Some((_, kind)) = marks.iter().find(|(r, _)| r.contains(&s)) {
+                let (bg, underline) = match kind {
+                    MarkKind::Comment => (theme.info.opacity(0.18), None),
+                    MarkKind::Suggestion => (theme.success.opacity(0.18), Some(theme.success)),
+                    MarkKind::Finding => (theme.danger.opacity(0.16), Some(theme.danger)),
+                    MarkKind::Todo => (theme.warning.opacity(0.28), None),
+                    MarkKind::Provisional => (theme.cyan.opacity(0.24), None),
+                    MarkKind::Revision => (theme.accent.opacity(0.22), Some(theme.accent)),
+                };
+                style.background_color = Some(bg);
+                if let Some(color) = underline {
+                    style.underline = Some(UnderlineStyle {
+                        thickness: px(1.5),
+                        color: Some(color),
+                        wavy: false,
+                    });
+                }
+            }
+            result.push((s - from..e - from, style));
+        }
+    }
+    result
 }
