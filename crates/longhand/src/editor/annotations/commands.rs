@@ -22,41 +22,17 @@ use crate::picker::{Picked, Picker, PickerItem};
 
 impl SceneEditor {
     /// Apply a suggestion as one undo step, which undo reverses for the
-    /// suggestion too. If the text there changed since it was made, ask
-    /// first, showing what's there now.
+    /// suggestion too. A changed passage requires a fresh suggestion.
     pub fn apply_suggestion(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         match self.annotations.annotations.suggestion_edit(id, &self.text) {
             Ok((range, replacement)) => self.apply_suggestion_edit(id, range, replacement, window, cx),
             Err(ApplyError::Changed { now }) => {
                 let Some(a) = self.annotations.annotations.get(id) else { return };
-                let quote = a.anchor.as_ref().map(|q| q.quote.clone()).unwrap_or_default();
+                let quote = a.expected.as_ref().map(|q| q.quote.clone()).unwrap_or_default();
                 let replacement = a.replacement.clone().unwrap_or_default();
-                let this = cx.entity().downgrade();
-                let id = id.to_owned();
                 window.open_alert_dialog(cx, move |alert, _, _| {
-                    let (this, id) = (this.clone(), id.clone());
-                    alert
-                        .confirm()
-                        .title("The text has changed since this suggestion")
-                        .description(format!(
-                            "It was made for “{}”; the text there is now “{}”. Replace it with “{}”?",
-                            excerpt(&quote, 80),
-                            excerpt(&now, 80),
-                            excerpt(&replacement, 80),
-                        ))
-                        .ok_text("Apply anyway")
-                        .on_ok(move |_, window, cx| {
-                            this.update(cx, |this, cx| {
-                                let a = this.annotations.annotations.get(&id);
-                                let replacement = a.and_then(|a| a.replacement.clone());
-                                let range = this.annotations.annotations.range(&id);
-                                if let (Some(range), Some(replacement)) = (range, replacement) {
-                                    this.apply_suggestion_edit(&id, range, replacement, window, cx);
-                                }
-                            })
-                            .ok();
-                            true
-                        })
+                    alert.title("The text has changed since this suggestion")
+                        .description(format!("Original “{}”\nCurrent “{}”\nSuggested “{}”\nCheck the passage and make a new suggestion.", excerpt(&quote, 80), excerpt(&now, 80), excerpt(&replacement, 80)))
                 });
             }
             Err(ApplyError::StaleReturn) => {

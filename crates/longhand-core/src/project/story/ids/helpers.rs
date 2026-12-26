@@ -204,7 +204,11 @@ pub(super) fn retarget_finding(finding: &mut Issue, target: &StoryTarget, new: &
             return fields.0;
         }
         StoryTarget::Calendar(_) => return fields.0,
-        StoryTarget::Entity(old) => (old, RecordRef::Entity),
+        StoryTarget::Entity(old) => {
+            let hit = finding.entries.iter_mut().fold(false, |hit, p| retarget_slug(&mut p.entry, old, new) | hit);
+            fields.hit("entries", hit);
+            (old, RecordRef::Entity)
+        }
         StoryTarget::Event(old) => (old, RecordRef::Event),
         StoryTarget::Fact(old) => (old, RecordRef::Fact),
         StoryTarget::Thread(old) => (old, RecordRef::Thread),

@@ -104,7 +104,7 @@ impl Project {
         let mut removed: Vec<usize> = update.remove_passages.iter().map(|n| n - 1).collect();
         removed.sort_unstable();
         removed.dedup();
-        if removed.len() == count && added.is_empty() {
+        if removed.len() == count && added.is_empty() && current.finding().entries.is_empty() {
             return Err(invalid(
                 "a finding needs at least one passage; add another, or withdraw the finding with withdraw: true",
             ));

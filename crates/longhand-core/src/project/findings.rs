@@ -13,8 +13,8 @@ use std::ops::Range;
 use std::path::PathBuf;
 
 use super::{Problem, files_with_extension, no_scene, read_if_exists, remove_file_if_exists};
-use crate::issue::{ISSUES_DIR, Issue, IssueKind, IssueStatus, Passage, PlacedIssue, ScenePassage, id_base};
-use crate::fsutil::{read_to_string, write_atomic};
+use crate::issue::{ISSUES_DIR, Issue, IssueKind, IssueStatus, Passage, PlacedIssue, ScenePassage};
+use crate::fsutil::{read_to_string, write_checked};
 use crate::{Error, Project, Result, Slug};
 
 #[derive(Debug, Default)]
@@ -128,9 +128,7 @@ impl Project {
         }
         let passages =
             passages.iter().map(|(s, range, note)| self.new_passage(s, range.clone(), note)).collect::<Result<_>>()?;
-        let id = Slug::unique(id_base(summary), |s| {
-            self.findings.placed.contains_key(s) || self.finding_path(s).exists()
-        });
+        let id = self.new_issue_id(summary);
         let mut finding = Issue::new(id.clone(), kind, summary, author, passages);
         finding.records = records;
         finding.evidence = evidence;
@@ -156,7 +154,7 @@ impl Project {
         id: &Slug,
         edit: impl FnOnce(&Self, &mut PlacedIssue) -> Result<()>,
     ) -> Result<()> {
-        self.follow_finding_file(id)?;
+        self.check_finding_on_disk(id)?;
         let mut placed = self.finding(id).ok_or_else(|| no_finding(id))?.clone();
         edit(self, &mut placed)?;
         self.write_finding(placed)
@@ -176,6 +174,7 @@ impl Project {
         pass: Option<&Slug>,
         at: jiff::Timestamp,
     ) -> Result<()> {
+        self.follow_finding_file(id)?;
         self.edit_finding(id, |_, placed| {
             placed.edit(|finding| finding.decide(status, reason, pass, at));
             Ok(())
@@ -186,6 +185,9 @@ impl Project {
     /// saved.
     pub fn add_passage(&mut self, id: &Slug, scene: &Slug, range: Range<usize>, note: &str) -> Result<()> {
         self.edit_finding(id, |project, placed| {
+            if !placed.finding().status.is_open() || placed.passages().any(|(p, r)| &p.scene == scene && r == Some(&range)) {
+                return Err(Error::Invalid("Choose an open issue and a new location.".into()));
+            }
             let passage = project.new_passage(scene, range.clone(), note)?;
             placed.push(passage, range);
             Ok(())
@@ -207,6 +209,7 @@ impl Project {
         if self.finding(id).is_none() {
             return Err(no_finding(id));
         }
+        self.check_finding_on_disk(id)?;
         let path = self.finding_path(id);
         remove_file_if_exists(&path)?;
         self.forget_finding(id);
@@ -320,7 +323,7 @@ impl Project {
     }
 
     /// A finding with its passages placed in the scenes as they are.
-    fn placed(&self, finding: Issue) -> PlacedIssue {
+    pub(super) fn placed(&self, finding: Issue) -> PlacedIssue {
         let scenes: BTreeSet<Slug> = finding.passages.iter().map(|p| p.scene.clone()).collect();
         let mut placed = PlacedIssue::new(finding);
         for scene in scenes {
@@ -331,7 +334,7 @@ impl Project {
 
     /// Take in what someone else did to a finding's file since it was last
     /// read or written. Fails, changing nothing, if it doesn't parse.
-    fn follow_finding_file(&mut self, id: &Slug) -> Result<()> {
+    pub(super) fn follow_finding_file(&mut self, id: &Slug) -> Result<()> {
         let path = self.finding_path(id);
         match read_if_exists(&path)? {
             None => self.forget_finding(id),
@@ -353,6 +356,7 @@ impl Project {
             Some(text) if !Issue::parse(&text, id).is_ok_and(|f| self.is_finding_as_filed(&f)) => {
                 Err(Error::ChangedOnDisk(path))
             }
+            None if self.findings.files.contains_key(id) => Err(Error::ChangedOnDisk(path)),
             Some(_) | None => Ok(()),
         }
     }
@@ -362,7 +366,13 @@ impl Project {
         self.ensure_review_format()?;
         let finding = placed.finding().clone();
         let path = self.finding_path(&finding.id);
-        write_atomic(&path, finding.to_toml()?.as_bytes())?;
+        finding.validate().map_err(Error::Invalid)?;
+        let before = crate::fsutil::read_optional(self.root(), &format!("issues/{}.toml", finding.id))?;
+        if before.as_ref().is_some_and(|text| !Issue::parse(text, &finding.id).is_ok_and(|f| self.is_finding_as_filed(&f)))
+            || before.is_none() && self.findings.files.contains_key(&finding.id) {
+            return Err(Error::ChangedOnDisk(path));
+        }
+        write_checked(&path, before.as_deref(), &finding.to_toml()?)?;
         self.problems.retain(|p| p.path != path);
         let id = finding.id.clone();
         self.findings.files.insert(id.clone(), finding);

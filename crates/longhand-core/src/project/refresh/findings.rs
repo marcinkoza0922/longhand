@@ -29,7 +29,7 @@ impl Project {
             changes.findings.insert(id);
         }
         for (id, path) in listed {
-            if self.disk.check(&path) != Seen::Changed {
+            if self.disk.check(&path) != Seen::Changed && !self.problems.iter().any(|p| p.path == path) {
                 continue;
             }
             let Some(text) = self.read_or_report(&path) else { continue };
@@ -41,7 +41,10 @@ impl Project {
                         changes.findings.insert(id);
                     }
                 }
-                Err(message) => self.report(&path, message),
+                Err(message) => {
+                    self.report(&path, message);
+                    changes.findings.insert(id);
+                }
             }
         }
         self.forget_problems_of_missing_files(&dir);

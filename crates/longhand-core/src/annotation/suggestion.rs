@@ -15,6 +15,21 @@ impl Annotation {
     }
 }
 
+impl Anchor {
+    /// A hint alone cannot distinguish repeated occurrences when applying an edit.
+    fn unambiguous(&self, text: &str, range: &Range<usize>) -> bool {
+        let context = format!("{}{}{}", self.prefix, self.quote, self.suffix);
+        if context.is_empty() {
+            return text.is_empty();
+        }
+        if !self.quote.is_empty() && super::attach::occurrences(text, &self.quote).take(2).count() == 1 {
+            return true;
+        }
+        let mut matches = super::attach::occurrences(text, &context);
+        matches.next().is_some_and(|start| start + self.prefix.len() == range.start) && matches.next().is_none()
+    }
+}
+
 impl SceneAnnotations {
     /// Check the original target against the current selection before applying.
     pub fn suggestion_edit(&self, id: &str, prose: &str) -> Result<(Range<usize>, String), ApplyError> {
@@ -22,11 +37,20 @@ impl SceneAnnotations {
         let (Kind::Suggestion, Some(replacement)) = (&a.kind, &a.replacement) else {
             return Err(ApplyError::NotASuggestion);
         };
+        if !a.status.is_open() {
+            return Err(ApplyError::NotASuggestion);
+        }
         let range = self.range(id).ok_or(ApplyError::Orphaned)?;
         let expected = a.expected.as_ref().ok_or(ApplyError::StaleReturn)?;
         let current = Anchor::new(prose, range.clone());
         let before = expected.prefix == current.prefix;
         let after = expected.suffix == current.suffix;
+        if prose.get(range.clone()).is_none() || !expected.unambiguous(prose, &range) {
+            if a.extra.contains_key("returned") {
+                return Err(ApplyError::StaleReturn);
+            }
+            return Err(ApplyError::Changed { now: current.quote });
+        }
         if a.extra.contains_key("returned") {
             let context = if range.is_empty() { before && after } else { before || after };
             if !a.status.is_open() || !context || current.quote != expected.quote {

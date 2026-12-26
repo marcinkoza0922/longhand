@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use longhand_core::Slug;
 use longhand_core::diff::Diff;
-use longhand_core::record_suggestion::RecordSuggestionState;
+use longhand_core::record_suggestion::{RecordSuggestion, RecordSuggestionState};
 
 use crate::binder::BinderRef;
 use crate::inspector::StaleScene;
@@ -16,6 +16,8 @@ use crate::inspector::StaleScene;
 #[derive(Debug, Clone, PartialEq)]
 pub struct ProposalItem {
     pub id: String,
+    /// The exact version used to build the comparison.
+    pub reviewed: Rc<RecordSuggestion>,
     /// The record's name ("Mara Voss"), or its id if it's gone.
     pub record: String,
     /// "Character", "Entity type".

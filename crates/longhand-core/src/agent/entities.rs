@@ -185,7 +185,7 @@ impl Project {
             // the earlier proposal is withdrawn.
             if builds_on_earlier {
                 for p in &earlier {
-                    self.reject_proposal(&p.id)?;
+                    self.finish_decision(p, crate::record_suggestion::Decision::Rejected)?;
                 }
             }
             // New hashes alone are written in place

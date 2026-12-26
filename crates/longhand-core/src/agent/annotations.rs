@@ -56,6 +56,9 @@ impl Project {
                         "{parent} is itself a reply; reply to the comment that starts the thread, {root}"
                     )));
                 }
+                if !first.status.is_open() {
+                    return Err(invalid("Reopen the comment before replying."));
+                }
                 if first.kind != Kind::Comment {
                     return Err(invalid(format!(
                         "{parent} is a {}; only comments take replies",
@@ -150,7 +153,7 @@ impl Project {
         match annotation.kind {
             Kind::Comment => set.set_status(id, Status::Resolved),
             Kind::Suggestion => {
-                set.update(id, |a| a.status = Status::Rejected);
+                set.set_status(id, Status::Rejected);
             }
             other @ (Kind::Link | Kind::NoLink | Kind::Revision | Kind::NextTime | Kind::Cut
             | Kind::SceneVersion | Kind::ReaderHighlight | Kind::Todo | Kind::Provisional

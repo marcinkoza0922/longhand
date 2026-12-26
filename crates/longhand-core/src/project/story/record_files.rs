@@ -136,6 +136,7 @@ impl Project {
             RecordKind::Fact => StoryTarget::Fact(id.clone()),
             RecordKind::Thread => StoryTarget::Thread(id.clone()),
         };
+        let suggestions = self.retarget_story_suggestions::<R>(id, new_id)?;
         let mut plan = self.plan_retarget(&target, new_id);
         self.check_record_on_disk::<R>(id)?;
         self.check_retarget(&plan)?;
@@ -148,6 +149,7 @@ impl Project {
         R::map_mut(&mut self.story).remove(id);
         remove_file_if_exists(&old_path)?;
         self.problems.retain(|p| p.path != old_path);
+        self.write_renamed_suggestions(suggestions)?;
         self.apply_retarget(plan)
     }
 
@@ -239,6 +241,7 @@ impl Project {
             return !self.entity_id_taken(id);
         }
         self.record::<R>(id).is_none() && !self.record_path::<R>(id).exists()
+            && !self.record_target_reserved(id, false)
     }
 
     /// Fail with [`Error::ChangedOnDisk`] if a record's file no longer holds

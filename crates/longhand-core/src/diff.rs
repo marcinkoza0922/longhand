@@ -229,6 +229,10 @@ impl Project {
     /// as it was, if it's gone) against the proposed text.
     pub fn proposal_diff(&self, proposal: &RecordSuggestion) -> Diff {
         let current = self.proposal_current_text(proposal).unwrap_or_else(|| proposal.base.clone());
+        if let Some(id) = proposal.entry_id()
+            && let Ok(updated) = self.merge_entry_suggestion(proposal, id) {
+            return entity(&current, &updated.to_text());
+        }
         match proposal.target {
             Target::Entity(_) => entity(&current, &proposal.proposed),
             Target::EntityType(_) | Target::Field { .. } | Target::FieldValue { .. } | Target::View(_) => lines(&current, &proposal.proposed),

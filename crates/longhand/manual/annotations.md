@@ -96,11 +96,10 @@ showing, or else the one under the cursor:
 | **Next comment or suggestion** | {scene_editor::NextAnnotation} |
 | **Previous comment or suggestion** | {scene_editor::PreviousAnnotation} |
 
-Applying a suggestion replaces the text. If the text has changed since the
-suggestion was made, Longhand shows what it was made for and what is there
-now, and asks before replacing it. If a [returned draft](export.md#comparing-a-returned-draft)
-suggestion no longer matches its passage or insertion point, it stays
-pending. Check the text and make any changes yourself.
+Applying a suggestion replaces the text. If the passage changed, Longhand
+shows the original, current and suggested wording. The suggestion stays
+pending. Check the text and make any changes yourself. The same rule applies
+to passages and insertion points in a [returned draft](export.md#comparing-a-returned-draft).
 
 Applying, rejecting and resolving can be undone like typing: undo puts the
 text and the annotation back as they were, and redo does it again. Adding

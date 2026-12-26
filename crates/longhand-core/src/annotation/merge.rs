@@ -7,6 +7,20 @@ use std::ops::Range;
 use super::{Anchor, Annotation, Line, SceneAnnotations};
 
 impl SceneAnnotations {
+    pub(crate) fn conflicts(&self, base: &Self, theirs: &Self) -> bool {
+        base.items.iter().chain(&self.items).any(|item| {
+            let old = base.get(&item.id);
+            let ours = self.get(&item.id);
+            let other = theirs.get(&item.id);
+            let same = |a: Option<&Annotation>, b: Option<&Annotation>| match (a, b) {
+                (Some(a), Some(b)) => same_record(a, b),
+                (None, None) => true,
+                (Some(_), None) | (None, Some(_)) => false,
+            };
+            !same(ours, old) && !same(other, old) && !same(ours, other)
+        })
+    }
+
     /// Merge a version of the file changed by someone else (`theirs`, read
     /// from disk and attached to `prose`) into these annotations (`ours`),
     /// three ways by id against `base` (the file as last read). Added on

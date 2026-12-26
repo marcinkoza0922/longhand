@@ -224,10 +224,11 @@ pub(crate) fn report(
     sources_only: bool,
 ) -> String {
     let mut paths = outcome.paths();
-    // Proposing again may replace (delete) the agent's earlier proposal;
+    // Proposing again may replace the agent's earlier proposal;
     // a write that takes its changes back withdraws it.
     let withdrawn: Vec<(String, PathBuf)> =
-        before.into_iter().filter(|(_, path)| !server.project.root().join(path).exists()).collect();
+        before.into_iter().filter(|(id, _)| server.project.record_suggestion(id)
+            .is_ok_and(|p| p.status == longhand_core::record_suggestion::Decision::Rejected)).collect();
     paths.extend(withdrawn.iter().map(|(_, path)| path.clone()));
     let shown = |path: &PathBuf| relative(&server.project, path);
     let (mut text, change) = match &outcome {

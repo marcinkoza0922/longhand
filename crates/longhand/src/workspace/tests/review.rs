@@ -1,5 +1,5 @@
 //! The bottom panel: Review lists proposals and agents' notes, accepts and
-//! rejects proposals (asking first when the record changed), and opens
+//! rejects proposals (blocking conflicting changes), and opens
 //! notes in their scenes; Diagnostics lists the open scene's issues.
 
 use std::fs;
@@ -16,9 +16,9 @@ use crate::ui_state::UiStateStore;
 use crate::workspace::{AUTOSAVE_DELAY, Workspace};
 
 const MARA: &str = "codex/characters/mara-voss.md";
-const MARA_TEXT: &str = "---\nid: mara-voss\ntype: character\nname: Mara Voss\neyes: brown\n---\n\nA smuggler's daughter.\n";
+const MARA_TEXT: &str = "---\nid: mara-voss\ntype: character\nname: Mara Voss\nrole: ally\n---\n\nA smuggler's daughter.\n";
 const PROPOSED: &str =
-    "---\nid: mara-voss\ntype: character\nname: Mara Voss\neyes: grey\nprovenance: agent\n---\n\nA smuggler's daughter. Grey eyes.\n";
+    "---\nid: mara-voss\ntype: character\nname: Mara Voss\nrole: rival\nprovenance: agent\n---\n\nA smuggler's daughter. Grey eyes.\n";
 const FIRST: &str = "Mara walked to Dockside. Her hands were cold.";
 const SECOND: &str = "The tide came in. Nobody waited.";
 
@@ -65,6 +65,9 @@ fn project(dir: &tempfile::TempDir) -> PathBuf {
 fn propose(root: &Path, id: &str, proposed: &str) {
     fs::create_dir_all(root.join("suggestions")).unwrap();
     let proposal = RecordSuggestion {
+            status: Default::default(),
+            decided_at: None,
+            issue: None,
         id: id.into(),
         author: "agent:claude".into(),
         created: "2026-12-14T10:00:00Z".into(),
@@ -152,7 +155,7 @@ fn a_narrow_review_keeps_the_diff_and_both_decisions_visible(cx: &mut TestAppCon
     run(cx, "ctrl-shift-r");
     let comparison = cx.debug_bounds("comparison").unwrap();
     assert!(comparison.size.width >= px(320.));
-    for selector in ["proposal-accept", "proposal-reject", "diff-field-eyes"] {
+    for selector in ["proposal-accept", "proposal-reject", "diff-field-role"] {
         let item = cx.debug_bounds(selector).unwrap();
         assert!(item.left() >= comparison.left() && item.right() <= comparison.right(), "{selector} {item:?}");
     }
@@ -164,7 +167,7 @@ fn a_narrow_review_keeps_the_diff_and_both_decisions_visible(cx: &mut TestAppCon
     redraw(cx);
     assert!(cx.debug_bounds("back-to-list").is_none());
     assert!(cx.debug_bounds("review-row-0").is_some());
-    assert!(cx.debug_bounds("diff-field-eyes").is_some());
+    assert!(cx.debug_bounds("diff-field-role").is_some());
 }
 
 #[gpui::test]
@@ -189,9 +192,9 @@ fn review_lists_proposals_then_agents_notes_in_reading_order(cx: &mut TestAppCon
     assert!(panel_focused(&workspace, cx));
     let Some(ReviewItem::Proposal(proposal)) = selected(&workspace, cx) else { panic!("a proposal is selected") };
     assert_eq!((proposal.record.as_str(), proposal.kind.as_str()), ("Mara Voss", "Character"));
-    assert_eq!(proposal.diff.fields.len(), 1, "eyes; not provenance: {:?}", proposal.diff.fields);
+    assert_eq!(proposal.diff.fields.len(), 1, "role; not provenance: {:?}", proposal.diff.fields);
     redraw(cx);
-    assert!(cx.debug_bounds("diff-field-eyes").is_some(), "the diff is drawn");
+    assert!(cx.debug_bounds("diff-field-role").is_some(), "the diff is drawn");
     assert!(cx.debug_bounds("proposal-accept").is_some());
 
     // Agents add notes and proposals; the folder watcher says so.
@@ -212,9 +215,9 @@ fn accepting_and_rejecting_proposals(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     let file = root.join(RecordSuggestion::file_path("p-1a2b"));
     run(cx, "ctrl-shift-r ctrl-alt-a");
-    assert!(!file.exists(), "accepting deletes the proposal");
+    assert!(fs::read_to_string(file).unwrap().contains("accepted"), "accepting records the decision");
     let text = fs::read_to_string(root.join(MARA)).unwrap();
-    assert!(text.contains("eyes: grey") && text.ends_with("Grey eyes.\n"), "{text}");
+    assert!(text.contains("role: rival") && text.ends_with("Grey eyes.\n"), "{text}");
     assert!(!text.contains("provenance: agent"), "the record keeps its provenance: {text}");
     workspace.read_with(cx, |ws, cx| {
         let mara = ws.project.entity(&slug("mara-voss")).unwrap();
@@ -224,11 +227,11 @@ fn accepting_and_rejecting_proposals(cx: &mut TestAppContext) {
     });
     assert!(!rows(&workspace, cx).iter().any(|r| r.starts_with("proposal:")));
 
-    // Rejecting deletes the proposal and leaves the record alone.
+    // Rejecting records the decision and leaves the record alone.
     propose(&root, "p-2b3c", MARA_TEXT);
     workspace.update(cx, |ws, cx| ws.review_changed(cx));
     run(cx, "home ctrl-alt-x");
-    assert!(!root.join(RecordSuggestion::file_path("p-2b3c")).exists());
+    assert!(Project::open(&root).unwrap().proposal("p-2b3c").is_err());
     assert_eq!(fs::read_to_string(root.join(MARA)).unwrap(), text);
 
     // Accept with a note selected: nothing to accept.
@@ -237,7 +240,18 @@ fn accepting_and_rejecting_proposals(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn accepting_over_a_changed_record_asks_first(cx: &mut TestAppContext) {
+fn a_replaced_proposal_requires_a_new_comparison(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup(cx);
+    run(cx, "ctrl-shift-r");
+    propose(&root, "p-1a2b", &PROPOSED.replace("Grey eyes.", "Blue eyes."));
+    run(cx, "ctrl-alt-a");
+    assert_eq!(fs::read_to_string(root.join(MARA)).unwrap(), MARA_TEXT);
+    assert!(Project::open(&root).unwrap().proposal("p-1a2b").is_ok());
+    assert!(notice(&workspace, cx).unwrap().contains("Review it again"));
+}
+
+#[gpui::test]
+fn accepting_over_a_changed_record_preserves_edits(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     // The writer is editing Mara's sheet: unsaved edits are saved first,
     // which makes the record differ from what the proposal was made from.
@@ -259,7 +273,7 @@ fn accepting_over_a_changed_record_asks_first(cx: &mut TestAppContext) {
     assert_eq!(p.state, longhand_core::record_suggestion::RecordSuggestionState::Current, "not saved yet");
     run(cx, "ctrl-alt-a");
     assert!(fs::read_to_string(root.join(MARA)).unwrap().contains("Edited."), "saved first");
-    assert!(root.join(RecordSuggestion::file_path("p-1a2b")).exists(), "asks before accepting");
+    assert!(root.join(RecordSuggestion::file_path("p-1a2b")).exists(), "blocks acceptance");
     run(cx, "escape");
     assert!(root.join(RecordSuggestion::file_path("p-1a2b")).exists(), "cancelled");
     let Some(ReviewItem::Proposal(p)) = selected(&workspace, cx) else { panic!() };
@@ -268,12 +282,11 @@ fn accepting_over_a_changed_record_asks_first(cx: &mut TestAppContext) {
     workspace.update_in(cx, |ws, window, cx| ws.bottom_panel.update(cx, |p, cx| p.focus(window, cx)));
     run(cx, "ctrl-alt-a");
     run(cx, "enter");
-    assert!(!root.join(RecordSuggestion::file_path("p-1a2b")).exists(), "accepted");
+    assert!(Project::open(&root).unwrap().proposal("p-1a2b").is_ok());
     let text = fs::read_to_string(root.join(MARA)).unwrap();
-    assert!(text.ends_with("Grey eyes.\n") && !text.contains("Edited."), "{text}");
-    // The open sheet shows the accepted version, and nothing overwrites it.
+    assert!(text.contains("Edited.") && !text.contains("Grey eyes."), "{text}");
     let shown = workspace.read_with(cx, |ws, cx| ws.prose_editor(cx).unwrap().read(cx).text(cx));
-    assert_eq!(shown, "A smuggler's daughter. Grey eyes.\n");
+    assert!(shown.contains("Edited."));
     cx.executor().advance_clock(AUTOSAVE_DELAY * 2);
     cx.run_until_parked();
     assert_eq!(fs::read_to_string(root.join(MARA)).unwrap(), text);
@@ -282,15 +295,13 @@ fn accepting_over_a_changed_record_asks_first(cx: &mut TestAppContext) {
 #[gpui::test]
 fn accepting_commits_what_it_replaces_first(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
-    let edited = MARA_TEXT.replace("daughter.", "daughter. Edited.");
+    let edited = MARA_TEXT.replace("role: ally", "role: ally\nsummary: Edited.");
     fs::write(root.join(MARA), &edited).unwrap();
     workspace.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
-    run(cx, "ctrl-shift-r ctrl-alt-a");
-
     // Nothing is replaced while the edits can't be committed.
     let (git, away) = (root.join(".git"), root.join("../git-away"));
     fs::rename(&git, &away).unwrap();
-    run(cx, "enter");
+    run(cx, "ctrl-shift-r ctrl-alt-a");
     assert_eq!(fs::read_to_string(root.join(MARA)).unwrap(), edited);
     assert!(root.join(RecordSuggestion::file_path("p-1a2b")).exists());
     let message = notice(&workspace, cx).expect("says why");
@@ -322,7 +333,7 @@ fn a_proposal_for_a_deleted_record_can_only_be_rejected(cx: &mut TestAppContext)
     assert!(root.join(RecordSuggestion::file_path("p-1a2b")).exists());
     assert!(notice(&workspace, cx).unwrap().contains("only reject"));
     run(cx, "ctrl-alt-x");
-    assert!(!root.join(RecordSuggestion::file_path("p-1a2b")).exists());
+    assert!(Project::open(&root).unwrap().proposal("p-1a2b").is_err());
 }
 
 #[gpui::test]
@@ -384,7 +395,7 @@ fn vim_keys_in_review(cx: &mut TestAppContext) {
     run(cx, "j j");
     assert!(matches!(selected(&workspace, cx), Some(ReviewItem::Note(n)) if n.id == "s2"));
     run(cx, "g g x");
-    assert!(!root.join(RecordSuggestion::file_path("p-1a2b")).exists(), "x rejects");
+    assert!(Project::open(&root).unwrap().proposal("p-1a2b").is_err(), "x rejects");
     run(cx, "l");
     workspace.read_with(cx, |ws, cx| assert_eq!(ws.bottom_panel.read(cx).tab(), Tab::Search));
 }

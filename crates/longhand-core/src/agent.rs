@@ -10,7 +10,6 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use crate::annotation::{Kind, now_rfc3339};
-use crate::fsutil::write_atomic;
 use crate::record_suggestion::{RecordSuggestion, Target};
 use crate::{Error, Project, Result, Slug};
 
@@ -143,6 +142,9 @@ impl Project {
             None => self.new_proposal_id(),
         };
         let proposal = RecordSuggestion {
+            status: Default::default(),
+            decided_at: None,
+            issue: None,
             id: id.clone(),
             author: agent.author(),
             created: now_rfc3339(),
@@ -156,15 +158,21 @@ impl Project {
         };
         self.ensure_review_format()?;
         let path = RecordSuggestion::file_path(&id);
-        write_atomic(&self.root().join(&path), proposal.to_toml()?.as_bytes())?;
+        if let Some(previous) = earlier.first() {
+            let mut proposal = proposal;
+            proposal.issue.clone_from(&previous.issue);
+            self.replace_suggestion(previous, &proposal)?;
+        } else {
+            crate::fsutil::write_checked(&self.root().join(&path), None, &proposal.to_toml()?)?;
+        }
         for p in earlier.iter().skip(1) {
-            self.reject_proposal(&p.id)?;
+            self.finish_decision(p, crate::record_suggestion::Decision::Rejected)?;
         }
         Ok((id, path))
     }
 
     /// `p-` and six hex digits, not used by a proposal file.
-    fn new_proposal_id(&self) -> String {
+    pub(crate) fn new_proposal_id(&self) -> String {
         loop {
             let id = format!("p-{}", uuid::Uuid::new_v4().simple().to_string().chars().take(6).collect::<String>());
             if !self.root().join(RecordSuggestion::file_path(&id)).exists() {
@@ -198,7 +206,7 @@ struct Draft<'a> {
     note: &'a str,
 }
 
-enum FieldError {
+pub(crate) enum FieldError {
     /// The type has no such field.
     Unknown,
     Invalid(String),
@@ -223,7 +231,7 @@ pub use planning::{Assessment, Evidence, Reading, ReviewData};
 mod entities;
 mod fields;
 mod findings;
-mod story;
+pub(crate) mod story;
 
 pub use findings::{FindingInput, FindingUpdate, PassageInput};
 

@@ -129,6 +129,13 @@ pub fn plan(root: &Path, commit: &str) -> Result<UndoPlan> {
     }
     for (index, now, after, before) in to_merge {
         let Some(path) = steps.get(index).map(|s| s.path.clone()) else { continue };
+        if path.starts_with("entry-annotations/") && path.ends_with(".jsonl") {
+            if let Some(merged) = merge_entry(now.as_deref(), after.as_deref(), before.as_deref())
+                && let Some(step) = steps.get_mut(index) {
+                step.action = if merged == now { UndoAction::AlreadyUndone } else { UndoAction::Merge(merged) };
+            }
+            continue;
+        }
         let Some(scene) = annotations_scene(&path) else { continue };
         let scene_path = format!("{SCENES_DIR}/{scene}.html");
         let restored = steps.iter().find_map(|s| match &s.action {
@@ -154,6 +161,23 @@ pub fn plan(root: &Path, commit: &str) -> Result<UndoPlan> {
         }
     }
     Ok(UndoPlan { commit: id.to_string(), summary, steps })
+}
+
+fn merge_entry(now: Option<&[u8]>, after: Option<&[u8]>, before: Option<&[u8]>) -> Option<Option<Vec<u8>>> {
+    let parse = |bytes: Option<&[u8]>| {
+        let (notes, errors) = SceneAnnotations::parse_entry(std::str::from_utf8(bytes.unwrap_or_default()).ok()?);
+        errors.is_empty().then_some(notes)
+    };
+    let mut ours = parse(now)?;
+    let base = parse(after)?;
+    let original = parse(before)?;
+    if original.iter().any(|(item, _)| base.get(&item.id) != Some(item)
+        && ours.get(&item.id) != base.get(&item.id) && ours.get(&item.id) != Some(item)) {
+        return None;
+    }
+    ours.merge(&base, &original, "");
+    let text = ours.entry_jsonl();
+    Some((!text.is_empty()).then(|| text.into_bytes()))
 }
 
 /// The scene id an annotations file (`annotations/<id>.jsonl`) belongs to.

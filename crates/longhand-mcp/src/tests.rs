@@ -61,6 +61,9 @@ fn sample_project(root: &Path) -> Project {
     let path = project.entity_path(&mara).unwrap();
     let base = fs::read_to_string(&path).unwrap();
     let proposal = RecordSuggestion {
+            status: Default::default(),
+            decided_at: None,
+            issue: None,
         id: "p-0001".into(),
         author: "agent:test-client".into(),
         created: "2026-12-14T10:00:00Z".into(),

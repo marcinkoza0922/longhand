@@ -104,7 +104,8 @@ impl Project {
             self.scenes.remove(&id);
             self.words.remove(&id);
             self.mentions.remove_scene(&id);
-            if self.annotations.remove(&id).is_some() | self.annotation_files.remove(&id).is_some() {
+            if let Some(notes) = self.annotations.get_mut(&id) {
+                *notes = SceneAnnotations::parse(self.annotation_files.get(&id).map_or("", String::as_str)).0;
                 changes.annotations.insert(id.clone());
             }
             let path = self.scene_path(&id);
@@ -183,25 +184,31 @@ impl Project {
         for (id, path) in listed {
             match self.disk.check(&path) {
                 Seen::Changed => {}
-                Seen::Same if touched.contains(&id) => {}
+                Seen::Same if touched.contains(&id) || self.problems.iter().any(|p| p.path == path) => {}
                 Seen::Same | Seen::Missing => continue,
             }
-            let Some(prose) = self.scenes.get(&id).map(|s| s.prose().to_owned()) else {
-                let message = format!("annotations for scene {id}, which doesn't exist (or didn't load); not loaded");
-                self.report(&path, message);
-                continue;
-            };
+            let prose = self.scenes.get(&id).map(|s| s.prose().to_owned());
             let Some(text) = self.read_or_report(&path) else { continue };
-            if self.annotation_files.get(&id).map_or("", String::as_str) == text {
+            if self.annotation_files.get(&id).map_or("", String::as_str) == text && !touched.contains(&id)
+                && !self.problems.iter().any(|p| p.path == path) {
                 continue;
             }
             let (mut annotations, bad) = SceneAnnotations::parse(&text);
+            let keep = !bad.is_empty() && self.annotations.contains_key(&id);
             let problems = bad.into_iter().map(|b| Problem {
                 path: path.clone(),
                 message: format!("line {}: {}", b.line, b.message),
             });
             self.replace_problems(&path, problems.collect::<Vec<_>>());
-            annotations.attach(&prose);
+            if keep {
+                changes.annotations.insert(id);
+                continue;
+            }
+            if let Some(prose) = prose {
+                annotations.attach(&prose);
+            } else {
+                self.report(&path, format!("annotations for missing scene {id}"));
+            }
             if annotations.is_empty() {
                 self.annotations.remove(&id);
             } else {

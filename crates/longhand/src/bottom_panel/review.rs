@@ -116,7 +116,7 @@ impl BottomPanel {
             RecordSuggestionState::TargetChanged if p.planning => Some((c.warning,"The field, evidence or saved view changed. Ask for a new proposal.")),
             RecordSuggestionState::TargetChanged => Some((
                 c.warning,
-                "The original has changed since this proposal was made. Review the differences before replacing the current version.",
+                "The proposed change conflicts with the current version. Review the differences and ask for a new proposal.",
             )),
             RecordSuggestionState::TargetMissing => {
                 Some((c.danger, "The original was deleted. You can only reject this proposal."))
@@ -145,10 +145,11 @@ impl BottomPanel {
                                 .primary()
                                 .xsmall()
                                 .label("Accept")
-                                .disabled(p.state == RecordSuggestionState::TargetMissing)
+                                .disabled(p.state != RecordSuggestionState::Current)
                                 .tooltip(match p.state {
                                     RecordSuggestionState::TargetMissing => "The original was deleted".into(),
-                                    RecordSuggestionState::Current | RecordSuggestionState::TargetChanged => crate::keys::tooltip("Replace the current version with the proposed one", &AcceptProposal, cx),
+                                    RecordSuggestionState::TargetChanged => "Review the conflicting changes".into(),
+                                    RecordSuggestionState::Current => crate::keys::tooltip("Apply the proposed changes", &AcceptProposal, cx),
                                 })
                                 .on_click(cx.listener(move |_, _, _, cx| cx.emit(BottomPanelEvent::Accept(accept_id.clone())))),
                         ),
@@ -159,7 +160,7 @@ impl BottomPanel {
                                 .outline()
                                 .xsmall()
                                 .label("Reject")
-                                .tooltip(crate::keys::tooltip("Discard the proposal; nothing else changes", &RejectProposal, cx))
+                                .tooltip(crate::keys::tooltip("Record the rejection", &RejectProposal, cx))
                                 .on_click(cx.listener(move |_, _, _, cx| cx.emit(BottomPanelEvent::Reject(reject_id.clone())))),
                         ),
                     ),

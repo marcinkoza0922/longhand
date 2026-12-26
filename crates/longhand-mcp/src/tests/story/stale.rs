@@ -72,7 +72,7 @@ fn the_staleness_loop() {
     );
     assert!(back.starts_with("Updated the sources of event `the-audience-held`"), "{back}");
     assert!(back.contains(&format!("Your open proposal `{id}` for it was withdrawn")), "{back}");
-    assert!(!h.root.join(format!("suggestions/{id}.toml")).exists());
+    assert_eq!(h.server.project.record_suggestion(&id).unwrap().status, longhand_core::record_suggestion::Decision::Rejected);
     assert!(h.ok("list_stale", json!({})).starts_with("No stale records"));
 
     // A deleted scene: dropped from the sources when named.

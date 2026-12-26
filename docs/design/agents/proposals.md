@@ -26,13 +26,12 @@ same panel.
   (entities) or for existing entity types, which are always the writer's
   templates. Creating a record never needs one. An agent has at most one
   open proposal per record: proposing again replaces it.
-- **Accept** writes `proposed` over the file (through the same checks as a
-  save from the app: the id and type can't change) and deletes the
-  proposal; **Reject** deletes it. The record keeps its provenance. If the
-  file no longer matches `base`, Project review says so, diffs against the current
-  file, and Accept asks first. Either way the app commits before it
-  writes, so what is replaced is in the history, and accepts nothing if
-  the commit fails. A proposal whose record is gone can only be rejected.
+- **Accept** checks changed values against the original Codex sheet and
+  applies them together, keeping unrelated edits. Whole records require
+  a matching base. The app checkpoints before writing. A conflict or a
+  failed checkpoint leaves the proposal pending. **Reject** works even
+  when the target is missing. Both decisions set `status` and `decided_at`
+  in the same file. See [Review records](../improvements/unified-review/records.md).
 - The diff shows changed fields one per row and the prose line by line,
   with word-level highlights inside changed lines.
 - Below 620 px of panel width, show a full-width comparison with
@@ -54,6 +53,5 @@ reading, quotes and hashes of supporting scenes.
 Project review checks the complete selection on a private snapshot before
 checkpointing. It applies fields before values and views, stopping at
 the first error. A changed supporting scene requires fresh evidence.
-Accepted values retain the proposal under `assessments/` for inspection
-and whole-project History. Rejecting a proposal deletes only its pending
-file. The server exposes no tool for accepting changes.
+Planning decisions stay in `suggestions/`. The server exposes no tool
+for accepting changes.

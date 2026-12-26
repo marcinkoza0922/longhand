@@ -164,6 +164,10 @@ pub struct Issue {
     /// At least one; tables, so last.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub passages: Vec<Passage>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub entries: Vec<crate::review::EntryLocation>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub replies: Vec<crate::review::Reply>,
     /// Keys this version doesn't know, kept so they survive a save.
     #[serde(flatten)]
     pub extra: toml::Table,
@@ -259,6 +263,8 @@ impl Issue {
             evidence: Vec::new(),
             uncertain: false,
             passages,
+            entries: Vec::new(),
+            replies: Vec::new(),
             extra: toml::Table::new(),
         }
     }
@@ -272,7 +278,7 @@ impl Issue {
 
     pub(crate) fn decide(&mut self, status: IssueStatus, reason: Option<&str>, pass: Option<&Slug>, at: jiff::Timestamp) {
         if self.status != status {
-            self.status_changed = Some(crate::stats::to_second(at).to_string());
+            self.status_changed = (!status.is_open()).then(|| crate::stats::to_second(at).to_string());
             self.status_pass = if status.is_open() { None } else { pass.cloned() };
         }
         self.status = status;
@@ -295,19 +301,14 @@ impl Issue {
 
     /// Parse a finding's file. Its id must be the file's name, `id`.
     pub fn parse(text: &str, id: &Slug) -> Result<Self, String> {
-        let finding: Self = toml::from_str(text).map_err(|e| e.to_string())?;
+        let mut finding: Self = toml::from_str(text).map_err(|e| e.to_string())?;
+        for location in &mut finding.entries {
+            location.extra.retain(|key, _| !crate::review::EVIDENCE_KEYS.contains(&key));
+        }
         if &finding.id != id {
             return Err(format!("id {} doesn't match the file name; file skipped until they match", finding.id));
         }
-        if finding.passages.is_empty() {
-            return Err("a finding needs at least one passage".to_owned());
-        }
-        let mut ids = std::collections::HashSet::new();
-        for passage in &finding.passages {
-            if !ids.insert(&passage.id) {
-                return Err(format!("duplicate passage id {}", passage.id));
-            }
-        }
+        finding.validate()?;
         Ok(finding)
     }
 }
@@ -487,3 +488,5 @@ impl ScenePassage {
 #[cfg(test)]
 mod tests;
 mod records;
+mod validation;
+pub(crate) use validation::merge_replies;

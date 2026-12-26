@@ -41,7 +41,8 @@ pub(super) fn combine(
     let (Some((left_mode, left)), Some((right_mode, right))) = (local, incoming) else {
         return Ok(conflict);
     };
-    let records = path == CATALOGUE || path.starts_with("annotations/") && path.ends_with(".jsonl");
+    let records = path == CATALOGUE || (path.starts_with("annotations/") || path.starts_with("entry-annotations/"))
+        && path.ends_with(".jsonl");
     let log = path.starts_with("stats/") && path.ends_with(".jsonl");
     if base.is_none() && !records && !log {
         return Ok(conflict);
@@ -61,6 +62,11 @@ pub(super) fn combine(
     let resolve = |prefer_local| {
         if records {
             by_id(&old, &ours, &theirs, prefer_local)
+        } else if path.starts_with("issues/") {
+            let id = Slug::new(path.strip_prefix("issues/")?.strip_suffix(".toml")?).ok()?;
+            crate::issue::merge_replies(&id, &old, &ours, &theirs)
+        } else if path.starts_with("suggestions/") {
+            None
         } else if log && ours.starts_with(&old) && theirs.starts_with(&old) {
             Some(format!("{ours}{}", theirs.strip_prefix(&old)?))
         } else if path == STRUCTURE_FILE {

@@ -51,6 +51,7 @@ pub mod num;
 pub mod project;
 pub mod record_suggestion;
 pub mod research;
+pub mod review;
 pub mod sample;
 pub mod scene;
 pub mod search;

@@ -50,7 +50,8 @@ removes the named pass settings.
 | `threads/<id>.toml` | Plot threads. |
 | `issues/<id>.toml` | Problems found in the story: contradictions, plot holes, loose ends (see [Findings](story.md#findings)). |
 | `annotations/<scene>.jsonl` | Comments, suggestions, link overrides, revision marks, reminders, cuts and scene versions, one per line. |
-| `suggestions/<id>.toml` | Changes agents proposed to your Codex and story, waiting for review. |
+| `entry-annotations/<entry>.jsonl` | Comments and text suggestions on a Codex entry, its fields or Notes. |
+| `suggestions/<id>.toml` | Proposed changes to the Codex and Story, including accepted and rejected changes. |
 | `stats/sessions.jsonl` | Your writing sessions, one per line. |
 | `stats/reviews/<scene>.jsonl` | Dated decisions to [finish or reopen a review](revision.md#reviewing-a-scene), with the pass ID and a hash of the reviewed text. |
 | `snapshots.jsonl` | [Named drafts](#snapshots-and-backups), one per line, with each draft’s ID, date, commit and omitted files. |

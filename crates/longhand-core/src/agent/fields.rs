@@ -12,7 +12,7 @@ use crate::{Project, Slug};
 impl Project {
     /// The value to store for `key` (`None` removes the field), or why
     /// `value` doesn't fit the type.
-    pub(super) fn check_field(
+    pub(crate) fn check_field(
         &self,
         ty: &EntityType,
         meta: &EntityMeta,
@@ -183,7 +183,7 @@ impl Project {
 
     /// Validate a list of time-spanned [`crate::entity::FieldChange`] items
     /// against `ty` and the project's calendars/events/scenes.
-    pub(super) fn check_entity_changes(
+    pub(crate) fn check_entity_changes(
         &self,
         ty: &EntityType,
         meta: &EntityMeta,

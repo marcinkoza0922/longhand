@@ -35,6 +35,7 @@ pub struct ExternalChanges {
     pub scenes: BTreeSet<Slug>,
     /// Scenes whose annotations file changed.
     pub annotations: BTreeSet<Slug>,
+    pub entry_feedback: BTreeSet<Slug>,
     pub entities: BTreeSet<Slug>,
     pub entity_types: BTreeSet<Slug>,
     /// `manuscript/structure.toml`.
@@ -231,6 +232,7 @@ impl Project {
                 }
             }
         }
+        self.refresh_entry_feedback(&mut changes);
         self.refresh_calendars(&mut changes);
         if !changes.calendars.is_empty() || self.manifest.timeline.calendar != default_calendar {
             self.rebuild_calendars();
@@ -295,6 +297,7 @@ impl Project {
 
 mod codex;
 mod findings;
+mod feedback;
 mod manuscript;
 mod notes;
 mod records;

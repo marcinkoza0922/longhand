@@ -116,11 +116,17 @@ fn round_trip_preserves_review_records_and_decisions() {
     let mut original = crate::sample::create(&root).unwrap();
     let id = crate::Slug::new("the-red-ink").unwrap();
     original.set_finding_status(&id, crate::issue::IssueStatus::Dismissed, Some("Intentional")).unwrap();
+    let entry = original.entities().next().unwrap().0.clone();
+    original.comment(&crate::review::Target::Entry(entry.clone()), "human", "Check this").unwrap();
+    let proposal = original.proposals().0.first().unwrap().id.clone();
+    original.reject_proposal(&proposal).unwrap();
     let archive = dir.path().join("Harbour.longhand.zip");
     write(&root, &archive, ArchiveOptions { include_history: true }).unwrap();
     let copy = unpack(&archive, &dir.path().join("copy")).unwrap();
     let reopened = Project::open(copy).unwrap();
     assert_eq!(reopened.proposals(), original.proposals());
+    assert_eq!(reopened.record_suggestions(), original.record_suggestions());
+    assert_eq!(reopened.entry_annotations(&entry), original.entry_annotations(&entry));
     for issue in original.findings() {
         assert_eq!(reopened.finding(&issue.finding().id).unwrap().finding(), issue.finding());
     }

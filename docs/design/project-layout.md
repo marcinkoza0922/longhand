@@ -41,7 +41,8 @@ MyNovel.longhand/
   threads/<slug>.toml        # plotlines and subplots
   issues/<slug>.toml       # problems found in the story, with their passages (milestone 14)
   annotations/<scene>.jsonl  # comments, suggestions, overrides, revision marks, reminders and cuts
-  suggestions/<id>.toml        # changes awaiting the writer's decision
+  entry-annotations/<entry>.jsonl  # comments and text suggestions on a Codex sheet
+  suggestions/<id>.toml        # changes and decisions
   assessments/<kind>-<item>-<key>.toml  # evidence for the last accepted assessment
   views/<slug>.toml          # saved dataset queries, charts and diagrams
   notes/                     # the writer's notes, in folders (.md, .txt)

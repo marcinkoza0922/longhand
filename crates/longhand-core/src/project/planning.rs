@@ -94,7 +94,7 @@ impl Project {
                 return Err(invalid("Choose a planning proposal."));
             }
         }
-        self.reject_proposal(&p.id)
+        self.finish_decision(p, crate::record_suggestion::Decision::Accepted)
     }
 
     pub fn assessment(&self, _target: &str, _item: &Slug, _key: &str) -> Option<RecordSuggestion> {

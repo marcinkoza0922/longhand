@@ -92,6 +92,9 @@ impl Project {
         let mut extra = toml::Table::new();
         extra.insert("review".into(), serde_json::to_string(&data).map_err(|e| invalid(e.to_string()))?.into());
         let mut draft = RecordSuggestion {
+            status: Default::default(),
+            decided_at: None,
+            issue: None,
             id: self.new_proposal_id(),
             target,
             author: agent.author(),
@@ -140,7 +143,7 @@ impl Project {
     /// each successful write in its agent task, even if a later one fails.
     pub fn submit_plan(&mut self, draft: &RecordSuggestion) -> Result<()> {
         Slug::new(&draft.id)?;
-        if !draft.planning() {
+        if !draft.planning() || draft.status != crate::record_suggestion::Decision::Open || draft.decided_at.is_some() {
             return Err(invalid("Expected a field, value or view."));
         }
         self.ensure_review_format()?;

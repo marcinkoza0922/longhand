@@ -35,6 +35,13 @@ new folders. Phase 2 starts with shared operations on these records.
 
 ## 2. Implement core review operations
 
+The saved review projection is `Project::review` with an optional document
+scope. The core tests cover independent entry edits, issue discussions,
+missing sources, unreadable sidecars and recovery of a saved insertion.
+Archive, merge and task undo tests include entry feedback. Project review
+checks the displayed version before a decision and keeps the outcome in
+the suggestion file. Phase 3 connects the shared projection to the workspace.
+
 - Read [Review records](records.md) and [Codex and suggestions](suggestions.md).
   Implement typed locations and keys, entry sidecars, issue discussion,
   linked suggestions, closed record outcomes, safe application and queries.

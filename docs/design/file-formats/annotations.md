@@ -16,7 +16,7 @@ in the style of the W3C Web Annotation text-quote selector.
 Kinds:
 - `comment`: a margin note.
 - `suggestion`: carries a `replacement` and has an **Apply** button. Apply
-  only works if the anchored text still matches exactly; otherwise it asks.
+  requires an unambiguous match to the original passage or insertion point.
 - `link`: a manual entity link, optionally targeting a specific Codex `field`
   (and `field_value` for list items such as `aliases`).
 - `no-link`: suppresses an automatic link.
@@ -56,7 +56,7 @@ Kinds:
 
 **In the app** (milestone 4):
 
-- Annotations belong to scenes only. A project loads every scene's
+- A project loads every scene's
   annotations when it opens and attaches them to the prose, so `link` and
   `no-link` overrides apply in the mention index for every scene, not only
   the open one. A line that doesn't parse is reported as a problem and kept
@@ -74,7 +74,11 @@ Kinds:
   refreshes the live anchor. An unsafe replacement stays pending.
 - Format 13 saves the original suggestion target as `expected`. For older
   records capture the returned anchor or saved anchor before attaching to
-  live text. Write it on the next annotation save.
+  live text. Write it on the next annotation save. Decisions add
+  `decided_at`. A suggestion can carry an `issue` slug.
+- The core also reads `entry-annotations/<entry>.jsonl` for comments,
+  replies and text suggestions. See [Review records](../improvements/unified-review/records.md)
+  for the slot and evidence fields.
 - **Threads**: a reply is a `comment` with `reply_to` set to the first
   comment's id and no anchor of its own. Resolving resolves the thread.
 - **Re-anchoring.** An edit before an anchored range shifts it; an edit

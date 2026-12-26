@@ -188,6 +188,7 @@ impl Project {
             )));
         }
         self.check_unchanged_on_disk(id)?;
+        self.check_annotations_unchanged_on_disk(id)?;
         let mut plan = self.plan_retarget(&StoryTarget::Scene(id.clone()), new_id);
         self.check_retarget(&plan)?;
         let old_path = self.scene_path(id);
@@ -230,6 +231,7 @@ impl Project {
     /// entry in `structure.toml` whose file is gone already has this id.
     fn scene_id_taken(&self, id: &Slug) -> bool {
         self.scenes.contains_key(id) || self.scene_path(id).exists() || self.structure.position(id).is_some()
+            || self.annotations_path(id).exists() || !self.findings_in(id).is_empty()
     }
 
     /// The section `id` and the leaf level to place a scene under it: either a

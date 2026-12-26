@@ -25,6 +25,7 @@ const SCAFFOLD_DIRS: &[&str] = &[
     "codex/facts/groups",
     "threads",
     ANNOTATIONS_DIR,
+    crate::review::ENTRY_ANNOTATIONS_DIR,
     crate::issue::ISSUES_DIR,
     crate::record_suggestion::SUGGESTIONS_DIR,
     crate::note::NOTES_DIR,
@@ -63,6 +64,7 @@ pub struct Project {
     /// Each annotations file as last read or written, to tell whether it
     /// changed on disk since.
     annotation_files: BTreeMap<Slug, String>,
+    entry_feedback: BTreeMap<Slug, feedback::Sidecar>,
     pub problems: Vec<Problem>,
     /// What [`Self::refresh`] last saw of each file.
     disk: refresh::DiskCache,
@@ -271,6 +273,7 @@ impl Project {
             mentions: MentionIndex::default(),
             annotations: BTreeMap::new(),
             annotation_files: BTreeMap::new(),
+            entry_feedback: BTreeMap::new(),
             problems: Vec::new(),
             disk: Default::default(),
             story: Default::default(),
@@ -292,6 +295,7 @@ impl Project {
             }
         }
         project.load_annotations(&mut problems);
+        project.load_entry_feedback(&mut problems);
         project.load_story(&mut problems);
         project.load_world(&mut problems);
         project.load_findings(&mut problems);
@@ -450,6 +454,7 @@ mod planning;
 mod items;
 mod annotations;
 mod entities;
+mod feedback;
 mod entity_types;
 pub use entity_types::{DeleteTypeEntries, DeleteTypeOutcome, TypeDeletionImpact};
 #[cfg(test)]

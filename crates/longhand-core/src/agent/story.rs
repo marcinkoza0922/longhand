@@ -15,6 +15,27 @@ use crate::story::records::{self, Event, Fact, RecordKind, SourceHashes, StoryRe
 use crate::{Project, Result, Slug};
 
 impl Project {
+    /// Recheck references and values in saved suggestions using the same
+    /// validators as submission. A supporting record may have disappeared.
+    pub(crate) fn validate_story_suggestion<R: AgentRecord>(&self, record: &R) -> Result<()> {
+        let mut checked = record.clone();
+        let value = serde_json::to_value(record).map_err(|e| invalid(e.to_string()))?;
+        let map = value.as_object().ok_or_else(|| invalid("Invalid record."))?;
+        for (key, value) in map {
+            match R::merge(self, &mut checked, key, value) {
+                Err(FieldError::Invalid(message)) => return Err(invalid(message)),
+                Ok(()) | Err(FieldError::Unknown) => {}
+            }
+        }
+        for (scene, hash) in record.source_hashes() {
+            self.check_review_target(scene)?;
+            if self.scene_hash(scene).as_ref() != Some(hash) {
+                return Err(invalid("A supporting scene changed."));
+            }
+        }
+        Ok(())
+    }
+
     /// Create or change an event, fact or thread as `agent`, as
     /// [`Project::agent_upsert_entity`] does for entities: a new record, or
     /// an `agent` one, is written (as `agent`); a `human` or `confirmed`
@@ -165,7 +186,7 @@ impl Project {
             // is withdrawn), and new hashes are written in place.
             if builds_on_earlier {
                 for p in &earlier {
-                    self.reject_proposal(&p.id)?;
+                    self.finish_decision(p, crate::record_suggestion::Decision::Rejected)?;
                 }
             }
             if updated.source_hashes() == current.source_hashes() {
@@ -254,7 +275,7 @@ fn same_but_hashes<R: StoryRecord>(a: &R, b: &R) -> bool {
 }
 
 /// How an agent's fields merge into each kind of record.
-trait AgentRecord: Stored {
+pub(crate) trait AgentRecord: Stored {
     /// The keys, with what they take, for messages.
     const KEYS: &'static str;
 

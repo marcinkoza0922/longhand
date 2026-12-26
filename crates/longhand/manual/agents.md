@@ -215,14 +215,17 @@ To accept the selected proposal, press {workspace::AcceptProposal} or click
 **Accept**; to reject it, {workspace::RejectProposal} or **Reject**. Both
 are also under **Story › Proposals**.
 
-- **Accept** replaces the current version with the proposed one and keeps
-  its provenance. If it is open with unsaved edits, they are saved first.
-- If the original has changed, Project review compares the proposal with the
-  current version. Choose **Replace current version** to overwrite later edits.
+- **Accept** saves any open edits first. For a Codex entry, Longhand applies
+  the proposed fields and Notes together, keeping your edits to other fields
+  and the entry’s provenance.
+- If you changed a proposed value, check the comparison in Project review.
+  Ask for a fresh proposal when the changes conflict. For other changes,
+  Longhand checks the whole original before accepting.
 - With version control, Longhand saves the current version in History
   first. If that fails, nothing is accepted.
 - If it no longer exists, the proposal can only be rejected.
-- **Reject** discards the proposal; nothing else changes.
+- **Reject** leaves the original alone. Longhand keeps both decisions with
+  the proposal and removes it from the pending list.
 
 From anywhere, {workspace::NextReviewItem} and
 {workspace::PreviousReviewItem} go to the next and previous thing to

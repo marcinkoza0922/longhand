@@ -6,7 +6,7 @@
 use std::rc::Rc;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Sizable as _, WindowExt as _};
+use gpui_kit::component::Sizable as _;
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::project::Stored;
@@ -120,6 +120,7 @@ impl Workspace {
         };
         ProposalItem {
             id: p.id.clone(),
+            reviewed: Rc::new(p.clone()),
             record,
             kind,
             author: author_label(&p.author),
@@ -269,14 +270,16 @@ impl Workspace {
     }
 
     /// Accept a proposal. Unsaved edits to its record are saved first (and
-    /// if they can't be, nothing happens); if the record changed since the
-    /// proposal was made, ask first. What it replaces is committed first.
+    /// if they can't be, nothing happens). Check the reviewed version again.
     fn accept_proposal(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
-        let Ok(proposal) = self.project.proposal(&id) else {
-            self.report("That proposal is gone.".into(), cx);
-            return self.review_changed(cx);
+        let Some(proposal) = self.reviewed_proposal(&id, cx) else {
+            return;
         };
-        if proposal.planning() { return self.decide_plans(&[proposal],true,cx); }
+        if self.project.proposal(&id).as_ref().ok() != Some(proposal.as_ref()) {
+            self.report("The proposal changed. Review it again.".into(), cx);
+            return self.review_changed(cx);
+        }
+        if proposal.planning() { return self.decide_plans(std::slice::from_ref(proposal.as_ref()),true,cx); }
         let Some(target) = BinderRef::of_proposal(&proposal.target) else { return };
         if self.is_open(&target) && !self.save_open_record(cx) {
             return;
@@ -285,28 +288,10 @@ impl Workspace {
             RecordSuggestionState::TargetMissing => {
                 self.report("The original was deleted. You can only reject this proposal.".into(), cx)
             }
-            RecordSuggestionState::Current => self.finish_accept(&id, &target, window, cx),
+            RecordSuggestionState::Current => self.finish_accept(&proposal, &target, window, cx),
             RecordSuggestionState::TargetChanged => {
-                let name = self.title_of(&target).unwrap_or_else(|| target.id().to_string());
-                let history = if self.vcs.is_some() {
-                    "Longhand saves the current version in History first."
-                } else {
-                    "This project has no version history. You cannot recover those edits."
-                };
-                let description = format!("Accepting this proposal replaces any edits made since it was submitted. {history}");
-                let this = cx.entity().downgrade();
-                window.open_alert_dialog(cx, move |alert, _, _| {
-                    let (this, id, target) = (this.clone(), id.clone(), target.clone());
-                    alert
-                        .confirm()
-                        .title(format!("“{name}” changed since this was proposed"))
-                        .description(description.clone())
-                        .ok_text("Replace current version")
-                        .on_ok(move |_, window, cx| {
-                            this.update(cx, |this, cx| this.finish_accept(&id, &target, window, cx)).ok();
-                            true
-                        })
-                });
+                self.report("The proposed change conflicts with your edits. Review the differences and ask for a new proposal.".into(), cx);
+                self.review_changed(cx);
             }
         }
     }
@@ -323,8 +308,7 @@ impl Workspace {
         false
     }
 
-    fn finish_accept(&mut self, id: &str, target: &BinderRef, window: &mut Window, cx: &mut Context<Self>) {
-        // The record may have been edited while the dialog was open.
+    fn finish_accept(&mut self, proposal: &RecordSuggestion, target: &BinderRef, window: &mut Window, cx: &mut Context<Self>) {
         let open = self.is_open(target);
         if open && !self.save_open_record(cx) {
             return;
@@ -338,7 +322,7 @@ impl Workspace {
         } else {
             None
         };
-        match self.project.accept_proposal(id) {
+        match self.project.accept_reviewed(proposal) {
             Ok(()) => {
                 self.notice = None;
                 if open {
@@ -358,7 +342,8 @@ impl Workspace {
     }
 
     fn reject_proposal(&mut self, id: &str, cx: &mut Context<Self>) {
-        match self.project.reject_proposal(id) {
+        let Some(proposal) = self.reviewed_proposal(id, cx) else { return };
+        match self.project.reject_reviewed(&proposal) {
             Ok(()) => {
                 self.notice = None;
                 self.schedule_commit(cx);
@@ -366,6 +351,18 @@ impl Workspace {
             Err(e) => self.report_error(e, cx),
         }
         self.review_changed(cx);
+    }
+
+    fn reviewed_proposal(&mut self, id: &str, cx: &mut Context<Self>) -> Option<Rc<RecordSuggestion>> {
+        let reviewed = match self.bottom_panel.read(cx).selected_review() {
+            Some(ReviewItem::Proposal(p)) if p.id == id => Some(p.reviewed.clone()),
+            _ => None,
+        };
+        if reviewed.is_none() {
+            self.report("Review the proposal again.".into(), cx);
+            self.review_changed(cx);
+        }
+        reviewed
     }
 
     /// The proposal selected in Review, or a note in the status bar.

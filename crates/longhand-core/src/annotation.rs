@@ -25,6 +25,7 @@ use crate::Slug;
 use crate::mentions::LinkOverride;
 
 mod attach;
+mod entry;
 mod cuts;
 mod draft;
 mod highlight;
@@ -278,8 +279,9 @@ impl SceneAnnotations {
     /// Set a thread's status: the comment and all its replies.
     pub fn set_status(&mut self, id: &str, status: Status) {
         for a in &mut self.items {
-            if a.id == id || a.reply_to.as_deref() == Some(id) {
+            if (a.id == id || a.reply_to.as_deref() == Some(id)) && a.status != status {
                 a.status = status;
+                a.decided_at = (!status.is_open()).then(now_rfc3339);
             }
         }
     }
