@@ -75,7 +75,8 @@ pub(crate) fn dialog(
     use gpui_kit::component::dialog::{DialogClose, DialogFooter};
     // Leave room for the page rail and a label beside its control.
     // The dialog caps its width to the viewport. Reserve space for the footer.
-    let height = px(560.).min((window.viewport_size().height - px(80.)).max(px(0.)));
+    // Fit the default Units & Travel page without scrolling.
+    let height = px(704.).min((window.viewport_size().height - px(80.)).max(px(0.)));
     dialog
         .w(px(960.))
         .p_0()

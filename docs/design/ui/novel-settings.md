@@ -85,7 +85,7 @@ Revision passes are not settings: their commands (Revise menu) manage them.
 - **Opening it.** `Ctrl+K ,` is bound in the Standard keymap's Workspace
   section, which the Helix and Vim presets build on (neither rebinds
   `Ctrl+K`). Settings, Project settings and Manuscript settings share an
-  960 px width and a 560 px body above the **Close** button. Both dimensions
+  960 px width and a 704 px body above the **Close** button. Both dimensions
   shrink to fit smaller windows. Escape clears the search, then closes
   it. Its header says "Project settings — *The Title*" and follows the
   title as it is typed, as the window's title does.

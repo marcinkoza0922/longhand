@@ -195,6 +195,11 @@ impl SettingsView {
     }
 
     #[cfg(test)]
+    pub(crate) fn vertical_overflow(&self) -> Pixels {
+        self.scroll.max_offset().y
+    }
+
+    #[cfg(test)]
     pub fn query(&self) -> &str {
         &self.query
     }

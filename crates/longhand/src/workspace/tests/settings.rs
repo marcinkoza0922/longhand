@@ -20,6 +20,21 @@ fn settings_page(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> O
 }
 
 #[gpui::test]
+fn units_and_travel_fits_in_project_settings(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    workspace.update_in(cx, |ws, window, cx| ws.open_novel_settings(Some("Units & Travel"), None, window, cx));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    workspace.read_with(cx, |ws, cx| {
+        let view = ws.novel_settings_view().expect("Project settings");
+        let settings = view.read(cx);
+        assert_eq!(settings.page(), "Units & Travel");
+        assert_eq!(settings.vertical_overflow(), px(0.));
+    });
+}
+
+#[gpui::test]
 fn settings_keep_their_size_on_large_screens_and_fit_small_windows(cx: &mut TestAppContext) {
     let (_dir, _root, _workspace, cx) = setup_with_root(cx);
     cx.simulate_resize(size(px(1440.), px(900.)));
