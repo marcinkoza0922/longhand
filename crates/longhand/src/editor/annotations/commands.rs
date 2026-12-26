@@ -56,7 +56,7 @@ impl SceneEditor {
         let new = range.start..range.start + replacement.len();
         let before = Placed { status: self.placed(id).map_or(Status::Open, |p| p.status), range: Some(range.clone()) };
         let last = self.state.read(cx).last_undo_step();
-        self.apply(Edit { range, text: replacement, selection: new.end..new.end }, window, cx);
+        self.apply_direct(Edit { range, text: replacement, selection: new.end..new.end }, window, cx);
         // The edit is an undo step of its own (an atomic one); the change of
         // status goes with it. No new step: the text didn't change.
         let step = self.state.read(cx).last_undo_step();

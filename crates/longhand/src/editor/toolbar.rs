@@ -118,7 +118,8 @@ impl SceneEditor {
             return self.formatting_toolbar(f32::INFINITY, window, cx);
         }
         let settings = cx.try_global::<crate::menus::MenuToggles>().copied().unwrap_or_default().toolbars;
-        let bars = v_flex().relative().flex_none().w_full();
+        let bars = v_flex().relative().flex_none().w_full()
+            .when(settings.hide_editorial && self.suggesting(), |bars| bars.child(self.suggesting_button(cx)));
         if settings.hide_formatting && settings.hide_editorial {
             return bars;
         }

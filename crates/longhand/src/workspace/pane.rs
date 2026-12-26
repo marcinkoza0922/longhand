@@ -153,6 +153,7 @@ impl Workspace {
         if self.beside.is_none() {
             return;
         }
+        if !self.flush_typing(cx) { return; }
         self.accept_inspector_draft(cx);
         if !matches!(self.pane.open.as_ref().map(|o| &o.doc), Some(super::Doc::Entity(_))) {
             self.save_now(cx);
@@ -218,6 +219,14 @@ impl Workspace {
         }
         let Some(open) = self.beside.as_ref().map(|pane| pane.open.as_ref()) else { return };
         let gone = open.is_none_or(|open| open.target != BinderRef::Import && !self.exists(&open.target));
+        if let Some(editor) = open.and_then(|open| open.prose(cx))
+            && editor.read(cx).has_typed_draft()
+        {
+            if gone || open.is_some_and(|open| !self.is_current(open, cx)) {
+                editor.update(cx, |editor, cx| editor.stale_draft(cx));
+            }
+            return;
+        }
         if gone {
             self.beside = None;
             return;
@@ -266,6 +275,7 @@ impl Workspace {
                 return self.choose_companion(window, cx);
             }
         }
+        if !self.flush_typing(cx) { return; }
         let from = self.scene_at(cx);
         if self.beside.is_some() {
             self.switch_pane(window, cx);

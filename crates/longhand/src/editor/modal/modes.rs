@@ -76,7 +76,7 @@ impl SceneEditor {
         let blank = self.text.get(start..end).unwrap_or_default().trim().is_empty();
         let breaks = if blank { "\n" } else { "\n\n" };
         let (at, cursor) = if below { (end, end + breaks.len()) } else { (start, start) };
-        self.apply(Edit { range: at..at, text: breaks.into(), selection: cursor..cursor }, window, cx);
+        self.type_edit(Edit { range: at..at, text: breaks.into(), selection: cursor..cursor }, window, cx);
         self.enter_insert(cursor, cx);
     }
 

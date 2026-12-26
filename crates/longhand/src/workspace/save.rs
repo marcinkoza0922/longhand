@@ -12,6 +12,11 @@ use crate::zoom::Zoom;
 
 impl Workspace {
     pub(super) fn on_save(&mut self, _: &Save, window: &mut Window, cx: &mut Context<Self>) {
+        let focused = self.prose_editor(cx).filter(|e| e.read(cx).is_focused(window, cx));
+        if !self.flush_typing(cx) { return; }
+        if let Some(editor) = focused {
+            editor.update(cx, |editor, cx| editor.focus(window, cx));
+        }
         if let Some(Doc::Entity(sheet)) = self.pane.open.as_ref().map(|o| &o.doc)
             && !sheet.read(cx).is_view_mode()
         {

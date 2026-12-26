@@ -483,6 +483,15 @@ impl PrepaintCaretGeometry {
 
 // longhand: adjust a direct edit before it reaches history and annotations.
 // The optional direction describes a collapsed Backspace (true) or Delete.
+// longhand: divert edits before changing the rope, tokens or undo history.
+pub struct InputPreEdit {
+    pub range: Range<usize>,
+    pub text: String,
+    pub composition: Option<Option<Range<usize>>>,
+}
+
+impl<M: InputModeKind> EventEmitter<InputPreEdit> for InputBaseState<M> {}
+
 type InteractiveEdit = fn(&str, Range<usize>, &str, Option<bool>) -> (Range<usize>, String, usize);
 
 // longhand: in-flight vertical smooth scroll animation state.
@@ -719,6 +728,7 @@ pub struct InputBaseState<M: InputModeKind> {
     /// A flag to indicate if we should ignore the next completion event.
     pub(super) silent_replace_text: bool,
     // longhand: a host may need to balance invisible markup at the selection.
+    divert_edits: bool,
     interactive_edit: Option<InteractiveEdit>,
     /// A flag to indicate if we should emit InputEvents.
     pub(super) emit_events: bool,
@@ -1257,6 +1267,7 @@ impl<M: InputModeKind> InputBaseState<M> {
             completion_inserting: false,
             overlay_action_handler: None,
             silent_replace_text: false,
+            divert_edits: false,
             interactive_edit: None,
             emit_events: true,
             _subscriptions,
@@ -1613,6 +1624,14 @@ impl<M: InputModeKind> InputBaseState<M> {
 
     // longhand: this hook sees single-selection user edits only. Programmatic
     // replacements, composition and undo/redo already have their exact edits.
+    pub fn divert_edits(&mut self, enabled: bool) {
+        self.divert_edits = enabled;
+    }
+
+    pub fn composing(&self) -> bool {
+        self.ime_marked_range.is_some()
+    }
+
     pub fn set_interactive_edit(&mut self, edit: Option<InteractiveEdit>) {
         self.interactive_edit = edit;
     }
@@ -2465,6 +2484,12 @@ impl<M: InputModeKind> InputBaseState<M> {
             selection.start = start;
             selection.end = end;
             new_selections.push(selection);
+        }
+        if self.divert_edits {
+            if let [selection] = new_selections.as_slice() {
+                cx.emit(InputPreEdit { range: selection.start..selection.end, text: String::new(), composition: None });
+            }
+            return;
         }
         // Capture the user's selections before expanding or merging deletion
         // ranges. The edit ranges cannot reconstruct their original carets.
@@ -4174,6 +4199,9 @@ impl<M: InputModeKind> InputBaseState<M> {
             cx.propagate();
             return;
         }
+        if self.divert_edits {
+            return;
+        }
         let replay = if undo {
             self.undo_manager.undo()
         } else {
@@ -5164,13 +5192,13 @@ impl<M: InputModeKind> InputBaseState<M> {
         }
     }
 
-    pub(super) fn previous_boundary(&self, offset: usize) -> usize {
+    pub fn previous_boundary(&self, offset: usize) -> usize {
         let offset =
             self.cursor_boundary(previous_grapheme_boundary(&self.text, offset), Bias::Left);
         self.clamp_offset_to_visible_backward(offset)
     }
 
-    pub(super) fn next_boundary(&self, offset: usize) -> usize {
+    pub fn next_boundary(&self, offset: usize) -> usize {
         let offset = self.cursor_boundary(next_grapheme_boundary(&self.text, offset), Bias::Right);
         self.clamp_offset_to_visible_forward(offset)
     }
@@ -5649,6 +5677,9 @@ impl<M: InputModeKind> InputBaseState<M> {
             return;
         }
 
+        if self.divert_edits && !self.replaying_history {
+            return;
+        }
         // Every edit invalidates provider responses for the previous document,
         // including deletion and indentation which do not trigger completion.
         M::hide_context_menu(self, cx);
@@ -6146,6 +6177,12 @@ impl<M: InputModeKind> EntityInputHandler for InputBaseState<M> {
             .unwrap_or(self.selected_range());
         let range = self.normalize_token_range(range);
 
+        if self.divert_edits && !self.replaying_history {
+            if self.selections.is_single() {
+                cx.emit(InputPreEdit { range, text: new_text.to_owned(), composition: None });
+            }
+            return;
+        }
         // longhand: give the host replacements, paragraph breaks and
         // whitespace typed beside a token. Ordinary typing stays native.
         if !self.silent_replace_text && range_utf16.is_none() && !new_text.is_empty()
@@ -6389,6 +6426,15 @@ impl<M: InputModeKind> EntityInputHandler for InputBaseState<M> {
         }
         let selection_before = *self.active_selection();
 
+        if self.divert_edits {
+            let range = range_utf16.as_ref().map(|r| self.range_from_utf16(r)).unwrap_or_else(|| self.selected_range());
+            cx.emit(InputPreEdit {
+                range: self.normalize_token_range(range),
+                text: self.normalize_input(new_text).into_owned(),
+                composition: Some(new_selected_range_utf16),
+            });
+            return;
+        }
         // A change in editability can discard the transaction for a live preedit.
         let opens_transaction =
             self.ime_marked_range.is_none() || !self.undo_manager.has_open_transaction();

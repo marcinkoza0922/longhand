@@ -309,6 +309,13 @@ impl Workspace {
         let inspected = self.pending_meta.keys().any(|id| changes.scenes.contains(id));
         let saved = matches!(self.pane.save_state, SaveState::Saved);
 
+        if (changed || type_changed) && let Some(editor) = open.prose(cx)
+            && editor.read(cx).has_typed_draft()
+        {
+            editor.update(cx, |editor, cx| editor.stale_draft(cx));
+            return;
+        }
+
         if changed
             && !self.exists(&target)
             && let Some((what, id, _)) = document

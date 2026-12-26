@@ -177,6 +177,9 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Result<usize, String> {
+        if self.suggesting_in(doc, cx) || self.in_other_pane(cx, |ws, cx| ws.suggesting_in(doc, cx)) == Some(true) {
+            return Err("Switch to Editing to replace text.".into());
+        }
         if !self.open_is(doc) {
             let old_note = match doc {
                 DocRef::Note(path) | DocRef::NoteFolder(path) => NotePath::from_project(path),
@@ -230,6 +233,16 @@ impl Workspace {
             }
         }
         Ok(edits.len())
+    }
+
+    fn suggesting_in(&self, doc: &DocRef, cx: &App) -> bool {
+        if let DocRef::Scene(id) = doc
+            && let Some(Doc::Manuscript(crate::manuscript::ManuscriptDoc::Reading(view))) =
+                self.pane.open.as_ref().map(|open| &open.doc)
+        {
+            return view.read(cx).mounted_editor(id).is_some_and(|e| e.read(cx).suggesting());
+        }
+        self.open_is(doc) && self.prose_editor(cx).is_some_and(|e| e.read(cx).suggesting())
     }
 
     /// Whether `doc` is the open document.

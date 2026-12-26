@@ -98,7 +98,7 @@ Editor, Other Pane (`F6`), Inspector, Bottom Panel (`Ctrl+1`–`Ctrl+4`).
 (`Ctrl+Alt+E`) · Link to Entry… (`Ctrl+Alt+K`), Unlink Entry (`Ctrl+Alt+Shift+K`,
 enabled when the cursor is on a linked name), Review
 Mentions…, Mark Reviewed (`Ctrl+Alt+Enter`), Mark Up to Date · Highlight (`Ctrl+H`), Highlight Color…, Add Comment
-(`Ctrl+Alt+M`), Suggest Change (`Ctrl+Alt+Shift+M`), Issues (`Ctrl+Shift+R`),
+(`Ctrl+Alt+M`), Suggesting (checked in the active editor), Suggest Change (`Ctrl+Alt+Shift+M`), Issues (`Ctrl+Shift+R`),
 Spelling and Grammar (`Ctrl+Shift+D`), Mark Scene Reviewed, Reopen Scene Review,
 Next Scene to Review,
 Report Issue…, Add to Issue…, Resolve Issue, Dismiss Issue…, Reopen Issue, Delete Issue…,

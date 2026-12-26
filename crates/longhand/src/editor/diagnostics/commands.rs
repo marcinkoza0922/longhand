@@ -30,7 +30,7 @@ impl SceneEditor {
             return;
         }
         let end = fix.range.start + fix.text.len();
-        self.apply(Edit { range: fix.range.clone(), text: fix.text.clone(), selection: end..end }, window, cx);
+        self.apply_direct(Edit { range: fix.range.clone(), text: fix.text.clone(), selection: end..end }, window, cx);
     }
 
     /// Ask for `word` to be added to the project dictionary, and stop

@@ -172,6 +172,9 @@ impl Render for SceneEditor {
         let prose = self.highlighter_actions(prose, cx);
         let stroke = self.stroke_color(cx);
         let pointer = self.highlighting(cx).then(|| super::highlight::marker(Some(self.state.clone())));
+        let mode = (self.suggesting() && (self.embedded || self.focus_mode)).then(|| {
+            div().absolute().right_2().top_1().child(self.suggesting_button(cx))
+        });
         if self.inline {
             let height = self.inline_height(cx);
             if (height - self.inline_height).abs() > 0.5 {
@@ -227,6 +230,8 @@ impl Render for SceneEditor {
                         .child(div().absolute().top_0().bottom_0().left_0().right_0().child(self.render_caret_marks(cx)))
                         .children(images::render_image_cards(self, cx.weak_entity(), cx)),
                 )
+                .children(mode)
+                .children(self.suggestion_preview(cx))
                 .children(self.render_image_popover(cx))
                 .children(self.render_card(window, cx));
         }
@@ -287,6 +292,8 @@ impl Render for SceneEditor {
                 )
                 .child(self.desk_side("desk-right", cx)),
             )
+            .children(mode)
+            .children(self.suggestion_preview(cx))
             .children(self.render_image_popover(cx))
             .children(self.render_card(window, cx))
     }

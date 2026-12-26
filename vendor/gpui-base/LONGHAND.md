@@ -317,3 +317,8 @@ own test suite, add unit tests for `RowHeights` beside `spacer_map`'s and
 element tests beside the spacer ones, finish the line-height uses listed as
 not changed, and settle whether the provider belongs on `SpacerProvider` or
 a trait of its own.
+
+- Suggesting uses `divert_edits` to send single-range input, deletion and
+  composition intents to the host before changing the source. Batch edits
+  and history replay are blocked while diverted. The host owns the separate
+  replacement input and temporarily lifts diversion for explicit decisions.

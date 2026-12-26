@@ -117,6 +117,10 @@ impl Workspace {
                 let open = self.project.findings().into_iter().any(|f| f.finding().status.is_open());
                 (open && (self.has_passage(cx) || self.prose_selection(window,cx).entry || self.review_target(cx).is_ok()), "on some text in a scene, once a finding is open")
             }
+            "workspace::Suggesting" => (
+                self.suggesting_source(cx).is_some_and(|(_, e)| e.read(cx).can_suggest()),
+                "in a scene or editable entry Notes",
+            ),
             "scene_editor::ReplyToComment" => {
                 let editor = self.annotated_editor(cx);
                 (editor.is_some_and(|e| e.read(cx).comment_for_reply(cx).is_some()), "on a comment in a scene")

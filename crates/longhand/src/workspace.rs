@@ -22,7 +22,7 @@ use doc::{Doc, OpenDoc};
 use save::SaveError;
 
 /// How long typing must pause before the scene is written to disk.
-const AUTOSAVE_DELAY: Duration = Duration::from_millis(800);
+pub(crate) const AUTOSAVE_DELAY: Duration = Duration::from_millis(800);
 /// How long the writer must be idle after editing before Longhand commits.
 const IDLE_COMMIT_DELAY: Duration = Duration::from_secs(5 * 60);
 
@@ -453,6 +453,7 @@ mod returned;
 mod review;
 pub(crate) mod revision;
 mod save;
+pub(crate) mod suggesting;
 mod collate;
 mod search;
 mod sections;

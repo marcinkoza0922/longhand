@@ -10,10 +10,10 @@
 
 use std::ops::Range;
 
-use gpui_kit::component::input::{EditorState, InputContent, InputEditsEvent, InputEvent, TextDecorationCollection};
+use gpui_kit::component::input::{EditorState, InputEditsEvent, InputEvent, TextDecorationCollection};
 use gpui_base::input::{InputHistoryEvent, InputTypedEvent};
 use gpui_kit::*;
-use longhand_core::format::{self, Edit, Inline};
+
 use longhand_core::markdown::Concealed;
 
 /// The editor's padding on each side of the text (`px_6`).
@@ -34,6 +34,7 @@ pub(crate) mod diagnostics;
 pub(crate) mod draft;
 pub mod findings;
 mod focus;
+mod formatting;
 pub(crate) mod highlight;
 mod image_popover;
 mod images;
@@ -49,6 +50,7 @@ pub(crate) use selection::ProseSelection;
 pub mod revision;
 mod spacing;
 mod style;
+pub(crate) mod suggesting;
 pub mod to_codex;
 #[cfg(test)]
 mod tests;
@@ -148,6 +150,7 @@ pub struct Links {
 
 pub struct SceneEditor {
     state: Entity<EditorState>,
+    suggesting: Option<suggesting::Mode>,
     /// The one collection `restyle` fills: Markdown, links, annotations and
     /// diagnostics, composed.
     decorations: TextDecorationCollection,
@@ -286,6 +289,9 @@ impl SceneEditor {
                 InputEvent::Focus => cx.emit(SceneEditorEvent::Focused),
                 InputEvent::Blur | InputEvent::PressEnter { .. } => {}
             }),
+            cx.subscribe_in(&state, window, |this, _, event: &gpui_base::input::InputPreEdit, window, cx| {
+                this.suggest_input(event, window, cx);
+            }),
             cx.observe(&state, |this, _, cx| this.state_notified(cx)),
             // After the change it replayed.
             cx.subscribe(&state, |this, _, event: &InputHistoryEvent, cx| {
@@ -304,6 +310,7 @@ impl SceneEditor {
         ];
         let mut this = Self {
             state,
+            suggesting: None,
             decorations,
             frames,
             styles: Default::default(),
@@ -398,6 +405,9 @@ impl SceneEditor {
     /// writer left it, but with no hover card, and in the mode a document
     /// opens in. Draws everything anew, since the theme may have changed.
     pub fn resume(&mut self, cx: &mut Context<Self>) {
+        if self.suggesting() && self.typed_change(true, cx).is_none() {
+            self.set_suggesting(None, cx);
+        }
         self.clear_mark_hover(cx);
         self.hide_card(cx);
         self.set_mode(Self::initial_mode(cx), cx);
@@ -413,7 +423,7 @@ impl SceneEditor {
 
     /// Whether the keyboard is in this editor.
     pub fn is_focused(&self, window: &Window, cx: &App) -> bool {
-        self.state.read(cx).focus_handle(cx).contains_focused(window, cx)
+        self.state.read(cx).focus_handle(cx).contains_focused(window, cx) || self.draft_focused(window, cx)
     }
 
     /// The cursor, as a byte offset into the Markdown source.
@@ -455,44 +465,4 @@ impl SceneEditor {
         &self.state
     }
 
-    // ---- Formatting -----------------------------------------------------
-
-    fn apply(&mut self, edit: Edit, window: &mut Window, cx: &mut Context<Self>) {
-        self.edit_base = Some(self.text.clone());
-        self.state.update(cx, |state, cx| {
-            // Tokens must not cut through the range being replaced; they are
-            // recomputed from the new text right after.
-            state.set_tokens(InputContent::new(state.value()), cx).ok();
-            state.set_selected_range(edit.range.clone(), cx);
-            state.replace(edit.text.clone(), window, cx);
-            state.set_selected_range(edit.selection.clone(), cx);
-        });
-        self.text_changed(cx);
-    }
-
-    fn toggle_inline(&mut self, style: Inline, window: &mut Window, cx: &mut Context<Self>) {
-        let selection = self.state.read(cx).selected_range();
-        let edit = format::toggle_inline(&self.text, selection, style);
-        self.apply(edit, window, cx);
-    }
-
-    fn on_toggle_italic(&mut self, _: &ToggleItalic, window: &mut Window, cx: &mut Context<Self>) {
-        self.toggle_inline(Inline::Emphasis, window, cx);
-    }
-
-    fn on_toggle_bold(&mut self, _: &ToggleBold, window: &mut Window, cx: &mut Context<Self>) {
-        self.toggle_inline(Inline::Strong, window, cx);
-    }
-
-    fn on_scene_break(&mut self, _: &InsertSceneBreak, window: &mut Window, cx: &mut Context<Self>) {
-        let cursor = self.state.read(cx).selected_range().end;
-        let edit = format::insert_scene_break(&self.text, cursor);
-        self.apply(edit, window, cx);
-    }
-
-    fn on_toggle_quote(&mut self, _: &ToggleQuote, window: &mut Window, cx: &mut Context<Self>) {
-        let selection = self.state.read(cx).selected_range();
-        let edit = format::toggle_quote(&self.text, selection);
-        self.apply(edit, window, cx);
-    }
 }

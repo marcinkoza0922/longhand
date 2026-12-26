@@ -13,6 +13,20 @@ use crate::workspace::{NewFinding,AddToFinding};
 use crate::editor::{highlight, marks::MarkKind};
 
 impl SceneEditor {
+    pub(in crate::editor) fn suggesting_button(&self, cx: &Context<Self>) -> Button {
+        let focus = self.state.read(cx).focus_handle(cx);
+        let active = self.suggesting();
+        Button::new("suggesting").small().ghost().tab_stop(false)
+            .label(if active { "Suggesting" } else { "Editing" })
+            .when(active, |b| b.primary())
+            .disabled(!self.can_suggest())
+            .tooltip(if active { "Switch to Editing" } else { "Switch to Suggesting" })
+            .on_click(move |_, window, cx| {
+                focus.focus(window, cx);
+                focus.dispatch_action(&crate::workspace::suggesting::Suggesting, window, cx);
+            })
+    }
+
     pub(super) fn editorial_toolbar(&self, compact: bool, cx: &Context<Self>) -> Div {
         let focus = self.state.read(cx).focus_handle(cx);
         let enabled = self.annotations.enabled() && !self.read_only;
@@ -81,6 +95,7 @@ impl SceneEditor {
             .border_b_1()
             .border_color(cx.theme().border)
             .bg(cx.theme().sidebar)
+            .child(self.suggesting_button(cx))
             .child(control("editorial-comment", comment))
             .child(marks)
             .child(more)

@@ -23,7 +23,7 @@ impl Workspace {
         if !self.save_to_leave(cx) {
             return false;
         }
-        if self.beside_unsaved() {
+        if self.in_other_pane(cx, Self::flush_typing) == Some(false) || self.beside_unsaved() {
             self.lead_other(cx);
             return self.save_to_leave(cx);
         }
@@ -33,6 +33,7 @@ impl Workspace {
     /// Save the open document before it is left. Codex entries are never
     /// autosaved, so an edited Codex entry returns `false` and prompts first.
     pub(super) fn save_to_leave(&mut self, cx: &mut Context<Self>) -> bool {
+        if !self.flush_typing(cx) { return false; }
         if matches!(self.pane.open.as_ref().map(|o| &o.doc), Some(Doc::Entity(_))) {
             return self.pane.is_saved();
         }
@@ -94,6 +95,9 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if !self.flush_typing(cx) {
+            return self.report("Save the suggestion or copy its text before leaving.".into(), cx);
+        }
         let name = self.pane.open.as_ref().and_then(|open| self.title_of(&open.target)).unwrap_or_default();
         let codex_pending = matches!(self.pane.open.as_ref().map(|o| &o.doc), Some(Doc::Entity(_)))
             && matches!(self.pane.save_state, SaveState::Pending);

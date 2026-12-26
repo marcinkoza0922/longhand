@@ -295,6 +295,7 @@ pub const MENUS: &[Menu] = &[
             cmd("Highlight", "scene_editor::ToggleHighlight"),
             cmd("Highlight Color…", "scene_editor::ChooseHighlightColor"),
             cmd("Add Comment…", "scene_editor::AddComment"),
+            cmd("Suggesting", "workspace::Suggesting"),
             cmd("Suggest Change…", "scene_editor::AddSuggestion"),
             cmd("Issues", "workspace::OpenIssues"),
             cmd("Spelling and Grammar", "workspace::ShowDiagnostics"),

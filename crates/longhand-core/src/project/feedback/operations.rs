@@ -130,6 +130,60 @@ impl Project {
         self.add_feedback(target, note)
     }
 
+    /// Continue one interrupted typing gesture only while its exact saved version is open.
+    pub fn save_typed_suggestion(
+        &mut self,
+        target: &Target,
+        base: &str,
+        saved: Option<&Annotation>,
+        replacement: &str,
+        reason: &str,
+    ) -> Result<Option<Annotation>> {
+        let (doc, range) = match target {
+            Target::Scene(id, range) => (Document::Scene(id.clone()), range),
+            Target::EntryText(id, TextSlot::Notes, range) => (Document::Entry(id.clone()), range),
+            Target::Entry(_) | Target::Field(..) | Target::EntryText(..) => {
+                return Err(Error::Invalid("Choose scene prose or entry Notes.".into()));
+            }
+        };
+        let changed = || Error::Invalid("The passage or suggestion changed. Review it again.".into());
+        if self.review_source(target)? != base {
+            return Err(changed());
+        }
+        let original = base.get(range.clone()).ok_or_else(changed)?;
+        let mut notes = self.checked_notes(&doc)?;
+        let id = if let Some(previous) = saved {
+            let id = &previous.id;
+            if notes.get(id) != Some(previous) || previous.kind != Kind::Suggestion
+                || previous.author != crate::annotation::AUTHOR_HUMAN || !previous.status.is_open()
+                || previous.entry.is_some() != matches!(doc, Document::Entry(_))
+            {
+                return Err(changed());
+            }
+            if original == replacement {
+                notes.set_status(id, Status::Rejected);
+                self.write_notes(&doc, notes)?;
+                return Ok(None);
+            }
+            notes.place(id, range.clone(), base);
+            notes.update(id, |note| {
+                note.expected = note.anchor.clone();
+                note.replacement = Some(replacement.to_owned());
+                note.body = reason.trim().into();
+            });
+            id.clone()
+        } else {
+            if original == replacement {
+                return Ok(None);
+            }
+            let key = self.suggest_text(target, crate::annotation::AUTHOR_HUMAN, replacement, reason, None)?;
+            let (_, id) = key.annotation()?;
+            return self.checked_notes(&doc)?.get(id).cloned().map(Some).ok_or_else(changed);
+        };
+        self.write_notes(&doc, notes)?;
+        self.checked_notes(&doc)?.get(&id).cloned().map(Some).ok_or_else(changed)
+    }
+
     pub(crate) fn check_issue_link(&self, issue: Option<&Slug>) -> Result<()> {
         if let Some(id) = issue {
             self.check_finding_on_disk(id)?;

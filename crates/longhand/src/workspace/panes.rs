@@ -74,6 +74,8 @@ impl Workspace {
             bottom_panel: self.show_bottom_panel,
             focus_mode: self.in_focus_mode(),
             review_mode: self.in_review_mode(),
+            suggesting: self.suggesting_source(cx).is_some_and(|(_, editor)| editor.read(cx).suggesting()),
+            can_suggest: self.suggesting_source(cx).is_some_and(|(_, editor)| editor.read(cx).can_suggest()),
             typewriter: cx.try_global::<crate::config::Config>().is_some_and(|c| c.editor.typewriter),
             has_cuts,
             two_panes: self.shows_both(),
@@ -231,6 +233,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_import_manuscript))
             .on_action(cx.listener(Self::on_compare_returned_draft))
             .on_action(cx.listener(Self::on_add_comment))
+            .on_action(cx.listener(Self::on_suggesting))
             .on_action(cx.listener(Self::on_add_suggestion))
             .on_action(cx.listener(Self::on_mark_as_todo))
             .on_action(cx.listener(Self::on_mark_as_provisional))

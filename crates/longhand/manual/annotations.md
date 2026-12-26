@@ -60,6 +60,29 @@ comment can run to several paragraphs; Escape cancels.
 The commented text gets a faint background, and an icon appears in the
 gutter to the left of the line.
 
+### Suggesting while typing
+
+Choose **Story › Suggesting** or switch **Editing** to **Suggesting** in
+the editorial toolbar. The choice belongs to the current editor. You can
+use it in a scene, the active scene in Continuous draft or an entry’s
+editable **Notes**. Each new editor opens in **Editing**.
+
+Select **ran quickly** and type **sprinted**. The proposed text opens
+beside the passage. Type at the cursor to suggest an insertion. Use
+Backspace, Delete or Cut to suggest a removal. Choose **More** to add a
+reason. Undo and redo inside the proposed text work on that text.
+
+Longhand saves the suggestion after a pause, when you leave the input,
+when you save or when you switch back to **Editing**. Press Escape to
+discard changes since the last save. Returning to the original wording
+withdraws the suggestion. To remove a saved suggestion, reject it in
+**Review** or **Issues**.
+
+If saving fails, use **Copy text** to keep the proposed wording or
+**Review again** to retry. Switch to **Editing** for formatting and images.
+The original wording appears in the draft and exports until you accept
+the suggestion.
+
 ### Suggesting a replacement
 <!-- keywords: track changes, tracked change, propose edit, redline -->
 

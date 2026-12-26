@@ -171,7 +171,9 @@ impl SceneEditor {
                         let id = id.clone();
                         move |this, window, cx| this.apply_suggestion(&id, window, cx)
                     }))
-                    .child(self.card_button("annotation-reject", "Reject", &RejectSuggestion, window, cx, {
+                    .child(self.card_button("annotation-reject", if a.author == AUTHOR_HUMAN {
+                        "Discard suggestion"
+                    } else { "Reject" }, &RejectSuggestion, window, cx, {
                         let id = id.clone();
                         move |this, _, cx| this.set_annotation_status(&id, Status::Rejected, cx)
                     }));

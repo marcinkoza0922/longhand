@@ -32,7 +32,7 @@ impl SceneEditor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        if edits.is_empty()
+        if self.block_suggesting(cx) || edits.is_empty()
             || edits.iter().any(|(range, found, _)| self.text.get(range.clone()) != Some(found.as_str()))
         {
             return false;

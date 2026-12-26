@@ -65,7 +65,7 @@ impl SceneEditor {
         let source = prose::fragment(&self.text, range.clone());
         cx.write_to_clipboard(self.copied_selection(range.clone(), source));
         if cut {
-            self.apply(prose::replace(&self.text, range, "", None), window, cx);
+            self.type_edit(prose::replace(&self.text, range, "", None), window, cx);
         }
     }
 
@@ -81,7 +81,7 @@ impl SceneEditor {
         }
         let range = self.state.read(cx).selected_range();
         let text = clipboard::prose(&plain, None);
-        self.apply(prose::replace(&self.text, range, &text, None), window, cx);
+        self.type_edit(prose::replace(&self.text, range, &text, None), window, cx);
     }
 
     fn paste_prose(&mut self, _: &Paste, window: &mut Window, cx: &mut Context<Self>) {
@@ -92,7 +92,7 @@ impl SceneEditor {
         self.with_clipboard(window, cx, |this, text, window, cx| {
             let range = this.state.read(cx).selected_range();
             let edit = prose::replace(&this.text, range, &text, None);
-            this.apply(edit, window, cx);
+            this.type_edit(edit, window, cx);
         });
     }
 

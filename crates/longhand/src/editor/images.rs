@@ -195,6 +195,7 @@ impl SceneEditor {
 
     /// Spawn background loads for any referenced `media/` paths not yet cached.
     pub(super) fn ensure_images_loaded(&mut self, cx: &mut Context<Self>) {
+        if self.block_suggesting(cx) { return; }
         let Some(root) = self.images.root.clone() else { return };
         for path in self.images.referenced_paths() {
             let needs_load = match self.images.cache.entry(&path) {
@@ -271,6 +272,7 @@ impl SceneEditor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.block_suggesting(cx) { return; }
         let cursor = self.state.read(cx).selected_range().end;
         let edit = insert_image_edit(&self.text, cursor, rel_path, stem);
         let inserted_start = edit.selection.start;
@@ -390,7 +392,7 @@ impl SceneEditor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.read_only || self.images.root.is_none() {
+        if self.block_suggesting(cx) || self.read_only || self.images.root.is_none() {
             return;
         }
         let rx = cx.prompt_for_paths(PathPromptOptions {

@@ -360,6 +360,7 @@ Every command, with its key in your keymap.
 | **Fix spelling or grammar issue…** | {scene_editor::FixDiagnostic} |
 | **Add word to dictionary** | {scene_editor::AddWordToDictionary} |
 | **Add comment…** | {scene_editor::AddComment} |
+| **Suggesting** | {workspace::Suggesting} |
 | **Suggest change…** | {scene_editor::AddSuggestion} |
 | **Reply to comment…** | {scene_editor::ReplyToComment} |
 | **Resolve comment** | {scene_editor::ResolveComment} |

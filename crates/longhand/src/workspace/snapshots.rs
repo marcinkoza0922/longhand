@@ -87,7 +87,8 @@ impl Workspace {
         if !self.save_to_leave(cx) {
             return Err("Resolve the unsaved edits and try again.".into());
         }
-        if self.beside_unsaved() && self.in_other_pane(cx, Self::save_to_leave) != Some(true) {
+        if self.in_other_pane(cx, Self::flush_typing) == Some(false)
+            || self.beside_unsaved() && self.in_other_pane(cx, Self::save_to_leave) != Some(true) {
             return Err("Resolve the unsaved edits in the other pane and try again.".into());
         }
         Ok(())

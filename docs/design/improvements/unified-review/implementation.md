@@ -163,6 +163,12 @@ and the same record is visible once in the page and once in the inspector.
 
 ## 8. Enable Suggesting
 
+The active editor diverts input into a separate replacement buffer. Scene
+prose, Continuous draft and entry Notes share the checked feedback write.
+The tests cover typing, composition, clipboard, modal insert, undo, saved
+updates, failure recovery and pane isolation. Phase 9 audits the complete
+workflow.
+
 Follow [Suggesting while typing](suggesting.md). Test the pre-edit
 interception with a real `SceneEditor` before adding toolbar controls.
 Prove typing, IME, clipboard, modal keys, undo and autosave leave source

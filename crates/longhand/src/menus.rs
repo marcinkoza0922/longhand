@@ -131,6 +131,8 @@ pub struct MenuToggles {
     pub bottom_panel: bool,
     pub focus_mode: bool,
     pub review_mode: bool,
+    pub suggesting: bool,
+    pub can_suggest: bool,
     pub typewriter: bool,
     pub has_cuts: bool,
     pub two_panes: bool,
@@ -149,6 +151,7 @@ impl MenuToggles {
             "workspace::ToggleBottomPanel" => self.bottom_panel,
             "workspace::ToggleFocusMode" => self.focus_mode,
             "workspace::ReviewMode" => self.review_mode,
+            "workspace::Suggesting" => self.suggesting,
             "workspace::ToggleTypewriterScrolling" => self.typewriter,
             _ => false,
         }
@@ -200,6 +203,7 @@ fn command_item(label: &str, command: &str, checked: bool, cx: &App) -> Option<M
     let name = label.to_owned().into();
     let toggles = cx.try_global::<MenuToggles>();
     let disabled = crate::editor::ProseSelection::shown(cx).lacks(command).is_some()
+        || (command == "workspace::Suggesting" && !toggles.is_some_and(|t| t.can_suggest))
         || (command == "workspace::ShowCuts" && !toggles.is_some_and(|t| t.has_cuts))
         || (command == "workspace::ClosePane" && !toggles.is_some_and(|t| t.two_panes));
     Some(MenuItem::Action { name, action, os_action: None, checked, disabled })

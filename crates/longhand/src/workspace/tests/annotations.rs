@@ -2,6 +2,8 @@
 //! scene, anchored again on reopening; suggestions applied; link overrides
 //! reaching the mention index; orphans placed from the inspector.
 
+mod suggesting;
+
 use std::fs;
 use std::path::PathBuf;
 
