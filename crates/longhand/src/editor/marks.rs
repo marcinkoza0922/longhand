@@ -71,7 +71,7 @@ pub enum MarkKind {
     Closed,
     Spelling,
     Grammar,
-    /// A revision mark, in its pass's color (`docs/design/revision-tools.md`).
+    /// A previous edit, in its pass's color (`docs/design/revision-tools.md`).
     Revision(Hsla),
 }
 
@@ -162,12 +162,12 @@ impl MarkKind {
             (Self::Spelling, false) => "spelling mistakes",
             (Self::Grammar, true) => "grammar issue",
             (Self::Grammar, false) => "grammar issues",
-            (Self::Revision(_), true) => "revision mark",
-            (Self::Revision(_), false) => "revision marks",
+            (Self::Revision(_), true) => "previous edit",
+            (Self::Revision(_), false) => "previous edits",
         }
     }
 
-    /// Every kind, in [`Self::slot`]'s order; a revision mark's color and a
+    /// Every kind, in [`Self::slot`]'s order; a previous edit's color and a
     /// finding's kind and color are placeholders (a row keeps its first
     /// one's).
     const ALL: [Self; 10] = [
@@ -282,7 +282,7 @@ struct Row {
 }
 
 /// The gutter and each side of the ruler show the first mark of the most
-/// important kind, including its own finding icon or revision pass color.
+/// important kind, including its own finding icon or previous edit color.
 fn leading_mark<'a>(marks: impl DoubleEndedIterator<Item = &'a Mark>) -> Option<&'a Mark> {
     marks.rev().max_by_key(|mark| mark.kind.importance())
 }

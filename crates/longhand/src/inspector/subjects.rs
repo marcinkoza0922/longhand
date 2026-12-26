@@ -242,7 +242,26 @@ impl Inspector {
     }
 
     fn render_scene_review_tab(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
-        let mut sections = vec![self.feedback_actions(cx).into_any_element()];
+        use gpui_kit::component::button::ButtonVariants as _;
+        use crate::progress::revision::{FinishSceneReview, NextSceneReview, ReopenSceneReview};
+        use longhand_core::stats::revision::ReviewState;
+        let mut sections = Vec::new();
+        if let Some(state) = self.scene_review {
+            let label = match state {
+                ReviewState::Reviewed => "Reviewed",
+                ReviewState::Changed => "Changed since review",
+                ReviewState::Pending => "Pending",
+            };
+            let controls = h_flex().gap_1().flex_wrap()
+                .when(state != ReviewState::Reviewed, |row| row.child(Button::new("scene-reviewed").small().outline()
+                    .label("Mark scene reviewed").on_click(|_, window, cx| window.dispatch_action(FinishSceneReview.boxed_clone(), cx))))
+                .when(state != ReviewState::Pending, |row| row.child(Button::new("scene-reopen").small().ghost()
+                    .label("Reopen scene review").on_click(|_, window, cx| window.dispatch_action(ReopenSceneReview.boxed_clone(), cx))))
+                .child(Button::new("scene-next-review").small().ghost().label("Next scene to review")
+                    .on_click(|_, window, cx| window.dispatch_action(NextSceneReview.boxed_clone(), cx)));
+            sections.push(v_flex().gap_1().child(div().text_sm().child(label)).child(controls).into_any_element());
+        }
+        sections.push(self.feedback_actions(cx).into_any_element());
         if let Some(orphaned) = self.render_orphaned_annotations(c, cx) {
             sections.push(orphaned);
         }

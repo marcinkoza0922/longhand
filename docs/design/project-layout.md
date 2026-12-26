@@ -40,7 +40,7 @@ MyNovel.longhand/
     <type-plural>/<slug>.md  # entity sheets: frontmatter fields + free prose
   threads/<slug>.toml        # plotlines and subplots
   issues/<slug>.toml       # problems found in the story, with their passages (milestone 14)
-  annotations/<scene>.jsonl  # comments, suggestions, overrides, revision marks, reminders and cuts
+  annotations/<scene>.jsonl  # comments, suggestions, overrides, previous edits, reminders and cuts
   entry-annotations/<entry>.jsonl  # comments and text suggestions on a Codex sheet
   suggestions/<id>.toml        # changes and decisions
   assessments/<kind>-<item>-<key>.toml  # evidence for the last accepted assessment
@@ -53,7 +53,7 @@ MyNovel.longhand/
     checks/<slug>.md         # review question with ID, name and enabled flag
     rules.toml               # local prose checks and anchored exceptions
   stats/sessions.jsonl       # writing session history
-  stats/reviews/<scene>.jsonl # dated scene reviews by pass
+  stats/reviews/<scene>.jsonl # dated scene review decisions, last valid line wins
   snapshots.jsonl            # named drafts, their commits and omissions
   submissions/<uuid>.json    # recorded exports, snapshots and paragraph maps
 ```

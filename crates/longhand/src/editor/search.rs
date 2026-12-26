@@ -1,7 +1,7 @@
 //! What Find and Replace in Project does in an open document
 //! (`docs/design/editor/find-replace.md`): showing a match selected, and
 //! replacing matches as one undo step, so annotations follow each edit
-//! exactly and a revision pass marks them like any edit.
+//! exactly.
 
 use std::ops::Range;
 

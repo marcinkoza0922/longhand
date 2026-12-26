@@ -37,25 +37,18 @@ future = 'more'
     let mut versioning = project.manifest.versioning.clone();
     versioning.allow_large.push("plan.pdf".into());
     project.set_versioning(versioning).unwrap();
-    project.add_revision_pass("Second").unwrap();
-    project.update_revision_pass("voice", |p| p.name = "Dialogue".into()).unwrap();
-    project.delete_revision_pass("second", None).unwrap();
     let text = fs::read_to_string(path).unwrap();
     for kept in [
         "# Spelling", "future = 'keep'", "# name", "# words", "words = 80_000 # book", "daily = 600 # sprint",
         "future = 'also keep'", "# research", "[[revision.passes]] # pass one", "id = 'voice'",
-        "name = \"Dialogue\" # working title", "color = 'thread-1'", "future = 'more'",
+        "name = \"Voice\" # working title", "color = 'thread-1'", "future = 'more'",
     ] {
         assert!(text.contains(kept), "lost {kept} in {text}");
     }
     let reopened = Project::open(project.root()).unwrap();
     assert_eq!(reopened.manifest.language.dictionary, ["Mara", "Tobin"]);
     assert_eq!(reopened.manifest.versioning.allow_large, ["map.png", "plan.pdf"]);
-    assert_eq!(reopened.revision_passes().len(), 1);
-    project.update_revision_pass("voice", |p| {
-        p.extra.insert("future".into(), toml::Value::Integer(7));
-    }).unwrap();
-    assert_eq!(project.revision_pass("voice").unwrap().extra["future"].as_integer(), Some(7));
+
 }
 
 #[test]

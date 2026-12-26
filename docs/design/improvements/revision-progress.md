@@ -1,5 +1,7 @@
 # Revision progress (milestone 35, done)
 
+[Unified review](unified-review/progress.md) supersedes the pass workflow and counting rules below.
+
 A writer cuts 800 words, checks three scenes for dialogue and resolves
 a plot hole. [Progress](../editor/writing-aids.md) shows what they
 accomplished, even on a day the manuscript became shorter.

@@ -176,7 +176,7 @@ With the highlighter off, drag over a passage to select it, or extend a selectio
 - Right-click (or press `Menu` / `Shift+F10`) for **Copy**, **Add comment…**, **Suggest change…**, **Highlight** (or **Remove highlight**), **Highlight color…**, **Report issue…**, **Add to issue…** and **Edit passage**.
 - [Highlights](annotations.md#highlights) also appear in the draft. Paint over the same words in a new color to recolor them. To remove a highlight, turn off the tool, select those words and press `H`. You can undo highlight changes across scenes until you leave Review mode or the book reloads.
 - Press `M` (**Highlights**) to list or jump to them. To place an unplaced highlight, select the new words in its scene, choose it from **Highlights** and confirm.
-- Turn on **Marks** to show open comments, suggestions, findings, TODO, provisional and revision marks on the prose. Click a mark to inspect it in **Review**.
+- Turn on **Marks** to show open comments, suggestions, findings, TODO, provisional and previous edits on the prose. Click a mark to inspect it in **Review**.
 - When files change on disk while Review mode is open, it updates in place automatically.
 
 ## Splitting and merging scenes
@@ -188,7 +188,7 @@ With the highlighter off, drag over a passage to select it, or extend a selectio
 
 Nothing that belongs to the text is lost:
 
-- comments, suggestions, revision marks and findings stay with their words, in whichever scene those are;
+- comments, suggestions, previous edits and findings stay with their words, in whichever scene those are;
 - what named a scene that was merged (an event shown in it, a character's change of mind, a time after it) names the scene it is part of now;
 - after a split, what named the scene still names its first half. If an event is now shown in the second, change it on [the event's form](story.md#event-fact-and-thread-forms);
 - footnotes go with the text that refers to them.

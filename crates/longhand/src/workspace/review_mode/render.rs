@@ -257,7 +257,7 @@ impl ReviewSession {
                     .ghost()
                     .selected(self.settings.show_marks)
                     .label("Marks")
-                    .tooltip("Show or hide open comments, suggestions, findings, TODO, provisional and revision marks")
+                    .tooltip("Show or hide open comments, suggestions, findings, TODO, provisional and previous edits")
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.review_action("marks", window, cx);
                     })),
@@ -295,9 +295,14 @@ impl ReviewSession {
             )
     }
 
-    fn bottom_bar(&self, cx: &mut Context<Workspace>) -> impl IntoElement + use<> {
+    fn bottom_bar(&self, project: &longhand_core::Project, cx: &mut Context<Workspace>) -> impl IntoElement + use<> {
         let theme = cx.theme();
         let has_selection = self.range().is_some();
+        let review = self.active_scene().and_then(|id| {
+            let scene = project.scene(id)?;
+            let reviewed = project.review_state(id, scene.prose()) == longhand_core::stats::revision::ReviewState::Reviewed;
+            Some((crate::scene_title::label(scene), reviewed))
+        });
         let at_start = self.pages.first == 0;
         let at_end = self.pages.first + self.pages.count >= self.pages.lines.len();
         let select_tip = "Select a passage first";
@@ -311,6 +316,12 @@ impl ReviewSession {
             .text_color(theme.foreground)
             .border_t_1()
             .border_color(theme.border)
+            .when_some(review, |row, (title, reviewed)| {
+                let label = if reviewed { "Reopen scene review" } else { "Mark scene reviewed" };
+                row.child(div().text_sm().max_w_32().truncate().child(title.clone()))
+                    .child(Button::new("review-scene").small().ghost().label(label).tooltip(format!("{label} · {title}"))
+                    .on_click(cx.listener(move |ws, _, _, cx| ws.decide_review(!reviewed, cx))))
+            })
             .child(
                 Button::new("review-prev")
                     .small()
@@ -405,7 +416,7 @@ impl Workspace {
             .child(v_flex().mt(-pages.offset).flex_none().children(lines));
         let top = session.top_bar(cx);
         let progress = session.progress_bar(cx);
-        let bottom = session.bottom_bar(cx);
+        let bottom = session.bottom_bar(&self.project, cx);
         let focus = session.focus.clone();
         let root = v_flex()
             .id("review-mode")

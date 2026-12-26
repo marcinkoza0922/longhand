@@ -121,8 +121,7 @@ typed, a line under the list says so.
 
 - It is in the pickers for POV, threads, participants, locations, events,
   a fact's characters and sources, reference fields, **Link to…**, **Move to
-  group…**, **Move to folder…** and the type of a new entry. Start revision
-  pass… has had it since milestone 11.
+  group…**, **Move to folder…** and the type of a new entry.
 - **The writer stays where they are**: what is made is picked, not opened. A
   form can't make anything itself, so it sends the workspace a
   `create::Create` with what to make, its name and what to do with its id.

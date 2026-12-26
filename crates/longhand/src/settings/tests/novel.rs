@@ -12,7 +12,7 @@ use longhand_core::Slug;
 use longhand_core::levels::{Levels, ManuscriptSettings};
 use longhand_core::manifest::{
     AgentSettings, ExportSettings, Goals, IgnoredDiagnostic, LanguageSettings, Manifest,
-    NarrationStyle, NarrativeTense, QuoteStyle, RevisionPass, RevisionSettings, SINGLE_FORMAT,
+    NarrationStyle, NarrativeTense, QuoteStyle, SINGLE_FORMAT,
     StyleSettings, ThoughtStyle, TimelineSettings, Versioning, WorldType,
 };
 use longhand_core::research::{Convert, Downscale, ImageOverrides};
@@ -23,9 +23,9 @@ use crate::settings::keys::keys_under;
 use crate::settings::registry::{self, Control, GIT_REMOTE, Lit, Scope};
 
 /// Keys of `longhand.toml` that aren't settings: the project's identity,
-/// revision passes (managed from the Revise menu), and ignored grammar
+/// ignored grammar
 /// issues (managed inline from the diagnostic card, menu or command).
-const NOT_SETTINGS: &[&str] = &["format", "id", "revision.passes", "language.ignored"];
+const NOT_SETTINGS: &[&str] = &["format", "id", "language.ignored"];
 
 /// Levels that aren't the default.
 fn levels() -> Levels {
@@ -48,6 +48,7 @@ fn full_manifest() -> Manifest {
         versioning: Versioning { max_file_mb: 5., max_binaries_mb: 50., allow_large: vec!["a.png".into()], auto_push: true },
         manuscript: ManuscriptSettings {
             levels: levels(),
+            stage: Some(longhand_core::levels::Stage::Plan),
             style: StyleSettings {
                 narration: Some(NarrationStyle::ThirdLimited),
                 tense: Some(NarrativeTense::Past),
@@ -79,16 +80,6 @@ fn full_manifest() -> Manifest {
             deadline: Some("2027-06-30".into()),
             daily: Some(1_000),
             session: Some(500),
-            extra: toml::Table::new(),
-        },
-        revision: RevisionSettings {
-            retired_ids: Vec::new(),
-            passes: vec![RevisionPass {
-                id: slug("dialogue"),
-                name: "Dialogue".into(),
-                color: "thread-1".into(),
-                extra: toml::Table::new(),
-            }],
             extra: toml::Table::new(),
         },
         export: ExportSettings {

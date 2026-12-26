@@ -146,9 +146,6 @@ pub struct Issue {
     /// When the status last changed: RFC 3339, UTC.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status_changed: Option<String>,
-    /// The revision pass that resolved or dismissed this finding.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub status_pass: Option<Slug>,
     /// `human` or `agent:<name>`, as for annotations.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub author: String,
@@ -256,7 +253,6 @@ impl Issue {
             status: IssueStatus::Open,
             reason: None,
             status_changed: None,
-            status_pass: None,
             author: author.into(),
             created: now_rfc3339(),
             records: Vec::new(),
@@ -273,13 +269,12 @@ impl Issue {
     /// passage said, so that the finding may be raised again once that
     /// changes; any other status drops both.
     pub fn set_status(&mut self, status: IssueStatus, reason: Option<&str>) {
-        self.decide(status, reason, None, jiff::Timestamp::now());
+        self.decide(status, reason, jiff::Timestamp::now());
     }
 
-    pub(crate) fn decide(&mut self, status: IssueStatus, reason: Option<&str>, pass: Option<&Slug>, at: jiff::Timestamp) {
+    pub(crate) fn decide(&mut self, status: IssueStatus, reason: Option<&str>, at: jiff::Timestamp) {
         if self.status != status {
             self.status_changed = (!status.is_open()).then(|| crate::stats::to_second(at).to_string());
-            self.status_pass = if status.is_open() { None } else { pass.cloned() };
         }
         self.status = status;
         let dismissed = status == IssueStatus::Dismissed;

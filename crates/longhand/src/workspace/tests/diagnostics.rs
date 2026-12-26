@@ -263,6 +263,9 @@ fn stopping_and_reopening_a_large_scan_reuses_results(cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().unwrap();
     let mut project = longhand_core::Project::create(dir.path().join("novel"), "Novel").unwrap();
     let chapter = project.structure.sections.first().unwrap().id.clone();
+    let manifest = fs::read_to_string(project.root().join("longhand.toml")).unwrap();
+    let text = longhand_core::manifest::set_key(&manifest, "manuscript.stage", Some(&"proofreading".into())).unwrap();
+    project.write_manifest_text(&text).unwrap();
     let prose = "She was waitng. ".repeat(22);
     for number in 1..100 {
         let id = project.create_scene(&chapter, &format!("Scene {number}")).unwrap();

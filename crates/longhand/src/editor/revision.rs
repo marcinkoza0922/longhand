@@ -1,26 +1,4 @@
-//! Revision passes in the prose editor (`docs/design/revision-tools.md`,
-//! "Revision passes in the app"): marking the writer's edits while a pass
-//! is active, drawing the marks, and accepting or reverting them.
-//!
-//! - The workspace tells the editor the project's passes, the active one and
-//!   whether marks are shown ([`SceneEditor::set_revision_passes`],
-//!   [`SceneEditor::set_revision_pass`], [`SceneEditor::set_mark_settings`]).
-//! - Every edit of the scene's prose goes through [`SceneEditor::revision_edited`]:
-//!   with a pass active it is marked (`SceneAnnotations::mark_edit`), else
-//!   the annotations just follow it. Undo and redo replay edits without
-//!   marking them (`InputEditsEvent::is_replay`, a vendored change); the
-//!   marks an undo step touched are put back from snapshots instead
-//!   ([`SceneEditor::revision_history_replayed`]), so an edit and its mark
-//!   are one undo step. Accepting is a step of its own (an undo marker);
-//!   reverting is an edit, not marked, that drops the mark with it.
-//! - A mark's text is underlined in its pass's color; it gets a gutter icon
-//!   and a ruler tick in the annotation lane. An empty mark (deleted text) is
-//!   a thin caret-shaped bar ([`CaretMarks`]). Its hover card names the pass
-//!   and shows the original struck through, with Accept and Revert, which the
-//!   suggestion keys (Apply, Reject) also do on a mark.
-//!
-//! Only a scene's editor marks edits: an entity sheet's never gets
-//! annotations, so it has nothing to mark.
+//! Retained previous edits, their inline comparisons and undo snapshots.
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -44,10 +22,6 @@ mod tests;
 actions!(
     scene_editor,
     [
-        /// Move to the next revision mark.
-        NextRevisionMark,
-        /// Move to the previous revision mark.
-        PreviousRevisionMark,
         /// Keep the text of the revision mark under the cursor and drop the mark.
         AcceptRevisionMark,
         /// Put back the text the revision mark under the cursor replaced.
@@ -58,29 +32,8 @@ actions!(
 /// How thick a mark's underline is.
 const UNDERLINE: f32 = 2.;
 
-/// A pass's color: a slot of the semantic palette (`thread-1` …
-/// `thread-8`). The one place the editor, the status bar and the inspector
-/// turn a slot into a color.
-pub fn pass_color(slot: &str, cx: &App) -> Hsla {
-    // Until the theme's semantic palette (`crate::theme::semantic_color`)
-    // is in, the story views' thread colors use the same slots.
-    crate::story::colors::thread_color(Some(slot), 0, cx)
-}
-
-/// A revision pass as the editor shows it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PassInfo {
-    pub id: String,
-    pub name: String,
-    /// A palette slot ([`pass_color`]).
-    pub color: String,
-}
-
 #[derive(Default)]
 pub(super) struct RevisionLayer {
-    passes: Vec<PassInfo>,
-    /// The pass edits are marked with.
-    active: Option<String>,
     /// The undo step the latest edits went to, the marks as they were when
     /// it started, and the marks its edits touched.
     step: Option<u64>,
@@ -88,7 +41,7 @@ pub(super) struct RevisionLayer {
     touched: Vec<String>,
     /// Mark changes that are undo steps, by the step's id.
     history: HashMap<u64, MarkChange>,
-    /// A revert's edit is on its way: not marked, and it drops this mark.
+    /// A revert's edit is on its way and drops this mark.
     pending_revert: Option<String>,
 }
 
@@ -99,66 +52,24 @@ struct MarkChange {
     after: MarkSnapshot,
 }
 
-impl RevisionLayer {
-    pub(super) fn pass(&self, id: Option<&str>) -> Option<&PassInfo> {
-        self.passes.iter().find(|p| Some(p.id.as_str()) == id)
-    }
-
-    /// A mark's color: its pass's, or muted for a pass that's gone.
-    fn color(&self, mark: &Annotation, cx: &App) -> Hsla {
-        match self.pass(mark.pass.as_deref()) {
-            Some(pass) => pass_color(&pass.color, cx),
-            None => cx.theme().muted_foreground,
-        }
-    }
-}
-
 /// Whether an annotation is a revision mark (the hover card, the commands).
 pub(super) fn is_mark(a: &Annotation) -> bool {
     a.is_revision()
 }
 
 impl SceneEditor {
-    // ---- Settings ----------------------------------------------------------
-
-    /// The project's passes, for names and colors.
-    pub fn set_revision_passes(&mut self, passes: Vec<PassInfo>, cx: &mut Context<Self>) {
-        if self.revision.passes != passes {
-            self.revision.passes = passes;
-            if !self.defer_sync {
-                self.refresh_revision(cx);
-            }
-        }
-    }
-
-    /// The pass edits are marked with from now on; `None` stops marking.
-    pub fn set_revision_pass(&mut self, pass: Option<String>, cx: &mut Context<Self>) {
-        if self.revision.active != pass {
-            self.revision.active = pass;
-            if !self.defer_sync {
-                cx.notify();
-            }
-        }
-    }
-
-    fn refresh_revision(&mut self, cx: &mut Context<Self>) {
-        self.sync_annotation_marks(cx);
-        self.restyle(cx);
-        cx.notify();
-    }
-
     // ---- Drawing -----------------------------------------------------------
 
-    /// Underlines for the marks with text, in their passes' colors.
+    /// Underlines for the marks with text, in the muted foreground.
     pub(super) fn revision_decorations(&self, cx: &App) -> Vec<TextDecoration> {
         if !self.visibility.revisions() {
             return Vec::new();
         }
         (self.annotations.annotations.iter())
             .filter(|(a, _)| a.is_revision())
-            .filter_map(|(a, r)| {
+            .filter_map(|(_, r)| {
                 let range = r.filter(|r| !r.is_empty())?.clone();
-                let color = self.revision.color(a, cx);
+                let color = cx.theme().muted_foreground;
                 let underline =
                     UnderlineStyle { thickness: px(UNDERLINE), color: Some(color.opacity(0.9)), wavy: false };
                 Some(TextDecoration::new(range, HighlightStyle { underline: Some(underline), ..Default::default() }))
@@ -173,11 +84,11 @@ impl SceneEditor {
         }
         (self.annotations.annotations.iter())
             .filter(|(a, _)| a.is_revision())
-            .filter_map(|(a, r)| Some(Mark { range: r?.clone(), kind: MarkKind::Revision(self.revision.color(a, cx)) }))
+            .filter_map(|(_, r)| Some(Mark { range: r?.clone(), kind: MarkKind::Revision(cx.theme().muted_foreground) }))
             .collect()
     }
 
-    /// The hover card for a revision mark: the pass, the original struck
+    /// The hover card for a revision mark: the original struck
     /// through and the text now, Accept and Revert.
     pub(super) fn render_revision_card(
         &self,
@@ -189,11 +100,7 @@ impl SceneEditor {
     ) -> Stateful<Div> {
         let theme = cx.theme();
         let (muted, danger, success) = (theme.muted_foreground, theme.danger, theme.success);
-        let color = self.revision.color(mark, cx);
-        let pass = self
-            .revision
-            .pass(mark.pass.as_deref())
-            .map_or_else(|| format!("Pass “{}” (deleted)", mark.pass.as_deref().unwrap_or("?")), |p| p.name.clone());
+        let color = cx.theme().muted_foreground;
         let now = self.text.get(range.clone()).unwrap_or_default().to_owned();
         let original = mark.original.clone().unwrap_or_default();
         let what = match (original.is_empty(), now.is_empty()) {
@@ -202,34 +109,44 @@ impl SceneEditor {
             (false, false) => "changed",
         };
         let change = h_flex()
+            .child("Before")
+            .when(original.is_empty(), |row| row.child("—"))
+
             .flex_wrap()
             .gap_x_2()
             .items_baseline()
             .when(!original.is_empty(), |this| {
                 this.child(div().line_through().text_color(danger).child(excerpt(&original, 160)))
             })
-            .when(!original.is_empty() && !now.is_empty(), |this| this.child(div().text_color(muted).child("→")))
+            .child(div().text_color(muted).child("Current"))
+            .when(now.is_empty(), |row| row.child("—"))
             .when(!now.is_empty(), |this| {
                 this.child(div().font_medium().text_color(success).child(excerpt(&now, 160)))
             });
         let id = mark.id.clone();
+        let reviewed = mark.clone();
+        let location = range.clone();
         let buttons = h_flex()
             .pt_1()
             .gap_1()
-            .child(self.card_button("revision-accept", "Accept", &ApplySuggestion, window, cx, {
+            .child(self.card_button("revision-accept", "Keep change", &ApplySuggestion, window, cx, {
                 let id = id.clone();
                 move |this, _, cx| this.accept_revision_mark(&id, cx)
             }))
-            .child(self.card_button("revision-revert", "Revert", &RejectSuggestion, window, cx, {
-                move |this, window, cx| this.revert_revision_mark(&id, window, cx)
+            .child(self.card_button("revision-revert", "Revert change", &RejectSuggestion, window, cx, {
+                move |this, window, cx| {
+                    if this.annotations.annotations.get(&id) == Some(&reviewed) && this.annotations.annotations.range(&id) == Some(location.clone()) {
+                        this.revert_revision_mark(&id, window, cx);
+                    }
+                }
             }));
         super::annotations::glow_card(card, color).child(
             h_flex()
                 .gap_2()
                 .items_center()
                 .child(div().flex_none().size(px(8.)).rounded_full().bg(color))
-                .child(div().font_semibold().child(pass))
-                .child(div().text_xs().text_color(muted).child(format!("{what} · {}", time_label(&mark.created)))),
+                .child(div().font_semibold().child("Previous edit"))
+                .child(div().text_xs().text_color(muted).child(format!("{what} · {} · {}", super::annotations::author_label(&mark.author), time_label(&mark.created)))),
         )
         .child(change)
         .child(buttons)
@@ -238,11 +155,10 @@ impl SceneEditor {
     // ---- Following edits ---------------------------------------------------
 
     /// Before a batch of edits: start a new undo step's record if the edits
-    /// went to a new one. Returns the pass to mark them with: none for
-    /// undo and redo, a revert, or an editor without annotations.
-    pub(super) fn begin_revision_edits(&mut self, replay: bool, cx: &App) -> Option<String> {
+    /// went to a new one.
+    pub(super) fn begin_revision_edits(&mut self, replay: bool, cx: &App) {
         if replay || !self.annotations.enabled() {
-            return None;
+            return;
         }
         let step = self.state.read(cx).last_undo_step();
         if step.is_none() || step != self.revision.step {
@@ -250,21 +166,8 @@ impl SceneEditor {
             self.revision.step_start = self.annotations.annotations.revision_marks();
             self.revision.touched.clear();
         }
-        if self.revision.pending_revert.is_some() {
-            return None;
-        }
-        self.revision.active.clone()
     }
 
-    /// One edit while `pass` is active: `range` of `before` became
-    /// `new_text`. The annotations follow it and it is marked.
-    pub(super) fn mark_revision_edit(&mut self, before: &str, range: Range<usize>, new_text: &str, pass: &str) {
-        let touched = self.annotations.annotations.mark_edit(before, range, new_text, pass);
-        self.revision.touched.extend(touched);
-    }
-
-    /// One edit, not marked: `range` was replaced by `new_len` bytes. The
-    /// annotations follow it.
     pub(super) fn follow_edit(&mut self, range: Range<usize>, new_len: usize) {
         let touched = self.annotations.edited(range, new_len);
         self.revision.touched.extend(touched);

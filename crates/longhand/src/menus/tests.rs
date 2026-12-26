@@ -180,21 +180,9 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
         let menus_two_panes = build(Options { project: true, mnemonics: false }, cx);
         assert_eq!(close_pane_disabled(find(&menus_two_panes, "View")), Some(false));
         cx.set_global(super::MenuToggles::default());
-        assert_eq!(
-            labels(submenu(story, "Revision Pass")),
-            [
-                "Start Revision Pass…",
-                "Stop Revision Pass",
-                "Finish Scene Review",
-                "Reopen Scene Review",
-                "Next Scene to Review",
-                "-",
-                "Accept All Marks in a Pass…",
-                "Rename Pass…",
-                "Recolor Pass…",
-                "Delete Pass…"
-            ]
-        );
+        for action in ["Mark Scene Reviewed", "Reopen Scene Review", "Next Scene to Review"] {
+            assert!(labels(story).iter().any(|label| label == action));
+        }
         assert!(labels(story).iter().any(|label| label == "Report Issue…"));
         assert!(labels(story).iter().any(|label| label == "Accept Suggestion in Issues"));
         assert_eq!(
@@ -308,7 +296,7 @@ fn marks_menu_checks_the_visible_kinds(cx: &mut TestAppContext) {
             labels(submenu(find(&menus, "View"), "Marks")).into_iter().filter(|s| s.ends_with(" *")).collect::<Vec<_>>()
         };
         cx.set_global(marks);
-        assert_eq!(checked(cx), ["Entry Links *", "Comments *", "Highlights *", "Findings *", "Revision Marks *", "Spelling and Grammar *"]);
+        assert_eq!(checked(cx), ["Entry Links *", "Comments *", "Highlights *", "Findings *", "Previous Edits *", "Spelling and Grammar *"]);
         cx.set_global(MarkSettings { clean_page: true, ..marks });
         assert_eq!(checked(cx), ["Hide All Marks *", "Highlights *"]);
     });

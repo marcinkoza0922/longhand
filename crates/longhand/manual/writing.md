@@ -68,11 +68,11 @@ quotes and scene breaks. Plain text notes keep all punctuation visible.
 <!-- keywords: marks hidden, hide annotations, underlines, gutter, ruler -->
 
 Press {workspace::ToggleCleanPage} or choose **View › Marks › Hide All Marks**
-to hide or show entry links, comments, suggestions, findings, revision marks
+to hide or show entry links, comments, suggestions, findings, previous edits
 and spelling and grammar marks in both panes. New projects start with Clean
 page on so you can write without distraction. The icons beside the text and
 the ticks on the scrollbar disappear while it is on; marks still follow your
-edits, and an active revision pass keeps marking them.
+edits.
 
 **View › Marks** also has a switch for each kind. Choosing a kind on a clean
 page shows it and leaves Hide all marks.
@@ -280,7 +280,7 @@ Type the replacement in the second field. **Replace** (`Enter` in that field, or
 
 - With `AB`, *Matching case* ({search::TogglePreserveCase}, on unless Match case is), the replacement follows the case of each match: replacing `harbour` with `port` makes `Harbour` into `Port` and `HARBOUR` into `PORT`.
 - With a regular expression, `$1` or `${name}` in the replacement is what the group matched: `(\w+) Calder` replaced with `$1 Kader`.
-- In the open document, a replacement is an edit like any other: **Undo** takes it back (Replace all in it is one step). In other documents, the file is changed directly. Either way, comments, suggestions and links stay on the text they were on, and in a [revision pass](revision.md) replacements are marked like any edit.
+- In the open document, a replacement is an edit like any other: **Undo** takes it back (Replace all in it is one step). In other documents, the file is changed directly. Either way, comments, suggestions and links stay on the text they were on.
 - Replace all saves everything and makes one commit of it, such as "Replace “Calder” with “Kader”: 42 in 17 scenes", so [History](files.md#history) can show it and put it back as a whole.
 
 ## Images and spreads

@@ -46,7 +46,7 @@ const TELLING_QUOTE: usize = 32;
 
 /// Prose to attach anchors to, with its characters indexed on first use.
 pub(super) struct Prose<'a> {
-    text: &'a str,
+    pub(super) text: &'a str,
     /// The characters and the byte offset of each, plus `text.len()` at the end.
     chars: OnceCell<(Vec<char>, Vec<usize>)>,
 }

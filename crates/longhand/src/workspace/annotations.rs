@@ -134,10 +134,10 @@ impl Workspace {
             let scene = self.review_mode_active_scene()?;
             let file = self.project.scene(&scene)?;
             let notes = self.project.annotations(&scene);
-            return Some(AnnotationList::new(&notes, file.prose()).with_passes(&self.pass_infos()));
+            return Some(AnnotationList::new(&notes, file.prose()));
         }
         let editor = self.annotated_editor(cx)?.read(cx);
-        Some(AnnotationList::new(editor.annotations(), &editor.text(cx)).with_passes(&self.pass_infos()))
+        Some(AnnotationList::new(editor.annotations(), &editor.text(cx)))
     }
 
     pub(super) fn on_add_comment(&mut self, _: &AddComment, window: &mut Window, cx: &mut Context<Self>) {

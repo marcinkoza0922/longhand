@@ -122,14 +122,14 @@ Settings"); click it to search there instead, and Settings do the same the
 other way. Escape clears the search, then closes the dialog; so does
 **Close**.
 
-In a [series](structure.md#writing-a-series), use the selector at the top of
+For an explicit manuscript or a [series](structure.md#writing-a-series), use the selector at the top of
 **This manuscript** to edit project defaults or just one book. When a book is
 selected, blank fields inherit project values. Reset a value to restore that
 default.
 
 The pages under **This manuscript**:
 
-- **Manuscript** sets the title, author, narration style, narrative tense,
+- **Manuscript** sets the title, author, [stage](goals.md#stage), narration style, narrative tense,
   world type, era and setting, dialogue quotes, internal thought style, and
   genre and tone.
 - **Agent instructions** toggles prebaked review guidelines and edits your

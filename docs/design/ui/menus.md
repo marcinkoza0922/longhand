@@ -82,7 +82,7 @@ Clear formatting, Use Theme Colors on Screen · Quote (`Ctrl+Alt+Q`), Scene Brea
 Mode (`Ctrl+Alt+Z`),
 Review Mode, Typewriter Scrolling (panels, modes and typewriter scrolling
 are checked while active), Marks ▸ Hide All Marks (`Ctrl+Alt+H`),
-Entry Links, Comments, Suggestions, Findings, Revision Marks, Spelling and
+Entry Links, Comments, Suggestions, Findings, Previous Edits, Spelling and
 Grammar, Zoom ▸ Zoom In (`Ctrl+=`), Zoom Out (`Ctrl+-`), Reset Zoom
 (`Ctrl+0`) · Color Theme… (`Ctrl+K Ctrl+T`), Keymap ▸ Standard, Helix, Vim
 (checked: the active one).
@@ -99,8 +99,8 @@ Editor, Other Pane (`F6`), Inspector, Bottom Panel (`Ctrl+1`–`Ctrl+4`).
 enabled when the cursor is on a linked name), Review
 Mentions…, Mark Reviewed (`Ctrl+Alt+Enter`), Mark Up to Date · Highlight (`Ctrl+H`), Highlight Color…, Add Comment
 (`Ctrl+Alt+M`), Suggest Change (`Ctrl+Alt+Shift+M`), Issues (`Ctrl+Shift+R`),
-Spelling and Grammar (`Ctrl+Shift+D`), Revision Pass ▸ (Start, Stop,
-Finish/Reopen/Next Scene Review, Accept All/Rename/Recolor/Delete Pass),
+Spelling and Grammar (`Ctrl+Shift+D`), Mark Scene Reviewed, Reopen Scene Review,
+Next Scene to Review,
 Report Issue…, Add to Issue…, Resolve Issue, Dismiss Issue…, Reopen Issue, Delete Issue…,
 Accept Suggestion in Issues, Reject Suggestion in Issues,
 Agent ▸ (Undo Agent Task…, Open Agent, Choose Agent… · Agent Instructions…) · Edit Structure…, Manage
@@ -181,7 +181,6 @@ Settled while building it:
 - **The welcome screen** links to the manual, every command and Settings,
   with the active keymap's keys ([UI](README.md#the-welcome-screen)).
 - **The status bar is clickable.** The word count opens Progress, the
-  revision pass opens Start Revision Pass,
   and a keymap or config problem opens a list of the problems (a click on
   one opens Settings at the setting, for config problems).
   Built: keymap and `config.toml` problems, which only went to the

@@ -38,7 +38,7 @@ impl ReviewSession {
 }
 
 impl Workspace {
-    pub(super) fn verify_review_target(&self, scene: &Slug, range: &Range<usize>, cx: &App) -> Result<(), String> {
+    pub(in crate::workspace) fn verify_review_target(&self, scene: &Slug, range: &Range<usize>, cx: &App) -> Result<(), String> {
         let Some(session) = &self.review_mode.open else {
             return Err("Review mode is closed.".into());
         };

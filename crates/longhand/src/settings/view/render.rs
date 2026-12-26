@@ -109,7 +109,7 @@ impl SettingsView {
                 .ghost()
                 .xsmall()
                 .label("Reset")
-                .tooltip(format!("Back to the default: {}", default_label(setting)))
+                .tooltip(if setting.key == "manuscript.stage" { "Reset stage".into() } else { format!("Back to the default: {}", default_label(setting)) })
                 .on_click(cx.listener(move |this, _, _, cx| this.reset(setting, cx)))
         });
         let active = focus.contains_focused(window, cx) || self.row_dropdown_open(setting.key, cx);
@@ -137,6 +137,9 @@ impl SettingsView {
                             .min_w(px(200.))
                             .gap_0p5()
                             .child(title)
+                            .when_some((setting.key == "manuscript.stage").then(|| self.source.inherited(setting.key, cx)).flatten(), |column, inherited| {
+                                column.child(div().text_xs().text_color(muted).child(inherited))
+                            })
                             .when(!setting.description.is_empty(), |column| {
                                 column.child(div().text_sm().text_color(muted).child(setting.description))
                             })

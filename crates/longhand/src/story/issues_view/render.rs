@@ -69,7 +69,7 @@ impl IssuesView {
         let list = uniform_list("issues-list", self.visible.len(), cx.processor(Self::render_rows))
             .size_full()
             .track_scroll(&self.scroll);
-        let groups = Group::ALL.into_iter().filter_map(|group| {
+        let groups = self.model.groups(&self.filters.scope, self.order).into_iter().filter_map(|group| {
             let count = self.rows.iter().filter(|r| r.group == group).count();
             if count == 0 {
                 return None;
@@ -82,6 +82,7 @@ impl IssuesView {
                     .small()
                     .label(format!("{marker} {} · {count}", group.label()))
                     .on_click(cx.listener(move |this, _, _, cx| {
+                        if !this.chosen.contains(&group) { this.chosen.push(group); }
                         if collapsed {
                             this.collapsed.retain(|g| *g != group);
                         } else {

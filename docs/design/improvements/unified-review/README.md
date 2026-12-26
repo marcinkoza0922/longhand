@@ -1,6 +1,6 @@
 # Unified review and manuscript stages
 
-**Implementation specification · Phase 5** · Source baseline `1425c183`
+**Implementation specification · Phase 6** · Source baseline `1425c183`
 
 The writer notices a contradiction in chapter eight. They flag the passage,
 attach a character’s eye color from the Codex, discuss it with a reader and

@@ -159,7 +159,11 @@ words = 12345
     assert_eq!(p.book_goals(Some(&new)).daily, p.manifest.goals.daily);
     assert!(p.book_settings(Some(&second)).is_none());
     let chapter = slug("the-admiralty");
+    let text = crate::manifest::edit::set_key(&fs::read_to_string(&path).unwrap(), &format!("manuscript.books.{new}.stage"), Some(&"editing".into())).unwrap();
+    p.write_manifest_text(&text).unwrap();
+    assert_eq!(p.effective_stage(p.manuscript_of(&chapter).map(|s| &s.id)), crate::levels::Stage::Draft);
     p.move_section(&chapter, Some(&new)).unwrap();
+    assert_eq!(p.effective_stage(p.manuscript_of(&chapter).map(|s| &s.id)), crate::levels::Stage::Editing);
     let mut p = Project::open(dir.path()).unwrap();
     assert_eq!(export(&p, Some(&new)).chapters.len(), 2);
     assert_eq!(export(&p, Some(&first)).chapters.len(), 1);
@@ -203,4 +207,45 @@ fn check_packages(first: &Book, sequel: &Book) {
     for link in [r##"href="#fn1""##, r#"id="fn1""#, r##"href="#fnref1""##, r#"id="fnref1""#] {
         assert!(chapter.contains(link), "{link} missing from {chapter}");
     }
+}
+
+#[test]
+fn stage_inheritance_and_explicit_draft_follow_books() {
+    use crate::levels::Stage;
+    let dir = tempfile::tempdir().unwrap();
+    let mut project = Project::create(dir.path(), "Harbour").unwrap();
+    let scene = slug("untitled-scene");
+    let before = export(&project, None);
+    let goals = project.manifest.goals.clone();
+    let feedback = project.review(None).0;
+    let path = project.root().join(MANIFEST_FILE);
+    let text = fs::read_to_string(&path).unwrap();
+    assert!(!text.contains("stage ="));
+    assert_eq!(project.effective_stage(None), Stage::Draft);
+    for stage in Stage::ALL {
+        let edited = crate::manifest::edit::set_key(&text, "manuscript.stage", Some(&stage.key().into())).unwrap();
+        project.write_manifest_text(&edited).unwrap();
+        assert_eq!(Project::open(dir.path()).unwrap().effective_stage(None), stage);
+        assert_eq!(export(&project, None), before);
+        assert_eq!(project.manifest.goals, goals);
+        assert_eq!(project.review(None).0, feedback);
+    }
+    assert!(project.write_manifest_text(&crate::manifest::edit::set_key(&text, "manuscript.stage", Some(&"unknown".into())).unwrap()).is_err());
+    let first = project.convert_to_series("Harbour").unwrap();
+    let edited = fs::read_to_string(&path).unwrap().replace("stage = \"complete\"", "stage = \"revision\"");
+    let key = format!("manuscript.books.{first}.stage");
+    let edited = crate::manifest::edit::set_key(&edited, &key, Some(&"draft".into())).unwrap();
+    project.write_manifest_text(&edited).unwrap();
+    assert_eq!(project.effective_stage(Some(&first)), Stage::Draft);
+    let second = project.create_section(&slug("manuscript"), "Second", Some(&first)).unwrap();
+    let third = project.create_section(&slug("manuscript"), "Third", Some(&second)).unwrap();
+    assert_eq!(project.effective_stage(Some(&second)), Stage::Revision);
+    assert_eq!(project.effective_stage(Some(&third)), Stage::Revision);
+    let renamed = slug("new-harbour");
+    project.change_section_id(&first, &renamed).unwrap();
+    assert_eq!(project.effective_stage(Some(&renamed)), Stage::Draft);
+    assert_eq!(project.scene_manuscript(&scene).unwrap().id, renamed);
+    let edited = crate::manifest::edit::set_key(&fs::read_to_string(&path).unwrap(), &format!("manuscript.books.{renamed}.stage"), None).unwrap();
+    project.write_manifest_text(&edited).unwrap();
+    assert_eq!(project.effective_stage(Some(&renamed)), Stage::Revision);
 }

@@ -155,10 +155,10 @@ pub(super) fn collect(p: &Project, q: &Query) -> Result<Input, String> {
         Source::Sessions => sessions(p, &selected, shared, &mut input)?,
         Source::Reviews => {
             for place in places {
-                for (pass, at, hash) in p.latest_reviews(place.scene) {
+                if let Some((at, hash)) = p.latest_review(place.scene) {
                     let changed = hash.and_then(|hash| p.scene(place.scene).map(|s| crate::story::stale::prose_hash(s.prose()) != hash));
-                    input.add(Link::scene(format!("{}/{pass}", place.scene), place.scene, None), json!({
-                        "scene": place.scene, "pass": pass, "date": at.to_string(), "finished": hash.is_some(), "changed": changed,
+                    input.add(Link::scene(place.scene.to_string(), place.scene, None), json!({
+                        "scene": place.scene, "date": at.to_string(), "finished": hash.is_some(), "changed": changed,
                     }))?;
                 }
             }

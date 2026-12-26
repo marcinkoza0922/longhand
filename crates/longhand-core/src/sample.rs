@@ -94,16 +94,6 @@ calendar = "calder"
 words = 60000
 daily = 600
 session = 500
-
-[[revision.passes]]
-id = "trim"
-name = "Pass 1 – trim"
-color = "thread-1"
-
-[[revision.passes]]
-id = "dialogue"
-name = "Pass 2 – dialogue"
-color = "thread-3"
 "#;
 
 /// Make the sample novel in `dir`, which must not exist or be empty. Its

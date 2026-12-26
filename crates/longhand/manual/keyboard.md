@@ -340,9 +340,10 @@ Every command, with its key in your keymap.
 | **Import theme…** | {workspace::ImportTheme} |
 | **Open progress** | {workspace::OpenProgress} |
 | **Set session goal…** | {workspace::SetSessionGoal} |
-| **Start revision pass…** | {workspace::StartRevisionPass} |
-| **Stop revision pass** | {workspace::StopRevisionPass} |
-| **Accept all marks in a pass…** | {workspace::AcceptAllMarksOfPass} |
+| **Mark scene reviewed** | {workspace::FinishSceneReview} |
+| **Reopen scene review** | {workspace::ReopenSceneReview} |
+| **Next scene to review** | {workspace::NextSceneReview} |
+| **Set daily review goal…** | {workspace::SetRevisionGoal} |
 
 ### The editor
 

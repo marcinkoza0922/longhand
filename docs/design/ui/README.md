@@ -139,7 +139,7 @@ The app, its messages and the manual say (milestone 19):
 | Drop unsaved edits or a draft | **Discard** | `Discard changes`. |
 | Approve or turn down a proposal | **Accept** / **Reject** | In Issues. |
 | Approve or turn down a suggestion | **Apply** / **Reject** | In annotation cards and Scene review. |
-| Approve or undo a revision-pass mark | **Accept** / **Revert** | In the revision bar. |
+| Decide a previous edit | **Keep change** / **Revert change** | In Issues and Review. |
 | Close out a comment or fixed finding | **Resolve** | Findings that aren't a problem use **Dismiss**. |
 | Mark an agent-authored item as checked | **Mark reviewed** | `workspace::MarkConfirmed` (`agent` → `confirmed`). |
 | Clear staleness after checking changed scenes | **Mark up to date** | `workspace::MarkUpToDate` (distinct from **Mark reviewed**). |

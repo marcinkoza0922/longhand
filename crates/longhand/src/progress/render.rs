@@ -18,6 +18,7 @@ use crate::story::toolbar::header;
 use crate::workspace::format_count;
 
 mod revision;
+mod stage;
 
 #[derive(Clone, Copy)]
 pub(super) struct Colors {
@@ -268,13 +269,11 @@ impl Render for ProgressView {
             .pt_4()
             .pb_8()
             .gap_6();
-        let column = if let Some(revision) = &self.data.revision {
-            self.render_revision(column, revision, c, cx)
+        let column = column.child(self.stage_summary(c, cx));
+        let column = if self.data.settings.revision {
+            self.render_revision(column, &self.data.revision, c, cx)
         } else {
             column.child(self.render_manuscript(c))
-                .when_some(self.proofreading.as_ref(), |column,(count,status)| {
-                    column.child(div().text_sm().child(format!("Proofreading · {count} spelling and grammar results · {}",status.label())))
-                })
                 .child(self.render_tiles(c))
                 .when(!self.data.settings.hide_streak, |column| column.child(
                     div().text_sm().text_color(c.muted)

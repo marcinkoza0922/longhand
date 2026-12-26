@@ -213,7 +213,6 @@ impl Workspace {
             .children(mode.map(|m| div().min_w(px(64.)).font_semibold().text_color(theme.foreground).child(m)))
             .child(Self::render_word_counts(counts, cx))
             .children(self.render_session_status(cx))
-            .children(self.render_revision_status(cx))
             .children(reminder_badge)
             .child(div().flex_1())
             .children(self.notice.clone().map(|n| {

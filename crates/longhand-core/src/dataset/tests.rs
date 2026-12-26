@@ -155,14 +155,13 @@ fn reopened_reviews_link_to_the_saved_scene_without_writes() {
     let root = tempfile::tempdir().unwrap();
     let mut p = crate::sample::create(root.path()).unwrap();
     let scene = slug("the-letter");
-    let pass = slug("trim");
     let now = jiff::Timestamp::now();
-    p.set_scene_review(&scene, &pass, true, now).unwrap();
+    p.set_scene_review(&scene, true, now).unwrap();
     let q = Query { source: Source::Reviews, ..Query::default() };
     assert_eq!(table(&p, &q).rows[0].values["changed"], false);
     p.save_scene_prose(&scene, "Same *word* twice. Same word again.").unwrap();
     assert_eq!(table(&p, &q).rows[0].values["changed"], true);
-    p.set_scene_review(&scene, &pass, false, now).unwrap();
+    p.set_scene_review(&scene, false, now).unwrap();
     let t = table(&p, &q);
     assert_eq!(t.total_rows, 1);
     assert_eq!(t.rows[0].values["finished"], false);
@@ -171,4 +170,3 @@ fn reopened_reviews_link_to_the_saved_scene_without_writes() {
     assert_eq!(saved.unwrap(), t);
     assert!(!p.root().join("AGENTS.md").exists());
 }
-

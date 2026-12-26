@@ -132,7 +132,7 @@ fn data_from_a_project() {
     fs::write(&path, lines).unwrap();
 
     let running = session("2026-12-14T09:00:00Z", "untitled-scene", 4);
-    let data = Data::build(&project, Some(&running), at("2026-12-14T12:00:00Z"), TimeZone::UTC, Default::default(), None);
+    let data = Data::build(&project, Some(&running), at("2026-12-14T12:00:00Z"), TimeZone::UTC, Default::default());
     assert_eq!(data.chapters.len(), 2);
     assert_eq!((data.chapters[0].words, data.chapters[0].goal), (4, Some(2500)), "the scenes' goals add up");
     assert_eq!((&data.chapters[1].id, data.chapters[1].goal), (&other, None));
@@ -146,7 +146,7 @@ fn data_from_a_project() {
 
     // An empty running session isn't listed.
     let empty = Session::start(at("2026-12-14T11:00:00Z"), None);
-    let data = Data::build(&project, Some(&empty), at("2026-12-14T12:00:00Z"), TimeZone::UTC, Default::default(), None);
+    let data = Data::build(&project, Some(&empty), at("2026-12-14T12:00:00Z"), TimeZone::UTC, Default::default());
     assert!(!data.sessions[0].1);
     assert_eq!(data.progress.today_words, 0);
 }

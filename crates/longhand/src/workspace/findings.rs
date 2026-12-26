@@ -244,9 +244,8 @@ impl Workspace {
     pub(super) fn set_finding_status(&mut self, id: &Slug, status: IssueStatus, reason: Option<&str>, cx: &mut Context<Self>) {
         // Its passages' text as the writer has it now.
         self.save_now(cx);
-        let pass = self.active_pass().map(|p| p.id.clone());
         let now = self.writing.clock.now(cx);
-        match self.project.set_finding_status_in_pass(id, status, reason, pass.as_ref(), now) {
+        match self.project.set_finding_status_at(id, status, reason, now) {
             Ok(()) => {
                 let done = match status {
                     IssueStatus::Open => "Reopened",

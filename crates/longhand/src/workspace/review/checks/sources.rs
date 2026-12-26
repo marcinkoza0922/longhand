@@ -187,8 +187,7 @@ impl Workspace {
             }
         }
         if let Some(view) = self.progress_view() {
-            let count = model.rows.iter().filter(|r| r.diagnostic.is_some()).count();
-            view.update(cx, |view, cx| view.set_proofreading(count, model.checking.clone(), cx));
+            view.update(cx, |view, cx| view.set_feedback(model.clone(), cx));
         }
         self.inspector_dirty = true;
         cx.notify();

@@ -6,8 +6,8 @@
 //! and a record are saved, changed through the project and reopened).
 //! Other documents are changed through `longhand-core`
 //! ([`longhand_core::Project::replace_text`]), which moves their
-//! annotations as an edit in the app would. In an active revision pass,
-//! both mark the replacements. Replace all commits what was there first,
+//! annotations as an edit in the app would.
+//! Replace all commits what was there first,
 //! then the replacement as one commit of its own.
 
 use gpui_kit::component::WindowExt as _;
@@ -177,7 +177,6 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Result<usize, String> {
-        let pass = self.revision_pass.clone();
         if !self.open_is(doc) {
             let old_note = match doc {
                 DocRef::Note(path) | DocRef::NoteFolder(path) => NotePath::from_project(path),
@@ -188,7 +187,7 @@ impl Workspace {
                 | DocRef::Fact(_)
                 | DocRef::Thread(_) => None,
             };
-            let n = self.project.replace_text(doc, edits, pass.as_deref()).map_err(|e| e.to_string())?;
+            let n = self.project.replace_text(doc, edits).map_err(|e| e.to_string())?;
             if let Some(old) = old_note
                 && let Some(new_path) = renamed_note_path(doc, &old, edits)
             {
@@ -213,7 +212,7 @@ impl Workspace {
                 | DocRef::NoteFolder(_) => None,
             };
             let fields: Vec<Replacement> = fields.into_iter().cloned().collect();
-            self.project.replace_text(doc, &fields, pass.as_deref()).map_err(|e| e.to_string())?;
+            self.project.replace_text(doc, &fields).map_err(|e| e.to_string())?;
             if let Some(old) = old_note
                 && let Some(new_path) = renamed_note_path(doc, &old, &fields)
             {

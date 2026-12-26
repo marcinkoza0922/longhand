@@ -29,8 +29,8 @@ use gpui_kit::component::select::{SelectEvent, SelectState};
 use gpui_kit::*;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use longhand_core::levels::Level;
-use longhand_core::manifest::{Goals, RevisionPass};
+use longhand_core::levels::{Level, Stage};
+use longhand_core::manifest::Goals;
 use longhand_core::stats::{self, Session};
 use longhand_core::{Project, Slug};
 
@@ -70,7 +70,13 @@ actions!(
 pub struct Data {
     pub progress: stats::Progress,
     pub settings: revision::Settings,
-    pub revision: Option<revision::Revision>,
+    pub revision: revision::Revision,
+    pub stage: Stage,
+    pub explicit: bool,
+    pub planning: (usize, usize),
+    pub scene_words: usize,
+    pub snapshot: Option<String>,
+    pub can_snapshot: bool,
     pub books: Vec<(String, usize, Goals)>,
     pub chapters: Vec<ChapterRow>,
     /// What the chapters are called: the novel's lowest level.
@@ -100,7 +106,7 @@ impl Data {
     /// running session, at `now` in `tz`.
     pub fn build(
         project: &Project, running: Option<&Session>, now: Timestamp, tz: TimeZone,
-        settings: revision::Settings, pass: Option<&RevisionPass>,
+        settings: revision::Settings,
     ) -> Self {
         let (mut sessions, problems) = match stats::read(project.root()) {
             Ok((sessions, problems)) => (sessions, problems.into_iter().map(|p| p.message).collect()),
@@ -111,7 +117,25 @@ impl Data {
             sessions.push(running.clone());
         }
         let progress = stats::progress(&sessions, &project.manifest.goals, project.manuscript_word_count(), now, &tz);
-        let revision = settings.revision.then(|| revision::Revision::build(project, &sessions, &tz, &settings, pass));
+        let revision = revision::Revision::build(project, &sessions, &tz, &settings);
+        let book = revision.active_book.as_ref();
+        let stage = project.effective_stage(book);
+        let explicit = book.map_or(project.manifest.manuscript.stage.is_some(), |id| {
+            project.book_settings(Some(id)).is_some_and(|settings| settings.stage.is_some())
+        });
+        let mut planning = (0, 0);
+        let mut scene_words = 0;
+        for row in &revision.report.scenes {
+            if let Some(scene) = project.scene(&row.scene) {
+                scene_words += project.scene_word_count(&row.scene);
+                let meta = scene.meta();
+                planning.0 += usize::from(!meta.synopsis.trim().is_empty());
+                planning.1 += usize::from(matches!(meta.status, longhand_core::scene::SceneStatus::Idea | longhand_core::scene::SceneStatus::Outline));
+            }
+        }
+        let snapshot = (stage == Stage::Complete).then(|| {
+            longhand_core::vcs::snapshot::list(project.root()).ok()?.into_iter().max_by_key(|(item, _)| item.time).map(|(item, _)| item.name)
+        }).flatten();
         let books = project.manuscripts().map(|s| {
             (s.title.clone(), project.section_word_count(&s.id), project.book_goals(Some(&s.id)))
         }).collect();
@@ -141,7 +165,7 @@ impl Data {
         recent.truncate(RECENT_SESSIONS);
         let scene_titles = project.scenes().map(|(id, s)| (id.to_string(), crate::scene_title::label(s))).collect();
         let level = project.levels().chapter_level().clone();
-        Self { progress, settings, revision, books, chapters, level, sessions: recent, scene_titles, problems, tz }
+        Self { progress, settings, revision, stage, explicit, planning, scene_words, snapshot, can_snapshot: false, books, chapters, level, sessions: recent, scene_titles, problems, tz }
     }
 }
 
@@ -233,25 +257,22 @@ pub struct ProgressView {
     fields: Vec<(GoalField, Entity<InputState>)>,
     /// The goals changed: the fields follow on the next render.
     fields_stale: bool,
-    pass_select: Entity<SelectState<ChoiceDelegate<String>>>,
-    pass_delegate: ChoiceDelegate<String>,
+    stage_select: Entity<SelectState<ChoiceDelegate<Stage>>>,
     scope_select: Entity<SelectState<ChoiceDelegate<Slug>>>,
     scope_delegate: ChoiceDelegate<Slug>,
     revision_stale: bool,
-    proofreading: Option<(usize,crate::story::issues_view::Checking)>,
+    feedback: std::rc::Rc<crate::story::issues_view::Model>,
     _subscriptions: Vec<Subscription>,
 }
 
 impl EventEmitter<StoryEvent> for ProgressView {}
 
 impl ProgressView {
-    pub(crate) fn set_proofreading(&mut self,count:usize,checking:Option<crate::story::issues_view::Checking>,cx:&mut Context<Self>) {
-        let next = checking.map(|status|(count,status));
-        if next != self.proofreading {
-            self.proofreading = next;
-            cx.notify();
-        }
+    pub(crate) fn set_feedback(&mut self, model: std::rc::Rc<crate::story::issues_view::Model>, cx: &mut Context<Self>) {
+        self.feedback = model;
+        cx.notify();
     }
+
     pub fn new(data: Data, goals: Goals, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut fields = Vec::new();
         let mut subscriptions = Vec::new();
@@ -267,30 +288,19 @@ impl ProgressView {
             }));
             fields.push((field, input));
         }
-        let (pass_delegate, pass_value) = revision::pass_choices(data.revision.as_ref());
-        let pass_select = cx.new(|cx| {
-            let mut state = SelectState::new(pass_delegate.clone(), None, window, cx).searchable(true);
-            if let Some(value) = pass_value {
-                state.set_selected_value(&value, window, cx);
-            }
+        let stage_select = cx.new(|cx| {
+            let mut state = SelectState::new(revision::stage_choices(), None, window, cx);
+            state.set_selected_value(&ChoiceValue::Item(data.stage), window, cx);
             state
         });
-        subscriptions.push(cx.subscribe_in(
-            &pass_select,
-            window,
-            |this, _, event: &SelectEvent<ChoiceDelegate<String>>, window, cx| {
-                let SelectEvent::Confirm(Some(choice)) = event else { return };
-                match choice.clone() {
-                    ChoiceValue::Item(id) => cx.emit(StoryEvent::SelectRevisionPass(id)),
-                    ChoiceValue::Create(name) => {
-                        this.sync_revision_selects(window, cx);
-                        cx.emit(StoryEvent::CreateRevisionPass(name));
-                    }
-                    ChoiceValue::None => {}
-                }
-            },
-        ));
-        let (scope_delegate, scope_value) = revision::scope_choices(data.revision.as_ref());
+        subscriptions.push(cx.subscribe(&stage_select, |this, _, event: &SelectEvent<ChoiceDelegate<Stage>>, cx| {
+            if let SelectEvent::Confirm(Some(ChoiceValue::Item(stage))) = event {
+                cx.emit(StoryEvent::SetStage(this.data.revision.active_book.clone(), Some(*stage)));
+                this.revision_stale = true;
+                cx.notify();
+            }
+        }));
+        let (scope_delegate, scope_value) = revision::scope_choices(Some(&data.revision));
         let scope_select = cx.new(|cx| {
             let mut state = SelectState::new(scope_delegate.clone(), None, window, cx).searchable(true);
             state.set_selected_value(&scope_value, window, cx);
@@ -314,12 +324,11 @@ impl ProgressView {
             goals,
             fields,
             fields_stale: false,
-            pass_select,
-            pass_delegate,
+            stage_select,
             scope_select,
             scope_delegate,
             revision_stale: false,
-            proofreading: None,
+            feedback: Default::default(),
             _subscriptions: subscriptions,
         }
     }
@@ -351,20 +360,11 @@ impl ProgressView {
 
     pub(super) fn sync_revision_selects(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.revision_stale = false;
-        let (pass_delegate, pass_value) = revision::pass_choices(self.data.revision.as_ref());
-        if !self.pass_select.read(cx).is_open() {
-            if !self.pass_delegate.same_source(&pass_delegate) {
-                self.pass_delegate = pass_delegate.clone();
-                self.pass_select.update(cx, |select, cx| select.set_items(pass_delegate, window, cx));
-            }
-            if self.pass_select.read(cx).selected_value() != pass_value.as_ref() {
-                self.pass_select.update(cx, |select, cx| match &pass_value {
-                    Some(value) => select.set_selected_value(value, window, cx),
-                    None => select.set_selected_index(None, window, cx),
-                });
-            }
+        let stage = ChoiceValue::Item(self.data.stage);
+        if self.stage_select.read(cx).selected_value() != Some(&stage) {
+            self.stage_select.update(cx, |select, cx| select.set_selected_value(&stage, window, cx));
         }
-        let (scope_delegate, scope_value) = revision::scope_choices(self.data.revision.as_ref());
+        let (scope_delegate, scope_value) = revision::scope_choices(Some(&self.data.revision));
         if !self.scope_select.read(cx).is_open() {
             if !self.scope_delegate.same_source(&scope_delegate) {
                 self.scope_delegate = scope_delegate.clone();

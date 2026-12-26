@@ -263,6 +263,7 @@ pub struct Inspector {
     /// The open scene's annotations, when a scene is shown.
     annotations: Option<AnnotationList>,
     review_field:Option<String>,
+    scene_review: Option<longhand_core::stats::revision::ReviewState>,
     comparisons:HashMap<String,longhand_core::diff::Diff>,
     feedback: Vec<Rc<crate::story::issues_view::Row>>,
     /// Focus handles for section headers and rows, in the order they're
@@ -333,6 +334,7 @@ impl Inspector {
             more,
             annotations: None,
             review_field:None,
+            scene_review: None,
             comparisons:Default::default(),
             feedback: Vec::new(),
             stops: vec![cx.focus_handle().tab_stop(true)],
@@ -343,6 +345,10 @@ impl Inspector {
 
     /// Show a subject. Called whenever the open item or the project changes;
     /// for the same scene, inputs the writer is editing keep their text.
+    pub(crate) fn set_scene_review(&mut self, state: Option<longhand_core::stats::revision::ReviewState>) {
+        self.scene_review = state;
+    }
+
     pub(crate) fn set_review_field(&mut self,field:Option<String>,cx:&mut Context<Self>){
         self.review_field=field;
         cx.notify();

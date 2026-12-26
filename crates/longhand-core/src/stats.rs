@@ -71,8 +71,6 @@ pub struct Session {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SaveTotals {
     pub scene: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub pass: Option<String>,
     pub added: u64,
     pub removed: u64,
 }
@@ -101,19 +99,15 @@ impl Session {
 
     /// A save took `scene` from `before` words to `after`.
     pub fn record(&mut self, scene: &str, before: usize, after: usize) {
-        self.record_in_pass(scene, before, after, None);
-    }
-
-    pub fn record_in_pass(&mut self, scene: &str, before: usize, after: usize, pass: Option<&str>) {
         let delta = i64::lossy_from(after) - i64::lossy_from(before);
         if delta == 0 {
             return;
         }
-        let change = match self.changes.iter_mut().find(|c| c.scene == scene && c.pass.as_deref() == pass) {
+        let change = match self.changes.iter_mut().find(|c| c.scene == scene) {
             Some(change) => change,
             None => {
                 self.changes.push(SaveTotals {
-                    scene: scene.to_owned(), pass: pass.map(str::to_owned), added: 0, removed: 0,
+                    scene: scene.to_owned(), added: 0, removed: 0,
                 });
                 self.changes.last_mut().expect("just added")
             }

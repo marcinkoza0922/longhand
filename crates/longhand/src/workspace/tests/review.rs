@@ -488,3 +488,5 @@ fn the_panel_and_its_tab_are_remembered(cx: &mut TestAppContext) {
 }
 
 mod split;
+
+mod stage;

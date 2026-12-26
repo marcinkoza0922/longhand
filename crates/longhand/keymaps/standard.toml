@@ -121,8 +121,6 @@ context = "Workspace"
 "ctrl-r" = "picker::Recent"
 "ctrl-shift-o" = "picker::Annotations"
 "shift-f1" = "picker::Manual"
-# Revision passes: Ctrl+K, then P starts or switches the pass.
-"ctrl-k p" = "workspace::StartRevisionPass"
 # Novel settings: this novel's settings (its title, language, goals…).
 "ctrl-k ," = "workspace::OpenNovelSettings"
 
@@ -190,8 +188,6 @@ context = "SceneEditor"
 "ctrl-alt-shift-k" = "scene_editor::DontLinkHere"
 # Revision marks: next and previous; Ctrl+Alt+A and Ctrl+Alt+X (apply and
 # reject) accept and revert the mark under the cursor.
-"ctrl-alt-]" = "scene_editor::NextRevisionMark"
-"ctrl-alt-[" = "scene_editor::PreviousRevisionMark"
 
 # Show Ctrl+V as the default Paste binding (gpui-base registers
 # Shift+Insert after Ctrl+V).

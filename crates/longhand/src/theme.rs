@@ -354,7 +354,7 @@ pub(crate) fn hsla(c: longhand_theme::Color) -> Hsla {
 }
 
 /// A semantic palette color by slot (`thread-1` … `thread-8`), as thread
-/// colors and revision passes name them. An unknown slot is `thread-1`.
+/// colors name them. An unknown slot is `thread-1`.
 pub fn semantic_color(slot: &str, cx: &App) -> Hsla {
     semantic_color_at(longhand_theme::semantic::slot_index(slot).unwrap_or(0), cx)
 }

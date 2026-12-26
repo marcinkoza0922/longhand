@@ -162,21 +162,20 @@ impl Project {
 
     /// Dismiss (with an optional reason), resolve or reopen a finding.
     pub fn set_finding_status(&mut self, id: &Slug, status: IssueStatus, reason: Option<&str>) -> Result<()> {
-        self.set_finding_status_in_pass(id, status, reason, None, jiff::Timestamp::now())
+        self.set_finding_status_at(id, status, reason, jiff::Timestamp::now())
     }
 
-    /// Persist the decision and its pass together, even outside a writing session.
-    pub fn set_finding_status_in_pass(
+    /// Persist the decision and its date together, even outside a writing session.
+    pub fn set_finding_status_at(
         &mut self,
         id: &Slug,
         status: IssueStatus,
         reason: Option<&str>,
-        pass: Option<&Slug>,
         at: jiff::Timestamp,
     ) -> Result<()> {
         self.follow_finding_file(id)?;
         self.edit_finding(id, |_, placed| {
-            placed.edit(|finding| finding.decide(status, reason, pass, at));
+            placed.edit(|finding| finding.decide(status, reason, at));
             Ok(())
         })
     }

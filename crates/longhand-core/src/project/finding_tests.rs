@@ -218,7 +218,7 @@ fn replacing_text_moves_passages_exactly() {
         found: "waiting".into(),
         with: "there".into(),
     };
-    f.project.replace_text(&DocRef::Scene(f.scene.clone()), &[edit], None).unwrap();
+    f.project.replace_text(&DocRef::Scene(f.scene.clone()), &[edit]).unwrap();
     assert_eq!(f.quotes()[0].as_deref(), Some("Nobody was there"));
     assert!(f.file().contains("quote = \"Nobody was there\""));
 }

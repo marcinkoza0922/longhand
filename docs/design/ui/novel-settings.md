@@ -78,7 +78,7 @@ Reset removes an override and restores inheritance.
 - **Images**: this novel's overrides of the image settings.
 - **Timeline**: the default calendar.
 
-Revision passes are not settings: their commands (Revise menu) manage them.
+[Stage](../improvements/unified-review/stages.md) appears beside Title and Author and in Progress.
 
 ## Settled while building it
 
@@ -115,10 +115,9 @@ Revision passes are not settings: their commands (Revise menu) manage them.
   newest committed version that reads (History alone can only restore the
   open document).
 - **Changes from other commands** (milestone 24). The dictionary, goals,
-  revision passes, large files and default calendar use the same
+  stage, large files and default calendar use the same
   `toml_edit` approach. They compare changed keys against the latest file,
-  keep unrelated edits and stop on a conflict. A pass keeps its table by
-  ID, including its comments, when renamed or recolored.
+  keep unrelated edits and stop on a conflict.
 - **Where it is in code.** The table is `settings/registry/novel_table.rs`;
   the source for `longhand.toml` (and Settings' source with a novel open,
   for the "This novel uses …" note) is `workspace/novel_settings/source.rs`,

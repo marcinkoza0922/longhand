@@ -9,7 +9,7 @@
 //! - [`plan`] and [`plan_doc`]: the [`Replacement`]s that replacing every
 //!   match makes; [`Project::replace_text`](crate::Project::replace_text)
 //!   applies them to a document that isn't open, moving its annotations as
-//!   an edit in the app would (and marking them in a revision pass).
+//!   an edit in the app would.
 //!
 //! What is searched is the text the writer wrote, Markdown markers
 //! included (`*very*` is found by `very` and by `*very*`), never a scene's

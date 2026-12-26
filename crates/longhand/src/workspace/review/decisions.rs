@@ -230,6 +230,7 @@ impl Workspace {
                 if let Some(editor) = self.annotated_editor(cx) {
                     let placed = editor.update(cx, |e, cx| e.reveal_annotation(id, window, cx));
                     if !placed {
+                        self.inspector.update(cx, |inspector, cx| inspector.show_review_tab(cx));
                         self.report(
                             "Select the text and choose Place at selection in Review.".into(),
                             cx,
@@ -310,6 +311,31 @@ impl Workspace {
             {
                 self.review_changed(cx);
                 return self.report("The feedback changed. Review it again.".into(), cx);
+            }
+            if row.summary.kind == Kind::PreviousEdit {
+                let notes = self.project.saved_annotations(scene);
+                let expected = row.summary.locations.first().and_then(|location| location.range.clone());
+                if expected.is_none() || notes.range(id) != expected || self.project.check_review_target(scene).is_err()
+                    || row.summary.availability != longhand_core::review::Availability::Current
+                {
+                    self.review_changed(cx);
+                    return self.report("The previous edit changed. Review it again.".into(), cx);
+                }
+                self.open_scene(scene.clone(), true, window, cx);
+                if self.is_open(&BinderRef::Scene(scene.clone()))
+                    && let Some(editor) = self.annotated_editor(cx)
+                {
+                    editor.update(cx, |editor, cx| {
+                        if editor.annotations().get(id) == row.note.as_ref() && editor.annotations().range(id) == expected {
+                            if accept {
+                                editor.accept_revision_mark(id, cx);
+                            } else {
+                                editor.revert_revision_mark(id, window, cx);
+                            }
+                        }
+                    });
+                }
+                return;
             }
             if accept && row.summary.kind == Kind::Suggestion {
                 if self.project.saved_annotations(scene).suggestion_edit(id,self.project.scene(scene).map_or("",|s|s.prose())).is_err(){

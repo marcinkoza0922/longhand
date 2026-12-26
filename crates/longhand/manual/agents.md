@@ -175,6 +175,10 @@ replaces it.
 ## Reviewing suggestions
 <!-- keywords: approve, inbox, ai changes, review proposals, comments and suggestions, project review -->
 
+An explicit [stage](goals.md#stage) adds a review priority to the
+manuscript’s agent instructions. For a specific task, describe the scope
+and the feedback you want.
+
 Choose **Story › Issues** ({workspace::OpenIssues}) and filter by
 **Suggestions**. Select a change to compare the original and proposed
 values. The comparison marks removals with `−` and additions with `+`.

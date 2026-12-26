@@ -87,15 +87,16 @@ impl Project {
     /// refresh `AGENTS.md` with the current manuscript guidelines.
     pub fn refresh_guidance(&mut self) -> crate::Result<bool> {
         let path = self.root().join(AGENTS_FILE);
-        self.problems.retain(|p| p.path != path);
+        let directory = self.root().join(MANUSCRIPT_GUIDELINES_DIR);
+        self.problems.retain(|p| p.path != path && p.path != directory);
         let guidelines = match sync_manuscript_guidelines(self) {
             Ok(text) => text,
             Err(error) => {
                 self.problems.push(Problem {
-                    path: self.root().join(MANUSCRIPT_GUIDELINES_DIR),
+                    path: directory,
                     message: error.to_string(),
                 });
-                String::new()
+                return Err(error);
             }
         };
         let result = refresh_agents_with_guidelines(self.root(), &guidelines);
@@ -104,6 +105,17 @@ impl Project {
         }
         result
     }
+}
+
+fn guidelines(project: &Project, book: Option<&crate::Slug>) -> String {
+    let mut body = crate::manifest::render_guidelines(&project.effective_style(book), &project.effective_agent(book));
+    if let Some(stage) = project.explicit_stage(book) {
+        if !body.is_empty() {
+            body.push('\n');
+        }
+        body.push_str(&format!("Stage: {}. {}\n", stage.label(), stage.guidance()));
+    }
+    body
 }
 
 /// Build the `## Manuscript guidelines` section for `AGENTS.md`.
@@ -120,9 +132,7 @@ pub(crate) fn sync_manuscript_guidelines(project: &Project) -> crate::Result<Str
     let books: Vec<_> = project.manuscripts().collect();
     if books.len() < 2 {
         let single_id = books.first().map(|b| &b.id);
-        let style = project.effective_style(single_id);
-        let agent = project.effective_agent(single_id);
-        let body = crate::manifest::render_guidelines(&style, &agent);
+        let body = guidelines(project, single_id);
         if body.is_empty() {
             return Ok(String::new());
         }
@@ -134,8 +144,7 @@ pub(crate) fn sync_manuscript_guidelines(project: &Project) -> crate::Result<Str
     let mut index = String::new();
     for book in &books {
         let style = project.effective_style(Some(&book.id));
-        let agent = project.effective_agent(Some(&book.id));
-        let body = crate::manifest::render_guidelines(&style, &agent);
+        let body = guidelines(project, Some(&book.id));
         if body.is_empty() {
             continue;
         }

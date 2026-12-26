@@ -62,6 +62,7 @@ impl Group {
 
 #[derive(Default,Clone)]
 pub struct Model {
+    pub stages: HashMap<Scope, longhand_core::levels::Stage>,
     pub rows: Vec<Rc<Row>>,
     pub problems: Vec<String>,
     pub scopes: Vec<(Scope, String)>,
@@ -89,6 +90,18 @@ impl Checking {
 }
 
 impl Model {
+    pub fn stage(&self, scope: &Scope) -> longhand_core::levels::Stage {
+        self.stages.get(scope).copied().unwrap_or_default()
+    }
+
+    pub fn groups(&self, scope: &Scope, order: Order) -> [Group; 4] {
+        if order == Order::Priority && self.stage(scope) == longhand_core::levels::Stage::Proofreading {
+            [Group::Spelling, Group::Grammar, Group::Feedback, Group::Stale]
+        } else {
+            Group::ALL
+        }
+    }
+
     pub fn open_count(&self) -> usize {
         self.rows
             .iter()
@@ -97,7 +110,7 @@ impl Model {
     }
 }
 
-#[derive(Debug,Clone, PartialEq, Eq, Default)]
+#[derive(Debug,Clone, PartialEq, Eq, Default, Hash)]
 pub enum Scope {
     #[default]
     Project,
@@ -115,6 +128,7 @@ pub struct Filters {
     pub status: Status,
     pub group: Option<Group>,
     pub checks: bool,
+    pub feedback_only: bool,
     pub import: Option<String>,
 }
 
@@ -123,6 +137,7 @@ pub enum Status {
     #[default]
     Open,
     Closed,
+    Decided,
     All,
     Outcome(Outcome),
 }
@@ -132,6 +147,7 @@ impl Status {
         match self {
             Self::Open => "Open",
             Self::Closed => "Closed",
+            Self::Decided => "Decided",
             Self::All => "All",
             Self::Outcome(outcome) => outcome_label(outcome),
         }
@@ -199,6 +215,7 @@ impl Row {
         let status = match f.status {
             Status::Open => open,
             Status::Closed => !open,
+            Status::Decided => matches!(s.outcome, Outcome::Accepted | Outcome::Rejected),
             Status::All => true,
             Status::Outcome(o) => o == s.outcome,
         };
@@ -207,6 +224,7 @@ impl Row {
             && (self.linked.is_none() || checks_only)
             && (f.scope == Scope::Project || self.scopes.contains(&f.scope))
             && f.group.is_none_or(|g| g == self.group)
+            && (!f.feedback_only || self.group == Group::Feedback)
             && (!f.checks || matches!(self.group, Group::Spelling | Group::Grammar))
             && f.kind.is_none_or(|k| self.group == Group::Feedback && k == s.kind)
             && f.issue.is_none_or(|k| self.issue == Some(k))
@@ -245,6 +263,26 @@ pub fn filtered(model: &Model, f: &Filters, order: Order, search: &str) -> Vec<R
             .filter_map(|rank| rows.get(rank.index).cloned())
             .collect();
     }
-    rows.sort_by_key(|r| r.group);
+    let groups = model.groups(&f.scope, order);
+    let stage = model.stage(&f.scope);
+    rows.sort_by_key(|r| {
+        use longhand_core::levels::Stage;
+        let group = groups.iter().position(|g| *g == r.group);
+        let priority = if order != Order::Priority || r.group != Group::Feedback {
+            0
+        } else {
+            match stage {
+                Stage::Plan | Stage::Revision => usize::from(r.summary.kind != Kind::Issue),
+                Stage::Editing => match r.summary.kind {
+                    Kind::Suggestion => 0,
+                    Kind::Comment => 1,
+                    Kind::Issue => 2,
+                    Kind::PreviousEdit => 3,
+                },
+                Stage::Draft | Stage::Complete | Stage::Proofreading => 0,
+            }
+        };
+        (group, priority)
+    });
     rows
 }

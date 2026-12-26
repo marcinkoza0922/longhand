@@ -32,7 +32,6 @@ impl ShotArgs {
             panel: None,
             hide_panels: false,
             view_state: Vec::new(),
-            pass: None,
             export: None,
             themes: Vec::new(),
             import: None,
@@ -50,7 +49,6 @@ impl ShotArgs {
                 "--hover" => parsed.hover = Some(value("--hover")?),
                 "--config" => parsed.config = Some(value("--config")?.into()),
                 "--hide-panels" => parsed.hide_panels = true,
-                "--pass" => parsed.pass = Some(value("--pass")?),
                 "--import" => parsed.import = Some(value("--import")?),
                 "--export" => {
                     let spec = value("--export")?;

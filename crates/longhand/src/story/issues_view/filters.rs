@@ -36,8 +36,10 @@ impl IssuesView {
                             this.filters.issue = *issue;
                             this.filters.group = *group;
                             this.filters.checks = false;
+                            this.filters.feedback_only = false;
                             if let Some(group) = group {
                                 this.collapsed.retain(|g| g != group);
+                                if !this.chosen.contains(group) { this.chosen.push(*group); }
                             }
                         }
                         Choice::Author(author) => this.filters.author = author.clone(),
@@ -121,6 +123,7 @@ impl IssuesView {
             Status::Open,
             Status::Closed,
             Status::All,
+            Status::Decided,
             Status::Outcome(Outcome::Resolved),
             Status::Outcome(Outcome::Dismissed),
             Status::Outcome(Outcome::Accepted),
@@ -152,7 +155,7 @@ impl IssuesView {
     pub(super) fn cycle_status(&mut self, cx: &mut Context<Self>) {
         self.filters.status = match self.filters.status {
             Status::Open => Status::Closed,
-            Status::Closed | Status::Outcome(_) => Status::All,
+            Status::Closed | Status::Decided | Status::Outcome(_) => Status::All,
             Status::All => Status::Open,
         };
         self.relist(cx);
@@ -170,7 +173,9 @@ impl IssuesView {
 
     pub(super) fn filter_bar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let f = &self.filters;
-        let type_name = if f.checks {
+        let type_name = if f.feedback_only && f.kind.is_none() {
+            "Feedback".into()
+        } else if f.checks {
             "Spelling and grammar".into()
         } else {
             self.types()
@@ -183,7 +188,7 @@ impl IssuesView {
         };
         let count = [
             f.scope != Scope::Project,
-            f.group.is_some() || f.checks,
+            f.group.is_some() || f.checks || f.feedback_only,
             f.author.is_some(),
             f.status != Status::Open,
             f.import.is_some(),

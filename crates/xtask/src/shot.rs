@@ -53,8 +53,6 @@ pub(crate) struct ShotArgs {
     hide_panels: bool,
     /// What a story view remembers: (key, TOML value).
     view_state: Vec<(String, String)>,
-    /// The active revision pass.
-    pass: Option<String>,
     /// Open the Export dialog with this format (and PDF layout) chosen.
     export: Option<(String, Option<String>)>,
     /// Color themes to shoot each item in.
@@ -139,11 +137,6 @@ pub(crate) fn run(args: ShotArgs) -> Result<()> {
     for (item, theme) in args.items.iter().flat_map(|i| themes.iter().map(move |t| (i, *t))) {
         let ui_text = ui_state(item, args.panel.as_deref());
         let mut ui_text = with_layout(&ui_text, item, args.hide_panels, &args.view_state);
-        if let Some(pass) = &args.pass {
-            let mut table: toml::Table = ui_text.parse()?;
-            table.insert("revision_pass".into(), pass.as_str().into());
-            ui_text = toml::to_string(&table)?;
-        }
         if let Some((format, layout)) = &args.export {
             let mut table: toml::Table = ui_text.parse()?;
             let mut export = toml::Table::from_iter([("format".to_owned(), format.as_str().into())]);

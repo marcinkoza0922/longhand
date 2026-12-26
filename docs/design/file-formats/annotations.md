@@ -20,7 +20,7 @@ Kinds:
 - `link`: a manual entity link, optionally targeting a specific Codex `field`
   (and `field_value` for list items such as `aliases`).
 - `no-link`: suppresses an automatic link.
-- `revision`: a revision-pass mark (see [Revision tools](../revision-tools.md)).
+- `revision`: a retained previous edit (see [Revision tools](../revision-tools.md)).
 - `todo` and `provisional`: draft marks on scene prose that stay in the
   collated manuscript and exports, flagged with a warning in Collate and
   Export. Clearly distinguished in the editor (enclosed in a rounded,

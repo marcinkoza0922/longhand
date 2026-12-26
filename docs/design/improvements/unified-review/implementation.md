@@ -131,6 +131,11 @@ before retiring any remaining bottom-panel diagnostic code.
 
 ## 6. Retire passes and wire stages
 
+Named passes are retired. The last valid decision in the scene log
+determines the current review. Progress and Manuscript settings share the
+checked stage write. Issues uses the selected scope for priority and
+retained marks have individual decisions. Phase 7 connects MCP.
+
 Implement [Progress and previous revisions](progress.md) and
 [Manuscript stages](stages.md). Start in core `project/{reviews,revision,series}.rs`,
 `annotation/revision.rs`, `stats/revision.rs` and `levels/settings.rs`.

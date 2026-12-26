@@ -5,9 +5,61 @@ use serde::{Deserialize, Serialize};
 use super::{Level, Levels};
 use crate::Slug;
 
+/// Optional editorial emphasis. An absent setting inherits before defaulting to Draft.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Stage {
+    Plan,
+    #[default]
+    Draft,
+    Revision,
+    Editing,
+    Proofreading,
+    Complete,
+}
+
+impl Stage {
+    pub const ALL: [Self; 6] = [Self::Plan, Self::Draft, Self::Revision, Self::Editing, Self::Proofreading, Self::Complete];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Plan => "plan",
+            Self::Draft => "draft",
+            Self::Revision => "revision",
+            Self::Editing => "editing",
+            Self::Proofreading => "proofreading",
+            Self::Complete => "complete",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Plan => "Plan",
+            Self::Draft => "Draft",
+            Self::Revision => "Revision",
+            Self::Editing => "Editing",
+            Self::Proofreading => "Proofreading",
+            Self::Complete => "Complete",
+        }
+    }
+
+    pub(crate) fn guidance(self) -> &'static str {
+        match self {
+            Self::Plan => "Look for missing motivation, structural gaps and gaps in the world.",
+            Self::Draft => "Review generally without restricting feedback.",
+            Self::Revision => "Prioritize plot, continuity, pacing, arcs and outstanding threads.",
+            Self::Editing => "Prioritize clarity, voice, repetition and sentence structure.",
+            Self::Proofreading => "Prioritize typos, punctuation, grammar and consistency.",
+            Self::Complete => "Answer the specific request and flag remaining concerns in a general review.",
+        }
+    }
+}
+
 /// `[manuscript]` in `longhand.toml`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct ManuscriptSettings {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stage: Option<Stage>,
     #[serde(rename = "level", skip_serializing_if = "is_default_levels")]
     pub levels: Levels,
     /// Disambiguates multiple top-level sibling levels (all `parent = None`)
@@ -31,6 +83,7 @@ pub struct ManuscriptSettings {
 #[derive(Deserialize)]
 #[serde(default)]
 struct RawManuscriptSettings {
+    stage: Option<Stage>,
     #[serde(rename = "level")]
     levels: Vec<Level>,
     level_tree: bool,
@@ -45,6 +98,7 @@ impl Default for RawManuscriptSettings {
     fn default() -> Self {
         Self {
             levels: Vec::new(),
+            stage: None,
             level_tree: false,
             style: crate::manifest::StyleSettings::default(),
             agent: crate::manifest::AgentSettings::default(),
@@ -76,6 +130,7 @@ impl<'de> Deserialize<'de> for ManuscriptSettings {
             levels,
             level_tree,
             style: raw.style,
+            stage: raw.stage,
             agent: raw.agent,
             books: raw.books,
             extra: raw.extra,
@@ -87,6 +142,8 @@ impl<'de> Deserialize<'de> for ManuscriptSettings {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct BookSettings {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stage: Option<Stage>,
     #[serde(skip_serializing_if = "crate::templates::Offers::is_empty")]
     pub templates: crate::templates::Offers,
     #[serde(skip_serializing_if = "Option::is_none")]

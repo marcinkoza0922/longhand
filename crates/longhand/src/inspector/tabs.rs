@@ -82,7 +82,7 @@ pub(super) enum Section {
     BasedOn,
     Details,
     Stale,
-    /// Revision marks, by pass.
+    /// Previous edits.
     Revisions,
     /// Saved scene cuts and named versions.
     Cuts,
@@ -109,7 +109,7 @@ impl Section {
             Self::BasedOn => "Based on this scene",
             Self::Details => "Details",
             Self::Stale => "Stale",
-            Self::Revisions => "Revision marks",
+            Self::Revisions => "Previous edits",
             Self::Cuts => "Scene cuts",
             Self::Findings => "Findings",
             Self::Passages => "Passages",
@@ -292,7 +292,7 @@ impl Inspector {
                 InspectorTab::Story if story_alert => "Continuity, mentions and derived entries — warnings or stale items need attention",
                 InspectorTab::Story => "Continuity, Codex mentions, events and derived entries",
                 InspectorTab::Review if review_alert => "Check this scene’s findings and orphaned comments or suggestions",
-                InspectorTab::Review => "Findings, comments, suggestions and revision marks in this scene",
+                InspectorTab::Review => "Issues, comments, suggestions and previous edits in this scene",
             };
             let btn = crate::choice_button::tab((ElementId::from("inspector-tab"), tab.key()), tab.label(), active, cx)
                 .debug_selector(move || format!("inspector-tab-{}", tab.key()))

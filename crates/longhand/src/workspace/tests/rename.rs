@@ -45,10 +45,8 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspa
     notes.add(Annotation::new(Kind::Comment, AUTHOR_HUMAN), Some(at..at + 4), CLOSED);
     notes.add(Annotation::version("First", CLOSED.into()), Some(0..0), CLOSED);
     p.set_annotations(&closed, notes).unwrap();
-    let pass = p.add_revision_pass("Names").unwrap();
     let (ws, cx) = open_with_root(cx, &root, UiStateStore::none());
     ws.update_in(cx, |ws, window, cx| {
-        ws.set_active_pass(Some(pass.to_string()), cx);
         ws.open_to_side(BinderRef::Entity(id), window, cx);
     });
     cx.run_until_parked();
@@ -97,8 +95,8 @@ fn done_opens_review_and_subset_applies_in_one_checkpoint(cx: &mut TestAppContex
     let (_, place) = notes.iter().find(|(a, _)| a.kind == Kind::Comment).unwrap();
     assert_eq!(&prose[place.unwrap().clone()], "said");
     assert_eq!(notes.iter().find_map(|(a, _)| a.cut_text()), Some(CLOSED));
-    assert_eq!(notes.count_pass("names"), 1);
-    assert_eq!(p.annotations(&scene).count_pass("names"), 1);
+    assert!(notes.revision_marks().is_empty());
+    assert!(p.annotations(&scene).revision_marks().is_empty());
     assert_eq!(head_summary(&root), "Update mentions of “Mara Kader”: 2 in 2 scenes");
     ws.update_in(cx, |ws, window, cx| ws.open_scene(scene.clone(), true, window, cx));
     run(cx, "ctrl-z ctrl-s");

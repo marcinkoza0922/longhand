@@ -94,15 +94,21 @@ impl Workspace {
         unplaced.sort();
         scenes.extend(unplaced.into_iter().cloned());
         let mut positions = HashMap::new();
+        model.stages.insert(Scope::Project, self.project.effective_stage(None));
+        model.stages.insert(Scope::Codex, self.project.effective_stage(None));
         model.scopes.push((Scope::Project, "Whole project".into()));
         model.scopes.push((Scope::Codex, "All Codex entries".into()));
         for section in &self.project.structure.sections {
+            let book = self.project.manuscript_of(&section.id).map(|s| &s.id);
+            model.stages.insert(Scope::Section(section.id.clone()), self.project.effective_stage(book));
             model
                 .scopes
                 .push((Scope::Section(section.id.clone()), section.title.clone()));
         }
         for (ix, id) in scenes.iter().enumerate() {
             let doc = Document::Scene(id.clone());
+            let book = self.project.scene_manuscript(id).map(|s| &s.id);
+            model.stages.insert(Scope::Document(doc.clone()), self.project.effective_stage(book));
             positions.insert(doc.clone(), ix);
             let title = self.scene_title(id);
             model.scopes.push((Scope::Document(doc.clone()), title.clone()));
@@ -139,6 +145,7 @@ impl Workspace {
         for (ix, (id, entry)) in entries.into_iter().enumerate() {
             let doc = Document::Entry(id.clone());
             positions.insert(doc.clone(), scenes.len() + ix);
+            model.stages.insert(Scope::Document(doc.clone()), self.project.effective_stage(None));
             model.scopes.push((Scope::Document(doc), entry.meta().name.clone()));
         }
         let mut records: HashMap<_, _> = records.into_iter().map(|r| (r.id.clone(), r)).collect();

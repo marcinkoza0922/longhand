@@ -1,7 +1,7 @@
 //! Issues document. The workspace supplies snapshots and handles all writes.
 
 mod detail;
-pub(crate) use detail::{decision_buttons, text_preview};
+pub(crate) use detail::{copy_original, decision_buttons, text_preview};
 mod checks;
 pub(crate) use checks::{Proofread,check_buttons};
 mod filters;
@@ -62,6 +62,7 @@ pub struct IssuesView {
     filters: Filters,
     order: Order,
     collapsed: Vec<Group>,
+    chosen: Vec<Group>,
     selected: Option<ReviewKey>,
     comparison: Option<Rc<longhand_core::diff::Diff>>,
     focus: FocusHandle,
@@ -99,6 +100,7 @@ impl IssuesView {
             filters: Default::default(),
             order: Default::default(),
             collapsed: Vec::new(),
+            chosen: Vec::new(),
             selected: None,
             comparison: None,
             focus: cx.focus_handle().tab_stop(true),
@@ -139,6 +141,11 @@ impl IssuesView {
 
     pub fn scope(&self) -> &Scope { &self.filters.scope }
 
+    #[cfg(test)]
+    pub fn first_kind(&self) -> Option<longhand_core::review::Kind> {
+        self.rows.first().map(|row| row.summary.kind)
+    }
+
     pub fn row(&self) -> Option<&Rc<Row>> {
         self.rows
             .iter()
@@ -158,7 +165,44 @@ impl IssuesView {
         self.relist(cx);
     }
 
+    pub fn show_progress(&mut self, book: Option<Slug>, kind: Option<longhand_core::review::Kind>,
+        outcome: Option<Outcome>, checks: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.filters = Filters {
+            scope: book.map_or(Scope::Project, Scope::Section),
+            kind,
+            status: if kind == Some(longhand_core::review::Kind::Suggestion) && outcome.is_none() {
+                Status::Decided
+            } else {
+                outcome.map_or(Status::All, Status::Outcome)
+            },
+            feedback_only: !checks,
+            checks,
+            ..Default::default()
+        };
+        self.search.update(cx, |input, cx| input.set_value("", window, cx));
+        self.collapsed.clear();
+        self.chosen = Group::ALL.to_vec();
+        self.relist(cx);
+        self.focus(window, cx);
+        cx.emit(Event::Changed);
+    }
+
     fn relist(&mut self, cx: &mut Context<Self>) {
+        let proof = self.model.stage(&self.filters.scope) == longhand_core::levels::Stage::Proofreading;
+        for group in Group::ALL {
+            if self.chosen.contains(&group) {
+                continue;
+            }
+            self.collapsed.retain(|g| *g != group);
+            if group == Group::Stale || !proof && group != Group::Feedback {
+                self.collapsed.push(group);
+            }
+        }
+        if let Some(row) = self.rows.iter().find(|r| Some(&r.summary.key) == self.selected.as_ref())
+            && !self.chosen.contains(&row.group)
+        {
+            self.collapsed.retain(|g| *g != row.group);
+        }
         let old = std::mem::take(&mut self.rows);
         self.rows = model::filtered(&self.model, &self.filters, self.order, &self.search.read(cx).value());
         self.visible = self
@@ -244,10 +288,7 @@ impl IssuesView {
     }
 
     pub fn step_open(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let open: Vec<_> = self
-            .visible
-            .iter()
-            .filter_map(|i| self.rows.get(*i))
+        let open: Vec<_> = self.rows.iter()
             .filter(|r| r.summary.outcome == Outcome::Open)
             .map(|r| r.summary.key.clone())
             .collect();
@@ -264,6 +305,14 @@ impl IssuesView {
             (_, _, false) => len - 1,
         };
         self.stepped = true;
+        if let Some(row) = self.rows.iter().find(|r| Some(&r.summary.key) == open.get(index))
+            && self.collapsed.contains(&row.group)
+        {
+            let group = row.group;
+            self.collapsed.retain(|g| *g != group);
+            if !self.chosen.contains(&group) { self.chosen.push(group); }
+            self.relist(cx);
+        }
         self.select(open.get(index).cloned(), cx);
         if let Some(row) = self.row().cloned() {
             if row.proposal.is_some() {
@@ -323,6 +372,7 @@ impl IssuesView {
                 self.filters.status = Status::Closed;
             }
             self.collapsed.retain(|g| *g != row.group);
+            if !self.chosen.contains(&row.group) { self.chosen.push(row.group); }
             self.relist(cx);
         }
         self.select(Some(key.clone()), cx);
@@ -334,6 +384,7 @@ impl IssuesView {
         self.filters.scope = Scope::Document(doc);
         cx.emit(Event::Changed);
         self.filters.checks = true;
+        self.chosen.extend([Group::Spelling, Group::Grammar]);
         self.collapsed
             .retain(|g| !matches!(g, Group::Spelling | Group::Grammar));
         self.relist(cx);
@@ -358,6 +409,7 @@ impl IssuesView {
     pub fn view_state(&self) -> toml::Table {
         let mut state = toml::Table::new();
         state.insert("order".into(), self.order.label().into());
+        state.insert("chosen".into(), toml::Value::Array(self.chosen.iter().map(|g| g.label().into()).collect()));
         state.insert(
             "collapsed".into(),
             toml::Value::Array(self.collapsed.iter().map(|g| g.label().into()).collect()),
@@ -371,6 +423,10 @@ impl IssuesView {
             .find(|o| Some(o.label()) == state.get("order").and_then(toml::Value::as_str))
             .unwrap_or_default();
         if let Some(groups) = state.get("collapsed").and_then(toml::Value::as_array) {
+            self.chosen = state.get("chosen").and_then(toml::Value::as_array).map_or_else(
+                || Group::ALL.to_vec(),
+                |chosen| Group::ALL.into_iter().filter(|g| chosen.iter().any(|v| v.as_str() == Some(g.label()))).collect(),
+            );
             self.collapsed = Group::ALL
                 .into_iter()
                 .filter(|g| groups.iter().any(|v| v.as_str() == Some(g.label())))

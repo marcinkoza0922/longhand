@@ -115,8 +115,6 @@ pub struct UiState {
     pub story_view: Option<String>,
     /// The view of the Manuscript document shown last, by key.
     pub manuscript_view: Option<String>,
-    /// The active revision pass's id (`docs/design/revision-tools.md`).
-    pub revision_pass: Option<String>,
     pub progress: crate::progress::revision::Settings,
     /// The writing session in progress, a `stats/sessions.jsonl` line not
     /// written yet (`docs/design/editor/writing-aids.md`).
@@ -163,7 +161,6 @@ impl Default for UiState {
             views: Default::default(),
             story_view: None,
             manuscript_view: None,
-            revision_pass: None,
             progress: Default::default(),
             session: None,
             export: Default::default(),

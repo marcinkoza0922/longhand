@@ -110,7 +110,7 @@ fn commands_that_cannot_run_are_dimmed_and_last(cx: &mut TestAppContext) {
 
         "(Reply to comment…)",
         "(Accept selected suggestion in Issues)",
-        "(Next revision mark)",
+        "(Reopen scene review)",
         "(Delete finding…)",
     ] {
         assert!(all[dimmed..].contains(&elsewhere.to_owned()), "{elsewhere} can't run in a scene: {all:?}");

@@ -23,28 +23,19 @@ impl SceneEditor {
     ///
     /// Each edit is narrowed to what really changed first: an IME commit
     /// arrives as one whole-text replacement, which would orphan everything.
-    /// With a revision pass active, the writer's edits are marked (not undo
-    /// and redo: `revision`).
     pub(super) fn text_edited(&mut self, event: &InputEditsEvent, cx: &mut Context<Self>) {
         let edits = event.edits();
         let base = self.edit_base.take().filter(|base| edits.first().is_some_and(|(edit, after)| fits(base, edit, after)));
         let mut before = base.unwrap_or_else(|| self.text.clone());
-        // Marker-only edits move anchors but add no new prose to a revision pass.
         let formatting = std::mem::take(&mut self.formatting);
-        let pass = self.begin_revision_edits(event.is_replay(), cx).filter(|_| !formatting);
+        self.begin_revision_edits(event.is_replay(), cx);
         for (ix, (edit, after)) in edits.iter().enumerate() {
             let (range, new_len) = narrow_edit(&before, edit, after);
             if !formatting && self.has_pending_style() {
                 let inserted = after.slice(range.start..range.start + new_len).to_string();
                 self.pending_style_edited(&range, new_len, &inserted, event.is_replay());
             }
-            match &pass {
-                Some(pass) => {
-                    let new_text = after.slice(range.start..range.start + new_len).to_string();
-                    self.mark_revision_edit(&before, range.clone(), &new_text, pass);
-                }
-                None => self.follow_edit(range.clone(), new_len),
-            }
+            self.follow_edit(range.clone(), new_len);
             self.findings.edited(&range, new_len);
             self.diagnostics.edited(range, new_len);
             if ix + 1 < edits.len() {

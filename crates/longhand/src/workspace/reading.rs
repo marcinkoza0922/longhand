@@ -62,8 +62,6 @@ impl Workspace {
         let annotations = self.project.annotations(scene_id);
         let checker = self.scene_checker(scene_id);
         let has_languages = !self.language_entries().is_empty();
-        let passes = self.pass_infos();
-        let active_pass = self.active_pass().map(|p| p.id.to_string());
         let passages = self.project.scene_passages(scene_id);
         let finding_cards = Rc::new(self.finding_cards(&passages));
         let styles = longhand_core::draft::effective_styles(&self.project.manifest.styles);
@@ -75,8 +73,6 @@ impl Workspace {
                 editor.set_project_root(Some(self.project.root().to_owned()), cx);
                 editor.set_links(Some(links), cx);
                 editor.set_annotations(annotations, cx);
-                editor.set_revision_passes(passes, cx);
-                editor.set_revision_pass(active_pass, cx);
                 editor.set_findings(passages, finding_cards, cx);
                 editor.set_has_languages(has_languages);
                 editor.set_checker(checker, cx);

@@ -237,7 +237,7 @@ impl Workspace {
         }
         if changes.manifest {
             self.refresh_styles(cx);
-            self.revision_passes_changed(cx);
+            self.review_changed(cx);
         }
         // Scenes count too: their times, threads and prose (staleness).
         let story = !changes.calendars.is_empty()

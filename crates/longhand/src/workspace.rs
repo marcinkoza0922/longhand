@@ -171,8 +171,6 @@ pub struct Workspace {
     stale_ids: Rc<HashMap<SharedString, usize>>,
     /// The running writing session (`writing`).
     writing: writing::Writing,
-    /// The active revision pass's id (`revision`); kept in UI state.
-    revision_pass: Option<String>,
     /// Which marks to draw in both panes.
     marks: crate::editor::MarkSettings,
     toolbars: crate::ui_state::Toolbars,
@@ -323,7 +321,6 @@ impl Workspace {
             stale: Vec::new(),
             stale_ids: Rc::default(),
             writing: writing::Writing::new(restored.progress.clone()),
-            revision_pass: restored.revision_pass.clone(),
             marks: restored.marks,
             toolbars: restored.toolbars,
             focus_mode: None,
@@ -342,9 +339,6 @@ impl Workspace {
             this.recover_session(session, cx);
         }
         this.read_session_totals();
-        if this.revision_pass.as_deref().is_some_and(|p| this.project.revision_pass(p).is_none()) {
-            this.revision_pass = None;
-        }
         this.update_stale(cx);
         this.sync_findings(cx);
         this.start(start, &restored, window, cx);

@@ -294,7 +294,7 @@ impl Workspace {
         self.sync_findings(cx);
     }
 
-    /// Links, annotations and revision passes, as the project has them now.
+    /// Links, and annotations, as the project has them now.
     fn refresh_scene_editor(&self, item: &BinderRef, editor: &Entity<SceneEditor>, cx: &mut Context<Self>) {
         let links = if let BinderRef::Scene(id) = item {
             self.links_for_scene(id)
@@ -316,7 +316,6 @@ impl Workspace {
                 }
             }
         });
-        self.configure_revision(editor, cx);
     }
 
     /// Whether a document that is out of sight, or in the pane that doesn't

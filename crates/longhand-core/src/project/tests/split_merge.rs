@@ -121,7 +121,7 @@ fn a_mark_on_text_that_goes_stays_at_the_end() {
     set.add(Annotation::revision("pass", "# # #"), Some(6..9), "One.\n\n***\n\nTwo.");
     project.set_annotations(&slug("arrival"), set).unwrap();
     split_at(&mut project, "Two");
-    assert_eq!(project.annotations(&slug("arrival")).marks_of_pass("pass")[0].1, 4..4);
+    assert_eq!(project.annotations(&slug("arrival")).revision_marks()[0].1, Some(4..4));
 }
 
 /// The finding's passages: the scene and the text of each.

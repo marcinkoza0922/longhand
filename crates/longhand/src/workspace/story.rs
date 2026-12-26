@@ -139,8 +139,9 @@ impl Workspace {
             | StoryEvent::OutlineThread(_)
             | StoryEvent::FilterScenes(_)
             | StoryEvent::ChooseTime
-            | StoryEvent::SelectRevisionPass(_)
-            | StoryEvent::CreateRevisionPass(_)
+            | StoryEvent::SetStage(..)
+            | StoryEvent::ProgressFeedback(..)
+            | StoryEvent::ProgressSnapshot
             | StoryEvent::SelectRevisionScope(_)
             | StoryEvent::Create(_) => self.lead_from(from, window, cx),
         }
@@ -270,11 +271,20 @@ impl Workspace {
                 self.switch_manuscript(crate::binder::ManuscriptView::Outline, window, cx);
             }
             StoryEvent::FilterScenes(filters) => self.filter_scenes(filters.clone(), cx),
-            StoryEvent::SelectRevisionPass(id) => self.set_active_pass(Some(id.clone()), cx),
-            StoryEvent::CreateRevisionPass(name) => self.start_new_pass(name, window, cx),
+            StoryEvent::SetStage(book, stage) => self.set_stage(book.as_ref(), *stage, cx),
+            StoryEvent::ProgressSnapshot => {
+                self.close_progress_modal(window, cx);
+                self.on_save_snapshot(&super::snapshots::SaveSnapshot, window, cx);
+            }
+            StoryEvent::ProgressFeedback(book, kind, outcome, checks) => {
+                self.close_progress_modal(window, cx);
+                self.open_view(crate::binder::StoryView::Issues, true, window, cx);
+                if let Some(view) = self.issues() {
+                    view.update(cx, |view, cx| view.show_progress(book.clone(), *kind, *outcome, *checks, window, cx));
+                }
+            }
             StoryEvent::SelectRevisionScope(book) => {
                 self.writing.progress.book = book.clone();
-                self.writing.progress.revision = true;
                 self.progress_settings_changed(cx);
             }
             StoryEvent::StateChanged => {

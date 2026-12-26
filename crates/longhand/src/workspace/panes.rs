@@ -274,6 +274,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_keyboard_reference))
             .on_action(cx.listener(Self::on_open_settings))
             .on_action(cx.listener(Self::on_open_novel_settings))
+            .on_action(cx.listener(Self::on_retry_agent_instructions))
             .on_action(cx.listener(Self::on_toggle_focus_mode))
             .on_action(cx.listener(Self::on_toggle_typewriter))
             .on_key_down(cx.listener(Self::on_focus_mode_key))

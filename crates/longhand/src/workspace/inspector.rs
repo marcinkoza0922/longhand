@@ -87,8 +87,16 @@ impl Workspace {
             Subject::None | Subject::Section(_) | Subject::Record(_) | Subject::Finding(_) => None,
         };
         let feedback:Vec<_>=self.story_doc.feedback.rows.iter().filter(|r|r.linked.is_none() && r.summary.locations.iter().any(|loc|Some(&loc.document)==doc.as_ref())).cloned().collect();
+        let scene_review = if let Some(longhand_core::review::Document::Scene(id)) = &doc {
+            self.project.scene(id).map(|scene| {
+                let editor = self.annotated_scene(cx).filter(|(active, _)| active == id).map(|(_, editor)| editor);
+                let prose = editor.as_ref().map_or(scene.prose(), |editor| editor.read(cx).text_str());
+                self.project.review_state(id, prose)
+            })
+        } else { None };
         let comparisons=feedback.iter().filter_map(|r|r.proposal.as_ref()).map(|p|(p.reviewed.id.clone(),self.project.proposal_diff(&p.reviewed))).collect();
         self.inspector.update(cx, |inspector, cx| {
+            inspector.set_scene_review(scene_review);
             inspector.set_comparisons(comparisons);
             inspector.set_subject(subject, cards, window, cx);
             inspector.set_annotations(annotations, cx);

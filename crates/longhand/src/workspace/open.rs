@@ -126,8 +126,6 @@ impl Workspace {
         let links = self.links_for_scene(&id);
         let annotations = self.project.annotations(&id);
         let checker = self.scene_checker(&id);
-        let passes = self.pass_infos();
-        let active_pass = self.active_pass().map(|p| p.id.to_string());
         let passages = self.project.scene_passages(&id);
         let finding_cards = Rc::new(self.finding_cards(&passages));
         let meta = self.pending_meta.get(&id).unwrap_or(scene.meta());
@@ -141,8 +139,6 @@ impl Workspace {
                 editor.set_project_root(Some(self.project.root().to_owned()), cx);
                 editor.set_links(Some(links), cx);
                 editor.set_annotations(annotations, cx);
-                editor.set_revision_passes(passes, cx);
-                editor.set_revision_pass(active_pass, cx);
                 editor.set_findings(passages, finding_cards, cx);
                 editor.sync_title(&title, chapter.as_deref(), window, cx);
                 editor.set_has_languages(has_languages);

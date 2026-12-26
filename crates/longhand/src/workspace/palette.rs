@@ -195,19 +195,10 @@ impl Workspace {
             "workspace::NextFindingPassage" | "workspace::PreviousFindingPassage" => {
                 (!self.project.open_passages().is_empty(), "once an open finding is about some text")
             }
-            "workspace::AcceptAllMarksOfPass"
-            | "workspace::RenameRevisionPass"
-            | "workspace::RecolorRevisionPass"
-            | "workspace::DeleteRevisionPass" => (!self.pass_infos().is_empty(), "once there is a revision pass"),
-            "workspace::StopRevisionPass" => (self.revision_pass.is_some(), "during a revision pass"),
-            "workspace::NextSceneReview" => (self.active_pass().is_some(), "during a revision pass"),
-            "workspace::FinishSceneReview" => (
-                self.active_pass().is_some() && self.open_scene_id().is_some(), "in a scene during a revision pass",
-            ),
+            "workspace::FinishSceneReview" => (self.review_scene(cx).is_some(), "in a scene"),
             "workspace::ReopenSceneReview" => (
-                self.active_pass().zip(self.open_scene_id())
-                    .is_some_and(|(pass, scene)| self.project.scene_review(scene, &pass.id).is_some()),
-                "in a scene reviewed in the active pass",
+                self.review_scene(cx).is_some_and(|scene| self.project.scene_review(&scene).is_some()),
+                "in a reviewed scene",
             ),
             "workspace::NextSearchResult" | "workspace::PreviousSearchResult" => {
                 (self.has_search_results(cx), "after a search in Find in project")
@@ -235,7 +226,7 @@ impl Workspace {
     /// Whether Go to annotation… has any to list.
     fn has_annotations(&self, cx: &App) -> bool {
         self.annotation_list(cx).is_some_and(|list| {
-            let marks = self.marks.revisions() && list.revisions.iter().any(|group| !group.rows.is_empty());
+            let marks = self.marks.revisions() && !list.revisions.is_empty();
             marks || !list.open.is_empty() || !list.closed.is_empty()
         })
     }

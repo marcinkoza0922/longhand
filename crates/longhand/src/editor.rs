@@ -192,7 +192,7 @@ pub struct SceneEditor {
     cuts: cuts::CutHistory,
     /// The findings' passages in the scene (`findings`).
     findings: findings::FindingLayer,
-    /// Revision passes: marking edits, drawing marks (`revision`).
+    /// Previous edits and their undo history (`revision`).
     revision: revision::RevisionLayer,
     /// The text an edit the editor made itself ([`Self::apply`]) applies
     /// to: `text` already holds the result when its edit event arrives.

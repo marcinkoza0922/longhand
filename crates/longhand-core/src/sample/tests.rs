@@ -70,7 +70,6 @@ fn the_tools_copy_opens_cleanly() {
     assert_eq!(marks.len(), 4);
     let empty = notes.range("v1a003").unwrap();
     assert!(empty.is_empty() && prose[empty.start..].starts_with(". She let him."), "{empty:?}");
-    assert_eq!(project.revision_passes().len(), 2);
     // Proposals: an entity and a type, both still current.
     let (proposals, problems) = project.proposals();
     assert!(problems.is_empty(), "{problems:?}");

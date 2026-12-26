@@ -99,8 +99,6 @@ Commands:
                              view in the project or, with the welcome item, for a new novel.
                              sample-md, sample-docx or sample-odt, a generated
                              eight-chapter manuscript
-      --pass ID              Start with this revision pass active (the sample has
-                             `trim` and `dialogue`)
       --view-state KEY=VALUE For a view:… item, what the view remembers in UI state
                              (a TOML value, or else a string), e.g. the thread
                              graph's `event=mara-arrives` or the timeline's

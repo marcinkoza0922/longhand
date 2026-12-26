@@ -36,6 +36,7 @@ actions!(
     [
         /// Open Project settings: this novel's settings, in its `longhand.toml`.
         OpenNovelSettings,
+        RetryAgentInstructions,
     ]
 );
 
@@ -106,6 +107,16 @@ impl Workspace {
             // The workspace is borrowed here. Read the type after this action.
             let page = settings.fields.clone();
             window.defer(cx, move |window, cx| page.update(cx, |page, cx| page.edit_details(window, cx)));
+        }
+    }
+
+    pub(super) fn on_retry_agent_instructions(&mut self, _: &RetryAgentInstructions, _: &mut Window, cx: &mut Context<Self>) {
+        match self.project.refresh_guidance() {
+            Ok(_) => {
+                self.schedule_commit(cx);
+                self.report_info("Agent instructions updated".into(), None, cx);
+            }
+            Err(err) => self.report_error(err, cx),
         }
     }
 
@@ -227,11 +238,31 @@ impl Workspace {
         }
     }
 
+    pub(super) fn set_stage(&mut self, book: Option<&longhand_core::Slug>, stage: Option<longhand_core::levels::Stage>, cx: &mut Context<Self>) {
+        let key = book.map_or_else(|| "manuscript.stage".into(), |id| format!("manuscript.books.{id}.stage"));
+        let value = stage.map(|stage| toml::Value::from(stage.key()));
+        if let Err(error) = self.write_novel_setting(&key, value.as_ref(), cx) {
+            self.report(error.into(), cx);
+            self.refresh_progress(cx);
+        }
+        self.novel_settings_reload(cx);
+    }
+
     /// Set `key` in `longhand.toml` to `value`, or remove it (`None`),
     /// keeping the rest of the file, and follow the change.
     pub(super) fn write_novel_setting(&mut self, key: &str, value: Option<&toml::Value>, cx: &mut Context<Self>) -> Result<(), String> {
         let path = self.project.root().join(MANIFEST_FILE);
         let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        if key.ends_with(".stage") {
+            let disk: Manifest = toml::from_str(&text).map_err(|error| error.to_string())?;
+            let book = key.strip_prefix("manuscript.books.").and_then(|s| s.strip_suffix(".stage"));
+            if let Some(id) = book && !self.project.manuscripts().any(|b| b.id.as_str() == id) {
+                return Err("Choose a manuscript that still exists.".into());
+            }
+            if disk.manuscript != self.project.manifest.manuscript {
+                return Err("Manuscript settings changed on disk. Refresh the project and try again.".into());
+            }
+        }
         let text = file::set_key(&text, key, value).map_err(|e| format!("{MANIFEST_FILE}: {e}"))?;
         self.project.write_manifest_text(&text).map_err(|e| e.to_string())?;
         self.novel_setting_changed(key, cx);
@@ -251,9 +282,16 @@ impl Workspace {
             "goals" => self.refresh_progress(cx),
             "manuscript" => {
                 self.refresh_progress(cx);
-                if key.contains(".style.") || key.contains(".agent.") {
+                if key.ends_with(".stage") {
+                    self.review_changed(cx);
+                }
+                if key.contains(".style.") || key.contains(".agent.") || key.ends_with(".stage") {
                     if let Err(err) = self.project.refresh_guidance() {
-                        self.report_error(err, cx);
+                        if key.ends_with(".stage") {
+                            self.report(format!("Stage saved. Couldn’t update agent instructions. Run Retry agent instructions. {err}").into(), cx);
+                        } else {
+                            self.report_error(err, cx);
+                        }
                     }
                     if key.contains(".style.") {
                         self.language_changed(cx);

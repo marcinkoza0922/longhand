@@ -63,9 +63,6 @@ pub struct Manifest {
     /// Word goals (`[goals]`).
     #[serde(default, skip_serializing_if = "Goals::is_default")]
     pub goals: Goals,
-    /// Revision passes (`[revision]`).
-    #[serde(default, skip_serializing_if = "RevisionSettings::is_default")]
-    pub revision: RevisionSettings,
     /// Export settings (`[export]`).
     #[serde(default, skip_serializing_if = "ExportSettings::is_default")]
     pub export: ExportSettings,
@@ -116,7 +113,6 @@ impl Manifest {
             language: LanguageSettings::default(),
             timeline: TimelineSettings::default(),
             goals: Goals::default(),
-            revision: RevisionSettings::default(),
             export: ExportSettings::default(),
             images: ImageOverrides::default(),
             extra: toml::Table::new(),
@@ -220,40 +216,6 @@ impl ExportSettings {
     pub fn is_default(&self) -> bool {
         self == &Self::default()
     }
-}
-
-/// `[revision]` in `longhand.toml`: the project's revision passes
-/// (`docs/design/revision-tools.md`).
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct RevisionSettings {
-    /// Deleted passes can still be named by sessions, reviews and findings.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub retired_ids: Vec<crate::Slug>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub passes: Vec<RevisionPass>,
-    /// Keys this version doesn't know.
-    #[serde(flatten)]
-    pub extra: toml::Table,
-}
-
-impl RevisionSettings {
-    pub fn is_default(&self) -> bool {
-        self == &Self::default()
-    }
-}
-
-/// A named revision pass: edits made while it is active are marked with
-/// `revision` annotations that name its `id`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct RevisionPass {
-    pub id: crate::Slug,
-    pub name: String,
-    /// A semantic palette slot, `thread-1` … `thread-8`.
-    pub color: String,
-    /// Keys this version doesn't know.
-    #[serde(flatten)]
-    pub extra: toml::Table,
 }
 
 /// `[versioning]` in `longhand.toml`: limits that keep large files out of

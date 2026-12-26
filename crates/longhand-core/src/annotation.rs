@@ -13,7 +13,7 @@
 //!   is edited in the app.
 //! - [`SceneAnnotations::to_jsonl`] rewrites each anchor (quote, prefix,
 //!   suffix, hint) from the current prose before writing.
-//! - [`SceneAnnotations::mark_edit`] marks edits during a revision pass.
+//! - [`SceneAnnotations::revision_marks`] returns retained previous edits.
 //!
 //! Lines that don't parse are kept verbatim and written back unchanged, so a
 //! hand-edit gone wrong never loses anything. Unknown keys (in the record
@@ -149,7 +149,13 @@ impl SceneAnnotations {
     pub fn attach(&mut self, prose: &str) {
         let prose = attach::Prose::new(prose);
         for (annotation, slot) in self.items.iter().zip(&mut self.ranges) {
-            *slot = annotation.anchor.as_ref().and_then(|anchor| attach::locate(&prose, anchor));
+            *slot = annotation.anchor.as_ref().and_then(|anchor| {
+                let range = attach::locate(&prose, anchor)?;
+                if annotation.is_revision() && !anchor.matches_previous_edit(prose.text, &range) {
+                    return None;
+                }
+                Some(range)
+            });
         }
     }
 

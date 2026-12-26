@@ -122,7 +122,7 @@ it: it is kept in the file and listed under **Closed** in the inspector.
   icon to put the cursor there.
 - **The overview ruler** is the thin line on the scrollbar. Its ticks
   show where marks fall in the whole scene. Comments, suggestions, findings
-  and revision marks sit on the left, spelling and grammar issues on the right.
+  and previous edits sit on the left, spelling and grammar issues on the right.
   Point at a tick to preview the passage. Longhand highlights the passage
   and its gutter icon if they're in view. Point at a gutter icon to find
   its tick. When several marks share a tick, the preview counts them by
@@ -221,8 +221,7 @@ text again: where it was, then where the surrounding text matches best,
 then a close match. Anything it can't place with confidence is orphaned
 rather than put in the wrong place.
 
-Revision marks are annotations too; see
-[Revision passes](revision.md#revision-passes).
+See [Previous edits](revision.md#previous-edits) for changes retained from older projects.
 
 ## Spelling and grammar
 <!-- keywords: spell check, spellcheck, proofreading, typos, red underline, grammar check -->

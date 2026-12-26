@@ -87,7 +87,6 @@ adds a review of mentions when a name in the Codex changes.
   `scope` switches to the exact search of Find in Project (scope
   `everything` unless given), listing each match with its document,
   field, paragraph and byte offset into the field's text.
-- In an active revision pass, replacements are marked like any other edit.
 
 ## Names that follow the Codex
 

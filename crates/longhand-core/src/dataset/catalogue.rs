@@ -96,7 +96,7 @@ impl Source {
             Self::Knowledge => "One change of knowledge for a character or the reader",
             Self::Findings => "One finding, regardless of passage count",
             Self::Sessions => "One recorded writing session",
-            Self::Reviews => "Latest decision for a scene in a revision pass",
+            Self::Reviews => "Latest review decision for a scene",
         }
     }
 
@@ -181,7 +181,7 @@ pub fn describe(project: &Project, source: Source, level: Option<&Slug>, entry_t
             add("duration added removed", Number);
         }
         Source::Reviews => {
-            add("scene pass", Reference);
+            add("scene", Reference);
             add("date", Date);
             add("finished changed?", Boolean);
         }
