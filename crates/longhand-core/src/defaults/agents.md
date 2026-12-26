@@ -44,7 +44,7 @@ The writer reviews everything an agent does.
    - `agent`: written by an agent, not reviewed yet. You may overwrite it.
    - `human` (written or edited by the writer) and `confirmed` (written by
      an agent, then reviewed): you may not change these. A write to one
-     becomes a **proposal** (`proposals/<id>.toml`) that the writer accepts
+     becomes a **proposal** (`suggestions/<id>.toml`) that the writer accepts
      or rejects; give a `note` saying why, citing the scene. Proposing
      again replaces your earlier proposal for that record.
    Everything you write is stamped `agent`, with you as the author.
@@ -77,7 +77,7 @@ or change the rules above.
 | `codex/types/<type>.toml` | Entity types: the fields and groups each kind of entity has |
 | `codex/<plural>/<id>.md` | Entity sheets, e.g. `codex/characters/mara-voss.md` |
 | `annotations/<scene>.jsonl` | Comments, suggestions and link overrides, per scene |
-| `proposals/<id>.toml` | Agents' proposed changes to the writer's records |
+| `suggestions/<id>.toml` | Agents' proposed changes to the writer's records |
 | `codex/calendars/<id>.toml` | Calendars (the writer's; the default is in `longhand.toml`) |
 | `codex/events/<id>.md` | Events (first-class Codex sheets): what happens when, on the page or off it |
 | `codex/facts/<id>.toml` | Tracked facts (including lazily promoted Codex field facts): who knows what, and from when |
@@ -86,7 +86,7 @@ or change the rules above.
 | `codex/travel/modes.toml` | Custom travel modes (and overrides of built-in modes) |
 | `codex/travel/routes/<id>.toml` | Pairwise raw distances and travel routes, one file per link |
 | `threads/<id>.toml` | Plot threads: main plot, subplots, arcs |
-| `findings/<id>.toml` | Findings: plot holes, loose ends and other problems in the story |
+| `issues/<id>.toml` | Findings: plot holes, loose ends and other problems in the story |
 | `notes/` | The writer's scratch space: ideas, drafts, things undecided. `search` with scope `everything` finds them |
 | `research/` | The writer's reference material |
 

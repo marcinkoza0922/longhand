@@ -1,7 +1,7 @@
 //! Decisions across days, IDs and book boundaries, and old session lines.
 
 use super::*;
-use crate::finding::FindingKind;
+use crate::issue::IssueKind;
 
 fn at(day: u8) -> Timestamp {
     format!("2026-12-{day:02}T20:00:00Z").parse().unwrap()
@@ -74,20 +74,20 @@ fn a_shared_finding_counts_once_per_scope_and_only_while_closed_in_that_pass() {
         p.save_scene_prose(id, "It was dark.").unwrap();
     }
     let passages = [(a.clone(), 0..2, String::new()), (a.clone(), 3..6, String::new()), (b.clone(), 7..11, String::new())];
-    let f = p.create_finding(FindingKind::PlotHole, "When?", "human", &passages, vec![]).unwrap();
-    p.set_finding_status_in_pass(&f, FindingStatus::Resolved, None, Some(&pass), at(12)).unwrap();
+    let f = p.create_finding(IssueKind::PlotHole, "When?", "human", &passages, vec![]).unwrap();
+    p.set_finding_status_in_pass(&f, IssueStatus::Resolved, None, Some(&pass), at(12)).unwrap();
     let mut p = Project::open(dir.path()).unwrap();
-    p.set_finding_status_in_pass(&f, FindingStatus::Resolved, None, Some(&other), at(13)).unwrap();
+    p.set_finding_status_in_pass(&f, IssueStatus::Resolved, None, Some(&other), at(13)).unwrap();
     for book in [None, Some(&first), Some(&second)] {
         let scope = Scope::new(&p, Some(&pass), book);
         assert_eq!(scope.report(&[], &TimeZone::UTC).total.resolved, 1);
         assert_eq!(scope.on_day(local_date(at(12), &TimeZone::UTC), &TimeZone::UTC).resolved, 1);
     }
     assert_eq!(report(&p, &other).total.resolved, 0);
-    p.set_finding_status(&f, FindingStatus::Open, None).unwrap();
+    p.set_finding_status(&f, IssueStatus::Open, None).unwrap();
     let mut p = Project::open(dir.path()).unwrap();
     assert_eq!(report(&p, &pass).total.resolved, 0);
-    p.set_finding_status_in_pass(&f, FindingStatus::Dismissed, Some("intentional"), Some(&other), at(14)).unwrap();
+    p.set_finding_status_in_pass(&f, IssueStatus::Dismissed, Some("intentional"), Some(&other), at(14)).unwrap();
     assert_eq!(report(&p, &other).total, Counts { dismissed: 1, ..Counts::default() });
 
     let mut session = Session::start(at(12), None);

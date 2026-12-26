@@ -8,7 +8,7 @@ use std::fs;
 use super::fields::field_list;
 use super::{Agent, Draft, EntityInput, FieldError, WriteOutcome, invalid, rel_string};
 use crate::entity::{EntityFile, EntityMeta, EntityType, Provenance};
-use crate::proposal::Target;
+use crate::record_suggestion::Target;
 use crate::{Error, Project, Result, Slug};
 
 impl Project {

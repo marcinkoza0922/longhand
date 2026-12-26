@@ -9,7 +9,7 @@ use jiff::tz::TimeZone;
 use jiff::Timestamp;
 
 use super::{Session, local_date, net_words};
-use crate::finding::FindingStatus;
+use crate::issue::IssueStatus;
 use crate::story::stale::prose_hash;
 use crate::{Project, Slug};
 
@@ -123,9 +123,9 @@ impl<'a> Scope<'a> {
                 continue;
             }
             let decision = match f.status {
-                FindingStatus::Resolved => Decision::Resolved,
-                FindingStatus::Dismissed => Decision::Dismissed,
-                FindingStatus::Open => continue,
+                IssueStatus::Resolved => Decision::Resolved,
+                IssueStatus::Dismissed => Decision::Dismissed,
+                IssueStatus::Open => continue,
             };
             count(f.status_changed.as_deref().and_then(|s| s.parse().ok()), decision);
         }

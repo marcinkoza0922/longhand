@@ -2,7 +2,7 @@
 //! changing only their own open ones.
 
 use super::*;
-use crate::finding::{FindingKind, FindingStatus};
+use crate::issue::{IssueKind, IssueStatus};
 
 const PROSE: &str = "The tide was out. Nobody came.\n\nThe tide was in. Nobody came.";
 
@@ -21,7 +21,7 @@ fn tide(scene: &Slug, quote: &str) -> FindingInput {
     FindingInput {
         evidence: Vec::new(),
         uncertain: false,
-        kind: FindingKind::Contradiction,
+        kind: IssueKind::Contradiction,
         summary: "The tide is both out and in.".into(),
         passages: vec![passage(scene, quote)],
         records: Vec::new(),
@@ -34,10 +34,28 @@ fn an_agent_adds_a_finding() {
     let mut input = tide(&scene, "The tide was out");
     input.passages.push(PassageInput { paragraph: Some(2), ..passage(&scene, "Nobody came") });
     let (id, path) = project.agent_add_finding(&claude(), input).unwrap();
-    assert_eq!(path, Path::new("findings").join(format!("{id}.toml")));
+    assert_eq!(path, Path::new("issues").join(format!("{id}.toml")));
     let finding = project.finding(&id).unwrap();
     assert_eq!(finding.finding().author, "agent:claude");
     assert!(finding.range(1).unwrap().start > 40, "in the second paragraph");
+}
+
+#[test]
+fn undo_agent_task_removes_new_review_files_and_keeps_later_decisions() {
+    let (_dir, mut project, scene) = with_prose();
+    let root = project.root().to_path_buf();
+    let mut vcs = crate::vcs::Vcs::open_or_init(&root).unwrap();
+    let author = vcs.author("Writer");
+    vcs.commit_all(Some("Draft"), &author, &Default::default()).unwrap();
+    let (first, _) = project.agent_add_finding(&claude(), tide(&scene, "The tide was out")).unwrap();
+    let (second, _) = project.agent_add_finding(&claude(), tide(&scene, "The tide was in")).unwrap();
+    vcs.commit_all(Some("Review"), &crate::vcs::Author::agent("claude"), &Default::default()).unwrap();
+    let commit = crate::vcs::history::head_id(&root).unwrap();
+    project.set_finding_status(&first, IssueStatus::Resolved, None).unwrap();
+    crate::vcs::undo::plan(&root, &commit).unwrap().apply(&root).unwrap();
+    let reopened = Project::open(&root).unwrap();
+    assert_eq!(reopened.finding(&first).unwrap().finding().status, IssueStatus::Resolved);
+    assert!(reopened.finding(&second).is_none());
 }
 
 #[test]
@@ -61,11 +79,11 @@ fn a_finding_is_checked() {
 fn a_dismissed_finding_isnt_raised_again_until_its_text_changes() {
     let (_dir, mut project, scene) = with_prose();
     let (id, _) = project.agent_add_finding(&claude(), tide(&scene, "The tide was out")).unwrap();
-    project.set_finding_status(&id, FindingStatus::Dismissed, Some("Two days")).unwrap();
+    project.set_finding_status(&id, IssueStatus::Dismissed, Some("Two days")).unwrap();
 
     let again = message(project.agent_add_finding(&claude(), tide(&scene, "tide was out. Nobody")));
     assert!(again.contains(id.as_str()) && again.contains("Two days"), "{again}");
-    let other_kind = FindingInput { kind: FindingKind::Continuity, ..tide(&scene, "The tide was out") };
+    let other_kind = FindingInput { kind: IssueKind::Continuity, ..tide(&scene, "The tide was out") };
     project.agent_add_finding(&claude(), other_kind).unwrap();
     project.agent_add_finding(&claude(), tide(&scene, "The tide was in")).unwrap();
 
@@ -98,14 +116,14 @@ fn an_update_is_checked() {
     let (_dir, mut project, scene) = with_prose();
     let (id, _) = project.agent_add_finding(&claude(), tide(&scene, "The tide was out")).unwrap();
     let (other, _) = project
-        .agent_add_finding(&claude(), FindingInput { kind: FindingKind::Other, ..tide(&scene, "The tide was out") })
+        .agent_add_finding(&claude(), FindingInput { kind: IssueKind::Other, ..tide(&scene, "The tide was out") })
         .unwrap();
     let mut update = |id: &Slug, update| message(project.agent_update_finding(&claude(), id, update));
     assert!(update(&id, FindingUpdate::default()).contains("nothing to change"));
     let remove = |n| FindingUpdate { remove_passages: vec![n], ..Default::default() };
     assert!(update(&id, remove(1)).contains("at least one passage"));
     assert!(update(&id, remove(0)).contains("no passage 0"));
-    let same = FindingUpdate { kind: Some(FindingKind::Contradiction), ..Default::default() };
+    let same = FindingUpdate { kind: Some(IssueKind::Contradiction), ..Default::default() };
     assert!(update(&other, same).contains(id.as_str()), "its new kind repeats the first");
 }
 
@@ -113,13 +131,13 @@ fn an_update_is_checked() {
 fn only_the_agents_own_open_findings_change() {
     let (_dir, mut project, scene) = with_prose();
     let at = [(scene.clone(), 0..8, String::new())];
-    let writers = project.create_finding(FindingKind::Other, "Mine", AUTHOR_HUMAN, &at, vec![]).unwrap();
+    let writers = project.create_finding(IssueKind::Other, "Mine", AUTHOR_HUMAN, &at, vec![]).unwrap();
     assert!(message(project.agent_withdraw_finding(&claude(), &writers)).contains("by the writer"));
 
     let (id, _) = project.agent_add_finding(&claude(), tide(&scene, "The tide was out")).unwrap();
-    project.set_finding_status(&id, FindingStatus::Resolved, None).unwrap();
+    project.set_finding_status(&id, IssueStatus::Resolved, None).unwrap();
     assert!(message(project.agent_withdraw_finding(&claude(), &id)).contains("resolved"));
-    project.set_finding_status(&id, FindingStatus::Open, None).unwrap();
+    project.set_finding_status(&id, IssueStatus::Open, None).unwrap();
     project.agent_withdraw_finding(&claude(), &id).unwrap();
     assert!(project.finding(&id).is_none() && !project.finding_path(&id).exists());
 }
@@ -141,10 +159,11 @@ name = "Time"
 hash = "abc123"
 
 [[passages]]
+id = "loc-1"
 scene = "scene-1"
 quote = "The tide was out."
 "#;
-    let finding = crate::finding::Finding::parse(toml, &id).unwrap();
+    let finding = crate::issue::Issue::parse(toml, &id).unwrap();
     assert_eq!(finding.evidence, vec!["chapter 1"]);
     assert!(finding.uncertain);
     assert!(finding.extra.contains_key("check"));

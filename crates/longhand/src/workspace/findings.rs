@@ -9,7 +9,7 @@
 
 use gpui_kit::*;
 use longhand_core::annotation::AUTHOR_HUMAN;
-use longhand_core::finding::{FindingKind, FindingStatus, MAX_SUMMARY, PlacedFinding, ScenePassage};
+use longhand_core::issue::{IssueKind, IssueStatus, MAX_SUMMARY, PlacedIssue, ScenePassage};
 use longhand_core::Slug;
 
 use super::{Doc, SaveState, Workspace};
@@ -68,7 +68,7 @@ impl Workspace {
     pub(super) fn on_finding_request(&mut self, request: &FindingRequest, window: &mut Window, cx: &mut Context<Self>) {
         match request {
             FindingRequest::Dismiss(id) => self.ask_to_dismiss(id.clone(), window, cx),
-            FindingRequest::Resolve(id) => self.set_finding_status(id, FindingStatus::Resolved, None, cx),
+            FindingRequest::Resolve(id) => self.set_finding_status(id, IssueStatus::Resolved, None, cx),
             FindingRequest::OpenPassage(id, ix) => self.open_passage(id, Some(*ix), window, cx),
         }
     }
@@ -76,8 +76,8 @@ impl Workspace {
     pub(super) fn on_finding_action(&mut self, action: &FindingAction, window: &mut Window, cx: &mut Context<Self>) {
         match action {
             FindingAction::Dismiss(id) => self.ask_to_dismiss(id.clone(), window, cx),
-            FindingAction::Resolve(id) => self.set_finding_status(id, FindingStatus::Resolved, None, cx),
-            FindingAction::Reopen(id) => self.set_finding_status(id, FindingStatus::Open, None, cx),
+            FindingAction::Resolve(id) => self.set_finding_status(id, IssueStatus::Resolved, None, cx),
+            FindingAction::Reopen(id) => self.set_finding_status(id, IssueStatus::Open, None, cx),
             FindingAction::Delete(id) => self.ask_to_delete_finding(id.clone(), window, cx),
             FindingAction::OpenPassage(id, ix) => self.open_passage(id, Some(*ix), window, cx),
             FindingAction::Place(id, ix) => self.place_finding_passage(id, *ix, cx),
@@ -214,13 +214,13 @@ impl Workspace {
 
     fn on_resolve_finding(&mut self, _: &ResolveFinding, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(id) = self.finding_for("resolve", window, cx) {
-            self.set_finding_status(&id, FindingStatus::Resolved, None, cx);
+            self.set_finding_status(&id, IssueStatus::Resolved, None, cx);
         }
     }
 
     fn on_reopen_finding(&mut self, _: &ReopenFinding, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(id) = self.finding_for("reopen", window, cx) {
-            self.set_finding_status(&id, FindingStatus::Open, None, cx);
+            self.set_finding_status(&id, IssueStatus::Open, None, cx);
         }
     }
 
@@ -237,12 +237,12 @@ impl Workspace {
         let detail = format!("“{}” isn't a problem. Why not? (optional; agents read it)", excerpt(&summary, QUOTE_CHARS));
         self.prompt("Dismiss the finding", detail, String::new(), "Dismiss", move |this, reason, _, cx| {
             let reason = Some(reason.trim()).filter(|r| !r.is_empty());
-            this.set_finding_status(&id, FindingStatus::Dismissed, reason, cx);
+            this.set_finding_status(&id, IssueStatus::Dismissed, reason, cx);
             Ok(())
         }, window, cx);
     }
 
-    fn set_finding_status(&mut self, id: &Slug, status: FindingStatus, reason: Option<&str>, cx: &mut Context<Self>) {
+    fn set_finding_status(&mut self, id: &Slug, status: IssueStatus, reason: Option<&str>, cx: &mut Context<Self>) {
         // Its passages' text as the writer has it now.
         self.save_now(cx);
         let pass = self.active_pass().map(|p| p.id.clone());
@@ -250,9 +250,9 @@ impl Workspace {
         match self.project.set_finding_status_in_pass(id, status, reason, pass.as_ref(), now) {
             Ok(()) => {
                 let done = match status {
-                    FindingStatus::Open => "Reopened",
-                    FindingStatus::Dismissed => "Dismissed",
-                    FindingStatus::Resolved => "Resolved",
+                    IssueStatus::Open => "Reopened",
+                    IssueStatus::Dismissed => "Dismissed",
+                    IssueStatus::Resolved => "Resolved",
                 };
                 let summary = self.project.finding(id).map(|f| excerpt(&f.finding().summary, QUOTE_CHARS));
                 self.findings_changed(cx);
@@ -356,10 +356,10 @@ impl Workspace {
         let Some((scene, range, quote)) = self.selected_passage("Select the text the finding is about.", cx) else {
             return;
         };
-        let items = FindingKind::ALL.map(|kind| PickerItem::new(kind.label()).detail(kind.meaning())).into();
+        let items = IssueKind::ALL.map(|kind| PickerItem::new(kind.label()).detail(kind.meaning())).into();
         let this = cx.entity().downgrade();
         let pick = move |ix: usize, window: &mut Window, cx: &mut App| {
-            let Some(kind) = FindingKind::ALL.get(ix).copied() else { return };
+            let Some(kind) = IssueKind::ALL.get(ix).copied() else { return };
             let (scene, range, quote) = (scene.clone(), range.clone(), quote.clone());
             this.update(cx, |this, cx| this.ask_for_summary(kind, scene, range, quote, window, cx)).ok();
         };
@@ -368,7 +368,7 @@ impl Workspace {
 
     fn ask_for_summary(
         &mut self,
-        kind: FindingKind,
+        kind: IssueKind,
         scene: Slug,
         range: std::ops::Range<usize>,
         quote: String,
@@ -403,7 +403,7 @@ impl Workspace {
             return;
         };
         let (ids, items): (Vec<Slug>, Vec<PickerItem>) = (self.project.findings().into_iter())
-            .map(PlacedFinding::finding)
+            .map(PlacedIssue::finding)
             .filter(|f| f.status.is_open())
             .map(|f| (f.id.clone(), PickerItem::new(f.summary.clone()).detail(f.kind.label())))
             .unzip();

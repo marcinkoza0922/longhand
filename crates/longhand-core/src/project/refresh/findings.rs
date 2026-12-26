@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use super::{ExternalChanges, Seen};
-use crate::finding::{FINDINGS_DIR, Finding};
+use crate::issue::{ISSUES_DIR, Issue};
 use crate::project::files_with_extension;
 use crate::{Project, Slug};
 
@@ -16,10 +16,13 @@ impl Project {
             changes.findings.extend(self.replace_scene_passages(scene));
         }
 
-        let dir = self.root.join(FINDINGS_DIR);
+        let dir = self.root.join(ISSUES_DIR);
         let mut listing = Vec::new();
         let listed = files_with_extension(&dir, "toml", &mut listing);
-        self.report_listing(listing);
+        if !listing.is_empty() {
+            self.report_listing(listing);
+            return;
+        }
         let ids: HashSet<&Slug> = listed.iter().map(|(id, _)| id).collect();
         for id in self.finding_ids().into_iter().filter(|id| !ids.contains(id)) {
             self.forget_finding(&id);
@@ -30,7 +33,7 @@ impl Project {
                 continue;
             }
             let Some(text) = self.read_or_report(&path) else { continue };
-            match Finding::parse(&text, &id) {
+            match Issue::parse(&text, &id) {
                 Ok(finding) => {
                     self.replace_problems(&path, []);
                     if !self.is_finding_as_filed(&finding) {

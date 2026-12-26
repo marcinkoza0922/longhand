@@ -11,7 +11,7 @@ story information:
   promoted Codex field values) and who knows them when.
 - **Threads** (`threads/*.toml`): plotlines and subplots across scenes,
   sections, and events.
-- **Findings** (`findings/*.toml`): problems noticed in the story, such as a
+- **Findings** (`issues/*.toml`): problems noticed in the story, such as a
   contradiction or a loose end (see [Findings](#findings)).
 
 Dates are counted in a [calendar](#calendars), which is part of the Codex.

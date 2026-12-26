@@ -349,9 +349,9 @@ pub fn preview_saved(
     let mut plans = Vec::new();
     for id in pending {
         match project.proposal(id.as_str()) {
-            Ok(p) if project.proposal_state(&p) == crate::proposal::ProposalState::Current => plans.push(p),
+            Ok(p) if project.proposal_state(&p) == crate::record_suggestion::RecordSuggestionState::Current => plans.push(p),
             Ok(_) => notices.push(format!("Excluded conflicting proposal {id}.")),
-            Err(_) => notices.push(format!("Proposal {id} is no longer pending. Using saved data.")),
+            Err(_) => notices.push(format!("RecordSuggestion {id} is no longer pending. Using saved data.")),
         }
     }
     if !plans.is_empty() {

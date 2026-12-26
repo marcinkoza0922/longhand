@@ -4,7 +4,7 @@
 use gpui_kit::SharedString;
 use longhand_core::Slug;
 use longhand_core::note::NotePath;
-use longhand_core::proposal::Target;
+use longhand_core::record_suggestion::Target;
 use longhand_core::story::RecordKind;
 
 use super::MANUSCRIPT;
@@ -27,7 +27,7 @@ pub enum BinderRef {
     Event(Slug),
     Fact(Slug),
     Thread(Slug),
-    /// A problem found in the story (`longhand_core::finding`).
+    /// A problem found in the story (`longhand_core::issue`).
     Finding(Slug),
     /// The manual, open in the editor area (not in the binder).
     Manual,

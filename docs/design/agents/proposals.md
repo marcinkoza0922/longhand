@@ -7,7 +7,7 @@ same panel.
 
 **In the app** (milestone 5):
 
-- A proposal is a file, `proposals/<id>.toml` (files are canonical, and
+- A proposal is a file, `suggestions/<id>.toml` (files are canonical, and
   proposals are versioned like everything else):
 
   ```toml

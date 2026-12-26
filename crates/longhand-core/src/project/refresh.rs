@@ -41,7 +41,7 @@ pub struct ExternalChanges {
     pub structure: bool,
     /// `longhand.toml`.
     pub manifest: bool,
-    /// Anything under `proposals/`.
+    /// Anything under `suggestions/`.
     pub proposals: bool,
     pub calendars: BTreeSet<Slug>,
     pub events: BTreeSet<Slug>,
@@ -110,7 +110,7 @@ pub(super) struct DiskCache {
     stats: HashMap<PathBuf, Stat>,
     /// Paths checked in this refresh; the others are forgotten at its end.
     visited: HashSet<PathBuf>,
-    /// Every file under `proposals/`; `None` before the first refresh.
+    /// Every file under `suggestions/`; `None` before the first refresh.
     proposals: Option<BTreeMap<PathBuf, Stat>>,
 }
 
@@ -193,7 +193,7 @@ impl Project {
     /// - So are findings' passages in a scene that changed.
     /// - A missing `longhand.toml` or `structure.toml` is left alone (a
     ///   checkout in progress, say); the version in memory stays.
-    /// - Anything under `proposals/` changing only sets
+    /// - Anything under `suggestions/` changing only sets
     ///   [`ExternalChanges::proposals`]: proposals aren't kept in memory.
     ///
     /// The app calls this when the folder watcher fires; the MCP
@@ -202,6 +202,10 @@ impl Project {
     /// (`docs/design/agents/conflicts.md`).
     pub fn refresh(&mut self) -> ExternalChanges {
         let mut changes = ExternalChanges::default();
+        if let Err(error) = super::review_format::check(&self.root) {
+            self.report(&self.root.clone(), error.to_string());
+            return changes;
+        }
         let default_calendar = self.manifest.timeline.calendar.clone();
         self.refresh_manifest(&mut changes);
         self.refresh_structure(&mut changes);
@@ -241,7 +245,7 @@ impl Project {
         self.refresh_reviews(&mut changes);
         self.refresh_notes(&mut changes);
         changes.research = self.refresh_research();
-        changes.proposals = self.disk.proposals_changed(&self.root.join(crate::proposal::PROPOSALS_DIR));
+        changes.proposals = self.disk.proposals_changed(&self.root.join(crate::record_suggestion::SUGGESTIONS_DIR));
         self.disk.finish();
         if changes.manifest || changes.structure || !changes.scenes.is_empty() {
             self.check_templates();

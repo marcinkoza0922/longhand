@@ -1,10 +1,10 @@
-//! Findings (`findings/<id>.toml`): plot holes, loose ends, contradictions
+//! Findings (`issues/<id>.toml`): plot holes, loose ends, contradictions
 //! and other problems an agent or the writer found in the story, each with
 //! the passages involved and never a fix
 //! (`docs/design/ui/views/findings.md`).
 //!
 //! A passage is anchored in its scene as an annotation is ([`Anchor`]), by
-//! the same attaching code. In memory a finding is a [`PlacedFinding`]: the
+//! the same attaching code. In memory a finding is a [`PlacedIssue`]: the
 //! record, with each passage's quote kept to the prose as last saved, and
 //! where each passage is, or `None` for an orphan. [`ScenePassage`] is one
 //! passage as the editor holds it while its scene is being written.
@@ -18,7 +18,7 @@ use crate::Slug;
 use crate::annotation::{self, Anchor, now_rfc3339};
 use crate::story::RecordRef;
 
-pub const FINDINGS_DIR: &str = "findings";
+pub const ISSUES_DIR: &str = "issues";
 
 /// The longest summary an agent may write, in characters: what is wrong,
 /// not an essay on it.
@@ -27,7 +27,7 @@ pub const MAX_SUMMARY: usize = 400;
 /// What sort of problem a finding is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
-pub enum FindingKind {
+pub enum IssueKind {
     /// Two passages, or a passage and a record, can't both be true.
     Contradiction,
     /// An event the story's own logic doesn't allow.
@@ -41,8 +41,8 @@ pub enum FindingKind {
     Other,
 }
 
-impl FindingKind {
-    pub const ALL: [FindingKind; 6] =
+impl IssueKind {
+    pub const ALL: [IssueKind; 6] =
         [Self::Contradiction, Self::PlotHole, Self::LooseEnd, Self::Unexplained, Self::Continuity, Self::Other];
 
     /// As written in files: `plot-hole`.
@@ -85,7 +85,7 @@ impl FindingKind {
     }
 }
 
-impl fmt::Display for FindingKind {
+impl fmt::Display for IssueKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.key())
     }
@@ -94,7 +94,7 @@ impl fmt::Display for FindingKind {
 /// What the writer decided about a finding.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum FindingStatus {
+pub enum IssueStatus {
     #[default]
     Open,
     /// Not a problem, or not one the writer will act on; agents don't raise
@@ -103,8 +103,8 @@ pub enum FindingStatus {
     Resolved,
 }
 
-impl FindingStatus {
-    pub const ALL: [FindingStatus; 3] = [Self::Open, Self::Dismissed, Self::Resolved];
+impl IssueStatus {
+    pub const ALL: [IssueStatus; 3] = [Self::Open, Self::Dismissed, Self::Resolved];
 
     pub fn key(self) -> &'static str {
         match self {
@@ -131,15 +131,15 @@ impl FindingStatus {
     }
 }
 
-/// `findings/<id>.toml`.
+/// `issues/<id>.toml`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Finding {
+pub struct Issue {
     pub id: Slug,
-    pub kind: FindingKind,
+    pub kind: IssueKind,
     /// What is wrong.
     pub summary: String,
     #[serde(default)]
-    pub status: FindingStatus,
+    pub status: IssueStatus,
     /// Why the writer dismissed it, if they said.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
@@ -173,6 +173,8 @@ pub struct Finding {
 /// contributes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Passage {
+    /// Stable within the issue, including when its scene or position changes.
+    pub id: Slug,
     pub scene: Slug,
     /// The text as the scene has it now; for an orphan, as it last was.
     pub quote: String,
@@ -202,6 +204,7 @@ impl Passage {
     pub fn new(scene: Slug, prose: &str, range: Range<usize>, note: &str) -> Self {
         let anchor = Anchor::new(prose, range);
         Self {
+            id: Slug::new(format!("loc-{}", uuid::Uuid::new_v4().simple())).expect("a UUID is a valid location id"),
             scene,
             found: anchor.quote.clone(),
             quote: anchor.quote,
@@ -239,14 +242,14 @@ impl Passage {
     }
 }
 
-impl Finding {
+impl Issue {
     /// An open finding made now.
-    pub fn new(id: Slug, kind: FindingKind, summary: &str, author: impl Into<String>, passages: Vec<Passage>) -> Self {
+    pub fn new(id: Slug, kind: IssueKind, summary: &str, author: impl Into<String>, passages: Vec<Passage>) -> Self {
         Self {
             id,
             kind,
             summary: summary.trim().to_owned(),
-            status: FindingStatus::Open,
+            status: IssueStatus::Open,
             reason: None,
             status_changed: None,
             status_pass: None,
@@ -263,17 +266,17 @@ impl Finding {
     /// Change the status, now. Dismissing keeps `reason` and what each
     /// passage said, so that the finding may be raised again once that
     /// changes; any other status drops both.
-    pub fn set_status(&mut self, status: FindingStatus, reason: Option<&str>) {
+    pub fn set_status(&mut self, status: IssueStatus, reason: Option<&str>) {
         self.decide(status, reason, None, jiff::Timestamp::now());
     }
 
-    pub(crate) fn decide(&mut self, status: FindingStatus, reason: Option<&str>, pass: Option<&Slug>, at: jiff::Timestamp) {
+    pub(crate) fn decide(&mut self, status: IssueStatus, reason: Option<&str>, pass: Option<&Slug>, at: jiff::Timestamp) {
         if self.status != status {
             self.status_changed = Some(crate::stats::to_second(at).to_string());
             self.status_pass = if status.is_open() { None } else { pass.cloned() };
         }
         self.status = status;
-        let dismissed = status == FindingStatus::Dismissed;
+        let dismissed = status == IssueStatus::Dismissed;
         self.reason = reason.map(str::trim).filter(|r| dismissed && !r.is_empty()).map(str::to_owned);
         for passage in &mut self.passages {
             passage.dismissed_as = (dismissed && passage.quote != passage.found).then(|| passage.quote.clone());
@@ -299,6 +302,12 @@ impl Finding {
         if finding.passages.is_empty() {
             return Err("a finding needs at least one passage".to_owned());
         }
+        let mut ids = std::collections::HashSet::new();
+        for passage in &finding.passages {
+            if !ids.insert(&passage.id) {
+                return Err(format!("duplicate passage id {}", passage.id));
+            }
+        }
         Ok(finding)
     }
 }
@@ -319,20 +328,20 @@ pub fn id_base(summary: &str) -> Slug {
 
 /// A finding and where its passages are.
 #[derive(Debug, Clone, PartialEq)]
-pub struct PlacedFinding {
-    finding: Finding,
+pub struct PlacedIssue {
+    finding: Issue,
     /// Index-aligned with the passages: the range in the scene's prose as
     /// last loaded or saved, `None` for an orphan.
     ranges: Vec<Option<Range<usize>>>,
 }
 
-impl PlacedFinding {
-    pub(crate) fn new(finding: Finding) -> Self {
+impl PlacedIssue {
+    pub(crate) fn new(finding: Issue) -> Self {
         let ranges = vec![None; finding.passages.len()];
         Self { finding, ranges }
     }
 
-    pub fn finding(&self) -> &Finding {
+    pub fn finding(&self) -> &Issue {
         &self.finding
     }
 
@@ -393,7 +402,7 @@ impl PlacedFinding {
 
     /// Change the record. The passages stay as many, in the same order
     /// ([`Self::push`] and [`Self::remove`] change them).
-    pub(crate) fn edit(&mut self, edit: impl FnOnce(&mut Finding)) {
+    pub(crate) fn edit(&mut self, edit: impl FnOnce(&mut Issue)) {
         edit(&mut self.finding);
         debug_assert_eq!(self.finding.passages.len(), self.ranges.len(), "a range for every passage");
     }

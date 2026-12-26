@@ -7,7 +7,7 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind};
-use longhand_core::finding::{FindingKind, MAX_SUMMARY, PlacedFinding};
+use longhand_core::issue::{IssueKind, MAX_SUMMARY, PlacedIssue};
 
 use super::{ReviewSession, Workspace};
 use crate::binder::BinderRef;
@@ -171,7 +171,7 @@ impl Workspace {
             .and_then(|s| s.get(range.clone()))
             .unwrap_or_default()
             .to_owned();
-        let items = FindingKind::ALL
+        let items = IssueKind::ALL
             .map(|kind| PickerItem::new(kind.label()).detail(kind.meaning()))
             .into();
         let this = cx.entity().downgrade();
@@ -179,7 +179,7 @@ impl Workspace {
             "What kind of problem is it?",
             items,
             move |ix, window, cx| {
-                let Some(kind) = FindingKind::ALL.get(ix).copied() else { return };
+                let Some(kind) = IssueKind::ALL.get(ix).copied() else { return };
                 let (scene, range, quote) = (scene.clone(), range.clone(), quote.clone());
                 this.update(cx, |ws, cx| {
                     let title = format!("New finding: {}", kind.label().to_lowercase());
@@ -227,7 +227,7 @@ impl Workspace {
             .project
             .findings()
             .into_iter()
-            .map(PlacedFinding::finding)
+            .map(PlacedIssue::finding)
             .filter(|f| f.status.is_open())
             .map(|f| (f.id.clone(), PickerItem::new(f.summary.clone()).detail(f.kind.label())))
             .unzip();

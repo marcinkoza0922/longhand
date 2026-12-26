@@ -173,7 +173,7 @@ fn types_structure_and_manifest() {
 fn proposals_only_set_the_flag() {
     let (_dir, mut project) = temp_project();
     assert!(!project.refresh().proposals);
-    let dir = project.root().join(crate::proposal::PROPOSALS_DIR);
+    let dir = project.root().join(crate::record_suggestion::SUGGESTIONS_DIR);
     fs::write(dir.join(".p-1.toml.123.tmp"), "half written").unwrap();
     assert!(!project.refresh().proposals, "temp files don't count");
     fs::write(dir.join("p-1.toml"), "id = \"p-1\"").unwrap();

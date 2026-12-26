@@ -110,6 +110,26 @@ fn round_trip_with_history() {
 }
 
 #[test]
+fn round_trip_preserves_review_records_and_decisions() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("Harbour");
+    let mut original = crate::sample::create(&root).unwrap();
+    let id = crate::Slug::new("the-red-ink").unwrap();
+    original.set_finding_status(&id, crate::issue::IssueStatus::Dismissed, Some("Intentional")).unwrap();
+    let archive = dir.path().join("Harbour.longhand.zip");
+    write(&root, &archive, ArchiveOptions { include_history: true }).unwrap();
+    let copy = unpack(&archive, &dir.path().join("copy")).unwrap();
+    let reopened = Project::open(copy).unwrap();
+    assert_eq!(reopened.proposals(), original.proposals());
+    for issue in original.findings() {
+        assert_eq!(reopened.finding(&issue.finding().id).unwrap().finding(), issue.finding());
+    }
+    for scene in original.structure.scenes() {
+        assert_eq!(original.annotations(scene), reopened.annotations(scene));
+    }
+}
+
+#[test]
 fn an_archive_inside_the_project_leaves_itself_out() {
     let dir = tempfile::tempdir().unwrap();
     let root = project(dir.path());

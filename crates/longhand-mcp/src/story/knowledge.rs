@@ -2,7 +2,7 @@
 
 use std::fmt::Write as _;
 
-use longhand_core::proposal::Target;
+use longhand_core::record_suggestion::Target;
 use longhand_core::story::knowledge::{Order, Step};
 use longhand_core::story::records::{Anchor, Change, KnowledgeState, READER};
 use longhand_core::story::{Fact, RecordRef};

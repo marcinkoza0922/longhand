@@ -28,6 +28,7 @@ mod attach;
 mod cuts;
 mod draft;
 mod highlight;
+mod suggestion;
 pub use highlight::{HighlightChange, HighlightColor};
 pub use cuts::Places;
 pub use draft::DraftSnapshot;
@@ -99,7 +100,8 @@ impl SceneAnnotations {
                 continue;
             }
             match serde_json::from_str::<Annotation>(line) {
-                Ok(annotation) => {
+                Ok(mut annotation) => {
+                    annotation.capture_expected();
                     this.lines.push(Line::Parsed(this.items.len()));
                     this.items.push(annotation);
                     this.ranges.push(None);
@@ -254,6 +256,7 @@ impl SceneAnnotations {
         if let Some(range) = &range {
             Anchor::set(&mut annotation.anchor, prose, range);
         }
+        annotation.capture_expected();
         let id = annotation.id.clone();
         self.lines.push(Line::Parsed(self.items.len()));
         self.items.push(annotation);
@@ -405,36 +408,6 @@ impl SceneAnnotations {
             .collect();
         out.sort_by_key(|o| (o.range.start, o.range.end));
         out
-    }
-
-    /// The edit that applies a suggestion: the range to replace and the
-    /// replacement. Fails if the text there no longer matches the quote.
-    pub fn suggestion_edit(&self, id: &str, prose: &str) -> Result<(Range<usize>, String), ApplyError> {
-        let a = self.get(id).ok_or(ApplyError::NotASuggestion)?;
-        let (Kind::Suggestion, Some(replacement)) = (&a.kind, &a.replacement) else {
-            return Err(ApplyError::NotASuggestion);
-        };
-        let range = self.range(id).ok_or(ApplyError::Orphaned)?;
-        if let Some(origin) = a.extra.get("returned") {
-            // The ordinary anchor follows edits and is rewritten on save.
-            // A reader's suggestion must still fit its original target.
-            let anchor = origin.get("anchor")
-                .and_then(|v| serde_json::from_value::<Anchor>(v.clone()).ok())
-                .ok_or(ApplyError::StaleReturn)?;
-            let current = Anchor::new(prose, range.clone());
-            let before = anchor.prefix == current.prefix;
-            let after = anchor.suffix == current.suffix;
-            let context = if range.is_empty() { before && after } else { before || after };
-            if !a.status.is_open() || !context || prose.get(range.clone()) != Some(anchor.quote.as_str()) {
-                return Err(ApplyError::StaleReturn);
-            }
-            return Ok((range, replacement.clone()));
-        }
-        let now = prose.get(range.clone()).unwrap_or_default();
-        match &a.anchor {
-            Some(anchor) if anchor.quote != now => Err(ApplyError::Changed { now: now.to_owned() }),
-            _ => Ok((range, replacement.clone())),
-        }
     }
 
     /// A short hex id not used in this file.

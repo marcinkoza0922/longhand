@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use longhand_core::annotation::{Annotation, Kind};
 use longhand_core::entity::Provenance;
-use longhand_core::proposal::{Proposal, Target};
+use longhand_core::record_suggestion::{RecordSuggestion, Target};
 use longhand_core::vcs::{Author, Vcs};
 use longhand_core::{Project, Slug};
 use serde_json::{Value, json};
@@ -60,7 +60,7 @@ fn sample_project(root: &Path) -> Project {
 
     let path = project.entity_path(&mara).unwrap();
     let base = fs::read_to_string(&path).unwrap();
-    let proposal = Proposal {
+    let proposal = RecordSuggestion {
         id: "p-0001".into(),
         author: "agent:test-client".into(),
         created: "2026-12-14T10:00:00Z".into(),
@@ -72,7 +72,7 @@ fn sample_project(root: &Path) -> Project {
         proposed: base.replace("Grey eyes", "Green eyes"),
         extra: toml::Table::new(),
     };
-    fs::write(root.join(Proposal::file_path(&proposal.id)), proposal.to_toml().unwrap()).unwrap();
+    fs::write(root.join(RecordSuggestion::file_path(&proposal.id)), proposal.to_toml().unwrap()).unwrap();
 
     let mut vcs = Vcs::open_or_init(root).unwrap();
     let author = vcs.author(&project.manifest.author);

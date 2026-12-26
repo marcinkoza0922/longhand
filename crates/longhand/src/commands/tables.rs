@@ -433,7 +433,7 @@ pub(super) const KEYWORDS: &[(&str, &[&str])] = &[
     ("workspace::ImportManuscript", &["docx", "odt", "rtf", "rich text", "markdown", "opendocument", "word document", "open document", "text file"]),
     ("workspace::CompareReturnedDraft", &["docx", "word", "review", "tracked changes", "submission", "reader", "comments"]),
     ("workspace::ShowDiagnostics", &["diagnostics", "spell check", "spellcheck", "grammar check", "proofread", "problems"]),
-    ("workspace::ShowReview", &["Review proposals, comments and suggestions", "proposals", "agent", "ai", "track changes"]),
+    ("workspace::ShowReview", &["Review proposals, comments and suggestions", "suggestions", "agent", "ai", "track changes"]),
     ("workspace::StartRevisionPass", &["track changes", "revision mode", "new draft", "edit pass"]),
     ("workspace::ToggleRevisionMarks", &["track changes", "show changes", "hide changes"]),
     ("workspace::AddResearch", &["image", "picture", "attachment", "reference", "pdf"]),

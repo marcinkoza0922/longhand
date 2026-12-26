@@ -352,7 +352,7 @@ impl Workspace {
             self.project.record::<longhand_core::story::Fact>(&id).map(|_| BinderRef::Fact(id))
         } else if let Some(id) = in_dir(RecordKind::Thread.dir(), ".toml") {
             self.project.record::<longhand_core::story::Thread>(&id).map(|_| BinderRef::Thread(id))
-        } else if let Some(id) = in_dir(longhand_core::finding::FINDINGS_DIR, ".toml") {
+        } else if let Some(id) = in_dir(longhand_core::issue::ISSUES_DIR, ".toml") {
             self.project.finding(&id).map(|_| BinderRef::Finding(id))
         } else if path.starts_with("research/") {
             let item = BinderRef::Research(path.to_owned());

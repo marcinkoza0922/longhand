@@ -12,7 +12,7 @@ use similar::{Algorithm, DiffOp, TextDiff};
 
 use crate::Project;
 use crate::frontmatter;
-use crate::proposal::{Proposal, Target};
+use crate::record_suggestion::{RecordSuggestion, Target};
 
 /// Unchanged lines shown around a change.
 const CONTEXT_LINES: usize = 2;
@@ -227,7 +227,7 @@ fn line<'a>(lines: &[&'a str], i: usize) -> &'a str {
 impl Project {
     /// What accepting a proposal would change: its target as it is now (or
     /// as it was, if it's gone) against the proposed text.
-    pub fn proposal_diff(&self, proposal: &Proposal) -> Diff {
+    pub fn proposal_diff(&self, proposal: &RecordSuggestion) -> Diff {
         let current = self.proposal_current_text(proposal).unwrap_or_else(|| proposal.base.clone());
         match proposal.target {
             Target::Entity(_) => entity(&current, &proposal.proposed),

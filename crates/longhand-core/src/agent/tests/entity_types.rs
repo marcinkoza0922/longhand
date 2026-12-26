@@ -21,7 +21,7 @@ fn creates_types_and_proposes_changes_to_existing_ones() {
     let before = fs::read_to_string(project.entity_type_path(&id)).unwrap();
     let outcome = project.agent_upsert_entity_type(&claude(), &id, changed.clone(), "Flags come up.").unwrap();
     let WriteOutcome::Proposed { proposal, path, .. } = outcome else { panic!("{outcome:?}") };
-    assert_eq!(path, PathBuf::from(format!("proposals/{proposal}.toml")));
+    assert_eq!(path, PathBuf::from(format!("suggestions/{proposal}.toml")));
     assert_eq!(fs::read_to_string(project.entity_type_path(&id)).unwrap(), before, "the type is untouched");
     let p = project.proposal(&proposal).unwrap();
     assert_eq!(p.target, Target::EntityType(id.clone()));

@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use longhand_core::agent::{AnnotationInput, EntityInput, WriteOutcome};
 use longhand_core::annotation::Kind;
 use longhand_core::entity::{EntityType, FieldDef};
-use longhand_core::proposal::Proposal;
+use longhand_core::record_suggestion::RecordSuggestion;
 use longhand_core::story::RecordRef;
 use longhand_core::text::paragraphs;
 use longhand_core::{Error, Slug};
@@ -273,7 +273,7 @@ pub(crate) fn report(
 /// The agent's open proposals, by id with their files, before a write.
 pub(crate) fn own_proposals(server: &Server) -> Vec<(String, PathBuf)> {
     let me = server.agent.author();
-    server.project.proposals().0.into_iter().filter(|p| p.author == me).map(|p| (p.id.clone(), Proposal::file_path(&p.id))).collect()
+    server.project.proposals().0.into_iter().filter(|p| p.author == me).map(|p| (p.id.clone(), RecordSuggestion::file_path(&p.id))).collect()
 }
 
 pub fn add_annotation(server: &mut Server, args: &Args) -> ToolResult {

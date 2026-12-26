@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
-use longhand_core::finding::FindingKind;
+use longhand_core::issue::IssueKind;
 use longhand_core::manifest::StartupOpen;
 use longhand_core::{Project, Slug};
 
@@ -24,7 +24,7 @@ fn project(dir: &tempfile::TempDir) -> PathBuf {
     project.save_scene_prose(&scene, "The tide was out. She left.").unwrap();
     for (summary, range) in [("The tide", 0..16), ("She leaves", 18..26)] {
         let passages = [(scene.clone(), range, String::new())];
-        project.create_finding(FindingKind::Other, summary, "human", &passages, vec![]).unwrap();
+        project.create_finding(IssueKind::Other, summary, "human", &passages, vec![]).unwrap();
     }
     project.root().to_path_buf()
 }
@@ -103,7 +103,7 @@ fn views_are_kept_while_another_document_is_shown(cx: &mut TestAppContext) {
     // Something new meanwhile.
     workspace.update(cx, |ws, cx| {
         let passages = [(slug("untitled-scene"), 4..8, String::new())];
-        ws.project.create_finding(FindingKind::Other, "New one", "human", &passages, vec![]).unwrap();
+        ws.project.create_finding(IssueKind::Other, "New one", "human", &passages, vec![]).unwrap();
         ws.story_changed(cx);
     });
     run(cx, "ctrl-alt-v f");

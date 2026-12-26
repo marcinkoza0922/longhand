@@ -1,6 +1,6 @@
 //! The findings tools and the `find_problems` prompt.
 
-use longhand_core::finding::{FindingKind, FindingStatus};
+use longhand_core::issue::{IssueKind, IssueStatus};
 use serde_json::{Value, json};
 
 use super::{Harness, git_log, head_file, slug};
@@ -39,7 +39,7 @@ fn findings_are_added_listed_changed_and_withdrawn() {
     }));
     assert!(updated.contains("continuity") && updated.contains("2. `dockside`, paragraph 2: \"The harb"), "{updated}");
     h.ok("end_task", json!({}));
-    let path = format!("findings/{ID}.toml");
+    let path = format!("issues/{ID}.toml");
     assert!(head_file(&h.root, &path).unwrap().contains("kind = \"continuity\""));
     assert!(git_log(&h.root)[0].3.starts_with("Find problems in the story\n\n- Found a contradiction: Nobody is"));
 
@@ -71,7 +71,7 @@ fn mistakes_are_explained() {
 fn what_the_writer_dismissed_stays_dismissed() {
     let mut h = Harness::new();
     add(&mut h);
-    h.server.project.set_finding_status(&slug(ID), FindingStatus::Dismissed, Some("She misses him")).unwrap();
+    h.server.project.set_finding_status(&slug(ID), IssueStatus::Dismissed, Some("She misses him")).unwrap();
     assert!(h.ok("list_findings", json!({})).contains("No findings match (1 in all"));
     assert!(h.ok("list_findings", json!({ "status": "all" })).contains("(reason: \"She misses him\")"));
     let again = h.err("add_finding", json!({
@@ -91,7 +91,7 @@ fn find_problems_is_offered_as_a_prompt() {
     let text = |v: &Value| v["result"]["messages"][0]["content"]["text"].as_str().unwrap().to_owned();
     let all = text(&h.request("prompts/get", json!({ "name": "find_problems" })));
     assert!(all.contains("`status: \"all\"` first") && all.contains("every scene in reading order"), "{all}");
-    for kind in FindingKind::ALL {
+    for kind in IssueKind::ALL {
         assert!(all.contains(&format!("- `{kind}`:")), "{kind}");
     }
 

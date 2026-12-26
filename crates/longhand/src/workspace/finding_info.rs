@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::finding::{PlacedFinding, ScenePassage};
+use longhand_core::issue::{PlacedIssue, ScenePassage};
 use longhand_core::story::RecordRef;
 
 use super::Workspace;
@@ -50,7 +50,7 @@ impl Workspace {
     /// What the cards over the open findings among these passages say.
     pub(super) fn finding_cards(&self, passages: &[ScenePassage]) -> BTreeMap<Slug, FindingCard> {
         let findings = passages.iter().filter_map(|p| self.project.finding(&p.finding));
-        (findings.map(PlacedFinding::finding).filter(|f| f.status.is_open()))
+        (findings.map(PlacedIssue::finding).filter(|f| f.status.is_open()))
             .map(|finding| {
                 let passages = (finding.passages.iter())
                     .map(|p| CardPassage { scene: self.scene_title(&p.scene), note: p.note.clone() })
@@ -96,7 +96,7 @@ impl Workspace {
         }
     }
 
-    fn passage_info(&self, placed: &PlacedFinding, ix: usize) -> Option<PassageRow> {
+    fn passage_info(&self, placed: &PlacedIssue, ix: usize) -> Option<PassageRow> {
         let passage = placed.finding().passages.get(ix)?;
         let scene = self.project.scene(&passage.scene);
         let place = match (scene, placed.range(ix)) {

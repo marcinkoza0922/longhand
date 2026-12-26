@@ -6,6 +6,7 @@ author = "agent:claude"
 created = "2026-12-12T09:24:00Z"
 
 [[passages]]
+id = "loc-1"
 scene = "untitled-scene"
 quote = "Someone had underlined *signed* twice in red ink"
 prefix = "nailed to the door at eye level, its corners curled with damp. "

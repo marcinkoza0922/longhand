@@ -7,6 +7,7 @@ created = "2026-12-12T09:20:00Z"
 records = ["event:mara-reads-the-letter", "entity:mara-voss"]
 
 [[passages]]
+id = "loc-1"
 scene = "untitled-scene"
 quote = "I have a letter for the harbourmaster."
 prefix = "“You have a letter for me,” the harbourmaster said.\n\n“"
@@ -16,6 +17,7 @@ found = "I have a letter for the harbourmaster."
 note = "The letter is for the harbourmaster."
 
 [[passages]]
+id = "loc-2"
 scene = "the-letter"
 quote = "She had carried the letter for nine hundred miles without opening it."
 suffix = " At the Lantern, by the honest fire"

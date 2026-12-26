@@ -42,7 +42,7 @@ fn exclude_toggle_updates_word_counts_preserves_hints_and_undoes(cx: &mut TestAp
     cx.run_until_parked();
 
     let saved = Project::open(&root).unwrap();
-    assert_eq!(saved.manifest.format, 11);
+    assert_eq!(saved.manifest.format, longhand_core::manifest::REVIEW_FORMAT);
     assert!(saved.structure.is_excluded(&slug("draft-cut")));
     assert_eq!(saved.structure.section(&slug("draft-cut")).unwrap().hint, Some(CollationHint::Chapter));
     assert_eq!(saved.manuscript_word_count(), 3);

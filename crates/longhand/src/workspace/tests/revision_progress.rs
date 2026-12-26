@@ -1,7 +1,7 @@
 //! The writer's revision day through the desktop, saved and reopened.
 
 use gpui::{Action, Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext};
-use longhand_core::finding::FindingKind;
+use longhand_core::issue::IssueKind;
 use longhand_core::stats::{self, revision::{Counts, ReviewState}};
 use longhand_core::{Project, Slug};
 
@@ -50,7 +50,7 @@ fn a_day_cutting_reviewing_and_resolving(cx: &mut TestAppContext) {
     let third = p.create_scene(&chapter, "Later").unwrap();
     p.save_scene_prose(&first, &format!("{}Night.", "word ".repeat(800))).unwrap();
     p.save_scene_prose(&second, "At dawn.").unwrap();
-    let finding = p.create_finding(FindingKind::PlotHole, "When?", "human",
+    let finding = p.create_finding(IssueKind::PlotHole, "When?", "human",
         &[(second.clone(), 0..7, String::new())], vec![]).unwrap();
     p.set_goals(stats_goals()).unwrap();
     {

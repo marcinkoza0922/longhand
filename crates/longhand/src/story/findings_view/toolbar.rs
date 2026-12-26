@@ -6,7 +6,7 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use longhand_core::finding::FindingKind;
+use longhand_core::issue::IssueKind;
 
 use super::model::StatusFilter;
 use super::{CycleStatus, FilterKind, FindingsView, ToggleInScene};
@@ -32,7 +32,7 @@ impl FindingsView {
         let view = cx.entity().downgrade();
         let current_kind = self.filter.kind;
         let all_open = self.rows.iter().filter(|r| r.status.is_open()).count();
-        let kind_counts: Vec<(FindingKind, usize)> = FindingKind::ALL
+        let kind_counts: Vec<(IssueKind, usize)> = IssueKind::ALL
             .into_iter()
             .map(|k| (k, self.rows.iter().filter(|r| r.status.is_open() && r.kind == k).count()))
             .collect();
@@ -41,7 +41,7 @@ impl FindingsView {
                 .xsmall()
                 .outline()
                 .dropdown_caret(true)
-                .label(self.filter.kind.map_or("All kinds", FindingKind::label))
+                .label(self.filter.kind.map_or("All kinds", IssueKind::label))
                 .tooltip(crate::keys::tooltip("Show findings of one kind", &FilterKind, cx))
                 .dropdown_menu(move |mut menu: PopupMenu, _, _| {
                     let v = view.clone();

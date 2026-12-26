@@ -6,7 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
-use longhand_core::proposal::{Proposal, Target};
+use longhand_core::record_suggestion::{RecordSuggestion, Target};
 use longhand_core::vcs::history;
 use longhand_core::{Project, Slug};
 
@@ -63,8 +63,8 @@ fn project(dir: &tempfile::TempDir) -> PathBuf {
 
 /// Write a proposal for Mara against her file as it is now.
 fn propose(root: &Path, id: &str, proposed: &str) {
-    fs::create_dir_all(root.join("proposals")).unwrap();
-    let proposal = Proposal {
+    fs::create_dir_all(root.join("suggestions")).unwrap();
+    let proposal = RecordSuggestion {
         id: id.into(),
         author: "agent:claude".into(),
         created: "2026-12-14T10:00:00Z".into(),
@@ -76,7 +76,7 @@ fn propose(root: &Path, id: &str, proposed: &str) {
         proposed: proposed.into(),
         extra: toml::Table::new(),
     };
-    fs::write(root.join(Proposal::file_path(id)), proposal.to_toml().unwrap()).unwrap();
+    fs::write(root.join(RecordSuggestion::file_path(id)), proposal.to_toml().unwrap()).unwrap();
 }
 
 fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspace>, &mut VisualTestContext) {
@@ -210,7 +210,7 @@ fn review_lists_proposals_then_agents_notes_in_reading_order(cx: &mut TestAppCon
 #[gpui::test]
 fn accepting_and_rejecting_proposals(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
-    let file = root.join(Proposal::file_path("p-1a2b"));
+    let file = root.join(RecordSuggestion::file_path("p-1a2b"));
     run(cx, "ctrl-shift-r ctrl-alt-a");
     assert!(!file.exists(), "accepting deletes the proposal");
     let text = fs::read_to_string(root.join(MARA)).unwrap();
@@ -228,7 +228,7 @@ fn accepting_and_rejecting_proposals(cx: &mut TestAppContext) {
     propose(&root, "p-2b3c", MARA_TEXT);
     workspace.update(cx, |ws, cx| ws.review_changed(cx));
     run(cx, "home ctrl-alt-x");
-    assert!(!root.join(Proposal::file_path("p-2b3c")).exists());
+    assert!(!root.join(RecordSuggestion::file_path("p-2b3c")).exists());
     assert_eq!(fs::read_to_string(root.join(MARA)).unwrap(), text);
 
     // Accept with a note selected: nothing to accept.
@@ -256,19 +256,19 @@ fn accepting_over_a_changed_record_asks_first(cx: &mut TestAppContext) {
 
     run(cx, "ctrl-shift-r");
     let Some(ReviewItem::Proposal(p)) = selected(&workspace, cx) else { panic!() };
-    assert_eq!(p.state, longhand_core::proposal::ProposalState::Current, "not saved yet");
+    assert_eq!(p.state, longhand_core::record_suggestion::RecordSuggestionState::Current, "not saved yet");
     run(cx, "ctrl-alt-a");
     assert!(fs::read_to_string(root.join(MARA)).unwrap().contains("Edited."), "saved first");
-    assert!(root.join(Proposal::file_path("p-1a2b")).exists(), "asks before accepting");
+    assert!(root.join(RecordSuggestion::file_path("p-1a2b")).exists(), "asks before accepting");
     run(cx, "escape");
-    assert!(root.join(Proposal::file_path("p-1a2b")).exists(), "cancelled");
+    assert!(root.join(RecordSuggestion::file_path("p-1a2b")).exists(), "cancelled");
     let Some(ReviewItem::Proposal(p)) = selected(&workspace, cx) else { panic!() };
-    assert_eq!(p.state, longhand_core::proposal::ProposalState::TargetChanged);
+    assert_eq!(p.state, longhand_core::record_suggestion::RecordSuggestionState::TargetChanged);
 
     workspace.update_in(cx, |ws, window, cx| ws.bottom_panel.update(cx, |p, cx| p.focus(window, cx)));
     run(cx, "ctrl-alt-a");
     run(cx, "enter");
-    assert!(!root.join(Proposal::file_path("p-1a2b")).exists(), "accepted");
+    assert!(!root.join(RecordSuggestion::file_path("p-1a2b")).exists(), "accepted");
     let text = fs::read_to_string(root.join(MARA)).unwrap();
     assert!(text.ends_with("Grey eyes.\n") && !text.contains("Edited."), "{text}");
     // The open sheet shows the accepted version, and nothing overwrites it.
@@ -292,7 +292,7 @@ fn accepting_commits_what_it_replaces_first(cx: &mut TestAppContext) {
     fs::rename(&git, &away).unwrap();
     run(cx, "enter");
     assert_eq!(fs::read_to_string(root.join(MARA)).unwrap(), edited);
-    assert!(root.join(Proposal::file_path("p-1a2b")).exists());
+    assert!(root.join(RecordSuggestion::file_path("p-1a2b")).exists());
     let message = notice(&workspace, cx).expect("says why");
     assert!(message.contains("couldn't be committed"), "{message}");
 
@@ -316,13 +316,13 @@ fn a_proposal_for_a_deleted_record_can_only_be_rejected(cx: &mut TestAppContext)
     });
     run(cx, "ctrl-shift-r");
     let Some(ReviewItem::Proposal(p)) = selected(&workspace, cx) else { panic!() };
-    assert_eq!(p.state, longhand_core::proposal::ProposalState::TargetMissing);
+    assert_eq!(p.state, longhand_core::record_suggestion::RecordSuggestionState::TargetMissing);
     assert_eq!(p.record, "mara-voss");
     run(cx, "ctrl-alt-a");
-    assert!(root.join(Proposal::file_path("p-1a2b")).exists());
+    assert!(root.join(RecordSuggestion::file_path("p-1a2b")).exists());
     assert!(notice(&workspace, cx).unwrap().contains("only reject"));
     run(cx, "ctrl-alt-x");
-    assert!(!root.join(Proposal::file_path("p-1a2b")).exists());
+    assert!(!root.join(RecordSuggestion::file_path("p-1a2b")).exists());
 }
 
 #[gpui::test]
@@ -384,7 +384,7 @@ fn vim_keys_in_review(cx: &mut TestAppContext) {
     run(cx, "j j");
     assert!(matches!(selected(&workspace, cx), Some(ReviewItem::Note(n)) if n.id == "s2"));
     run(cx, "g g x");
-    assert!(!root.join(Proposal::file_path("p-1a2b")).exists(), "x rejects");
+    assert!(!root.join(RecordSuggestion::file_path("p-1a2b")).exists(), "x rejects");
     run(cx, "l");
     workspace.read_with(cx, |ws, cx| assert_eq!(ws.bottom_panel.read(cx).tab(), Tab::Search));
 }

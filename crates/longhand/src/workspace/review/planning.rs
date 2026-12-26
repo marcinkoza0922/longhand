@@ -5,12 +5,12 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
-use longhand_core::proposal::{Proposal, Target};
+use longhand_core::record_suggestion::{RecordSuggestion, Target};
 
 struct Selection {
     workspace: WeakEntity<Workspace>,
-    rows: Vec<(Proposal, bool)>,
-    initial: Proposal,
+    rows: Vec<(RecordSuggestion, bool)>,
+    initial: RecordSuggestion,
 }
 
 #[derive(Clone, Copy)]
@@ -22,8 +22,8 @@ enum Related {
     None,
 }
 
-fn matches_plan(p: &Proposal, other: &Proposal, by: Related) -> bool {
-    let key = |p: &Proposal| match &p.target {
+fn matches_plan(p: &RecordSuggestion, other: &RecordSuggestion, by: Related) -> bool {
+    let key = |p: &RecordSuggestion| match &p.target {
         Target::Field { target, key } | Target::FieldValue { target, key, .. } => Some((target.clone(), key.clone())),
         Target::View(_)
         | Target::Entity(_)
@@ -51,7 +51,7 @@ impl Workspace {
             .proposals()
             .0
             .into_iter()
-            .filter(Proposal::planning)
+            .filter(RecordSuggestion::planning)
             .map(|p| {
                 let selected = p.id == id;
                 (p, selected)
@@ -67,7 +67,7 @@ impl Workspace {
         });
     }
 
-    pub(super) fn decide_plans(&mut self, plans: &[Proposal], accept: bool, cx: &mut Context<Self>) {
+    pub(super) fn decide_plans(&mut self, plans: &[RecordSuggestion], accept: bool, cx: &mut Context<Self>) {
         if let Err(e) = self.save_both(cx) {
             return self.report(e.into(), cx);
         }

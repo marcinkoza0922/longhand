@@ -30,7 +30,9 @@ pub const ITEM_FORMAT: u32 = 10;
 pub const COLLATION_FORMAT: u32 = 11;
 /// Manuscript images, plates, spreads, and the `Plate` collation hint.
 pub const IMAGE_FORMAT: u32 = 12;
-pub const FORMAT_VERSION: u32 = IMAGE_FORMAT;
+/// Issues, record suggestions and immutable text suggestion anchors.
+pub const REVIEW_FORMAT: u32 = 13;
+pub const FORMAT_VERSION: u32 = REVIEW_FORMAT;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Manifest {
@@ -89,7 +91,7 @@ impl Manifest {
         let series = self.manuscript.levels.has_manuscripts();
         let message = match self.format {
             SINGLE_FORMAT if !series => return Ok(()),
-            DRAFT_FORMAT | TEMPLATE_FORMAT | FIELDS_FORMAT | 9 | ITEM_FORMAT | COLLATION_FORMAT | IMAGE_FORMAT => return Ok(()),
+            DRAFT_FORMAT | TEMPLATE_FORMAT | FIELDS_FORMAT | 9 | ITEM_FORMAT | COLLATION_FORMAT | IMAGE_FORMAT | REVIEW_FORMAT => return Ok(()),
             SERIES_FORMAT if series => return Ok(()),
             SINGLE_FORMAT => "a manuscript role requires project format 5".to_owned(),
             SERIES_FORMAT => "format 5 needs at least one manuscript level".to_owned(),
@@ -103,7 +105,7 @@ impl Manifest {
 
     pub fn new(title: impl Into<String>) -> Self {
         Self {
-            format: SINGLE_FORMAT,
+            format: FORMAT_VERSION,
             styles: Default::default(),
             templates: Default::default(),
             id: Uuid::new_v4(),

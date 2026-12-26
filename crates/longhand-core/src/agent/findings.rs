@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use super::annotations::locate_quote;
 use super::{Agent, invalid, no_scene};
 use crate::annotation::AUTHOR_HUMAN;
-use crate::finding::{FindingKind, FindingStatus, MAX_SUMMARY, PlacedFinding};
+use crate::issue::{IssueKind, IssueStatus, MAX_SUMMARY, PlacedIssue};
 use crate::project::findings::no_finding;
 use crate::story::records::RecordRef;
 use crate::{Project, Result, Slug};
@@ -34,7 +34,7 @@ pub struct PassageInput {
 pub struct FindingInput {
     pub evidence: Vec<String>,
     pub uncertain: bool,
-    pub kind: FindingKind,
+    pub kind: IssueKind,
     pub summary: String,
     pub passages: Vec<PassageInput>,
     /// Binder ids: `event:mara-arrives`.
@@ -47,7 +47,7 @@ pub struct FindingUpdate {
     pub evidence: Option<Vec<String>>,
     pub uncertain: Option<bool>,
     pub summary: Option<String>,
-    pub kind: Option<FindingKind>,
+    pub kind: Option<IssueKind>,
     pub add_passages: Vec<PassageInput>,
     /// Passage numbers as `list_findings` shows them, from 1.
     pub remove_passages: Vec<usize>,
@@ -170,8 +170,8 @@ impl Project {
             )));
         }
         match finding.status {
-            FindingStatus::Open => Ok(()),
-            FindingStatus::Dismissed | FindingStatus::Resolved => Err(invalid(format!(
+            IssueStatus::Open => Ok(()),
+            IssueStatus::Dismissed | IssueStatus::Resolved => Err(invalid(format!(
                 "the writer {} {id}{}; only open findings can be changed",
                 finding.status.key(),
                 reason(finding.reason.as_deref())
@@ -225,7 +225,7 @@ impl Project {
     /// Fail if a finding of `kind` on one of `passages` repeats an open one
     /// (other than `own`), or one the writer dismissed whose text there is
     /// still the same.
-    fn check_not_raised(&self, kind: FindingKind, passages: &[Located], own: Option<&Slug>) -> Result<()> {
+    fn check_not_raised(&self, kind: IssueKind, passages: &[Located], own: Option<&Slug>) -> Result<()> {
         for other in self.findings() {
             let finding = other.finding();
             if finding.kind != kind || own == Some(&finding.id) {
@@ -234,14 +234,14 @@ impl Project {
             let overlapping = |ix: usize| covers(other, ix, passages);
             let mut overlaps = (0..finding.passages.len()).filter(|ix| overlapping(*ix));
             match finding.status {
-                FindingStatus::Open if overlaps.next().is_some() => {
+                IssueStatus::Open if overlaps.next().is_some() => {
                     return Err(invalid(format!(
                         "finding {} already says so there, and is open: \"{}\" (by {}). If it's yours, extend it \
                          with update_finding instead",
                         finding.id, finding.summary, finding.author
                     )));
                 }
-                FindingStatus::Dismissed if overlaps.any(|ix| other.same_as_dismissed(ix)) => {
+                IssueStatus::Dismissed if overlaps.any(|ix| other.same_as_dismissed(ix)) => {
                     return Err(invalid(format!(
                         "the writer dismissed this finding, and the text there hasn't changed since: {}, \
                          \"{}\"{}. Don't raise it again",
@@ -250,7 +250,7 @@ impl Project {
                         reason(finding.reason.as_deref())
                     )));
                 }
-                FindingStatus::Open | FindingStatus::Dismissed | FindingStatus::Resolved => {}
+                IssueStatus::Open | IssueStatus::Dismissed | IssueStatus::Resolved => {}
             }
         }
         Ok(())
@@ -258,7 +258,7 @@ impl Project {
 }
 
 /// Whether passage `ix` of a finding overlaps one of `passages`.
-fn covers(finding: &PlacedFinding, ix: usize, passages: &[Located]) -> bool {
+fn covers(finding: &PlacedIssue, ix: usize, passages: &[Located]) -> bool {
     let Some((passage, range)) = finding.finding().passages.get(ix).zip(finding.range(ix)) else { return false };
     passages.iter().any(|(scene, r, _)| scene == &passage.scene && r.start < range.end && range.start < r.end)
 }

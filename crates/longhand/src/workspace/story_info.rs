@@ -297,7 +297,7 @@ impl Workspace {
                     StoryReference::Event { event, field } => (BinderRef::Event(event), "event", field.to_owned()),
                     StoryReference::Fact { fact, field } => (BinderRef::Fact(fact), "fact", field.to_owned()),
                     StoryReference::Thread { thread, field } => (BinderRef::Thread(thread), "thread", field.to_owned()),
-                    StoryReference::Finding { finding, field } => (BinderRef::Finding(finding), "finding", field.to_owned()),
+                    StoryReference::Issue { finding, field } => (BinderRef::Finding(finding), "finding", field.to_owned()),
                     StoryReference::Scene { scene, field } => (BinderRef::Scene(scene), "scene", field.to_owned()),
                     StoryReference::Section(id) => (BinderRef::Section(id), "section", "custom".into()),
                     StoryReference::Entity { entity, field } => (BinderRef::Entity(entity), "entry", field),

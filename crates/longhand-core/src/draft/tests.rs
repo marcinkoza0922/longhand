@@ -130,6 +130,7 @@ fn save_split_merge_and_reopen_with_a_missing_font() {
     let mut project = Project::create(&root, "Letters").unwrap();
     let id = project.structure.scenes().next().unwrap().clone();
     project.save_scene_prose(&id, "Plain.").unwrap();
+    let mut project = crate::project::older_format(project);
     assert_eq!(project.manifest.format, 4);
     let prose = "[]{.para style=letter}[Mára waited]{.run font=Uninstalled+Serif}.";
     project.save_scene_prose(&id, prose).unwrap();

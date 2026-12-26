@@ -5,7 +5,7 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::{App, Hsla};
-use longhand_core::finding::FindingKind;
+use longhand_core::issue::IssueKind;
 use longhand_core::story::records::{KnowledgeState, THREAD_COLORS};
 
 /// A thread's color: its `color` key (`thread-1` … `thread-8`), or by its
@@ -46,13 +46,13 @@ pub fn finding_color(cx: &App) -> Hsla {
 }
 
 /// A finding kind's icon, in the Findings view, the gutter and the cards.
-pub fn finding_icon(kind: FindingKind) -> IconName {
+pub fn finding_icon(kind: IssueKind) -> IconName {
     match kind {
-        FindingKind::Contradiction => IconName::GitCompareArrows,
-        FindingKind::PlotHole => IconName::CircleDashed,
-        FindingKind::LooseEnd => IconName::Unlink,
-        FindingKind::Unexplained => IconName::CircleQuestionMark,
-        FindingKind::Continuity => IconName::Shuffle,
-        FindingKind::Other => IconName::Flag,
+        IssueKind::Contradiction => IconName::GitCompareArrows,
+        IssueKind::PlotHole => IconName::CircleDashed,
+        IssueKind::LooseEnd => IconName::Unlink,
+        IssueKind::Unexplained => IconName::CircleQuestionMark,
+        IssueKind::Continuity => IconName::Shuffle,
+        IssueKind::Other => IconName::Flag,
     }
 }

@@ -65,6 +65,9 @@ impl Project {
     /// An empty set removes the file. A file that can't be read as text is
     /// never overwritten: that fails instead.
     pub fn set_annotations(&mut self, scene: &Slug, mut annotations: SceneAnnotations) -> Result<()> {
+        if annotations.iter().any(|(a, _)| a.expected.is_some()) {
+            self.ensure_review_format()?;
+        }
         let prose = self.scenes.get(scene).ok_or_else(|| no_scene(scene))?.prose();
         let path = self.annotations_path(scene);
         let on_disk = read_if_exists(&path)?;

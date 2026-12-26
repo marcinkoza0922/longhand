@@ -9,6 +9,7 @@ created = "2026-12-12T09:31:00Z"
 records = ["entity:tobin-hale"]
 
 [[passages]]
+id = "loc-1"
 scene = "untitled-scene"
 quote = "“Miss Voss?” Tobin Hale came running down the steps"
 suffix = ", coat flapping."

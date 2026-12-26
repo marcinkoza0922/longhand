@@ -107,7 +107,8 @@ fn transcode_for_targets() {
 #[test]
 fn book_collects_assets_and_missing_assets_and_upgrades_format() {
     let dir = tempdir().unwrap();
-    let mut project = Project::create(dir.path(), "Atlas").unwrap();
+    let project = Project::create(dir.path(), "Atlas").unwrap();
+    let mut project = crate::project::older_format(project);
     let original_format = project.manifest.format;
     assert!(original_format < crate::manifest::IMAGE_FORMAT);
 

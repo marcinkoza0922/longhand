@@ -12,7 +12,7 @@ use longhand_core::Slug;
 use longhand_core::project::Stored;
 use longhand_core::story::{Event, Fact, Thread};
 use longhand_core::annotation::{AUTHOR_HUMAN, Kind};
-use longhand_core::proposal::{Proposal, ProposalState, Target};
+use longhand_core::record_suggestion::{RecordSuggestion, RecordSuggestionState, Target};
 
 use super::{SaveState, Workspace};
 use crate::binder::BinderRef;
@@ -96,7 +96,7 @@ impl Workspace {
         (name, R::KIND.label().to_owned(), record.map(|_| BinderRef::story(R::KIND, id.clone())))
     }
 
-    fn proposal_item(&self, p: &Proposal) -> ProposalItem {
+    fn proposal_item(&self, p: &RecordSuggestion) -> ProposalItem {
         let (record, kind, target) = match &p.target {
             Target::Entity(id) => {
                 let entity = self.project.entity(id);
@@ -282,11 +282,11 @@ impl Workspace {
             return;
         }
         match self.project.proposal_state(&proposal) {
-            ProposalState::TargetMissing => {
+            RecordSuggestionState::TargetMissing => {
                 self.report("The original was deleted. You can only reject this proposal.".into(), cx)
             }
-            ProposalState::Current => self.finish_accept(&id, &target, window, cx),
-            ProposalState::TargetChanged => {
+            RecordSuggestionState::Current => self.finish_accept(&id, &target, window, cx),
+            RecordSuggestionState::TargetChanged => {
                 let name = self.title_of(&target).unwrap_or_else(|| target.id().to_string());
                 let history = if self.vcs.is_some() {
                     "Longhand saves the current version in History first."

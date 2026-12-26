@@ -10,7 +10,7 @@ use std::ops::Range;
 
 use super::{StoryTarget, no_scene};
 use crate::annotation::Annotation;
-use crate::finding::PlacedFinding;
+use crate::issue::PlacedIssue;
 use crate::scene::SceneMeta;
 use crate::scene::compose::{self, Composed};
 use crate::story::records::RecordRef;
@@ -185,7 +185,7 @@ impl Project {
     }
 
     /// The findings with passages in any of `scenes`, as they are.
-    fn placed_in(&self, scenes: &[&Slug]) -> Vec<PlacedFinding> {
+    fn placed_in(&self, scenes: &[&Slug]) -> Vec<PlacedIssue> {
         let mut ids: Vec<Slug> = scenes.iter().flat_map(|scene| self.findings_in(scene)).collect();
         ids.sort();
         ids.dedup();
@@ -230,7 +230,7 @@ fn lost(note: &Annotation, text: &Composed) -> Option<Range<usize>> {
 }
 
 /// A finding's passages in a scene: their numbers and places.
-fn passages_in(finding: &PlacedFinding, scene: &Slug) -> Vec<(usize, Option<Range<usize>>)> {
+fn passages_in(finding: &PlacedIssue, scene: &Slug) -> Vec<(usize, Option<Range<usize>>)> {
     let passages = finding.passages().enumerate().filter(|(_, (passage, _))| &passage.scene == scene);
     passages.map(|(ix, (_, range))| (ix, range.cloned())).collect()
 }

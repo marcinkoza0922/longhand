@@ -32,7 +32,7 @@ use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use longhand_core::finding::FindingKind;
+use longhand_core::issue::IssueKind;
 
 use super::SceneEditor;
 use crate::story::colors::finding_icon;
@@ -66,7 +66,7 @@ pub enum MarkKind {
     Suggestion,
     /// A passage of an open finding, by its kind, in the findings' color
     /// (`docs/design/ui/views/findings.md`).
-    Finding(FindingKind, Hsla),
+    Finding(IssueKind, Hsla),
     /// A comment or suggestion that's resolved, applied or rejected.
     Closed,
     Spelling,
@@ -185,7 +185,7 @@ impl MarkKind {
         }),
         Self::Closed,
         Self::Finding(
-            FindingKind::Other,
+            IssueKind::Other,
             Hsla {
                 h: 0.,
                 s: 0.,

@@ -72,7 +72,7 @@ fn the_staleness_loop() {
     );
     assert!(back.starts_with("Updated the sources of event `the-audience-held`"), "{back}");
     assert!(back.contains(&format!("Your open proposal `{id}` for it was withdrawn")), "{back}");
-    assert!(!h.root.join(format!("proposals/{id}.toml")).exists());
+    assert!(!h.root.join(format!("suggestions/{id}.toml")).exists());
     assert!(h.ok("list_stale", json!({})).starts_with("No stale records"));
 
     // A deleted scene: dropped from the sources when named.
@@ -150,7 +150,7 @@ fn story_writes_are_committed() {
         "{message}"
     );
     assert!(head_file(&h.root, "codex/events/the-kestrel-sails.md").is_some());
-    assert!(head_file(&h.root, &format!("proposals/{id}.toml")).is_some());
+    assert!(head_file(&h.root, &format!("suggestions/{id}.toml")).is_some());
     assert!(head_file(&h.root, "threads/smuggling-ring.toml").unwrap().contains("kind = \"main\""));
     let mara_arrives = head_file(&h.root, "codex/events/mara-arrives.md").unwrap();
     assert!(mara_arrives.contains("source_hashes:") && mara_arrives.contains("untitled-scene: b3:"));

@@ -32,7 +32,8 @@ pub(super) fn project(repo: &Repository, files: &Files, id: Uuid) -> Result<()> 
     if project.manifest.id != id {
         return Err(vcs("The result would change the project's ID."));
     }
-    if let Some(issue) = project.problems.first() {
+    let (_, suggestions) = project.proposals();
+    if let Some(issue) = project.problems.first().or_else(|| suggestions.first()) {
         return Err(Error::parse(issue.path.strip_prefix(root).unwrap_or(&issue.path), &issue.message));
     }
     snapshot::list(root)?;

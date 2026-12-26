@@ -2,7 +2,7 @@
 //! its overview; clicking an individual Event or Fact opens its sheet directly.
 
 use gpui::{Entity, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, TestAppContext, VisualTestContext};
-use longhand_core::finding::FindingKind;
+use longhand_core::issue::IssueKind;
 use longhand_core::story::{Event, Fact};
 use longhand_core::{Project, Slug};
 
@@ -26,7 +26,7 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, Entity<Workspace>, &mut
     }
     let scene = slug("untitled-scene");
     project.save_scene_prose(&scene, "The tide was out.").unwrap();
-    project.create_finding(FindingKind::Other, "The tide", "human", &[(scene, 0..16, String::new())], vec![]).unwrap();
+    project.create_finding(IssueKind::Other, "The tide", "human", &[(scene, 0..16, String::new())], vec![]).unwrap();
     let root = project.root().to_path_buf();
     drop(project);
     let (workspace, cx) = open(cx, &root, UiStateStore::none());

@@ -1,7 +1,7 @@
 //! Proposals: an agent's change to a record it may not overwrite
 //! (`docs/design/agents/proposals.md`).
 //!
-//! A proposal is a file, `proposals/<id>.toml`, holding the whole file as
+//! A proposal is a file, `suggestions/<id>.toml`, holding the whole file as
 //! it was (`base`) and as the agent wants it (`proposed`). Proposals aren't
 //! cached in [`Project`]: [`Project::proposals`] reads the folder.
 
@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::entity::{EntityFile, EntityMeta, EntityType};
 use crate::{Error, Problem, Project, Result, Slug};
 
-pub const PROPOSALS_DIR: &str = "proposals";
+pub const SUGGESTIONS_DIR: &str = "suggestions";
 
 /// The record a proposal changes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -30,7 +30,7 @@ pub enum Target {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Proposal {
+pub struct RecordSuggestion {
     /// `p-` and short random hex; also the file stem.
     pub id: String,
     /// `agent:<name>`.
@@ -57,7 +57,7 @@ pub struct Proposal {
 
 /// How a proposal relates to its target as it is now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ProposalState {
+pub enum RecordSuggestionState {
     /// The target still matches `base`.
     Current,
     /// The target changed since the proposal was made; diff against the
@@ -67,7 +67,7 @@ pub enum ProposalState {
     TargetMissing,
 }
 
-impl Proposal {
+impl RecordSuggestion {
     pub fn planning(&self) -> bool {
         matches!(self.target, Target::Field { .. } | Target::FieldValue { .. } | Target::View(_))
     }
@@ -79,15 +79,15 @@ impl Proposal {
 
     /// The file a proposal lives in, relative to the project root.
     pub fn file_path(id: &str) -> PathBuf {
-        Path::new(PROPOSALS_DIR).join(format!("{id}.toml"))
+        Path::new(SUGGESTIONS_DIR).join(format!("{id}.toml"))
     }
 }
 
 impl Project {
-    /// Every proposal in `proposals/`, oldest first, and problems with
+    /// Every proposal in `suggestions/`, oldest first, and problems with
     /// files that don't parse (those are left alone).
-    pub fn proposals(&self) -> (Vec<Proposal>, Vec<Problem>) {
-        let dir = self.root().join(PROPOSALS_DIR);
+    pub fn proposals(&self) -> (Vec<RecordSuggestion>, Vec<Problem>) {
+        let dir = self.root().join(SUGGESTIONS_DIR);
         let mut problems = Vec::new();
         let Ok(entries) = fs::read_dir(&dir) else { return (Vec::new(), problems) };
         let mut out = Vec::new();
@@ -111,20 +111,20 @@ impl Project {
     }
 
     /// One proposal, by id.
-    pub fn proposal(&self, id: &str) -> Result<Proposal> {
+    pub fn proposal(&self, id: &str) -> Result<RecordSuggestion> {
         Slug::new(id)?;
-        let path = self.root().join(Proposal::file_path(id));
+        let path = self.root().join(RecordSuggestion::file_path(id));
         if !path.is_file() {
             return Err(Error::Invalid(format!("no proposal {id}")));
         }
-        let proposal = read_proposal(&crate::fsutil::checked_path(self.root(), &format!("proposals/{id}.toml"))?)?;
+        let proposal = read_proposal(&crate::fsutil::checked_path(self.root(), &format!("suggestions/{id}.toml"))?)?;
         if proposal.id != id { return Err(Error::Invalid("The proposal id does not match its file.".into())); }
         Ok(proposal)
     }
 
     /// The target's file now, relative to the project root, if the target
     /// exists. (Not `proposal.path`: a type's folder may have moved since.)
-    pub fn proposal_target_path(&self, proposal: &Proposal) -> Option<PathBuf> {
+    pub fn proposal_target_path(&self, proposal: &RecordSuggestion) -> Option<PathBuf> {
         let abs = match &proposal.target {
             Target::Field { .. } => self.root().join("longhand.toml"),
             Target::FieldValue { target, item, .. } => if target == "scene" { self.scene_path(item) }
@@ -152,27 +152,27 @@ impl Project {
     }
 
     /// The text of the proposal's target file now, if it exists.
-    pub fn proposal_current_text(&self, proposal: &Proposal) -> Option<String> {
+    pub fn proposal_current_text(&self, proposal: &RecordSuggestion) -> Option<String> {
         if proposal.planning() { return self.planning_base(&proposal.target).ok(); }
         let path = self.root().join(self.proposal_target_path(proposal)?);
         fs::read_to_string(path).ok()
     }
 
-    pub fn proposal_state(&self, proposal: &Proposal) -> ProposalState {
+    pub fn proposal_state(&self, proposal: &RecordSuggestion) -> RecordSuggestionState {
         match self.proposal_current_text(proposal) {
-            None => ProposalState::TargetMissing,
+            None => RecordSuggestionState::TargetMissing,
             Some(text) if text == proposal.base => {
-                if proposal.planning() && self.check_evidence(proposal).is_err() { ProposalState::TargetChanged }
-                else { ProposalState::Current }
+                if proposal.planning() && self.check_evidence(proposal).is_err() { RecordSuggestionState::TargetChanged }
+                else { RecordSuggestionState::Current }
             }
-            Some(_) => ProposalState::TargetChanged,
+            Some(_) => RecordSuggestionState::TargetChanged,
         }
     }
 
     /// Write the proposed text over the target, through the same checks as
     /// a save from the app (an entity keeps its id, type and provenance),
     /// and delete the proposal file. Accepts a changed target too: the
-    /// caller asks the writer first ([`ProposalState::TargetChanged`]).
+    /// caller asks the writer first ([`RecordSuggestionState::TargetChanged`]).
     pub fn accept_proposal(&mut self, id: &str) -> Result<()> {
         let proposal = self.proposal(id)?;
         let missing = || Error::Invalid(format!("what proposal {id} changes no longer exists; reject it instead"));
@@ -228,7 +228,7 @@ impl Project {
 
     /// Accept a proposal for an event, fact or thread: the id can't change
     /// and the record keeps its provenance.
-    fn accept_record_proposal<R: crate::project::Stored>(&mut self, proposal: &Proposal, target: &Slug) -> Result<()> {
+    fn accept_record_proposal<R: crate::project::Stored>(&mut self, proposal: &RecordSuggestion, target: &Slug) -> Result<()> {
         let id = &proposal.id;
         let kind = R::KIND.key();
         let current = self.record::<R>(target).ok_or_else(|| {
@@ -247,12 +247,12 @@ impl Project {
     /// Delete the proposal file.
     pub fn reject_proposal(&mut self, id: &str) -> Result<()> {
         self.proposal(id)?;
-        let path = self.root().join(Proposal::file_path(id));
+        let path = self.root().join(RecordSuggestion::file_path(id));
         fs::remove_file(&path).map_err(|e| Error::io(&path, e))
     }
 }
 
-fn read_proposal(path: &Path) -> Result<Proposal> {
+fn read_proposal(path: &Path) -> Result<RecordSuggestion> {
     let text = fs::read_to_string(path).map_err(|e| Error::io(path, e))?;
     toml::from_str(&text).map_err(|e| Error::parse(path, e))
 }
@@ -269,10 +269,10 @@ mod tests {
         (dir, project, id)
     }
 
-    fn propose(project: &Project, target: &Slug, proposed: &str) -> Proposal {
+    fn propose(project: &Project, target: &Slug, proposed: &str) -> RecordSuggestion {
         let path = project.entity_path(target).unwrap();
         let base = fs::read_to_string(&path).unwrap();
-        let proposal = Proposal {
+        let proposal = RecordSuggestion {
             id: "p-1a2b".into(),
             author: "agent:claude".into(),
             created: "2026-12-14T10:00:00Z".into(),
@@ -284,7 +284,7 @@ mod tests {
             proposed: proposed.into(),
             extra: toml::Table::new(),
         };
-        let file = project.root().join(Proposal::file_path(&proposal.id));
+        let file = project.root().join(RecordSuggestion::file_path(&proposal.id));
         fs::write(file, proposal.to_toml().unwrap()).unwrap();
         proposal
     }
@@ -297,7 +297,7 @@ mod tests {
         let (all, problems) = project.proposals();
         assert!(problems.is_empty(), "{problems:?}");
         assert_eq!(all, std::slice::from_ref(&written));
-        assert_eq!(project.proposal_state(&written), ProposalState::Current);
+        assert_eq!(project.proposal_state(&written), RecordSuggestionState::Current);
 
         project.accept_proposal(&written.id).unwrap();
         let entity = project.entity(&id).unwrap();
@@ -316,9 +316,9 @@ mod tests {
         let proposal = propose(&project, &id, "---\nid: mara-voss\ntype: character\nname: Mara\n---\n");
         let meta = project.entity(&id).unwrap().meta().clone();
         project.save_entity(meta, "Edited since.").unwrap();
-        assert_eq!(project.proposal_state(&proposal), ProposalState::TargetChanged);
+        assert_eq!(project.proposal_state(&proposal), RecordSuggestionState::TargetChanged);
         project.delete_entity(&id).unwrap();
-        assert_eq!(project.proposal_state(&proposal), ProposalState::TargetMissing);
+        assert_eq!(project.proposal_state(&proposal), RecordSuggestionState::TargetMissing);
         assert!(project.accept_proposal(&proposal.id).is_err());
     }
 

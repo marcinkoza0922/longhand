@@ -27,6 +27,9 @@ mod lint;
 mod sample;
 mod shot;
 mod themes;
+mod upgrade_review;
+#[cfg(test)]
+mod review_tests;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -40,6 +43,7 @@ const USAGE: &str = "\
 cargo xtask <command>
 
 Commands:
+  upgrade-review SOURCE DEST  Convert a closed development project into a separate copy.
   shot [OPTIONS] [ITEM...]   Run Longhand on each ITEM in turn and screenshot it, without
                              opening a window.
                              ITEM is a binder id: scene:<id>, entity:<id>, type:<id>,
@@ -155,6 +159,7 @@ fn main() -> ExitCode {
         Some("themes") => themes::run(rest),
         Some("fuzz") => fuzz::FuzzArgs::parse(rest).and_then(fuzz::run),
         Some("lint") => lint::run(rest),
+        Some("upgrade-review") => upgrade_review::run(rest),
         Some("help" | "-h" | "--help") | None => {
             print!("{USAGE}");
             Ok(())

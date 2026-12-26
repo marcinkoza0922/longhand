@@ -72,7 +72,7 @@ pub fn correct(text: &str, cursor: usize) -> Option<Correction> {
         _ => {}
     }
     let start = edits.first()?.0.start;
-    // Check the surrounding Markdown only for an actual correction. Finding
+    // Check the surrounding Markdown only for an actual correction. Issue
     // open comments and code fences can scan the entire scene up to the key.
     if escaped(before) || !is_prose(text, at) {
         return None;

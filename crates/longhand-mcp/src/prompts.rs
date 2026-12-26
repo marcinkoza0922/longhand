@@ -1,7 +1,7 @@
 //! The prompts: instructions a client offers the writer as a command
 //! (Claude Code: `/mcp__longhand__find_problems`), for the agent to follow.
 
-use longhand_core::finding::FindingKind;
+use longhand_core::issue::IssueKind;
 use longhand_core::{Project, Slug};
 use serde_json::{Value, json};
 
@@ -14,7 +14,7 @@ const FIND_PROBLEMS_ABOUT: &str =
 
 /// `prompts/list`.
 pub fn definitions() -> Value {
-    let kinds = FindingKind::ALL.map(FindingKind::key).join(", ");
+    let kinds = IssueKind::ALL.map(IssueKind::key).join(", ");
     json!({ "prompts": [{
         "name": FIND_PROBLEMS,
         "title": "Find problems in the story",
@@ -106,14 +106,14 @@ fn scope(project: &Project, text: &str) -> Result<Option<Vec<Slug>>, String> {
     Ok(Some(ordered))
 }
 
-fn kinds(text: &str) -> Result<Vec<FindingKind>, String> {
+fn kinds(text: &str) -> Result<Vec<IssueKind>, String> {
     if text.is_empty() || text.eq_ignore_ascii_case("all") {
-        return Ok(FindingKind::ALL.to_vec());
+        return Ok(IssueKind::ALL.to_vec());
     }
     words(text).map(kind_arg).collect()
 }
 
-fn find_problems(project: &Project, scenes: Option<&[Slug]>, kinds: &[FindingKind]) -> String {
+fn find_problems(project: &Project, scenes: Option<&[Slug]>, kinds: &[IssueKind]) -> String {
     let title = project.title();
     let reading = match scenes {
         None => "Read every scene in reading order (`list_structure` gives it, then `read_scene` each with \

@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
-use longhand_core::finding::{FindingKind, FindingStatus};
+use longhand_core::issue::{IssueKind, IssueStatus};
 use longhand_core::{Project, Slug};
 
 use super::model::{Filter, Item, StatusFilter, items, rows};
@@ -32,12 +32,12 @@ fn novel() -> (tempfile::TempDir, Project, [Slug; 4]) {
         let passages: Vec<_> = passages.iter().map(|(s, r)| ((*s).clone(), r.clone(), String::new())).collect();
         project.create_finding(kind, summary, "agent:claude", &passages, Vec::new()).unwrap()
     };
-    let loose = add(FindingKind::LooseEnd, "He stays for nothing", &[(&dock, 17..26)]);
-    let tide = add(FindingKind::Contradiction, "The tide is in and out", &[(&first, 0..16), (&dock, 0..15)]);
-    let done = add(FindingKind::Continuity, "She leaves twice", &[(&first, 18..26)]);
-    let no = add(FindingKind::Other, "Odd word", &[(&first, 4..8)]);
-    project.set_finding_status(&done, FindingStatus::Resolved, None).unwrap();
-    project.set_finding_status(&no, FindingStatus::Dismissed, Some("It's her voice")).unwrap();
+    let loose = add(IssueKind::LooseEnd, "He stays for nothing", &[(&dock, 17..26)]);
+    let tide = add(IssueKind::Contradiction, "The tide is in and out", &[(&first, 0..16), (&dock, 0..15)]);
+    let done = add(IssueKind::Continuity, "She leaves twice", &[(&first, 18..26)]);
+    let no = add(IssueKind::Other, "Odd word", &[(&first, 4..8)]);
+    project.set_finding_status(&done, IssueStatus::Resolved, None).unwrap();
+    project.set_finding_status(&no, IssueStatus::Dismissed, Some("It's her voice")).unwrap();
     (dir, project, [tide, loose, no, done])
 }
 
@@ -65,7 +65,7 @@ fn filters_choose_what_is_listed() {
     let list = |status: StatusFilter, kind, scene: Option<&str>| {
         items(&rows, &Filter { status, kind, scene: scene.map(slug) }, &status.expanded())
     };
-    let (dismissed, resolved) = (FindingStatus::Dismissed, FindingStatus::Resolved);
+    let (dismissed, resolved) = (IssueStatus::Dismissed, IssueStatus::Resolved);
     assert_eq!(
         list(StatusFilter::Open, None, None),
         [Finding(0), Finding(1), heading(dismissed, false), heading(resolved, false)],
@@ -76,7 +76,7 @@ fn filters_choose_what_is_listed() {
         [Finding(0), Finding(1), heading(dismissed, true), Finding(2), heading(resolved, true), Finding(3)]
     );
     assert_eq!(list(StatusFilter::Resolved, None, None), [heading(resolved, true), Finding(3)]);
-    assert_eq!(list(StatusFilter::Open, Some(FindingKind::LooseEnd), None), [Finding(1)], "no empty headings");
+    assert_eq!(list(StatusFilter::Open, Some(IssueKind::LooseEnd), None), [Finding(1)], "no empty headings");
     assert_eq!(list(StatusFilter::Open, None, Some("dock")), [Finding(0), Finding(1)], "with a passage there");
     let expanded = BTreeSet::from([dismissed]);
     assert_eq!(items(&rows, &Filter::default(), &expanded)[2..4], [heading(dismissed, true), Finding(2)]);
@@ -133,7 +133,7 @@ fn keys_move_and_open(cx: &mut TestAppContext) {
 fn a_closed_findings_place_goes_to_the_next(cx: &mut TestAppContext) {
     let (_dir, mut project, [tide, loose, ..]) = novel();
     let (view, _, cx) = view(cx, &project);
-    project.set_finding_status(&tide, FindingStatus::Dismissed, None).unwrap();
+    project.set_finding_status(&tide, IssueStatus::Dismissed, None).unwrap();
     view.update(cx, |view, cx| view.project_changed(&project, cx));
     assert_eq!(selected(&view, cx), Some(BinderRef::Finding(loose)));
     // Shown by name, it is found under its heading.
@@ -150,7 +150,7 @@ fn it_remembers_its_filters_and_selection(cx: &mut TestAppContext) {
     view.read_with(cx, |view, _| assert_eq!(view.filter.scene, None, "no scene was open yet"));
     view.update(cx, |view, cx| view.set_open_scene(Some(dock.clone()), cx));
     cx.simulate_keystrokes("i");
-    view.update(cx, |view, cx| view.set_kind(Some(FindingKind::LooseEnd), cx));
+    view.update(cx, |view, cx| view.set_kind(Some(IssueKind::LooseEnd), cx));
     assert_eq!(selected(&view, cx), Some(BinderRef::Finding(loose.clone())));
     let state = view.read_with(cx, |view, _| view.view_state());
 
@@ -163,7 +163,7 @@ fn it_remembers_its_filters_and_selection(cx: &mut TestAppContext) {
         })
     });
     again.read_with(cx, |view, _| {
-        assert_eq!(view.filter, Filter { status: StatusFilter::Open, kind: Some(FindingKind::LooseEnd), scene: Some(slug("dock")) });
+        assert_eq!(view.filter, Filter { status: StatusFilter::Open, kind: Some(IssueKind::LooseEnd), scene: Some(slug("dock")) });
         assert_eq!(view.selected(), Some(BinderRef::Finding(loose)));
     });
 }

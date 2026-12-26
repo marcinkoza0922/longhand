@@ -18,7 +18,7 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::finding::{FindingKind, ScenePassage};
+use longhand_core::issue::{IssueKind, ScenePassage};
 
 use super::links::Target;
 use super::marks::{Mark, MarkKind, MarkLayer};
@@ -32,7 +32,7 @@ mod tests;
 /// What the editor shows of an open finding.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FindingCard {
-    pub kind: FindingKind,
+    pub kind: IssueKind,
     pub summary: String,
     /// Its passages, in this scene and others, in the record's order.
     pub passages: Vec<CardPassage>,
@@ -92,7 +92,7 @@ impl SceneEditor {
         if self.findings.passages == passages && self.findings.cards == cards {
             return;
         }
-        let shown = matches!(self.shown_card(), Some(Target::Finding { .. }));
+        let shown = matches!(self.shown_card(), Some(Target::Issue { .. }));
         self.findings.passages = passages;
         self.findings.cards = cards;
         if self.defer_sync {
@@ -155,13 +155,13 @@ impl SceneEditor {
             return None;
         }
         let (passage, range) = self.findings.at(offset)?;
-        Some(Target::Finding { range: range.clone(), id: passage.finding.clone(), passage: passage.passage })
+        Some(Target::Issue { range: range.clone(), id: passage.finding.clone(), passage: passage.passage })
     }
 
     /// The open finding a command acts on: the one whose card is shown,
     /// else the smallest passage under the cursor. With its passage's place.
     pub fn finding_for_command(&self, cx: &App) -> Option<(Slug, usize)> {
-        if let Some(Target::Finding { id, passage, .. }) = self.shown_card() {
+        if let Some(Target::Issue { id, passage, .. }) = self.shown_card() {
             return Some((id.clone(), *passage));
         }
         self.findings.at(self.selection(cx).start).map(|(p, _)| (p.finding.clone(), p.passage))
@@ -174,7 +174,7 @@ impl SceneEditor {
         let Some(range) = found.and_then(|p| p.range.clone()) else { return false };
         self.select_range(range.clone(), window, cx);
         if self.visibility.findings() && self.findings.cards.contains_key(id) {
-            self.show_card(Target::Finding { range, id: id.clone(), passage }, cx);
+            self.show_card(Target::Issue { range, id: id.clone(), passage }, cx);
         }
         true
     }

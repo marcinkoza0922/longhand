@@ -6,7 +6,7 @@ use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use longhand_core::proposal::ProposalState;
+use longhand_core::record_suggestion::RecordSuggestionState;
 
 use super::{
     BottomPanel, BottomPanelEvent, Colors, FindingItem, NoteItem, ProposalItem, ReviewItem, StaleItem, diagnostics,
@@ -112,13 +112,13 @@ impl BottomPanel {
             byline.push_str(&format!(" · task: {task}"));
         }
         let state = match p.state {
-            ProposalState::Current => None,
-            ProposalState::TargetChanged if p.planning => Some((c.warning,"The field, evidence or saved view changed. Ask for a new proposal.")),
-            ProposalState::TargetChanged => Some((
+            RecordSuggestionState::Current => None,
+            RecordSuggestionState::TargetChanged if p.planning => Some((c.warning,"The field, evidence or saved view changed. Ask for a new proposal.")),
+            RecordSuggestionState::TargetChanged => Some((
                 c.warning,
                 "The original has changed since this proposal was made. Review the differences before replacing the current version.",
             )),
-            ProposalState::TargetMissing => {
+            RecordSuggestionState::TargetMissing => {
                 Some((c.danger, "The original was deleted. You can only reject this proposal."))
             }
         };
@@ -145,10 +145,10 @@ impl BottomPanel {
                                 .primary()
                                 .xsmall()
                                 .label("Accept")
-                                .disabled(p.state == ProposalState::TargetMissing)
+                                .disabled(p.state == RecordSuggestionState::TargetMissing)
                                 .tooltip(match p.state {
-                                    ProposalState::TargetMissing => "The original was deleted".into(),
-                                    ProposalState::Current | ProposalState::TargetChanged => crate::keys::tooltip("Replace the current version with the proposed one", &AcceptProposal, cx),
+                                    RecordSuggestionState::TargetMissing => "The original was deleted".into(),
+                                    RecordSuggestionState::Current | RecordSuggestionState::TargetChanged => crate::keys::tooltip("Replace the current version with the proposed one", &AcceptProposal, cx),
                                 })
                                 .on_click(cx.listener(move |_, _, _, cx| cx.emit(BottomPanelEvent::Accept(accept_id.clone())))),
                         ),
@@ -226,9 +226,9 @@ impl BottomPanel {
 
 fn proposal_row(p: &ProposalItem, c: Colors) -> AnyElement {
     let state = match p.state {
-        ProposalState::Current => None,
-        ProposalState::TargetChanged => Some(("changed since", c.warning)),
-        ProposalState::TargetMissing => Some(("deleted", c.danger)),
+        RecordSuggestionState::Current => None,
+        RecordSuggestionState::TargetChanged => Some(("changed since", c.warning)),
+        RecordSuggestionState::TargetMissing => Some(("deleted", c.danger)),
     };
     v_flex()
         .w_full()

@@ -6,7 +6,7 @@ use serde_json::json;
 
 use super::*;
 use crate::agent::EntityInput;
-use crate::proposal::{Proposal, ProposalState};
+use crate::record_suggestion::{RecordSuggestion, RecordSuggestionState};
 use crate::story::records::RecordRef;
 use crate::story::records::Anchor;
 use crate::story::records::{KnowledgeState, READER, ThreadKind};
@@ -346,13 +346,13 @@ fn the_writers_records_get_proposals_that_add_up() {
     change.note = "Scene 1 says dusk.".into();
     let outcome = project.agent_upsert_record(&claude(), change).unwrap();
     let WriteOutcome::Proposed { proposal, path, .. } = outcome else { panic!("{outcome:?}") };
-    assert_eq!(path, PathBuf::from(format!("proposals/{proposal}.toml")));
+    assert_eq!(path, PathBuf::from(format!("suggestions/{proposal}.toml")));
     assert_eq!(file(&project, "codex/events/arrival.md"), before, "the record is untouched");
     let p = project.proposal(&proposal).unwrap();
     assert_eq!((p.target.clone(), p.path.as_str(), p.note.as_str()), (Target::Event(id.clone()), "codex/events/arrival.md", "Scene 1 says dusk."));
     assert_eq!(p.author, "agent:claude");
     assert_eq!(p.task.as_deref(), Some("Timeline pass"));
-    assert_eq!(project.proposal_state(&p), ProposalState::Current);
+    assert_eq!(project.proposal_state(&p), RecordSuggestionState::Current);
     assert!(p.proposed.contains("provenance: human"), "the proposal keeps provenance");
 
     // A second write builds on the first, in the same proposal.
@@ -407,7 +407,7 @@ fn accepting_a_record_proposal_keeps_id_and_provenance() {
     };
     let mut p = project.proposal(&proposal).unwrap();
     p.proposed = p.proposed.replace("id = \"main\"", "id = \"other\"");
-    fs::write(project.root().join(Proposal::file_path(&proposal)), p.to_toml().unwrap()).unwrap();
+    fs::write(project.root().join(RecordSuggestion::file_path(&proposal)), p.to_toml().unwrap()).unwrap();
     let error = message(project.accept_proposal(&proposal));
     assert!(error.contains("changes the id"), "{error}");
     project.delete_record::<Thread>(&id).unwrap();

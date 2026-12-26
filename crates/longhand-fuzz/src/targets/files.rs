@@ -7,11 +7,11 @@ use std::path::Path;
 use longhand_core::annotation::SceneAnnotations;
 use longhand_core::document::Document;
 use longhand_core::entity::{EntityMeta, EntityType};
-use longhand_core::finding::Finding;
+use longhand_core::issue::Issue;
 use longhand_core::frontmatter;
 use longhand_core::manifest::Manifest;
 use longhand_core::note::{Note, NoteMeta, NotePath};
-use longhand_core::proposal::Proposal;
+use longhand_core::record_suggestion::RecordSuggestion;
 use longhand_core::scene::{SceneFile, SceneMeta};
 use longhand_core::story::calendar::Calendar;
 use longhand_core::story::records::{self, Event, Fact, StoryRecord, Thread};
@@ -37,8 +37,8 @@ pub fn run(data: &[u8]) {
         6 => toml_file::<Structure>(text),
         7 => toml_file::<EntityType>(text),
         8 => toml_file::<Calendar>(text),
-        9 => toml_file::<Proposal>(text),
-        10 => toml_file::<Finding>(text),
+        9 => toml_file::<RecordSuggestion>(text),
+        10 => toml_file::<Issue>(text),
         11 => sessions(text),
         12 => agent_files(text),
         _ => note(text),

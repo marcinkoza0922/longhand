@@ -176,7 +176,7 @@ fn draft_keymap(cx: &mut TestAppContext, preset: Preset) {
     assert_eq!(editor_text(&workspace, cx), original);
     keys(cx, "ctrl-s");
     let project = Project::open(&root).unwrap();
-    assert_eq!(project.manifest.format, 6);
+    assert_eq!(project.manifest.format, longhand_core::manifest::REVIEW_FORMAT);
     assert_eq!(project.scenes().next().unwrap().1.prose(), original);
 }
 

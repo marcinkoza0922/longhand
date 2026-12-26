@@ -72,6 +72,9 @@ Kinds:
   `item` fingerprint and original `anchor`. A suggested insertion has
   an empty quote. Apply checks the original target even after a save
   refreshes the live anchor. An unsafe replacement stays pending.
+- Format 13 saves the original suggestion target as `expected`. For older
+  records capture the returned anchor or saved anchor before attaching to
+  live text. Write it on the next annotation save.
 - **Threads**: a reply is a `comment` with `reply_to` set to the first
   comment's id and no anchor of its own. Resolving resolves the thread.
 - **Re-anchoring.** An edit before an anchored range shifts it; an edit

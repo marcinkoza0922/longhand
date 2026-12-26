@@ -33,7 +33,7 @@ happen with Codex, timeline, knowledge and thread files.
     write that also updates memory (the app's, the agent-write helpers')
     is never an external change. Files modified within 2 s of a refresh
     are read again next time (a same-tick rewrite could keep the stat).
-    Proposals aren't held in memory, so any change under `proposals/`,
+    Proposals aren't held in memory, so any change under `suggestions/`,
     ours included, sets the flag.
   - A missing `longhand.toml` or `structure.toml` is left alone (a
     checkout in progress); the version in memory stays. A missing scene or

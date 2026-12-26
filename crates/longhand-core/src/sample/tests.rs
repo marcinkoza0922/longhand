@@ -76,7 +76,7 @@ fn the_tools_copy_opens_cleanly() {
     assert!(problems.is_empty(), "{problems:?}");
     assert_eq!(proposals.len(), 2);
     for proposal in &proposals {
-        assert_eq!(project.proposal_state(proposal), crate::proposal::ProposalState::Current, "{}", proposal.id);
+        assert_eq!(project.proposal_state(proposal), crate::record_suggestion::RecordSuggestionState::Current, "{}", proposal.id);
     }
     // Findings: every passage has its place, and one changed since.
     let findings = project.findings();

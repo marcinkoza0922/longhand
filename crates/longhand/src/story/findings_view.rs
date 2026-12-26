@@ -17,7 +17,7 @@ mod toolbar;
 use std::collections::BTreeSet;
 
 use gpui_kit::*;
-use longhand_core::finding::{FindingKind, FindingStatus};
+use longhand_core::issue::{IssueKind, IssueStatus};
 use longhand_core::{Project, Slug};
 
 use self::model::{Filter, Item, Row, StatusFilter};
@@ -54,7 +54,7 @@ actions!(
 #[derive(Debug, Clone, PartialEq)]
 enum Selected {
     Finding(Slug),
-    Heading(FindingStatus),
+    Heading(IssueStatus),
 }
 
 pub struct FindingsView {
@@ -63,7 +63,7 @@ pub struct FindingsView {
     rows: Vec<Row>,
     filter: Filter,
     /// The headings whose findings show.
-    expanded: BTreeSet<FindingStatus>,
+    expanded: BTreeSet<IssueStatus>,
     items: Vec<Item>,
     selected: Option<Selected>,
     /// The scene "In the open scene" means: the one open last, and its title.
@@ -172,7 +172,7 @@ impl FindingsView {
     pub fn restore_view_state(&mut self, state: &toml::Table, cx: &mut Context<Self>) {
         let text = |key: &str| state.get(key).and_then(|v| v.as_str());
         self.filter.status = text("status").and_then(StatusFilter::from_key).unwrap_or_default();
-        self.filter.kind = text("kind").and_then(FindingKind::from_key);
+        self.filter.kind = text("kind").and_then(IssueKind::from_key);
         let in_scene = state.get("in_scene").and_then(toml::Value::as_bool).unwrap_or(false);
         self.filter.scene = self.scene.as_ref().filter(|_| in_scene).map(|(id, _)| id.clone());
         self.expanded = self.filter.status.expanded();
@@ -193,7 +193,7 @@ impl FindingsView {
         self.filtered(cx);
     }
 
-    fn set_kind(&mut self, kind: Option<FindingKind>, cx: &mut Context<Self>) {
+    fn set_kind(&mut self, kind: Option<IssueKind>, cx: &mut Context<Self>) {
         self.filter.kind = kind;
         self.filtered(cx);
     }
@@ -215,8 +215,8 @@ impl FindingsView {
     }
 
     fn pick_kind(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let choices: Vec<Option<FindingKind>> = [None].into_iter().chain(FindingKind::ALL.map(Some)).collect();
-        let count = |kind: Option<FindingKind>| {
+        let choices: Vec<Option<IssueKind>> = [None].into_iter().chain(IssueKind::ALL.map(Some)).collect();
+        let count = |kind: Option<IssueKind>| {
             self.rows.iter().filter(|r| r.status.is_open() && kind.is_none_or(|k| r.kind == k)).count()
         };
         let items = (choices.iter())
@@ -225,7 +225,7 @@ impl FindingsView {
                     (None, n) => format!("{n} open"),
                     (Some(kind), n) => format!("{n} open · {}", kind.meaning()),
                 };
-                PickerItem::new(kind.map_or("All kinds", FindingKind::label)).detail(detail)
+                PickerItem::new(kind.map_or("All kinds", IssueKind::label)).detail(detail)
             })
             .collect();
         let this = cx.entity().downgrade();

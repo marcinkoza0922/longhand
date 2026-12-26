@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 
 use longhand_core::Project;
 use longhand_core::annotation::{SceneAnnotations, Status};
-use longhand_core::proposal::{Proposal, ProposalState, Target};
+use longhand_core::record_suggestion::{RecordSuggestion, RecordSuggestionState, Target};
 use longhand_core::text::paragraphs;
 
 use super::{find_scene, indent, kind_name, one_line, paragraph_of, reading_order, status_name, who};
@@ -106,7 +106,7 @@ pub fn list_proposals(server: &mut Server, args: &Args) -> ToolResult {
         proposal_line(&mut out, project, &proposal);
         let lang = if proposal.path.ends_with(".toml") { "toml" } else { "markdown" };
         write!(out, "\n## Proposed {}\n\n```{lang}\n{}\n```\n", proposal.path, proposal.proposed.trim_end()).ok();
-        if project.proposal_state(&proposal) == ProposalState::TargetChanged
+        if project.proposal_state(&proposal) == RecordSuggestionState::TargetChanged
             && let Some(current) = project.proposal_current_text(&proposal)
         {
             let current = current.trim_end();
@@ -114,7 +114,7 @@ pub fn list_proposals(server: &mut Server, args: &Args) -> ToolResult {
         }
         return Ok(out);
     }
-    let proposals: Vec<Proposal> = project.proposals().0.into_iter().filter(|p| all || p.author == me).collect();
+    let proposals: Vec<RecordSuggestion> = project.proposals().0.into_iter().filter(|p| all || p.author == me).collect();
     if proposals.is_empty() {
         return Ok(if all { "No open proposals.\n".into() } else { format!("You ({me}) have no open proposals.\n") });
     }
@@ -125,7 +125,7 @@ pub fn list_proposals(server: &mut Server, args: &Args) -> ToolResult {
     Ok(out)
 }
 
-fn proposal_line(out: &mut String, project: &Project, p: &Proposal) {
+fn proposal_line(out: &mut String, project: &Project, p: &RecordSuggestion) {
     let target = match &p.target {
         Target::Entity(id) => format!("entity `{id}`"),
         Target::EntityType(id) => format!("entity type `{id}`"),
@@ -137,9 +137,9 @@ fn proposal_line(out: &mut String, project: &Project, p: &Proposal) {
         Target::FieldValue {target,item,key} => format!("{target} `{item}` field `{key}`"),
     };
     let state = match project.proposal_state(p) {
-        ProposalState::Current => "waiting for the writer",
-        ProposalState::TargetChanged => "the record changed since",
-        ProposalState::TargetMissing => "the record no longer exists",
+        RecordSuggestionState::Current => "waiting for the writer",
+        RecordSuggestionState::TargetChanged => "the record changed since",
+        RecordSuggestionState::TargetMissing => "the record no longer exists",
     };
     write!(out, "- `{}` by {} on {}: {target} ({}); {state}", p.id, p.author, p.created, p.path).ok();
     if let Some(task) = &p.task {

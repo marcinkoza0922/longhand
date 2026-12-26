@@ -25,8 +25,8 @@ const SCAFFOLD_DIRS: &[&str] = &[
     "codex/facts/groups",
     "threads",
     ANNOTATIONS_DIR,
-    crate::finding::FINDINGS_DIR,
-    crate::proposal::PROPOSALS_DIR,
+    crate::issue::ISSUES_DIR,
+    crate::record_suggestion::SUGGESTIONS_DIR,
     crate::note::NOTES_DIR,
     "research",
     "stats",
@@ -238,6 +238,7 @@ impl Project {
         } else {
             path.to_path_buf()
         };
+        review_format::check(&root)?;
         if initialize {
             crate::vcs::merge::recover(&root)?;
         }
@@ -247,6 +248,7 @@ impl Project {
         }
         let manifest: Manifest = read_toml(&manifest_path)?;
         manifest.check_format()?;
+        review_format::check_version(&root, manifest.format)?;
 
         let mut problems = Vec::new();
         let structure_path = root.join(STRUCTURE_FILE);
@@ -450,6 +452,14 @@ mod annotations;
 mod entities;
 mod entity_types;
 pub use entity_types::{DeleteTypeEntries, DeleteTypeOutcome, TypeDeletionImpact};
+#[cfg(test)]
+pub(crate) fn older_format(project: Project) -> Project {
+    let path = project.root().join(MANIFEST_FILE);
+    let text = fs::read_to_string(&path).unwrap();
+    fs::write(path, text.replace("format = 13", "format = 4")).unwrap();
+    Project::open(project.root()).unwrap()
+}
+
 pub(crate) mod findings;
 mod mentions;
 pub(crate) mod notes;
@@ -464,6 +474,7 @@ mod scenes;
 mod templates;
 mod series;
 pub mod edition;
+mod review_format;
 pub(crate) mod sections;
 pub use sections::ChapterPlace;
 mod settings;

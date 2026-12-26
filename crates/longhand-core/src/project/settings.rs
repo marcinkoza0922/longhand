@@ -213,6 +213,7 @@ impl Project {
         let path = self.root.join(MANIFEST_FILE);
         let manifest: Manifest = toml::from_str(text).map_err(|e| Error::parse(&path, e))?;
         manifest.check_format()?;
+        super::review_format::check_version(&self.root, manifest.format)?;
         if self.manifest.format >= crate::manifest::DRAFT_FORMAT && manifest.format < self.manifest.format {
             return Err(Error::Invalid("Cannot downgrade a draft with styles or templates".into()));
         }

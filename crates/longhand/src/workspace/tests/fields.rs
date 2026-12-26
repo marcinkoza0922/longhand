@@ -45,7 +45,7 @@ fn shared_schema_editor_changes_an_open_sheet_and_preserves_its_body(cx: &mut Te
     cx.run_until_parked();
     click(cx, "save-field");
     let p = Project::open(&root).unwrap();
-    assert_eq!(p.manifest.format, 4);
+    assert_eq!(p.manifest.format, longhand_core::manifest::REVIEW_FORMAT);
     let ty = p.entity_type(&kind).unwrap();
     assert_eq!(ty.fields.last().map(|f| (f.key.as_str(), f.label())), Some(("home_town", "Birthplace".into())));
     ws.read_with(cx, |ws, cx| {

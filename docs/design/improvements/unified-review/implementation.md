@@ -12,6 +12,13 @@ if implementation spans sessions.
 
 ## 1. Characterize existing behavior and set up the new format
 
+Format 13 uses `issues/` and `suggestions/`. The development command
+`cargo xtask upgrade-review SOURCE DEST` stages a copy with history.
+The conversion fixtures cover old decisions, original evidence, a returned
+insertion and a revision deletion. The existing series tests exercise a
+shared Codex entry. The archive, merge and task undo tests exercise the
+new folders. Phase 2 starts with shared operations on these records.
+
 - Create Rust fixtures covering a fresh project, the sample novel, two
   books sharing an entry, and a disposable pre-change project with all
   existing types of feedback. Include a returned insertion, an agent

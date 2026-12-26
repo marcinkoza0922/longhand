@@ -164,7 +164,8 @@ fn group_hint_is_transparent() {
 
 #[test]
 fn plate_hint_opens_unnumbered_untitled_chapter_and_upgrades_format() {
-    let (_dir, mut p) = empty_project();
+    let (_dir, p) = empty_project();
+    let mut p = crate::project::older_format(p);
     let plate = p.new_document("Harbour Map", None, None, Some(CollationHint::Plate), "![Map](media/map.png){.plate}", |_| {}).unwrap();
     assert_eq!(p.manifest.format, crate::manifest::IMAGE_FORMAT);
 

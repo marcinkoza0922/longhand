@@ -2,7 +2,7 @@
 
 use super::super::StoryTarget;
 use crate::entity::{EntityMeta, EntityType, FieldKind};
-use crate::finding::Finding;
+use crate::issue::Issue;
 use crate::scene::SceneMeta;
 use crate::story::records::{Change, CharacterStates, Fact, RecordRef, SourceHashes, Thread};
 use crate::story::structured::{FactObject, SpanAnchor};
@@ -195,7 +195,7 @@ pub(super) fn retarget_scene(meta: &mut SceneMeta, target: &StoryTarget, new: &S
 }
 
 /// A finding's passages in a scene, or the records it names.
-pub(super) fn retarget_finding(finding: &mut Finding, target: &StoryTarget, new: &Slug) -> Vec<&'static str> {
+pub(super) fn retarget_finding(finding: &mut Issue, target: &StoryTarget, new: &Slug) -> Vec<&'static str> {
     let mut fields = Fields(Vec::new());
     let (old, record): (&Slug, fn(Slug) -> RecordRef) = match target {
         StoryTarget::Scene(old) => {

@@ -132,7 +132,7 @@ fn other_formats_are_refused() {
     let (_dir, project) = temp_project();
     let path = project.root().join(MANIFEST_FILE);
     let text = fs::read_to_string(&path).unwrap();
-    let with_format = |n: u32| text.replace(&format!("format = {SINGLE_FORMAT}"), &format!("format = {n}"));
+    let with_format = |n: u32| text.replace(&format!("format = {FORMAT_VERSION}"), &format!("format = {n}"));
     fs::write(&path, with_format(SINGLE_FORMAT - 1)).unwrap();
     assert!(Project::open(project.root()).unwrap_err().to_string().contains("older version of Longhand"));
     fs::write(&path, with_format(FORMAT_VERSION + 1)).unwrap();

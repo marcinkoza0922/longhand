@@ -4,7 +4,7 @@ use super::{Args, Server, Tool, ToolResult};
 use base64::Engine as _;
 use longhand_core::{
     Slug,
-    proposal::Proposal,
+    record_suggestion::RecordSuggestion,
     views::{self, View},
 };
 use serde_json::{Value, json};
@@ -35,11 +35,11 @@ fn view_args(write: bool) -> Value {
     properties
 }
 
-fn submit(server: &mut Server, drafts: &[Proposal]) -> ToolResult {
+fn submit(server: &mut Server, drafts: &[RecordSuggestion]) -> ToolResult {
     let mut ids = Vec::new();
     for p in drafts {
         server.project.submit_plan(p).map_err(|e| format!("Already submitted {ids:?}. {e}"))?;
-        server.record_write([Proposal::file_path(&p.id)], format!("Proposed {} ({})", p.path, p.id));
+        server.record_write([RecordSuggestion::file_path(&p.id)], format!("Proposed {} ({})", p.path, p.id));
         ids.push(&p.id);
     }
     Ok(json!({"pending":ids,"status":"Awaiting writer review"}).to_string())

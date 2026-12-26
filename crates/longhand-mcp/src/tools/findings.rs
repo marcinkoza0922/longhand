@@ -1,7 +1,7 @@
 //! The findings tools' definitions. They say, as the prompt and `AGENTS.md`
 //! do, to describe problems and never to fix them.
 
-use longhand_core::finding::FindingKind;
+use longhand_core::issue::IssueKind;
 use serde_json::{Value, json};
 
 use super::Tool;
@@ -87,7 +87,7 @@ fn evidence_schema() -> Value {
 }
 
 fn kind_schema() -> Value {
-    json!({ "type": "string", "enum": FindingKind::ALL.map(FindingKind::key) })
+    json!({ "type": "string", "enum": IssueKind::ALL.map(IssueKind::key) })
 }
 
 fn passages_schema(description: &str) -> Value {

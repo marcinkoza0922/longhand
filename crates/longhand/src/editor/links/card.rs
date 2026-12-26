@@ -87,7 +87,7 @@ impl SceneEditor {
                 )
                 .children(candidates)
             }
-            Target::Annotation { .. } | Target::Finding { .. } | Target::Diagnostic { .. } => return None,
+            Target::Annotation { .. } | Target::Issue { .. } | Target::Diagnostic { .. } => return None,
         };
         Some(card.into_any_element())
     }

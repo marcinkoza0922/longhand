@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use longhand_core::annotation::{Annotation, Kind, SceneAnnotations};
-use longhand_core::finding::FindingKind;
+use longhand_core::issue::IssueKind;
 use longhand_core::language::Checker;
 use longhand_core::markdown;
 use longhand_core::search::{self, Corpus, Options, Query, Scope};
@@ -229,7 +229,7 @@ fn build_large_novel(dir: &Path) -> PathBuf {
         }
         project
             .create_finding(
-                FindingKind::Contradiction,
+                IssueKind::Contradiction,
                 &format!("Continuity check #{fi}"),
                 "human",
                 &passages,

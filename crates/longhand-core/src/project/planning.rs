@@ -1,7 +1,7 @@
 //! Validate a selection against a throwaway saved snapshot, then apply only
 //! the reviewed cells through the writer's checked save operations.
 
-use crate::proposal::{Proposal, Target};
+use crate::record_suggestion::{RecordSuggestion, Target};
 use crate::views::View;
 use crate::{Error, Project, Result, Slug};
 
@@ -22,7 +22,7 @@ impl Project {
         }
     }
 
-    fn verify_plan(&self, p: &Proposal) -> Result<()> {
+    fn verify_plan(&self, p: &RecordSuggestion) -> Result<()> {
         if self.proposal(&p.id)? != *p {
             return Err(invalid("The proposal changed. Review it again."));
         }
@@ -33,7 +33,7 @@ impl Project {
     }
 
     /// Only called on a private read snapshot. No writer or save command is reachable here.
-    pub(crate) fn stage(&mut self, plans: &[Proposal]) -> Result<()> {
+    pub(crate) fn stage(&mut self, plans: &[RecordSuggestion]) -> Result<()> {
         for (i, p) in plans.iter().enumerate() {
             if plans.iter().take(i).any(|prior| prior.target == p.target) {
                 return Err(invalid("Choose only one proposal for each target."));
@@ -53,7 +53,7 @@ impl Project {
         Ok(())
     }
 
-    pub fn validate_planning(&self, plans: &[Proposal]) -> Result<()> {
+    pub fn validate_planning(&self, plans: &[RecordSuggestion]) -> Result<()> {
         let mut snapshot = Self::saved_snapshot(self.root())?;
         snapshot.stage(plans)?;
         if snapshot.structure.scenes().ne(self.structure.scenes())
@@ -70,7 +70,7 @@ impl Project {
         Ok(())
     }
 
-    pub fn accept_planning(&mut self, plans: &[Proposal]) -> Result<()> {
+    pub fn accept_planning(&mut self, plans: &[RecordSuggestion]) -> Result<()> {
         self.validate_planning(plans)?;
         for (i, p) in plans.iter().enumerate() {
             if let Err(e) = self.apply_plan(p) {
@@ -80,7 +80,7 @@ impl Project {
         Ok(())
     }
 
-    fn apply_plan(&mut self, p: &Proposal) -> Result<()> {
+    fn apply_plan(&mut self, p: &RecordSuggestion) -> Result<()> {
         self.verify_plan(p)?;
         match &p.target {
             Target::View(_) => {
@@ -97,7 +97,7 @@ impl Project {
         self.reject_proposal(&p.id)
     }
 
-    pub fn assessment(&self, _target: &str, _item: &Slug, _key: &str) -> Option<Proposal> {
+    pub fn assessment(&self, _target: &str, _item: &Slug, _key: &str) -> Option<RecordSuggestion> {
         None
     }
 }

@@ -237,7 +237,7 @@ fn human_and_confirmed_entities_get_proposals() {
     let WriteOutcome::Proposed { id: target, proposal, path } = outcome.clone() else { panic!("{outcome:?}") };
     assert_eq!(target, id);
     assert!(proposal.starts_with("p-") && proposal.len() == 8, "{proposal}");
-    assert_eq!(path, PathBuf::from(format!("proposals/{proposal}.toml")));
+    assert_eq!(path, PathBuf::from(format!("suggestions/{proposal}.toml")));
     assert_eq!(outcome.paths(), std::slice::from_ref(&path));
     assert_eq!(file_text(&project, &id), before, "the record itself is untouched");
 
@@ -248,7 +248,7 @@ fn human_and_confirmed_entities_get_proposals() {
     assert_eq!(p.target, Target::Entity(id.clone()));
     assert_eq!(p.path, "codex/characters/mara.md");
     assert_eq!(p.base, before);
-    assert_eq!(project.proposal_state(&p), ProposalState::Current);
+    assert_eq!(project.proposal_state(&p), RecordSuggestionState::Current);
     assert!(p.proposed.contains("role: protagonist") && p.proposed.contains("provenance: human"), "{}", p.proposed);
     assert!(p.proposed.contains("Written by the writer."), "the prose is kept");
 
@@ -309,7 +309,7 @@ fn proposing_again_replaces_and_builds_on_the_earlier_proposal() {
     project.agent_upsert_entity(&claude(), change(json!({ "role": "ally" }))).unwrap();
     let p = project.proposal(&p1).unwrap();
     assert!(p.proposed.contains("role: ally") && !p.proposed.contains("summary"), "{}", p.proposed);
-    assert_eq!(project.proposal_state(&p), ProposalState::Current);
+    assert_eq!(project.proposal_state(&p), RecordSuggestionState::Current);
 
     // Taking every change back withdraws it.
     let back = project.agent_upsert_entity(&claude(), change(json!({ "role": null }))).unwrap();

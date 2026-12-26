@@ -7,7 +7,7 @@ use std::fmt::Write as _;
 
 use longhand_core::Slug;
 use longhand_core::agent::{FindingInput, FindingUpdate, PassageInput};
-use longhand_core::finding::{FindingKind, FindingStatus, PlacedFinding};
+use longhand_core::issue::{IssueKind, IssueStatus, PlacedIssue};
 use longhand_core::text::paragraphs;
 use serde_json::{Map, Value};
 
@@ -21,10 +21,10 @@ const CHANGE_CHARS: usize = 60;
 
 pub fn list_findings(server: &mut Server, args: &Args) -> ToolResult {
     let status = match args.str("status")?.map(str::trim) {
-        None => Some(FindingStatus::Open),
+        None => Some(IssueStatus::Open),
         Some("all") => None,
         Some(key) => Some(
-            FindingStatus::from_key(key)
+            IssueStatus::from_key(key)
                 .ok_or_else(|| format!("`status` must be open, dismissed, resolved or all, not {key}"))?,
         ),
     };
@@ -35,7 +35,7 @@ pub fn list_findings(server: &mut Server, args: &Args) -> ToolResult {
     }
     let all = server.project.findings();
     let total = all.len();
-    let shown: Vec<&PlacedFinding> = all
+    let shown: Vec<&PlacedIssue> = all
         .into_iter()
         .filter(|f| status.is_none_or(|s| f.finding().status == s))
         .filter(|f| kind.is_none_or(|k| f.finding().kind == k))
@@ -56,7 +56,7 @@ pub fn list_findings(server: &mut Server, args: &Args) -> ToolResult {
 }
 
 /// One finding, with everything an agent needs to judge or change it.
-fn describe(server: &Server, placed: &PlacedFinding, out: &mut String) {
+fn describe(server: &Server, placed: &PlacedIssue, out: &mut String) {
     let finding = placed.finding();
     // Writing to a `String` can't fail, here and below.
     write!(out, "- `{}` {}, {}, by {}", finding.id, finding.kind, finding.status.key(), {
@@ -142,9 +142,9 @@ pub fn update_finding(server: &mut Server, args: &Args) -> ToolResult {
 
 // ---- Arguments -----------------------------------------------------------
 
-pub(crate) fn kind_arg(key: &str) -> Result<FindingKind, String> {
-    let keys = FindingKind::ALL.map(FindingKind::key);
-    FindingKind::from_key(key.trim()).ok_or_else(|| format!("\"{key}\" isn't a kind of finding: use {}", keys.join(", ")))
+pub(crate) fn kind_arg(key: &str) -> Result<IssueKind, String> {
+    let keys = IssueKind::ALL.map(IssueKind::key);
+    IssueKind::from_key(key.trim()).ok_or_else(|| format!("\"{key}\" isn't a kind of finding: use {}", keys.join(", ")))
 }
 
 fn passages_arg(server: &Server, args: &Args, key: &str) -> Result<Vec<PassageInput>, String> {
@@ -193,13 +193,13 @@ fn numbers_arg(args: &Args, key: &str) -> Result<Vec<usize>, String> {
 }
 
 /// The kind in a sentence: "a plot hole", "an unexplained point".
-fn with_article(kind: FindingKind) -> &'static str {
+fn with_article(kind: IssueKind) -> &'static str {
     match kind {
-        FindingKind::Contradiction => "a contradiction",
-        FindingKind::PlotHole => "a plot hole",
-        FindingKind::LooseEnd => "a loose end",
-        FindingKind::Unexplained => "an unexplained point",
-        FindingKind::Continuity => "a continuity problem",
-        FindingKind::Other => "a problem",
+        IssueKind::Contradiction => "a contradiction",
+        IssueKind::PlotHole => "a plot hole",
+        IssueKind::LooseEnd => "a loose end",
+        IssueKind::Unexplained => "an unexplained point",
+        IssueKind::Continuity => "a continuity problem",
+        IssueKind::Other => "a problem",
     }
 }

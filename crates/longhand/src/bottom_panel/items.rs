@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use longhand_core::Slug;
 use longhand_core::diff::Diff;
-use longhand_core::proposal::ProposalState;
+use longhand_core::record_suggestion::RecordSuggestionState;
 
 use crate::binder::BinderRef;
 use crate::inspector::StaleScene;
@@ -26,7 +26,7 @@ pub struct ProposalItem {
     pub created: String,
     pub task: Option<String>,
     pub note: String,
-    pub state: ProposalState,
+    pub state: RecordSuggestionState,
     /// An entity type (a TOML file, diffed by line in a fixed-width font).
     pub is_type: bool,
     pub planning: bool,

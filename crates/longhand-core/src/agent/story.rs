@@ -10,7 +10,7 @@ use super::{Agent, Draft, FieldError, RecordInput, WriteOutcome, invalid, rel_st
 use crate::entity::Provenance;
 use crate::project::Stored;
 use crate::project::story::{a_kind, parse_record, same_value, title_key};
-use crate::proposal::Target;
+use crate::record_suggestion::Target;
 use crate::story::records::{self, Event, Fact, RecordKind, SourceHashes, StoryRecord, Thread};
 use crate::{Project, Result, Slug};
 

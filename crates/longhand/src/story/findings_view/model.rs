@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use longhand_core::finding::{FindingKind, FindingStatus, PlacedFinding};
+use longhand_core::issue::{IssueKind, IssueStatus, PlacedIssue};
 use longhand_core::{Project, Slug};
 
 use crate::editor::annotations::author_label;
@@ -15,8 +15,8 @@ const NAMED_SCENES: usize = 2;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Row {
     pub id: Slug,
-    pub kind: FindingKind,
-    pub status: FindingStatus,
+    pub kind: IssueKind,
+    pub status: IssueStatus,
     pub summary: String,
     /// Why the writer dismissed it.
     pub reason: Option<String>,
@@ -29,7 +29,7 @@ pub struct Row {
 }
 
 impl Row {
-    fn new(project: &Project, placed: &PlacedFinding) -> Self {
+    fn new(project: &Project, placed: &PlacedIssue) -> Self {
         let finding = placed.finding();
         let mut scenes: Vec<(Slug, String)> = Vec::new();
         for passage in &finding.passages {
@@ -120,21 +120,21 @@ impl StatusFilter {
         }
     }
 
-    fn lists(self, status: FindingStatus) -> bool {
+    fn lists(self, status: IssueStatus) -> bool {
         match self {
             Self::Open | Self::All => true,
-            Self::Dismissed => status == FindingStatus::Dismissed,
-            Self::Resolved => status == FindingStatus::Resolved,
+            Self::Dismissed => status == IssueStatus::Dismissed,
+            Self::Resolved => status == IssueStatus::Resolved,
         }
     }
 
     /// The closed findings' headings that start expanded.
-    pub fn expanded(self) -> BTreeSet<FindingStatus> {
+    pub fn expanded(self) -> BTreeSet<IssueStatus> {
         match self {
             Self::Open => BTreeSet::new(),
-            Self::Dismissed => BTreeSet::from([FindingStatus::Dismissed]),
-            Self::Resolved => BTreeSet::from([FindingStatus::Resolved]),
-            Self::All => BTreeSet::from([FindingStatus::Dismissed, FindingStatus::Resolved]),
+            Self::Dismissed => BTreeSet::from([IssueStatus::Dismissed]),
+            Self::Resolved => BTreeSet::from([IssueStatus::Resolved]),
+            Self::All => BTreeSet::from([IssueStatus::Dismissed, IssueStatus::Resolved]),
         }
     }
 }
@@ -143,7 +143,7 @@ impl StatusFilter {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Filter {
     pub status: StatusFilter,
-    pub kind: Option<FindingKind>,
+    pub kind: Option<IssueKind>,
     /// Only findings with a passage in this scene.
     pub scene: Option<Slug>,
 }
@@ -160,16 +160,16 @@ impl Filter {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Item {
     /// The heading over the dismissed or the resolved findings.
-    Heading { status: FindingStatus, count: usize, expanded: bool },
+    Heading { status: IssueStatus, count: usize, expanded: bool },
     /// A finding, by its place in [`rows`].
     Finding(usize),
 }
 
 /// The list: open findings, then the dismissed and the resolved ones, each
 /// under a heading that shows them when `expanded`.
-pub fn items(rows: &[Row], filter: &Filter, expanded: &BTreeSet<FindingStatus>) -> Vec<Item> {
+pub fn items(rows: &[Row], filter: &Filter, expanded: &BTreeSet<IssueStatus>) -> Vec<Item> {
     let mut items = Vec::new();
-    for status in FindingStatus::ALL {
+    for status in IssueStatus::ALL {
         let kept: Vec<usize> =
             rows.iter().enumerate().filter(|(_, r)| r.status == status && filter.keeps(r)).map(|(ix, _)| ix).collect();
         let shown = status.is_open() || expanded.contains(&status);

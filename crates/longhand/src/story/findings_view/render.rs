@@ -5,7 +5,7 @@ use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use longhand_core::finding::FindingStatus;
+use longhand_core::issue::IssueStatus;
 
 use super::model::{Item, Row};
 use super::{CONTEXT, FindingsView};
@@ -78,7 +78,7 @@ impl FindingsView {
     }
 }
 
-fn render_heading(status: FindingStatus, count: usize, expanded: bool, c: Colors) -> Div {
+fn render_heading(status: IssueStatus, count: usize, expanded: bool, c: Colors) -> Div {
     use gpui_kit::component::IconName;
     let chevron = if expanded { IconName::ChevronDown } else { IconName::ChevronRight };
     h_flex()

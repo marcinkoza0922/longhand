@@ -43,7 +43,9 @@ impl Project {
         }
         let Some(text) = self.read_or_report(&path) else { return };
         let manifest = match toml::from_str::<Manifest>(&text) {
-            Ok(m) => match m.check_format() {
+            Ok(m) => match m.check_format()
+                .and_then(|()| crate::project::review_format::check_version(&self.root, m.format))
+            {
                 Ok(()) => m,
                 Err(e) => return self.report(&path, format!("{e}; kept the settings it opened with")),
             },

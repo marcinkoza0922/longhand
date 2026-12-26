@@ -10,7 +10,7 @@ from the [Backlog](../../backlog.md).
 
 ## The record
 
-`findings/<id>.toml`, one file per finding, however many scenes it spans:
+`issues/<id>.toml`, one file per finding, however many scenes it spans:
 
 ```toml
 id = "the-letters-date"
@@ -22,6 +22,7 @@ created = "2026-12-14T10:02:00Z"
 records = ["event:mara-arrives"] # optional: binder ids of records involved
 
 [[passages]]
+id = "loc-1"
 scene = "the-letter"
 quote = "dated the fifteenth of Thaw"
 prefix = "The letter was "
@@ -31,6 +32,7 @@ found = "dated the fifteenth of Thaw"
 note = "The letter's date."
 
 [[passages]]
+id = "loc-1"
 scene = "untitled-scene"
 quote = "She read it twice"
 # …

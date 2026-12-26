@@ -8,7 +8,7 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::finding::{FindingKind, FindingStatus};
+use longhand_core::issue::{IssueKind, IssueStatus};
 
 use super::render::{SectionOpts, section_stack};
 use super::story::Link;
@@ -20,11 +20,11 @@ use crate::workspace::{DeleteFinding, DismissFinding, ReopenFinding, ResolveFind
 #[derive(Debug, Clone, PartialEq)]
 pub struct FindingInfo {
     pub id: Slug,
-    pub kind: FindingKind,
+    pub kind: IssueKind,
     pub summary: String,
     pub evidence: Vec<String>,
     pub uncertain: bool,
-    pub status: FindingStatus,
+    pub status: IssueStatus,
     /// Why the writer dismissed it.
     pub reason: Option<String>,
     pub author: String,
@@ -60,7 +60,7 @@ pub struct ScenePassageRow {
     pub finding: Slug,
     /// Its place among the finding's passages.
     pub passage: usize,
-    pub kind: FindingKind,
+    pub kind: IssueKind,
     pub summary: String,
     pub row: PassageRow,
 }
@@ -209,7 +209,7 @@ impl Inspector {
         &mut self,
         id: &Slug,
         ix: usize,
-        finding: Option<(FindingKind, &str)>,
+        finding: Option<(IssueKind, &str)>,
         row: &PassageRow,
         c: Colors,
         cx: &mut Context<Self>,

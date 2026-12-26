@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use longhand_core::Slug;
-use longhand_core::finding::{FindingKind, ScenePassage};
+use longhand_core::issue::{IssueKind, ScenePassage};
 
 use super::{CardPassage, FindingCard, FindingRequest};
 use crate::config::Config;
@@ -26,7 +26,7 @@ fn passage(finding: &str, passage: usize, range: Range<usize>) -> ScenePassage {
     ScenePassage { finding: slug(finding), passage, found: TEXT[range.clone()].to_owned(), range: Some(range) }
 }
 
-fn card(kind: FindingKind, passages: &[(&str, &str)]) -> FindingCard {
+fn card(kind: IssueKind, passages: &[(&str, &str)]) -> FindingCard {
     let passages =
         passages.iter().map(|(s, n)| CardPassage { scene: (*s).to_owned(), note: (*n).to_owned() }).collect();
     FindingCard { kind, summary: "The tide is wrong.".into(), passages }
@@ -43,8 +43,8 @@ fn editor(cx: &mut TestAppContext) -> (Entity<SceneEditor>, &mut VisualTestConte
     let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new(TEXT, ProseKind::PlainText, window, cx));
     let passages = vec![passage("closed", 0, 0..4), passage("tide", 0, 14..21), passage("loose", 0, 23..39)];
     let cards = BTreeMap::from([
-        (slug("tide"), card(FindingKind::Contradiction, &[("Dock", "Low water here"), ("Arrival", "")])),
-        (slug("loose"), card(FindingKind::LooseEnd, &[("Dock", "")])),
+        (slug("tide"), card(IssueKind::Contradiction, &[("Dock", "Low water here"), ("Arrival", "")])),
+        (slug("loose"), card(IssueKind::LooseEnd, &[("Dock", "")])),
     ]);
     editor.update_in(cx, |editor, window, cx| {
         editor.focus(window, cx);
@@ -55,7 +55,7 @@ fn editor(cx: &mut TestAppContext) -> (Entity<SceneEditor>, &mut VisualTestConte
 }
 
 /// The findings marked in the gutter and on the ruler.
-fn marked(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext) -> Vec<(Range<usize>, FindingKind)> {
+fn marked(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext) -> Vec<(Range<usize>, IssueKind)> {
     editor.read_with(cx, |e, _| {
         (e.marks().iter())
             .filter_map(|m| match m.kind {
@@ -80,7 +80,7 @@ fn set_cursor(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext, at: usiz
 #[gpui::test]
 fn open_findings_are_marked_and_closed_ones_are_not(cx: &mut TestAppContext) {
     let (editor, cx) = editor(cx);
-    assert_eq!(marked(&editor, cx), [(14..21, FindingKind::Contradiction), (23..39, FindingKind::LooseEnd)]);
+    assert_eq!(marked(&editor, cx), [(14..21, IssueKind::Contradiction), (23..39, IssueKind::LooseEnd)]);
     assert!(underlined(&editor, cx, 14..21) && underlined(&editor, cx, 23..39));
     assert!(!underlined(&editor, cx, 0..4), "a closed one isn't");
 }
@@ -91,7 +91,7 @@ fn passages_follow_edits(cx: &mut TestAppContext) {
     set_cursor(&editor, cx, 0);
     cx.simulate_input("Then ");
     cx.run_until_parked();
-    assert_eq!(marked(&editor, cx), [(19..26, FindingKind::Contradiction), (28..44, FindingKind::LooseEnd)]);
+    assert_eq!(marked(&editor, cx), [(19..26, IssueKind::Contradiction), (28..44, IssueKind::LooseEnd)]);
     assert!(underlined(&editor, cx, 19..26));
     let closed = editor.read_with(cx, |e, _| e.finding_passages()[0].clone());
     assert_eq!(closed.range, Some(5..9), "closed findings' passages move too: they are saved");
@@ -113,7 +113,7 @@ fn hidden_findings_are_still_followed(cx: &mut TestAppContext) {
     set_cursor(&editor, cx, 0);
     cx.simulate_input("Oh. ");
     editor.update(cx, |e, cx| e.set_mark_settings(Default::default(), cx));
-    assert_eq!(marked(&editor, cx).first(), Some(&(18..25, FindingKind::Contradiction)));
+    assert_eq!(marked(&editor, cx).first(), Some(&(18..25, IssueKind::Contradiction)));
 }
 
 #[gpui::test]
@@ -136,7 +136,7 @@ fn the_card_acts_on_its_finding(cx: &mut TestAppContext) {
     };
     show(cx);
     assert_eq!(editor.read_with(cx, |e, cx| e.selection(cx)), 14..21, "the passage is selected");
-    assert!(matches!(editor.read_with(cx, |e, _| e.shown_card().cloned()), Some(Target::Finding { passage: 0, .. })));
+    assert!(matches!(editor.read_with(cx, |e, _| e.shown_card().cloned()), Some(Target::Issue { passage: 0, .. })));
     for (selector, request) in [
         ("finding-passage-1", FindingRequest::OpenPassage(slug("tide"), 1)),
         ("finding-dismiss", FindingRequest::Dismiss(slug("tide"))),

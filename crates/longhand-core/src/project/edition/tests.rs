@@ -114,8 +114,8 @@ fn impossible_print_areas_and_non_finite_lengths_are_rejected() {
 #[test]
 fn bleed_spine_and_matter_plates_round_trip_and_upgrade_manifest() {
     let dir = tempfile::tempdir().unwrap();
-    let mut p = Project::create(dir.path(), "Illustrated").unwrap();
-    // A new single novel starts at format 4; saving an edition with bleed/matter upgrades it to 12.
+    let p = Project::create(dir.path(), "Illustrated").unwrap();
+    let mut p = crate::project::older_format(p);
     assert_eq!(p.manifest.format, crate::manifest::SINGLE_FORMAT);
 
     let edition = Edition {

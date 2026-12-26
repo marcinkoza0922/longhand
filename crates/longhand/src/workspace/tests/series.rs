@@ -83,7 +83,7 @@ fn collation_hint_cancel_preserves_files_and_undo_reverts_hint(cx: &mut TestAppC
         cx.run_until_parked();
     }
     let saved = Project::open(&root).unwrap();
-    assert_eq!(saved.manifest.format, 11);
+    assert_eq!(saved.manifest.format, longhand_core::manifest::REVIEW_FORMAT);
     assert_eq!(
         saved.structure.section(&slug("chapter-1")).unwrap().hint,
         Some(longhand_core::structure::CollationHint::Volume)

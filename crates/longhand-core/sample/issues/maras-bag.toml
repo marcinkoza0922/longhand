@@ -6,6 +6,7 @@ author = "human"
 created = "2026-12-13T18:02:00Z"
 
 [[passages]]
+id = "loc-1"
 scene = "untitled-scene"
 quote = "with her one bag"
 prefix = "Mara stood on the quay at Dockside "

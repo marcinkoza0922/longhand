@@ -295,7 +295,7 @@ pub(super) fn highlights(
                 let (bg, underline) = match kind {
                     MarkKind::Comment => (theme.info.opacity(0.18), None),
                     MarkKind::Suggestion => (theme.success.opacity(0.18), Some(theme.success)),
-                    MarkKind::Finding => (theme.danger.opacity(0.16), Some(theme.danger)),
+                    MarkKind::Issue => (theme.danger.opacity(0.16), Some(theme.danger)),
                     MarkKind::Todo => (theme.warning.opacity(0.28), None),
                     MarkKind::Provisional => (theme.cyan.opacity(0.24), None),
                     MarkKind::Revision => (theme.accent.opacity(0.22), Some(theme.accent)),

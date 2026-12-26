@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use super::*;
 use crate::annotation::{AUTHOR_HUMAN, Annotation, Status};
 use crate::entity::{EntityType, FieldDef, FieldKind, Provenance};
-use crate::proposal::ProposalState;
+use crate::record_suggestion::RecordSuggestionState;
 
 fn slug(s: &str) -> Slug {
     Slug::new(s).unwrap()

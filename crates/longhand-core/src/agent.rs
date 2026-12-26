@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 use crate::annotation::{Kind, now_rfc3339};
 use crate::fsutil::write_atomic;
-use crate::proposal::{Proposal, Target};
+use crate::record_suggestion::{RecordSuggestion, Target};
 use crate::{Error, Project, Result, Slug};
 
 /// The agent making a write.
@@ -129,7 +129,7 @@ impl WriteOutcome {
 
 impl Project {
     /// The agent's proposals for `target`, oldest first.
-    fn own_proposals(&self, agent: &Agent, target: &Target) -> Vec<Proposal> {
+    fn own_proposals(&self, agent: &Agent, target: &Target) -> Vec<RecordSuggestion> {
         let author = agent.author();
         self.proposals().0.into_iter().filter(|p| p.author == author && &p.target == target).collect()
     }
@@ -137,12 +137,12 @@ impl Project {
     /// Write a proposal, in place of the agent's `earlier` ones for the
     /// same target: the first keeps its id, any others are deleted.
     /// Returns the proposal's id and file, relative to the root.
-    fn write_proposal(&mut self, agent: &Agent, draft: Draft, earlier: &[Proposal]) -> Result<(String, PathBuf)> {
+    fn write_proposal(&mut self, agent: &Agent, draft: Draft, earlier: &[RecordSuggestion]) -> Result<(String, PathBuf)> {
         let id = match earlier.first() {
             Some(p) => p.id.clone(),
             None => self.new_proposal_id(),
         };
-        let proposal = Proposal {
+        let proposal = RecordSuggestion {
             id: id.clone(),
             author: agent.author(),
             created: now_rfc3339(),
@@ -154,7 +154,8 @@ impl Project {
             proposed: draft.proposed,
             extra: toml::Table::new(),
         };
-        let path = Proposal::file_path(&id);
+        self.ensure_review_format()?;
+        let path = RecordSuggestion::file_path(&id);
         write_atomic(&self.root().join(&path), proposal.to_toml()?.as_bytes())?;
         for p in earlier.iter().skip(1) {
             self.reject_proposal(&p.id)?;
@@ -166,7 +167,7 @@ impl Project {
     fn new_proposal_id(&self) -> String {
         loop {
             let id = format!("p-{}", uuid::Uuid::new_v4().simple().to_string().chars().take(6).collect::<String>());
-            if !self.root().join(Proposal::file_path(&id)).exists() {
+            if !self.root().join(RecordSuggestion::file_path(&id)).exists() {
                 return id;
             }
         }

@@ -4,7 +4,7 @@
 use std::fmt::Write as _;
 
 use longhand_core::entity::{FieldDef, FieldKind, StoryPoint};
-use longhand_core::proposal::{Proposal, Target};
+use longhand_core::record_suggestion::{RecordSuggestion, Target};
 use longhand_core::story::RecordRef;
 
 use super::{
@@ -117,7 +117,7 @@ pub fn read_entity(server: &mut Server, args: &Args) -> ToolResult {
             stale_text(&stale.scenes)
         ).ok();
     }
-    let proposals: Vec<Proposal> = project
+    let proposals: Vec<RecordSuggestion> = project
         .proposals()
         .0
         .into_iter()
