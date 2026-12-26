@@ -60,7 +60,7 @@ impl Workspace {
         let Some(scene) = self.project.scene(scene_id) else { return };
         let links = self.links(None);
         let annotations = self.project.annotations(scene_id);
-        let checker = self.checker.clone();
+        let checker = self.scene_checker(scene_id);
         let has_languages = !self.language_entries().is_empty();
         let passes = self.pass_infos();
         let active_pass = self.active_pass().map(|p| p.id.to_string());
@@ -82,7 +82,8 @@ impl Workspace {
                 editor.set_checker(checker, cx);
             })
         });
-        let ws_sub = cx.subscribe_in(&editor, window, |this, editor, event: &SceneEditorEvent, window, cx| {
+        let doc=longhand_core::review::Document::Scene(scene_id.clone());
+        let ws_sub = cx.subscribe_in(&editor, window, move |this, editor, event: &SceneEditorEvent, window, cx| {
             if event.is_request() {
                 this.lead_from(editor.entity_id(), window, cx);
             }
@@ -98,8 +99,8 @@ impl Workspace {
                 SceneEditorEvent::IgnoreDiagnostic { rule, text } => this.ignore_diagnostic(rule, text, cx),
                 SceneEditorEvent::DiagnosticsChanged => {this.review_dirty=true;cx.notify();}
                 SceneEditorEvent::AnnotationsChanged => this.editor_annotations_changed(window, cx),
+                SceneEditorEvent::Changed => this.invalidate_checks(&doc,cx),
                 SceneEditorEvent::TitleChanged(_)
-                | SceneEditorEvent::Changed
                 | SceneEditorEvent::SelectionChanged
                 | SceneEditorEvent::Focused
                 | SceneEditorEvent::HeightChanged

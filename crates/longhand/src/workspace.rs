@@ -50,7 +50,6 @@ pub(super) struct StoryCache {
     pub(super) reading: Vec<Slug>,
     pub(super) continuity: std::cell::OnceCell<longhand_core::story::continuity::Continuity>,
 }
-
 pub struct Workspace {
     project: Project,
     binder: Entity<TreeState>,
@@ -95,6 +94,7 @@ pub struct Workspace {
     /// Review's items are stale; rebuilt on the next render.
     pending_location: Option<(Slug, Slug)>,
     review_dirty: bool,
+    checks: review::Checks,
     /// Entity names for links, and short descriptions of entities.
     linker: Rc<longhand_core::mentions::Linker>,
     edit_baselines: BTreeMap<Slug, rename::EditBaseline>,
@@ -277,6 +277,7 @@ impl Workspace {
             panels: panels::Panels::new(&restored, cx),
             pending_location: None,
             review_dirty: true,
+            checks: Default::default(),
             linker,
             edit_baselines: BTreeMap::new(),
             cards,
@@ -403,7 +404,6 @@ impl Workspace {
         self.commit_blocking(None, cx);
     }
 }
-
 mod annotations;
 mod ask;
 mod codex;

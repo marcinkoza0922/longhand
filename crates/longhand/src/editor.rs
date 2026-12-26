@@ -30,7 +30,7 @@ mod context_menu;
 pub(crate) mod cuts;
 pub(crate) use clipboard::copied;
 mod derived;
-mod diagnostics;
+pub(crate) mod diagnostics;
 pub(crate) mod draft;
 pub mod findings;
 mod focus;

@@ -272,6 +272,9 @@ impl Render for ProgressView {
             self.render_revision(column, revision, c, cx)
         } else {
             column.child(self.render_manuscript(c))
+                .when_some(self.proofreading.as_ref(), |column,(count,status)| {
+                    column.child(div().text_sm().child(format!("Proofreading · {count} spelling and grammar results · {}",status.label())))
+                })
                 .child(self.render_tiles(c))
                 .when(!self.data.settings.hide_streak, |column| column.child(
                     div().text_sm().text_color(c.muted)

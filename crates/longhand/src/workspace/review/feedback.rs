@@ -9,14 +9,14 @@ use crate::workspace::Doc;
 use gpui_kit::*;
 use longhand_core::{
     annotation::{Kind as NoteKind, SceneAnnotations},
-    language::DiagnosticKind,
-    review::{Availability, Document, Kind, Location, Outcome, ReviewKey, Summary, TextSlot},
+    review::{Availability, Document, Kind, Location, Outcome, ReviewKey, Summary},
 };
 use std::collections::HashMap;
 use std::rc::Rc;
 
 impl Workspace {
     pub(in crate::workspace) fn refresh_feedback(&mut self, cx: &mut Context<Self>) {
+        self.sync_checks(cx);
         let mut model = Model::default();
         let (records, problems) = self.project.record_suggestions();
         let (mut summaries, problems) = self.project.review_with_records(None, &records, problems);
@@ -35,6 +35,9 @@ impl Workspace {
                     }
                     Doc::Manuscript(crate::manuscript::ManuscriptDoc::Reading(view)) => {
                         let view = view.read(cx);
+                        for (id, editor) in view.mounted_editors() {
+                            live.insert(Document::Scene(id.clone()),editor.clone());
+                        }
                         for (id, editor) in view.dirty_editors() {
                             live.insert(Document::Scene(id), editor);
                         }
@@ -213,41 +216,6 @@ impl Workspace {
             }
             finish(&mut model.rows, row);
         }
-        for (scope, _) in &model.scopes {
-            let Scope::Document(doc) = scope else { continue };
-            let Some(editor) = live.get(doc) else { continue };
-            let editor = editor.read(cx);
-            let text = editor.text(cx);
-            let revision = longhand_core::story::stale::prose_hash(&text);
-            for diagnostic in editor.diagnostics() {
-                let range = diagnostic.range.clone();
-                let quote = text.get(range.clone()).unwrap_or_default().to_owned();
-                let key = ReviewKey::Language {
-                    document: doc.clone(),
-                    slot: TextSlot::Notes,
-                    rule: diagnostic.rule.clone(),
-                    range: range.clone(),
-                    revision: revision.clone(),
-                };
-                let loc = Location {
-                    id: None,
-                    document: doc.clone(),
-                    field: None,
-                    range: Some(range),
-                    excerpt: quote,
-                    availability: Availability::Current,
-                };
-                let mut row = self.feedback_row(derived(key, diagnostic.message.clone(), vec![loc]), &positions);
-                row.group = if diagnostic.kind == DiagnosticKind::Spelling {
-                    Group::Spelling
-                } else {
-                    Group::Grammar
-                };
-                row.kind = row.group.label().to_owned();
-                row.diagnostic = Some(diagnostic.clone());
-                finish(&mut model.rows, row);
-            }
-        }
         for stale in self.stale_items() {
             let mut locations: Vec<_> = stale
                 .scenes
@@ -300,18 +268,10 @@ impl Workspace {
                 sheet.update(cx,|sheet,cx|sheet.set_review_counts(counts,cx));
             }
         }
-        let model = Rc::new(model);
-        self.story_doc.feedback = model.clone();
-        for pane in self.panes() {
-            if let Some(Doc::Issues(view)) = pane.open.as_ref().map(|open| &open.doc) {
-                view.update(cx, |view, cx| view.update_model(model.clone(), cx));
-            }
-        }
-        self.inspector_dirty = true;
-        cx.notify();
+        self.refresh_checks(model,positions,&live,cx);
     }
 
-    fn feedback_row(&self, summary: Summary, positions: &HashMap<Document, usize>) -> Row {
+    pub(super) fn feedback_row(&self, summary: Summary, positions: &HashMap<Document, usize>) -> Row {
         let mut order = (usize::MAX, usize::MAX);
         let mut labels = Vec::new();
         let mut scopes = Vec::new();
@@ -381,6 +341,9 @@ impl Workspace {
             note: None,
             proposal: None,
             diagnostic: None,
+            linked: None,
+            has_languages: false,
+            fixable: 0,
             stale: None,
             discussion: Vec::new(),
             evidence: Vec::new(),
@@ -408,7 +371,7 @@ fn attach_note(row: &mut Row, notes: &SceneAnnotations, id: String) {
     row.note = Some(note.clone());
 }
 
-fn finish(rows: &mut Vec<Rc<Row>>, mut row: Row) {
+pub(super) fn finish(rows: &mut Vec<Rc<Row>>, mut row: Row) {
     row.search
         .push_str(&format!(" {} {} {} {}", row.kind, row.title, row.source, row.author));
     for loc in &row.summary.locations {
@@ -426,7 +389,7 @@ fn finish(rows: &mut Vec<Rc<Row>>, mut row: Row) {
     rows.push(Rc::new(row));
 }
 
-fn derived(key: ReviewKey, title: String, locations: Vec<Location>) -> Summary {
+pub(super) fn derived(key: ReviewKey, title: String, locations: Vec<Location>) -> Summary {
     Summary {
         key,
         kind: Kind::Issue,

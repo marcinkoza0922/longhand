@@ -168,6 +168,9 @@ impl Inspector {
                         .filter(|loc| !loc.excerpt.is_empty())
                         .map(|loc| loc.excerpt.clone()),
                 );
+            if row.diagnostic.is_some() {
+                item = item.child(crate::story::issues_view::check_buttons(row,true,cx,|_,row,action,cx|cx.emit(super::InspectorEvent::Proofread(row,action))));
+            }
             if row.summary.kind == Kind::Suggestion {
                 if let Some(note) = &row.note {
                     item = item.child(crate::story::issues_view::text_preview(note, cx));

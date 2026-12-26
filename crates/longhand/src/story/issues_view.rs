@@ -2,6 +2,8 @@
 
 mod detail;
 pub(crate) use detail::{decision_buttons, text_preview};
+mod checks;
+pub(crate) use checks::{Proofread,check_buttons};
 mod filters;
 mod model;
 mod render;
@@ -14,7 +16,7 @@ use longhand_core::{
 };
 use model::{Filters, Order, Status};
 pub(crate) use model::outcome_label;
-pub use model::{Group, Model, ProposalItem, Row, Scope, StaleItem};
+pub use model::{Checking,Group, Model, ProposalItem, Row, Scope, StaleItem};
 use std::rc::Rc;
 
 pub const CONTEXT: &str = "IssuesView";
@@ -44,8 +46,11 @@ pub enum Event {
     Dismiss(Slug),
     Delete(Slug),
     Link(ReviewKey),
-    MarkCurrent(longhand_core::story::RecordRef),
+    MarkCurrent(Rc<Row>),
     Retry,
+    Check(bool),
+    Proofread(Rc<Row>,Proofread),
+    Compare(longhand_core::story::RecordRef),
     Back,
     Changed,
 }
@@ -131,6 +136,8 @@ impl IssuesView {
             ReviewKey::Scene(..) | ReviewKey::Entry(..) | ReviewKey::Record(_) | ReviewKey::Language { .. } | ReviewKey::Stale(_) => None,
         }
     }
+
+    pub fn scope(&self) -> &Scope { &self.filters.scope }
 
     pub fn row(&self) -> Option<&Rc<Row>> {
         self.rows
@@ -325,6 +332,7 @@ impl IssuesView {
     pub fn diagnostics(&mut self, doc: Document, window: &mut Window, cx: &mut Context<Self>) {
         self.clear(window, cx);
         self.filters.scope = Scope::Document(doc);
+        cx.emit(Event::Changed);
         self.filters.checks = true;
         self.collapsed
             .retain(|g| !matches!(g, Group::Spelling | Group::Grammar));
@@ -342,6 +350,7 @@ impl IssuesView {
 
     fn clear(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.filters = Filters::default();
+        cx.emit(Event::Changed);
         self.search.update(cx, |input, cx| input.set_value("", window, cx));
         self.relist(cx);
     }

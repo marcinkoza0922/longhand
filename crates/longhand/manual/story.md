@@ -606,7 +606,11 @@ Open **Issues** ({workspace::OpenIssues}) from **Story** or the fixed
 **Editorial** row below the binder. Its count includes your open comments,
 issues and suggestions. The page also lists stale entries and story items and available
 spelling and grammar results. Press {workspace::ShowDiagnostics} for
-the checks in the current document.
+the checks in the current document. See [Checking the project](annotations.md#checking-the-project).
+
+For a stale entry, event, fact or thread, choose **Review changes** to compare each changed
+scene with its earlier text in History. Check any missing scenes before
+choosing **Mark up to date**.
 
 Search by author, passage, reply or proposed wording. Combine the scope,
 type, author and status filters. Choose a chapter to see items linked to

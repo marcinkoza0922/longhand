@@ -71,7 +71,16 @@ impl Workspace {
             Event::Decide(row, accept) => self.decide_feedback(row, *accept, window, cx),
             Event::Dismiss(id) => self.ask_to_dismiss(id.clone(), window, cx),
             Event::Delete(id) => self.ask_to_delete_finding(id.clone(), window, cx),
-            Event::MarkCurrent(id) => self.mark_up_to_date(id.clone(), cx),
+            Event::MarkCurrent(row) => {
+                if let Some(stale)=&row.stale && self.save_for_continuity(cx) {
+                    if self.review_hashes(&stale.record)==stale.hashes {
+                        self.mark_up_to_date(stale.record.clone(),cx);
+                    } else {
+                        self.review_changed(cx);
+                        self.report("The sources changed. Review them again.".into(),cx);
+                    }
+                }
+            }
             Event::Back => {
                 if self.can_travel(true, cx) {
                     self.travel(true, true, window, cx);
@@ -79,7 +88,10 @@ impl Workspace {
                     self.on_focus_binder(&crate::workspace::FocusBinder, window, cx);
                 }
             }
-            Event::Changed => self.persist_ui_state(cx),
+            Event::Changed => {self.sync_checks(cx); self.persist_ui_state(cx); cx.notify();}
+            Event::Check(stopped) => self.control_checks(*stopped,cx),
+            Event::Proofread(row, action) => self.proofread(row,action,window,cx),
+            Event::Compare(record) => self.review_record_sources(record,window,cx),
             Event::Retry => {
                 self.refresh_from_disk(window, cx);
                 self.review_changed(cx);
@@ -172,7 +184,7 @@ impl Workspace {
         self.schedule_commit(cx);
     }
 
-    fn jump_to_feedback(
+    pub(super) fn jump_to_feedback(
         &mut self,
         row: &Row,
         ix: Option<usize>,
@@ -238,7 +250,7 @@ impl Workspace {
                     }
                 }
             }
-            ReviewKey::Language { revision, .. } => {
+            ReviewKey::Language { revision, slot:longhand_core::review::TextSlot::Notes, .. } => {
                 if let Some(editor) = self.prose_editor(cx) {
                     editor.update(cx, |e, cx| {
                         if &longhand_core::story::stale::prose_hash(&e.text(cx)) == revision
@@ -248,11 +260,13 @@ impl Workspace {
                                 .position(|d| Some(d) == row.diagnostic.as_ref())
                         {
                             e.reveal_diagnostic(index, window, cx);
+                        } else if &longhand_core::story::stale::prose_hash(&e.text(cx)) == revision && let Some(range) = loc.and_then(|l|l.range.clone()) {
+                            e.set_cursor(range.start,window,cx);
                         }
                     });
                 }
             }
-            ReviewKey::Entry(..)
+            ReviewKey::Language { .. } | ReviewKey::Entry(..)
             | ReviewKey::Issue(_)
             | ReviewKey::Record(_)
             | ReviewKey::Stale(_) => {}

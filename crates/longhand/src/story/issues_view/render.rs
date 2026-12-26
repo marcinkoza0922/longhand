@@ -144,7 +144,9 @@ impl IssuesView {
                 .p_4()
                 .text_sm()
                 .items_start()
-                .child(if empty {
+                .child(if self.model.checking.as_ref().is_some_and(|s|s.done<s.total) {
+                    "No matching items so far."
+                } else if empty {
                     "No open items. Select text in a scene or open a Codex entry to leave feedback."
                 } else {
                     "No matching items."
@@ -272,6 +274,16 @@ impl Render for IssuesView {
                             .when(!self.rows.is_empty(),|bar|bar.child(Button::new("report-issue").small().ghost().label("Report issue…").on_click(|_,window,cx|window.dispatch_action(crate::workspace::NewFinding.boxed_clone(),cx)))),
                     )
                     .child(self.filter_bar(cx))
+                    .when_some(self.model.checking.as_ref(),|bar,status|{
+                        let retry = !status.errors.is_empty();
+                        let stopped = status.stopped;
+                        bar.child(h_flex().flex_wrap().gap_2().text_sm().child(status.label())
+                            .when(status.done < status.total,|line|line.child(
+                                Button::new("check-control").small().outline()
+                                .label(if retry {"Retry"} else if stopped {"Resume"} else {"Stop checking"})
+                                .on_click(cx.listener(move |_,_,_,cx|cx.emit(Event::Check(!retry && !stopped))))))
+                            .children(status.errors.iter().cloned()))
+                    })
                     .when(!self.model.problems.is_empty(), |bar| {
                         bar.child(
                             v_flex()

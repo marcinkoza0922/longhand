@@ -94,6 +94,36 @@ impl Project {
         self.add_feedback(target, note)
     }
 
+    /// Save the selected fixes together in one document's feedback file.
+    pub fn suggest_fixes(&mut self, doc:&Document, fixes:&[(TextSlot, crate::language::Diagnostic, crate::language::Fix)]) -> Result<usize> {
+        let mut notes = self.checked_notes(doc)?;
+        let mut added = 0;
+        for (slot, diagnostic,fix) in fixes {
+            let target = match doc {
+                Document::Scene(id) => Target::Scene(id.clone(),fix.range.clone()),
+                Document::Entry(id) => Target::EntryText(id.clone(),slot.clone(),fix.range.clone()),
+            };
+            let source = self.review_source(&target)?;
+            let quote = source.get(fix.range.clone()).ok_or_else(||Error::Invalid("The passage changed.".into()))?;
+            if quote==fix.text || !diagnostic.fixes.contains(fix) {return Err(Error::Invalid("Review the fix again.".into()));}
+            let mut note = Annotation::new(Kind::Suggestion,crate::annotation::AUTHOR_HARPER);
+            if let Document::Entry(_) = doc {
+                note.entry = Some(self.entry_location(&target,"")?.evidence);
+            }
+            let duplicate=notes.iter().any(|(old,range)|old.kind==Kind::Suggestion && old.status.is_open()
+                && range==Some(&fix.range) && old.entry==note.entry && old.replacement.as_ref()==Some(&fix.text)
+                && old.anchor.as_ref().is_some_and(|a|a.quote==quote));
+            if duplicate {continue;}
+            note.body.clone_from(&diagnostic.message);
+            note.extra.insert("harper_rule".into(),diagnostic.rule.clone().into());
+            note.replacement=Some(fix.text.clone());
+            notes.add(note,Some(fix.range.clone()),&source);
+            added+=1;
+        }
+        if added>0 {self.write_notes(doc,notes)?;}
+        Ok(added)
+    }
+
     pub fn suggest_text(
         &mut self,
         target: &Target,

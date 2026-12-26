@@ -86,7 +86,7 @@ impl Workspace {
             Subject::Entity(info)=>Some(longhand_core::review::Document::Entry(info.id.clone())),
             Subject::None | Subject::Section(_) | Subject::Record(_) | Subject::Finding(_) => None,
         };
-        let feedback:Vec<_>=self.story_doc.feedback.rows.iter().filter(|r|r.summary.locations.iter().any(|loc|Some(&loc.document)==doc.as_ref())).cloned().collect();
+        let feedback:Vec<_>=self.story_doc.feedback.rows.iter().filter(|r|r.linked.is_none() && r.summary.locations.iter().any(|loc|Some(&loc.document)==doc.as_ref())).cloned().collect();
         let comparisons=feedback.iter().filter_map(|r|r.proposal.as_ref()).map(|p|(p.reviewed.id.clone(),self.project.proposal_diff(&p.reviewed))).collect();
         self.inspector.update(cx, |inspector, cx| {
             inspector.set_comparisons(comparisons);
@@ -291,6 +291,7 @@ impl Workspace {
                     }
                 }
             }
+            InspectorEvent::Proofread(row,action)=>self.proofread(row,action,window,cx),
             InspectorEvent::Decide(row,accept)=>self.decide_feedback(row,*accept,window,cx),
             InspectorEvent::Reply(key)=>self.reply_feedback(key.clone(),window,cx),
             InspectorEvent::ShowInIssues(key)=>{

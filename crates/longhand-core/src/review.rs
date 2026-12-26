@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 pub const ENTRY_ANNOTATIONS_DIR: &str = "entry-annotations";
 pub(crate) const EVIDENCE_KEYS: &[&str] = &["slot", "key", "observed", "absent", "digest"];
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash,PartialOrd,Ord)]
 pub enum Document {
     Scene(Slug),
     Entry(Slug),
@@ -25,7 +25,7 @@ pub enum ReviewKey {
     Stale(crate::story::RecordRef),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash,PartialOrd,Ord)]
 pub enum TextSlot {
     Notes,
     Field(String),

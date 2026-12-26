@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use gpui_kit::*;
+use longhand_core::Slug;
 use longhand_core::story::RecordKind;
 use longhand_core::story::records::RecordRef;
 use longhand_core::story::stale::StaleReason;
@@ -75,6 +76,11 @@ impl Workspace {
             .collect()
     }
 
+    pub(in crate::workspace) fn review_hashes(&self,record:&RecordRef)->Vec<(Slug, Option<String>, String)> {
+        self.project.source_hashes_of(record).into_iter().flatten()
+            .map(|(id,old)|(id.clone(),self.project.scene_hash(id),old.clone())).collect()
+    }
+
     /// Review's Stale section: each stale record, entities first, then
     /// events, facts and threads, each by id.
     pub(in crate::workspace) fn stale_items(&self) -> Vec<StaleItem> {
@@ -87,6 +93,7 @@ impl Workspace {
                     kind,
                     target,
                     scenes: self.stale_scenes(&stale.record),
+                    hashes: self.review_hashes(&stale.record),
                 }
             })
             .collect()

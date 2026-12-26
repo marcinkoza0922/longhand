@@ -238,12 +238,20 @@ pub struct ProgressView {
     scope_select: Entity<SelectState<ChoiceDelegate<Slug>>>,
     scope_delegate: ChoiceDelegate<Slug>,
     revision_stale: bool,
+    proofreading: Option<(usize,crate::story::issues_view::Checking)>,
     _subscriptions: Vec<Subscription>,
 }
 
 impl EventEmitter<StoryEvent> for ProgressView {}
 
 impl ProgressView {
+    pub(crate) fn set_proofreading(&mut self,count:usize,checking:Option<crate::story::issues_view::Checking>,cx:&mut Context<Self>) {
+        let next = checking.map(|status|(count,status));
+        if next != self.proofreading {
+            self.proofreading = next;
+            cx.notify();
+        }
+    }
     pub fn new(data: Data, goals: Goals, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut fields = Vec::new();
         let mut subscriptions = Vec::new();
@@ -311,6 +319,7 @@ impl ProgressView {
             scope_select,
             scope_delegate,
             revision_stale: false,
+            proofreading: None,
             _subscriptions: subscriptions,
         }
     }

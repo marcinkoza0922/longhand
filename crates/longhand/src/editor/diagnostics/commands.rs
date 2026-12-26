@@ -25,7 +25,7 @@ enum Choice {
 impl SceneEditor {
     /// Apply a fix as one undo step, the cursor after it. Ignored if the text
     /// it was made for has changed.
-    pub(in crate::editor) fn apply_fix(&mut self, fix: &Fix, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn apply_fix(&mut self, fix: &Fix, window: &mut Window, cx: &mut Context<Self>) {
         if fix.range.end > self.text.len() || !self.text.is_char_boundary(fix.range.start) || !self.text.is_char_boundary(fix.range.end) {
             return;
         }
@@ -220,13 +220,14 @@ impl SceneEditor {
         for diagnostic in &self.diagnostics.diagnostics {
             let Some(fix) = diagnostic.fixes.first() else { continue };
             let duplicate = annotations.iter().any(|(a, range)| {
-                a.kind == Kind::Suggestion && a.author == AUTHOR_HARPER && a.status.is_open() && range == Some(&fix.range)
+                a.kind == Kind::Suggestion && a.status.is_open() && range == Some(&fix.range) && a.replacement.as_ref()==Some(&fix.text) && a.anchor.as_ref().is_some_and(|a|self.text.get(fix.range.clone())==Some(&a.quote))
             });
             if duplicate {
                 continue;
             }
             let mut suggestion = Annotation::new(Kind::Suggestion, AUTHOR_HARPER);
             suggestion.body = diagnostic.message.clone();
+            suggestion.extra.insert("harper_rule".into(),diagnostic.rule.clone().into());
             suggestion.replacement = Some(fix.text.clone());
             annotations.add(suggestion, Some(fix.range.clone()), &self.text);
             added += 1;

@@ -59,7 +59,7 @@ actions!(
 pub(super) const CHECK_DELAY: Duration = Duration::from_millis(500);
 
 /// Checks text: the [`Checker`], or a stand-in in tests.
-pub(super) trait Lint: Send + Sync {
+pub(crate) trait Lint: Send + Sync {
     fn check(&self, text: &str) -> Vec<Diagnostic>;
 }
 
@@ -81,6 +81,7 @@ pub(super) struct DiagnosticLayer {
     pub(super) generation: u64,
     /// The pending or running check.
     task: Option<Task<()>>,
+    completed: Option<u64>,
 }
 
 impl DiagnosticLayer {
@@ -132,7 +133,7 @@ impl DiagnosticLayer {
 
 fn squiggle(kind: DiagnosticKind, theme: &Theme) -> HighlightStyle {
     HighlightStyle {
-        underline: Some(UnderlineStyle { thickness: px(1.5), color: Some(kind_color(kind, theme)), wavy: true }),
+        underline: Some(UnderlineStyle { thickness: px(1.5), color: Some(kind_color(kind, theme)), wavy: kind == DiagnosticKind::Spelling }),
         ..Default::default()
     }
 }
@@ -145,7 +146,7 @@ fn kind_color(kind: DiagnosticKind, theme: &Theme) -> Hsla {
     }
 }
 
-pub(super) fn kind_label(kind: DiagnosticKind) -> &'static str {
+pub(crate) fn kind_label(kind: DiagnosticKind) -> &'static str {
     match kind {
         DiagnosticKind::Spelling => "Spelling",
         DiagnosticKind::Grammar => "Grammar",
@@ -157,7 +158,7 @@ pub(super) fn kind_label(kind: DiagnosticKind) -> &'static str {
 
 /// Diagnostics as a checker returned them, made safe for `text`: ranges in
 /// the text and on char boundaries, sorted by start.
-fn validated(mut diagnostics: Vec<Diagnostic>, text: &str) -> Vec<Diagnostic> {
+pub(crate) fn validated(mut diagnostics: Vec<Diagnostic>, text: &str) -> Vec<Diagnostic> {
     let valid =
         |r: &Range<usize>| r.start <= r.end && r.end <= text.len() && text.is_char_boundary(r.start) && text.is_char_boundary(r.end);
     diagnostics.retain_mut(|d| {
@@ -271,6 +272,8 @@ impl SceneEditor {
             return;
         }
         let found = validated(found, &self.text);
+        self.diagnostics.completed = Some(generation);
+        cx.emit(super::SceneEditorEvent::DiagnosticsChanged);
         self.set_diagnostics(found, cx);
     }
 
@@ -279,7 +282,6 @@ impl SceneEditor {
             return;
         }
         self.diagnostics.diagnostics = diagnostics;
-        cx.emit(super::SceneEditorEvent::DiagnosticsChanged);
         self.sync_diagnostic_marks(cx);
         self.restyle(cx);
         // A card shown for a diagnostic follows it, or goes with it.
@@ -290,6 +292,12 @@ impl SceneEditor {
             }
         }
         cx.notify();
+    }
+
+    pub(crate) fn current_diagnostics(&self, checker: &Arc<Checker>) -> Option<&[Diagnostic]> {
+        let lint: Arc<dyn Lint> = checker.clone();
+        let layer = &self.diagnostics;
+        (layer.completed == Some(layer.generation) && layer.lint.as_ref().is_some_and(|l| Arc::ptr_eq(l, &lint))).then_some(&layer.diagnostics)
     }
 
     /// The current diagnostics, sorted by start.

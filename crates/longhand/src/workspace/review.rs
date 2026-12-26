@@ -1,5 +1,7 @@
 //! Bottom panel navigation and checked record decisions.
 mod feedback;
+mod checks;
+pub(super) use checks::Checks;
 mod decisions;
 mod source;
 mod locations;
@@ -66,6 +68,7 @@ impl Workspace {
     pub(super) fn sync_bottom_panel(&mut self, cx: &mut Context<Self>) {
         let current = self.annotated_scene(cx).map(|(id, _)| id);
         self.bottom_panel.update(cx, |panel, cx| panel.set_highlight_scene(current, cx));
+        self.sync_checks(cx);
         if self.review_dirty {
             self.review_dirty = false;
             let workspace = cx.entity().downgrade();

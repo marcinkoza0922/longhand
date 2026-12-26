@@ -44,10 +44,11 @@ impl IssuesView {
                         Choice::Status(status) => this.filters.status = *status,
                         Choice::Order(order) => {
                             this.order = *order;
-                            cx.emit(Event::Changed);
+
                         }
                     }
                     this.relist(cx);
+                    cx.emit(Event::Changed);
                 })
                 .ok();
             },
@@ -158,6 +159,7 @@ impl IssuesView {
     }
 
     pub(super) fn toggle_document(&mut self, cx: &mut Context<Self>) {
+        cx.emit(Event::Changed);
         self.filters.scope = if self.filters.scope == Scope::Project {
             self.model.previous.clone().map_or(Scope::Project, Scope::Document)
         } else {

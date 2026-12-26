@@ -104,6 +104,8 @@ impl Workspace {
                 EntitySheetEvent::Finding(request)=>this.on_finding_request(request,window,cx),
                 EntitySheetEvent::FeedbackChanged=>this.review_changed(cx),
                 EntitySheetEvent::Changed => {
+                    this.invalidate_checks(&longhand_core::review::Document::Entry(sheet.read(cx).id().clone()),cx);
+                    this.review_dirty=true;
                     if has_appearance_field(sheet.read(cx).entity_type()) {
                         let meta = sheet.read(cx).meta(cx);
                         let table = this.project.appearance_table_for_entity(&meta);

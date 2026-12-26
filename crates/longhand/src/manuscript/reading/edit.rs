@@ -32,6 +32,10 @@ impl ReadingView {
         self.scenes.iter().filter(|s| s.editor.is_none()).map(|s| s.id.clone()).collect()
     }
 
+    pub(crate) fn mounted_editors(&self) -> impl Iterator<Item = (&Slug, &Entity<SceneEditor>)> {
+        self.scenes.iter().filter_map(|s| Some((&s.id, s.editor.as_ref()?)))
+    }
+
     /// An already mounted scene, including one outside the viewport.
     pub fn mounted_editor(&self, id: &Slug) -> Option<Entity<SceneEditor>> {
         self.scenes.iter().find(|s| &s.id == id)?.editor.clone()

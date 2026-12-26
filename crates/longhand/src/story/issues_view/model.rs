@@ -30,13 +30,14 @@ pub struct ProposalItem {
     pub target: Option<BinderRef>,
 }
 
-#[derive(Debug,PartialEq)]
+#[derive(Debug,PartialEq,Clone)]
 pub struct StaleItem {
     pub record: RecordRef,
     pub name: String,
     pub kind: String,
     pub target: Option<BinderRef>,
     pub scenes: Vec<StaleScene>,
+    pub hashes: Vec<(Slug, Option<String>, String)>,
 }
 
 #[derive(Debug,Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -59,13 +60,32 @@ impl Group {
     }
 }
 
-#[derive(Default)]
+#[derive(Default,Clone)]
 pub struct Model {
     pub rows: Vec<Rc<Row>>,
     pub problems: Vec<String>,
     pub scopes: Vec<(Scope, String)>,
     pub previous: Option<Document>,
     pub readonly: bool,
+    pub checking: Option<Checking>,
+}
+
+#[derive(Clone,PartialEq)]
+pub struct Checking {
+    pub done: usize,
+    pub total: usize,
+    pub stopped: bool,
+    pub errors: Vec<String>,
+}
+
+impl Checking {
+    pub fn label(&self) -> String {
+        if !self.errors.is_empty() {format!("Checked {} of {} documents · {} failed",self.done,self.total,self.errors.len())}
+        else if self.done==self.total && self.total==1 {"Checked 1 document".into()}
+        else if self.done==self.total {format!("Checked {} documents",self.total)}
+        else if self.stopped {format!("Partial · {} of {} documents",self.done,self.total)}
+        else {format!("Checking {} of {} documents",self.done,self.total)}
+    }
 }
 
 impl Model {
@@ -146,7 +166,7 @@ impl Order {
     }
 }
 
-#[derive(Debug,PartialEq)]
+#[derive(Debug,PartialEq,Clone)]
 pub struct Row {
     pub summary: Summary,
     pub group: Group,
@@ -162,6 +182,9 @@ pub struct Row {
     pub note: Option<Annotation>,
     pub proposal: Option<ProposalItem>,
     pub diagnostic: Option<Diagnostic>,
+    pub linked: Option<Rc<Row>>,
+    pub has_languages: bool,
+    pub fixable: usize,
     pub stale: Option<StaleItem>,
     pub discussion: Vec<(String, String)>,
     pub evidence: Vec<String>,
@@ -179,7 +202,9 @@ impl Row {
             Status::All => true,
             Status::Outcome(o) => o == s.outcome,
         };
+        let checks_only = f.checks || matches!(f.group,Some(Group::Spelling|Group::Grammar)) || f.author.as_deref()==Some("Automatic checks");
         status
+            && (self.linked.is_none() || checks_only)
             && (f.scope == Scope::Project || self.scopes.contains(&f.scope))
             && f.group.is_none_or(|g| g == self.group)
             && (!f.checks || matches!(self.group, Group::Spelling | Group::Grammar))

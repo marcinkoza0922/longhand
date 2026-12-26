@@ -26,7 +26,10 @@ fn dictionary(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Vec<
 fn adding_a_word_writes_the_dictionary(cx: &mut TestAppContext) {
     init(cx);
     let dir = tempfile::tempdir().unwrap();
-    let root = longhand_core::Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
+    let root = longhand_core::Project::create(dir.path().join("novel"), "Novel")
+        .unwrap()
+        .root()
+        .to_path_buf();
     let (workspace, cx) = open(cx, &root, UiStateStore::none());
     cx.simulate_input("Calder sailed at dawn.");
     cx.run_until_parked();
@@ -36,7 +39,10 @@ fn adding_a_word_writes_the_dictionary(cx: &mut TestAppContext) {
     select(&workspace, 2..2, cx);
     run("scene_editor::AddWordToDictionary", cx);
     let manifest = fs::read_to_string(root.join("longhand.toml")).unwrap();
-    assert!(manifest.contains("[language]") && manifest.contains("\"Calder\""), "{manifest}");
+    assert!(
+        manifest.contains("[language]") && manifest.contains("\"Calder\""),
+        "{manifest}"
+    );
     assert_eq!(dictionary(&workspace, cx), ["Calder"]);
     let after = editor.read_with(cx, |e, _| e.checking()).unwrap();
     assert_ne!(before, after, "the editor got the rebuilt checker");
@@ -52,7 +58,10 @@ fn adding_a_word_writes_the_dictionary(cx: &mut TestAppContext) {
 fn entity_sheets_are_checked_too(cx: &mut TestAppContext) {
     init(cx);
     let dir = tempfile::tempdir().unwrap();
-    let root = longhand_core::Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
+    let root = longhand_core::Project::create(dir.path().join("novel"), "Novel")
+        .unwrap()
+        .root()
+        .to_path_buf();
     fs::create_dir_all(root.join("codex/characters")).unwrap();
     fs::write(
         root.join("codex/characters/tobin.md"),
@@ -60,13 +69,17 @@ fn entity_sheets_are_checked_too(cx: &mut TestAppContext) {
     )
     .unwrap();
     let (workspace, cx) = open(cx, &root, UiStateStore::none());
-    workspace.update_in(cx, |ws, window, cx| ws.open_entity(Slug::new("tobin").unwrap(), true, window, cx));
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.open_entity(Slug::new("tobin").unwrap(), true, window, cx)
+    });
     cx.run_until_parked();
     let body = workspace.read_with(cx, |ws, cx| match &ws.pane.open.as_ref().unwrap().doc {
         Doc::Entity(sheet) => sheet.read(cx).body().clone(),
         _ => panic!("a sheet is open"),
     });
-    let before = body.read_with(cx, |e, _| e.checking()).expect("the sheet's prose is checked");
+    let before = body
+        .read_with(cx, |e, _| e.checking())
+        .expect("the sheet's prose is checked");
 
     body.update_in(cx, |e, window, cx| e.set_cursor(4, window, cx));
     cx.run_until_parked();
@@ -80,7 +93,10 @@ fn entity_sheets_are_checked_too(cx: &mut TestAppContext) {
 fn ignoring_a_grammar_issue_writes_the_manifest(cx: &mut TestAppContext) {
     init(cx);
     let dir = tempfile::tempdir().unwrap();
-    let root = longhand_core::Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
+    let root = longhand_core::Project::create(dir.path().join("novel"), "Novel")
+        .unwrap()
+        .root()
+        .to_path_buf();
     let (workspace, cx) = open(cx, &root, UiStateStore::none());
     cx.simulate_input("I saw a elephant.");
     cx.executor().advance_clock(std::time::Duration::from_secs(1));
@@ -92,7 +108,10 @@ fn ignoring_a_grammar_issue_writes_the_manifest(cx: &mut TestAppContext) {
     select(&workspace, start..start, cx);
     run("scene_editor::IgnoreDiagnostic", cx);
     let manifest = fs::read_to_string(root.join("longhand.toml")).unwrap();
-    assert!(manifest.contains("[language]") && manifest.contains("ignored"), "{manifest}");
+    assert!(
+        manifest.contains("[language]") && manifest.contains("ignored"),
+        "{manifest}"
+    );
     let after = editor.read_with(cx, |e, _| e.checking()).unwrap();
     assert_ne!(before, after, "the editor got the rebuilt checker");
 
@@ -104,7 +123,10 @@ fn ignoring_a_grammar_issue_writes_the_manifest(cx: &mut TestAppContext) {
 fn language_lexicon_updates_checker_and_clears_squiggles(cx: &mut TestAppContext) {
     init(cx);
     let dir = tempfile::tempdir().unwrap();
-    let root = longhand_core::Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
+    let root = longhand_core::Project::create(dir.path().join("novel"), "Novel")
+        .unwrap()
+        .root()
+        .to_path_buf();
     fs::create_dir_all(root.join("codex/languages")).unwrap();
     fs::write(
         root.join("codex/languages/aelish.md"),
@@ -113,14 +135,20 @@ fn language_lexicon_updates_checker_and_clears_squiggles(cx: &mut TestAppContext
     .unwrap();
     let (workspace, cx) = open(cx, &root, UiStateStore::none());
     let languages = workspace.read_with(cx, |ws, _| ws.language_entries());
-    assert_eq!(languages, vec![(Slug::new("aelish").unwrap(), "Aelish".into(), "lexicon".into())]);
+    assert_eq!(
+        languages,
+        vec![(Slug::new("aelish").unwrap(), "Aelish".into(), "lexicon".into())]
+    );
 
     cx.simulate_input("He whispered zephryx at dusk.");
     cx.executor().advance_clock(std::time::Duration::from_secs(1));
     cx.run_until_parked();
     let editor = workspace.read_with(cx, |ws, _| ws.scene_editor().unwrap().clone());
     assert!(
-        editor.read_with(cx, |e, _| e.diagnostics().iter().any(|d| d.kind == longhand_core::language::DiagnosticKind::Spelling)),
+        editor.read_with(cx, |e, _| e
+            .diagnostics()
+            .iter()
+            .any(|d| d.kind == longhand_core::language::DiagnosticKind::Spelling)),
         "invented word is initially flagged"
     );
 
@@ -132,7 +160,203 @@ fn language_lexicon_updates_checker_and_clears_squiggles(cx: &mut TestAppContext
     cx.executor().advance_clock(std::time::Duration::from_secs(1));
     cx.run_until_parked();
     assert!(
-        editor.read_with(cx, |e, _| !e.diagnostics().iter().any(|d| d.kind == longhand_core::language::DiagnosticKind::Spelling)),
+        editor.read_with(cx, |e, _| !e
+            .diagnostics()
+            .iter()
+            .any(|d| d.kind == longhand_core::language::DiagnosticKind::Spelling)),
         "lexicon word clears the spelling squiggle"
     );
+}
+
+#[gpui::test]
+fn proofreading_unopened_sources_and_folding_suggestions(cx: &mut TestAppContext) {
+    use crate::story::issues_view::Proofread;
+    use longhand_core::review::{Document, ReviewKey, TextSlot};
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let mut project = longhand_core::Project::create(dir.path().join("novel"), "Novel").unwrap();
+    let chapter = project.structure.sections.first().unwrap().id.clone();
+    let scene = project.create_scene(&chapter, "Later").unwrap();
+    project
+        .save_scene_prose(&scene, "The waitng ended. They were waitng.")
+        .unwrap();
+    let root = project.root().to_path_buf();
+    fs::create_dir_all(root.join("codex/characters")).unwrap();
+    fs::write(
+        root.join("codex/characters/mara.md"),
+        "---\nid: mara\ntype: character\nname: Mara\nsummary: She was waitng.\n---\n\nShe was waitng.\n",
+    )
+    .unwrap();
+    let (workspace, cx) = open(cx, &root, UiStateStore::none());
+    assert!(workspace.read_with(cx, |ws, _| ws.story_doc.feedback.checking.is_none()));
+    run("workspace::OpenIssues", cx);
+    let rows = workspace.read_with(cx, |ws, _| ws.story_doc.feedback.clone());
+    let status = rows.checking.as_ref().unwrap();
+    assert_eq!((status.done, status.total), (3, 3));
+    let words: Vec<_> = rows
+        .rows
+        .iter()
+        .filter(|r| r.summary.locations.first().is_some_and(|l| l.excerpt == "waitng"))
+        .collect();
+    assert_eq!(words.len(), 4);
+    assert!(
+        words
+            .iter()
+            .any(|r| matches!(&r.summary.key,ReviewKey::Language{slot:TextSlot::Field(key),..} if key=="summary"))
+    );
+    let row=words.iter().find(|r|matches!(&r.summary.key,ReviewKey::Language{document:Document::Scene(id),range,..} if id==&scene && range.start==4)).unwrap();
+    let fix = row
+        .diagnostic
+        .as_ref()
+        .unwrap()
+        .fixes
+        .iter()
+        .find(|f| f.text == "waiting")
+        .unwrap();
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.proofread(row, &Proofread::Suggest(fix.clone()), window, cx)
+    });
+    cx.run_until_parked();
+    let linked = workspace.read_with(cx, |ws, _| {
+        ws.story_doc
+            .feedback
+            .rows
+            .iter()
+            .find(|r| r.summary.key == row.summary.key)
+            .unwrap()
+            .linked
+            .clone()
+            .unwrap()
+    });
+    assert_eq!(linked.note.as_ref().unwrap().author, "harper");
+    workspace.update_in(cx, |ws, window, cx| ws.decide_feedback(&linked, false, window, cx));
+    cx.run_until_parked();
+    assert!(workspace.read_with(cx, |ws, _| {
+        ws.story_doc
+            .feedback
+            .rows
+            .iter()
+            .any(|r| r.summary.key == row.summary.key && r.linked.is_none())
+    }));
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.proofread(row, &Proofread::Apply(fix.clone()), window, cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        workspace.read_with(cx, |ws, cx| ws.scene_text(cx)),
+        "The waiting ended. They were waitng."
+    );
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.proofread(row, &Proofread::Apply(fix.clone()), window, cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        workspace.read_with(cx, |ws, cx| ws.scene_text(cx)),
+        "The waiting ended. They were waitng."
+    );
+}
+
+#[gpui::test]
+fn stopping_and_reopening_a_large_scan_reuses_results(cx: &mut TestAppContext) {
+    use crate::binder::{BinderRef, StoryView};
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let mut project = longhand_core::Project::create(dir.path().join("novel"), "Novel").unwrap();
+    let chapter = project.structure.sections.first().unwrap().id.clone();
+    let prose = "She was waitng. ".repeat(22);
+    for number in 1..100 {
+        let id = project.create_scene(&chapter, &format!("Scene {number}")).unwrap();
+        project.save_scene_prose(&id, &prose).unwrap();
+    }
+    let (workspace, cx) = open(cx, project.root(), UiStateStore::none());
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.open_view(StoryView::Issues, true, window, cx);
+        ws.control_checks(true, cx);
+    });
+    cx.run_until_parked();
+    let status = workspace.read_with(cx, |ws, _| ws.story_doc.feedback.checking.clone().unwrap());
+    assert!(status.stopped && status.done < status.total);
+    workspace.update(cx, |ws, cx| ws.control_checks(false, cx));
+    cx.run_until_parked();
+    let before = workspace.read_with(cx, |ws, cx| {
+        let page = ws.issues().unwrap();
+        let model = &ws.story_doc.feedback;
+        assert_eq!(model.checking.as_ref().unwrap().done, 100);
+        assert!(model.rows.len() >= 2000);
+        page.read(cx).row().unwrap().summary.key.clone()
+    });
+    cx.simulate_keystrokes("end");
+    cx.run_until_parked();
+    assert_ne!(
+        workspace.read_with(cx, |ws, cx| ws
+            .issues()
+            .unwrap()
+            .read(cx)
+            .row()
+            .unwrap()
+            .summary
+            .key
+            .clone()),
+        before
+    );
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.open_item(BinderRef::Scene(Slug::new("untitled-scene").unwrap()), true, window, cx)
+    });
+    cx.run_until_parked();
+    assert!(workspace.read_with(cx, |ws, _| ws.story_doc.feedback.checking.is_none()));
+    run("workspace::OpenIssues", cx);
+    assert_eq!(
+        workspace.read_with(cx, |ws, _| ws.story_doc.feedback.checking.as_ref().unwrap().done),
+        100
+    );
+}
+
+#[gpui::test]
+fn moving_a_chapter_changes_its_checker_and_rule_settings(cx: &mut TestAppContext) {
+    use longhand_core::language::TENSE_RULE;
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let mut project = longhand_core::Project::create(dir.path().join("novel"), "Novel").unwrap();
+    let chapter = project.structure.sections.first().unwrap().id.clone();
+    let scene = project.structure.scenes().next().unwrap().clone();
+    let first = project.convert_to_series("Harbour").unwrap();
+    let second = project
+        .create_section(&Slug::new("manuscript").unwrap(), "Open Water", Some(&first))
+        .unwrap();
+    let manifest = fs::read_to_string(project.root().join("longhand.toml")).unwrap()
+        + "\n[manuscript.books.harbour.style]\ntense = \"past\"\n[manuscript.books.open-water.style]\ntense = \"present\"\n";
+    project.write_manifest_text(&manifest).unwrap();
+    project.save_scene_prose(&scene, "She says nothing.").unwrap();
+    let (workspace, cx) = open(cx, project.root(), UiStateStore::none());
+    run("workspace::OpenIssues", cx);
+    let flagged = |cx: &mut VisualTestContext| {
+        workspace.read_with(cx, |ws, _| {
+            ws.story_doc
+                .feedback
+                .rows
+                .iter()
+                .any(|r| r.diagnostic.as_ref().is_some_and(|d| d.rule == TENSE_RULE))
+        })
+    };
+    assert!(flagged(cx));
+    workspace.update(cx, |ws, cx| {
+        ws.project.move_section(&chapter, Some(&second)).unwrap();
+        ws.structure_changed(cx);
+    });
+    cx.run_until_parked();
+    assert!(!flagged(cx));
+    workspace.update(cx, |ws, cx| {
+        ws.project.move_section(&chapter, Some(&first)).unwrap();
+        ws.structure_changed(cx);
+    });
+    cx.run_until_parked();
+    assert!(flagged(cx));
+    workspace.update(cx, |ws, cx| {
+        ws.project
+            .write_manifest_text(&(manifest + "\n[language]\ndisabled_rules = [\"TenseConsistency\"]\n"))
+            .unwrap();
+        ws.language_changed(cx);
+    });
+    cx.run_until_parked();
+    assert!(!flagged(cx));
 }

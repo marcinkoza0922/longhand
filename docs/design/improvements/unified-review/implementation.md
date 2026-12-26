@@ -115,6 +115,12 @@ two scenes and a field. The next phase is 5, automatic checks.
 
 ## 5. Integrate automatic checks
 
+Issues checks the selected scope and Progress requests the whole project.
+The workspace shares checkers by effective style and retains results by
+source slot and revision. Review and Issues offer fixes and suggestions.
+Stale entries and story items use the same source comparison as facts.
+The next phase is 6, stages and progress.
+
 Implement [Automatic checks](checks.md) using core `language.rs`,
 `project/settings.rs` and `story/stale.rs`. Inspect app
 `editor/diagnostics.rs`, `editor/diagnostics/{card,commands}.rs`,

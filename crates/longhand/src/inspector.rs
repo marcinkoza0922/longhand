@@ -143,6 +143,7 @@ pub struct EntityInfo {
 pub enum InspectorEvent {
     Feedback(crate::sheet::FeedbackAction,Option<String>),
     Decide(Rc<crate::story::issues_view::Row>,bool),
+    Proofread(Rc<crate::story::issues_view::Row>,crate::story::issues_view::Proofread),
     Reply(longhand_core::review::ReviewKey),
     ShowInIssues(longhand_core::review::ReviewKey),
     /// The writer edited the scene's metadata in the inspector.

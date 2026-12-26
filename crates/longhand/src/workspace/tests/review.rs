@@ -103,7 +103,6 @@ fn run(cx: &mut VisualTestContext, keys: &str) {
     cx.run_until_parked();
 }
 
-/// Review's rows as `proposal:<id>`, `<scene>:<note id>` or `stale:<binder id>`.
 fn rows(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Vec<String> {
     workspace.update(cx, |ws, cx| {
         ws.refresh_feedback(cx);
@@ -119,6 +118,14 @@ fn rows(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Vec<String
             })
             .collect()
     })
+}
+
+fn reveal(workspace:&Entity<Workspace>,cx:&mut VisualTestContext,key:ReviewKey){
+    workspace.update_in(cx,|ws,window,cx|{
+        ws.refresh_feedback(cx);
+        ws.issues().unwrap().update(cx,|page,cx|page.reveal_key(&key,window,cx));
+    });
+    cx.run_until_parked();
 }
 
 fn selected(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Rc<Row> {
@@ -207,7 +214,9 @@ fn issues_lists_all_open_roots_and_preserves_selection(cx: &mut TestAppContext) 
 fn accepting_and_rejecting_proposals(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     let file = root.join(RecordSuggestion::file_path("p-1a2b"));
-    run(cx, "ctrl-shift-r end ctrl-alt-a");
+    run(cx, "ctrl-shift-r");
+    reveal(&workspace,cx,ReviewKey::Record("p-1a2b".into()));
+    run(cx, "ctrl-alt-a");
     assert!(
         fs::read_to_string(file).unwrap().contains("accepted"),
         "accepting records the decision"
@@ -227,12 +236,15 @@ fn accepting_and_rejecting_proposals(cx: &mut TestAppContext) {
     assert!(!rows(&workspace, cx).iter().any(|r| r.starts_with("proposal:")));
 
     propose(&root, "p-2b3c", MARA_TEXT);
-    workspace.update(cx, |ws, cx| ws.review_changed(cx));
-    run(cx, "end ctrl-alt-x");
+    reveal(&workspace,cx,ReviewKey::Record("p-2b3c".into()));
+    run(cx, "ctrl-alt-x");
     assert!(Project::open(&root).unwrap().proposal("p-2b3c").is_err());
     assert_eq!(fs::read_to_string(root.join(MARA)).unwrap(), text);
 
-    run(cx, "home down ctrl-alt-a");
+    reveal(&workspace,cx,ReviewKey::Scene(slug("untitled-scene"),"h1".into()));
+    run(cx, "ctrl-alt-a");
+    assert!(workspace.read_with(cx,|ws,cx|ws.scene_text(cx).contains("strode")));
+    run(cx,"alt-left");
     assert_eq!(
         selected(&workspace, cx).summary.kind,
         longhand_core::review::Kind::Comment
@@ -475,26 +487,4 @@ fn the_panel_and_its_tab_are_remembered(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui::test]
-fn issues_keeps_a_filtered_selection_across_back_and_split(cx:&mut TestAppContext){
-    let (_dir,_root,workspace,cx)=setup(cx);
-    run(cx,"ctrl-shift-r");
-    let key=ReviewKey::Scene(slug("harbour"),"c2".into());
-    workspace.update_in(cx,|ws,window,cx|{
-        ws.issues().unwrap().update(cx,|page,cx|page.reveal_key(&key,window,cx));
-    });
-    cx.run_until_parked();
-    run(cx,"enter");
-    assert_eq!(workspace.read_with(cx,|ws,_|ws.open_scene_id().cloned()),Some(slug("harbour")));
-    run(cx,"alt-left");
-    assert!(workspace.read_with(cx,|ws,_|ws.issues().is_some()),"Back should return to Issues");
-    assert_eq!(selected(&workspace,cx).summary.key,key);
-    workspace.update_in(cx,|ws,window,cx|{
-        ws.open_to_side(crate::binder::BinderRef::Scene(slug("harbour")),window,cx);
-    });
-    cx.run_until_parked();
-    run(cx,"ctrl-shift-r");
-    assert!(workspace.read_with(cx,|ws,_|ws.issues().is_some()),"Open issues should focus the other pane");
-    assert_eq!(selected(&workspace,cx).summary.key,key);
-    workspace.read_with(cx,|ws,_|assert!(ws.is_beside(&crate::binder::BinderRef::Scene(slug("harbour")))));
-}
+mod split;

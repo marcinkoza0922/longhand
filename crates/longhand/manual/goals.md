@@ -98,7 +98,9 @@ when a session started.
 <!-- keywords: statistics, stats, dashboard, word count history -->
 
 Choose **View › Progress** ({workspace::OpenProgress}) or click the daily or session count in the
-status bar. Progress shows the following information.
+status bar. **Proofreading** shows the project’s spelling and grammar count
+and how many documents Longhand has checked. Progress also shows the
+following information.
 
 - the manuscript against your word target, as a bar, with the words left;
 - with a deadline, the words a day you need to make it;

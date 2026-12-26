@@ -118,7 +118,7 @@ impl Project {
         (!scenes.is_empty()).then_some(StaleRecord { record, scenes })
     }
 
-    pub(crate) fn source_hashes_of(&self, record: &RecordRef) -> Option<&SourceHashes> {
+    pub fn source_hashes_of(&self, record: &RecordRef) -> Option<&SourceHashes> {
         Some(match record {
             RecordRef::Entity(id) => &self.entities.get(id)?.meta().source_hashes,
             RecordRef::Event(id) => &self.story.events.get(id)?.source_hashes,

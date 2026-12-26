@@ -231,8 +231,8 @@ Longhand checks spelling and grammar as you write, in scenes and Codex
 entries, with the Harper checker built in. Nothing is sent anywhere. The
 check runs a moment after you stop typing.
 
-Problems are underlined: spelling in the error color, grammar and
-punctuation in the warning color, style in a third color. The card names
+Spelling has a wavy underline. Grammar and
+punctuation have a straight underline. The card names
 the kind, so color is never the only sign.
 
 ### Fixing a problem
@@ -259,19 +259,40 @@ lists every fix (and **Add to dictionary** for a misspelling), or applies
 the only one there is. **Add word to dictionary** takes the misspelled word
 at the cursor, or the word under it.
 
-The status bar counts the problems in the open scene or entry ("3 issues");
-click it to go to the next one. **List spelling and grammar issues**
-({workspace::ShowDiagnostics}) opens the Spelling and grammar tab of the
-bottom panel, which lists them; choose one to put the cursor there.
+Click **Spelling and grammar** in the status bar or press
+{workspace::ShowDiagnostics} to open **Issues** for the current scene or
+entry. Select a result to see the passage, rule and available fixes.
+Choose a fix to open the source and apply it. Undo it in the editor.
+Use Back to return to your list.
+
+### Checking the project
+
+Open **Issues** and choose a scope. Longhand checks scenes, including
+unplaced scenes in **Whole project**, and Codex **Notes**, summaries and
+long text fields. Each scene uses its manuscript’s style. Entries use the
+project defaults. **Spelling** lists misspellings. **Grammar** includes
+punctuation and style. Choose **Automatic checks** under Author to see
+both groups and **Stale records**.
+
+You can review results while Longhand checks the remaining documents.
+**Stop checking** keeps the results so far. **Resume** continues from
+there. If a check fails, use **Retry**. Closing the last view that needs
+the results stops the scan. Longhand reuses current results when you
+return. Checks stay in memory for this session.
 
 ### Reviewing them as suggestions
 <!-- keywords: fix all, batch fix -->
 
-To go through the problems at your own pace, run **Turn spelling and
-grammar issues into suggestions** in a scene. Each problem that has a fix
-becomes a suggestion by Harper, with its first fix as the replacement,
-unless an open suggestion already proposes the same change. Then apply or
-reject them like any suggestion. They appear in Issues too.
+In **Issues** or **Review**, choose **Suggest this change** beside a fix.
+**Turn into suggestions** uses the first fix for each result with a fix
+in that document. The count shows how many results are eligible. In a
+scene you can also run **Turn spelling and grammar issues into suggestions**.
+
+Harper’s suggestions stay with the project. When an open suggestion
+already proposes the same change, the combined list shows it once.
+Filter by **Spelling** or **Grammar** and choose **Review suggestion**
+to see the proposed change. Rejecting it leaves the check available
+while the wording still triggers the rule.
 
 ### The dictionary
 <!-- keywords: custom dictionary, ignore word, learn spelling, british spelling, american spelling, language lexicon, conlang -->

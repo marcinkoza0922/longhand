@@ -154,6 +154,27 @@ struct CachedParagraph {
 /// How many paragraphs the cache keeps: a long novel's worth.
 const CACHED_PARAGRAPHS: usize = 20_000;
 
+/// Dictionary inputs shared by all manuscript styles in a project.
+#[derive(PartialEq, Eq)]
+pub struct Profile {
+    pub(crate) settings: LanguageSettings,
+    pub(crate) names: Vec<String>,
+    pub(crate) lexicon: Vec<String>,
+}
+
+impl Profile {
+    pub fn builder(self, style: StyleSettings) -> impl FnOnce() -> Checker + Send + 'static {
+        move || self.build(&style)
+    }
+
+    pub fn build(&self, style: &StyleSettings) -> Checker {
+        Checker::new_with_style_and_lexicon(
+            &self.settings, style,
+            self.names.iter().map(String::as_str), self.lexicon.iter().map(String::as_str),
+        )
+    }
+}
+
 impl Checker {
     /// Prepare the shared dictionary on a worker during window creation.
     /// Subsequent checkers reuse the same process-wide dictionary.
@@ -268,7 +289,7 @@ impl Checker {
             .map(|i| (i.rule.trim().to_owned(), i.text.clone()))
             .collect();
 
-        let tense = if settings.check_tense {
+        let tense = if settings.check_tense && !settings.disabled_rules.iter().any(|rule|rule==TENSE_RULE) {
             match style.tense {
                 Some(t @ (NarrativeTense::Past | NarrativeTense::Present)) => {
                     Some((t, style.effective_quotes(), style.effective_thoughts()))

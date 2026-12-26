@@ -150,7 +150,8 @@ fn diagnostics_appear_when_the_checker_is_set(cx: &mut TestAppContext) {
     let mut s = setup(cx, Preset::Standard, "The cat sat on teh mat. It could of rained.");
     assert_eq!(s.calls(), 1);
     assert_eq!(s.ranges(), vec![15..18, 27..35]);
-    assert_eq!(s.squiggles(), vec![15..18, 27..35]);
+    assert_eq!(s.squiggles(), vec![15..18]);
+    assert!(s.editor.read_with(s.cx,|e,cx|e.decorations(cx).iter().any(|d|d.range== (27..35) && d.style.underline.is_some_and(|u|!u.wavy))));
     let marks = s.editor.read_with(s.cx, |e, _| e.marks());
     assert_eq!(
         marks,

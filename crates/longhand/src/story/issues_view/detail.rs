@@ -83,11 +83,11 @@ impl IssuesView {
                     .child(outcome_label(summary.outcome)),
             )
             .child(div().text_base().font_medium().child(row.title.clone()))
-            .child(div().text_xs().text_color(c.muted).child(format!(
-                "{} · {}",
-                row.author,
-                crate::editor::annotations::time_label(&summary.created)
-            )))
+            .child(div().text_xs().text_color(c.muted).child(if summary.created.is_empty() {
+                row.author.clone()
+            } else {
+                format!("{} · {}", row.author, crate::editor::annotations::time_label(&summary.created))
+            }))
             .when(summary.uncertain, |body| body.child("Uncertain"))
             .when_some(summary.decided_at.as_ref(), |body, time| {
                 body.child(crate::editor::annotations::time_label(time))
@@ -191,13 +191,16 @@ impl IssuesView {
         }
         if let Some(stale) = &row.stale {
             let id = stale.record.clone();
+            let compare = id.clone();
+            let reviewed = row.clone();
+            actions = actions.child(Button::new("compare-sources").small().outline().label("Review changes").on_click(cx.listener(move |_,_,_,cx|cx.emit(Event::Compare(compare.clone())))));
             actions = actions.child(
                 Button::new("current")
                     .small()
                     .outline()
                     .label("Mark up to date")
                     .on_click(
-                        cx.listener(move |_, _, _, cx| cx.emit(Event::MarkCurrent(id.clone()))),
+                        cx.listener(move |_, _, _, cx| cx.emit(Event::MarkCurrent(reviewed.clone()))),
                     ),
             );
         }
@@ -236,10 +239,8 @@ impl IssuesView {
         {
             body = body.child(text_preview(note, cx));
         }
-        if let Some(diagnostic) = &row.diagnostic {
-            body = body
-                .child(diagnostic.rule.clone())
-                .children(diagnostic.fixes.iter().map(|fix| fix.label.clone()));
+        if row.diagnostic.is_some() {
+            body = body.child(check_buttons(row,writable,cx,|_,row,action,cx|cx.emit(Event::Proofread(row,action))));
         }
         if !writable {
             body = body.child(

@@ -67,6 +67,26 @@ impl EntitySheet {
         }
     }
 
+    pub(crate) fn fix_field(&mut self, key:&str, source:&str, fix:&longhand_core::language::Fix, window:&mut Window,cx:&mut Context<Self>)->bool {
+        let Some(field) = self.fields.iter().find(|f|f.def.key==key) else {return false};
+        if source.get(fix.range.clone()).is_none(){return false;}
+        match &field.control {
+            Control::Line(input) if key=="summary"=>input.update(cx,|input,cx|{
+                if input.value().as_ref()!=source{return false;}
+                input.set_selected_range(fix.range.clone(),cx);
+                input.replace(fix.text.clone(),window,cx);
+                true
+            }),
+            Control::Long(input)=>input.update(cx,|input,cx|{
+                if input.value().as_ref()!=source{return false;}
+                input.set_selected_range(fix.range.clone(),cx);
+                input.replace(fix.text.clone(),window,cx);
+                true
+            }),
+            Control::Line(_) | Control::Choice(_) | Control::Bool | Control::List(_) | Control::RefSelect(_) | Control::Ref =>false,
+        }
+    }
+
     pub(crate) fn reveal_feedback(
         &mut self,
         field: Option<&str>,
