@@ -1,4 +1,4 @@
-//! Settings in the workspace: Ctrl+, opens them in the editor area,
+//! Settings in the workspace: Ctrl+, opens them in a dialog,
 //! Escape goes back, they reopen at their page, and `[startup] open`.
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
@@ -8,7 +8,7 @@ use longhand_core::manifest::StartupOpen;
 use super::{open_with_root, setup_with_root};
 use crate::binder::BinderRef;
 use crate::ui_state::UiStateStore;
-use crate::workspace::{Doc, Workspace};
+use crate::workspace::{Workspace};
 
 fn open_target(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Option<BinderRef> {
     workspace.read_with(cx, |ws, _| ws.pane.open.as_ref().map(|o| o.target.clone()))
@@ -16,10 +16,7 @@ fn open_target(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Opt
 
 /// The open Settings' page, if Settings are open.
 fn settings_page(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Option<&'static str> {
-    workspace.read_with(cx, |ws, cx| match &ws.pane.open.as_ref()?.doc {
-        Doc::Settings(view) => Some(view.read(cx).page()),
-        _ => None,
-    })
+    workspace.read_with(cx, |ws, cx| ws.settings.as_ref().map(|(view, _)| view.read(cx).page()))
 }
 
 #[gpui::test]
@@ -29,23 +26,24 @@ fn ctrl_comma_opens_settings_and_escape_goes_back(cx: &mut TestAppContext) {
     assert!(matches!(scene, Some(BinderRef::Scene(_))));
     cx.simulate_keystrokes("ctrl-,");
     cx.run_until_parked();
-    assert_eq!(open_target(&workspace, cx), Some(BinderRef::Settings));
+    assert_eq!(open_target(&workspace, cx), scene);
     assert_eq!(settings_page(&workspace, cx), Some("Appearance"));
 
     // The search field has the keyboard.
     cx.simulate_input("autoc");
     cx.run_until_parked();
     workspace.read_with(cx, |ws, cx| {
-        let Some(Doc::Settings(view)) = ws.pane.open.as_ref().map(|o| &o.doc) else { panic!("settings") };
+        let (view, _) = ws.settings.as_ref().expect("settings");
         assert_eq!(view.read(cx).visible().first().map(|s| s.key), Some("editor.autocorrect"));
     });
     cx.simulate_keystrokes("escape escape");
     cx.run_until_parked();
+    assert_eq!(settings_page(&workspace, cx), None);
     assert_eq!(open_target(&workspace, cx), scene, "back to the scene");
 }
 
 #[gpui::test]
-fn settings_reopen_at_their_page_and_at_startup(cx: &mut TestAppContext) {
+fn settings_remember_their_page_across_restarts(cx: &mut TestAppContext) {
     super::init(cx);
     let dir = tempfile::tempdir().unwrap();
     let root = Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
@@ -54,15 +52,16 @@ fn settings_reopen_at_their_page_and_at_startup(cx: &mut TestAppContext) {
         let (workspace, cx) = open_with_root(cx, &root, UiStateStore::at(state.clone()));
         workspace.update_in(cx, |ws, window, cx| ws.open_settings(None, true, window, cx));
         workspace.update_in(cx, |ws, window, cx| {
-            let Some(Doc::Settings(view)) = ws.pane.open.as_ref().map(|o| &o.doc) else { panic!("settings") };
+            let (view, _) = ws.settings.as_ref().expect("settings");
             view.update(cx, |view, cx| view.show_page("Keyboard", window, cx));
         });
         workspace.update(cx, |ws, cx| ws.shutdown(cx));
     }
     let saved = UiStateStore::at(state.clone()).load();
-    assert_eq!(saved.item.as_deref(), Some("settings:"));
+    assert_ne!(saved.item.as_deref(), Some("settings:"));
     assert_eq!(saved.views.get("settings").and_then(|v| v.get("page")?.as_str()), Some("Keyboard"));
     let (workspace, cx) = open_with_root(cx, &root, UiStateStore::at(state));
+    workspace.update_in(cx, |ws, window, cx| ws.open_settings(None, true, window, cx));
     assert_eq!(settings_page(&workspace, cx), Some("Keyboard"));
 }
 

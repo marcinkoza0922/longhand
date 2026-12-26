@@ -419,6 +419,9 @@ impl Render for SettingsView {
             .id("settings")
             .key_context(CONTEXT)
             .track_focus(&self.focus)
+            .on_action(cx.listener(|_, _: &crate::workspace::Help, _, cx| {
+                cx.emit(SettingsEvent::OpenManual("settings.md"));
+            }))
             .on_action(cx.listener(Self::on_select_next))
             .on_action(cx.listener(Self::on_select_previous))
             .on_action(cx.listener(Self::on_activate))

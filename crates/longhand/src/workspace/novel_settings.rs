@@ -17,7 +17,6 @@ use std::rc::Rc;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::select::SelectState;
 use crate::export::BookChoice;
-use gpui_kit::component::dialog::{DialogClose, DialogFooter};
 use gpui_kit::*;
 use longhand_core::manifest::{MANIFEST_FILE, Manifest};
 use longhand_core::vcs::{history, remote};
@@ -197,23 +196,8 @@ impl Workspace {
                 });
                 *options.borrow_mut() = choices;
             }
-            let size = window.viewport_size();
             let this = this.clone();
-            let width = (size.width * 0.78).max(px(900.)).min((size.width - px(40.)).max(px(760.)));
-            let height = (size.height * 0.75).max(px(520.)).min((size.height - px(80.)).max(px(420.)));
-            dialog
-                .w(width)
-                .p_0()
-                .pb_3()
-                .close_button(false)
-                .child(div().h(height).child(view.clone()))
-                .footer(DialogFooter::new().px_4().child(DialogClose::new().trigger(|button| button.label("Close"))))
-                // Enter doesn't close the dialog: it is the fields' and the
-                // rows', or the focused button's, which needs it passed on.
-                .on_ok(|_, _, cx| {
-                    cx.propagate();
-                    false
-                })
+            crate::settings::dialog(dialog, window, &view)
                 .on_close(move |_, _, cx| {
                     this.update(cx, |ws, _| ws.novel_settings = None).ok();
                 })

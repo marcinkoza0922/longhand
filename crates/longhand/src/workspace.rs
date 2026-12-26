@@ -182,6 +182,7 @@ pub struct Workspace {
     zoom_scrolled: Rc<std::cell::Cell<f32>>,
     _dialog_subscription: Option<Subscription>,
     /// The open Project settings dialog (`novel_settings`).
+    settings: Option<(Entity<crate::settings::SettingsView>, Subscription)>,
     novel_settings: Option<novel_settings::NovelSettings>,
     /// The open Progress modal dialog (`writing`).
     progress_dialog: Option<writing::ProgressDialog>,
@@ -327,6 +328,7 @@ impl Workspace {
             zoom_scrolled: Rc::default(),
             search: search::SearchState::new(&restored.search, window, cx),
             _dialog_subscription: None,
+            settings: None,
             novel_settings: None,
             progress_dialog: None,
             _subscriptions: subscriptions,

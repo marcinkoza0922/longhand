@@ -284,7 +284,7 @@ impl Workspace {
             Doc::Timeline(_) | Doc::Knowledge(_) | Doc::Findings(_) | Doc::Progress(_) | Doc::Manuscript(_) => {
                 self.refresh_open_view(cx);
             }
-            Doc::Research(_) | Doc::Manual(_) | Doc::Settings(_) | Doc::History(_) | Doc::Import(_) => {}
+            Doc::Research(_) | Doc::Manual(_) | Doc::History(_) | Doc::Import(_) => {}
         }
         if let Some(body) = self.prose_editor(cx) {
             let checker = self.checker.clone();

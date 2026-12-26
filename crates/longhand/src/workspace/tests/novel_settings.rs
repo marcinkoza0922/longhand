@@ -15,7 +15,7 @@ use crate::settings::registry::{self, Scope, Setting};
 use crate::settings::source::SettingsSource as _;
 use crate::settings::{SettingsEvent, SettingsView};
 use crate::workspace::novel_settings::ProjectConfigSource;
-use crate::workspace::{Doc, Workspace};
+use crate::workspace::Workspace;
 
 fn setting(key: &str) -> &'static Setting {
     registry::find(Scope::Novel, key).unwrap()
@@ -210,10 +210,7 @@ fn settings_and_novel_settings_point_at_each_other(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup_with_root(cx);
     workspace.update_in(cx, |ws, window, cx| ws.open_settings(Some("dictionary"), true, window, cx));
     cx.run_until_parked();
-    let settings = workspace.read_with(cx, |ws, _| match ws.pane.open.as_ref().map(|o| &o.doc) {
-        Some(Doc::Settings(view)) => view.clone(),
-        _ => panic!("Settings are open"),
-    });
+    let settings = workspace.read_with(cx, |ws, _| ws.settings.as_ref().unwrap().0.clone());
     settings.update(cx, |_, cx| cx.emit(SettingsEvent::OpenOther("dictionary".into())));
     cx.run_until_parked();
     let novel = workspace.read_with(cx, |ws, _| ws.novel_settings_view()).expect("Project settings opened");
@@ -225,6 +222,7 @@ fn settings_and_novel_settings_point_at_each_other(cx: &mut TestAppContext) {
     novel.update(cx, |_, cx| cx.emit(SettingsEvent::OpenOther("leading".into())));
     cx.run_until_parked();
     assert!(workspace.read_with(cx, |ws, _| ws.novel_settings_view()).is_none(), "the dialog closed");
+    let settings = workspace.read_with(cx, |ws, _| ws.settings.as_ref().unwrap().0.clone());
     settings.read_with(cx, |view, _| assert_eq!(view.query(), "leading"));
 }
 

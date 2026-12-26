@@ -42,7 +42,11 @@ fn it_hides_where_there_is_nothing_to_inspect(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = super::setup_with_root(cx);
     keys(cx, "ctrl-alt-i");
     assert!(shown(&workspace, cx));
-    for page in [BinderRef::Settings, BinderRef::Manual] {
+    go(&workspace, BinderRef::Settings, cx);
+    assert!(shown(&workspace, cx));
+    keys(cx, "escape");
+    {
+        let page = BinderRef::Manual;
         go(&workspace, page.clone(), cx);
         assert!(!shown(&workspace, cx), "{page:?}");
         assert!(cx.debug_bounds("inspector-rail").is_some(), "{page:?}");

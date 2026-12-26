@@ -67,7 +67,6 @@ impl Workspace {
                     | super::Doc::Record(_)
                     | super::Doc::Calendar(_)
                     | super::Doc::Manual(_)
-                    | super::Doc::Settings(_)
                     | super::Doc::History(_)
                     | super::Doc::Progress(_)
                     | super::Doc::Manuscript(_)
