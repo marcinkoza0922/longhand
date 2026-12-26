@@ -77,7 +77,7 @@ impl SceneEditor {
         };
         if !text.is_empty() {
             self.modal.linewise_yank = linewise.then(|| text.clone());
-            cx.write_to_clipboard(super::super::clipboard::copied(text));
+            cx.write_to_clipboard(self.copied_selection(range.clone(), text));
         }
         let start = range.start;
         match op {

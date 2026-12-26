@@ -168,6 +168,10 @@ bold phrase keeps the formatting on both sides of the paragraph break.
 You can cut across a style boundary and undo the cut in one
 step. The remaining words keep their formatting.
 
+When you copy or cut from a scene, the plain text keeps line breaks
+without adding backslashes. Paste into another Longhand scene to keep
+the formatting too.
+
 When you paste into a formatted scene, Longhand takes paragraphs, line
 breaks, emphasis and supported fonts, colors and paragraph formatting
 from the clipboard's HTML when available. Choose **Edit › Paste as plain text**

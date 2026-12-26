@@ -35,8 +35,10 @@ newline. The same keys work in insert mode with Vim and Helix.
 ### Editing across formatting
 
 Replacing or cutting a selection balances the bold and
-italic delimiters of the surviving words. A copy carries its own
-delimiters. Enter closes and reopens
+italic delimiters of the surviving words. Copy and Cut put the selected
+text on the clipboard without hidden formatting markers, including the
+backslash before a hard break. Clipboard metadata keeps the balanced
+fragment for pasting back into a scene. Enter closes and reopens
 emphasis across a paragraph. The adjustments belong to the edit's own
 undo step. The interactive edit hook in `vendor/gpui-base` runs before
 history and annotations see the edit.
