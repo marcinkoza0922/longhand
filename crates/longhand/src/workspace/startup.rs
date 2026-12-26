@@ -100,7 +100,7 @@ impl Workspace {
                 });
             }
             StartupOpen::Timeline => self.open_item(BinderRef::View(binder::StoryView::Timeline), true, window, cx),
-            StartupOpen::Findings => self.open_item(BinderRef::View(binder::StoryView::Findings), true, window, cx),
+            StartupOpen::Issues => self.open_item(BinderRef::View(binder::StoryView::Issues), true, window, cx),
             StartupOpen::Corkboard => self.open_manuscript(binder::ManuscriptView::Corkboard, true, window, cx),
             StartupOpen::Outline => self.open_manuscript(binder::ManuscriptView::Outline, true, window, cx),
             StartupOpen::None => self.focus.focus(window, cx),

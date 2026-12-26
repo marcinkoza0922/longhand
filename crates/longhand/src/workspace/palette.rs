@@ -9,7 +9,7 @@ use longhand_core::entity::Provenance;
 use super::split_merge::{MERGE_NEEDS, SPLIT_NEEDS};
 use super::Workspace;
 use crate::binder::BinderRef;
-use crate::bottom_panel::ReviewItem;
+
 use crate::commands::{self, Command};
 use crate::picker::{self, Picker, PickerItem, Section};
 
@@ -174,9 +174,8 @@ impl Workspace {
                 let stale = record.is_some_and(|record| self.project.staleness(&record).is_some());
                 (stale, "on an entry, event, fact or thread that is out of date")
             }
-            "workspace::AcceptProposal" | "workspace::RejectProposal" => {
-                let panel = self.bottom_panel.read(cx);
-                (matches!(panel.selected_review(), Some(ReviewItem::Proposal(_))), "on a proposal selected in Project review")
+            "workspace::AcceptReviewSuggestion" | "workspace::RejectReviewSuggestion" => {
+                (self.review_selection(window, cx).is_some_and(|r| r.summary.kind == longhand_core::review::Kind::Suggestion && r.summary.outcome == longhand_core::review::Outcome::Open), "with a suggestion preview open in Issues")
             }
             "workspace::Checkpoint" | "workspace::SaveSnapshot" | "workspace::Push" | "workspace::CheckForChanges" => {
                 (self.vcs.is_some(), "in a project under version control")

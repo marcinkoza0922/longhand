@@ -50,7 +50,7 @@ Commands:
                              note:<path>, research:<path>,
                              event:<id>, fact:<id>, thread:<id>, finding:<id>,
                              calendar:<id>, or view:timeline, view:knowledge,
-                             view:threads, view:findings, view:progress,
+                             view:threads, view:issues, view:progress,
                              manuscript:corkboard, manuscript:outline,
                              manuscript:reading, section:<id> (a part or chapter
                              to read), or

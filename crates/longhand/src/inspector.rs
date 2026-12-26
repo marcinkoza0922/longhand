@@ -141,6 +141,7 @@ pub struct EntityInfo {
 #[expect(clippy::large_enum_variant, reason = "held one at a time, not in bulk; boxing would only add indirection")]
 #[derive(Debug, Clone, PartialEq)]
 pub enum InspectorEvent {
+    ShowInIssues(longhand_core::review::ReviewKey),
     /// The writer edited the scene's metadata in the inspector.
     SceneMetaChanged(SceneMeta),
     /// The writer edited a section's synopsis in the inspector.
@@ -257,6 +258,7 @@ pub struct Inspector {
     more: bool,
     /// The open scene's annotations, when a scene is shown.
     annotations: Option<AnnotationList>,
+    feedback: Vec<Rc<crate::story::issues_view::Row>>,
     /// Focus handles for section headers and rows, in the order they're
     /// drawn; the first is always there, for [`Inspector::focus`].
     stops: Vec<FocusHandle>,
@@ -324,6 +326,7 @@ impl Inspector {
             draft: None,
             more,
             annotations: None,
+            feedback: Vec::new(),
             stops: vec![cx.focus_handle().tab_stop(true)],
             next_stop: 0,
             _subscriptions: subscriptions,
@@ -332,6 +335,11 @@ impl Inspector {
 
     /// Show a subject. Called whenever the open item or the project changes;
     /// for the same scene, inputs the writer is editing keep their text.
+    pub fn set_feedback(&mut self, rows: Vec<Rc<crate::story::issues_view::Row>>, cx:&mut Context<Self>){
+        self.feedback=rows;
+        cx.notify();
+    }
+
     pub fn set_subject(&mut self, subject: Subject, cards: Cards, window: &mut Window, cx: &mut Context<Self>) {
         let same = self.subject.same_identity(&subject);
         self.cards = cards;

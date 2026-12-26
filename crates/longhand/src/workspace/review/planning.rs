@@ -83,7 +83,7 @@ impl Workspace {
         } else {
             plans.iter().try_for_each(|p| {
                 if self.project.proposal(&p.id)? != *p {
-                    return Err(longhand_core::Error::Invalid("Proposal changed. Refresh Project review.".into()));
+                    return Err(longhand_core::Error::Invalid("Proposal changed. Refresh Issues.".into()));
                 }
                 self.project.reject_proposal(&p.id)
             })

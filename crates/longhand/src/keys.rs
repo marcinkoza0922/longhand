@@ -84,7 +84,7 @@ pub(crate) fn places(modal: bool) -> Vec<Vec<KeyContext>> {
         &["TimelineView"],
         &["KnowledgeView"],
         &["ThreadGraph"],
-        &["FindingsView"],
+        &["IssuesView"],
         &["Corkboard"],
         &["Outline"],
         &["ReadingPage"],
@@ -300,7 +300,7 @@ mod tests {
             assert_eq!(keys("workspace::Save").as_deref(), Some("Ctrl+S"));
             assert_eq!(keys("workspace::OpenTimeline").as_deref(), Some("Ctrl+Alt+V T"));
             assert_eq!(keys("scene_editor::AddComment").as_deref(), Some("Ctrl+Alt+M"));
-            assert_eq!(keys("workspace::AcceptProposal").as_deref(), Some("Ctrl+Alt+A"));
+            assert_eq!(keys("workspace::AcceptReviewSuggestion").as_deref(), Some("Ctrl+Alt+A"));
             assert_eq!(keys("timeline_view::CycleOrder").as_deref(), Some("o"));
             assert_eq!(keys("workspace::FocusEditor").as_deref(), Some("Ctrl+2"), "not Escape in a panel");
             assert_eq!(keys("workspace::NewEntityType"), None, "not bound");
@@ -322,7 +322,7 @@ mod tests {
             assert_eq!(keys("workspace::OpenTimeline").as_deref(), Some("Space v t"));
             assert_eq!(keys("picker::Scenes").as_deref(), Some("Space f"));
             assert_eq!(keys("workspace::NextReviewItem").as_deref(), Some("] r"));
-            assert_eq!(keys("workspace::AcceptProposal").as_deref(), Some("a"));
+            assert_eq!(keys("workspace::AcceptReviewSuggestion").as_deref(), Some("a"));
             assert_eq!(keys("entity_sheet::FocusFields").as_deref(), Some("g f"));
             assert_eq!(keys("workspace::Save").as_deref(), Some("Ctrl+S"));
             assert_eq!(keys("workspace::FocusEditor").as_deref(), Some("Ctrl+2"));

@@ -164,6 +164,7 @@ impl Workspace {
             | SceneEditorEvent::AnnotationsChanged
             | SceneEditorEvent::Finding(_)
             | SceneEditorEvent::Focused
+            | SceneEditorEvent::DiagnosticsChanged
             | SceneEditorEvent::HeightChanged
             | SceneEditorEvent::BoundaryUp
             | SceneEditorEvent::BoundaryDown => {}
@@ -182,7 +183,7 @@ impl Workspace {
         }
         match event {
             EntitySheetEvent::Changed => self.schedule_save(window, cx),
-            EntitySheetEvent::SelectionChanged => cx.notify(),
+            EntitySheetEvent::DiagnosticsChanged | EntitySheetEvent::SelectionChanged => cx.notify(),
             EntitySheetEvent::OpenEntity { id, to_side } => self.open_linked(id, *to_side, window, cx),
             EntitySheetEvent::OpenManuscript(item) => self.go_to(item.clone(), false, window, cx),
             EntitySheetEvent::Create(create) => self.create_for(create, window, cx),

@@ -48,7 +48,7 @@ removes the named pass settings.
 | `codex/events/<id>.md` | Events (first-class Codex entries: YAML frontmatter + prose notes). |
 | `codex/facts/<id>.toml` | Tracked facts: who knows what, and from when. |
 | `threads/<id>.toml` | Plot threads. |
-| `issues/<id>.toml` | Problems found in the story: contradictions, plot holes, loose ends (see [Findings](story.md#findings)). |
+| `issues/<id>.toml` | Problems found in the story: contradictions, plot holes, loose ends (see [Findings](story.md#issues)). |
 | `annotations/<scene>.jsonl` | Comments, suggestions, link overrides, revision marks, reminders, cuts and scene versions, one per line. |
 | `entry-annotations/<entry>.jsonl` | Comments and text suggestions on a Codex entry, its fields or Notes. |
 | `suggestions/<id>.toml` | Proposed changes to the Codex and Story, including accepted and rejected changes. |

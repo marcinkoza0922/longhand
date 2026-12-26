@@ -57,7 +57,7 @@ The project window has five parts:
 - **The binder**, on the left, switched between three tabs: **Manuscript** (your parts, chapters and scenes), **Codex** (entries grouped by type, plus **Timeline**, **Knowledge Matrix** and **Calendars**), and **Notes** (your [notes](notes.md) and research). Typing in **Filter** searches across all three. Use **+** on a row to add to it, or **+** beside **Filter** on the **Manuscript** tab to [start a sequel](structure.md#writing-a-series). Drag rows to rearrange them. See [the binder](structure.md#the-binder).
 - **The editor area**, in the middle: the open scene, Codex entry, story view, event, fact or thread. What you write is on [a page](appearance.md#the-page), with the desk around it. See [Writing](writing.md).
 - **The inspector** on the right shows details of the current scene or item. Open [Scene review](structure.md#the-inspector) there to see the scene’s comments, suggestions, findings and revision marks.
-- **The bottom panel** under the editor holds [Project review](agents.md#project-review) and **Search**. Use **Project review** to work through items across scenes, including proposals and feedback from readers.
+- **Issues** under **Editorial** in the binder opens [feedback across the project](story.md#issues). The bottom panel holds **Search** and **Highlights**.
 - **The status bar**, along the bottom. Choose [History](files.md#history) here to compare versions in the editor area.
 
 Each panel can be shown, hidden and focused from the keyboard:
@@ -120,7 +120,7 @@ From left to right, the status bar shows:
 - today's words against your [daily goal](goals.md#writing-sessions) or the session count, and the revision pass your edits are marked as (click to change it);
 - messages, such as why a command couldn't run;
 - warnings: files in the project Longhand couldn't read, mistakes in `config.toml` or your keymap, and large files it didn't commit (click one for the list);
-- the number of spelling and grammar issues in the open scene (click to go to the next one) and of open proposals from agents (click to review them);
+- the number of spelling and grammar results in the open scene (click to show them in Issues);
 - the latest commit;
 - the [zoom](appearance.md#zoom), when it isn't 100% (click to go back to 100%);
 - whether your work is saved.

@@ -168,7 +168,7 @@ impl Workspace {
             }
             Doc::Timeline(_)
             | Doc::Knowledge(_)
-            | Doc::Findings(_)
+            | Doc::Issues(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
             | Doc::Research(_) | Doc::Manual(_)
@@ -315,7 +315,7 @@ impl Workspace {
             }
             Doc::Timeline(_)
             | Doc::Knowledge(_)
-            | Doc::Findings(_)
+            | Doc::Issues(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
             | Doc::Research(_) | Doc::Manual(_)
@@ -391,7 +391,7 @@ impl Workspace {
             let (key, state) = match &open.doc {
                 Doc::Timeline(v) => (StoryView::Timeline.key(), v.read(cx).view_state()),
                 Doc::Knowledge(v) => (StoryView::Knowledge.key(), v.read(cx).view_state()),
-                Doc::Findings(v) => (StoryView::Findings.key(), v.read(cx).view_state()),
+                Doc::Issues(v) => (StoryView::Issues.key(), v.read(cx).view_state()),
                 Doc::Manuscript(doc) => (doc.view().key(), doc.view_state(cx)),
                 Doc::Manual(v) => (manual::VIEW_KEY, manual::view_state(&v.read(cx).location())),
                 Doc::Scene(_)

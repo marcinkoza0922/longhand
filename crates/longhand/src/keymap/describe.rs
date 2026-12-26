@@ -28,7 +28,7 @@ pub const PLACES: &[(&[&str], &str)] = &[
     (&["TimelineView"], "in the timeline"),
     (&["KnowledgeView"], "in the knowledge matrix"),
     (&["ThreadGraph"], "in the thread graph"),
-    (&["FindingsView"], "in the findings"),
+    (&["IssuesView"], "in Issues"),
     (&["Corkboard"], "in the corkboard"),
     (&["Outline"], "in the outline"),
     (&["ReadingPage"], "in Continuous draft"),

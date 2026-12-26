@@ -178,18 +178,18 @@ fn dragging_back_cancels_the_collapse(cx: &mut TestAppContext) {
 fn the_bottom_panel_collapses_by_dragging_too(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
     keys(cx, "ctrl-alt-j");
-    let top = bounds(cx, "bottom-tab-review").top();
+    let top = bounds(cx, "bottom-tab-search").top();
     let bottom = bounds(cx, "desk-left").bottom();
     let status_bar = cx.update(|window, _| window.viewport_size().height) - bottom - px(300.);
     assert!(status_bar > px(0.) && status_bar < px(40.), "300 px tall at first, {status_bar:?} under it");
     let at = |y: Pixels| point(px(800.), y);
     drag(cx, at(bottom), &[at(bottom + px(150.)), at(bottom + px(270.))]);
-    assert!(!is_drawn(cx, "bottom-tab-review"));
+    assert!(!is_drawn(cx, "bottom-tab-search"));
     assert!(shown(&workspace, cx).2);
     release(cx, at(bottom + px(270.)));
     assert!(!shown(&workspace, cx).2);
     keys(cx, "ctrl-alt-j");
-    assert_eq!(bounds(cx, "bottom-tab-review").top(), top, "as tall as before");
+    assert_eq!(bounds(cx, "bottom-tab-search").top(), top, "as tall as before");
 }
 
 #[gpui::test]
@@ -199,7 +199,7 @@ fn status_bar_button_toggles_the_bottom_panel(cx: &mut TestAppContext) {
     assert!(is_drawn(cx, "bottom-panel-toggle"));
     click(cx, "bottom-panel-toggle");
     assert!(shown(&workspace, cx).2);
-    assert!(is_drawn(cx, "bottom-tab-review"));
+    assert!(is_drawn(cx, "bottom-tab-search"));
     click(cx, "bottom-panel-toggle");
     assert!(!shown(&workspace, cx).2);
 }

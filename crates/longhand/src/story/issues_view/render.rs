@@ -1,0 +1,290 @@
+//! Responsive master and detail layout with a virtualized list.
+
+use super::*;
+use crate::bottom_panel::{Colors, list_row};
+use gpui_kit::component::{
+    ActiveTheme as _, Sizable as _, StyledExt as _,
+    button::{Button, ButtonVariants as _},
+    h_flex,
+    input::Input,
+    scroll::ScrollableElement as _,
+    v_flex,
+};
+use gpui_kit::prelude::FluentBuilder as _;
+use std::ops::Range;
+
+impl IssuesView {
+    fn render_rows(&mut self, range: Range<usize>, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let colors = Colors::new(cx);
+        range
+            .filter_map(|ix| {
+                let row = self.rows.get(*self.visible.get(ix)?)?;
+                let selected = Some(&row.summary.key) == self.selected.as_ref();
+                let key = row.summary.key.clone();
+                let label = format!("{} · {}", row.kind, row.title);
+                Some(
+                    list_row(
+                        SharedString::from(format!("{key:?}")),
+                        selected,
+                        self.focus.is_focused(window),
+                        colors,
+                    )
+                    .debug_selector(move || format!("review-row-{ix}"))
+                    .h_16()
+                    .px_3()
+                    .flex()
+                    .flex_col()
+                    .justify_center()
+                    .child(div().text_sm().truncate().font_medium().child(label))
+                    .child(
+                        div()
+                            .text_xs()
+                            .truncate()
+                            .text_color(colors.muted)
+                            .child(format!("{} · {}", row.source, row.author)),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .truncate()
+                            .text_color(colors.muted)
+                            .child(model::outcome_label(row.summary.outcome)),
+                    )
+                    .on_click(cx.listener(move |this, event: &ClickEvent, w, cx| {
+                        this.focus.focus(w, cx);
+                        this.select(Some(key.clone()), cx);
+                        if this.narrow {
+                            this.show_detail(w, cx);
+                        } else if event.click_count() > 1 {
+                            this.activate(w, cx);
+                        }
+                    }))
+                    .into_any_element(),
+                )
+            })
+            .collect()
+    }
+
+    fn list(&self, cx: &mut Context<Self>) -> AnyElement {
+        let list = uniform_list("issues-list", self.visible.len(), cx.processor(Self::render_rows))
+            .size_full()
+            .track_scroll(&self.scroll);
+        let groups = Group::ALL.into_iter().filter_map(|group| {
+            let count = self.rows.iter().filter(|r| r.group == group).count();
+            if count == 0 {
+                return None;
+            }
+            let collapsed = self.collapsed.contains(&group);
+            let marker = if collapsed { "▸" } else { "▾" };
+            Some(
+                Button::new(group.label())
+                    .ghost()
+                    .small()
+                    .label(format!("{marker} {} · {count}", group.label()))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if collapsed {
+                            this.collapsed.retain(|g| *g != group);
+                        } else {
+                            this.collapsed.push(group);
+                        }
+                        this.relist(cx);
+                        cx.emit(Event::Changed);
+                    })),
+            )
+        });
+        v_flex()
+            .size_full()
+            .min_h_0()
+            .min_w_0()
+            .child(h_flex().flex_wrap().px_2().py_1().children(groups))
+            .child(
+                div()
+                    .id("issues-rows")
+                    .track_focus(&self.focus)
+                    .key_context(CONTEXT)
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .on_action(cx.listener(|this, _: &SelectNext, _, cx| this.step(1, cx)))
+                    .on_action(cx.listener(|this, _: &SelectPrevious, _, cx| this.step(-1, cx)))
+                    .on_action(cx.listener(|this, _: &SelectPageUp, _, cx| this.step(-8, cx)))
+                    .on_action(cx.listener(|this, _: &SelectPageDown, _, cx| this.step(8, cx)))
+                    .on_action(cx.listener(|this, _: &SelectFirst, _, cx| this.select_index(0, cx)))
+                    .on_action(cx.listener(|this, _: &SelectLast, _, cx| {
+                        this.select_index(this.visible.len().saturating_sub(1), cx)
+                    }))
+                    .on_action(cx.listener(|this, _: &OpenSelected, w, cx| this.activate(w, cx)))
+                    .on_action(cx.listener(|this, _: &CycleStatus, _, cx| this.cycle_status(cx)))
+                    .on_action(cx.listener(|this, _: &FilterKind, w, cx| this.pick_type(w, cx)))
+                    .on_action(cx.listener(|this, _: &ToggleInScene, _, cx| this.toggle_document(cx)))
+                    .child(list)
+                    .vertical_scrollbar(&self.scroll),
+            )
+            .into_any_element()
+    }
+
+    fn back_to_list(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.showing_detail = false;
+        self.focus.focus(window, cx);
+        cx.notify();
+    }
+
+    fn content(&self, cx: &mut Context<Self>) -> AnyElement {
+        if self.rows.is_empty() {
+            let empty = self.filters.scope == Scope::Project
+                && self.filters.status == Status::Open
+                && self.filters.group.is_none()
+                && self.filters.author.is_none()
+                && self.filters.import.is_none()
+                && !self.filters.checks
+                && self.search.read(cx).value().is_empty();
+            return v_flex()
+                .track_focus(&self.focus)
+                .gap_3()
+                .p_4()
+                .text_sm()
+                .items_start()
+                .child(if empty {
+                    "No open items. Select text in a scene or open a Codex entry to leave feedback."
+                } else {
+                    "No matching items."
+                })
+                .when(!matches!(self.filters.status,Status::Open),|d|d.child(Button::new("show-open").small().label("Show open items").on_click(cx.listener(|this,_,_,cx|{this.filters.status=Status::Open;this.relist(cx);}))))
+                .when(empty, |d| {
+                    d.child(
+                        Button::new("new-issue")
+                            .debug_selector(|| "new-finding".into())
+                            .small()
+                            .label("Report issue…")
+                            .on_click(|_, window, cx| {
+                                window.dispatch_action(crate::workspace::NewFinding.boxed_clone(), cx)
+                            }),
+                    )
+                })
+                .into_any_element();
+        }
+        let detail = div()
+            .id("comparison")
+            .debug_selector(|| "comparison".into())
+            .track_focus(&self.detail_focus)
+            .key_context(CONTEXT)
+            .on_action(cx.listener(|this, _: &OpenSelected, w, cx| this.activate(w,cx)))
+            .size_full()
+            .overflow_y_scroll()
+            .track_scroll(&self.detail_scroll)
+            .children(self.row().map(|row| self.detail(row, cx)))
+            .vertical_scrollbar(&self.detail_scroll);
+        if self.narrow {
+            if !self.showing_detail {
+                return self.list(cx);
+            }
+            return v_flex()
+                .size_full()
+                .child(
+                    div().debug_selector(|| "back-to-list".into()).child(
+                        Button::new("back-to-list")
+                            .ghost()
+                            .small()
+                            .label("← Back to list")
+                            .on_click(cx.listener(|this, _, window, cx| this.back_to_list(window, cx))),
+                    ),
+                )
+                .child(div().flex_1().min_h_0().child(detail))
+                .into_any_element();
+        }
+        h_flex()
+            .items_stretch()
+            .size_full()
+            .child(
+                div()
+                    .w(relative(0.38))
+                    .min_w(rems(16.))
+                    .max_w(rems(28.))
+                    .border_r_1()
+                    .border_color(cx.theme().border)
+                    .child(self.list(cx)),
+            )
+            .child(div().flex_1().min_w_0().child(detail))
+            .into_any_element()
+    }
+}
+
+impl Render for IssuesView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let narrow = self.width < window.rem_size() * 38.1;
+        if self.narrow != narrow {
+            self.narrow = narrow;
+            self.showing_detail = narrow && self.detail_focus.contains_focused(window, cx);
+        }
+        let count = self.rows.iter().filter(|r| r.summary.outcome == Outcome::Open).count();
+        let title = if count == 1 {
+            "1 open item".to_owned()
+        } else {
+            format!("{count} open items")
+        };
+        v_flex()
+            .id("issues")
+            .size_full()
+            .relative()
+            .bg(cx.theme().background)
+            .text_color(cx.theme().foreground)
+            .child(super::super::measure_width(self.width, cx, |this, width| {
+                this.width = width
+            }))
+            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, w, cx| {
+                let key = event.keystroke.key.as_str();
+                let searching = this.search.focus_handle(cx).contains_focused(w, cx);
+                match key {
+                    "escape" if searching && !this.search.read(cx).value().is_empty() => {
+                        this.search.update(cx, |input, cx| input.set_value("", w, cx))
+                    }
+                    "escape" | "backspace" if this.narrow && this.showing_detail && !searching => {
+                        this.back_to_list(w, cx)
+                    }
+                    "escape" => cx.emit(Event::Back),
+                    "down" | "up" if searching => this.focus.focus(w, cx),
+                    "enter" if searching => this.activate(w, cx),
+                    _ => return,
+                }
+                cx.stop_propagation();
+            }))
+            .child(
+                v_flex()
+                    .flex_none()
+                    .px_3()
+                    .py_2()
+                    .gap_2()
+                    .border_b_1()
+                    .border_color(cx.theme().border)
+                    .child(
+                        h_flex()
+                            .gap_3()
+                            .child(div().text_lg().font_semibold().child("Issues"))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .max_w_96()
+                                    .child(Input::new(&self.search).small().cleanable(true)),
+                            )
+                            .child(div().text_sm().text_color(cx.theme().muted_foreground).child(title)),
+                    )
+                    .child(self.filter_bar(cx))
+                    .when(!self.model.problems.is_empty(), |bar| {
+                        bar.child(
+                            v_flex()
+                                .text_sm()
+                                .text_color(cx.theme().danger)
+                                .children(self.model.problems.iter().cloned())
+                                .child(
+                                    Button::new("retry")
+                                        .small()
+                                        .label("Retry")
+                                        .on_click(cx.listener(|_, _, _, cx| cx.emit(Event::Retry))),
+                                ),
+                        )
+                    }),
+            )
+            .child(div().flex_1().min_h_0().child(self.content(cx)))
+    }
+}

@@ -9,12 +9,18 @@ use std::ops::Range;
 
 impl Project {
     pub fn review(&self, scope: Option<&Document>) -> (Vec<Summary>, Vec<Problem>) {
+        let (records, problems) = self.record_suggestions();
+        self.review_with_records(scope, &records, problems)
+    }
+
+    /// Project a single snapshot of the suggestions, also used for the displayed comparison.
+    pub fn review_with_records(&self, scope: Option<&Document>, records: &[crate::record_suggestion::RecordSuggestion], mut problems: Vec<Problem>) -> (Vec<Summary>, Vec<Problem>) {
         let mut rows = Vec::new();
         for (id, notes) in &self.annotations {
-            self.review_notes(&mut rows, &Document::Scene(id.clone()), notes);
+            self.review_notes(&mut rows, &Document::Scene(id.clone()), notes, None);
         }
         for (id, file) in &self.entry_feedback {
-            self.review_notes(&mut rows, &Document::Entry(id.clone()), &file.notes);
+            self.review_notes(&mut rows, &Document::Entry(id.clone()), &file.notes, None);
         }
         for placed in self.findings_by_id() {
             let issue = placed.finding();
@@ -76,7 +82,7 @@ impl Project {
                 availability,
             });
         }
-        let (records, mut problems) = self.record_suggestions();
+
         problems.extend(
             self.problems
                 .iter()
@@ -87,7 +93,7 @@ impl Project {
                 })
                 .cloned(),
         );
-        for record in records {
+        for record in records.iter().cloned() {
             let availability = match self.proposal_state(&record) {
                 RecordSuggestionState::Current => Availability::Current,
                 RecordSuggestionState::TargetChanged => Availability::Changed,
@@ -157,7 +163,13 @@ impl Project {
         self.problems.iter().any(|p| p.path == path)
     }
 
-    fn review_notes(&self, rows: &mut Vec<Summary>, doc: &Document, notes: &SceneAnnotations) {
+    pub fn live_review(&self, scene: &Slug, notes: &SceneAnnotations, text: &str) -> Vec<Summary> {
+        let mut rows = Vec::new();
+        self.review_notes(&mut rows, &Document::Scene(scene.clone()), notes, Some(text));
+        rows
+    }
+
+    fn review_notes(&self, rows: &mut Vec<Summary>, doc: &Document, notes: &SceneAnnotations, live: Option<&str>) {
         for (a, range) in notes.iter().filter(|(a, _)| !a.is_reply()) {
             let kind = match a.kind {
                 NoteKind::Comment => Kind::Comment,
@@ -175,7 +187,7 @@ impl Project {
             };
             let (key, mut location, path) = match doc {
                 Document::Scene(id) => {
-                    let source = self.scene(id).map(|s| s.prose());
+                    let source = live.or_else(|| self.scene(id).map(|s| s.prose()));
                     let availability = self.text_state(notes, a, source, range);
                     (
                         ReviewKey::Scene(id.clone(), a.id.clone()),

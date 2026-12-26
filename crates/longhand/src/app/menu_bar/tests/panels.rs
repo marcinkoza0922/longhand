@@ -52,7 +52,7 @@ fn view_reopens_panels_and_typing_returns_to_the_scene(cx: &mut TestAppContext) 
             ("ctrl-1 ctrl-f", 0, "binder-hide"),
             ("ctrl-2", 0, "binder-hide"),
             ("ctrl-3", 1, "inspector-hide"),
-            ("ctrl-4", 2, "bottom-tab-review"),
+            ("ctrl-4", 2, "bottom-tab-search"),
         ] {
             cx.simulate_keystrokes(focus);
             draw(cx);

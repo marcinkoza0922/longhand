@@ -68,7 +68,7 @@ Choose **Default project folder** to change where Longhand saves new projects an
 
 Choose **Startup › Startup view** to set how projects open. **Resume**
 reopens your last document with the cursor where you left it. This is
-the default. You can also choose **Progress**, **Timeline**, **Findings**,
+the default. You can also choose **Progress**, **Timeline**, **Issues**,
 [**Corkboard**](planning.md#the-corkboard), [**Outline**](planning.md#the-outline)
 or **Nothing**.
 

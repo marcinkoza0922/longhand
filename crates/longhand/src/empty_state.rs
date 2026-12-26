@@ -27,9 +27,7 @@ pub enum Empty {
     NoScenes,
     Knowledge,
     Threads,
-    Findings,
     Sessions,
-    Review,
     /// History of a document, with none open.
     History,
     Commits,
@@ -70,16 +68,14 @@ const GO_TO_SCENE: (&str, &str) = ("Go to scene…", "picker::Scenes");
 
 impl Empty {
     #[cfg(test)]
-    const ALL: [Self; 16] = [
+    const ALL: [Self; 14] = [
         Self::Editor,
         Self::Timeline,
         Self::NothingDated,
         Self::NoScenes,
         Self::Knowledge,
         Self::Threads,
-        Self::Findings,
         Self::Sessions,
-        Self::Review,
         Self::History,
         Self::Commits,
         Self::Search,
@@ -122,20 +118,10 @@ impl Empty {
                 buttons: &[("New thread…", "workspace::NewThread"), NEW_EVENT],
                 manual: "story.md#the-thread-graph",
             },
-            Self::Findings => Content {
-                text: "Select a passage to flag a contradiction or loose end, or ask an agent to look for problems.",
-                buttons: &[("New finding…", "workspace::NewFinding")],
-                manual: "story.md#findings",
-            },
             Self::Sessions => Content {
                 text: "Edit a scene to start a writing session.",
                 buttons: &[GO_TO_SCENE],
                 manual: "goals.md",
-            },
-            Self::Review => Content {
-                text: "No proposals, findings, comments, suggestions, spelling issues or stale items to review.",
-                buttons: &[],
-                manual: "agents.md#project-review",
             },
             Self::History => Content {
                 text: "Open a document to compare or restore earlier versions.",

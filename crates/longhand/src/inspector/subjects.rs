@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use gpui_kit::component::input::Input;
+use gpui_kit::component::button::Button;
 use gpui_kit::component::{Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -58,6 +59,33 @@ impl Inspector {
         section_stack(sections, c)
     }
 
+    pub(super) fn show_in_issues(&self,row:&super::AnnotationRow,cx:&mut Context<Self>)->Option<Button>{
+        use gpui_kit::component::button::ButtonVariants as _;
+        if !matches!(row.kind,longhand_core::annotation::Kind::Comment|longhand_core::annotation::Kind::Suggestion){return None;}
+        let super::Subject::Scene(info)=&self.subject else{return None};
+        let key=longhand_core::review::ReviewKey::Scene(info.meta.id.clone(),row.id.clone());
+        Some(Button::new(SharedString::from(format!("show-{}",row.id))).ghost().xsmall().label("Show in Issues").on_click(cx.listener(move |_,_,_,cx|{
+            cx.stop_propagation();
+            cx.emit(super::InspectorEvent::ShowInIssues(key.clone()));
+        })))
+    }
+
+    pub(super) fn feedback_rows(&self,scene:bool,c:Colors,cx:&mut Context<Self>)->AnyElement{
+        use gpui_kit::component::button::ButtonVariants as _;
+        use longhand_core::review::ReviewKey;
+        let mut list=v_flex().gap_2();
+        for row in &self.feedback{
+            let key=row.summary.key.clone();
+            if scene && matches!(key,ReviewKey::Scene(..)|ReviewKey::Issue(_)){continue;}
+            list=list.child(v_flex().gap_1().border_b_1().border_color(c.border).pb_2()
+                .child(div().text_xs().text_color(c.muted).child(format!("{} · {}",row.kind,row.author)))
+                .child(div().text_sm().child(row.title.clone()))
+                .child(Button::new(SharedString::from(format!("feedback-{key:?}"))).small().ghost().label("Show in Issues")
+                    .on_click(cx.listener(move |_,_,_,cx|cx.emit(super::InspectorEvent::ShowInIssues(key.clone()))))));
+        }
+        list.when(!scene&&self.feedback.is_empty(),|d|d.child("No feedback on this entry.")).into_any_element()
+    }
+
     fn render_scene_review_tab(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         let mut sections = Vec::new();
         if let Some(orphaned) = self.render_orphaned_annotations(c, cx) {
@@ -69,6 +97,7 @@ impl Inspector {
         if let Some(open) = self.render_open_annotations(c, cx) {
             sections.push(open);
         }
+        if self.feedback.iter().any(|r| !matches!(r.summary.key,longhand_core::review::ReviewKey::Scene(..)|longhand_core::review::ReviewKey::Issue(_))){sections.push(self.feedback_rows(true,c,cx));}
         if let Some(revisions) = self.render_revision_annotations(c, cx) {
             sections.push(revisions);
         }

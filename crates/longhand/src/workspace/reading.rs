@@ -96,6 +96,7 @@ impl Workspace {
                     this.add_word_to_language_lexicon(word, window, cx)
                 }
                 SceneEditorEvent::IgnoreDiagnostic { rule, text } => this.ignore_diagnostic(rule, text, cx),
+                SceneEditorEvent::DiagnosticsChanged => {this.review_dirty=true;cx.notify();}
                 SceneEditorEvent::AnnotationsChanged => this.editor_annotations_changed(window, cx),
                 SceneEditorEvent::TitleChanged(_)
                 | SceneEditorEvent::Changed

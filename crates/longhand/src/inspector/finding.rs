@@ -1,4 +1,4 @@
-//! A finding in the inspector (`docs/design/ui/views/findings.md#the-findings-view`):
+//! A finding in the inspector (`docs/design/ui/views/findings.md#issues`):
 //! what is wrong, who found it, what the writer decided, its passages and
 //! records, and the actions; and, for an open scene, the findings with a
 //! passage in it, where a passage that lost its text is placed again.
@@ -196,7 +196,11 @@ impl Inspector {
         };
         Some(self.section_with(Section::Findings, opts, c, cx, |this, cx| {
             let rows: Vec<_> = (findings.iter())
-                .map(|f| this.passage_row(&f.finding, f.passage, Some((f.kind, &f.summary)), &f.row, c, cx))
+                .map(|f| {
+                    let key=longhand_core::review::ReviewKey::Issue(f.finding.clone());
+                    v_flex().child(this.passage_row(&f.finding, f.passage, Some((f.kind, &f.summary)), &f.row, c, cx))
+                        .child(Button::new(SharedString::from(format!("issue-{}-{}",f.finding,f.passage))).xsmall().ghost().label("Show in Issues").on_click(cx.listener(move |_,_,_,cx|cx.emit(InspectorEvent::ShowInIssues(key.clone())))))
+                })
                 .collect();
             v_flex().gap_1().children(rows).into_any_element()
         }))

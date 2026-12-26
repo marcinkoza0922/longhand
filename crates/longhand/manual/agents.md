@@ -132,7 +132,7 @@ saying what's allowed.
 
 An agent can read the manuscript for contradictions, plot holes, loose
 ends and things left unexplained, and note each as a
-[finding](story.md#findings) with the passages it is about. Longhand gives
+[finding](story.md#issues) with the passages it is about. Longhand gives
 agents a prompt for this, `find_problems`. In Claude Code, type
 `/mcp__longhand__find_problems`; in another agent, look for Longhand's
 prompts, or ask: "Find problems in chapters 3 to 5 and add them as
@@ -140,8 +140,7 @@ findings."
 
 The agent sees the findings you dismissed and your reasons, and doesn't
 raise them again. Only you dismiss, resolve or reopen a finding. Open
-findings appear in [Project review](#project-review) and in the
-[Findings view](story.md#the-findings-view).
+findings appear in [Issues](story.md#issues).
 
 ## Provenance
 <!-- keywords: who wrote this, ai written, authorship, attribution -->
@@ -173,52 +172,20 @@ agent's reason. Nothing changes until you accept. An agent has at most one
 open proposal for each entry, type, event, fact or thread; proposing again
 replaces it.
 
-The status bar counts open proposals ("2 proposals"); click it to review
-them.
+## Reviewing suggestions
+<!-- keywords: approve, inbox, ai changes, review proposals, comments and suggestions, project review -->
 
-## Project review
-<!-- keywords: approve, inbox, ai changes, review proposals, comments and suggestions, bottom panel -->
-
-Choose **Story › Project Review** ({workspace::ShowReview}) to work through
-feedback across the project in the bottom panel. For one scene, open
-[Scene review](structure.md#the-inspector) in the inspector.
-
-{workspace::ToggleBottomPanel} shows or hides the panel and
-{workspace::FocusBottomPanel} moves the keyboard into it.
-
-1. **Proposals**: what it would change, the agent, when, and the agent's
-   note. The selected proposal's changes are shown beside the list: fields
-   one per row, prose line by line, with removed text in red with `−`, added
-   text in green with `+`, and changed words underlined.
-2. **Findings**: open story findings (plot holes, loose ends and
-   contradictions) across the project.
-3. **Comments & suggestions**: open comments and suggestions on your scenes
-   that someone else wrote (a [reader](export.md#comparing-a-returned-draft),
-   an agent or the spelling and grammar checker), by scene in reading order.
-   Open the passage to **Reply** to or **Resolve** a comment, or **Apply**
-   or **Reject** a suggestion. See [Annotations](annotations.md#comments-and-suggestions).
-4. **Spelling & grammar** lists [live issues](annotations.md#spelling-and-grammar)
-   in the open document. Press {workspace::ShowDiagnostics} to open
-   **Project review** at the first issue.
-5. **Stale** lists items whose source scenes changed or were deleted.
-   Open an item to [check it against its sources](#when-something-is-stale).
-
-In the panel, `Up` and `Down` (`j` and `k` in Helix and Vim) move through
-the list, `Enter` opens the selected item, `Left` and `Right` (`h` and `l`)
-switch tabs, and `Escape` returns to the editor.
-
-In a narrow panel you see one item at a time. Choose **Back to list**
-or press `Backspace` to browse. Click a row or press `Enter` to read its
-details at full width, then **Open** to visit the item.
-
-To accept the selected proposal, press {workspace::AcceptProposal} or click
-**Accept**; to reject it, {workspace::RejectProposal} or **Reject**. Both
-are also under **Story › Proposals**.
+Choose **Story › Issues** ({workspace::OpenIssues}) and filter by
+**Suggestions**. Select a change to compare the original and proposed
+values. The comparison marks removals with `−` and additions with `+`.
+Choose **Accept** ({workspace::AcceptReviewSuggestion}) or **Reject**
+({workspace::RejectReviewSuggestion}). See [Issues](story.md#issues)
+for discussion, navigation and filters.
 
 - **Accept** saves any open edits first. For a Codex entry, Longhand applies
   the proposed fields and Notes together, keeping your edits to other fields
   and the entry’s provenance.
-- If you changed a proposed value, check the comparison in Project review.
+- If you changed a proposed value, check the comparison in Issues.
   Ask for a fresh proposal when the changes conflict. For other changes,
   Longhand checks the whole original before accepting.
 - With version control, Longhand saves the current version in History
@@ -227,9 +194,8 @@ are also under **Story › Proposals**.
 - **Reject** leaves the original alone. Longhand keeps both decisions with
   the proposal and removes it from the pending list.
 
-From anywhere, {workspace::NextReviewItem} and
-{workspace::PreviousReviewItem} go to the next and previous thing to
-review: a note opens in its scene, a proposal is selected in the panel.
+Use {workspace::NextReviewItem} and {workspace::PreviousReviewItem}
+to step through open feedback.
 
 ## When something is stale
 <!-- keywords: stale records, out of date, outdated -->
@@ -237,7 +203,7 @@ review: a note opens in its scene, a proposal is selected in the panel.
 An agent says which scenes it based an entry, event, fact or thread on. When
 one of those scenes changes, or is deleted, what it wrote is **stale**: it
 may no longer match the text. It is marked "● stale" in the binder, listed
-in the **Stale** section of Project review, and its form and the inspector name the scenes
+in the **Stale records** section of Issues, and its form and the inspector name the scenes
 that changed.
 
 You can:
@@ -272,7 +238,7 @@ to find in History, and to undo (see
 Longhand watches the project folder, so it follows changes made by agents,
 by other programs and by you in a text editor:
 
-- The binder, the inspector, links, Project review and open views update.
+- The binder, the inspector, links, Issues and open views update.
 - A document you have open that changed on disk is reloaded in place, with
   the cursor kept, if you have no unsaved edits there.
 - If you do have unsaved edits, autosave stops, the status bar says
@@ -290,9 +256,9 @@ the Codex and the story: an entry, a type, an event, a fact or a thread.
 ## Reviewing fields and views
 <!-- keywords: agency, chart proposals, evidence, planning assessments, custom views -->
 
-An agent can propose a planning field, answers for individual scenes or sections, and a [custom view](story.md#custom-views). These stay in Project review until you decide. The agent can preview explicitly named pending changes without saving them to the manuscript.
+An agent can propose a planning field, answers for individual scenes or sections, and a [custom view](story.md#custom-views). These stay in Issues until you decide. The agent can preview explicitly named pending changes without saving them to the manuscript.
 
-In **Project review**, select a proposed view and choose **Preview**. Check the book, warnings and proposed data. Read the reason and supporting quotations for each answer. A subjective assessment explains how the agent interpreted the passage. A recorded detail reports something stated there.
+In **Issues**, select a proposed view and choose **Preview**. Check the book, warnings and proposed data. Read the reason and supporting quotations for each answer. A subjective assessment explains how the agent interpreted the passage. A recorded detail reports something stated there.
 
 Use **Select…** to choose changes by task, book, field or item. Toggle individual rows before accepting or rejecting the selection. Include a required field definition or accept it first. You can accept the chart while leaving answers pending or rejecting them. The saved chart uses only accepted values.
 

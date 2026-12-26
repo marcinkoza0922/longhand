@@ -157,6 +157,8 @@ impl Current {
 }
 
 impl Comparison {
+    pub fn fingerprint(&self) -> &str { &self.fingerprint }
+
     /// The selection or any current paragraph can receive a comment,
     /// including one with no anchor in the DOCX.
     pub fn selection(&self, id: &Slug, range: Range<usize>) -> Option<Place> {

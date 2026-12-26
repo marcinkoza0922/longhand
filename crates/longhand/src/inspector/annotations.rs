@@ -395,6 +395,7 @@ impl Inspector {
                     .gap_1()
                     .items_center()
                     .child(div().flex_1().min_w_0().text_xs().text_color(c.muted).truncate().child(byline))
+                    .children(self.show_in_issues(row,cx))
                     .when(is_draft, |this| {
                         this.child(
                             Button::new(SharedString::from(format!("draft-clear-{}", clear_id)))

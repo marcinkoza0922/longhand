@@ -17,6 +17,7 @@ pub enum EntitySheetEvent {
     EditFinished,
     /// The prose editor's selection moved.
     SelectionChanged,
+    DiagnosticsChanged,
     /// The writer asked to open another entity (a reference field, a link),
     /// here or in the other pane.
     OpenEntity {
@@ -107,7 +108,7 @@ impl EntitySheetEvent {
     /// The writer asked for something, so they are in this sheet.
     pub fn is_request(&self) -> bool {
         match self {
-            Self::Changed | Self::EditStarted | Self::SaveRequested | Self::EditFinished | Self::SelectionChanged => false,
+            Self::Changed | Self::EditStarted | Self::SaveRequested | Self::EditFinished | Self::DiagnosticsChanged | Self::SelectionChanged => false,
             Self::OpenEntity { .. }
             | Self::Create(_)
             | Self::OpenManuscript(_)

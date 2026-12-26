@@ -173,7 +173,7 @@ impl Workspace {
                 let ok = !focused_only || editor.is_focused(window, cx);
                 editor.finding_for_command(cx).filter(|_| ok).map(|(id, _)| id)
             }
-            Doc::Findings(view) => {
+            Doc::Issues(view) => {
                 let view = view.read(cx);
                 let ok = !focused_only || view.focus_handle(cx).contains_focused(window, cx);
                 view.selected().filter(|_| ok).and_then(finding_id)
@@ -232,7 +232,7 @@ impl Workspace {
 
     // ---- Changing them ------------------------------------------------------------------
 
-    fn ask_to_dismiss(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn ask_to_dismiss(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
         let Some(summary) = self.project.finding(&id).map(|f| f.finding().summary.clone()) else { return };
         let detail = format!("“{}” isn't a problem. Why not? (optional; agents read it)", excerpt(&summary, QUOTE_CHARS));
         self.prompt("Dismiss the finding", detail, String::new(), "Dismiss", move |this, reason, _, cx| {
@@ -242,7 +242,7 @@ impl Workspace {
         }, window, cx);
     }
 
-    fn set_finding_status(&mut self, id: &Slug, status: IssueStatus, reason: Option<&str>, cx: &mut Context<Self>) {
+    pub(super) fn set_finding_status(&mut self, id: &Slug, status: IssueStatus, reason: Option<&str>, cx: &mut Context<Self>) {
         // Its passages' text as the writer has it now.
         self.save_now(cx);
         let pass = self.active_pass().map(|p| p.id.clone());
@@ -256,6 +256,10 @@ impl Workspace {
                 };
                 let summary = self.project.finding(id).map(|f| excerpt(&f.finding().summary, QUOTE_CHARS));
                 self.findings_changed(cx);
+                if status==IssueStatus::Open && let Some(page)=self.issues(){
+                    self.refresh_feedback(cx);
+                    page.update(cx,|page,cx|page.select_reopened(id,cx));
+                }
                 self.report_info(format!("{done} “{}”.", summary.unwrap_or_default()).into(), None, cx);
             }
             Err(e) => self.report_error(e, cx),
@@ -264,8 +268,8 @@ impl Workspace {
 
     pub(super) fn ask_to_delete_finding(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
         let Some(summary) = self.project.finding(&id).map(|f| excerpt(&f.finding().summary, QUOTE_CHARS)) else { return };
-        let title = format!("Delete the finding “{summary}”?");
-        let detail = "An agent may raise a deleted finding again. Dismiss it to prevent that.";
+        let title = format!("Delete the issue “{summary}”?");
+        let detail = "This deletes the issue, its locations and discussion. Linked suggestions stay available. You can recover a committed copy through History.";
         Self::confirm_delete(title, detail, window, cx, move |ws, _, cx| ws.delete_finding(&id, cx));
     }
 

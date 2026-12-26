@@ -13,7 +13,7 @@ use longhand_core::{Project, Slug};
 
 use super::{init, open_with_root};
 use crate::binder::{self, BinderRef, StoryView};
-use crate::bottom_panel::ReviewItem;
+
 use crate::inspector::{InspectorEvent, Link, Subject, TimeShown};
 use crate::story::StoryEvent;
 use crate::ui_state::UiStateStore;
@@ -139,16 +139,8 @@ fn stale_marks(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Vec
 
 fn review_rows(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Vec<String> {
     workspace.update(cx, |ws, cx| {
-        ws.sync_bottom_panel(cx);
-        (ws.bottom_panel.read(cx).review().iter())
-            .map(|item| match item {
-                ReviewItem::Proposal(p) => format!("proposal:{}", p.id),
-                ReviewItem::Finding(f) => format!("finding:{}", f.id),
-                ReviewItem::Note(n) => format!("{}:{}", n.scene, n.id),
-                ReviewItem::Diagnostic(d) => format!("diagnostic:{}", d.index),
-                ReviewItem::Stale(s) => format!("stale:{}", s.key),
-            })
-            .collect()
+        ws.refresh_feedback(cx);
+        ws.story_doc.feedback.rows.iter().filter_map(|row|row.stale.as_ref()).map(|stale|format!("stale:{}",stale.target.as_ref().unwrap().id())).collect()
     })
 }
 
@@ -380,13 +372,14 @@ fn review_lists_stale_records_and_f7_opens_them(cx: &mut TestAppContext) {
     open(&workspace, BinderRef::Scene(slug("untitled-scene")), cx);
     edit_scene("Fog. ", cx);
     assert_eq!(review_rows(&workspace, cx), ["stale:entity:arrives", "stale:entity:mara-voss", "stale:fact:owes"]);
-    let item = workspace.update(cx, |ws, cx| ws.bottom_panel.read(cx).review()[0].clone());
-    let ReviewItem::Stale(stale) = item else { panic!("a stale row") };
-    assert_eq!((stale.name.as_str(), stale.kind.as_str()), ("Mara arrives", "Event"));
-    assert_eq!(stale.scenes.iter().map(|s| (s.title.as_str(), s.missing)).collect::<Vec<_>>(), [("Arrival", false)]);
-    let item = workspace.update(cx, |ws, cx| ws.bottom_panel.read(cx).review()[1].clone());
-    assert!(matches!(item, ReviewItem::Stale(s) if s.kind == "Character"));
-
+    workspace.read_with(cx,|ws,_|{
+        let stale=ws.story_doc.feedback.rows[0].stale.as_ref().unwrap();
+        assert_eq!((stale.name.as_str(),stale.kind.as_str()),("Mara arrives","Event"));
+        assert_eq!(stale.scenes[0].title,"Arrival");
+        assert_eq!(ws.story_doc.feedback.rows[1].stale.as_ref().unwrap().kind,"Character");
+    });
+    run(cx, "f7");
+    assert_eq!(open_target(&workspace, cx), Some(BinderRef::Entity(slug("arrives"))));
     run(cx, "f7");
     assert_eq!(open_target(&workspace, cx), Some(BinderRef::Entity(slug("mara-voss"))));
     run(cx, "f7");
@@ -395,18 +388,16 @@ fn review_lists_stale_records_and_f7_opens_them(cx: &mut TestAppContext) {
     assert_eq!(open_target(&workspace, cx), Some(BinderRef::Entity(slug("mara-voss"))));
 
     // Activating a row from the panel opens it too.
-    run(cx, "ctrl-4 up enter");
+    run(cx, "ctrl-shift-r up enter");
     assert_eq!(open_target(&workspace, cx), Some(BinderRef::Entity(slug("arrives"))));
 
     // A deleted scene: its records say so.
     workspace.update(cx, |ws, cx| ws.delete_scene(&slug("harbour"), cx));
     cx.run_until_parked();
-    let item = workspace.update(cx, |ws, cx| {
-        ws.sync_bottom_panel(cx);
-        ws.bottom_panel.read(cx).review().last().cloned()
+    workspace.read_with(cx,|ws,_|{
+        let stale=ws.story_doc.feedback.rows.last().unwrap().stale.as_ref().unwrap();
+        assert_eq!(stale.scenes.iter().map(|s| (s.title.as_str(), s.missing)).collect::<Vec<_>>(), [("harbour", true)]);
     });
-    let Some(ReviewItem::Stale(stale)) = item else { panic!("a stale row") };
-    assert_eq!(stale.scenes.iter().map(|s| (s.title.as_str(), s.missing)).collect::<Vec<_>>(), [("harbour", true)]);
 }
 
 #[gpui::test]

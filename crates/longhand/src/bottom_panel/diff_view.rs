@@ -179,16 +179,3 @@ fn skipped_row(count: usize, c: Colors) -> AnyElement {
         .child(label)
         .into_any_element()
 }
-
-/// A line with a marker and a background, for a suggestion's old and new
-/// text.
-pub(super) fn marked_line(marker: &'static str, text: &str, bg: Hsla, c: Colors, mono: &SharedString) -> impl IntoElement + use<> {
-    h_flex()
-        .items_start()
-        .px_1()
-        .rounded_sm()
-        .bg(bg)
-        .text_sm()
-        .child(div().flex_none().w(px(14.)).font_family(mono.clone()).text_color(c.muted).child(marker))
-        .child(div().flex_1().min_w_0().child(if text.is_empty() { "(empty)".to_owned() } else { text.to_owned() }))
-}

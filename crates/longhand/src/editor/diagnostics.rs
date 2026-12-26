@@ -279,6 +279,7 @@ impl SceneEditor {
             return;
         }
         self.diagnostics.diagnostics = diagnostics;
+        cx.emit(super::SceneEditorEvent::DiagnosticsChanged);
         self.sync_diagnostic_marks(cx);
         self.restyle(cx);
         // A card shown for a diagnostic follows it, or goes with it.

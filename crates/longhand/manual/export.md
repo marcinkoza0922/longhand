@@ -107,11 +107,11 @@ untouched. Check the warnings for content such as tables and objects.
   independently of any edit. Already applied and previously imported
   items need no further import.
 
-Choose **Add to Project review** or press **Ctrl+Enter**. **Escape** cancels.
-The returned file stays untouched. In [Project review](agents.md#project-review), press
-**Enter** on a note to open the passage. Reply, resolve, reject or
-apply there. Only **Apply** changes the prose. Undo reopens the
-suggestion. You can compare again without duplicating open or closed notes.
+Choose **Add to Issues** or press **Ctrl+Enter**. **Escape** cancels.
+[Issues](story.md#issues) opens at the first new item with **This import**
+selected. Choose **Reply…** or **Resolve** on a comment. Choose **Accept**
+to apply a suggestion or **Reject** to keep your wording. Undo reopens the
+suggestion. Comparing the file again skips previously imported items.
 
 ### What is exported
 <!-- keywords: exclude, leave out -->

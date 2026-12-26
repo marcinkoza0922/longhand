@@ -206,7 +206,7 @@ impl ReadingView {
                     self.edit_inline(ix + 1, 0, window, cx);
                 }
             }
-            SceneEditorEvent::TitleChanged(_)
+            SceneEditorEvent::DiagnosticsChanged | SceneEditorEvent::TitleChanged(_)
             | SceneEditorEvent::OpenEntity { .. }
             | SceneEditorEvent::Create(_)
             | SceneEditorEvent::AddAlias(..)

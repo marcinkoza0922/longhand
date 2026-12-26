@@ -4,7 +4,7 @@ An agent reads the novel and finds **plot holes, loose ends,
 contradictions, unexplained plot points** and similar problems, and links
 every passage involved, **without suggesting fixes**. The writer decides
 what to do with each. Findings are a story record of their own, listed in
-**View › Findings** ([Where the story views
+**Story › Issues** ([Where the story views
 live](story-switcher.md)) and marked in the prose. Designed 2026-12-14,
 from the [Backlog](../../backlog.md).
 
@@ -69,35 +69,15 @@ note = "Mara reads it on the fourteenth."
   belong to the finding. The inspector distinguishes a changed check
   from a changed passage.
 
-## The Findings view
+## Issues
 
-- **A list**, one row per finding: the kind's icon and word, the summary,
-  the scenes involved ("The Letter, Arrival +1"), the author, and
-  "● changed since" when one of its passages has changed. Open findings
-  first, in the reading order of their first passage; then dismissed and
-  resolved, under a heading each, collapsed. Below 30 rem of pane width,
-  the kind moves above the summary and the summary wraps in full.
-- **Filters** in the header include status (Open by default), kind,
-  editorial check when used, and "In the open scene".
-- **The selected finding** shows in the inspector: kind, author, summary,
-  status (with the reason), each passage as a row (scene title, the quote,
-  the note, "changed since" when its text differs from `found`), the
-  records it names, and the actions. Activating a passage opens its scene
-  with the passage selected and the keyboard in the editor.
-- **Actions**: **Dismiss…** (asks for an optional reason, kept in the
-  file and shown to agents), **Resolve**, **Reopen**, and **Delete**
-  (asks first, and says that an agent may raise a deleted finding again;
-  a dismissed one it won't). Each is a command in the palette and the
-  **Story › Findings** menu, applied to the selected finding or the passage under the cursor.
-- **The writer's own findings.** "New finding from selection" (the
-  editor's context menu and the **Story › Findings** menu) asks for a kind and a summary
-  and makes a finding with that passage, author `human`; "Add selection to
-  finding…" picks an open finding to add a passage to, or makes the first.
-  With no scene open, as in the Findings view, New finding asks which scene,
-  opens it and says to select the text (milestone 20). The Findings view
-  then doubles as a list of loose ends kept by hand.
-- **Project review** lists open findings across the project. **Scene review**
-  shows those for the selected scene. The view picker counts open findings.
+The [Issues document](../../improvements/unified-review/issues-page.md)
+shows the problem, passages, discussion, decisions and related suggestions.
+Open it from **Story › Issues** or the fixed **Editorial** row. The Review
+inspector follows the source. The **Story** menu includes **Report Issue…**,
+**Add to Issue…**, **Resolve Issue**, **Dismiss Issue…**, **Reopen Issue**
+and **Delete Issue…**. With no scene open, reporting an issue asks which
+scene to open for a selection.
 
 ## In the prose
 

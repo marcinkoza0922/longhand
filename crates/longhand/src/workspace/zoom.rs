@@ -63,7 +63,7 @@ impl Workspace {
                     | super::Doc::Research(_)
                     | super::Doc::Timeline(_)
                     | super::Doc::Knowledge(_)
-                    | super::Doc::Findings(_)
+                    | super::Doc::Issues(_)
                     | super::Doc::Record(_)
                     | super::Doc::Calendar(_)
                     | super::Doc::Manual(_)

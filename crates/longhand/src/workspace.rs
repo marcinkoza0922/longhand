@@ -488,12 +488,12 @@ pub use novel_settings::OpenNovelSettings;
 pub use pane::{ClosePane, OpenToSide};
 pub use places::{Back, Forward};
 pub use research::LargeFiles;
-pub use review::{AcceptProposal, RejectProposal, ShowDiagnostics, ShowReview, ToggleBottomPanel};
+pub use review::{ShowDiagnostics, ToggleBottomPanel};
 pub use search::FindInProject;
 pub use snapshots::{SaveSnapshot, ShowSnapshots};
 pub use split_merge::{MergeWithNextScene, SplitScene};
 pub(crate) use startup::Start;
 pub(crate) use status_bar::format_count;
-pub use story_doc::OpenFindings;
+pub use story_doc::OpenIssues;
 #[cfg(test)]
 mod tests;

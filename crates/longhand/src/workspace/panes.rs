@@ -33,7 +33,7 @@ impl Workspace {
             Some(Doc::Note(note)) => note.focus(window, cx),
             Some(Doc::Timeline(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::Knowledge(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
-            Some(Doc::Findings(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
+            Some(Doc::Issues(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::Record(sheet)) => sheet.update(cx, |sheet, cx| sheet.focus(window, cx)),
             Some(Doc::Calendar(editor)) => editor.update(cx, |editor, cx| editor.focus(window, cx)),
             Some(Doc::Research(v)) => v.read(cx).focus.clone().focus(window, cx),
@@ -97,7 +97,7 @@ impl Workspace {
             }
             Some(Doc::Timeline(v)) => v.clone().into_any_element(),
             Some(Doc::Knowledge(v)) => v.clone().into_any_element(),
-            Some(Doc::Findings(v)) => v.clone().into_any_element(),
+            Some(Doc::Issues(v)) => v.clone().into_any_element(),
             Some(Doc::Record(sheet)) => sheet.clone().into_any_element(),
             Some(Doc::Calendar(editor)) => editor.clone().into_any_element(),
             Some(Doc::Research(v)) => v.clone().into_any_element(),
@@ -255,7 +255,6 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_focus_inspector))
             .on_action(cx.listener(Self::on_toggle_bottom_panel))
             .on_action(cx.listener(Self::on_focus_bottom_panel))
-            .on_action(cx.listener(Self::on_show_review))
             .on_action(cx.listener(Self::on_show_diagnostics))
             .on_action(cx.listener(Self::on_show_history))
             .on_action(cx.listener(Self::on_restore_version))

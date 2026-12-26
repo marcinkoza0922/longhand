@@ -2,7 +2,7 @@
 
 - [Style guide](style-guide.md) covers visual and interaction patterns.
 - [UI audit](style-audit.md) records fixes and how to check them.
-- [Views](views/README.md): corkboard, outline and the story views; the binder, inspector and Project review for story records; findings.
+- [Views](views/README.md): corkboard, outline and the story views; the binder, inspector and Issues for story records; findings.
 - [Binder](binder.md) covers add buttons and drag and drop.
 - [Side-by-side panes](side-by-side.md) covers splitting, focus and closing.
 - [Back and Forward](back-and-forward.md) explains navigation history.
@@ -42,25 +42,18 @@ bottom panel closed, and Clean page on.
   **Details** ([its form](#the-scenes-form) and collapsible custom
   **Fields**), **Story** (relevance-filtered Continuity, entities mentioned
   grouped by top-level type, ambiguous names, events shown, and derived
-  items collapsed unless stale), and **Scene review** (orphaned annotations,
+  items collapsed unless stale), and **Review** (orphaned annotations,
   findings, comments and suggestions, revision marks and closed notes). For
   an entity or story record: whether it is stale, the scenes that mention it
   in reading order, and what refers to it, capped per section/group with an
   inline filter when long. Section collapse choices are kept in `ui.toml`.
-- **Bottom: Project review, Search and Highlights.** Tabs under the
-  editor (initially hidden). **Project review** unifies open proposals (with diff,
-  Accept and Reject), open story findings, open comments and suggestions not
-  written by the writer, live spelling and grammar issues for the open
-  document, and stale records. **Search** provides project-wide search
-  ([Find and replace](../editor/find-replace.md)). **Highlights** groups passages by color
-  across the project or in the current scene. Activate a row to jump.
-  - `Ctrl+Alt+J` toggles the panel, `Ctrl+4` focuses it, `Ctrl+Shift+R` opens
-    Project review and `Ctrl+Shift+D` opens it at the first spelling/grammar
-    issue (`leader r` and `leader d` in Helix and Vim), `F7`/`Shift+F7`
-    (`]r`/`[r`) step through review items. In the panel: Up/Down (`j`/`k`),
-    Enter, Left/Right (`h`/`l`) switch tabs, Escape back to the editor;
-    Accept and Reject are `Ctrl+Alt+A`/`Ctrl+Alt+X` (`a`/`x` in Helix and
-    Vim).
+- **Issues** opens in the editor with a fixed button below the binder tree.
+  Its count covers open saved feedback. See [Issues](../improvements/unified-review/issues-page.md).
+  `Ctrl+Shift+R` opens Issues and `Ctrl+Shift+D` scopes it to the current
+  document’s spelling and grammar. `F7` and `Shift+F7` step through open results.
+- **Bottom: Search and Highlights.** Use `Ctrl+Alt+J` to toggle the panel,
+  `Ctrl+4` to focus it and Left or Right to switch tabs. Search provides
+  [project-wide search](../editor/find-replace.md). Highlights groups passages by color.
 
 ## The scene's form
 
@@ -93,7 +86,7 @@ manual. Keep filenames out of these messages.
   inspector's sections, Progress's list of sessions and the editor area with nothing
   open use it, at three sizes.
 - A button runs a command, so its tooltip teaches the key. A place the
-  writer can't fill directly (Project review) has only the link.
+  writer can't fill directly (Issues) has only the link.
 - **The timeline** shows guidance above the Undated list while nothing is
   dated. It points to **Time** in the inspector and **More** if the field is hidden.
 - Tests check that each button names a command and each link a section.
@@ -111,13 +104,13 @@ The app, its messages and the manual say (milestone 19):
 | Spelling and grammar | Diagnostics |
 | Continuous draft | Read |
 | Scene review | Review in the inspector |
-| Project review | Review in the bottom panel |
+| Issues | Project review and Findings |
 | Start writing… | Quick start |
 | Customize project… | New project… |
 
 - **Continuous draft** lets the writer edit consecutive scenes on one page.
   **Review mode** shows the collated book with review tools and sidebars.
-- **Scene review** follows the selected scene. **Project review** gathers
+- **Scene review** follows the selected scene. **Issues** gathers
   items across the project, plus spelling and grammar for the open document.
 - **Style sheet** is the writer's [editorial document](../improvements/editorial-guidelines.md) for spellings and conventions. An item in the Codex is still an entry.
 - For several possible kinds, use a name that fits the action (“The
@@ -144,7 +137,7 @@ The app, its messages and the manual say (milestone 19):
 | Detach without deleting the underlying item | **Remove** | E.g. export cover, link override, thread link (`Remove from thread`). |
 | Empty a filter, selection, or mark | **Clear** | `Clear filter`, `Clear mark`, `Clear selection`. |
 | Drop unsaved edits or a draft | **Discard** | `Discard changes`. |
-| Approve or turn down a proposal | **Accept** / **Reject** | In Project review. |
+| Approve or turn down a proposal | **Accept** / **Reject** | In Issues. |
 | Approve or turn down a suggestion | **Apply** / **Reject** | In annotation cards and Scene review. |
 | Approve or undo a revision-pass mark | **Accept** / **Revert** | In the revision bar. |
 | Close out a comment or fixed finding | **Resolve** | Findings that aren't a problem use **Dismiss**. |
@@ -181,7 +174,7 @@ is configurable:
 ```toml
 # ~/.config/longhand/config.toml
 [startup]
-open = "last-position"   # last-position | progress | timeline | findings | corkboard | outline | none
+open = "last-position"   # last-position | progress | timeline | issues | corkboard | outline | none
 launch = "welcome"       # welcome | last-project
 ```
 

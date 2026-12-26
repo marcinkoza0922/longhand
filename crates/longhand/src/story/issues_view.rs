@@ -1,0 +1,368 @@
+//! Issues document. The workspace supplies snapshots and handles all writes.
+
+mod detail;
+mod filters;
+mod model;
+mod render;
+use crate::binder::BinderRef;
+use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::*;
+use longhand_core::{
+    Slug,
+    review::{Document, Outcome, ReviewKey},
+};
+use model::{Filters, Order, Status};
+pub use model::{Group, Model, ProposalItem, Row, Scope, StaleItem};
+use std::rc::Rc;
+
+pub const CONTEXT: &str = "IssuesView";
+actions!(
+    issues_view,
+    [
+        SelectNext,
+        SelectPrevious,
+        SelectFirst,
+        SelectLast,
+        SelectPageDown,
+        SelectPageUp,
+        OpenSelected,
+        CycleStatus,
+        FilterKind,
+        ToggleInScene
+    ]
+);
+
+pub enum Event {
+    Preview(ReviewKey),
+    Jump(Rc<Row>, Option<usize>, bool),
+    Decide(Rc<Row>, bool),
+    Reply(ReviewKey),
+    Dismiss(Slug),
+    Delete(Slug),
+    Link(ReviewKey),
+    MarkCurrent(longhand_core::story::RecordRef),
+    Retry,
+    Back,
+    Changed,
+}
+
+pub struct IssuesView {
+    model: Rc<Model>,
+    rows: Vec<Rc<Row>>,
+    visible: Vec<usize>,
+    filters: Filters,
+    order: Order,
+    collapsed: Vec<Group>,
+    selected: Option<ReviewKey>,
+    comparison: Option<Rc<longhand_core::diff::Diff>>,
+    focus: FocusHandle,
+    detail_focus: FocusHandle,
+    search: Entity<InputState>,
+    _input: Subscription,
+    scroll: UniformListScrollHandle,
+    detail_scroll: ScrollHandle,
+    width: Pixels,
+    narrow: bool,
+    showing_detail: bool,
+    show_filters: bool,
+    stepped: bool,
+}
+
+impl EventEmitter<Event> for IssuesView {}
+impl Focusable for IssuesView {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+impl IssuesView {
+    pub fn new(model: Rc<Model>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search feedback…"));
+        let input = cx.subscribe(&search, |this: &mut Self, _, event, cx| {
+            if matches!(event, InputEvent::Change) {
+                this.relist(cx);
+            }
+        });
+        let mut page = Self {
+            model,
+            rows: Vec::new(),
+            visible: Vec::new(),
+            filters: Default::default(),
+            order: Default::default(),
+            collapsed: Vec::new(),
+            selected: None,
+            comparison: None,
+            focus: cx.focus_handle().tab_stop(true),
+            detail_focus: cx.focus_handle().tab_stop(true),
+            search,
+            _input: input,
+            scroll: UniformListScrollHandle::new(),
+            detail_scroll: ScrollHandle::new(),
+            width: px(0.),
+            narrow: false,
+            showing_detail: false,
+            show_filters: false,
+            stepped: false,
+        };
+        page.relist(cx);
+        page
+    }
+
+    pub fn focus(&self, window: &mut Window, cx: &mut App) {
+        if self.narrow && self.showing_detail {
+            self.detail_focus.focus(window, cx);
+        } else {
+            self.focus.focus(window, cx);
+        }
+    }
+
+    pub fn focused_preview(&self, window: &Window, cx: &App) -> bool {
+        (self.detail_focus.contains_focused(window, cx) || self.focus.is_focused(window))
+            && (!self.narrow || self.showing_detail)
+    }
+
+    pub fn selected(&self) -> Option<BinderRef> {
+        match self.selected.as_ref()? {
+            ReviewKey::Issue(id) => Some(BinderRef::Finding(id.clone())),
+            ReviewKey::Scene(..) | ReviewKey::Entry(..) | ReviewKey::Record(_) | ReviewKey::Language { .. } | ReviewKey::Stale(_) => None,
+        }
+    }
+
+    pub fn row(&self) -> Option<&Rc<Row>> {
+        self.rows
+            .iter()
+            .find(|row| Some(&row.summary.key) == self.selected.as_ref())
+    }
+
+    pub fn set_comparison(&mut self, key: &ReviewKey, diff: longhand_core::diff::Diff, cx: &mut Context<Self>) {
+        if self.selected.as_ref() == Some(key) {
+            self.comparison = Some(Rc::new(diff));
+            cx.notify();
+        }
+    }
+
+    pub fn update_model(&mut self, model: Rc<Model>, cx: &mut Context<Self>) {
+        self.model = model;
+        self.comparison = None;
+        self.relist(cx);
+    }
+
+    fn relist(&mut self, cx: &mut Context<Self>) {
+        let old = std::mem::take(&mut self.rows);
+        self.rows = model::filtered(&self.model, &self.filters, self.order, &self.search.read(cx).value());
+        self.visible = self
+            .rows
+            .iter()
+            .enumerate()
+            .filter_map(|(i, r)| (!self.collapsed.contains(&r.group)).then_some(i))
+            .collect();
+        let keys: std::collections::HashSet<_> = self
+            .visible
+            .iter()
+            .filter_map(|i| self.rows.get(*i))
+            .map(|r| &r.summary.key)
+            .collect();
+        let present = |key: &ReviewKey| keys.contains(key);
+        let next = self
+            .selected
+            .as_ref()
+            .filter(|key| present(key))
+            .cloned()
+            .or_else(|| {
+                let pos = old
+                    .iter()
+                    .position(|r| Some(&r.summary.key) == self.selected.as_ref())?;
+                old.iter()
+                    .skip(pos + 1)
+                    .chain(old.iter().take(pos).rev())
+                    .find(|r| present(&r.summary.key))
+                    .map(|r| r.summary.key.clone())
+            })
+            .or_else(|| {
+                self.visible
+                    .first()
+                    .and_then(|i| self.rows.get(*i))
+                    .map(|r| r.summary.key.clone())
+            });
+        self.select(next, cx);
+    }
+
+    fn select(&mut self, key: Option<ReviewKey>, cx: &mut Context<Self>) {
+        if self.selected != key {
+            self.selected = key;
+            self.comparison = None;
+            self.detail_scroll.set_offset(point(px(0.), px(0.)));
+            if let Some(pos) = self.position() {
+                self.scroll.scroll_to_item(pos, ScrollStrategy::Nearest);
+            }
+        }
+        if self.comparison.is_none()
+            && let Some(key @ ReviewKey::Record(_)) = &self.selected
+        {
+            cx.emit(Event::Preview(key.clone()));
+        }
+        if self.selected.is_none() {
+            self.showing_detail = false;
+        }
+        cx.notify();
+    }
+
+    fn position(&self) -> Option<usize> {
+        self.visible.iter().position(|i| {
+            self.rows
+                .get(*i)
+                .is_some_and(|r| Some(&r.summary.key) == self.selected.as_ref())
+        })
+    }
+
+    fn select_index(&mut self, index: usize, cx: &mut Context<Self>) {
+        let Some(row) = self.visible.get(index).and_then(|i| self.rows.get(*i)) else {
+            return;
+        };
+        self.stepped = true;
+        self.select(Some(row.summary.key.clone()), cx);
+    }
+
+    fn step(&mut self, by: isize, cx: &mut Context<Self>) {
+        let next = self
+            .position()
+            .unwrap_or_default()
+            .saturating_add_signed(by)
+            .min(self.visible.len().saturating_sub(1));
+        self.select_index(next, cx);
+    }
+
+    pub fn step_open(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let open: Vec<_> = self
+            .visible
+            .iter()
+            .filter_map(|i| self.rows.get(*i))
+            .filter(|r| r.summary.outcome == Outcome::Open)
+            .map(|r| r.summary.key.clone())
+            .collect();
+        let len = open.len();
+        if len == 0 {
+            if !matches!(self.filters.status, Status::Open) { self.show_filters=true; cx.notify(); }
+            return;
+        }
+        let pos = open.iter().position(|k| Some(k) == self.selected.as_ref());
+        let index = match (pos, self.stepped, forward) {
+            (Some(i), true, true) => (i + 1) % len,
+            (Some(i), true, false) => (i + len - 1) % len,
+            (_, _, true) => 0,
+            (_, _, false) => len - 1,
+        };
+        self.stepped = true;
+        self.select(open.get(index).cloned(), cx);
+        if let Some(row) = self.row().cloned() {
+            if row.proposal.is_some() {
+                self.show_detail(window, cx);
+            } else {
+                self.jump(row, false, cx);
+            }
+        }
+    }
+
+    fn jump(&self, row: Rc<Row>, side: bool, cx: &mut Context<Self>) {
+        let location = if row.stale.is_some() {
+            None
+        } else {
+            row.first_location(&self.filters.scope)
+        };
+        cx.emit(Event::Jump(row, location, side));
+    }
+
+    fn show_detail(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.showing_detail = true;
+        self.detail_focus.focus(window, cx);
+        cx.notify();
+    }
+
+    fn activate(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(row) = self.row().cloned() {
+            if self.narrow && !self.showing_detail {
+                self.show_detail(window, cx);
+            } else {
+                self.jump(row, false, cx);
+            }
+        }
+    }
+
+    pub fn select_reopened(&mut self, id: &Slug, cx: &mut Context<Self>) {
+        if !matches!(self.filters.status,Status::All) {self.filters.status = Status::Open;}
+        self.relist(cx);
+        if self.rows.iter().any(|row|row.summary.key==ReviewKey::Issue(id.clone())){self.select(Some(ReviewKey::Issue(id.clone())), cx);}
+    }
+
+    pub fn reveal(&mut self, id: &Slug, window: &mut Window, cx: &mut Context<Self>) {
+        self.reveal_key(&ReviewKey::Issue(id.clone()), window, cx);
+    }
+
+    pub fn reveal_key(&mut self, key: &ReviewKey, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(row) = self.model.rows.iter().find(|r| &r.summary.key == key).cloned() else {
+            return;
+        };
+        if !self
+            .visible
+            .iter()
+            .any(|i| self.rows.get(*i).is_some_and(|r| &r.summary.key == key))
+        {
+            self.clear(window, cx);
+            if row.summary.outcome != Outcome::Open {
+                self.filters.status = Status::Closed;
+            }
+            self.collapsed.retain(|g| *g != row.group);
+            self.relist(cx);
+        }
+        self.select(Some(key.clone()), cx);
+        self.show_detail(window, cx);
+    }
+
+    pub fn diagnostics(&mut self, doc: Document, window: &mut Window, cx: &mut Context<Self>) {
+        self.clear(window, cx);
+        self.filters.scope = Scope::Document(doc);
+        self.filters.checks = true;
+        self.collapsed
+            .retain(|g| !matches!(g, Group::Spelling | Group::Grammar));
+        self.relist(cx);
+        self.focus(window, cx);
+    }
+
+    pub fn imported(&mut self, id: String, key: &ReviewKey, window: &mut Window, cx: &mut Context<Self>) {
+        self.clear(window, cx);
+        self.filters.import = Some(id);
+        self.collapsed.retain(|g| *g != Group::Feedback);
+        self.relist(cx);
+        self.reveal_key(key, window, cx);
+    }
+
+    fn clear(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.filters = Filters::default();
+        self.search.update(cx, |input, cx| input.set_value("", window, cx));
+        self.relist(cx);
+    }
+
+    pub fn view_state(&self) -> toml::Table {
+        let mut state = toml::Table::new();
+        state.insert("order".into(), self.order.label().into());
+        state.insert(
+            "collapsed".into(),
+            toml::Value::Array(self.collapsed.iter().map(|g| g.label().into()).collect()),
+        );
+        state
+    }
+
+    pub fn restore_view_state(&mut self, state: &toml::Table, cx: &mut Context<Self>) {
+        self.order = [Order::Priority, Order::Reading, Order::Newest]
+            .into_iter()
+            .find(|o| Some(o.label()) == state.get("order").and_then(toml::Value::as_str))
+            .unwrap_or_default();
+        if let Some(groups) = state.get("collapsed").and_then(toml::Value::as_array) {
+            self.collapsed = Group::ALL
+                .into_iter()
+                .filter(|g| groups.iter().any(|v| v.as_str() == Some(g.label())))
+                .collect();
+        }
+        self.relist(cx);
+    }
+}

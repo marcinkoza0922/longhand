@@ -56,6 +56,21 @@ the suggestion file. Phase 3 connects the shared projection to the workspace.
 
 ## 3. Connect one workspace review model and page
 
+The Issues document uses the shared projection for saved feedback, with
+live scene annotations, available editor checks and stale records. The
+binder counts open saved feedback. Search and Highlights remain below the
+editor. The Review inspector links to the same keys. Returned drafts open
+at the first imported item. The agent profile passed 2,392 tests with
+eight skipped. Both lints passed. Desktop checks covered Back and opening
+a source beside Issues. Headless captures covered light, dark and high
+contrast.
+
+Remaining work on this page includes adding and repairing locations from
+detail, showing the current value beside conflicting suggestions, and
+sharing decision controls with the inspector. Stage priority currently
+uses reading order. The full project check and stage work follow in phases
+5 and 6. The desktop check covered the default scale and Standard keys.
+
 - Follow [Issues page and navigation](issues-page.md). Replace
   `story/findings_view/` with the Issues document. Reuse
   `workspace/{story_doc,doc,open,save,panes,startup,review,external}.rs`,

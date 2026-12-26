@@ -125,6 +125,7 @@ impl Workspace {
                     }
                     this.finish_codex_edit(&entity_id, alias_renames, window, cx);
                 }
+                EntitySheetEvent::DiagnosticsChanged => {this.review_dirty=true;cx.notify();}
                 EntitySheetEvent::SelectionChanged => cx.notify(),
                 EntitySheetEvent::OpenEntity { id, to_side } => this.open_linked(id, *to_side, window, cx),
                 EntitySheetEvent::OpenManuscript(item) => this.go_to(item.clone(), false, window, cx),

@@ -63,7 +63,7 @@ pub const DEFAULT_CONFIG: &str = r#"# Longhand user configuration (~/.config/lon
 # Parent folder for new projects and Open project. Empty uses Documents/Longhand Projects.
 # projects_dir = ""
 # View opened inside a project (projects can override this):
-# "last-position", "progress", "timeline", "findings", "corkboard", "outline", or "none".
+# "last-position", "progress", "timeline", "issues", "corkboard", "outline", or "none".
 # open = "last-position"
 # What opens when Longhand starts without a project: "welcome" or "last-project".
 # launch = "welcome"

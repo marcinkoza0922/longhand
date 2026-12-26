@@ -44,11 +44,12 @@ impl Workspace {
         }
         let open = self.pane.open.as_ref()?;
         match &open.doc {
-            Doc::Timeline(_) | Doc::Knowledge(_) | Doc::Findings(_) | Doc::Manuscript(_) => {
+            Doc::Timeline(_) | Doc::Knowledge(_) | Doc::Manuscript(_) => {
                 self.pane.story_selection.clone().or_else(|| {
                     matches!(open.target, BinderRef::Section(_)).then(|| open.target.clone())
                 })
             }
+            Doc::Issues(_) => None,
             Doc::Scene(_)
             | Doc::Entity(_)
             | Doc::Note(_)

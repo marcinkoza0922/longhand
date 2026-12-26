@@ -31,13 +31,13 @@ fn explanation(item: &Item) -> &'static str {
         return "This comment will be attached to the passage you chose.";
     }
     match item.group {
-        Group::Edit => "Apply or reject the suggestion later in Project review.",
+        Group::Edit => "Accept or reject the suggestion later in Issues.",
         Group::Comment => "This comment can be added on its own.",
         Group::Ambiguous => "Check the scene, paragraph and surrounding words before confirming a match.",
         Group::Conflict => "The passage changed. Compare all three versions before editing the scene yourself.",
         Group::Unmatched => "There is no safe match. No suggestion will be made.",
         Group::AlreadyApplied => "The draft already contains this change.",
-        Group::Imported => "Already added to Project review, including items you closed.",
+        Group::Imported => "Already added to Issues, including items you closed.",
     }
 }
 
@@ -103,7 +103,6 @@ impl Preview {
         if self.choices.is_empty() {
             return;
         }
-        window.close_dialog(cx);
         // A closed workspace cannot accept the selected notes.
         self.workspace.update(cx, |ws, cx| ws.import_selected(self, window, cx)).ok();
     }
@@ -146,7 +145,7 @@ impl Preview {
         let toggle = match (selected, item.group) {
             (Some(_), _) => "Remove from selection",
             (None, Group::Ambiguous) => "Confirm match…",
-            (None, _) => "Select for Project review",
+            (None, _) => "Select for Issues",
         };
         let muted = cx.theme().muted_foreground;
         let version = |title: &'static str, text: &str| {
@@ -262,7 +261,7 @@ impl Render for Preview {
                 div()
                     .text_xs()
                     .text_color(muted)
-                    .child("Arrows to move · Space to select · Ctrl+Enter to add to Project review · Prose stays unchanged"),
+                    .child("Arrows to move · Space to select · Ctrl+Enter to add to Issues · Prose stays unchanged"),
             )
             .child(
                 actions
@@ -278,7 +277,7 @@ impl Render for Preview {
                             Button::new("return-add")
                                 .primary()
                                 .disabled(self.choices.is_empty())
-                                .label(format!("Add to Project review ({})", self.choices.len()))
+                                .label(format!("Add to Issues ({})", self.choices.len()))
                                 .on_click(cx.listener(|this, _, window, cx| this.confirm(window, cx))),
                         ),
                     ),

@@ -37,8 +37,8 @@ fn familiar_searches_find_the_renamed_views(cx: &mut TestAppContext) {
         ("read", "Continuous draft"),
         ("Read the manuscript", "Continuous draft"),
         ("review mode", "Review mode"),
-        ("review", "Project review"),
-        ("review proposals", "Project review"),
+        ("review", "Open issues"),
+        ("review proposals", "Open issues"),
     ] {
         cx.simulate_keystrokes("ctrl-shift-p");
         cx.run_until_parked();
@@ -109,7 +109,7 @@ fn commands_that_cannot_run_are_dimmed_and_last(cx: &mut TestAppContext) {
         "(Add comment…)",
         "(Suggest a replacement…)",
         "(Reply to comment…)",
-        "(Accept selected proposal)",
+        "(Accept selected suggestion in Issues)",
         "(Next revision mark)",
         "(Delete finding…)",
     ] {

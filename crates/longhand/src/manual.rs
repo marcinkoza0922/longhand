@@ -58,7 +58,7 @@ pub const CONTEXT_HELP: &[(&str, &str)] = &[
     ("TimelineView", "story.md#the-timeline"),
     ("KnowledgeView", "story.md#the-knowledge-matrix"),
     ("ThreadGraph", "story.md#the-thread-graph"),
-    ("FindingsView", "story.md#findings"),
+    ("IssuesView", "story.md#issues"),
     ("Corkboard", "planning.md#the-corkboard"),
     ("Outline", "planning.md#the-outline"),
     ("ReadingPage", "planning.md#continuous-draft"),
@@ -69,7 +69,7 @@ pub const CONTEXT_HELP: &[(&str, &str)] = &[
     ("SceneEditor", "writing.md"),
     ("Inspector", "structure.md#the-inspector"),
     ("Search", "writing.md#find-and-replace-in-the-project"),
-    ("BottomPanel", "agents.md#project-review"),
+    ("BottomPanel", "story.md#issues"),
     ("Binder", "structure.md#the-binder"),
     ("Workspace", "getting-started.md"),
 ];

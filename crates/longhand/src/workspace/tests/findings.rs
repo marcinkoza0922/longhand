@@ -206,7 +206,7 @@ fn deleting_one_asks_first(cx: &mut TestAppContext) {
 #[gpui::test]
 fn passages_open_in_their_scenes(cx: &mut TestAppContext) {
     let (_dir, _root, id, workspace, cx) = setup(cx);
-    open(&workspace, BinderRef::View(StoryView::Findings), cx);
+    open(&workspace, BinderRef::View(StoryView::Issues), cx);
     run(cx, "enter");
     assert_eq!(place(&workspace, cx), Some(("untitled-scene".into(), 0..16)), "the first passage, selected");
     let focused = workspace.update_in(cx, |ws, window, cx| {
@@ -249,13 +249,20 @@ fn a_passage_that_lost_its_text_is_placed_again(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_inspector_shows_the_selected_finding(cx: &mut TestAppContext) {
+fn issues_shows_the_selected_issue_without_inspector_duplication(cx: &mut TestAppContext) {
     let (_dir, _root, id, workspace, cx) = setup(cx);
-    open(&workspace, BinderRef::View(StoryView::Findings), cx);
-    let Subject::Finding(info) = subject(&workspace, cx) else { panic!("the finding is shown") };
-    assert_eq!((info.id, info.author.as_str()), (id, "claude (agent)"));
-    let passages: Vec<_> = info.passages.iter().map(|p| (p.scene.as_str(), p.quote.as_str(), p.note.as_str())).collect();
-    assert_eq!(passages, [("Untitled scene", "The tide was out", "Low water"), ("Dock", "The tide was in", "")]);
+    open(&workspace, BinderRef::View(StoryView::Issues), cx);
+    assert!(matches!(subject(&workspace,cx),Subject::None));
+    workspace.read_with(cx,|ws,cx|{
+        let page=ws.issues().unwrap();
+        let row=page.read(cx).row().unwrap();
+        assert_eq!(row.summary.key,longhand_core::review::ReviewKey::Issue(id));
+        assert_eq!(row.author,"claude (agent)");
+        assert_eq!(row.labels,["Untitled scene","Dock"]);
+        assert_eq!(row.summary.locations[0].excerpt,"The tide was out");
+        assert_eq!(row.summary.locations[1].excerpt,"The tide was in");
+        assert!(row.evidence.iter().any(|e|e=="Low water"));
+    });
 }
 
 #[gpui::test]
@@ -314,7 +321,7 @@ fn the_view_follows_decisions_and_the_binder_the_view(cx: &mut TestAppContext) {
     open(&workspace, BinderRef::Finding(id.clone()), cx);
     let shown = |workspace: &Entity<Workspace>, cx: &mut VisualTestContext| {
         workspace.read_with(cx, |ws, cx| {
-            let Some(Doc::Findings(view)) = ws.pane.open.as_ref().map(|open| &open.doc) else { panic!("the findings are open") };
+            let Some(Doc::Issues(view)) = ws.pane.open.as_ref().map(|open| &open.doc) else { panic!("the findings are open") };
             let in_binder = ws.binder.read(cx).selected_item().and_then(|item| BinderRef::parse(&item.id));
             (view.read(cx).selected(), in_binder)
         })

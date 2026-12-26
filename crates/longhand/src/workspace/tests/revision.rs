@@ -117,6 +117,7 @@ fn a_pass_started_by_name_marks_edits_and_is_remembered(cx: &mut TestAppContext)
         assert!(cx.debug_bounds("revision-pass").is_some(), "the status bar names it");
 
         // Typing is marked; saving writes the mark.
+        workspace.update_in(cx,|ws,w,cx|ws.open_scene(longhand_core::Slug::new("untitled-scene").unwrap(),true,w,cx));
         set_cursor(&workspace, PROSE.len(), cx);
         cx.simulate_input(" Not yet.");
         assert_eq!(marks(&workspace, cx), vec![(" Not yet.".into(), String::new(), id.clone())]);

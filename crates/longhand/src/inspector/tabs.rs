@@ -36,7 +36,7 @@ impl InspectorTab {
         match self {
             Self::Details => "Details",
             Self::Story => "Story",
-            Self::Review => "Scene review",
+            Self::Review => "Review",
         }
     }
 
@@ -250,7 +250,7 @@ impl Inspector {
         self.focus.focus(window, cx);
     }
 
-    fn switch_tab(&mut self, tab: InspectorTab, cx: &mut Context<Self>) {
+    pub(super) fn switch_tab(&mut self, tab: InspectorTab, cx: &mut Context<Self>) {
         if self.tab != tab {
             self.tab = tab;
             cx.emit(InspectorEvent::TabChanged(tab));
@@ -274,7 +274,7 @@ impl Inspector {
             .annotations
             .as_ref()
             .map_or((0, 0), |list| (list.open.len(), list.orphaned.len()));
-        let review_count = open_notes + info.findings.len() + orphaned;
+        let review_count = if self.feedback.is_empty(){open_notes + info.findings.len() + orphaned}else{self.feedback.iter().filter(|r|r.summary.outcome==longhand_core::review::Outcome::Open).count()};
         let review_alert = !info.findings.is_empty() || orphaned > 0;
 
         let mut tabs = h_flex().flex_1().min_w_0().h_full().gap_0p5();

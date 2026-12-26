@@ -134,6 +134,7 @@ fn open(
                     EntitySheetEvent::EditStarted => "edit started".into(),
                     EntitySheetEvent::SaveRequested => "save requested".into(),
                     EntitySheetEvent::EditFinished => "edit finished".into(),
+                    EntitySheetEvent::DiagnosticsChanged => return,
                     EntitySheetEvent::SelectionChanged => "selection".into(),
                     EntitySheetEvent::OpenEntity { id, .. } => format!("open {id}"),
                     EntitySheetEvent::OpenManuscript(item) => format!("open {}", item.id()),

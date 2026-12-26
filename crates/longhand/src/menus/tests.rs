@@ -158,7 +158,7 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
         cx.set_global(crate::editor::ProseSelection::default());
         let story = find(&menus, "Story");
         let story_labels = labels(story);
-        assert!(story_labels.contains(&"Project Review".to_owned()));
+        assert!(story_labels.contains(&"Issues".to_owned()));
         assert_eq!(story_labels.first().map(String::as_str), Some("New Codex Entry…"));
         assert!(!story_labels.iter().any(|l| l.starts_with("New ") && l != "New Codex Entry…"), "{story_labels:?}");
         assert!(story_labels.contains(&"Unlink Entry".to_owned()));
@@ -195,18 +195,11 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
                 "Delete Pass…"
             ]
         );
-        assert_eq!(
-            labels(submenu(story, "Proposals")),
-            ["Accept Proposal", "Reject Proposal", "Undo Agent Task…"]
-        );
-        assert_eq!(
-            labels(submenu(story, "Findings")).len(),
-            7,
-            "the six commands on findings"
-        );
+        assert!(labels(story).iter().any(|label| label == "Report Issue…"));
+        assert!(labels(story).iter().any(|label| label == "Accept Suggestion in Issues"));
         assert_eq!(
             labels(submenu(story, "Agent")),
-            ["Open Agent", "Choose Agent…", "-", "Agent Instructions…"]
+            ["Undo Agent Task…", "Open Agent", "Choose Agent…", "-", "Agent Instructions…"]
         );
         let help = labels(find(&menus, "Help"));
         assert_eq!(help, ["Manual", "Search Manual", "Keyboard Reference", "-", "Open the Sample Novel", "-", "About Longhand…"]);

@@ -26,7 +26,7 @@ events, facts, threads and calendars.
   adds the POV and reader at this scene and a review of changed sources.
   For an event, fact or thread:
   what refers to it.
-- **Project review** includes a **Stale** section after the notes: each stale record
+- **Issues** includes a **Stale records** section after the notes: each stale record
   with the scenes that changed; activating one opens it.
 - The open view and its modes (order, lanes, scrubber position) are kept
   in UI state.
@@ -92,14 +92,14 @@ against what the app writes.
 
 ## As built
 
-Settled while building it (inspector, binder, Project review, staleness):
+Settled while building it (inspector, binder, Issues, staleness):
 
 - **Inspector subject.** The open document; with a story view open, the
   item selected in it (`StoryEvent::Selected`), kept in the workspace and
   cleared when another document opens. A scene selected in a view is
   edited in the inspector like the open one (its edits are saved with the
   next save, before the selection moves on). An event, fact or thread
-  shows a header (kind, provenance), **Stale** if it is (the changed
+  shows a header (kind, provenance), **Stale records** if it is (the changed
   scenes as links, deleted ones as text, and Mark up to date),
   **Details** (event: when, participants, location, threads, shown in,
   leads to, summary; fact: truth, each character with their last state;
@@ -126,7 +126,7 @@ Settled while building it (inspector, binder, Project review, staleness):
 - **Staleness** is kept as a set in the workspace, recomputed after a
   scene's prose is saved, after story, Codex, structure and outside
   changes, and after Mark up to date; only when the set differs do the
-  binder's marks, the inspector, Project review and the open entity sheet
+  binder's marks, the inspector, Issues and the open entity sheet
   change. The binder isn't rebuilt for it: a stale record's row shows
   "● stale" (the word, so color isn't the only sign), and a collapsed
   group "● N stale".
@@ -138,11 +138,11 @@ Settled while building it (inspector, binder, Project review, staleness):
   (the writer's edits don't touch them).
 - **Entity sheet header**: "● Scenes changed since this was written: …"
   and a Mark up to date button, under the type and provenance.
-- **Stale** in **Project review** comes after the notes: a row per stale
+- **Stale records** in **Issues** comes after the notes: a row per stale
   record (name, kind, “Source scenes · …”), entities first, then events,
   facts and threads, each by id; the detail lists the scenes, changed or
   deleted. Activating a row opens the record with the keyboard left in
-  Project review (as for a proposal); `F7`/`]r` opens it with the keyboard in it
+  Issues (as for a proposal); `F7`/`]r` opens it with the keyboard in it
   (as for a note).
 - **Binder**: events in story order (`Project::timeline().story`): dated
   ones by time, then the undated in reading order, then those no scene

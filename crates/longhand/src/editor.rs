@@ -100,6 +100,7 @@ pub enum SceneEditorEvent {
     /// Annotations changed without the text changing (a comment was added,
     /// a suggestion rejected): they need saving.
     AnnotationsChanged,
+    DiagnosticsChanged,
     /// The writer asked to add a name to the Codex.
     Create(crate::create::Create),
     /// The writer asked to make a name in the text another name of an entry.
@@ -126,7 +127,7 @@ impl SceneEditorEvent {
     /// change, which can also come from outside it.
     pub fn is_request(&self) -> bool {
         match self {
-            Self::Changed | Self::SelectionChanged | Self::AnnotationsChanged | Self::Focused
+            Self::Changed | Self::SelectionChanged | Self::AnnotationsChanged | Self::DiagnosticsChanged | Self::Focused
             | Self::HeightChanged | Self::BoundaryUp | Self::BoundaryDown => false,
             Self::TitleChanged(_) | Self::OpenEntity { .. } | Self::Create(_) | Self::AddAlias(..)
             | Self::Finding(_) | Self::AddToDictionary(_) | Self::AddToLanguageLexicon(_)

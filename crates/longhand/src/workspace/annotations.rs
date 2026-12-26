@@ -90,7 +90,7 @@ impl Workspace {
             | Doc::Note(_)
             | Doc::Timeline(_)
             | Doc::Knowledge(_)
-            | Doc::Findings(_)
+            | Doc::Issues(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
             | Doc::Research(_)

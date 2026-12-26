@@ -281,7 +281,7 @@ impl Workspace {
                 });
             }
             Doc::Calendar(editor) => editor.update(cx, |editor, cx| editor.project_changed(&self.project, cx)),
-            Doc::Timeline(_) | Doc::Knowledge(_) | Doc::Findings(_) | Doc::Progress(_) | Doc::Manuscript(_) => {
+            Doc::Timeline(_) | Doc::Knowledge(_) | Doc::Issues(_) | Doc::Progress(_) | Doc::Manuscript(_) => {
                 self.refresh_open_view(cx);
             }
             Doc::Research(_) | Doc::Manual(_) | Doc::History(_) | Doc::Import(_) => {}

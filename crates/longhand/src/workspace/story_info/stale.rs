@@ -12,7 +12,7 @@ use longhand_core::story::stale::StaleReason;
 
 use super::{Doc, Workspace, binder_ref, record_ref};
 use crate::binder::BinderRef;
-use crate::bottom_panel::StaleItem;
+use crate::story::issues_view::StaleItem;
 use crate::inspector::StaleScene;
 
 impl Workspace {
@@ -82,7 +82,7 @@ impl Workspace {
             .map(|stale| {
                 let (name, kind, target) = self.describe_record(&stale.record);
                 StaleItem {
-                    key: binder_ref(&stale.record).id().to_string(),
+                    record: stale.record.clone(),
                     name,
                     kind,
                     target,

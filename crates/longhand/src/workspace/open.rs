@@ -176,6 +176,7 @@ impl Workspace {
                     let words_changed = this.shown_scene_words.get() != Some(editor.read(cx).words());
                     this.schedule_save_prose(started || words_changed, window, cx);
                 }
+                SceneEditorEvent::DiagnosticsChanged => {this.review_dirty=true;cx.notify();}
                 SceneEditorEvent::AnnotationsChanged => this.editor_annotations_changed(window, cx),
                 SceneEditorEvent::SelectionChanged => cx.notify(),
                 SceneEditorEvent::OpenEntity { id, to_side } => this.open_linked(id, *to_side, window, cx),
@@ -213,7 +214,6 @@ impl Workspace {
         .detach();
         self.restore_cursor(&target, &editor, window, cx);
         self.set_open(OpenDoc { target, doc: Doc::Scene(editor), _subscription: subscription }, cx);
-        self.story_doc.set_open_findings(self.project.open_findings(), cx);
         if focus {
             self.focus_open(window, cx);
         }
@@ -368,7 +368,7 @@ impl Workspace {
                 // Entity names show in the story views and sheets.
                 Doc::Timeline(_)
                 | Doc::Knowledge(_)
-                | Doc::Findings(_)
+                | Doc::Issues(_)
                 | Doc::Record(_)
                 | Doc::Calendar(_)
                 | Doc::Research(_) | Doc::Manual(_)

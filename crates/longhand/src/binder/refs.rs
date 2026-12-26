@@ -18,7 +18,7 @@ pub enum BinderRef {
     Scene(Slug),
     EntityType(Slug),
     Entity(Slug),
-    /// A standalone view (Timeline, Knowledge, Findings, Progress).
+    /// A standalone view (Timeline, Knowledge, Issues, Progress).
     View(StoryView),
     /// The Project/Manuscript document at one of its views: Corkboard, Outline,
     /// Threads, or Continuous draft (`docs/design/ui/views/manuscript.md`).
@@ -46,26 +46,26 @@ pub enum BinderRef {
 }
 
 /// Standalone analysis/overview views: Timeline & Knowledge (under Codex),
-/// Findings (under Story), and Progress (under View).
+/// Issues (under Story), and Progress (under View).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum StoryView {
     #[default]
     Timeline,
     Knowledge,
     /// Problems found in the story, by agents and the writer.
-    Findings,
+    Issues,
     /// Goals, words a day and sessions (`crate::progress`).
     Progress,
 }
 
 impl StoryView {
-    pub const ALL: [StoryView; 4] = [Self::Timeline, Self::Knowledge, Self::Findings, Self::Progress];
+    pub const ALL: [StoryView; 4] = [Self::Timeline, Self::Knowledge, Self::Issues, Self::Progress];
 
     pub fn key(self) -> &'static str {
         match self {
             Self::Timeline => "timeline",
             Self::Knowledge => "knowledge",
-            Self::Findings => "findings",
+            Self::Issues => "issues",
             Self::Progress => "progress",
         }
     }
@@ -75,12 +75,12 @@ impl StoryView {
     }
 
     /// Where the view lives in pickers and recent items: "Codex › Timeline",
-    /// "Editorial › Findings", "View › Progress".
+    /// "Editorial › Issues", "View › Progress".
     pub fn path(self) -> String {
         match self {
             Self::Timeline => "Codex › Timeline".to_owned(),
             Self::Knowledge => "Codex › Knowledge Matrix".to_owned(),
-            Self::Findings => "Editorial › Findings".to_owned(),
+            Self::Issues => "Editorial › Issues".to_owned(),
             Self::Progress => "View › Progress".to_owned(),
         }
     }

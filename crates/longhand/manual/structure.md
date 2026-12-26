@@ -195,9 +195,9 @@ Switch between the three tabs at the top of the binder.
 
 The Manuscript and Codex headings and their icons have a [color each](appearance.md#thread-colors-and-other-signals). Parts, chapters, types and groups use the ordinary text color, with heavier type for higher levels.
 
-What an agent wrote from scenes that have changed since is marked "● stale", and a collapsed group says how many it holds. The **Findings** group says how many are open.
+What an agent wrote from scenes that have changed since is marked "● stale", and a collapsed group says how many it holds. The fixed **Issues** row counts open feedback across the project.
 
-Clicking any item in the binder — a scene, Codex entry, event, fact, calendar, note, research file or editorial page — opens it in the active pane (the pane you were focused on last). Selecting a scene, a Codex entry or a note with the arrow keys also previews it in the editor while the keyboard stays in the binder, so you can look through scenes quickly. {workspace::OpenItem} opens the selected item and moves the keyboard into it; on a type it opens its schema in Project settings. Clicking the name of a chapter or a part opens it in [Continuous draft](planning.md#continuous-draft). **Manuscript** opens the [manuscript view](planning.md#manuscript-views) you used last. Clicking **Timeline** opens the timeline, **Knowledge Matrix** opens the knowledge matrix, and **Findings** (under **Editorial**) opens the findings view. A click on the chevron beside any group shows what is in it instead. Every other group expands wherever you click it.
+Clicking any item in the binder — a scene, Codex entry, event, fact, calendar, note, research file or editorial page — opens it in the active pane (the pane you were focused on last). Selecting a scene, a Codex entry or a note with the arrow keys also previews it in the editor while the keyboard stays in the binder, so you can look through scenes quickly. {workspace::OpenItem} opens the selected item and moves the keyboard into it; on a type it opens its schema in Project settings. Clicking the name of a chapter or a part opens it in [Continuous draft](planning.md#continuous-draft). **Manuscript** opens the [manuscript view](planning.md#manuscript-views) you used last. Clicking **Timeline** opens the timeline, **Knowledge Matrix** opens the knowledge matrix, and **Issues** (under **Editorial**) opens project feedback. A click on the chevron beside any group shows what is in it instead. Every other group expands wherever you click it.
 
 ### Adding from the binder
 <!-- keywords: plus button, new, create, insert -->
@@ -229,7 +229,7 @@ Right-click a row for its commands. The menu leaves your current page in place. 
 - **Manuscript** offers **New document…**, **New folder…**, **Collate…**, and links to **Corkboard**, **Outline**, **Threads** and **Continuous draft**.
 - A placed folder or document offers **Exclude from draft** / **Include in draft**, **Collation hint…**, **Convert to folder** (on documents), **Rename…**, **Move to…**, **Merge with next document…** (on documents) and **Delete…**.
 - **Codex** offers **New entry…**, **Manage schemas…** and **Show empty types**. A Codex type or subtype offers **New \<type\>…**, **Edit … schema…** (and **Delete…** on subtypes; **Events** also offers **Open timeline**). An entry offers **Rename…**, **Change type…**, **Edit … schema…**, **Move to Notes…** and **Delete…**. **Timeline** and **Knowledge Matrix** offer quick shortcuts to open their view or create an event or fact.
-- **Editorial** includes **Findings** (showing the open findings count).
+- **Editorial** includes **Issues** below the scrolling tree.
 - The rows of **Notes** have [their own commands](notes.md#making-and-arranging-notes).
 
 ### Moving around the binder
@@ -245,7 +245,7 @@ Right-click a row for its commands. The menu leaves your current page in place. 
 | Filter | {workspace::FilterBinder} |
 | Back to the editor | {workspace::FocusEditor} (also `Escape` in Helix and Vim) |
 
-In the Helix and Vim keymaps the leader keys for [pickers](keyboard.md#pickers), Project review and the story views work in the binder too.
+In the Helix and Vim keymaps the leader keys for [pickers](keyboard.md#pickers), Issues and the story views work in the binder too.
 
 ### Filtering
 <!-- keywords: search, find scene, narrow down -->
@@ -273,13 +273,13 @@ The inspector shows the details of what is open. It starts closed in the corkboa
   - **Mentioned in this scene**: the Codex entries the prose names, grouped by top-level type, with how often. Long lists show the top entries first with **Show all**. Click one to open it.
   - **Ambiguous names**: names that more than one entry uses, which aren't linked automatically. See [The Codex](codex.md).
   - **Events shown** and **Based on this scene** list the events the scene depicts and what uses it as a source. **Based on this scene** stays collapsed until you open it or an item becomes stale.
-- **Scene review** shows feedback on this scene. The tab counts open comments and suggestions, orphaned annotations and findings. For feedback across scenes, open [Project review](agents.md#project-review).
+- **Review** shows feedback on this scene. Choose **Show in Issues** to see the discussion and decisions. For feedback across scenes, open [Issues](story.md#issues).
   - **Orphaned** and **Findings** appear first when present, so problems stay at the top. Click a finding passage to go to its text; one whose text is gone has **Place at selection**.
   - **Comments & suggestions**, **Revision marks** and **Closed** list the scene's annotations (**Revision marks** and **Closed** start collapsed). See [comments and suggestions](annotations.md#comments-and-suggestions).
 
 **For a section (act, part or chapter):** its level, rolled-up word count, editable **Synopsis**, **Author** override, and threads.
 
-**For a Codex entry:** whether it is stale, the scenes that mention it, in reading order (**Mentioned in**), and what refers to it (**Referenced by**). Long lists show a filter box and **Show all** toggles so major characters stay easy to scan.
+**For a Codex entry:** choose **Review** for feedback on the entry or its fields. **Details** shows whether it is stale, the scenes that mention it, in reading order (**Mentioned in**), and what refers to it (**Referenced by**). Long lists show a filter box and **Show all** toggles so major characters stay easy to scan.
 
 **For an event, fact or thread:** whether it is stale, its **Details** (an event's time, participants, place and threads; a fact's truth and who knows it; a thread's members) and what refers to it (with a filter box and **Show all** when long).
 

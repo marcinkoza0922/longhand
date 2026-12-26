@@ -11,7 +11,7 @@
 
 pub mod calendar_editor;
 pub mod colors;
-pub mod findings_view;
+pub mod issues_view;
 pub mod knowledge_view;
 pub mod record_sheet;
 pub mod thread_graph;

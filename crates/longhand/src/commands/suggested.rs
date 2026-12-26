@@ -10,7 +10,7 @@ pub(super) const SUGGESTED: &[(&str, &[&str])] = &[
     ("Search", &["workspace::NextSearchResult", "workspace::ReplaceInProject", "workspace::FocusEditor"]),
     (
         "BottomPanel",
-        &["workspace::NextReviewItem", "workspace::AcceptProposal", "workspace::RejectProposal", "workspace::RestoreVersion", "workspace::Checkpoint"],
+        &["workspace::NextReviewItem", "workspace::AcceptReviewSuggestion", "workspace::RejectReviewSuggestion", "workspace::RestoreVersion", "workspace::Checkpoint"],
     ),
     (
         "TimelineView",
@@ -19,8 +19,8 @@ pub(super) const SUGGESTED: &[(&str, &[&str])] = &[
     ("KnowledgeView", &["workspace::TrackCodexFact", "knowledge_view::Activate", "knowledge_view::SwitchOrder"]),
     ("ThreadGraph", &["workspace::NewThread", "workspace::NewEvent", "thread_graph::ToggleSpacing", "thread_graph::ZoomFit"]),
     (
-        "FindingsView",
-        &["workspace::NextFindingPassage", "workspace::ResolveFinding", "workspace::DismissFinding", "findings_view::CycleStatus"],
+        "IssuesView",
+        &["workspace::NextFindingPassage", "workspace::ResolveFinding", "workspace::DismissFinding", "issues_view::CycleStatus"],
     ),
     ("Corkboard", &["workspace::NewScene", "manuscript_view::FilterScenes", "manuscript_view::EditSelected", "workspace::OpenOutline", "workspace::MoveTo"]),
     ("Outline", &["workspace::NewScene", "manuscript_view::FilterScenes", "manuscript_view::SortByColumn", "workspace::OpenCorkboard", "workspace::MoveTo"]),

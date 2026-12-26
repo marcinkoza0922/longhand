@@ -261,6 +261,7 @@ impl EntitySheet {
                     SceneEditorEvent::Focused
                     | SceneEditorEvent::TitleChanged(_)
                     | SceneEditorEvent::OpenEntity { .. }
+                    | SceneEditorEvent::DiagnosticsChanged
                     | SceneEditorEvent::AnnotationsChanged
                     | SceneEditorEvent::Create(_)
                     | SceneEditorEvent::AddAlias(..)
@@ -288,6 +289,7 @@ impl EntitySheet {
                     }
                     SceneEditorEvent::Create(create) => EntitySheetEvent::Create(create.clone()),
                     SceneEditorEvent::AddAlias(id, name) => EntitySheetEvent::AddAlias(id.clone(), name.clone()),
+                    SceneEditorEvent::DiagnosticsChanged => EntitySheetEvent::DiagnosticsChanged,
                     SceneEditorEvent::SelectionChanged => EntitySheetEvent::SelectionChanged,
                     SceneEditorEvent::OpenEntity { id, to_side } => {
                         EntitySheetEvent::OpenEntity { id: id.clone(), to_side: *to_side }
@@ -456,7 +458,6 @@ impl EntitySheet {
         }
     }
 
-    /// Focus the name field (entering Edit mode first if needed).
     pub fn focus_name(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.is_view_mode() {
             self.apply_mode(SheetMode::Edit, true, cx);
@@ -464,12 +465,15 @@ impl EntitySheet {
         self.name.update(cx, |name, cx| name.focus(window, cx));
     }
 
-    /// Focus the first visible field of the form (or the summary, or the name
-    /// if the type has none that takes focus directly).
     pub fn focus_fields(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.is_view_mode() {
-            self.apply_mode(SheetMode::Edit, true, cx);
-        }
+        self.focus_feedback_field(None,window,cx);
+    }
+
+    pub fn focus_feedback_field(&mut self,key:Option<&str>,window:&mut Window,cx:&mut Context<Self>){
+        if key==Some("name"){return self.focus_name(window,cx);}
+        if self.is_view_mode(){self.apply_mode(SheetMode::Edit,true,cx);}
+        self.form_open=true;
+        self.fields_collapsed=false;
         let handle_of = |field: &Field| match &field.control {
             Control::Line(input) => Some(input.read(cx).focus_handle(cx)),
             Control::Long(input) => Some(input.read(cx).focus_handle(cx)),
@@ -485,7 +489,8 @@ impl EntitySheet {
             .filter(|(ix, _)| self.is_field_visible(*ix))
             .find_map(|(_, field)| handle_of(field));
         let summary = self.summary_index().and_then(|ix| self.fields.get(ix)).and_then(handle_of);
-        match first_visible.or(summary) {
+        let target=key.and_then(|key|self.fields.iter().find(|field|field.def.key==key)).and_then(handle_of);
+        match target.or(first_visible).or(summary) {
             Some(handle) => handle.focus(window, cx),
             // A note's name isn't edited here.
             None if self.note.is_some() => self.focus(window, cx),

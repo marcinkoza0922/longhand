@@ -7,7 +7,7 @@ use gpui_kit::*;
 
 use crate::binder::{ManuscriptView, StoryView};
 use crate::workspace::{
-    OpenCorkboard, OpenFindings, OpenKnowledge, OpenOutline, OpenProgress, OpenReading, OpenThreads, OpenTimeline,
+    OpenCorkboard, OpenIssues, OpenKnowledge, OpenOutline, OpenProgress, OpenReading, OpenThreads, OpenTimeline,
 };
 
 /// A view of a document that has several.
@@ -31,7 +31,7 @@ impl DocumentView for StoryView {
         match self {
             Self::Timeline => Box::new(OpenTimeline),
             Self::Knowledge => Box::new(OpenKnowledge),
-            Self::Findings => Box::new(OpenFindings),
+            Self::Issues => Box::new(OpenIssues),
             Self::Progress => Box::new(OpenProgress),
         }
     }
