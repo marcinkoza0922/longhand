@@ -1,5 +1,4 @@
 //! The project workspace: binder, editor and status bar.
-
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
@@ -94,6 +93,7 @@ pub struct Workspace {
     /// The sizes of the three panels around the editor.
     panels: panels::Panels,
     /// Review's items are stale; rebuilt on the next render.
+    pending_location: Option<(Slug, Slug)>,
     review_dirty: bool,
     /// Entity names for links, and short descriptions of entities.
     linker: Rc<longhand_core::mentions::Linker>,
@@ -275,6 +275,7 @@ impl Workspace {
             history_view,
             show_bottom_panel: restored.show_bottom_panel,
             panels: panels::Panels::new(&restored, cx),
+            pending_location: None,
             review_dirty: true,
             linker,
             edit_baselines: BTreeMap::new(),

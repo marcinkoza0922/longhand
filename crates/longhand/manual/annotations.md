@@ -51,7 +51,7 @@ project and stay out of manuscript exports and agent annotation lists.
 <!-- keywords: note, annotate, remark, margin note -->
 
 Select a passage in the active scene, then click **Comment…** on the
-editorial toolbar or choose **Story › Comment…**
+editorial toolbar or choose **Story › Add Comment…**
 ({scene_editor::AddComment}) or **Add comment…** in the inspector.
 Type the comment and press
 Ctrl+Enter, or click **Comment**. In this box Enter starts a new line, so a
@@ -63,12 +63,15 @@ gutter to the left of the line.
 ### Suggesting a replacement
 <!-- keywords: track changes, tracked change, propose edit, redline -->
 
-Select the text in the active scene and choose **Story › Suggestion…**
+Select the text in the active scene and choose **Story › Suggest Change…**
 ({scene_editor::AddSuggestion}). The box starts with the text as it is;
 change it to what you'd write instead, and press Ctrl+Enter. The text is
 underlined until the suggestion is applied or rejected.
 
-Both commands need selected scene text. One character is enough.
+For a comment, select at least one character. To suggest an insertion,
+place the cursor where the new text belongs. To suggest a deletion, clear
+the proposed text. Add a reason or choose a related issue if useful.
+In Continuous draft, keep the selection in one scene.
 In Helix or Vim, press `v` to select the character under the cursor.
 The dialog quotes the passage as it appears in your current view. The
 replacement field includes any Markdown formatting in the selection.
@@ -81,7 +84,7 @@ Rest the mouse on annotated text to see its card:
 - A **comment** shows the thread, who wrote each note and when, with
   **Reply**, **Resolve** and **Delete**.
 - A **suggestion** shows the original struck through beside the
-  replacement, with **Apply** and **Reject**.
+  replacement, with **Accept** and **Reject**.
 
 The same actions are commands, which act on the annotation whose card is
 showing, or else the one under the cursor:

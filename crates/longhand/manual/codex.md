@@ -335,6 +335,30 @@ Longhand uses timed changes across the app:
   Escape in a field does too. Shift+Tab from the prose returns to the fields
   above it.
 
+### Reviewing an entry
+
+Choose **Review** in the entry header. Its count includes open feedback on
+the entry, its fields and Notes. Right-click a field label for the same
+commands on that field. Click a field’s count to see its feedback. Use
+**Show all** to return to the entry.
+
+Select text in Notes or a text field to comment on those words or suggest
+a replacement. Otherwise, use **Add comment…**, **Suggest change…** or
+**Report issue…** on the focused field or the whole entry. Check the target
+in the dialog. A proposed field change uses a separate copy of the controls.
+For an entry, edit the proposed values and Notes together. Choose **Suggest**
+to save the proposal or **Cancel** to discard it.
+
+Review the proposed values in the inspector or choose **Show in Issues**.
+**Accept** applies the changes together. If a proposed value has changed,
+review the source and make a fresh suggestion. **Reject** closes the
+suggestion. A proposed name change leaves manuscript wording for the
+[separate rename workflow](#updating-the-manuscript-after-editing-a-codex-entry).
+
+Entry comments and text suggestions live in `entry-annotations/`. Leaving
+feedback keeps the entry’s authorship. Accepting an edit uses the same
+ownership rules as editing the entry.
+
 ### What an entry looks like on disk
 <!-- keywords: file format, toml -->
 

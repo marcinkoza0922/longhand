@@ -10,6 +10,8 @@ use super::SceneEditor;
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct ProseSelection {
     pub scene: bool,
+    pub entry:bool,
+    pub insertion:bool,
     pub highlight: bool,
     pub nonblank: bool,
     pub codex_entry: bool,
@@ -27,9 +29,10 @@ impl ProseSelection {
             "scene_editor::ToggleHighlight" | "scene_editor::ChooseHighlightColor" if !self.highlight => {
                 Some("in a scene or Review mode")
             }
-            "scene_editor::AddComment" | "scene_editor::AddSuggestion" if !self.scene => {
+            "scene_editor::AddComment" if !self.scene && !self.entry => {
                 Some("with text selected in a scene")
             }
+            "scene_editor::AddSuggestion" if !self.scene && !self.entry && !self.insertion => Some("in a scene or Codex entry"),
             "workspace::MoveToCuts" if !self.scene || !self.nonblank => Some("with prose selected in a scene"),
             "workspace::SendSelectionToNotes" if !self.nonblank => Some("with prose selected"),
             "scene_editor::GoToEntity" | "scene_editor::DontLinkHere" if !self.codex_entry => Some("on a linked name"),
@@ -44,9 +47,9 @@ impl SceneEditor {
         let highlight = self.can_highlight();
         let codex_entry = self.target_at(self.selection(cx).start).is_some_and(|t| t.is_name());
         let Some(text) = self.text.get(self.passage_range(cx)).filter(|t| !t.is_empty()) else {
-            return ProseSelection { highlight, codex_entry, ..ProseSelection::default() };
+            return ProseSelection { insertion:self.annotations.enabled(), highlight, codex_entry, ..ProseSelection::default() };
         };
-        ProseSelection { highlight, scene: self.annotations.enabled(), nonblank: !text.trim().is_empty(), codex_entry }
+        ProseSelection { highlight, entry:false,insertion:false, scene: self.annotations.enabled(), nonblank: !text.trim().is_empty(), codex_entry }
     }
 
     /// Quote what was highlighted, omitting the formatting hidden by this

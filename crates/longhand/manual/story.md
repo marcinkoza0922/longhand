@@ -637,11 +637,16 @@ In the inspector, on the card in the text, under **Story** or in **Issues**:
 
 ### Noting your own
 
-Select the text in a scene and choose **Story › Report Issue…**, pick the kind, and write what is
-wrong. **Add to Issue…** adds the selected text to an open
-finding as another passage. **Report issue…** in an empty Issues page asks
-which scene the finding is about first, and opens it for you to select the
-text.
+Select text in a scene and choose **Story › Report Issue…**. Pick a kind,
+write a summary and optionally add evidence or mark the issue **Uncertain**.
+In a Codex entry, use **Review** or right-click a field label. An issue can
+start with a single entry or field.
+
+Use **Add to issue…** on another source to connect it to the same problem.
+In **Issues**, choose **Add location…** to pick an entry, field or scene.
+For a scene, select the passage and choose **Add to issue…** to return to
+that issue. Add a location note if useful. Choose **Suggest change…** on
+an open issue to propose a correction to one of its locations.
 
 Passages move with the text as you edit. If you delete a passage's text,
 the finding says so: the scene's inspector lists it under **Findings**,

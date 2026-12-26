@@ -56,12 +56,12 @@ impl Workspace {
                 .menu("Copy", Box::new(CopySelection))
                 .separator()
                 .menu("Add comment…", Box::new(AddComment))
-                .menu("Suggest a replacement…", Box::new(AddSuggestion))
+                .menu("Suggest change…", Box::new(AddSuggestion))
                 .menu(highlight_label, Box::new(ToggleHighlight))
                 .menu("Highlight color…", Box::new(ChooseHighlightColor))
                 .separator()
-                .menu("New finding from selection…", Box::new(NewFinding))
-                .menu("Add selection to finding…", Box::new(AddToFinding))
+                .menu("Report issue…", Box::new(NewFinding))
+                .menu("Add to issue…", Box::new(AddToFinding))
                 .separator()
                 .menu("Edit passage", Box::new(EditPassage));
         } else {

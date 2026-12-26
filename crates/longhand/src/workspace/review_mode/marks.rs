@@ -6,15 +6,12 @@ use std::ops::Range;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind};
-use longhand_core::issue::{IssueKind, MAX_SUMMARY, PlacedIssue};
+use longhand_core::annotation::Kind;
 
 use super::{ReviewSession, Workspace};
 use crate::binder::BinderRef;
-use crate::editor::annotations::excerpt;
 use crate::picker::{Picker, PickerItem};
 
-const QUOTE_CHARS: usize = 60;
 
 impl ReviewSession {
     /// Resolve the current selection into a single `(scene, range)`.
@@ -63,7 +60,7 @@ impl Workspace {
         Ok(())
     }
 
-    pub(super) fn sync_review_scene(&mut self, scene: &Slug, cx: &mut Context<Self>) {
+    pub(in crate::workspace) fn sync_review_scene(&mut self, scene: &Slug, cx: &mut Context<Self>) {
         self.refresh_review_mode_marks(Some(scene), cx);
         for open in self.panes().filter_map(|pane| pane.open.as_ref()) {
             if let Some(editor) = Self::review_editor(open, scene, cx) {
@@ -76,190 +73,11 @@ impl Workspace {
         self.schedule_commit(cx);
     }
 
-    pub(in crate::workspace) fn review_mode_comment(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(session) = &self.review_mode.open else { return };
-        let (scene, range) = match session.selected_target() {
-            Ok(target) => target,
-            Err(error) => return self.review_message(error, cx),
-        };
-        let quote = session
-            .content
-            .sources
-            .get(&scene)
-            .and_then(|s| s.get(range.clone()))
-            .unwrap_or_default();
-        let detail = format!("On “{}”", excerpt(quote, QUOTE_CHARS));
-        self.prompt_text(
-            "Add a comment",
-            detail,
-            String::new(),
-            "Comment",
-            move |this, body, _, cx| {
-                let body = body.trim();
-                if body.is_empty() {
-                    return Err("A comment needs some text.".into());
-                }
-                this.verify_review_target(&scene, &range, cx)?;
-                let Some(file) = this.project.scene(&scene) else {
-                    return Err("Scene no longer exists.".into());
-                };
-                let mut notes = this.project.annotations(&scene);
-                let mut comment = Annotation::new(Kind::Comment, AUTHOR_HUMAN);
-                comment.body = body.to_owned();
-                notes.add(comment, Some(range.clone()), file.prose());
-                this.project.set_annotations(&scene, notes).map_err(|e| e.to_string())?;
-                this.sync_review_scene(&scene, cx);
-                this.review_message("Comment saved.", cx);
-                Ok(())
-            },
-            window,
-            cx,
-        );
-    }
-
-    pub(in crate::workspace) fn review_mode_suggest(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(session) = &self.review_mode.open else { return };
-        let (scene, range) = match session.selected_target() {
-            Ok(target) => target,
-            Err(error) => return self.review_message(error, cx),
-        };
-        let source = session
-            .content
-            .sources
-            .get(&scene)
-            .and_then(|s| s.get(range.clone()))
-            .unwrap_or_default()
-            .to_owned();
-        let detail = format!("Replace “{}” with", excerpt(&source, QUOTE_CHARS));
-        self.prompt_text(
-            "Suggest a replacement",
-            detail,
-            source.clone(),
-            "Suggest",
-            move |this, replacement, _, cx| {
-                if replacement == source {
-                    return Err("The replacement is the same as the text.".into());
-                }
-                this.verify_review_target(&scene, &range, cx)?;
-                let Some(file) = this.project.scene(&scene) else {
-                    return Err("Scene no longer exists.".into());
-                };
-                let mut notes = this.project.annotations(&scene);
-                let mut suggestion = Annotation::new(Kind::Suggestion, AUTHOR_HUMAN);
-                suggestion.replacement = Some(replacement);
-                notes.add(suggestion, Some(range.clone()), file.prose());
-                this.project.set_annotations(&scene, notes).map_err(|e| e.to_string())?;
-                this.sync_review_scene(&scene, cx);
-                this.review_message("Suggestion saved.", cx);
-                Ok(())
-            },
-            window,
-            cx,
-        );
-    }
-
-    pub(in crate::workspace) fn review_mode_new_finding(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(session) = &self.review_mode.open else { return };
-        let (scene, range) = match session.selected_target() {
-            Ok(target) => target,
-            Err(error) => return self.review_message(error, cx),
-        };
-        let quote = session
-            .content
-            .sources
-            .get(&scene)
-            .and_then(|s| s.get(range.clone()))
-            .unwrap_or_default()
-            .to_owned();
-        let items = IssueKind::ALL
-            .map(|kind| PickerItem::new(kind.label()).detail(kind.meaning()))
-            .into();
-        let this = cx.entity().downgrade();
-        Picker::open(
-            "What kind of problem is it?",
-            items,
-            move |ix, window, cx| {
-                let Some(kind) = IssueKind::ALL.get(ix).copied() else { return };
-                let (scene, range, quote) = (scene.clone(), range.clone(), quote.clone());
-                this.update(cx, |ws, cx| {
-                    let title = format!("New finding: {}", kind.label().to_lowercase());
-                    let detail = format!("What is wrong with “{}”?", excerpt(&quote, QUOTE_CHARS));
-                    ws.prompt_text(
-                        title,
-                        detail,
-                        String::new(),
-                        "Add",
-                        move |this, summary, _, cx| {
-                            let summary = summary.trim();
-                            if summary.is_empty() {
-                                return Err("A finding needs a summary: what is wrong.".into());
-                            }
-                            if summary.chars().count() > MAX_SUMMARY {
-                                return Err(format!("Keep it under {MAX_SUMMARY} characters."));
-                            }
-                            this.verify_review_target(&scene, &range, cx)?;
-                            let passage = (scene.clone(), range.clone(), String::new());
-                            this.project
-                                .create_finding(kind, summary, AUTHOR_HUMAN, &[passage], Vec::new())
-                                .map_err(|e| e.to_string())?;
-                            this.findings_changed(cx);
-                            this.review_message("Finding saved.", cx);
-                            Ok(())
-                        },
-                        window,
-                        cx,
-                    );
-                })
-                .ok();
-            },
-            window,
-            cx,
-        );
-    }
-
-    pub(in crate::workspace) fn review_mode_add_to_finding(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(session) = &self.review_mode.open else { return };
-        let (scene, range) = match session.selected_target() {
-            Ok(target) => target,
-            Err(error) => return self.review_message(error, cx),
-        };
-        let (ids, items): (Vec<Slug>, Vec<PickerItem>) = self
-            .project
-            .findings()
-            .into_iter()
-            .map(PlacedIssue::finding)
-            .filter(|f| f.status.is_open())
-            .map(|f| (f.id.clone(), PickerItem::new(f.summary.clone()).detail(f.kind.label())))
-            .unzip();
-        if ids.is_empty() {
-            return self.review_mode_new_finding(window, cx);
+    pub(in crate::workspace) fn review_mode_feedback(&mut self,action:crate::sheet::FeedbackAction,window:&mut Window,cx:&mut Context<Self>){
+        match self.review_target(cx){
+            Ok((id,range))=>self.source_feedback(action,longhand_core::review::Target::Scene(id,range),None,window,cx),
+            Err(error)=>self.review_message(error,cx),
         }
-        let this = cx.entity().downgrade();
-        Picker::open(
-            "Add the selection to which finding?",
-            items,
-            move |ix, _, cx| {
-                let Some(id) = ids.get(ix) else { return };
-                let (scene, range) = (scene.clone(), range.clone());
-                this.update(cx, |ws, cx| {
-                    let added = ws.verify_review_target(&scene, &range, cx).and_then(|()| {
-                        ws.project
-                            .add_passage(id, &scene, range.clone(), "")
-                            .map_err(|e| e.to_string())
-                    });
-                    match added {
-                        Ok(()) => {
-                            ws.findings_changed(cx);
-                            ws.review_message("Added selection to finding.", cx);
-                        }
-                        Err(message) => ws.review_message(message, cx),
-                    }
-                })
-                .ok();
-            },
-            window,
-            cx,
-        );
     }
 
     fn place_highlight(&mut self, scene: &Slug, id: &str, window: &mut Window, cx: &mut Context<Self>) {

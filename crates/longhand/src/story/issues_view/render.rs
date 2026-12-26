@@ -48,7 +48,7 @@ impl IssuesView {
                             .text_xs()
                             .truncate()
                             .text_color(colors.muted)
-                            .child(model::outcome_label(row.summary.outcome)),
+                            .child(outcome_label(row.summary.outcome)),
                     )
                     .on_click(cx.listener(move |this, event: &ClickEvent, w, cx| {
                         this.focus.focus(w, cx);
@@ -258,16 +258,18 @@ impl Render for IssuesView {
                     .border_color(cx.theme().border)
                     .child(
                         h_flex()
+                            .flex_wrap()
                             .gap_3()
                             .child(div().text_lg().font_semibold().child("Issues"))
                             .child(
                                 div()
                                     .flex_1()
-                                    .min_w_0()
+                                    .min_w(rems(9.))
                                     .max_w_96()
                                     .child(Input::new(&self.search).small().cleanable(true)),
                             )
-                            .child(div().text_sm().text_color(cx.theme().muted_foreground).child(title)),
+                            .child(div().text_sm().text_color(cx.theme().muted_foreground).child(title))
+                            .when(!self.rows.is_empty(),|bar|bar.child(Button::new("report-issue").small().ghost().label("Report issue…").on_click(|_,window,cx|window.dispatch_action(crate::workspace::NewFinding.boxed_clone(),cx)))),
                     )
                     .child(self.filter_bar(cx))
                     .when(!self.model.problems.is_empty(), |bar| {

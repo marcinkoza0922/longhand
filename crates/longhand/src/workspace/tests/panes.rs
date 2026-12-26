@@ -115,7 +115,8 @@ fn selected_prose_in_the_other_pane_cannot_supply_a_passage(cx: &mut TestAppCont
     novel.workspace.read_with(novel.cx, |ws, _| assert!(ws.notice.as_deref().unwrap().contains("Select")));
     novel.keys("ctrl-shift-p");
     let rows = crate::picker::testing::rows(novel.cx);
-    for title in ["Add comment…", "Suggest a replacement…", "Move selection to cuts", "Send selection to notes"] {
+    assert!(rows.contains(&"Suggest change…".into()));
+    for title in ["Add comment…", "Move selection to cuts", "Send selection to notes"] {
         assert!(rows.contains(&format!("({title})")), "{title}");
     }
     novel.keys("escape f6 ctrl-alt-m");

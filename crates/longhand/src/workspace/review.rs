@@ -1,6 +1,9 @@
 //! Bottom panel navigation and checked record decisions.
 mod feedback;
 mod decisions;
+mod source;
+mod locations;
+mod draft;
 
 use std::rc::Rc;
 
@@ -40,6 +43,20 @@ actions!(
 
 
 impl Workspace {
+    fn save_review_sources(&mut self,cx:&mut Context<Self>)->Result<(),String>{
+        if !self.pane.is_saved() && matches!(self.pane.open.as_ref().map(|o|&o.doc),Some(crate::workspace::Doc::Entity(_))){
+            self.save_now(cx);
+        }
+        if self.beside_unsaved(){
+            self.in_other_pane(cx,|ws,cx|{
+                if matches!(ws.pane.open.as_ref().map(|o|&o.doc),Some(crate::workspace::Doc::Entity(_))){
+                    ws.save_now(cx);
+                }
+            });
+        }
+        self.save_both(cx)
+    }
+
     pub(crate) fn review_changed(&mut self, cx: &mut Context<Self>) {
         self.review_dirty = true;
         self.beside_dirty = true;
@@ -124,7 +141,7 @@ impl Workspace {
     /// Accept a proposal. Unsaved edits to its record are saved first (and
     /// if they can't be, nothing happens). Check the reviewed version again.
     fn accept_proposal(&mut self, proposal: &RecordSuggestion, window: &mut Window, cx: &mut Context<Self>) {
-        if let Err(e) = self.save_both(cx) {
+        if let Err(e) = self.save_review_sources(cx) {
             return self.report(e.into(), cx);
         }
         if self.project.proposal(&proposal.id).as_ref().ok() != Some(proposal) {
@@ -149,11 +166,6 @@ impl Workspace {
         if !self.commit_first(&format!("The change to “{name}” wasn't accepted"), cx) {
             return;
         }
-        let snapshot = if let BinderRef::Entity(entity_id) = target {
-            self.capture_codex_snapshot(entity_id)
-        } else {
-            None
-        };
         match self.project.accept_reviewed(proposal) {
             Ok(()) => {
                 self.notice = None;
@@ -165,9 +177,6 @@ impl Workspace {
                 self.codex_changed(cx);
                 self.beside_dirty = true;
                 self.schedule_commit(cx);
-                if let (BinderRef::Entity(entity_id), Some(snapshot)) = (target, snapshot) {
-                    self.maybe_open_codex_review(entity_id, snapshot, std::collections::BTreeMap::new(), window, cx);
-                }
             }
             Err(e) => self.report_error(e, cx),
         }

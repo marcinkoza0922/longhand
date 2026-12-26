@@ -28,13 +28,22 @@ impl Project {
     }
 
     pub fn report_issue(&mut self, kind: IssueKind, summary: &str, author: &str, target: &Target) -> Result<Slug> {
+        self.report_with_evidence(kind, summary, author, target, Vec::new(), false)
+    }
+
+    pub fn report_with_evidence(&mut self, kind: IssueKind, summary: &str, author: &str, target: &Target, evidence: Vec<String>, uncertain: bool) -> Result<Slug> {
         let author = required(author)?;
+        let summary = required(summary)?;
+        let summary = summary.as_str();
         if let Target::Scene(id, range) = target {
             self.check_review_target(id)?;
-            return self.create_finding(kind, summary, &author, &[(id.clone(), range.clone(), String::new())], vec![]);
+            return self.create_review_finding(kind, summary, &author, &[(id.clone(), range.clone(), String::new())], vec![], evidence, uncertain);
         }
+        self.check_issue_selection(target)?;
         let id = self.new_issue_id(summary);
         let mut issue = Issue::new(id.clone(), kind, summary, author, Vec::new());
+        issue.evidence = evidence;
+        issue.uncertain = uncertain;
         issue.entries.push(self.entry_location(target, "")?);
         self.write_finding(self.placed(issue))?;
         Ok(id)
@@ -45,14 +54,38 @@ impl Project {
             self.check_review_target(scene)?;
             return self.add_passage(id, scene, range.clone(), note);
         }
+        self.check_issue_selection(target)?;
         let location = self.entry_location(target, note)?;
-        self.edit_finding(id, |_, placed| {
+        self.edit_finding(id, |project, placed| {
+            if placed.finding().entries.iter().any(|old| {
+                old.entry == location.entry && match (&old.anchor, &location.anchor) {
+                    (Some(a), Some(b)) => old.evidence.slot() == location.evidence.slot()
+                        && old.evidence.slot().and_then(|slot| project.slot_text(&old.entry, &slot).ok()).is_some_and(|text| a.locate(&text) == b.locate(&text)),
+                    (None, None) => match (&old.evidence, &location.evidence) {
+                        (crate::review::EntryEvidence::Entry { .. }, crate::review::EntryEvidence::Entry { .. }) => true,
+                        (crate::review::EntryEvidence::Field { key, .. }, crate::review::EntryEvidence::Field { key: other, .. }) => key == other,
+                        _ => false,
+                    },
+                    _ => false,
+                }
+            }) {
+                return Err(Error::Invalid("This location is already linked.".into()));
+            }
             if !placed.finding().status.is_open() {
                 return Err(Error::Invalid("Reopen the issue first.".into()));
             }
             placed.edit(|issue| issue.entries.push(location));
             Ok(())
         })
+    }
+
+    fn check_issue_selection(&self, target: &Target) -> Result<()> {
+        if let Target::EntryText(id, slot, range) = target
+            && self.slot_text(id, slot)?.get(range.clone()).is_none_or(|s| s.trim().is_empty())
+        {
+            return Err(Error::Invalid("Select text for the issue.".into()));
+        }
+        Ok(())
     }
 
     pub fn comment(&mut self, target: &Target, author: &str, body: &str) -> Result<ReviewKey> {
@@ -110,6 +143,9 @@ impl Project {
             || note.kind == Kind::Suggestion && (quote.is_none() || quote == note.replacement.as_deref())
         {
             return Err(Error::Invalid("Select text or propose a change.".into()));
+        }
+        if let Document::Entry(id) = &doc {
+            self.check_entry_source(id)?;
         }
         let mut notes = self.checked_notes(&doc)?;
         let id = notes.add(note, range, &source);

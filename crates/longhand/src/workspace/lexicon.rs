@@ -313,6 +313,7 @@ impl Workspace {
                 .on_ok(move |_, _window, cx| {
                     let next = editor_ok.read(cx).entries(cx);
                     sheet_ok.update(cx, |s, cx| s.set_lexicon(ix, next, cx));
+                    if sheet_ok.read(cx).is_draft(){return true;}
                     ws_ok
                         .update(cx, |ws, cx| {
                             ws.save_now(cx);

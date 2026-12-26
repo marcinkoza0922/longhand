@@ -199,7 +199,7 @@ impl Workspace {
                 self.open_record(longhand_core::story::RecordKind::Fact, id.clone(), true, window, cx);
             }
             // A note is not an entity, so it has no staleness, type switching, or entity knowledge links.
-            EntitySheetEvent::MarkUpToDate(_)
+            EntitySheetEvent::Review(_) | EntitySheetEvent::Feedback(..) | EntitySheetEvent::Finding(_) | EntitySheetEvent::FeedbackChanged | EntitySheetEvent::MarkUpToDate(_)
             | EntitySheetEvent::EditStarted
             | EntitySheetEvent::SaveRequested
             | EntitySheetEvent::EditFinished

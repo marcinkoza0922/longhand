@@ -234,7 +234,23 @@ impl Project {
             return entity(&current, &updated.to_text());
         }
         match proposal.target {
-            Target::Entity(_) => entity(&current, &proposal.proposed),
+            Target::Entity(_) => {
+                // Keep the proposal's original field set visible even if another
+                // writer changed a value or edited an unrelated field.
+                let mut changes=entity(&proposal.base,&proposal.proposed);
+                let latest=entity(&proposal.base,&current);
+                for field in &mut changes.fields {
+                    if let Some(other)=latest.fields.iter().find(|f|f.key==field.key){
+                        let original=field.old.as_deref().unwrap_or("None");
+                        let value=other.new.as_deref().unwrap_or("None");
+                        field.old=Some(format!("Original · {original}\nCurrent · {value}"));
+                    }
+                }
+                if !changes.hunks.is_empty() && !latest.hunks.is_empty() {
+                    changes.hunks=entity(&current,&proposal.proposed).hunks;
+                }
+                changes
+            },
             Target::EntityType(_) | Target::Field { .. } | Target::FieldValue { .. } | Target::View(_) => lines(&current, &proposal.proposed),
             Target::Event(_) => {
                 if proposal.proposed.trim_start().starts_with("---") {

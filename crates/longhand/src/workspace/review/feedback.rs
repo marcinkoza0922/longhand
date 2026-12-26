@@ -200,6 +200,17 @@ impl Workspace {
                 }
                 ReviewKey::Language { .. } | ReviewKey::Stale(_) => continue,
             }
+            if row.summary.kind==Kind::Suggestion && row.summary.availability==Availability::Changed
+                && let Some(note)=&row.note && let Some(loc)=row.summary.locations.first()
+                && let Some(range)=&loc.range {
+                let current=match &loc.document{
+                    Document::Scene(id)=>live.get(&loc.document).map(|e|e.read(cx).text(cx)).or_else(||self.project.scene(id).map(|s|s.prose().to_owned())),
+                    Document::Entry(id)=>note.entry.as_ref().and_then(|e|e.slot()).and_then(|slot|self.project.slot_text(id,&slot).ok()),
+                };
+                if let Some(text)=current.as_ref().and_then(|s|s.get(range.clone())){
+                    row.evidence.push(format!("Current · {text}"));
+                }
+            }
             finish(&mut model.rows, row);
         }
         for (scope, _) in &model.scopes {
@@ -274,6 +285,21 @@ impl Workspace {
             row.stale = Some(stale);
             finish(&mut model.rows, row);
         }
+        for pane in self.panes(){
+            if let Some(Doc::Entity(sheet))=pane.open.as_ref().map(|o|&o.doc){
+                let doc=Document::Entry(sheet.read(cx).id().clone());
+                let mut counts=std::collections::BTreeMap::new();
+                for row in model.rows.iter().filter(|r|r.group==Group::Feedback && r.summary.outcome==Outcome::Open){
+                    let mut fields=std::collections::BTreeSet::new();
+                    for loc in row.summary.locations.iter().filter(|l|l.document==doc){
+                        fields.insert(String::new());
+                        if let Some(key)=&loc.field{fields.insert(key.clone());}
+                    }
+                    for key in fields{*counts.entry(key).or_default()+=1;}
+                }
+                sheet.update(cx,|sheet,cx|sheet.set_review_counts(counts,cx));
+            }
+        }
         let model = Rc::new(model);
         self.story_doc.feedback = model.clone();
         for pane in self.panes() {
@@ -317,7 +343,10 @@ impl Workspace {
                 }
             };
             if let Some(field) = &loc.field {
-                name.push_str(&format!(" › {field}"));
+                let label=if let Document::Entry(id)=doc{
+                    self.project.entity(id).and_then(|e|self.project.entity_type_effective_fields(&e.meta().kind).into_iter().find(|f|&f.key==field)).map_or_else(||longhand_core::entity::humanize(field),|f|f.label().to_string())
+                }else{field.clone()};
+                name.push_str(&format!(" › {label}"));
             }
             labels.push(name);
             order = order.min((

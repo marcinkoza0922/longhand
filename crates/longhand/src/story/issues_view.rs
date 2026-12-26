@@ -1,6 +1,7 @@
 //! Issues document. The workspace supplies snapshots and handles all writes.
 
 mod detail;
+pub(crate) use detail::{decision_buttons, text_preview};
 mod filters;
 mod model;
 mod render;
@@ -12,6 +13,7 @@ use longhand_core::{
     review::{Document, Outcome, ReviewKey},
 };
 use model::{Filters, Order, Status};
+pub(crate) use model::outcome_label;
 pub use model::{Group, Model, ProposalItem, Row, Scope, StaleItem};
 use std::rc::Rc;
 
@@ -37,6 +39,8 @@ pub enum Event {
     Jump(Rc<Row>, Option<usize>, bool),
     Decide(Rc<Row>, bool),
     Reply(ReviewKey),
+    AddLocation(Slug),
+    SuggestFor(Rc<Row>),
     Dismiss(Slug),
     Delete(Slug),
     Link(ReviewKey),

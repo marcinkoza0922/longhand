@@ -17,6 +17,8 @@ use crate::workspace::{Doc, ToggleEmptyTypes, Workspace};
 const SCENE: &str = "manuscript/scenes/untitled-scene.html";
 const MARA: &str = "codex/characters/mara-voss.md";
 
+mod feedback;
+
 fn slug(s: &str) -> Slug {
     Slug::new(s).unwrap()
 }

@@ -173,10 +173,10 @@ Turn on **Highlighter** and drag over a passage to paint it. Release to save eac
 
 With the highlighter off, drag over a passage to select it, or extend a selection with `Shift+Left` and `Shift+Right`. Selections stay within a single scene and never cross scene delimiters or footnotes.
 
-- Right-click (or press `Menu` / `Shift+F10`) for **Copy**, **Add comment…**, **Suggest a replacement…**, **Highlight** (or **Remove highlight**), **Highlight color…**, **New finding from selection…**, **Add selection to finding…** and **Edit passage**.
+- Right-click (or press `Menu` / `Shift+F10`) for **Copy**, **Add comment…**, **Suggest change…**, **Highlight** (or **Remove highlight**), **Highlight color…**, **Report issue…**, **Add to issue…** and **Edit passage**.
 - [Highlights](annotations.md#highlights) also appear in the draft. Paint over the same words in a new color to recolor them. To remove a highlight, turn off the tool, select those words and press `H`. You can undo highlight changes across scenes until you leave Review mode or the book reloads.
 - Press `M` (**Highlights**) to list or jump to them. To place an unplaced highlight, select the new words in its scene, choose it from **Highlights** and confirm.
-- Turn on **Marks** to show open comments, suggestions, findings, TODO, provisional and revision marks on the prose. Click a mark to inspect it in **Scene review**.
+- Turn on **Marks** to show open comments, suggestions, findings, TODO, provisional and revision marks on the prose. Click a mark to inspect it in **Review**.
 - When files change on disk while Review mode is open, it updates in place automatically.
 
 ## Splitting and merging scenes

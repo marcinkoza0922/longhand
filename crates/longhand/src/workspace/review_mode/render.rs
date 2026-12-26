@@ -352,7 +352,7 @@ impl ReviewSession {
                     .ghost()
                     .disabled(!has_selection)
                     .label("Suggest")
-                    .tooltip(if has_selection { "G · Suggest a replacement" } else { select_tip })
+                    .tooltip(if has_selection { "G · Suggest change" } else { select_tip })
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.review_action("g", window, cx);
                     })),
@@ -362,8 +362,8 @@ impl ReviewSession {
                     .small()
                     .ghost()
                     .disabled(!has_selection)
-                    .label("Finding")
-                    .tooltip(if has_selection { "D · New finding from selection" } else { select_tip })
+                    .label("Issue")
+                    .tooltip(if has_selection { "D · Report issue" } else { select_tip })
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.review_action("d", window, cx);
                     })),

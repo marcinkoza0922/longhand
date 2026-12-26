@@ -86,8 +86,10 @@ impl Workspace {
             Subject::Entity(info)=>Some(longhand_core::review::Document::Entry(info.id.clone())),
             Subject::None | Subject::Section(_) | Subject::Record(_) | Subject::Finding(_) => None,
         };
-        let feedback=self.story_doc.feedback.rows.iter().filter(|r|r.summary.locations.iter().any(|loc|Some(&loc.document)==doc.as_ref())).cloned().collect();
+        let feedback:Vec<_>=self.story_doc.feedback.rows.iter().filter(|r|r.summary.locations.iter().any(|loc|Some(&loc.document)==doc.as_ref())).cloned().collect();
+        let comparisons=feedback.iter().filter_map(|r|r.proposal.as_ref()).map(|p|(p.reviewed.id.clone(),self.project.proposal_diff(&p.reviewed))).collect();
         self.inspector.update(cx, |inspector, cx| {
+            inspector.set_comparisons(comparisons);
             inspector.set_subject(subject, cards, window, cx);
             inspector.set_annotations(annotations, cx);
             inspector.set_feedback(feedback,cx);
@@ -278,6 +280,19 @@ impl Workspace {
             }
             InspectorEvent::Create(create) => self.create_for(create, window, cx),
             InspectorEvent::Open(target) => self.go_to(target.clone(), false, window, cx),
+            InspectorEvent::Feedback(action,key)=>{
+                use crate::sheet::FeedbackAction;
+                if !self.entry_feedback(*action,key.clone(),window,cx){
+                    match action{
+                        FeedbackAction::Comment=>self.on_add_comment(&crate::editor::annotations::AddComment,window,cx),
+                        FeedbackAction::Suggest=>self.on_add_suggestion(&crate::editor::annotations::AddSuggestion,window,cx),
+                        FeedbackAction::Report=>self.on_new_finding(&super::NewFinding,window,cx),
+                        FeedbackAction::Add=>self.on_add_to_finding(&super::AddToFinding,window,cx),
+                    }
+                }
+            }
+            InspectorEvent::Decide(row,accept)=>self.decide_feedback(row,*accept,window,cx),
+            InspectorEvent::Reply(key)=>self.reply_feedback(key.clone(),window,cx),
             InspectorEvent::ShowInIssues(key)=>{
                 self.open_view(crate::binder::StoryView::Issues,true,window,cx);
                 if let Some(page)=self.issues(){page.update(cx,|page,cx|page.reveal_key(key,window,cx));}

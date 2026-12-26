@@ -161,9 +161,9 @@ impl Workspace {
             }
             "h" => self.review_mode_highlight(None, cx),
             "highlight-color" => self.review_highlight_color(window, cx),
-            "c" => self.review_mode_comment(window, cx),
-            "g" => self.review_mode_suggest(window, cx),
-            "d" => self.review_mode_new_finding(window, cx),
+            "c" => self.review_mode_feedback(crate::sheet::FeedbackAction::Comment,window, cx),
+            "g" => self.review_mode_feedback(crate::sheet::FeedbackAction::Suggest,window, cx),
+            "d" => self.review_mode_feedback(crate::sheet::FeedbackAction::Report,window, cx),
             "enter" | "e" => self.edit_passage(None, window, cx),
             "m" => self.review_mode_highlights(window, cx),
             "t" => self.review_jump_to(window, cx),

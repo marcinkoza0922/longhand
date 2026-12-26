@@ -92,9 +92,10 @@ impl EntitySheet {
             .child(type_name);
 
         let agent_badge = (self.meta.provenance == Provenance::Agent).then(|| provenance_badge(self.meta.provenance, cx));
-        let top_right = h_flex()
+        let top_right = h_flex().flex_wrap()
             .items_center()
             .gap_2()
+            .children(self.review_button(None, cx))
             .children(agent_badge)
             .children(self.render_mode_toggle(cx));
 
@@ -130,7 +131,7 @@ impl EntitySheet {
             .pb_3()
             .border_b_1()
             .border_color(border)
-            .child(h_flex().items_center().justify_between().gap_2().child(type_pill).child(top_right))
+            .child(h_flex().items_center().flex_wrap().justify_between().gap_2().child(type_pill).child(top_right))
             .child(title_row)
             .children(name_changes)
             .children(self.render_world_breadcrumb(cx))
@@ -139,7 +140,7 @@ impl EntitySheet {
             .children(self.render_stale_banner(cx))
     }
 
-    fn render_view_summary(&self, ix: usize, cx: &App) -> Option<AnyElement> {
+    fn render_view_summary(&self, ix: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
         let field = self.fields.get(ix)?;
         let (val, changed) = self.effective_value(&field.def.key);
         let text = val.as_ref().map(fields::scalar_text).unwrap_or_default();
@@ -167,7 +168,7 @@ impl EntitySheet {
             col = col.child(div().text_size(card::text_xs(cx)).text_color(theme.link).child(format!("as of {}", preview.label)));
         }
         col = col.children(changes);
-        Some(col.into_any_element())
+        Some(self.field_review(field, col, cx))
     }
 
     /// Render the structured section cards in View mode: Details (only
@@ -306,7 +307,7 @@ impl EntitySheet {
             .px_3()
             .py_1p5()
             .when(!is_first, |el| el.border_t_1().border_color(card::row_divider(cx)))
-            .child(label)
+            .child(self.field_review(field, label, cx))
             .child(value_col)
             .into_any_element()
     }

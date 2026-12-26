@@ -8,6 +8,8 @@ use gpui_kit::*;
 
 use super::{SceneEditor, button, control, group};
 use crate::editor::annotations::{AddComment, AddProvisionalText, AddTodoText, MarkAsProvisional, MarkAsTodo};
+use crate::editor::annotations::AddSuggestion;
+use crate::workspace::{NewFinding,AddToFinding};
 use crate::editor::{highlight, marks::MarkKind};
 
 impl SceneEditor {
@@ -19,6 +21,18 @@ impl SceneEditor {
             .disabled(!enabled || !selected)
             .when(!selected, |b| b.tooltip("Select text to add a comment"))
             .when(!compact, |b| b.label("Comment…"));
+        let editor=cx.weak_entity();
+        let target=focus.clone();
+        let more=Button::new("editorial-more").small().ghost().label("More").dropdown_caret(true)
+            .disabled(!enabled)
+            .dropdown_menu(move |menu,_,cx|{
+                let handle=menu.focus_handle(cx);
+                editor.update(cx,|e,cx|e.keep_selection_with(Some(handle),cx)).ok();
+                menu.action_context(target.clone())
+                    .menu("Suggest change…", Box::new(AddSuggestion))
+                    .menu("Report issue…", Box::new(NewFinding))
+                    .menu("Add to issue…",Box::new(AddToFinding))
+            });
         let todo: (&str, &dyn Action) = if selected {
             ("Mark as TODO…", &MarkAsTodo)
         } else {
@@ -69,6 +83,7 @@ impl SceneEditor {
             .bg(cx.theme().sidebar)
             .child(control("editorial-comment", comment))
             .child(marks)
+            .child(more)
             .child(group(cx).child(highlight::controls(
                 focus, enabled, self.highlighting(cx), Some(cx.weak_entity()), self.highlight_target(cx).1, compact, cx,
             )))

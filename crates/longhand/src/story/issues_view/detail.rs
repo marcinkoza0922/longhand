@@ -10,6 +10,61 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use longhand_core::review::{Availability, Kind};
 
+pub(crate) fn decision_buttons<T: 'static>(
+    row: &Rc<Row>,
+    writable: bool,
+    cx: &Context<T>,
+    decide: fn(&mut T, Rc<Row>, bool, &mut Context<T>),
+) -> Div {
+    let mut actions = h_flex().flex_wrap().gap_2();
+    for (accept, label, id) in [
+        (true, "Accept", "proposal-accept"),
+        (false, "Reject", "proposal-reject"),
+    ] {
+        let enabled = writable
+            && if accept {
+                row.summary.can_accept()
+            } else {
+                row.summary.can_reject()
+            };
+        let row = row.clone();
+        actions = actions.child(
+            div().debug_selector(move || id.into()).child(
+                Button::new(id)
+                    .small()
+                    .outline()
+                    .label(label)
+                    .disabled(!enabled)
+                    .tooltip(if enabled {
+                        label
+                    } else {
+                        "Review the source and try again"
+                    })
+                    .on_click(
+                        cx.listener(move |this, _, _, cx| decide(this, row.clone(), accept, cx)),
+                    ),
+            ),
+        );
+    }
+    actions
+}
+
+pub(crate) fn text_preview(note: &longhand_core::annotation::Annotation, cx: &App) -> AnyElement {
+    let before = note
+        .expected
+        .as_ref()
+        .or(note.anchor.as_ref())
+        .map_or("", |a| a.quote.as_str());
+    let after = note.replacement.as_deref().unwrap_or_default();
+    let diff = longhand_core::diff::lines(before, after);
+    v_flex()
+        .gap_1()
+        .when(before.is_empty(), |d| d.child("Inserted"))
+        .when(after.is_empty(), |d| d.child("Removed"))
+        .child(diff_view::prose(&diff, cx))
+        .into_any_element()
+}
+
 impl IssuesView {
     pub(super) fn detail(&self, row: &Rc<Row>, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let summary = &row.summary;
@@ -25,7 +80,7 @@ impl IssuesView {
                     .justify_between()
                     .gap_2()
                     .child(div().font_semibold().child(row.kind.clone()))
-                    .child(model::outcome_label(summary.outcome)),
+                    .child(outcome_label(summary.outcome)),
             )
             .child(div().text_base().font_medium().child(row.title.clone()))
             .child(div().text_xs().text_color(c.muted).child(format!(
@@ -41,33 +96,9 @@ impl IssuesView {
         let mut actions = h_flex().flex_wrap().gap_2();
         let writable = !self.model.readonly && summary.availability != Availability::Unreadable;
         if summary.kind == Kind::Suggestion && summary.outcome == Outcome::Open {
-            for (accept, label, id) in [
-                (true, "Accept", "proposal-accept"),
-                (false, "Reject", "proposal-reject"),
-            ] {
-                let enabled = writable
-                    && if accept {
-                        summary.can_accept()
-                    } else {
-                        summary.can_reject()
-                    };
-                let row = row.clone();
-                actions = actions.child(
-                    div().debug_selector(move || id.into()).child(
-                        Button::new(id)
-                            .small()
-                            .outline()
-                            .label(label)
-                            .disabled(!enabled)
-                            .tooltip(if enabled {
-                                label
-                            } else {
-                                "Review the source and try again"
-                            })
-                            .on_click(cx.listener(move |_, _, _, cx| cx.emit(Event::Decide(row.clone(), accept)))),
-                    ),
-                );
-            }
+            actions = actions.child(decision_buttons(row, writable, cx, |_, row, accept, cx| {
+                cx.emit(Event::Decide(row, accept))
+            }));
             let link = key.clone();
             actions = actions.child(
                 Button::new("link")
@@ -92,20 +123,47 @@ impl IssuesView {
                         .outline()
                         .label("Reply…")
                         .disabled(!writable)
-                        .on_click(cx.listener(move |_, _, _, cx| cx.emit(Event::Reply(reply.clone())))),
+                        .on_click(
+                            cx.listener(move |_, _, _, cx| cx.emit(Event::Reply(reply.clone()))),
+                        ),
                 );
             }
-            let row = row.clone();
+            let decision = row.clone();
             actions = actions.child(
                 Button::new("resolve")
                     .small()
                     .outline()
                     .label(if open { "Resolve" } else { "Reopen" })
                     .disabled(!writable)
-                    .on_click(cx.listener(move |_, _, _, cx| cx.emit(Event::Decide(row.clone(), open)))),
+                    .on_click(cx.listener(move |_, _, _, cx| {
+                        cx.emit(Event::Decide(decision.clone(), open))
+                    })),
             );
             if let ReviewKey::Issue(id) = &key {
                 if open {
+                    let issue = id.clone();
+                    let target = row.clone();
+                    actions = actions
+                        .child(
+                            Button::new("add-location")
+                                .small()
+                                .ghost()
+                                .label("Add location…")
+                                .disabled(!writable)
+                                .on_click(cx.listener(move |_, _, _, cx| {
+                                    cx.emit(Event::AddLocation(issue.clone()))
+                                })),
+                        )
+                        .child(
+                            Button::new("suggest-for")
+                                .small()
+                                .ghost()
+                                .label("Suggest change…")
+                                .disabled(!writable)
+                                .on_click(cx.listener(move |_, _, _, cx| {
+                                    cx.emit(Event::SuggestFor(target.clone()))
+                                })),
+                        );
                     let id = id.clone();
                     actions = actions.child(
                         Button::new("dismiss")
@@ -113,7 +171,9 @@ impl IssuesView {
                             .outline()
                             .label("Dismiss…")
                             .disabled(!writable)
-                            .on_click(cx.listener(move |_, _, _, cx| cx.emit(Event::Dismiss(id.clone())))),
+                            .on_click(
+                                cx.listener(move |_, _, _, cx| cx.emit(Event::Dismiss(id.clone()))),
+                            ),
                     );
                 }
                 let id = id.clone();
@@ -123,7 +183,9 @@ impl IssuesView {
                         .ghost()
                         .label("Delete issue…")
                         .disabled(!writable)
-                        .on_click(cx.listener(move |_, _, _, cx| cx.emit(Event::Delete(id.clone())))),
+                        .on_click(
+                            cx.listener(move |_, _, _, cx| cx.emit(Event::Delete(id.clone()))),
+                        ),
                 );
             }
         }
@@ -134,7 +196,9 @@ impl IssuesView {
                     .small()
                     .outline()
                     .label("Mark up to date")
-                    .on_click(cx.listener(move |_, _, _, cx| cx.emit(Event::MarkCurrent(id.clone())))),
+                    .on_click(
+                        cx.listener(move |_, _, _, cx| cx.emit(Event::MarkCurrent(id.clone()))),
+                    ),
             );
         }
         if let Some(p) = &row.proposal {
@@ -152,7 +216,9 @@ impl IssuesView {
                         .small()
                         .outline()
                         .label("Select…")
-                        .on_click(cx.listener(move |_, _, _, cx| cx.emit(Event::Jump(row.clone(), None, true)))),
+                        .on_click(cx.listener(move |_, _, _, cx| {
+                            cx.emit(Event::Jump(row.clone(), None, true))
+                        })),
                 );
             }
             if let Some(diff) = &self.comparison {
@@ -168,20 +234,7 @@ impl IssuesView {
         if let Some(note) = &row.note
             && summary.kind == Kind::Suggestion
         {
-            let proposed = note.replacement.as_deref().unwrap_or_default();
-            let before = if summary.excerpt.is_empty() {
-                "Inserted".into()
-            } else {
-                format!("− {}", summary.excerpt)
-            };
-            let after = if proposed.is_empty() {
-                "Removed".into()
-            } else {
-                format!("+ {proposed}")
-            };
-            body = body
-                .child(div().p_2().bg(c.removed).child(before))
-                .child(div().p_2().bg(c.added).child(after));
+            body = body.child(text_preview(note, cx));
         }
         if let Some(diagnostic) = &row.diagnostic {
             body = body
@@ -255,7 +308,9 @@ impl IssuesView {
                     .small()
                     .ghost()
                     .label("Open record")
-                    .on_click(cx.listener(move |_, _, _, cx| cx.emit(Event::Jump(target.clone(), None, false)))),
+                    .on_click(cx.listener(move |_, _, _, cx| {
+                        cx.emit(Event::Jump(target.clone(), None, false))
+                    })),
             );
         }
         for (author, text) in &row.discussion {
@@ -268,7 +323,13 @@ impl IssuesView {
         }
         for related in self.model.rows.iter().filter(|r| match &key {
             ReviewKey::Issue(id) => r.summary.issue.as_ref() == Some(id),
-            ReviewKey::Scene(..) | ReviewKey::Entry(..) | ReviewKey::Record(_) | ReviewKey::Language { .. } | ReviewKey::Stale(_) => matches!(&r.summary.key,ReviewKey::Issue(id) if summary.issue.as_ref()==Some(id)),
+            ReviewKey::Scene(..)
+            | ReviewKey::Entry(..)
+            | ReviewKey::Record(_)
+            | ReviewKey::Language { .. }
+            | ReviewKey::Stale(_) => {
+                matches!(&r.summary.key,ReviewKey::Issue(id) if summary.issue.as_ref()==Some(id))
+            }
         }) {
             let key = related.summary.key.clone();
             body = body.child(
@@ -276,7 +337,9 @@ impl IssuesView {
                     .small()
                     .ghost()
                     .label(format!("Preview · {}", related.title))
-                    .on_click(cx.listener(move |this, _, window, cx| this.reveal_key(&key, window, cx))),
+                    .on_click(
+                        cx.listener(move |this, _, window, cx| this.reveal_key(&key, window, cx)),
+                    ),
             );
         }
         body.child(actions)

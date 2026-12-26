@@ -3,9 +3,9 @@
 
 use std::collections::BTreeMap;
 
-use gpui_kit::component::input::Input;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::input::Input;
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
@@ -41,7 +41,9 @@ impl Inspector {
             sections.push(self.render_continuity(info, c, cx));
         }
         let detail = (!info.mentions.is_empty()).then(|| info.mentions.len().to_string());
-        sections.push(self.section(Section::Mentions, detail, c, cx, |this, cx| this.render_mentions(info, c, cx)));
+        sections.push(self.section(Section::Mentions, detail, c, cx, |this, cx| {
+            this.render_mentions(info, c, cx)
+        }));
         if !info.ambiguous.is_empty() {
             let opts = SectionOpts {
                 detail: Some(info.ambiguous.len().to_string()),
@@ -59,35 +61,185 @@ impl Inspector {
         section_stack(sections, c)
     }
 
-    pub(super) fn show_in_issues(&self,row:&super::AnnotationRow,cx:&mut Context<Self>)->Option<Button>{
+    pub(super) fn show_in_issues(&self, row: &super::AnnotationRow, cx: &mut Context<Self>) -> Option<Button> {
         use gpui_kit::component::button::ButtonVariants as _;
-        if !matches!(row.kind,longhand_core::annotation::Kind::Comment|longhand_core::annotation::Kind::Suggestion){return None;}
-        let super::Subject::Scene(info)=&self.subject else{return None};
-        let key=longhand_core::review::ReviewKey::Scene(info.meta.id.clone(),row.id.clone());
-        Some(Button::new(SharedString::from(format!("show-{}",row.id))).ghost().xsmall().label("Show in Issues").on_click(cx.listener(move |_,_,_,cx|{
-            cx.stop_propagation();
-            cx.emit(super::InspectorEvent::ShowInIssues(key.clone()));
-        })))
+        if !matches!(
+            row.kind,
+            longhand_core::annotation::Kind::Comment | longhand_core::annotation::Kind::Suggestion
+        ) {
+            return None;
+        }
+        let super::Subject::Scene(info) = &self.subject else {
+            return None;
+        };
+        let key = longhand_core::review::ReviewKey::Scene(info.meta.id.clone(), row.id.clone());
+        Some(
+            Button::new(SharedString::from(format!("show-{}", row.id)))
+                .ghost()
+                .xsmall()
+                .label("Show in Issues")
+                .on_click(cx.listener(move |_, _, _, cx| {
+                    cx.stop_propagation();
+                    cx.emit(super::InspectorEvent::ShowInIssues(key.clone()));
+                })),
+        )
     }
 
-    pub(super) fn feedback_rows(&self,scene:bool,c:Colors,cx:&mut Context<Self>)->AnyElement{
+    fn feedback_actions(&self, cx: &mut Context<Self>) -> Div {
+        use crate::sheet::FeedbackAction;
         use gpui_kit::component::button::ButtonVariants as _;
-        use longhand_core::review::ReviewKey;
-        let mut list=v_flex().gap_2();
-        for row in &self.feedback{
-            let key=row.summary.key.clone();
-            if scene && matches!(key,ReviewKey::Scene(..)|ReviewKey::Issue(_)){continue;}
-            list=list.child(v_flex().gap_1().border_b_1().border_color(c.border).pb_2()
-                .child(div().text_xs().text_color(c.muted).child(format!("{} · {}",row.kind,row.author)))
-                .child(div().text_sm().child(row.title.clone()))
-                .child(Button::new(SharedString::from(format!("feedback-{key:?}"))).small().ghost().label("Show in Issues")
-                    .on_click(cx.listener(move |_,_,_,cx|cx.emit(super::InspectorEvent::ShowInIssues(key.clone()))))));
+        let selection = crate::editor::ProseSelection::shown(cx);
+        let mut actions = h_flex().flex_wrap().gap_1();
+        for action in FeedbackAction::ALL {
+            let key = self.review_field.clone();
+            let enabled = matches!(self.subject, super::Subject::Entity(_))
+                || selection.scene
+                || matches!(action, FeedbackAction::Suggest) && selection.insertion;
+            actions = actions.child(
+                Button::new(action.label())
+                    .debug_selector(move || match action {
+                        FeedbackAction::Comment => "review-add-comment".into(),
+                        FeedbackAction::Suggest => "review-suggest".into(),
+                        FeedbackAction::Report => "review-report".into(),
+                        FeedbackAction::Add => "review-add".into(),
+                    })
+                    .small()
+                    .ghost()
+                    .label(action.label())
+                    .disabled(!enabled)
+                    .tooltip(if enabled {
+                        action.label()
+                    } else {
+                        "Select text in the scene first"
+                    })
+                    .on_click(
+                        cx.listener(move |_, _, _, cx| cx.emit(super::InspectorEvent::Feedback(action, key.clone()))),
+                    ),
+            );
         }
-        list.when(!scene&&self.feedback.is_empty(),|d|d.child("No feedback on this entry.")).into_any_element()
+        actions
+    }
+
+    pub(super) fn feedback_rows(&self, scene: bool, c: Colors, cx: &mut Context<Self>) -> AnyElement {
+        use gpui_kit::component::button::ButtonVariants as _;
+        use longhand_core::review::{Kind, Outcome, ReviewKey};
+        let mut list = v_flex().gap_2();
+        if !scene {
+            list = list.child(self.feedback_actions(cx));
+        }
+        if let Some(field) = &self.review_field {
+            list = list.child(
+                Button::new("all-entry-feedback")
+                    .small()
+                    .ghost()
+                    .label(format!("{} · Show all", longhand_core::entity::humanize(field)))
+                    .on_click(cx.listener(|this, _, _, cx| this.set_review_field(None, cx))),
+            );
+        }
+        for row in &self.feedback {
+            let key = row.summary.key.clone();
+            if scene && matches!(key, ReviewKey::Scene(..) | ReviewKey::Issue(_)) {
+                continue;
+            }
+            if let Some(field) = &self.review_field
+                && !row.summary.locations.iter().any(|l| l.field.as_ref() == Some(field))
+            {
+                continue;
+            }
+            let mut item = v_flex()
+                .id(SharedString::from(format!("item-{key:?}")))
+                .gap_1()
+                .border_b_1()
+                .border_color(c.border)
+                .pb_2()
+                .child(div().text_xs().text_color(c.muted).child(format!(
+                    "{} · {} · {}",
+                    row.kind,
+                    row.author,
+                    crate::story::issues_view::outcome_label(row.summary.outcome)
+                )))
+                .child(div().text_sm().child(row.title.clone()))
+                .children(row.labels.iter().cloned())
+                .children(row.evidence.iter().cloned())
+                .children(
+                    row.summary
+                        .locations
+                        .iter()
+                        .filter(|loc| !loc.excerpt.is_empty())
+                        .map(|loc| loc.excerpt.clone()),
+                );
+            if row.summary.kind == Kind::Suggestion {
+                if let Some(note) = &row.note {
+                    item = item.child(crate::story::issues_view::text_preview(note, cx));
+                }
+                if let Some(p) = &row.proposal
+                    && let Some(diff) = self.comparisons.get(&p.reviewed.id)
+                {
+                    item = item.child(crate::bottom_panel::diff_view::render(
+                        diff,
+                        p.is_type,
+                        "The suggested values match the current version.",
+                        crate::bottom_panel::Colors::new(cx),
+                        cx.theme().mono_font_family.clone(),
+                    ));
+                }
+                if row.summary.outcome == Outcome::Open {
+                    item = item.child(crate::story::issues_view::decision_buttons(
+                        row,
+                        true,
+                        cx,
+                        |_, row, accept, cx| cx.emit(super::InspectorEvent::Decide(row, accept)),
+                    ));
+                }
+            } else if matches!(row.summary.kind, Kind::Comment | Kind::Issue)
+                && row.group == crate::story::issues_view::Group::Feedback
+            {
+                let open = row.summary.outcome == Outcome::Open;
+                let reply = key.clone();
+                let decision = row.clone();
+                item = item
+                    .children(row.discussion.iter().map(|(author, text)| format!("{author} · {text}")))
+                    .child(
+                        h_flex()
+                            .gap_1()
+                            .when(open, |d| {
+                                d.child(Button::new("reply").small().outline().label("Reply…").on_click(
+                                    cx.listener(move |_, _, _, cx| {
+                                        cx.emit(super::InspectorEvent::Reply(reply.clone()))
+                                    }),
+                                ))
+                            })
+                            .child(
+                                Button::new("resolve")
+                                    .small()
+                                    .outline()
+                                    .label(if open { "Resolve" } else { "Reopen" })
+                                    .on_click(cx.listener(move |_, _, _, cx| {
+                                        cx.emit(super::InspectorEvent::Decide(decision.clone(), open))
+                                    })),
+                            ),
+                    );
+            }
+            list = list.child(
+                item.child(
+                    Button::new(SharedString::from(format!("feedback-{key:?}")))
+                        .small()
+                        .ghost()
+                        .label("Show in Issues")
+                        .on_click(
+                            cx.listener(move |_, _, _, cx| cx.emit(super::InspectorEvent::ShowInIssues(key.clone()))),
+                        ),
+                ),
+            );
+        }
+        list.when(!scene && self.feedback.is_empty(), |d| {
+            d.child("No feedback on this entry.")
+        })
+        .into_any_element()
     }
 
     fn render_scene_review_tab(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
-        let mut sections = Vec::new();
+        let mut sections = vec![self.feedback_actions(cx).into_any_element()];
         if let Some(orphaned) = self.render_orphaned_annotations(c, cx) {
             sections.push(orphaned);
         }
@@ -97,7 +249,14 @@ impl Inspector {
         if let Some(open) = self.render_open_annotations(c, cx) {
             sections.push(open);
         }
-        if self.feedback.iter().any(|r| !matches!(r.summary.key,longhand_core::review::ReviewKey::Scene(..)|longhand_core::review::ReviewKey::Issue(_))){sections.push(self.feedback_rows(true,c,cx));}
+        if self.feedback.iter().any(|r| {
+            !matches!(
+                r.summary.key,
+                longhand_core::review::ReviewKey::Scene(..) | longhand_core::review::ReviewKey::Issue(_)
+            )
+        }) {
+            sections.push(self.feedback_rows(true, c, cx));
+        }
         if let Some(revisions) = self.render_revision_annotations(c, cx) {
             sections.push(revisions);
         }
@@ -108,7 +267,10 @@ impl Inspector {
             sections.push(closed);
         }
         if sections.is_empty() {
-            return div().pt_2().child(Empty::Comments.render(Room::Section, cx)).into_any_element();
+            return div()
+                .pt_2()
+                .child(Empty::Comments.render(Room::Section, cx))
+                .into_any_element();
         }
         section_stack(sections, c)
     }
@@ -119,7 +281,11 @@ impl Inspector {
         }
         let expanded = self.expanded_lists.contains("scene-mentions");
         let total = info.mentions.len();
-        let limit = if expanded { total } else { SCENE_MENTION_LIMIT.min(total) };
+        let limit = if expanded {
+            total
+        } else {
+            SCENE_MENTION_LIMIT.min(total)
+        };
 
         // Group by top-level Codex type (merging e.g. "Character › Main" and
         // "Character › Minor" into "Character") to avoid redundant sub-headers.
@@ -138,7 +304,14 @@ impl Inspector {
             let mut group = v_flex().child(div().px_1().text_xs().text_color(c.muted).child(ty));
             for (id, count) in entities {
                 let name = self.card_name(&id);
-                let row = self.link_row(format!("mention-{id}"), BinderRef::Entity(id), name, Some(times(count)), c, cx);
+                let row = self.link_row(
+                    format!("mention-{id}"),
+                    BinderRef::Entity(id),
+                    name,
+                    Some(times(count)),
+                    c,
+                    cx,
+                );
                 group = group.child(row);
             }
             body = body.child(group);
@@ -195,10 +368,19 @@ impl Inspector {
                     .child("·")
                     .child(info.id.to_string()),
             )
-            .child(div().text_xs().text_color(provenance_color).child(info.provenance.label()));
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(provenance_color)
+                    .child(info.provenance.label()),
+            );
 
         let show_filter = info.mentioned_in.len() + info.referenced_by.len() > FILTER_THRESHOLD;
-        let query = if show_filter { self.list_filter.read(cx).value().trim().to_lowercase() } else { String::new() };
+        let query = if show_filter {
+            self.list_filter.read(cx).value().trim().to_lowercase()
+        } else {
+            String::new()
+        };
 
         let mut sections = Vec::new();
         let top = v_flex()
@@ -207,7 +389,10 @@ impl Inspector {
             .when(show_filter, |this| {
                 this.child(
                     div().px_1().debug_selector(|| "inspector-list-filter".into()).child(
-                        Input::new(&self.list_filter).small().cleanable(true).aria_label("Filter mentions and references"),
+                        Input::new(&self.list_filter)
+                            .small()
+                            .cleanable(true)
+                            .aria_label("Filter mentions and references"),
                     ),
                 )
             })
@@ -221,7 +406,10 @@ impl Inspector {
         let filtered_mentions: Vec<&(Slug, String, usize)> = if query.is_empty() {
             info.mentioned_in.iter().collect()
         } else {
-            info.mentioned_in.iter().filter(|(_, title, _)| title.to_lowercase().contains(&query)).collect()
+            info.mentioned_in
+                .iter()
+                .filter(|(_, title, _)| title.to_lowercase().contains(&query))
+                .collect()
         };
         let detail = if info.mentioned_in.is_empty() {
             None
@@ -239,7 +427,11 @@ impl Inspector {
             }
             let expanded = !query.is_empty() || this.expanded_lists.contains("mentioned-in");
             let total = filtered_mentions.len();
-            let limit = if expanded { total } else { ENTITY_MENTION_LIMIT.min(total) };
+            let limit = if expanded {
+                total
+            } else {
+                ENTITY_MENTION_LIMIT.min(total)
+            };
             let rows: Vec<_> = filtered_mentions
                 .iter()
                 .take(limit)
@@ -256,7 +448,8 @@ impl Inspector {
         });
         sections.push(mentioned);
 
-        let referenced = self.render_referenced_by(&info.referenced_by, &query, "Nothing refers to this entry yet.", c, cx);
+        let referenced =
+            self.render_referenced_by(&info.referenced_by, &query, "Nothing refers to this entry yet.", c, cx);
         sections.push(referenced);
 
         section_stack(sections, c)

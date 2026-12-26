@@ -359,7 +359,7 @@ Every command, with its key in your keymap.
 | **Fix spelling or grammar issue…** | {scene_editor::FixDiagnostic} |
 | **Add word to dictionary** | {scene_editor::AddWordToDictionary} |
 | **Add comment…** | {scene_editor::AddComment} |
-| **Suggest a replacement…** | {scene_editor::AddSuggestion} |
+| **Suggest change…** | {scene_editor::AddSuggestion} |
 | **Reply to comment…** | {scene_editor::ReplyToComment} |
 | **Resolve comment** | {scene_editor::ResolveComment} |
 | **Apply suggestion** | {scene_editor::ApplySuggestion} |
@@ -528,7 +528,7 @@ Press {workspace::ShowHistory} to open [History](files.md#history) in the editor
 | **Issues: filter by type…** | {issues_view::FilterKind} |
 | **Issues: toggle the current document** | {issues_view::ToggleInScene} |
 
-These have no key until you [give them one](#changing-keys): **Next finding passage**, **Previous finding passage**, **New finding from selection…**, **Add selection to finding…**, **Dismiss finding…**, **Resolve finding**, **Reopen finding** and **Show or hide findings in the prose**.
+These have no key until you [give them one](#changing-keys): **Next finding passage**, **Previous finding passage**, **Report issue…**, **Add to issue…**, **Dismiss finding…**, **Resolve finding**, **Reopen finding** and **Show or hide findings in the prose**.
 
 See [Events, facts, threads and views](story.md).
 

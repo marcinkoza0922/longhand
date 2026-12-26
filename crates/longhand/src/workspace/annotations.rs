@@ -46,7 +46,10 @@ impl Workspace {
     /// A title field, search box or other pane can have its own selection.
     pub(super) fn prose_selection(&self, window: &Window, cx: &App) -> ProseSelection {
         if self.in_review_mode() {
-            return ProseSelection { highlight: self.review_highlight_enabled(window, cx), ..Default::default() };
+            return ProseSelection { scene:self.review_target(cx).is_ok(), highlight: self.review_highlight_enabled(window, cx), ..Default::default() };
+        }
+        if matches!(self.pane.open.as_ref().map(|o|&o.doc),Some(Doc::Entity(_))){
+            return ProseSelection{entry:true,..Default::default()};
         }
         self.prose_editor(cx)
             .filter(|e| e.read(cx).text_focused(window, cx))
@@ -66,12 +69,13 @@ impl Workspace {
     }
 
     fn passage(&self, window: &Window, cx: &App) -> Option<Passage> {
-        if !self.prose_selection(window, cx).scene {
+        if !self.prose_selection(window, cx).scene && !self.inspector.read(cx).contains_focus(window,cx) {
             return None;
         }
         let editor = self.annotated_editor(cx)?;
         let range = editor.read(cx).passage_range(cx);
         let source = editor.read(cx).text(cx).get(range.clone())?.to_owned();
+        if source.trim().is_empty(){return None;}
         let quote = editor.read(cx).quote(range.clone())?;
         Some(Passage { editor, range, source, quote })
     }
@@ -137,14 +141,15 @@ impl Workspace {
     }
 
     pub(super) fn on_add_comment(&mut self, _: &AddComment, window: &mut Window, cx: &mut Context<Self>) {
+        if self.entry_feedback(crate::sheet::FeedbackAction::Comment,None,window,cx){return;}
         if self.in_review_mode() {
-            return self.review_mode_comment(window, cx);
+            return self.review_mode_feedback(crate::sheet::FeedbackAction::Comment,window, cx);
         }
         let Some(passage) = self.passage(window, cx) else {
             return self.report("Select text in the scene to comment on it.".into(), cx);
         };
         let detail = format!("On “{}”", passage.quote);
-        self.prompt_text("Add a comment", detail, String::new(), "Comment", move |this, body, _, cx| {
+        self.ask_feedback("Add comment",format!("{detail}\nComment*"), String::new(), "Comment", std::rc::Rc::new(|_|div().into_any_element()), std::rc::Rc::new(move |this, body, _, cx| {
             let body = body.trim();
             if body.is_empty() {
                 return Err("A comment needs some text.".into());
@@ -152,25 +157,28 @@ impl Workspace {
             let mut comment = Annotation::new(Kind::Comment, AUTHOR_HUMAN);
             comment.body = body.to_owned();
             passage.attach(comment, this, cx)
-        }, window, cx);
+        }), window, cx);
     }
 
     pub(super) fn on_add_suggestion(&mut self, _: &AddSuggestion, window: &mut Window, cx: &mut Context<Self>) {
+        if self.entry_feedback(crate::sheet::FeedbackAction::Suggest,None,window,cx){return;}
         if self.in_review_mode() {
-            return self.review_mode_suggest(window, cx);
+            return self.review_mode_feedback(crate::sheet::FeedbackAction::Suggest,window, cx);
         }
-        let Some(passage) = self.passage(window, cx) else {
-            return self.report("Select text in the scene to suggest a replacement.".into(), cx);
-        };
-        let detail = format!("Replace “{}” with", passage.quote);
-        self.prompt_text("Suggest a replacement", detail, passage.source.clone(), "Suggest", move |this, replacement, _, cx| {
-            if replacement == passage.source {
-                return Err("The replacement is the same as the text.".into());
-            }
-            let mut suggestion = Annotation::new(Kind::Suggestion, AUTHOR_HUMAN);
-            suggestion.replacement = Some(replacement);
-            passage.attach(suggestion, this, cx)
-        }, window, cx);
+        let Some((_,editor))=self.annotated_scene(cx) else{return};
+        if !editor.read(cx).text_focused(window,cx) && !self.inspector.read(cx).contains_focus(window,cx){return;}
+        let range=editor.read(cx).passage_range(cx);
+        let Some(source)=editor.read(cx).text(cx).get(range.clone()).map(str::to_owned) else{return};
+        let passage=Passage{quote:source.clone(),source,range,editor};
+        let detail = if passage.range.is_empty(){"Insert at the cursor".into()}else{format!("Current · {}\nProposed",excerpt(&passage.quote,QUOTE_CHARS))};
+        let (extra,options)=self.suggestion_options(None,window,cx);
+        self.ask_feedback("Suggest change",detail,passage.source.clone(),"Suggest",extra,std::rc::Rc::new(move |this,replacement,_,cx|{
+            if replacement==passage.source{return Err("Enter a change.".into());}
+            let mut suggestion=Annotation::new(Kind::Suggestion,AUTHOR_HUMAN);
+            suggestion.replacement=Some(replacement);
+            (suggestion.body,suggestion.issue)=options.values(cx);
+            passage.attach(suggestion,this,cx)
+        }),window,cx);
     }
 
     pub(super) fn on_mark_as_todo(&mut self, _: &MarkAsTodo, window: &mut Window, cx: &mut Context<Self>) {

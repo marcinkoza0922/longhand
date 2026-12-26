@@ -151,7 +151,7 @@ impl SceneEditor {
                     .child(buttons)
             }
             Kind::Suggestion => {
-                let quote = self.text.get(range.clone()).unwrap_or_default().to_owned();
+                let quote = a.expected.as_ref().map_or_else(||self.text.get(range.clone()).unwrap_or_default().to_owned(),|q|q.quote.clone());
                 let replacement = a.replacement.clone().unwrap_or_default();
                 let change = h_flex()
                     .flex_wrap()
@@ -160,14 +160,14 @@ impl SceneEditor {
                     .child(div().line_through().text_color(danger).child(excerpt(&quote, 120)))
                     .child(div().text_color(muted).child("→"))
                     .child(div().font_medium().text_color(success).child(if replacement.is_empty() {
-                        "(delete)".to_owned()
+                        "Removed".to_owned()
                     } else {
                         excerpt(&replacement, 120)
                     }));
                 let buttons = h_flex()
                     .pt_1()
                     .gap_1()
-                    .child(self.card_button("annotation-apply", "Apply", &ApplySuggestion, window, cx, {
+                    .child(self.card_button("annotation-apply", "Accept", &ApplySuggestion, window, cx, {
                         let id = id.clone();
                         move |this, window, cx| this.apply_suggestion(&id, window, cx)
                     }))

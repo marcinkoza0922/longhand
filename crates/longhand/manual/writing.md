@@ -196,7 +196,7 @@ Right-click in the text, or press the `Menu` key or {scene_editor::ShowContextMe
 
 - the fixes for a [spelling or grammar issue](annotations.md#fixing-a-problem) under the cursor, and **Add “word” to dictionary** for a misspelling;
 - **Add comment…** on the selection or the word;
-- In the Codex section, **Add “name” to Codex…** and **Another name for…** on the selection or a word that isn't linked (see [From a name in your prose](codex.md#from-a-name-in-your-prose)), **Link to entry…**, **Don't link here**, **Go to entry** and **Open entry to the side** on a name (see [Link overrides](annotations.md#link-overrides)). Editorial-pass actions (**Suggest a replacement…**, **New finding from selection…**, **Add selection to finding…**) live in [Review mode](planning.md#review-mode), the **Story** menu and the Issues page;
+- In the Codex section, **Add “name” to Codex…** and **Another name for…** on the selection or a word that isn't linked (see [From a name in your prose](codex.md#from-a-name-in-your-prose)), **Link to entry…**, **Don't link here**, **Go to entry** and **Open entry to the side** on a name (see [Link overrides](annotations.md#link-overrides)). Feedback commands (**Suggest change…**, **Report issue…**, **Add to issue…**) are in **More** on the editorial toolbar, [Review mode](planning.md#review-mode) and the **Story** menu;
 - **Cut** and **Copy** when there is a selection, and **Paste**;
 - [**Split scene here**](planning.md#splitting-and-merging-scenes), with text before and after the cursor.
 

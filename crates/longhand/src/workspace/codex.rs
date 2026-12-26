@@ -90,6 +90,7 @@ impl Workspace {
                 let appearance_meta = sheet.meta(cx);
                 sheet.set_appearance_table(self.project.appearance_table_for_entity(&appearance_meta), cx);
             }
+            sheet.set_review_counts(Default::default(),cx);
             sheet.set_view_mode(cx);
             sheet
         });
@@ -98,6 +99,10 @@ impl Workspace {
                 this.lead_from(sheet.entity_id(), window, cx);
             }
             match event {
+                EntitySheetEvent::Review(field)=>this.show_entry_review(field.clone(),window,cx),
+                EntitySheetEvent::Feedback(action,key)=>{this.entry_feedback(*action,Some(key.clone()),window,cx);}
+                EntitySheetEvent::Finding(request)=>this.on_finding_request(request,window,cx),
+                EntitySheetEvent::FeedbackChanged=>this.review_changed(cx),
                 EntitySheetEvent::Changed => {
                     if has_appearance_field(sheet.read(cx).entity_type()) {
                         let meta = sheet.read(cx).meta(cx);

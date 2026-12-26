@@ -21,7 +21,7 @@ impl Project {
         Err(Error::Invalid(format!("Missing field {key}.")))
     }
 
-    pub(super) fn slot_text(&self, id: &Slug, slot: &TextSlot) -> Result<String> {
+    pub fn slot_text(&self, id: &Slug, slot: &TextSlot) -> Result<String> {
         let entry = self.entity(id).ok_or_else(|| Error::Invalid(format!("Missing entry {id}.")))?;
         let meta = entry.meta();
         match slot {
@@ -88,6 +88,25 @@ impl Project {
             note: note.trim().into(),
             extra: toml::Table::new(),
         })
+    }
+
+    /// Capture the exact source shown in a feedback form, including absent fields.
+    pub fn review_source(&self, target: &Target) -> Result<String> {
+        match target {
+            Target::Scene(id, _) => {
+                self.check_review_target(id)?;
+                self.scene(id).map(|s| s.prose().to_owned()).ok_or_else(|| Error::Invalid("Missing scene.".into()))
+            }
+            Target::Entry(id) | Target::Field(id, _) | Target::EntryText(id, ..) => {
+                self.check_entry_source(id)?;
+                match target {
+                    Target::EntryText(_, slot, _) => self.slot_text(id, slot),
+                    Target::Field(_, key) => Ok(serde_json::to_string(&self.entry_evidence(id, Some(key))?).map_err(|e| Error::serialize("field", e))?),
+                    Target::Entry(_) => self.entity(id).map(|e| e.to_text()).ok_or_else(|| Error::Invalid("Missing entry.".into())),
+                    Target::Scene(..) => Err(Error::Invalid("Choose an entry.".into())),
+                }
+            }
+        }
     }
 
     pub(crate) fn check_entry_source(&self, id: &Slug) -> Result<()> {

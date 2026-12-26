@@ -39,6 +39,8 @@ mod layout;
 mod lexicon;
 mod mode;
 mod refs;
+mod review;
+pub(crate) use review::FeedbackAction;
 mod render;
 mod schema;
 mod structured;
@@ -164,6 +166,8 @@ struct Field {
 }
 
 pub struct EntitySheet {
+    review_counts: Option<BTreeMap<String, usize>>,
+    draft: Option<Option<String>>,
     meta: EntityMeta,
     ty: Option<EntityType>,
     cards: Cards,
@@ -273,15 +277,14 @@ impl EntitySheet {
                     | SceneEditorEvent::BoundaryDown => {}
                 }
                 cx.emit(match event {
-                    // Findings are about scenes; a sheet's text has none.
+                    SceneEditorEvent::Finding(request) => EntitySheetEvent::Finding(request.clone()),
+                    SceneEditorEvent::AnnotationsChanged => EntitySheetEvent::FeedbackChanged,
                     SceneEditorEvent::TitleChanged(_)
-                    | SceneEditorEvent::Finding(_)
                     | SceneEditorEvent::Focused
                     | SceneEditorEvent::HeightChanged
                     | SceneEditorEvent::BoundaryUp
                     | SceneEditorEvent::BoundaryDown => return,
-                    // Sheets have no annotations; nothing else to save.
-                    SceneEditorEvent::Changed | SceneEditorEvent::AnnotationsChanged => EntitySheetEvent::Changed,
+                    SceneEditorEvent::Changed => EntitySheetEvent::Changed,
                     SceneEditorEvent::AddToDictionary(word) => EntitySheetEvent::AddToDictionary(word.clone()),
                     SceneEditorEvent::AddToLanguageLexicon(word) => EntitySheetEvent::AddToLanguageLexicon(word.clone()),
                     SceneEditorEvent::IgnoreDiagnostic { rule, text } => {
@@ -304,6 +307,8 @@ impl EntitySheet {
         ];
 
         let mut this = Self {
+            review_counts: None,
+            draft: None,
             meta,
             ty,
             cards,
@@ -469,32 +474,4 @@ impl EntitySheet {
         self.focus_feedback_field(None,window,cx);
     }
 
-    pub fn focus_feedback_field(&mut self,key:Option<&str>,window:&mut Window,cx:&mut Context<Self>){
-        if key==Some("name"){return self.focus_name(window,cx);}
-        if self.is_view_mode(){self.apply_mode(SheetMode::Edit,true,cx);}
-        self.form_open=true;
-        self.fields_collapsed=false;
-        let handle_of = |field: &Field| match &field.control {
-            Control::Line(input) => Some(input.read(cx).focus_handle(cx)),
-            Control::Long(input) => Some(input.read(cx).focus_handle(cx)),
-            Control::Choice(select) => Some(select.read(cx).focus_handle(cx)),
-            Control::RefSelect(select) => Some(select.read(cx).focus_handle(cx)),
-            Control::List(items) => items.first().map(|item| item.input.read(cx).focus_handle(cx)),
-            Control::Bool | Control::Ref => None,
-        };
-        let first_visible = self
-            .fields
-            .iter()
-            .enumerate()
-            .filter(|(ix, _)| self.is_field_visible(*ix))
-            .find_map(|(_, field)| handle_of(field));
-        let summary = self.summary_index().and_then(|ix| self.fields.get(ix)).and_then(handle_of);
-        let target=key.and_then(|key|self.fields.iter().find(|field|field.def.key==key)).and_then(handle_of);
-        match target.or(first_visible).or(summary) {
-            Some(handle) => handle.focus(window, cx),
-            // A note's name isn't edited here.
-            None if self.note.is_some() => self.focus(window, cx),
-            None => self.focus_name(window, cx),
-        }
-    }
 }

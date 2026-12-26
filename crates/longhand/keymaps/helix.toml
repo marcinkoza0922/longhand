@@ -780,3 +780,10 @@ context = "SearchResults"
 "leader h" = "picker::Manual"
 "leader T" = "picker::Themes"
 ":" = "picker::Commands"
+
+[[section]]
+context = "EntitySheetView"
+
+[section.bindings]
+"leader c c" = "scene_editor::AddComment"
+"leader c s" = "scene_editor::AddSuggestion"

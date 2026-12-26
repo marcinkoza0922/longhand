@@ -92,6 +92,12 @@ uses reading order. The full project check and stage work follow in phases
 
 ## 4. Enable feedback at the source
 
+The entry header and field labels open Review. The workspace captures the
+target before opening a form. Entry suggestions use a detached copy of the
+field editors. The inspector and Issues share the decision handler. The
+source tests cover ownership, independent field edits and an issue linking
+two scenes and a field. The next phase is 5, automatic checks.
+
 - Wire `workspace/{annotations,findings,finding_info,review_mode}.rs`,
   `workspace/review_mode/{controls,context_menu,marks}.rs`,
   `editor/{annotations,findings,marks,toolbar/editorial}.rs` and

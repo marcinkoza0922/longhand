@@ -115,7 +115,7 @@ impl Workspace {
             }
             "workspace::AddToFinding" => {
                 let open = self.project.findings().into_iter().any(|f| f.finding().status.is_open());
-                (open && self.has_passage(cx), "on some text in a scene, once a finding is open")
+                (open && (self.has_passage(cx) || self.prose_selection(window,cx).entry || self.review_target(cx).is_ok()), "on some text in a scene, once a finding is open")
             }
             "scene_editor::ReplyToComment" => {
                 let editor = self.annotated_editor(cx);

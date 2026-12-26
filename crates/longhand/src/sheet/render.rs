@@ -189,7 +189,7 @@ impl EntitySheet {
         // Only unreviewed agent entries need a prominent badge on the dossier;
         // human/reviewed provenance and the raw ID live quietly in the inspector.
         let agent_badge = (self.meta.provenance == Provenance::Agent).then(|| provenance_badge(self.meta.provenance, cx));
-        let top_right = h_flex()
+        let top_right = h_flex().flex_wrap()
             .items_center()
             .gap_2()
             .children(agent_badge)
@@ -252,8 +252,10 @@ impl EntitySheet {
                 h_flex()
                     .items_center()
                     .justify_between()
+                    .flex_wrap()
                     .gap_2()
                     .child(type_pill)
+                    .children(self.review_button(None, cx))
                     .child(top_right),
             )
             .child(
@@ -262,6 +264,7 @@ impl EntitySheet {
                     .items_center()
                     .gap_1()
                     .child(name_shell)
+                    .children(self.review_count("name",cx))
                     .children(name_track_btn)
                     .child(name_time_btn),
             )
@@ -295,7 +298,9 @@ impl Render for EntitySheet {
             });
         }
 
-        let body_area = if focus_mode && !self.form_open {
+        let body_area = if let Some(key)=&self.draft {
+            self.render_draft(key.as_deref(),window,cx)
+        } else if focus_mode && !self.form_open {
             let width = crate::editor::prose_column_width(focus_mode, window, cx);
             v_flex()
                 .flex_1()
@@ -458,7 +463,7 @@ impl Render for EntitySheet {
         };
 
         v_flex()
-            .size_full()
+            .when(self.draft.is_none(),|d|d.size_full())
             .key_context(CONTEXT)
             .on_action(cx.listener(Self::on_toggle_edit_mode))
             .on_action(cx.listener(Self::on_focus_fields))

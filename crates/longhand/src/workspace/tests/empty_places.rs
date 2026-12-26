@@ -99,7 +99,7 @@ fn a_first_finding_starts_with_its_scene(cx: &mut TestAppContext) {
     cx.run_until_parked();
     workspace.read_with(cx, |ws, _| {
         let (said, _) = ws.info.clone().expect("what to do next");
-        assert!(said.starts_with("Select the text the finding is about"), "{said}");
+        assert!(said.starts_with("Select text and choose Report issue"), "{said}");
     });
     select(&workspace, 4..7, cx);
     cx.dispatch_action(crate::workspace::NewFinding);

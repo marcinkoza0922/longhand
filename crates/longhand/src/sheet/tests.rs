@@ -130,6 +130,7 @@ fn open(
             let sheet = cx.new(|cx| EntitySheet::new(meta, "Prose.", ty, cards(), |_, _| {}, window, cx));
             cx.subscribe(&sheet, move |_, _, event: &EntitySheetEvent, _| {
                 log.borrow_mut().push(match event {
+                    EntitySheetEvent::Review(_) | EntitySheetEvent::Feedback(..) | EntitySheetEvent::FeedbackChanged | EntitySheetEvent::Finding(_) => "feedback".into(),
                     EntitySheetEvent::Changed => "changed".into(),
                     EntitySheetEvent::EditStarted => "edit started".into(),
                     EntitySheetEvent::SaveRequested => "save requested".into(),

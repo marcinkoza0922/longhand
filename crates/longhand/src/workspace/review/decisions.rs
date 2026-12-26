@@ -30,10 +30,16 @@ impl Workspace {
         }
     }
 
-    pub(in crate::workspace) fn review_selection(&self, window: &Window, cx: &App) -> Option<Rc<Row>> {
+    pub(in crate::workspace) fn review_selection(
+        &self,
+        window: &Window,
+        cx: &App,
+    ) -> Option<Rc<Row>> {
         let view = self.issues()?;
         let page = view.read(cx);
-        page.focused_preview(window, cx).then(|| page.row().cloned()).flatten()
+        page.focused_preview(window, cx)
+            .then(|| page.row().cloned())
+            .flatten()
     }
 
     pub(in crate::workspace) fn on_issue_event(
@@ -78,26 +84,16 @@ impl Workspace {
                 self.refresh_from_disk(window, cx);
                 self.review_changed(cx);
             }
-            Event::Reply(key) => {
-                let key = key.clone();
-                self.prompt_text(
-                    "Reply",
-                    "Reply*",
-                    String::new(),
-                    "Reply",
-                    move |this, body, _, cx| {
-                        this.save_both(cx)?;
-                        this.project.reply(&key, "human", &body).map_err(|e| e.to_string())?;
-                        this.feedback_saved(cx);
-                        Ok(())
-                    },
-                    window,
-                    cx,
-                );
-            }
+            Event::AddLocation(id) => self.pick_source(Some(id.clone()), window, cx),
+            Event::SuggestFor(row) => self.suggest_for_issue(row, window, cx),
+            Event::Reply(key) => self.reply_feedback(key.clone(), window, cx),
             Event::Link(key) => {
                 let key = key.clone();
-                if view.read(cx).row().is_some_and(|r| r.summary.issue.is_some()) {
+                if view
+                    .read(cx)
+                    .row()
+                    .is_some_and(|r| r.summary.issue.is_some())
+                {
                     self.link_feedback(&key, None, cx);
                     return;
                 }
@@ -108,7 +104,10 @@ impl Workspace {
                     .map(|p| p.finding())
                     .filter(|i| i.status.is_open())
                     .collect();
-                let items = issues.iter().map(|i| PickerItem::new(i.summary.clone())).collect();
+                let items = issues
+                    .iter()
+                    .map(|i| PickerItem::new(i.summary.clone()))
+                    .collect();
                 let ids: Vec<_> = issues.iter().map(|i| i.id.clone()).collect();
                 let workspace = cx.entity().downgrade();
                 Picker::open(
@@ -117,7 +116,9 @@ impl Workspace {
                     move |ix, _, cx| {
                         if let Some(id) = ids.get(ix) {
                             workspace
-                                .update(cx, |this, cx| this.link_feedback(&key, Some(id.clone()), cx))
+                                .update(cx, |this, cx| {
+                                    this.link_feedback(&key, Some(id.clone()), cx)
+                                })
                                 .ok();
                         }
                     },
@@ -128,8 +129,33 @@ impl Workspace {
         }
     }
 
+    pub(in crate::workspace) fn reply_feedback(
+        &mut self,
+        key: ReviewKey,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.ask_feedback(
+            "Reply",
+            "Reply*".into(),
+            String::new(),
+            "Reply",
+            Rc::new(|_| div().into_any_element()),
+            Rc::new(move |ws, body, _, cx| {
+                ws.save_review_sources(cx)?;
+                ws.project
+                    .reply(&key, "human", &body)
+                    .map_err(|e| e.to_string())?;
+                ws.feedback_saved(cx);
+                Ok(())
+            }),
+            window,
+            cx,
+        );
+    }
+
     fn link_feedback(&mut self, key: &ReviewKey, id: Option<Slug>, cx: &mut Context<Self>) {
-        if let Err(e) = self.save_both(cx) {
+        if let Err(e) = self.save_review_sources(cx) {
             return self.report(e.into(), cx);
         }
         match self.project.link_suggestion(key, id) {
@@ -138,8 +164,9 @@ impl Workspace {
         }
     }
 
-    fn feedback_saved(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn feedback_saved(&mut self, cx: &mut Context<Self>) {
         self.refresh_open_doc(cx);
+        self.refresh_review_mode_marks(None, cx);
         self.review_changed(cx);
         self.inspector_dirty = true;
         self.schedule_commit(cx);
@@ -181,46 +208,64 @@ impl Workspace {
         if !self.is_open(&target) {
             return;
         }
-        if let Some(loc)=loc && let Some(Doc::Entity(sheet))=self.pane.open.as_ref().map(|o|&o.doc){
-            if let Some(field)=&loc.field{
-                sheet.update(cx,|sheet,cx|sheet.focus_feedback_field(Some(field),window,cx));
-            }else if let Some(range)=&loc.range{
-                let body=sheet.read(cx).body().clone();
-                body.update(cx,|editor,cx|{
-                    editor.focus(window,cx);
-                    editor.set_cursor(range.start,window,cx);
-                });
-            }
+        if let Some(loc) = loc
+            && let Some(Doc::Entity(sheet)) = self.pane.open.as_ref().map(|o| &o.doc)
+        {
+            sheet.update(cx,|sheet,cx|sheet.reveal_feedback(loc.field.as_deref(),loc.range.clone(),window,cx));
         }
         match &row.summary.key {
             ReviewKey::Scene(_, id) => {
-                if let Some(editor)=self.annotated_editor(cx){
-                    let placed=editor.update(cx,|e,cx|e.reveal_annotation(id,window,cx));
-                    if !placed{self.report("Select the text and choose Place at selection in Review.".into(),cx);}
+                if let Some(editor) = self.annotated_editor(cx) {
+                    let placed = editor.update(cx, |e, cx| e.reveal_annotation(id, window, cx));
+                    if !placed {
+                        self.report(
+                            "Select the text and choose Place at selection in Review.".into(),
+                            cx,
+                        );
+                    }
                 }
             }
             ReviewKey::Issue(id) if matches!(target, BinderRef::Scene(_)) => {
-                if let Some(editor)=self.annotated_editor(cx) && let Some(ix)=ix{
-                    let shown=editor.update(cx,|e,cx|e.reveal_passage(id,ix,window,cx));
-                    if !shown{self.report("Select the text and choose Place at selection in Review.".into(),cx);}
+                if let Some(editor) = self.annotated_editor(cx)
+                    && let Some(ix) = ix
+                {
+                    let shown = editor.update(cx, |e, cx| e.reveal_passage(id, ix, window, cx));
+                    if !shown {
+                        self.report(
+                            "Select the text and choose Place at selection in Review.".into(),
+                            cx,
+                        );
+                    }
                 }
             }
             ReviewKey::Language { revision, .. } => {
                 if let Some(editor) = self.prose_editor(cx) {
                     editor.update(cx, |e, cx| {
                         if &longhand_core::story::stale::prose_hash(&e.text(cx)) == revision
-                            && let Some(index) = e.diagnostics().iter().position(|d| Some(d) == row.diagnostic.as_ref())
+                            && let Some(index) = e
+                                .diagnostics()
+                                .iter()
+                                .position(|d| Some(d) == row.diagnostic.as_ref())
                         {
                             e.reveal_diagnostic(index, window, cx);
                         }
                     });
                 }
             }
-            ReviewKey::Entry(..) | ReviewKey::Issue(_) | ReviewKey::Record(_) | ReviewKey::Stale(_) => {}
+            ReviewKey::Entry(..)
+            | ReviewKey::Issue(_)
+            | ReviewKey::Record(_)
+            | ReviewKey::Stale(_) => {}
         }
     }
 
-    fn decide_feedback(&mut self, row: &Row, accept: bool, window: &mut Window, cx: &mut Context<Self>) {
+    pub(in crate::workspace) fn decide_feedback(
+        &mut self,
+        row: &Row,
+        accept: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let key = &row.summary.key;
         if let Some(p) = &row.proposal {
             if accept {
@@ -230,7 +275,7 @@ impl Workspace {
             }
             return;
         }
-        if let Err(e) = self.save_both(cx) {
+        if let Err(e) = self.save_review_sources(cx) {
             return self.report(e.into(), cx);
         }
         if let ReviewKey::Issue(id) = key {
@@ -247,12 +292,16 @@ impl Workspace {
         }
         if let ReviewKey::Scene(scene, id) = key {
             if self.project.saved_annotations(scene).get(id) != row.note.as_ref()
-                || self.project.check_review_target(scene).is_err()
+                || accept && self.project.check_review_target(scene).is_err()
             {
                 self.review_changed(cx);
                 return self.report("The feedback changed. Review it again.".into(), cx);
             }
             if accept && row.summary.kind == Kind::Suggestion {
+                if self.project.saved_annotations(scene).suggestion_edit(id,self.project.scene(scene).map_or("",|s|s.prose())).is_err(){
+                    self.review_changed(cx);
+                    return self.report("The passage changed. Review it again.".into(),cx);
+                }
                 self.open_scene(scene.clone(), true, window, cx);
                 if self.is_open(&BinderRef::Scene(scene.clone()))
                     && let Some(editor) = self.annotated_editor(cx)
@@ -263,7 +312,11 @@ impl Workspace {
             }
         }
         if let ReviewKey::Entry(entry, id) = key
-            && self.project.entry_annotations(entry).and_then(|notes| notes.get(id)) != row.note.as_ref()
+            && self
+                .project
+                .entry_annotations(entry)
+                .and_then(|notes| notes.get(id))
+                != row.note.as_ref()
         {
             self.review_changed(cx);
             return self.report("The feedback changed. Review it again.".into(), cx);
@@ -274,8 +327,22 @@ impl Workspace {
             self.project.decide_suggestion(key, accept)
         };
         match result {
-            Ok(()) => self.feedback_saved(cx),
-            Err(e) => self.report_error(e, cx),
+            Ok(()) => {
+                if accept && row.summary.kind==Kind::Suggestion && matches!(key,ReviewKey::Entry(..)){
+                    self.codex_changed(cx);
+                }
+                if accept && row.summary.kind==Kind::Suggestion
+                    && let ReviewKey::Entry(id, _) = key
+                    && self.is_open(&BinderRef::Entity(id.clone()))
+                {
+                    self.reopen(false, window, cx);
+                }
+                self.feedback_saved(cx);
+            }
+            Err(e) => {
+                self.feedback_saved(cx);
+                self.report_error(e, cx);
+            }
         }
     }
 
@@ -287,7 +354,10 @@ impl Workspace {
             return;
         }
         if accept && !row.summary.can_accept() {
-            return self.report("Review the changed or missing source before accepting.".into(), cx);
+            return self.report(
+                "Review the changed or missing source before accepting.".into(),
+                cx,
+            );
         }
         if !accept && !row.summary.can_reject() {
             return;

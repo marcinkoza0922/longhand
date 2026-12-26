@@ -30,6 +30,7 @@ pub struct ProposalItem {
     pub target: Option<BinderRef>,
 }
 
+#[derive(Debug,PartialEq)]
 pub struct StaleItem {
     pub record: RecordRef,
     pub name: String,
@@ -38,7 +39,7 @@ pub struct StaleItem {
     pub scenes: Vec<StaleScene>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug,Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Group {
     Feedback,
     Stale,
@@ -76,7 +77,7 @@ impl Model {
     }
 }
 
-#[derive(Clone, PartialEq, Eq, Default)]
+#[derive(Debug,Clone, PartialEq, Eq, Default)]
 pub enum Scope {
     #[default]
     Project,
@@ -145,6 +146,7 @@ impl Order {
     }
 }
 
+#[derive(Debug,PartialEq)]
 pub struct Row {
     pub summary: Summary,
     pub group: Group,

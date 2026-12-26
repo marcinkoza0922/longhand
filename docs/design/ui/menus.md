@@ -27,8 +27,9 @@ that require highlighted prose.
   opened (Bold with no scene open). The menu dispatches there, not to
   itself. The popup restores focus once on dismissal. A command that hides
   a focused panel can then move focus to the document or empty workspace.
-- **Selection.** Comment and Suggestion also require highlighted text in
-  the active scene. Move Selection to Cuts and Send Selection to Notes
+- **Selection.** Add Comment requires a passage in the active scene.
+  Suggest Change also works at the caret. In a Codex entry, both commands
+  can target selected text, a field or the whole entry. Move Selection to Cuts and Send Selection to Notes
   check for nonblank prose. The menu keeps the state it borrowed from
   the editor. The command checks the live passage again when it runs.
 - **Keyboard.** `F10`, or Alt pressed and released alone, moves the keyboard
@@ -96,8 +97,8 @@ Editor, Other Pane (`F6`), Inspector, Bottom Panel (`Ctrl+1`–`Ctrl+4`).
 **Story.** Replaces the former Project, Codex and Revise menus: New Codex Entry
 (`Ctrl+Alt+E`) · Link to Entry… (`Ctrl+Alt+K`), Unlink Entry (`Ctrl+Alt+Shift+K`,
 enabled when the cursor is on a linked name), Review
-Mentions…, Mark Reviewed (`Ctrl+Alt+Enter`), Mark Up to Date · Highlight (`Ctrl+H`), Highlight Color…, Comment
-(`Ctrl+Alt+M`), Suggestion (`Ctrl+Alt+Shift+M`), Issues (`Ctrl+Shift+R`),
+Mentions…, Mark Reviewed (`Ctrl+Alt+Enter`), Mark Up to Date · Highlight (`Ctrl+H`), Highlight Color…, Add Comment
+(`Ctrl+Alt+M`), Suggest Change (`Ctrl+Alt+Shift+M`), Issues (`Ctrl+Shift+R`),
 Spelling and Grammar (`Ctrl+Shift+D`), Revision Pass ▸ (Start, Stop,
 Finish/Reopen/Next Scene Review, Accept All/Rename/Recolor/Delete Pass),
 Report Issue…, Add to Issue…, Resolve Issue, Dismiss Issue…, Reopen Issue, Delete Issue…,

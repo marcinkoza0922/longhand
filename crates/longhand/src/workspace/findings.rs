@@ -8,8 +8,7 @@
 //! saving the scene gives them back (`Project::save_passages`).
 
 use gpui_kit::*;
-use longhand_core::annotation::AUTHOR_HUMAN;
-use longhand_core::issue::{IssueKind, IssueStatus, MAX_SUMMARY, PlacedIssue, ScenePassage};
+use longhand_core::issue::{IssueKind, IssueStatus, PlacedIssue, ScenePassage};
 use longhand_core::Slug;
 
 use super::{Doc, SaveState, Workspace};
@@ -333,29 +332,13 @@ impl Workspace {
         }
     }
 
-    /// A finding is about some text of a scene. With no scene open (in the
-    /// Findings view), go to one first.
-    fn pick_scene_for_finding(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let (scenes, items) = self.scene_items();
-        let this = cx.entity().downgrade();
-        let pick = move |ix: usize, window: &mut Window, cx: &mut App| {
-            let Some(scene) = scenes.get(ix).cloned() else { return };
-            let opened = this.update(cx, |this, cx| {
-                this.open_scene(scene, true, window, cx);
-                let next = crate::keys::tooltip("New finding from selection…", &NewFinding, cx);
-                this.report_info(format!("Select the text the finding is about, then choose {next}").into(), None, cx);
-            });
-            opened.ok(); // gone with its window
-        };
-        Picker::open("A finding about which scene?", items, pick, window, cx);
-    }
-
     pub(super) fn on_new_finding(&mut self, _: &NewFinding, window: &mut Window, cx: &mut Context<Self>) {
+        if self.entry_feedback(crate::sheet::FeedbackAction::Report,None,window,cx){return;}
         if self.in_review_mode() {
-            return self.review_mode_new_finding(window, cx);
+            return self.review_mode_feedback(crate::sheet::FeedbackAction::Report,window, cx);
         }
         if self.annotated_editor(cx).is_none() {
-            return self.pick_scene_for_finding(window, cx);
+            return self.pick_source(None,window,cx);
         }
         let Some((scene, range, quote)) = self.selected_passage("Select the text the finding is about.", cx) else {
             return;
@@ -379,33 +362,21 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let title = format!("New finding: {}", kind.label().to_lowercase());
-        let detail = format!("What is wrong with “{}”?", excerpt(&quote, QUOTE_CHARS));
-        self.prompt_text(title, detail, String::new(), "Add", move |this, summary, _, cx| {
-            let summary = summary.trim();
-            if summary.is_empty() {
-                return Err("A finding needs a summary: what is wrong.".into());
-            }
-            if summary.chars().count() > MAX_SUMMARY {
-                return Err(format!("Keep it under {MAX_SUMMARY} characters."));
-            }
-            this.still_there(&scene, &range, &quote)?;
-            let passage = (scene.clone(), range.clone(), String::new());
-            (this.project.create_finding(kind, summary, AUTHOR_HUMAN, &[passage], Vec::new()))
-                .map_err(|e| e.to_string())?;
-            this.findings_changed(cx);
-            Ok(())
-        }, window, cx);
+        self.report_passage(kind,scene,range,quote,window,cx);
     }
 
     /// "Add selection to finding…": pick an open one; the first is made.
-    fn on_add_to_finding(&mut self, _: &AddToFinding, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn on_add_to_finding(&mut self, _: &AddToFinding, window: &mut Window, cx: &mut Context<Self>) {
+        if self.entry_feedback(crate::sheet::FeedbackAction::Add,None,window,cx){return;}
         if self.in_review_mode() {
-            return self.review_mode_add_to_finding(window, cx);
+            return self.review_mode_feedback(crate::sheet::FeedbackAction::Add,window, cx);
         }
         let Some((scene, range, quote)) = self.selected_passage("Select the text to add to a finding.", cx) else {
             return;
         };
+        if let Some((id,expected))=self.pending_location.clone() && expected==scene{
+            return self.link_location(id,longhand_core::review::Target::Scene(scene,range),window,cx);
+        }
         let (ids, items): (Vec<Slug>, Vec<PickerItem>) = (self.project.findings().into_iter())
             .map(PlacedIssue::finding)
             .filter(|f| f.status.is_open())
