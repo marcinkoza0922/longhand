@@ -54,20 +54,21 @@ impl Panel {
                 h_flex()
                     .gap_2()
                     .child(
-                        Button::new(SharedString::from(format!("use-{id}")))
-                            .small()
-                            .label(style.name.clone())
-                            .on_click(cx.listener(move |this, _, w, cx| this.choose(&apply, paragraph, w, cx))),
+                        div().flex_1().min_w_0().child(
+                            Button::new(SharedString::from(format!("use-{id}")))
+                                .w_full()
+                                .label(style.name.clone())
+                                .on_click(cx.listener(move |this, _, w, cx| this.choose(&apply, paragraph, w, cx))),
+                        ),
                     )
                     .child(
-                        div().text_xs().text_color(cx.theme().muted_foreground).child(format!("{kind} · {uses} uses")),
+                        div().w_32().flex_none().text_xs().text_color(cx.theme().muted_foreground).child(format!("{kind} · {uses} uses")),
                     )
                     .child(self.preview(&style.properties, "Dear Mara,", cx))
                     .child(
-                        div().debug_selector(move || selector.clone()).child(
+                        div().flex_none().debug_selector(move || selector.clone()).child(
                             Button::new(SharedString::from(format!("edit-{id}")))
                                 .ghost()
-                                .small()
                                 .label("Edit…")
                                 .on_click(cx.listener(move |this, _, w, cx| this.edit_style(&edit, w, cx))),
                         ),
@@ -94,7 +95,7 @@ impl Panel {
         }
         let mut rows = v_flex()
             .gap_1()
-            .child(h_flex().gap_2().child(self.field(key, label)).child(self.choice(key, "auto", "Automatic", cx)))
+            .child(h_flex().items_end().gap_2().child(self.field(key, label)).child(self.choice(key, "auto", "Automatic", cx)))
             .child(swatches);
         let recent = Screen::current(cx).colors;
         if !recent.is_empty() {

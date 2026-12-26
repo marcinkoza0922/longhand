@@ -301,12 +301,12 @@ impl Panel {
     }
 
     fn field(&self, key: &'static str, label: &'static str) -> impl IntoElement + use<> {
-        h_flex()
+        v_flex()
             .gap_1()
             .flex_1()
             .min_w_0()
             .child(div().text_xs().child(label))
-            .children(self.fields.get(key).map(|i| div().flex_1().min_w_0().child(Input::new(i).small())))
+            .children(self.fields.get(key).map(Input::new))
     }
 
     fn choice(&self, key: &'static str, value: &str, title: &str, cx: &mut Context<Self>) -> Button {
