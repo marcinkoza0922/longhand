@@ -147,6 +147,7 @@ pub enum BottomPanelEvent {
     /// finding, or a proposal's record.
     Activate(Box<ReviewItem>),
     JumpHighlight(Slug, String),
+    EditHighlight(Slug, String, Option<longhand_core::annotation::HighlightColor>),
     SelectPlans(String),
     Accept(String),
     Reject(String),

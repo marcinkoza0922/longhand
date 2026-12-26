@@ -15,6 +15,13 @@ const BODY: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 
 const INK: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28">
 <path d="M8 14 18 4l6 6-10 10zM3 25v-3l4-4 3 3-4 4z"/></svg>"#;
 
+const ERASER_HALO: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28">
+<path d="M1 22 22 1l5 5-21 21H1z" stroke="black" stroke-width="2"/></svg>"#;
+const ERASER_BODY: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28">
+<path d="M1 22 22 1l5 5-21 21H1z"/></svg>"#;
+const ERASER_TIP: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28">
+<path d="M3 23 13 13l3 3-9 9H3z"/></svg>"#;
+
 pub(crate) fn marker(editor: Option<Entity<EditorState>>) -> impl IntoElement {
     canvas(
         move |bounds, window, cx| {
@@ -61,11 +68,20 @@ fn paint_marker(hitbox: &Hitbox, window: &mut Window, cx: &App) {
     #[cfg(not(target_os = "linux"))]
     let (style, offset) = (CursorStyle::Crosshair, point(px(3.), -edge - px(3.)));
     let bounds = Bounds::new(tip + offset, size(edge, edge));
-    for (path, mask, color) in [
-        ("marker-halo", HALO, white()),
-        ("marker-body", BODY, black()),
-        ("marker-ink", INK, ink(pen(cx), cx.theme())),
-    ] {
+    let layers = if window.modifiers() == Modifiers::shift() {
+        [
+            ("eraser-halo", ERASER_HALO, white()),
+            ("eraser-body", ERASER_BODY, black()),
+            ("eraser-tip", ERASER_TIP, cx.theme().magenta),
+        ]
+    } else {
+        [
+            ("marker-halo", HALO, white()),
+            ("marker-body", BODY, black()),
+            ("marker-ink", INK, ink(pen(cx), cx.theme())),
+        ]
+    };
+    for (path, mask, color) in layers {
         if window
             .paint_svg(bounds, path.into(), Some(mask), TransformationMatrix::unit(), color, cx)
             .is_err()

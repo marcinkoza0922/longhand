@@ -416,7 +416,10 @@ impl Workspace {
             .bg(colors.surface)
             .text_color(colors.ink)
             .on_key_down(cx.listener(Self::review_key))
-            .when(session.highlighter, |root| root.capture_any_mouse_down(cx.listener(Self::cancel_review_stroke)))
+            .when(session.highlighter, |root| {
+                root.on_modifiers_changed(cx.listener(|_, _, _, cx| cx.notify()))
+                    .capture_any_mouse_down(cx.listener(Self::cancel_review_stroke))
+            })
             .on_scroll(cx.listener(|ws, event: &ScrollEvent, window, cx| {
                 if let Some(session) = &mut ws.review_mode.open {
                     let delta = event.delta.pixel_delta(window.line_height()).y;

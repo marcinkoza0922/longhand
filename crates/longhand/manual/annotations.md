@@ -24,12 +24,14 @@ by default. Drag across any part of a highlight to change its color.
 Painting within a highlight of the same color leaves it alone. Paint the
 gap between two highlights of the same color to join them.
 
-While **Highlighter** is on, hold `Shift` and click a highlight to erase it.
+While **Highlighter** is on, hold `Shift` to switch to the eraser.
+Click a highlight to erase it. Release `Shift` to switch back.
 Undo and redo work one stroke or erasure at a time.
 
 Open **Highlights** in the bottom panel to browse passages by color. Choose
 **Current scene** or **Project**. Click a passage or select it and press
-`Enter` to jump to it. Use **View › Marks › Highlights** to show or hide
+`Enter` to jump to it. Right-click a passage and choose **Change highlight color…**
+or **Remove highlight**. Use **View › Marks › Highlights** to show or hide
 highlights in the text.
 
 With text selected, **Story › Highlight** ({scene_editor::ToggleHighlight})

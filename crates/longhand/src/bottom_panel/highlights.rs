@@ -1,6 +1,7 @@
 //! Highlights grouped by color, with a scene filter and passage navigation.
 
 use gpui_kit::*;
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use longhand_core::{Slug, annotation::HighlightColor};
@@ -85,10 +86,15 @@ impl BottomPanel {
         let rows = list.visible().enumerate().map(|(index, row)| {
             let header = previous != Some(row.color);
             previous = Some(row.color);
+            let panel = cx.weak_entity();
+            let scene = row.scene.clone();
+            let id = row.id.clone();
+            let color = row.color;
             let detail = if row.placed { row.title.clone() } else { format!("{} · Unplaced", row.title) };
             v_flex()
                 .when(header, |d| d.child(group_header(highlight::label(row.color), c)))
                 .child(list_row(SharedString::from(format!("{}-{}", row.scene, row.id)), index == list.selected, focused, c)
+                    .debug_selector(move || format!("highlight-row-{index}"))
                     .child(h_flex().gap_2().text_sm()
                         .child(div().size_3().rounded_sm().bg(highlight::ink(row.color, cx.theme())))
                         .child(div().flex_1().min_w_0().truncate().child(row.quote.clone()))
@@ -97,7 +103,27 @@ impl BottomPanel {
                         panel.focus(window, cx);
                         panel.highlights.select(index, cx);
                         panel.highlights.activate(cx);
-                    })))
+                    }))
+                    .context_menu(move |menu, _, _| {
+                        let panel = panel.clone();
+                        let scene = scene.clone();
+                        let id = id.clone();
+                        let edit = move |choice, cx: &mut App| {
+                            if let Some(panel) = panel.upgrade() {
+                                panel.update(cx, |_, cx| {
+                                    cx.emit(BottomPanelEvent::EditHighlight(scene.clone(), id.clone(), choice));
+                                });
+                            }
+                        };
+                        let recolor = edit.clone();
+                        menu.item(PopupMenuItem::new("Change highlight color…").on_click(move |_, window, cx| {
+                            let recolor = recolor.clone();
+                            highlight::choose(Some(color), window, cx, move |color, cx| recolor(Some(color), cx));
+                        }))
+                        .item(PopupMenuItem::new("Remove highlight").danger().on_click(move |_, _, cx| {
+                            edit(None, cx);
+                        }))
+                    }))
         });
         v_flex().size_full()
             .child(scopes)

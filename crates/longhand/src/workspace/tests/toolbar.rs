@@ -124,6 +124,41 @@ fn highlights_panel_jumps_to_a_hidden_highlight(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn highlights_panel_recolors_and_removes_a_mark_with_undo(cx: &mut TestAppContext) {
+    use gpui::MouseButton;
+    use longhand_core::annotation::HighlightColor;
+
+    let (_dir, _root, ws, cx) = setup_with_root(cx);
+    cx.simulate_input("Dear Mara");
+    select(&ws, 5..9, cx);
+    cx.simulate_keystrokes("ctrl-h home");
+    cx.run_until_parked();
+    cx.dispatch_action(crate::workspace::ToggleBottomPanel);
+    click("bottom-tab-highlights", cx);
+    let menu = |cx: &mut VisualTestContext, action| {
+        let at = cx.debug_bounds("highlight-row-0").unwrap().center();
+        cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::none());
+        cx.simulate_mouse_up(at, MouseButton::Right, Modifiers::none());
+        click(action, cx);
+    };
+    let color = |cx: &mut VisualTestContext| ws.read_with(cx, |ws, cx| {
+        let editor = ws.annotated_editor(cx).unwrap().read(cx);
+        editor.annotations().highlight_at(&(5..9)).map(|(mark, _)| mark.highlight_color())
+    });
+    menu(cx, "menu-item-Change highlight color…");
+    click("picker-Sky", cx);
+    assert_eq!(color(cx), Some(HighlightColor::Rgb(0x93CEFF)));
+    menu(cx, "menu-item-Remove highlight");
+    assert_eq!(color(cx), None);
+    ws.update_in(cx, |ws, window, cx| {
+        ws.annotated_editor(cx).unwrap().update(cx, |editor, cx| editor.focus(window, cx));
+    });
+    cx.simulate_keystrokes("ctrl-z");
+    cx.run_until_parked();
+    assert_eq!(color(cx), Some(HighlightColor::Rgb(0x93CEFF)));
+}
+
+#[gpui::test]
 fn gold_highlighter_is_selected_by_default(cx: &mut TestAppContext) {
     use longhand_core::annotation::HighlightColor;
     let (_dir, _root, ws, cx) = setup_with_root(cx);

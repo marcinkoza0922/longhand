@@ -40,12 +40,13 @@ impl Screen {
     }
 }
 
+pub const GOLD: &str = "#FFDF75";
 pub const SWATCHES: &[(&str, &str)] = &[
     ("Ink", "#244989"),
     ("Wine", "#933354"),
     ("Violet", "#7846A8"),
     ("Forest", "#17775C"),
-    ("Gold", "#FFDF75"),
+    ("Gold", GOLD),
     ("Mint", "#86D9B2"),
     ("Sky", "#93CEFF"),
     ("Rose", "#FFA6BD"),

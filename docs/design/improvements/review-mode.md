@@ -100,11 +100,12 @@ to prose, changes no style and never appears in a manuscript export.
   a stroke in the chosen color. Release to save it and clear the selection.
   A click alone leaves no mark. A stroke recolors each highlight it overlaps
   and joins touching highlights of the resulting color. Painting within a
-  single highlight of the same color leaves it alone. Shift+click erases
+  single highlight of the same color leaves it alone. Holding Shift changes
+  the pointer to an eraser. Shift+click erases
   the shortest highlight under the pointer. Keep the tool on for more strokes. Click it again
   or right-click or press `Escape` to stop before leaving Review mode.
 - The swatch and **Highlight color…** offer eight presets. Gold is the
-  default. Remember the pen color for the session. **View › Marks › Highlights**
+  default and uses the Gold swatch (#FFDF75). Remember the pen color for the session. **View › Marks › Highlights**
   controls visibility independently of Clean page and Review mode’s **Marks**.
 - **Story › Highlight** uses `Ctrl+H` in Standard and `H` in Review mode.
   With no target it toggles the tool. With selected text it adds a highlight
@@ -115,7 +116,9 @@ to prose, changes no style and never appears in a manuscript export.
   scenes, including placement of unplaced highlights. Leaving or
   recompiling the book ends this history. Replay checks the source
   and saved annotation and changes only the affected records.
-- **Highlights** lists the passage, color and scene. Show the same marks
+- **Highlights** lists the passage, color and scene. Right-click a row to
+  change its color or remove that highlight, including unplaced highlights.
+  Show the same marks
   when the writer returns to editing.
 
 ## 5. Streamlined controls and UI polish

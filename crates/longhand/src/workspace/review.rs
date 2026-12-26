@@ -216,6 +216,7 @@ impl Workspace {
                     self.jump_to_annotation(id, window, cx);
                 }
             }
+            BottomPanelEvent::EditHighlight(scene, id, color) => self.edit_listed_highlight(scene, id, *color, cx),
             BottomPanelEvent::Activate(item) => self.activate_review_item(item, window, cx),
             BottomPanelEvent::SelectPlans(id) => self.plan_selection(id,window,cx),
             BottomPanelEvent::Accept(id) => self.accept_proposal(id.clone(), window, cx),

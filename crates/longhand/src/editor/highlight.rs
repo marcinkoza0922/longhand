@@ -27,7 +27,10 @@ pub(crate) fn pen(cx: &App) -> HighlightColor {
 
 pub(crate) fn ink(color: HighlightColor, theme: &Theme) -> Hsla {
     match color {
-        HighlightColor::Gold => theme.warning,
+        HighlightColor::Gold => ink(
+            HighlightColor::from_hex(super::draft::GOLD).expect("Gold is a six-digit hex swatch"),
+            theme,
+        ),
         HighlightColor::Green => theme.green,
         HighlightColor::Blue => theme.blue,
         HighlightColor::Pink => theme.magenta,
@@ -153,7 +156,8 @@ impl SceneEditor {
             }
         }))
         .when(self.highlighting(cx), |div| {
-            div.capture_action(cx.listener(|e, _: &gpui_base::input::Escape, _, cx| e.stop_highlighting(cx)))
+            div.on_modifiers_changed(cx.listener(|_, _, _, cx| cx.notify()))
+                .capture_action(cx.listener(|e, _: &gpui_base::input::Escape, _, cx| e.stop_highlighting(cx)))
                 .capture_action(cx.listener(|e, _: &super::modal::NormalMode, _, cx| e.stop_highlighting(cx)))
                 .capture_key_down(cx.listener(|e, event: &KeyDownEvent, _, cx| {
                     if event.keystroke.key == "escape" {
@@ -279,6 +283,14 @@ impl SceneEditor {
             return;
         };
         self.record_highlight(change, cx);
+    }
+
+    pub(crate) fn edit_highlight(&mut self, id: &str, color: Option<HighlightColor>, cx: &mut Context<Self>) {
+        if self.can_highlight()
+            && let Some(change) = self.annotations.annotations.edit_highlight(id, color)
+        {
+            self.record_highlight(change, cx);
+        }
     }
 
     fn record_highlight(&mut self, change: HighlightChange, cx: &mut Context<Self>) {

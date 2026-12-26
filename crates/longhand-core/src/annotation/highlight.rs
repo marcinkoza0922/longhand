@@ -121,14 +121,28 @@ impl SceneAnnotations {
     }
 
     pub fn erase_highlight(&mut self, at: usize) -> Option<HighlightChange> {
-        let (mark, range) = self.highlight_at(&(at..at))?;
-        let range = range.clone();
-        let mark = mark.clone();
-        self.remove(&mark.id);
+        let id = self.highlight_at(&(at..at))?.0.id.clone();
+        self.edit_highlight(&id, None)
+    }
+
+    /// Edit exactly one listed mark, including a mark whose anchor is unplaced.
+    pub fn edit_highlight(&mut self, id: &str, color: Option<HighlightColor>) -> Option<HighlightChange> {
+        let mark = self.get(id).filter(|a| a.is_highlight())?.clone();
+        let range = self.range(id);
+        let after = if let Some(color) = color {
+            if mark.highlight_color() == color {
+                return None;
+            }
+            self.update(id, |a| a.set_highlight_color(color));
+            vec![(self.get(id)?.clone(), range.clone())]
+        } else {
+            self.remove(id);
+            Vec::new()
+        };
         Some(HighlightChange {
-            before: vec![(mark, Some(range.clone()))],
-            after: Vec::new(),
-            range,
+            before: vec![(mark, range.clone())],
+            after,
+            range: range.unwrap_or_default(),
         })
     }
 
@@ -202,13 +216,8 @@ impl SceneAnnotations {
             if let Some(color) = choice {
                 return self.paint(range, prose, color);
             }
-            let mark = mark.clone();
-            self.remove(&mark.id);
-            return Some(HighlightChange {
-                before: vec![(mark, Some(range.clone()))],
-                after: Vec::new(),
-                range,
-            });
+            let id = mark.id.clone();
+            return self.edit_highlight(&id, None);
         }
         if selection.is_empty() {
             return None;

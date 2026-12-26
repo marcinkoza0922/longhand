@@ -154,6 +154,30 @@ impl Workspace {
         self.save_highlight(scene, notes, change, cx);
     }
 
+    pub(in crate::workspace) fn edit_listed_highlight(
+        &mut self,
+        scene: &Slug,
+        id: &str,
+        color: Option<HighlightColor>,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.in_review_mode()
+            && let Some(editor) = self.panes().filter_map(|pane| pane.open.as_ref())
+                .find_map(|open| Self::review_editor(open, scene, cx))
+        {
+            editor.update(cx, |editor, cx| editor.edit_highlight(id, color, cx));
+            return;
+        }
+        let mut notes = self.project.annotations(scene);
+        let Some(change) = notes.edit_highlight(id, color) else { return };
+        if self.in_review_mode()
+            && let Err(error) = self.verify_review_target(scene, change.range(), cx)
+        {
+            return self.review_message(error, cx);
+        }
+        self.save_highlight(scene, notes, change, cx);
+    }
+
     pub(super) fn save_highlight(
         &mut self,
         scene: &Slug,
@@ -165,6 +189,7 @@ impl Workspace {
             return self.review_message(format!("Couldn’t update highlight. {e}"), cx);
         }
         let Some(session) = &mut self.review_mode.open else {
+            self.sync_review_scene(scene, cx);
             return;
         };
         let message = if change.removed() {
