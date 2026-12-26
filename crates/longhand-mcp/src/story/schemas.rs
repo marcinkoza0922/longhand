@@ -15,7 +15,7 @@ pub fn sources_schema() -> Value {
 }
 
 fn note_schema() -> Value {
-    json!({ "type": "string", "description": "Why you made the change, citing the scene. Shown to the writer with a proposal." })
+    json!({ "type": "string", "description": "Why you made the change, citing the scene. Shown to the writer with a suggestion." })
 }
 
 fn id_schema(kind: &str, example: &str) -> Value {

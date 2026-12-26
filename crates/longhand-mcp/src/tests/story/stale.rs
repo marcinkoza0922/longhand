@@ -41,7 +41,7 @@ fn the_staleness_loop() {
         h.ok("list_stale", json!({})),
         "No stale records: every record is up to date with the scenes it was based on.\n"
     );
-    assert!(h.ok("project_info", json!({})).contains("- Stale records: none"));
+    assert!(h.ok("project_info", json!({})).contains("- Stale records: 0 (0 yours"));
 
     // The writer's record takes new sources directly, keeping its provenance.
     let human = h.ok("upsert_event", json!({ "id": "the-audience-held", "sources": ["the-audience"] }));
@@ -51,7 +51,7 @@ fn the_staleness_loop() {
         text.contains("provenance: confirmed") && text.contains("source_hashes:") && text.contains("the-audience: b3:"),
         "{text}"
     );
-    assert!(h.ok("list_proposals", json!({})).contains("no open proposals"));
+    assert!(!h.ok("list_suggestions", json!({"mine":true})).contains("record:"));
 
     // The writer revises a scene: the records based on it go stale.
     revise_scene(&h, "the-audience", "The Admiral did not look up.");
@@ -65,13 +65,13 @@ fn the_staleness_loop() {
         json!({ "id": "the-audience-held", "title": "The Admiral snubs Mara", "sources": ["the-audience"] }),
     );
     let id = proposal_id(&proposed);
-    assert!(proposed.contains("Stamped the proposal's sources"), "{proposed}");
+    assert!(proposed.contains("Stamped the suggestion's sources"), "{proposed}");
     let back = h.ok(
         "upsert_event",
         json!({ "id": "the-audience-held", "title": "The Admiral receives Mara", "sources": ["the-audience"] }),
     );
     assert!(back.starts_with("Updated the sources of event `the-audience-held`"), "{back}");
-    assert!(back.contains(&format!("Your open proposal `{id}` for it was withdrawn")), "{back}");
+    assert!(back.contains(&format!("Your open suggestion `{id}` for it was withdrawn")), "{back}");
     assert_eq!(h.server.project.record_suggestion(&id).unwrap().status, longhand_core::record_suggestion::Decision::Rejected);
     assert!(h.ok("list_stale", json!({})).starts_with("No stale records"));
 
@@ -106,7 +106,7 @@ fn entities_take_sources_and_show_staleness() {
     // Sources alone on the writer's entity are written, not proposed.
     let human = h.ok("upsert_entity", json!({ "type": "character-supporting", "id": "tobin-hale", "sources": ["the-lantern"] }));
     assert!(human.starts_with("Updated the sources of character-supporting `tobin-hale`"), "{human}");
-    assert!(h.ok("list_proposals", json!({})).contains("no open proposals"));
+    assert!(!h.ok("list_suggestions", json!({"mine":true})).contains("record:"));
 
     revise_scene(&h, "the-lantern", "Tobin paid for the stew.");
     let tobin = h.ok("read_entity", json!({ "id": "tobin-hale" }));
@@ -124,7 +124,7 @@ fn entities_take_sources_and_show_staleness() {
         "upsert_entity",
         json!({ "type": "character-supporting", "id": "tobin-hale", "fields": { "role": "rival" }, "sources": ["the-lantern"] }),
     );
-    assert!(proposed.contains("proposal `p-") && proposed.contains("Stamped the proposal's sources"), "{proposed}");
+    assert!(proposed.contains("suggestion `p-") && proposed.contains("Stamped the suggestion's sources"), "{proposed}");
     assert!(!proposed.contains("still stale"), "{proposed}");
 }
 

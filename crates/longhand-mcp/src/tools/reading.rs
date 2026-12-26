@@ -11,10 +11,9 @@ pub(super) const TOOLS: &[Tool] = &[
         name: "project_info",
         title: "Project overview",
         description: "Overview of the Longhand novel project: title, author, size of the manuscript and the \
-            Codex, the word goals and recent writing (words today, streak, pace), the story records (events, facts, threads) and how many are stale, open annotations and \
-            proposals, your agent name and current task, and files that couldn't be read. Start here. The rules \
+            Codex, the word goals and recent writing (words today, streak, pace), the story records (events, facts, threads) and how many are stale, effective stages, open comments, suggestions and issues, your agent name and current task, and files that couldn't be read. Start here. The rules \
             (see AGENTS.md in the project): manuscript prose is read-only; records with provenance `human` or \
-            `confirmed` only get proposals; group writes in begin_task/end_task.",
+            `confirmed` only get suggestions; group writes in begin_task/end_task.",
         read_only: true,
         properties: || json!({}),
         required: &[],
@@ -23,7 +22,7 @@ pub(super) const TOOLS: &[Tool] = &[
     Tool {
         name: "list_structure",
         title: "List the manuscript's structure",
-        description: "The manuscript in reading order: its parts and chapters (or whatever the writer calls the \
+        description: "The manuscript in reading order, with the project default and each book's effective stage: its parts and chapters (or whatever the writer calls the \
             novel's levels), one inside the other, and their scenes, with each scene's id, title, status, \
             word count, POV and synopsis, and scenes not placed anywhere. Use scene ids with read_scene.",
         read_only: true,
@@ -65,7 +64,7 @@ pub(super) const TOOLS: &[Tool] = &[
         description: "Entities in the Codex, grouped by type: id, name, aliases, provenance, summary, and \
             whether it is stale (a scene it was based on changed since; see list_stale). Passing a parent \
             type includes its subtypes. Provenance `agent` means unreviewed agent work you may overwrite; \
-            `human` and `confirmed` records only get proposals.",
+            `human` and `confirmed` records only get suggestions.",
         read_only: true,
         properties: || {
             json!({
@@ -83,7 +82,7 @@ pub(super) const TOOLS: &[Tool] = &[
         name: "read_entity",
         title: "Read an entity sheet",
         description: "An entity sheet: its frontmatter fields (TOML), time-spanned `changes`, its prose, its provenance \
-            and what you may do with it, whether it is stale (and which scenes changed), open proposals for it, and \
+            and what you may do with it, whether it is stale (and which scenes changed), open suggestions for it, and \
             the field definitions of its type (the keys and values upsert_entity accepts). Optionally pass `at_scene`, \
             `at_event`, or `at_date` to see the entity's resolved values at that point in the story.",
         read_only: true,
@@ -147,15 +146,16 @@ pub(super) const TOOLS: &[Tool] = &[
     Tool {
         name: "list_annotations",
         title: "List annotations",
-        description: "Annotations on a scene: comments (with their replies), suggestions, links and no-links, with \
+        description: "Annotations on scenes and entries: comments (with their replies), suggestions, links and no-links, with \
             id, author (`human` is the writer, `harper` the grammar checker, `agent:<name>` an agent), status, \
-            paragraph and quoted text. Orphans are annotations whose text was removed. Without `scene`, open \
-            annotations across all scenes in reading order.",
+            paragraph and quoted text. Orphans are annotations whose text was removed. Without a selector, open \
+            annotations across all scenes and entries.",
         read_only: true,
         properties: || {
             json!({
-                "scene": { "type": "string", "description": "A scene id. Omit for all scenes." },
-                "include_closed": { "type": "boolean", "description": "Include resolved, applied and rejected ones. Default false." },
+                "scene": { "type": "string", "description": "A scene id." },
+                "entry":{"type":"string"},
+                "include_closed": { "type": "boolean", "description": "Include resolved, accepted and rejected ones. Default false." },
             })
         },
         required: &[],

@@ -69,7 +69,7 @@ fn upserts_entities_and_proposes_changes_to_the_writers() {
     let proposed = h.ok("upsert_entity", json!({
         "type": "character", "id": "mara-voss", "fields": { "role": "antagonist" }, "note": "Scene 9.",
     }));
-    assert!(proposed.contains("proposal `p-"), "{proposed}");
+    assert!(proposed.contains("suggestion `p-"), "{proposed}");
     let mara = h.ok("read_entity", json!({ "id": "mara-voss" }));
     assert!(mara.contains("role = \"protagonist\""), "the writer's record is unchanged: {mara}");
 
@@ -98,8 +98,8 @@ fn creates_types_and_proposes_type_changes() {
     h.ok("upsert_entity", json!({ "type": "vehicle-ship", "name": "The Gull", "fields": { "home_port": "port-calder", "rig": "sloop" } }));
 
     let proposed = h.ok("upsert_entity_type", json!({ "id": "character", "fields": [{ "key": "nickname", "kind": "text" }], "note": "Useful." }));
-    assert!(proposed.contains("proposal `p-"), "{proposed}");
-    assert!(h.ok("list_proposals", json!({})).contains("entity type `character`"));
+    assert!(proposed.contains("suggestion `p-"), "{proposed}");
+    assert!(h.ok("list_suggestions", json!({})).contains("entity type `character`"));
 
     // Updating a built-in type ignores matching built-in field keys, locks name/plural/parent,
     // and supports hidden_fields.
@@ -111,7 +111,7 @@ fn creates_types_and_proposes_type_changes() {
         "fields": [{ "key": "first_name", "kind": "text" }, { "key": "nickname", "kind": "text" }],
         "note": "Hide appearance."
     }));
-    assert!(hidden.contains("proposal `p-"), "{hidden}");
+    assert!(hidden.contains("suggestion `p-"), "{hidden}");
     let char_prop = h.server.project.proposals().0.into_iter().find(|p| p.path == "codex/types/character.toml").unwrap();
     assert!(char_prop.proposed.contains("hidden_fields = [\"appearance\"]"), "{}", char_prop.proposed);
     assert!(char_prop.proposed.contains("nickname"), "{}", char_prop.proposed);

@@ -88,6 +88,11 @@ pub fn call(server: &mut Server, name: &str, arguments: &Map<String, Value>) -> 
             return Err(format!("{name} needs `{key}`"));
         }
     }
+    if matches!(name, "add_issue" | "update_issue" | "reply_to_issue" | "add_annotation" | "resolve_annotation" | "suggest_entry_change" | "list_annotations" | "list_issues" | "list_suggestions")
+        && let Some((key, _)) = arguments.iter().find(|(_, value)| value.is_null())
+    {
+        return Err(format!("Omit `{key}` instead of passing null."));
+    }
     let args = Args(arguments);
     // A bug in a tool must not take the session down with it.
     match std::panic::catch_unwind(AssertUnwindSafe(|| (tool.run)(server, &args))) {

@@ -59,8 +59,8 @@ fn lists_the_tools() {
             "search", "list_mentions", "list_annotations", "get_timeline", "get_knowledge", "get_threads",
             "list_stale", "get_world_travel", "estimate_travel", "audit_travel", "upsert_route", "upsert_unit",
             "upsert_travel_mode", "upsert_coordinate_frame", "upsert_entity", "upsert_entity_type", "upsert_event", "upsert_fact", "upsert_thread",
-            "list_findings", "add_finding", "update_finding",
-            "add_annotation", "resolve_annotation", "list_proposals", "begin_task", "end_task",
+            "list_issues", "add_issue", "update_issue", "reply_to_issue",
+            "add_annotation", "resolve_annotation", "suggest_entry_change", "list_suggestions", "begin_task", "end_task",
             "list_datasets", "describe_dataset", "query_dataset",
             "list_views", "preview_view", "propose_view",
         ]

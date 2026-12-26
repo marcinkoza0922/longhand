@@ -292,7 +292,7 @@ fn record_header<R: Stored>(out: &mut String, story: &Story, record: &R) {
     };
     let proposals: Vec<RecordSuggestion> = project.proposals().0.into_iter().filter(|p| p.target == target).collect();
     for p in &proposals {
-        writeln!(out, "Open proposal `{}` by {}: {}", p.id, p.author, one_line(&p.note)).ok();
+        writeln!(out, "Open suggestion `record:{}` by {}: {}", p.id, p.author, one_line(&p.note)).ok();
     }
 }
 

@@ -186,6 +186,7 @@ fn head_file(root: &Path, path: &str) -> Option<String> {
 mod datasets;
 mod views;
 mod findings;
+mod review;
 mod protocol;
 mod reading;
 mod story;

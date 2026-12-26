@@ -107,7 +107,8 @@ impl Project {
     }
 }
 
-fn guidelines(project: &Project, book: Option<&crate::Slug>) -> String {
+/// Render the same instructions for generated files and connected agents.
+pub fn guidelines(project: &Project, book: Option<&crate::Slug>) -> String {
     let mut body = crate::manifest::render_guidelines(&project.effective_style(book), &project.effective_agent(book));
     if let Some(stage) = project.explicit_stage(book) {
         if !body.is_empty() {
@@ -116,6 +117,35 @@ fn guidelines(project: &Project, book: Option<&crate::Slug>) -> String {
         body.push_str(&format!("Stage: {}. {}\n", stage.label(), stage.guidance()));
     }
     body
+}
+
+const GUIDELINE_MARKER: &str = "<!-- Longhand generates this file from Manuscript settings. -->";
+
+fn prune_guidelines(root: &Path, keep: &std::collections::BTreeSet<String>) -> crate::Result<()> {
+    let dir = match checked_path(root, MANUSCRIPT_GUIDELINES_DIR) {
+        Ok(dir) => dir,
+        Err(Error::Io { source, .. }) if source.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error),
+    };
+    let entries = match fs::read_dir(&dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(Error::io(&dir, e)),
+    };
+    for entry in entries {
+        let entry = entry.map_err(|e| Error::io(&dir, e))?;
+        let name = entry.file_name();
+        if !name.to_str().is_some_and(|n| n.ends_with(".md") && !keep.contains(n)) { continue; }
+        if !entry.file_type().map_err(|e| Error::io(entry.path(), e))?.is_file() {
+            continue;
+        }
+        let path = entry.path();
+        let bytes = fs::read(&path).map_err(|e| Error::io(&path, e))?;
+        if bytes.starts_with(GUIDELINE_MARKER.as_bytes()) {
+            fs::remove_file(&path).map_err(|e| Error::io(&path, e))?;
+        }
+    }
+    Ok(())
 }
 
 /// Build the `## Manuscript guidelines` section for `AGENTS.md`.
@@ -131,6 +161,7 @@ pub(crate) fn sync_manuscript_guidelines(project: &Project) -> crate::Result<Str
     let root = project.root();
     let books: Vec<_> = project.manuscripts().collect();
     if books.len() < 2 {
+        prune_guidelines(root, &Default::default())?;
         let single_id = books.first().map(|b| &b.id);
         let body = guidelines(project, single_id);
         if body.is_empty() {
@@ -139,7 +170,6 @@ pub(crate) fn sync_manuscript_guidelines(project: &Project) -> crate::Result<Str
         return Ok(format!("## Manuscript guidelines\n\n{body}\n"));
     }
 
-    let dir = root.join(MANUSCRIPT_GUIDELINES_DIR);
     let mut keep = std::collections::BTreeSet::new();
     let mut index = String::new();
     for book in &books {
@@ -152,10 +182,13 @@ pub(crate) fn sync_manuscript_guidelines(project: &Project) -> crate::Result<Str
         keep.insert(filename.clone());
         let relative = format!("{MANUSCRIPT_GUIDELINES_DIR}/{filename}");
         let content = format!(
-            "<!-- Longhand generates this file from Manuscript settings. -->\n\n# {}\n\n{body}",
+            "{GUIDELINE_MARKER}\n\n# {}\n\n{body}",
             book.title
         );
         let before = read_optional(root, &relative)?;
+        if before.as_deref().is_some_and(|text| !text.starts_with(GUIDELINE_MARKER)) {
+            return Err(Error::Invalid(format!("Keep your file at {relative}. Move it to another name to generate manuscript guidance.")));
+        }
         if before.as_deref() != Some(content.as_str()) {
             let path = root.join(&relative);
             write_checked(&path, before.as_deref(), &content)?;
@@ -169,19 +202,7 @@ pub(crate) fn sync_manuscript_guidelines(project: &Project) -> crate::Result<Str
         index.push_str(&format!("- `{}` — {}{detail}: `{relative}`\n", book.id, book.title));
     }
 
-    // Prune stale generated files for deleted or renamed books.
-    if let Ok(entries) = checked_path(root, MANUSCRIPT_GUIDELINES_DIR).and_then(|p| fs::read_dir(&p).map_err(|e| Error::io(p, e))) {
-        for entry in entries.flatten() {
-            let name = entry.file_name();
-            if let Some(name) = name.to_str().filter(|n| n.ends_with(".md"))
-                && !keep.contains(name)
-            {
-                // Ignore errors removing stale generated files.
-                fs::remove_file(entry.path()).ok();
-            }
-        }
-    }
-    let _ = dir;
+    prune_guidelines(root, &keep)?;
 
     if index.is_empty() {
         Ok(String::new())

@@ -13,7 +13,7 @@ fn project_info_counts_story_records() {
         info.contains("- Story records: 8 events, 2 facts, 2 threads; dates in Calder Reckoning (`calder`)"),
         "{info}"
     );
-    assert!(info.contains("- Stale records: 2, based on scenes that changed since (list_stale)"), "{info}");
+    assert!(info.contains("- Stale records: 2 (0 yours; list_stale)"), "{info}");
 }
 
 #[test]

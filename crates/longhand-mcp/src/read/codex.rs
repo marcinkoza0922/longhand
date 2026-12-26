@@ -92,7 +92,7 @@ pub fn list_entities(server: &mut Server, args: &Args) -> ToolResult {
     }
     let header = match total {
         0 => "No entities yet. Create them with upsert_entity.\n".to_owned(),
-        n => format!("{n} entit{}. Provenance `agent` is yours to overwrite; `human` and `confirmed` only get proposals.\n\n", if n == 1 { "y" } else { "ies" }),
+        n => format!("{n} entit{}. Provenance `agent` is yours to overwrite; `human` and `confirmed` only get suggestions.\n\n", if n == 1 { "y" } else { "ies" }),
     };
     Ok(format!("# Entities\n\n{header}{}", out.trim_end()))
 }
@@ -124,7 +124,7 @@ pub fn read_entity(server: &mut Server, args: &Args) -> ToolResult {
         .filter(|p| p.target == Target::Entity(id.clone()))
         .collect();
     for p in &proposals {
-        writeln!(out, "Open proposal `{}` by {}: {}", p.id, p.author, one_line(&p.note)).ok();
+        writeln!(out, "Open suggestion `record:{}` by {}: {}", p.id, p.author, one_line(&p.note)).ok();
     }
     let scenes = project.mentions().scenes_mentioning(&id);
     if !scenes.is_empty() {

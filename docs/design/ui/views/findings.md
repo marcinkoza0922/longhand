@@ -106,6 +106,8 @@ scene to open for a selection.
 
 ## The agent
 
+The [unified review agent tools](../../improvements/unified-review/agents.md) supersede this milestone’s tool names and arguments.
+
 The writer runs their own agent, as for every other agent task: Longhand
 launches nothing.
 

@@ -13,17 +13,18 @@ fn with_prose() -> (tempfile::TempDir, Project, Slug) {
     (dir, project, scene)
 }
 
-fn passage(scene: &Slug, quote: &str) -> PassageInput {
-    PassageInput { scene: scene.clone(), quote: quote.into(), paragraph: None, occurrence: None, note: String::new() }
+fn passage(scene: &Slug, quote: &str) -> (crate::review::Target, String) {
+    let start = PROSE.find(quote).unwrap();
+    (crate::review::Target::Scene(scene.clone(), start..start + quote.len()), String::new())
 }
 
-fn tide(scene: &Slug, quote: &str) -> FindingInput {
-    FindingInput {
+fn tide(scene: &Slug, quote: &str) -> IssueInput {
+    IssueInput {
         evidence: Vec::new(),
         uncertain: false,
         kind: IssueKind::Contradiction,
         summary: "The tide is both out and in.".into(),
-        passages: vec![passage(scene, quote)],
+        locations: vec![passage(scene, quote)],
         records: Vec::new(),
     }
 }
@@ -32,8 +33,8 @@ fn tide(scene: &Slug, quote: &str) -> FindingInput {
 fn an_agent_adds_a_finding() {
     let (_dir, mut project, scene) = with_prose();
     let mut input = tide(&scene, "The tide was out");
-    input.passages.push(PassageInput { paragraph: Some(2), ..passage(&scene, "Nobody came") });
-    let (id, path) = project.agent_add_finding(&claude(), input).unwrap();
+    input.locations.push((project.agent_quote(&crate::review::Document::Scene(scene.clone()), None, "Nobody came", Some(2), None).unwrap(), String::new()));
+    let (id, path) = project.agent_add_issue(&claude(), input).unwrap();
     assert_eq!(path, Path::new("issues").join(format!("{id}.toml")));
     let finding = project.finding(&id).unwrap();
     assert_eq!(finding.finding().author, "agent:claude");
@@ -47,8 +48,8 @@ fn undo_agent_task_removes_new_review_files_and_keeps_later_decisions() {
     let mut vcs = crate::vcs::Vcs::open_or_init(&root).unwrap();
     let author = vcs.author("Writer");
     vcs.commit_all(Some("Draft"), &author, &Default::default()).unwrap();
-    let (first, _) = project.agent_add_finding(&claude(), tide(&scene, "The tide was out")).unwrap();
-    let (second, _) = project.agent_add_finding(&claude(), tide(&scene, "The tide was in")).unwrap();
+    let (first, _) = project.agent_add_issue(&claude(), tide(&scene, "The tide was out")).unwrap();
+    let (second, _) = project.agent_add_issue(&claude(), tide(&scene, "The tide was in")).unwrap();
     vcs.commit_all(Some("Review"), &crate::vcs::Author::agent("claude"), &Default::default()).unwrap();
     let commit = crate::vcs::history::head_id(&root).unwrap();
     project.set_finding_status(&first, IssueStatus::Resolved, None).unwrap();
@@ -61,50 +62,53 @@ fn undo_agent_task_removes_new_review_files_and_keeps_later_decisions() {
 #[test]
 fn a_finding_is_checked() {
     let (_dir, mut project, scene) = with_prose();
-    let mut add = |change: &dyn Fn(&mut FindingInput)| {
+    let mut add = |change: &dyn Fn(&mut IssueInput)| {
         let mut input = tide(&scene, "The tide was out");
         change(&mut input);
-        message(project.agent_add_finding(&claude(), input))
+        message(project.agent_add_issue(&claude(), input))
     };
     assert!(add(&|i| i.summary = " ".into()).contains("needs a summary"));
     assert!(add(&|i| i.summary = "x".repeat(401)).contains("401 characters"));
-    assert!(add(&|i| i.passages.clear()).contains("at least one passage"));
-    assert!(add(&|i| i.passages[0].quote = "Nobody came".into()).contains("paragraphs 1 and 2"));
-    assert!(add(&|i| i.passages[0].quote = "Somebody came".into()).contains("isn't in the scene's prose"));
+    assert!(add(&|i| i.locations.clear()).contains("at least one location"));
     assert!(add(&|i| i.records = vec!["event:nope".into()]).contains("no record event:nope"));
     assert!(add(&|i| i.records = vec!["nope".into()]).contains("isn't a record"));
+    let quote = |text| message(project.agent_quote(&crate::review::Document::Scene(scene.clone()), None, text, None, None));
+    assert!(quote("Nobody came").contains("paragraphs 1 and 2"));
+    assert!(quote("Somebody came").contains("isn't in the scene's prose"));
 }
 
 #[test]
 fn a_dismissed_finding_isnt_raised_again_until_its_text_changes() {
     let (_dir, mut project, scene) = with_prose();
-    let (id, _) = project.agent_add_finding(&claude(), tide(&scene, "The tide was out")).unwrap();
+    let (id, _) = project.agent_add_issue(&claude(), tide(&scene, "The tide was out")).unwrap();
     project.set_finding_status(&id, IssueStatus::Dismissed, Some("Two days")).unwrap();
 
-    let again = message(project.agent_add_finding(&claude(), tide(&scene, "tide was out. Nobody")));
+    let again = message(project.agent_add_issue(&claude(), tide(&scene, "tide was out. Nobody")));
     assert!(again.contains(id.as_str()) && again.contains("Two days"), "{again}");
-    let other_kind = FindingInput { kind: IssueKind::Continuity, ..tide(&scene, "The tide was out") };
-    project.agent_add_finding(&claude(), other_kind).unwrap();
-    project.agent_add_finding(&claude(), tide(&scene, "The tide was in")).unwrap();
+    let other_kind = IssueInput { kind: IssueKind::Continuity, ..tide(&scene, "The tide was out") };
+    project.agent_add_issue(&claude(), other_kind).unwrap();
+    project.agent_add_issue(&claude(), tide(&scene, "The tide was in")).unwrap();
 
     project.save_scene_prose(&scene, &PROSE.replace("tide was out", "tide was nearly out")).unwrap();
-    project.agent_add_finding(&claude(), tide(&scene, "The tide was nearly out")).unwrap();
+    let mut changed = tide(&scene, "The tide was out");
+    changed.locations = vec![(project.agent_quote(&crate::review::Document::Scene(scene), None, "The tide was nearly out", None, None).unwrap(), String::new())];
+    project.agent_add_issue(&claude(), changed).unwrap();
 }
 
 #[test]
 fn an_open_finding_is_extended_not_repeated() {
     let (_dir, mut project, scene) = with_prose();
-    let (id, _) = project.agent_add_finding(&claude(), tide(&scene, "The tide was out")).unwrap();
-    let again = message(project.agent_add_finding(&claude(), tide(&scene, "was out")));
-    assert!(again.contains(id.as_str()) && again.contains("update_finding"), "{again}");
+    let (id, _) = project.agent_add_issue(&claude(), tide(&scene, "The tide was out")).unwrap();
+    let again = message(project.agent_add_issue(&claude(), tide(&scene, "was out")));
+    assert!(again.contains(id.as_str()) && again.contains("update_issue"), "{again}");
 
-    let update = FindingUpdate {
+    let update = IssueUpdate {
         summary: Some("Which is it?".into()),
-        add_passages: vec![passage(&scene, "The tide was in")],
-        remove_passages: vec![1],
+        add_locations: vec![passage(&scene, "The tide was in")],
+        remove_locations: vec![project.finding(&id).unwrap().finding().passages[0].id.clone()],
         ..Default::default()
     };
-    project.agent_update_finding(&claude(), &id, update).unwrap();
+    project.agent_update_issue(&claude(), &id, update).unwrap();
     let finding = project.finding(&id).unwrap().finding();
     assert_eq!(finding.summary, "Which is it?");
     let quotes: Vec<&str> = finding.passages.iter().map(|p| p.quote.as_str()).collect();
@@ -114,16 +118,17 @@ fn an_open_finding_is_extended_not_repeated() {
 #[test]
 fn an_update_is_checked() {
     let (_dir, mut project, scene) = with_prose();
-    let (id, _) = project.agent_add_finding(&claude(), tide(&scene, "The tide was out")).unwrap();
+    let (id, _) = project.agent_add_issue(&claude(), tide(&scene, "The tide was out")).unwrap();
     let (other, _) = project
-        .agent_add_finding(&claude(), FindingInput { kind: IssueKind::Other, ..tide(&scene, "The tide was out") })
+        .agent_add_issue(&claude(), IssueInput { kind: IssueKind::Other, ..tide(&scene, "The tide was out") })
         .unwrap();
-    let mut update = |id: &Slug, update| message(project.agent_update_finding(&claude(), id, update));
-    assert!(update(&id, FindingUpdate::default()).contains("nothing to change"));
-    let remove = |n| FindingUpdate { remove_passages: vec![n], ..Default::default() };
-    assert!(update(&id, remove(1)).contains("at least one passage"));
-    assert!(update(&id, remove(0)).contains("no passage 0"));
-    let same = FindingUpdate { kind: Some(IssueKind::Contradiction), ..Default::default() };
+    let location = project.finding(&id).unwrap().finding().passages[0].id.clone();
+    let mut update = |id: &Slug, update| message(project.agent_update_issue(&claude(), id, update));
+    assert!(update(&id, IssueUpdate::default()).contains("nothing to change"));
+    let remove = |n| IssueUpdate { remove_locations: vec![n], ..Default::default() };
+    assert!(update(&id, remove(location)).contains("at least one location"));
+    assert!(update(&id, remove(Slug::new("missing").unwrap())).contains("no location missing"));
+    let same = IssueUpdate { kind: Some(IssueKind::Contradiction), ..Default::default() };
     assert!(update(&other, same).contains(id.as_str()), "its new kind repeats the first");
 }
 
@@ -132,13 +137,13 @@ fn only_the_agents_own_open_findings_change() {
     let (_dir, mut project, scene) = with_prose();
     let at = [(scene.clone(), 0..8, String::new())];
     let writers = project.create_finding(IssueKind::Other, "Mine", AUTHOR_HUMAN, &at, vec![]).unwrap();
-    assert!(message(project.agent_withdraw_finding(&claude(), &writers)).contains("by the writer"));
+    assert!(message(project.agent_withdraw_issue(&claude(), &writers)).contains("by the writer"));
 
-    let (id, _) = project.agent_add_finding(&claude(), tide(&scene, "The tide was out")).unwrap();
+    let (id, _) = project.agent_add_issue(&claude(), tide(&scene, "The tide was out")).unwrap();
     project.set_finding_status(&id, IssueStatus::Resolved, None).unwrap();
-    assert!(message(project.agent_withdraw_finding(&claude(), &id)).contains("resolved"));
+    assert!(message(project.agent_withdraw_issue(&claude(), &id)).contains("resolved"));
     project.set_finding_status(&id, IssueStatus::Open, None).unwrap();
-    project.agent_withdraw_finding(&claude(), &id).unwrap();
+    project.agent_withdraw_issue(&claude(), &id).unwrap();
     assert!(project.finding(&id).is_none() && !project.finding_path(&id).exists());
 }
 

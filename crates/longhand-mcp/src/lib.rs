@@ -34,6 +34,7 @@ use longhand_core::Project;
 use longhand_core::manifest::MANIFEST_FILE;
 
 mod findings;
+mod locations;
 mod prompts;
 mod read;
 mod rpc;

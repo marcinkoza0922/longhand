@@ -116,7 +116,7 @@ pub fn sources_note(project: &Project, record: &RecordRef, sources: &[Slug], pro
     let mut out = String::new();
     let (stamped, dropped): (Vec<&Slug>, Vec<&Slug>) = sources.iter().partition(|s| project.scene(s).is_some());
     let list = |ids: &[&Slug]| ids.iter().map(|id| format!("`{id}`")).collect::<Vec<_>>().join(", ");
-    let whose = if proposed { "the proposal's" } else { "its" };
+    let whose = if proposed { "the suggestion's" } else { "its" };
     if !stamped.is_empty() {
         write!(out, " Stamped {whose} sources with the current text of {}.", list(&stamped)).ok();
     }
@@ -138,6 +138,7 @@ pub fn same_entity_but_hashes(a: &EntityFile, b: &EntityFile) -> bool {
     let strip = |e: &EntityFile| {
         let mut meta = e.meta().clone();
         meta.source_hashes.clear();
+        meta.extra.remove("source_agent");
         (serde_json::to_value(&meta).ok(), e.prose().to_owned())
     };
     strip(a) == strip(b)
@@ -147,6 +148,7 @@ fn same_record_but_hashes<R: StoryRecord>(a: &R, b: &R) -> bool {
     let strip = |r: &R| {
         let mut r = r.clone();
         r.source_hashes_mut().clear();
+        r.extra_mut().remove("source_agent");
         toml::Value::try_from(&r).ok()
     };
     strip(a) == strip(b)

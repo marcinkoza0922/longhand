@@ -13,7 +13,7 @@ fn required(text: &str) -> Result<String> {
 }
 
 impl Project {
-    pub(in crate::project) fn new_issue_id(&self, summary: &str) -> Slug {
+    pub(crate) fn new_issue_id(&self, summary: &str) -> Slug {
         let suggestions = self.record_suggestions().0;
         Slug::unique(id_base(summary), |id| {
             self.finding_path(id).exists()
@@ -55,20 +55,10 @@ impl Project {
             return self.add_passage(id, scene, range.clone(), note);
         }
         self.check_issue_selection(target)?;
-        let location = self.entry_location(target, note)?;
+        let mut location = self.entry_location(target, note)?;
+        location.extra.insert("added_by".into(), crate::annotation::AUTHOR_HUMAN.into());
         self.edit_finding(id, |project, placed| {
-            if placed.finding().entries.iter().any(|old| {
-                old.entry == location.entry && match (&old.anchor, &location.anchor) {
-                    (Some(a), Some(b)) => old.evidence.slot() == location.evidence.slot()
-                        && old.evidence.slot().and_then(|slot| project.slot_text(&old.entry, &slot).ok()).is_some_and(|text| a.locate(&text) == b.locate(&text)),
-                    (None, None) => match (&old.evidence, &location.evidence) {
-                        (crate::review::EntryEvidence::Entry { .. }, crate::review::EntryEvidence::Entry { .. }) => true,
-                        (crate::review::EntryEvidence::Field { key, .. }, crate::review::EntryEvidence::Field { key: other, .. }) => key == other,
-                        _ => false,
-                    },
-                    _ => false,
-                }
-            }) {
+            if placed.finding().entries.iter().any(|old| project.same_entry_location(old, &location)) {
                 return Err(Error::Invalid("This location is already linked.".into()));
             }
             if !placed.finding().status.is_open() {

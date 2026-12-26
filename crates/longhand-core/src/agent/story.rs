@@ -69,22 +69,25 @@ impl Project {
 
     fn agent_upsert<R: AgentRecord>(&mut self, agent: &Agent, input: &RecordInput) -> Result<WriteOutcome> {
         let Some(current) = input.id.as_ref().and_then(|id| self.record::<R>(id)).cloned() else {
-            return self.agent_create_record::<R>(input);
+            return self.agent_create_record::<R>(agent, input);
         };
         let id = current.id().clone();
         if current.provenance() != Provenance::Agent {
             return self.propose_record(agent, &current, input);
         }
-        let updated = self.merge_record_input(&current, input)?;
+        let mut updated = self.merge_record_input(&current, input)?;
         if same_value(&updated, &current) {
             return Ok(WriteOutcome::Unchanged { id });
+        }
+        if !input.sources.is_empty() {
+            updated.extra_mut().insert("source_agent".into(), agent.author().into());
         }
         self.check_record_on_disk::<R>(&id)?;
         let path = self.put_record(updated)?;
         Ok(WriteOutcome::Updated { id, path: self.relative(&path) })
     }
 
-    fn agent_create_record<R: AgentRecord>(&mut self, input: &RecordInput) -> Result<WriteOutcome> {
+    fn agent_create_record<R: AgentRecord>(&mut self, agent: &Agent, input: &RecordInput) -> Result<WriteOutcome> {
         let (kind, key) = (R::KIND.key(), title_key(R::KIND));
         let explicit_title = input.fields.get(key).and_then(scalar_string).unwrap_or_default();
         let derived_title = if explicit_title.trim().is_empty() && R::KIND == RecordKind::Fact {
@@ -131,6 +134,9 @@ impl Project {
         blank.set_provenance(Provenance::Agent);
         let mut record = self.merge_record_input(&blank, input)?;
         self.fill_in_new_record(&mut record);
+        if !input.sources.is_empty() {
+            record.extra_mut().insert("source_agent".into(), agent.author().into());
+        }
         let path = self.put_record(record)?;
         Ok(WriteOutcome::Created { id, path: self.relative(&path) })
     }
@@ -194,6 +200,7 @@ impl Project {
             }
             let mut stamped = current.clone();
             *stamped.source_hashes_mut() = updated.source_hashes().clone();
+            stamped.extra_mut().insert("source_agent".into(), agent.author().into());
             let path = self.put_record(stamped)?;
             return Ok(WriteOutcome::Updated { id, path: self.relative(&path) });
         }

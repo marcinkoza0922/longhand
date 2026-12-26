@@ -12,6 +12,26 @@ use crate::record_suggestion::Target;
 use crate::{Error, Project, Result, Slug};
 
 impl Project {
+    /// Explicit review is independent of provenance and automatic upsert composition.
+    pub fn agent_suggest_entry_change(&mut self, agent: &Agent, input: EntityInput, issue: Option<Slug>) -> Result<(String, std::path::PathBuf)> {
+        let id = input.id.as_ref().ok_or_else(|| invalid("Choose an entry."))?;
+        if input.note.trim().is_empty() || input.changes.is_some() || !input.sources.is_empty() {
+            return Err(invalid("Give a reason and change only fields, name or prose."));
+        }
+        let current = self.entity(id).ok_or_else(|| invalid("Missing entry."))?;
+        let ty = self.resolved_entity_type(&current.meta().kind).ok_or_else(|| invalid("Missing entry type."))?;
+        for key in input.fields.keys() {
+            self.field_kind(current.meta(), key)?;
+        }
+        let updated = self.merge_entity_input(&ty, current, &input)?;
+        if same_entity(&updated, current) {
+            return Err(invalid("Give at least one changed field, name or prose."));
+        }
+        let id = self.save_entry_suggestion(&updated, &agent.author(), &input.note, issue, Some(agent))?;
+        let path = crate::record_suggestion::RecordSuggestion::file_path(&id);
+        Ok((id, path))
+    }
+
     /// Create or change an entity as `agent`. A new entity, or one whose
     /// provenance is `agent`, is written with provenance `agent`; a `human`
     /// or `confirmed` one gets a proposal (replacing the agent's earlier
@@ -24,7 +44,7 @@ impl Project {
     pub fn agent_upsert_entity(&mut self, agent: &Agent, input: EntityInput) -> Result<WriteOutcome> {
         let ty = self.resolved_entity_type(&input.kind).ok_or_else(|| self.no_type_error(&input.kind))?;
         let Some(current) = input.id.as_ref().and_then(|id| self.entity(id)).cloned() else {
-            return self.agent_create_entity(&ty, &input);
+            return self.agent_create_entity(agent, &ty, &input);
         };
         let id = current.meta().id.clone();
         if current.meta().kind != input.kind {
@@ -39,9 +59,14 @@ impl Project {
         if current.meta().provenance != Provenance::Agent {
             return self.propose_entity(agent, &ty, &current, &input);
         }
-        let updated = self.merge_entity_input(&ty, &current, &input)?;
+        let mut updated = self.merge_entity_input(&ty, &current, &input)?;
         if same_entity(&updated, &current) {
             return Ok(WriteOutcome::Unchanged { id });
+        }
+        if !input.sources.is_empty() {
+            let mut meta = updated.meta().clone();
+            meta.extra.insert("source_agent".into(), agent.author().into());
+            updated.set_meta(meta)?;
         }
         let path = self.put_entity(updated)?;
         Ok(WriteOutcome::Updated { id, path: self.relative(&path) })
@@ -110,7 +135,7 @@ impl Project {
         Ok(WriteOutcome::Proposed { id: id.clone(), proposal, path })
     }
 
-    fn agent_create_entity(&mut self, ty: &EntityType, input: &EntityInput) -> Result<WriteOutcome> {
+    fn agent_create_entity(&mut self, agent: &Agent, ty: &EntityType, input: &EntityInput) -> Result<WriteOutcome> {
         let type_name = ty.name.to_lowercase();
         let name = input.name.as_deref().map(str::trim).unwrap_or_default();
         if name.is_empty() {
@@ -144,6 +169,9 @@ impl Project {
         let mut meta = EntityMeta::new(id.clone(), input.kind.clone(), name);
         crate::entity::populate_name_parts(&mut meta, ty);
         meta.provenance = Provenance::Agent;
+        if !input.sources.is_empty() {
+            meta.extra.insert("source_agent".into(), agent.author().into());
+        }
         let blank = EntityFile::new(meta, "")?;
         let entity = self.merge_entity_input(ty, &blank, input)?;
         let path = self.put_entity(entity)?;
@@ -196,6 +224,7 @@ impl Project {
             let mut stamped = current.clone();
             let mut meta = current.meta().clone();
             meta.source_hashes = updated.meta().source_hashes.clone();
+            meta.extra.insert("source_agent".into(), agent.author().into());
             stamped.set_meta(meta)?;
             let path = self.put_entity(stamped)?;
             return Ok(WriteOutcome::Updated { id, path: self.relative(&path) });

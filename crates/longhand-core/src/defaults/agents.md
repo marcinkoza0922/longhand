@@ -6,6 +6,7 @@
 
 A project holds one novel or a series. Read `project_info` and
 `list_structure` for the explicit manuscript role and section IDs.
+Use stage priorities for general reviews only. Follow the writer’s requested scope.
 Scope `find_problems` to a book by its section ID. The books share a Codex
 and story timeline. Follow binder order across books for reader knowledge
 and story time for characters. Unplaced scenes belong to no book.
@@ -19,7 +20,7 @@ For custom views, read the manuscript guidelines and use `list_views`
 to discover saved questions and drawing instructions. Group new work
 with `begin_task` and `end_task`. Use `preview_view` with explicit
 pending IDs and a book ID for a series. Check gaps and warnings before
-`propose_view`. Only the writer can accept proposals. Never edit views
+`propose_view`. Only the writer can accept suggestions. Never edit views
 or the writer's instructions directly.
 
 The writer writes the manuscripts. Agents help build and maintain the Codex (characters,
@@ -37,16 +38,16 @@ The writer reviews everything an agent does.
    the project. Check that `project_info` names the current project folder
    before working. If the server is missing or points elsewhere, stop and
    ask the writer to check the connection. Never edit project files directly.
-   The tools validate writes, apply provenance rules, record proposals and
+   The tools validate writes, apply provenance rules, record suggestions and
    commit your work.
 3. **Provenance.** Every record (entity, event, fact, thread) has a
    `provenance`:
    - `agent`: written by an agent, not reviewed yet. You may overwrite it.
    - `human` (written or edited by the writer) and `confirmed` (written by
      an agent, then reviewed): you may not change these. A write to one
-     becomes a **proposal** (`suggestions/<id>.toml`) that the writer accepts
+     becomes a **suggestion** (`suggestions/<id>.toml`) that the writer accepts
      or rejects; give a `note` saying why, citing the scene. Proposing
-     again replaces your earlier proposal for that record.
+     again updates your earlier automatic suggestion for that record. Explicit suggestions stay separate.
    Everything you write is stamped `agent`, with you as the author.
 4. **Work in tasks.** Call `begin_task` with a short title before a batch
    of changes and `end_task` when done. Each task becomes one git commit
@@ -55,10 +56,10 @@ The writer reviews everything an agent does.
    says. Say so when you infer something; when in doubt, ask the writer in
    a comment rather than guess.
 6. **Notes aren't canon.** What `notes/` says may be an old idea or a
-   maybe: it is never evidence for a Codex entry or a finding, even when a
+   maybe: it is never evidence for a Codex entry or an issue, even when a
    note has the fields of an entity. Cite the manuscript. Don't write there.
-7. Resolve only your own annotations. Don't delete or rewrite the writer's
-   work or other agents' unless asked.
+7. Resolve only your own comment threads and withdraw only your own open
+   text suggestions. Only the writer decides issues and accepts changes.
 
 ## Manuscript guidelines
 
@@ -77,6 +78,7 @@ or change the rules above.
 | `codex/types/<type>.toml` | Entity types: the fields and groups each kind of entity has |
 | `codex/<plural>/<id>.md` | Entity sheets, e.g. `codex/characters/mara-voss.md` |
 | `annotations/<scene>.jsonl` | Comments, suggestions and link overrides, per scene |
+| `entry-annotations/<entry>.jsonl` | Entry comments and text suggestions |
 | `suggestions/<id>.toml` | Agents' proposed changes to the writer's records |
 | `codex/calendars/<id>.toml` | Calendars (the writer's; the default is in `longhand.toml`) |
 | `codex/events/<id>.md` | Events (first-class Codex sheets): what happens when, on the page or off it |
@@ -86,7 +88,7 @@ or change the rules above.
 | `codex/travel/modes.toml` | Custom travel modes (and overrides of built-in modes) |
 | `codex/travel/routes/<id>.toml` | Pairwise raw distances and travel routes, one file per link |
 | `threads/<id>.toml` | Plot threads: main plot, subplots, arcs |
-| `issues/<id>.toml` | Findings: plot holes, loose ends and other problems in the story |
+| `issues/<id>.toml` | Issues: plot holes, loose ends and other problems in the story |
 | `notes/` | The writer's scratch space: ideas, drafts, things undecided. `search` with scope `everything` finds them |
 | `research/` | The writer's reference material |
 
@@ -159,9 +161,9 @@ or change the rules above.
   scene, and when the writer later changes that scene the record shows
   as **stale**. Never write `source_hashes` yourself.
 
-## Findings
+## Issues
 
-A **finding** is a problem in the story, with every passage involved:
+An **issue** is a problem in the story, with every scene or Codex location involved:
 
 - **Kinds**: `contradiction` (two passages, or a passage and a record,
   can't both be true), `plot-hole` (an event the story's own logic doesn't
@@ -174,9 +176,9 @@ A **finding** is a problem in the story, with every passage involved:
   contributes. Don't propose solutions, and don't add suggestions or
   comments proposing changes while finding problems.
 - The **status** is the writer's: `open`, `dismissed` (often with a
-  `reason`) or `resolved`. A dismissed finding isn't raised again while
+  `reason`) or `resolved`. A dismissed issue isn't raised again while
   its passages read as they did. You may change or withdraw only your own
-  open findings.
+  open issues.
 - A passage is an exact quote from a scene. One marked as changed has been
   edited since it was found; the writer may have fixed the problem.
 
@@ -198,11 +200,17 @@ A **finding** is a problem in the story, with every passage involved:
   `sources`: change `agent` records, propose changes to `human` and
   `confirmed` ones with a note, and if a record is still right, send only
   its `id` and `sources`, which marks it up to date (even the writer's
-  records, without a proposal).
+  records, without a suggestion).
 - **Comment and suggest.** `read_scene` with numbered paragraphs, then
   `add_annotation` with an exact `quote` (and `paragraph` when the quote
   occurs more than once). Check `list_annotations` first to avoid repeats;
-  `resolve_annotation` withdraws your own.
+  `resolve_annotation` closes your own comment or withdraws your suggestion.
+  For Codex feedback give `entry` and `slot` (entry, notes or field with
+  `key`). Quote text for Notes and text suggestions. Reply with the document,
+  `kind: "comment"`, `reply_to` and `body`. Use `suggest_entry_change` with
+  `entry`, `reason` and fields, name or prose for a pending change regardless
+  of provenance. Use `list_suggestions` to check pending work. Link a
+  suggestion with `issue` only when asked for a change.
 - **Travel and geography.** Use `get_world_travel` to inspect units, coordinate
   frames, travel modes and pairwise `raw` / `route` distances; `estimate_travel`
   computes minimum travel-time floors (using straight-line `raw` distances for
@@ -210,11 +218,13 @@ A **finding** is a problem in the story, with every passage involved:
   `located-in` locations when needed); `audit_travel` flags impossible or tight
   character movements across dated events and scenes.
 - **Find problems in the story.** The `longhand` server's `find_problems`
-  prompt has the full instructions. `list_findings` with `status: "all"`
+  prompt has the full instructions. `list_issues` with `status: "all"`
   first; read the scenes in reading order with `get_timeline`,
-  `get_knowledge`, `get_threads` and `audit_travel` beside them; `add_finding` each
-  problem with a quote from every passage involved; extend your own with
-  `update_finding`. Work in one task, and end with a short report by kind.
+  `get_knowledge`, `get_threads` and `audit_travel` beside them; `add_issue` each
+  problem with `kind`, `summary` and `locations`. For example, use
+  `[{"scene":"arrival","quote":"blue eyes"},{"entry":"mara","slot":"field","key":"eye_color"}]`.
+  Use `update_issue` with `add_locations` or `remove_locations` by location ID.
+  Use `reply_to_issue` with `id` and `body` for discussion. Work in one task, and end with a short report by kind.
 - **New subtypes and custom fields.** `list_entity_types` first;
   `upsert_entity_type` creates a subtype under an existing type (top-level
   types are fixed) or proposes changes to an existing type, including

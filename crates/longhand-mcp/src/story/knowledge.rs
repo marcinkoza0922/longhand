@@ -91,7 +91,7 @@ pub fn get_knowledge(server: &mut Server, args: &Args) -> ToolResult {
         if only_fact.is_none() {
             let proposals = project.proposals().0.into_iter().filter(|p| p.target == Target::Fact(fact.id.clone()));
             for p in proposals {
-                about.push(format!("open proposal `{}` by {}", p.id, p.author));
+                about.push(format!("open suggestion `record:{}` by {}", p.id, p.author));
             }
         }
         writeln!(out, "{}.", about.join("; ")).ok();

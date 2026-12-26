@@ -130,7 +130,7 @@ impl Project {
     /// The agent's proposals for `target`, oldest first.
     fn own_proposals(&self, agent: &Agent, target: &Target) -> Vec<RecordSuggestion> {
         let author = agent.author();
-        self.proposals().0.into_iter().filter(|p| p.author == author && &p.target == target).collect()
+        self.proposals().0.into_iter().filter(|p| p.author == author && &p.target == target && !p.extra.contains_key("explicit_review")).collect()
     }
 
     /// Write a proposal, in place of the agent's `earlier` ones for the
@@ -161,6 +161,7 @@ impl Project {
         if let Some(previous) = earlier.first() {
             let mut proposal = proposal;
             proposal.issue.clone_from(&previous.issue);
+            proposal.extra.clone_from(&previous.extra);
             self.replace_suggestion(previous, &proposal)?;
         } else {
             crate::fsutil::write_checked(&self.root().join(&path), None, &proposal.to_toml()?)?;
@@ -231,9 +232,11 @@ pub use planning::{Assessment, Evidence, Reading, ReviewData};
 mod entities;
 mod fields;
 mod findings;
+mod review;
 pub(crate) mod story;
 
-pub use findings::{FindingInput, FindingUpdate, PassageInput};
+pub use review::Position;
+pub use findings::{IssueInput, IssueUpdate};
 
 #[cfg(test)]
 mod tests;

@@ -6,10 +6,10 @@ use serde_json::{Value, json};
 use super::{Harness, git_log, head_file, slug};
 
 fn add(h: &mut Harness) -> String {
-    h.ok("add_finding", json!({
+    h.ok("add_issue", json!({
         "kind": "contradiction",
         "summary": "Nobody is waiting, yet the harbourmaster has only just gone home.",
-        "passages": [
+        "locations": [
             { "scene": "dockside", "quote": "*nobody* was waiting", "note": "The quay is empty." },
             { "scene": "dockside", "quote": "Mara", "paragraph": 2 },
         ],
@@ -22,20 +22,21 @@ const ID: &str = "nobody-is-waiting-yet-the-harbourmaster";
 #[test]
 fn findings_are_added_listed_changed_and_withdrawn() {
     let mut h = Harness::new();
-    assert!(h.ok("list_findings", json!({})).contains("no findings yet"));
+    assert!(h.ok("list_issues", json!({})).contains("no issues yet"));
     h.ok("begin_task", json!({ "title": "Find problems in the story" }));
     let added = add(&mut h);
     assert!(added.contains(ID), "{added}");
 
-    let listed = h.ok("list_findings", json!({ "scene": "dockside", "kind": "contradiction" }));
+    let listed = h.ok("list_issues", json!({ "scene": "dockside", "kind": "contradiction" }));
     assert!(listed.contains("by agent:test-client (you)"), "{listed}");
     assert!(listed.contains("1. `dockside`, paragraph 1: \"*nobody* was waiting\" (The quay is empty.)"), "{listed}");
     assert!(listed.contains("2. `dockside`, paragraph 2: \"Mara\"") && listed.contains("entity:mara-voss"), "{listed}");
-    assert!(h.ok("project_info", json!({})).contains("Open findings: 1 (1 yours"));
+    assert!(h.ok("project_info", json!({})).contains("Open issues: 1 (1 yours"));
 
-    let updated = h.ok("update_finding", json!({
-        "id": ID, "kind": "continuity", "remove_passages": [2],
-        "add_passages": [{ "scene": "dockside", "quote": "The harbourmaster had gone home" }],
+    let second = h.server.project.finding(&slug(ID)).unwrap().finding().passages[1].id.clone();
+    let updated = h.ok("update_issue", json!({
+        "id": ID, "kind": "continuity", "remove_locations": [second],
+        "add_locations": [{ "scene": "dockside", "quote": "The harbourmaster had gone home" }],
     }));
     assert!(updated.contains("continuity") && updated.contains("2. `dockside`, paragraph 2: \"The harb"), "{updated}");
     h.ok("end_task", json!({}));
@@ -44,7 +45,7 @@ fn findings_are_added_listed_changed_and_withdrawn() {
     assert!(git_log(&h.root)[0].3.starts_with("Find problems in the story\n\n- Found a contradiction: Nobody is"));
 
     h.ok("begin_task", json!({ "title": "Second thoughts" }));
-    h.ok("update_finding", json!({ "id": ID, "withdraw": true }));
+    h.ok("update_issue", json!({ "id": ID, "withdraw": true }));
     h.ok("end_task", json!({}));
     assert!(head_file(&h.root, &path).is_none());
 }
@@ -54,17 +55,17 @@ fn mistakes_are_explained() {
     let mut h = Harness::new();
     add(&mut h);
     let mut bad = |passage: Value| {
-        h.err("add_finding", json!({ "kind": "other", "summary": "S", "passages": [passage] }))
+        h.err("add_issue", json!({ "kind": "other", "summary": "S", "locations": [passage] }))
     };
     assert!(bad(json!({ "scene": "dockside", "quote": "Mara" })).contains("occurs"));
     assert!(bad(json!({ "scene": "nowhere", "quote": "Mara" })).contains("no scene `nowhere`"));
     assert!(bad(json!({ "scene": "dockside", "quote": "Mara", "fix": "Cut it" })).contains("unknown key `fix`"));
     assert!(bad(json!("Mara")).contains("list of objects"));
-    assert!(h.err("add_finding", json!({ "kind": "typo", "summary": "S", "passages": [] })).contains("plot-hole"));
-    assert!(h.err("list_findings", json!({ "status": "closed" })).contains("resolved or all"));
-    assert!(h.err("update_finding", json!({ "id": ID, "remove_passages": [0] })).contains("numbers from 1"));
-    assert!(h.err("update_finding", json!({ "id": ID, "withdraw": true, "kind": "other" })).contains("alone"));
-    assert!(h.err("update_finding", json!({ "id": "nope", "kind": "other" })).contains("no finding nope"));
+    assert!(h.err("add_issue", json!({ "kind": "typo", "summary": "S", "locations": [] })).contains("plot-hole"));
+    assert!(h.err("list_issues", json!({ "status": "closed" })).contains("resolved or all"));
+    assert!(h.err("update_issue", json!({ "id": ID, "remove_locations": [0] })).contains("must be strings"));
+    assert!(h.err("update_issue", json!({ "id": ID, "withdraw": true, "kind": "other" })).contains("alone"));
+    assert!(h.err("update_issue", json!({ "id": "nope", "kind": "other" })).contains("no issue nope"));
 }
 
 #[test]
@@ -72,10 +73,10 @@ fn what_the_writer_dismissed_stays_dismissed() {
     let mut h = Harness::new();
     add(&mut h);
     h.server.project.set_finding_status(&slug(ID), IssueStatus::Dismissed, Some("She misses him")).unwrap();
-    assert!(h.ok("list_findings", json!({})).contains("No findings match (1 in all"));
-    assert!(h.ok("list_findings", json!({ "status": "all" })).contains("(reason: \"She misses him\")"));
-    let again = h.err("add_finding", json!({
-        "kind": "contradiction", "summary": "Again", "passages": [{ "scene": "dockside", "quote": "was waiting" }],
+    assert!(h.ok("list_issues", json!({})).contains("No issues match (1 in all"));
+    assert!(h.ok("list_issues", json!({ "status": "all" })).contains("(reason: \"She misses him\")"));
+    let again = h.err("add_issue", json!({
+        "kind": "contradiction", "summary": "Again", "locations": [{ "scene": "dockside", "quote": "was waiting" }],
     }));
     assert!(again.contains("dismissed") && again.contains("She misses him"), "{again}");
 }

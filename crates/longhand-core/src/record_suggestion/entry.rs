@@ -64,6 +64,17 @@ impl Project {
         reason: &str,
         issue: Option<Slug>,
     ) -> Result<String> {
+        self.save_entry_suggestion(draft, author, reason, issue, None)
+    }
+
+    pub(crate) fn save_entry_suggestion(
+        &mut self,
+        draft: &EntityFile,
+        author: &str,
+        reason: &str,
+        issue: Option<Slug>,
+        agent: Option<&crate::agent::Agent>,
+    ) -> Result<String> {
         let id = &draft.meta().id;
         self.check_entry_source(id)?;
         self.check_issue_link(issue.as_ref())?;
@@ -77,7 +88,7 @@ impl Project {
             id: self.new_proposal_id(),
             author: author.trim().into(),
             created: crate::annotation::now_rfc3339(),
-            task: None,
+            task: agent.and_then(|a| a.task.clone()),
             note: reason.trim().into(),
             target: Target::Entity(id.clone()),
             path: path
@@ -87,7 +98,7 @@ impl Project {
                 .into_owned(),
             base: current.to_text(),
             proposed: draft.to_text(),
-            extra: toml::Table::new(),
+            extra: agent.map_or_else(toml::Table::new, |_| toml::Table::from_iter([("explicit_review".into(), true.into())])),
             status: Decision::Open,
             decided_at: None,
             issue,

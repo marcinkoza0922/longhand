@@ -56,21 +56,21 @@ fn upserts_events() {
     let proposed =
         h.ok("upsert_event", json!({ "id": "mara-is-born", "location": "dockside", "note": "Scene 3 says so." }));
     assert!(
-        proposed.contains("event `mara-is-born` is the writer's") && proposed.contains("proposal `p-"),
+        proposed.contains("event `mara-is-born` is the writer's") && proposed.contains("suggestion `p-"),
         "{proposed}"
     );
     assert_eq!(file(&h, "codex/events/mara-is-born.md"), before);
     let id = proposal_id(&proposed);
-    let listed = h.ok("list_proposals", json!({}));
+    let listed = h.ok("list_suggestions", json!({}));
     assert!(
         listed.contains(&format!("- `{id}` by agent:test-client"))
             && listed.contains("event `mara-is-born` (codex/events/mara-is-born.md)"),
         "{listed}"
     );
-    assert!(h.ok("list_proposals", json!({ "id": id })).contains("location: dockside"));
+    assert!(h.ok("list_suggestions", json!({ "id": id })).contains("location: dockside"));
     assert!(
         h.ok("get_timeline", json!({ "id": "mara-is-born" }))
-            .contains(&format!("Open proposal `{id}` by agent:test-client: Scene 3 says so."))
+            .contains(&format!("Open suggestion `record:{id}` by agent:test-client: Scene 3 says so."))
     );
     // Proposing again builds on it, keeping its id.
     let again = h.ok("upsert_event", json!({ "id": "mara-is-born", "summary": "In the cove house." }));
@@ -136,7 +136,7 @@ fn upserts_facts() {
     }));
     assert!(proposed.contains("fact `admiral-is-maras-father` is the writer's"), "{proposed}");
     assert!(
-        h.ok("list_proposals", json!({}))
+        h.ok("list_suggestions", json!({}))
             .contains("fact `admiral-is-maras-father` (codex/facts/admiral-is-maras-father.toml)")
     );
 
@@ -188,7 +188,7 @@ fn upserts_threads() {
     assert!(updated.contains("Updated thread `smuggling-ring`"), "{updated}");
     assert!(!file(&h, "threads/smuggling-ring.toml").contains("summary"));
     let proposed = h.ok("upsert_thread", json!({ "id": "the-inheritance", "kind": "subplot" }));
-    assert!(proposed.contains("proposal `p-"), "{proposed}");
+    assert!(proposed.contains("suggestion `p-"), "{proposed}");
 
     assert!(
         h.err("upsert_thread", json!({ "id": "smuggling-ring", "kind": "romance" })).contains("main, subplot and arc")

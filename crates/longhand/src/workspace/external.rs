@@ -232,7 +232,7 @@ impl Workspace {
                 self.language_changed(cx);
             }
         }
-        if changes.proposals || !changes.annotations.is_empty() {
+        if changes.proposals || !changes.annotations.is_empty() || !changes.entry_feedback.is_empty() || !changes.findings.is_empty() {
             self.review_changed(cx);
         }
         if changes.manifest {

@@ -62,7 +62,21 @@ impl Project {
         Ok(EntryEvidence::Entry { digest: blake3::hash(&content).to_hex().to_string() })
     }
 
-    pub(super) fn entry_location(&self, target: &Target, note: &str) -> Result<EntryLocation> {
+    /// Capture the value at dismissal separately from the original report.
+    pub(crate) fn entry_observation(&self, location: &EntryLocation) -> Option<String> {
+        let id = &location.entry;
+        if let Some(anchor) = &location.anchor {
+            let text = self.slot_text(id, &location.evidence.slot()?).ok()?;
+            return text.get(anchor.locate(&text)?).map(str::to_owned);
+        }
+        let key = match &location.evidence {
+            EntryEvidence::Field { key, .. } => Some(key.as_str()),
+            EntryEvidence::Entry { .. } | EntryEvidence::Notes => None,
+        };
+        serde_json::to_string(&self.entry_evidence(id, key).ok()?).ok()
+    }
+
+    pub(crate) fn entry_location(&self, target: &Target, note: &str) -> Result<EntryLocation> {
         let (id, evidence, anchor) = match target {
             Target::Entry(id) => (id, self.entry_evidence(id, None)?, None),
             Target::Field(id, key) => (id, self.entry_evidence(id, Some(key))?, None),

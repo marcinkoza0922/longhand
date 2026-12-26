@@ -17,7 +17,7 @@ pub(crate) mod codex;
 mod manuscript;
 mod overview;
 
-pub use annotations::{list_annotations, list_proposals};
+pub use annotations::{list_annotations, list_suggestions};
 pub use codex::{list_entities, list_entity_types, list_mentions, read_entity};
 pub use manuscript::{list_structure, read_scene};
 #[cfg(test)]
@@ -86,8 +86,8 @@ pub fn provenance_key(p: Provenance) -> &'static str {
 pub fn provenance_rule(p: Provenance) -> &'static str {
     match p {
         Provenance::Agent => "written by an agent, not reviewed; you may change it",
-        Provenance::Human => "written or edited by the writer; your changes become proposals",
-        Provenance::Confirmed => "reviewed by the writer; your changes become proposals",
+        Provenance::Human => "written or edited by the writer; your changes become suggestions",
+        Provenance::Confirmed => "reviewed by the writer; your changes become suggestions",
     }
 }
 
@@ -121,7 +121,7 @@ fn status_name(status: Status) -> &'static str {
     match status {
         Status::Open => "open",
         Status::Resolved => "resolved",
-        Status::Applied => "applied",
+        Status::Applied => "accepted",
         Status::Rejected => "rejected",
     }
 }

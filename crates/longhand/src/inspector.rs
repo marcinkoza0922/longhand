@@ -357,6 +357,11 @@ impl Inspector {
         self.comparisons=comparisons;
     }
 
+    #[cfg(test)]
+    pub(crate) fn saved_feedback_rows(&self) -> &[Rc<crate::story::issues_view::Row>] {
+        &self.feedback
+    }
+
     pub fn set_feedback(&mut self, rows: Vec<Rc<crate::story::issues_view::Row>>, cx:&mut Context<Self>){
         self.feedback=rows;
         cx.notify();

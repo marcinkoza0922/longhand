@@ -18,8 +18,8 @@ fn project_info_and_structure() {
     assert!(info.contains("1 chapter, 2 scenes"), "{info}");
     assert!(info.contains("3 entities (2 characters, 1 location)"), "{info}");
     assert!(info.contains("1 not reviewed yet"), "{info}");
-    assert!(info.contains("Open comments and suggestions: 2 (1 yours)"), "{info}");
-    assert!(info.contains("Open proposals: 1 (1 yours)"), "{info}");
+    assert!(info.contains("Open comments: 1 (0 yours)"), "{info}");
+    assert!(info.contains("Open suggestions: 2 (2 yours)"), "{info}");
     assert!(info.contains("You are `agent:test-client`"), "{info}");
     assert!(info.contains("No task in progress"), "{info}");
 
@@ -174,8 +174,8 @@ fn reads_the_codex() {
     let mara = h.ok("read_entity", json!({ "id": "mara-voss" }));
     assert!(mara.starts_with("# Mara Voss (`mara-voss`), a character\n"), "{mara}");
     assert!(mara.contains("File: codex/characters/mara-voss.md"), "{mara}");
-    assert!(mara.contains("Provenance: `human`: written or edited by the writer; your changes become proposals"), "{mara}");
-    assert!(mara.contains("Open proposal `p-0001` by agent:test-client"), "{mara}");
+    assert!(mara.contains("Provenance: `human`: written or edited by the writer; your changes become suggestions"), "{mara}");
+    assert!(mara.contains("Open suggestion `record:p-0001` by agent:test-client"), "{mara}");
     assert!(mara.contains("Mentioned 2 times in 1 scene"), "{mara}");
     assert!(mara.contains("role = \"protagonist\""), "{mara}");
     assert!(mara.contains("Grey eyes, a sailor's walk."), "{mara}");
@@ -300,17 +300,17 @@ fn lists_annotations_and_proposals() {
     let empty = h.ok("list_annotations", json!({ "scene": "untitled-scene" }));
     assert!(empty.contains("No open annotations."), "{empty}");
 
-    let mine = h.ok("list_proposals", json!({}));
+    let mine = h.ok("list_suggestions", json!({}));
     assert!(mine.contains("- `p-0001` by agent:test-client"), "{mine}");
     assert!(mine.contains("entity `mara-voss` (codex/characters/mara-voss.md); waiting for the writer"), "{mine}");
     assert!(mine.contains("Note: Her eyes are green in scene 3."), "{mine}");
-    let one = h.ok("list_proposals", json!({ "id": "p-0001" }));
+    let one = h.ok("list_suggestions", json!({ "id": "p-0001" }));
     assert!(one.contains("Green eyes, a sailor's walk."), "{one}");
-    assert!(h.err("list_proposals", json!({ "id": "p-9999" })).contains("no open proposal"));
+    assert!(h.err("list_suggestions", json!({ "id": "p-9999" })).contains("No matching record suggestion"));
 
     h.request("initialize", json!({ "clientInfo": { "name": "other" } }));
-    assert!(h.ok("list_proposals", json!({})).contains("You (agent:other) have no open proposals"));
-    assert!(h.ok("list_proposals", json!({ "all": true })).contains("p-0001"));
+    assert!(h.ok("list_suggestions", json!({"mine":true})).contains("No suggestions match"));
+    assert!(h.ok("list_suggestions", json!({})).contains("p-0001"));
 }
 
 #[test]

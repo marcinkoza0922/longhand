@@ -5,11 +5,10 @@ use std::fmt::Write as _;
 
 use longhand_core::Project;
 use longhand_core::num::LossyFrom;
-use longhand_core::annotation::Kind;
+use longhand_core::review::{Kind, Outcome};
 use longhand_core::entity::Provenance;
 use longhand_core::story::{Event, Fact, Thread};
 
-use super::reading_order;
 use crate::server::{Server, plural};
 use crate::tools::ToolResult;
 
@@ -43,12 +42,13 @@ pub fn project_info(server: &mut Server) -> ToolResult {
         write!(out, " ({unplaced} scene{} not placed in any {})", plural(unplaced), levels.chapter_level().lower()).ok();
     }
     out.push('\n');
+    writeln!(out, "- Project default stage: {}", project.effective_stage(None).key()).ok();
     if project.manuscripts().next().is_some() {
         for level in levels.manuscript_levels() {
             writeln!(out, "- {} (`{}`) has role `manuscript`. Shared Codex and story, in binder order.", level.name, level.id).ok();
         }
         for book in project.manuscripts() {
-            writeln!(out, "  - {} (`{}`), {} words", book.title, book.id, project.section_word_count(&book.id)).ok();
+            writeln!(out, "  - {} (`{}`), {} words, stage: {}", book.title, book.id, project.section_word_count(&book.id), project.effective_stage(Some(&book.id)).key()).ok();
         }
     }
     for line in progress_lines(project, jiff::Timestamp::now(), &jiff::tz::TimeZone::system()) {
@@ -85,29 +85,16 @@ pub fn project_info(server: &mut Server) -> ToolResult {
         calendars.default_calendar().name,
         calendars.default_id()
     ).ok();
-    let stale = project.stale_records().len();
-    match stale {
-        0 => out.push_str("- Stale records: none\n"),
-        n => _ = writeln!(out, "- Stale records: {n}, based on scenes that changed since (list_stale)"),
-    }
-
     let author = server.agent.author();
-    let (mut open, mut mine) = (0, 0);
-    for id in reading_order(project) {
-        for (a, _) in project.annotations(&id).iter() {
-            if a.status.is_open() && matches!(a.kind, Kind::Comment | Kind::Suggestion) {
-                open += 1;
-                mine += usize::from(a.author == author);
-            }
-        }
+    let stale = project.stale_records();
+    let mine = stale.iter().filter(|record| project.review_record_author(&record.record) == Some(author.as_str())).count();
+    writeln!(out, "- Stale records: {} ({mine} yours; list_stale)", stale.len()).ok();
+    let rows = project.review(None).0;
+    for (kind, name) in [(Kind::Comment, "comments"), (Kind::Suggestion, "suggestions"), (Kind::Issue, "issues")] {
+        let open = rows.iter().filter(|r| r.kind == kind && r.outcome == Outcome::Open);
+        let mine = open.clone().filter(|r| r.author == author).count();
+        writeln!(out, "- Open {name}: {} ({mine} yours)", open.count()).ok();
     }
-    writeln!(out, "- Open comments and suggestions: {open} ({mine} yours)").ok();
-    let proposals = project.proposals().0;
-    let mine = proposals.iter().filter(|p| p.author == author).count();
-    writeln!(out, "- Open proposals: {} ({mine} yours)", proposals.len()).ok();
-    let findings: Vec<_> = project.findings().into_iter().filter(|f| f.finding().status.is_open()).collect();
-    let mine = findings.iter().filter(|f| f.finding().author == author).count();
-    writeln!(out, "- Open findings: {} ({mine} yours; list_findings)", findings.len()).ok();
     writeln!(out, "- You are `{author}`").ok();
     match &server.agent.task {
         Some(task) => _ = writeln!(out, "- Current task: \"{task}\" (end it with end_task)"),
@@ -123,7 +110,7 @@ pub fn project_info(server: &mut Server) -> ToolResult {
     }
     out.push_str(
         "\nRules: the manuscript is read-only (use add_annotation); records (entities, events, facts, threads) \
-         with provenance `human` or `confirmed` only get proposals; see AGENTS.md in the project folder.\n",
+         with provenance `human` or `confirmed` only get suggestions; see AGENTS.md in the project folder.\n",
     );
     out.push_str(&crate::server::guidance(project));
     Ok(out)

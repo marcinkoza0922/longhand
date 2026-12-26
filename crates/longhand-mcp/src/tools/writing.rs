@@ -1,5 +1,5 @@
-//! The write tools' definitions: Codex upserts, annotations, proposals
-//! (list_proposals, read-only, sits with them) and tasks.
+//! The write tools' definitions: Codex upserts, annotations, suggestions
+//! (list_suggestions, read-only, sits with them) and tasks.
 
 use serde_json::json;
 
@@ -18,7 +18,7 @@ pub(super) const CODEX: &[Tool] = &[
             numbers for `number`, lists of strings for `list` (such as `aliases`), a string like \"1182-03-14\" \
             for `date`. A new entity, or one with provenance `agent`, is written with provenance `agent`. An \
             entity the writer wrote or reviewed (`human`, `confirmed`) is not changed: your change becomes a \
-            proposal the writer reviews, replacing your earlier proposal for it; say why in `note`. Pass the \
+            suggestion the writer reviews, updating your earlier automatic suggestion for it; say why in `note`. Pass the \
             scenes you based the write on as `sources`; a write with only `id` and `sources` marks the entity up \
             to date and is written directly, even to the writer's. Never invent facts the manuscript doesn't \
             support.",
@@ -46,7 +46,7 @@ pub(super) const CODEX: &[Tool] = &[
                 },
                 "prose": { "type": "string", "description": "The sheet's free Markdown prose: description, history, notes. Replaces the current prose." },
                 "sources": story::sources_schema(),
-                "note": { "type": "string", "description": "Why you made the change, citing the scene. Shown to the writer with a proposal." },
+                "note": { "type": "string", "description": "Why you made the change, citing the scene. Shown to the writer with a suggestion." },
             })
         },
         required: &["type"],
@@ -58,7 +58,7 @@ pub(super) const CODEX: &[Tool] = &[
         description: "Create a subtype under one of the 16 built-in Codex top-level types (character, location, \
             event, polity, institution, faction, item, vehicle, race, creature, plant, language, magic, \
             technology, culture, concept), or propose a change to an existing type; types are the writer's, \
-            so changing one is always a proposal. Top-level types are fixed and cannot be created, renamed, \
+            so changing one is always a suggestion. Top-level types are fixed and cannot be created, renamed, \
             deleted, or reparented. On built-in top-level types, `fields` lists custom fields only (built-in \
             fields are preserved automatically; use `hidden_fields` to hide them). On subtypes, give the \
             complete list of own custom fields. Field kinds: text, longtext, number, enum (with `options`), \
@@ -105,7 +105,7 @@ pub(super) const CODEX: &[Tool] = &[
                         "additionalProperties": false,
                     },
                 },
-                "note": { "type": "string", "description": "Why; shown to the writer with a proposal." },
+                "note": { "type": "string", "description": "Why; shown to the writer with a suggestion." },
             })
         },
         required: &["id", "fields"],
@@ -113,35 +113,40 @@ pub(super) const CODEX: &[Tool] = &[
     },
 ];
 
-/// Annotations, proposals and tasks, last.
+/// Annotations, suggestions and tasks, last.
 pub(super) const REVIEW: &[Tool] = &[
     Tool {
         name: "add_annotation",
-        title: "Annotate a scene",
-        description: "Add an annotation to a scene's prose, the only way to act on the manuscript: a `comment` (a \
+        title: "Annotate a scene or entry",
+        description: "Add feedback to a scene or a Codex entry: a `comment` (a \
             margin note or question for the writer), a `suggestion` (replacement text the writer can apply or \
             reject), a `link` (this text refers to entity `target`) or a `no-link` (this text is not the entity \
             its name matches). `quote` is the exact text from the prose as read_scene shows it (Markdown \
             included), as short as makes it clear; if it occurs more than once, give `paragraph` (from \
             read_scene with `numbered`) and/or `occurrence` (1-based). To reply to a comment, give `reply_to` \
-            with its id and a `body`, and no quote. Check list_annotations first so you don't repeat one.",
+            with its id and a `body`, and no quote. For an entry use slot entry, notes or field with key. Use quote for notes or text within a field. For insertion give position before or after the quote. Link suggestions with issue.",
         read_only: false,
         properties: || {
             json!({
                 "scene": { "type": "string", "description": "The scene id." },
+                "entry": {"type":"string"},
                 "kind": { "type": "string", "enum": ["comment", "suggestion", "link", "no-link"] },
-                "quote": { "type": "string", "description": "Exact text from the scene's prose." },
+                "slot":{"type":"string","enum":["entry","notes","field"]},
+                "key":{"type":"string","description":"Field key for slot field."},
+                "position":{"type":"string","enum":["before","after"]},
+                "issue":{"type":"string"},
+                "quote": { "type": "string", "description": "Exact text from scene prose, entry Notes or a text field." },
                 "paragraph": { "type": "integer", "minimum": 1, "description": "The paragraph the quote is in (1-based)." },
                 "occurrence": { "type": "integer", "minimum": 1, "description": "Which occurrence of the quote (within `paragraph`, if given), 1-based." },
                 "body": { "type": "string", "description": "The comment, or the reason for a suggestion." },
-                "replacement": { "type": "string", "description": "For a suggestion: the text to put in place of the quote." },
+                "replacement": { "type": "string", "description": "For a suggestion: replacement text, empty to delete. Use position for an insertion." },
                 "target": { "type": "string", "description": "For a link: the entity id." },
                 "field": { "type": "string", "description": "For a link: optional Codex field key (such as first_name, last_name, aliases, or born)." },
                 "field_value": { "type": "string", "description": "For a link to a list field such as aliases: the specific item spelling." },
                 "reply_to": { "type": "string", "description": "For a reply: the id of the comment that starts the thread." },
             })
         },
-        required: &["scene", "kind"],
+        required: &["kind"],
         run: write::add_annotation,
     },
     Tool {
@@ -153,27 +158,37 @@ pub(super) const REVIEW: &[Tool] = &[
         properties: || {
             json!({
                 "scene": { "type": "string", "description": "The scene id." },
+                "entry": {"type":"string"},
                 "id": { "type": "string", "description": "The annotation id (from list_annotations)." },
             })
         },
-        required: &["scene", "id"],
+        required: &["id"],
         run: write::resolve_annotation,
     },
     Tool {
-        name: "list_proposals",
-        title: "List proposals",
-        description: "Open proposals: changes agents proposed to records the writer wrote or reviewed, waiting for \
-            the writer to accept or reject them. Yours by default; `all` for every agent's. Give `id` to see one \
-            in full, with the proposed file.",
+        name: "suggest_entry_change",
+        title: "Suggest an entry change",
+        description: "Queue a change for writer review even on an agent-owned entry. Give a reason and at least one of name, fields or prose. Null removes a field. Optionally link an issue.",
+        read_only: false,
+        properties: || json!({
+            "entry":{"type":"string"}, "reason":{"type":"string","minLength":1},
+            "fields":{"type":"object"}, "name":{"type":"string"}, "prose":{"type":"string"}, "issue":{"type":"string"}
+        }),
+        required: &["entry","reason"],
+        run: write::suggest_entry_change,
+    },
+    Tool {
+        name: "list_suggestions",
+        title: "List suggestions",
+        description: "List text and record changes with their qualified keys. Open by default, across all authors. Filter by scene or entry, linked issue, status, your own work or record ID.",
         read_only: true,
-        properties: || {
-            json!({
-                "all": { "type": "boolean", "description": "Every agent's proposals, not just yours. Default false." },
-                "id": { "type": "string", "description": "One proposal's id, to show it in full." },
-            })
-        },
+        properties: || json!({
+            "scene":{"type":"string"}, "entry":{"type":"string"}, "issue":{"type":"string"},
+            "status":{"type":"string","enum":["open","accepted","rejected","all"]},
+            "mine":{"type":"boolean"}, "id":{"type":"string"}
+        }),
         required: &[],
-        run: read::list_proposals,
+        run: read::list_suggestions,
     },
     Tool {
         name: "begin_task",

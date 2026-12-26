@@ -174,8 +174,16 @@ impl Project {
         at: jiff::Timestamp,
     ) -> Result<()> {
         self.follow_finding_file(id)?;
-        self.edit_finding(id, |_, placed| {
-            placed.edit(|finding| finding.decide(status, reason, at));
+        self.edit_finding(id, |project, placed| {
+            placed.edit(|finding| {
+                for location in &mut finding.entries {
+                    location.extra.remove("dismissed_as");
+                    if status == IssueStatus::Dismissed && let Some(value) = project.entry_observation(location) {
+                        location.extra.insert("dismissed_as".into(), value.into());
+                    }
+                }
+                finding.decide(status, reason, at);
+            });
             Ok(())
         })
     }
@@ -187,7 +195,8 @@ impl Project {
             if !placed.finding().status.is_open() || placed.passages().any(|(p, r)| &p.scene == scene && r == Some(&range)) {
                 return Err(Error::Invalid("Choose an open issue and a new location.".into()));
             }
-            let passage = project.new_passage(scene, range.clone(), note)?;
+            let mut passage = project.new_passage(scene, range.clone(), note)?;
+            passage.extra.insert("added_by".into(), crate::annotation::AUTHOR_HUMAN.into());
             placed.push(passage, range);
             Ok(())
         })
@@ -322,7 +331,7 @@ impl Project {
     }
 
     /// A finding with its passages placed in the scenes as they are.
-    pub(super) fn placed(&self, finding: Issue) -> PlacedIssue {
+    pub(crate) fn placed(&self, finding: Issue) -> PlacedIssue {
         let scenes: BTreeSet<Slug> = finding.passages.iter().map(|p| p.scene.clone()).collect();
         let mut placed = PlacedIssue::new(finding);
         for scene in scenes {
@@ -349,7 +358,7 @@ impl Project {
 
     /// Fail with [`Error::ChangedOnDisk`] if a finding's file changed since
     /// it was last read or written.
-    pub(super) fn check_finding_on_disk(&self, id: &Slug) -> Result<()> {
+    pub(crate) fn check_finding_on_disk(&self, id: &Slug) -> Result<()> {
         let path = self.finding_path(id);
         match read_if_exists(&path)? {
             Some(text) if !Issue::parse(&text, id).is_ok_and(|f| self.is_finding_as_filed(&f)) => {
@@ -361,7 +370,7 @@ impl Project {
     }
 
     /// Write a finding's file, and keep it in memory.
-    pub(super) fn write_finding(&mut self, placed: PlacedIssue) -> Result<()> {
+    pub(crate) fn write_finding(&mut self, placed: PlacedIssue) -> Result<()> {
         self.ensure_review_format()?;
         let finding = placed.finding().clone();
         let path = self.finding_path(&finding.id);

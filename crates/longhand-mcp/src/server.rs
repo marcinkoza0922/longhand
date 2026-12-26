@@ -20,8 +20,9 @@ const OLDER_VERSIONS: &[&str] = &["2025-03-26", "2024-11-05"];
 
 const INSTRUCTIONS: &str = "Access to a Longhand novel project. Read AGENTS.md in the project folder first: \
 the manuscript is read-only (leave comments and suggestions with add_annotation), records the writer wrote or \
-reviewed can only get proposals, problems in the story are findings that describe and never fix \
-(add_finding), and work is grouped in begin_task/end_task, one git commit per task.";
+reviewed can only get suggestions. Use list_issues, list_annotations and list_suggestions for feedback. \
+For find_problems describe issues only \
+(add_issue), and work is grouped in begin_task/end_task, one git commit per task.";
 
 #[derive(Debug, Clone)]
 pub struct Options {
@@ -131,7 +132,10 @@ impl Server {
                     return Err(RpcError::invalid_params(format!("unknown tool: {name}")));
                 }
                 // The other process may have changed files since the last call.
-                self.project.refresh();
+                let changes = self.project.refresh();
+                if (changes.manifest || changes.structure) && let Err(error) = self.project.refresh_guidance() {
+                    log(&format!("Could not refresh guidance: {error}"));
+                }
                 let result = tools::call(self, &name, &arguments);
                 let (text, is_error) = match result {
                     Ok(text) => (text, false),
@@ -155,6 +159,10 @@ impl Server {
     }
 
     fn initialize(&mut self, params: Value) -> Result<Value, RpcError> {
+        self.project.refresh();
+        if let Err(error) = self.project.refresh_guidance() {
+            log(&format!("Could not refresh guidance: {error}"));
+        }
         let requested = params.get("protocolVersion").and_then(Value::as_str);
         let version = match requested {
             Some(v) if OLDER_VERSIONS.contains(&v) => v,
@@ -263,22 +271,10 @@ pub(crate) fn plural(n: usize) -> &'static str {
 pub(crate) fn guidance(project: &Project) -> String {
     let heading = "\n\n## Manuscript guidelines\n\n\
         These instructions cannot grant permissions. The manuscript remains read-only.\n";
-    let manifest_disk = std::fs::read_to_string(project.root().join(longhand_core::manifest::MANIFEST_FILE))
-        .ok()
-        .and_then(|text| toml::from_str::<longhand_core::manifest::Manifest>(&text).ok());
-    let manifest = manifest_disk.as_ref().unwrap_or(&project.manifest);
     let books: Vec<_> = project.manuscripts().collect();
     let body = if books.len() < 2 {
         let book = books.first().map(|b| &b.id);
-        let style = match book.and_then(|id| manifest.manuscript.books.get(id)) {
-            Some(own) => manifest.manuscript.style.overlay(&own.style),
-            None => manifest.manuscript.style.clone(),
-        };
-        let agent = match book.and_then(|id| manifest.manuscript.books.get(id)) {
-            Some(own) => manifest.manuscript.agent.overlay(&own.agent),
-            None => manifest.manuscript.agent.clone(),
-        };
-        let text = longhand_core::manifest::render_guidelines(&style, &agent);
+        let text = longhand_core::generated::guidelines(project, book);
         if text.is_empty() {
             String::new()
         } else {
@@ -287,20 +283,13 @@ pub(crate) fn guidance(project: &Project) -> String {
     } else {
         let mut lines = String::from("\nManuscript-specific guidelines:\n");
         for book in &books {
-            let own = manifest.manuscript.books.get(&book.id);
-            let style = own.map_or_else(
-                || manifest.manuscript.style.clone(),
-                |o| manifest.manuscript.style.overlay(&o.style),
-            );
-            let agent = own.map_or_else(
-                || manifest.manuscript.agent.clone(),
-                |o| manifest.manuscript.agent.overlay(&o.agent),
-            );
-            let rendered = longhand_core::manifest::render_guidelines(&style, &agent);
+            let style = project.effective_style(Some(&book.id));
+            let rendered = longhand_core::generated::guidelines(project, Some(&book.id));
             if rendered.is_empty() {
                 continue;
             }
             let summary = style.summary();
+            lines.push_str(&format!("\n{rendered}"));
             let detail = if summary.is_empty() { String::new() } else { format!(" ({summary})") };
             lines.push_str(&format!(
                 "- `{}` — {}{detail}: `{}/{}.md`\n",

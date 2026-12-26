@@ -20,7 +20,7 @@ fn pending(args: &Args) -> Result<Vec<Slug>, String> {
 
 fn dependencies() -> Value {
     json!({"type":"array","maxItems":256,"items":{"type":"string"},
-        "description":"Explicit proposal IDs for pending definitions and assessments. Omitted proposals are excluded."})
+        "description":"Explicit suggestion IDs for pending definitions and assessments. Omitted suggestions are excluded."})
 }
 
 fn view_args(write: bool) -> Value {
@@ -42,7 +42,7 @@ fn submit(server: &mut Server, drafts: &[RecordSuggestion]) -> ToolResult {
         server.record_write([RecordSuggestion::file_path(&p.id)], format!("Proposed {} ({})", p.path, p.id));
         ids.push(&p.id);
     }
-    Ok(json!({"pending":ids,"status":"Awaiting writer review"}).to_string())
+    Ok(json!({"pending":ids,"keys":ids.iter().map(|id| format!("record:{id}")).collect::<Vec<_>>(),"status":"Awaiting writer review"}).to_string())
 }
 
 fn preview(server: &mut Server, args: &Args) -> ToolResult {
@@ -101,7 +101,7 @@ pub(super) const TOOLS: &[Tool] = &[
         name: "preview_view",
         title: "Preview a custom view",
         read_only: true,
-        description: "Validate a TOML definition on saved data and explicitly named pending proposals in memory. Returns the effective scope, sample rows, warnings and a PNG for graphics. Writes nothing.",
+        description: "Validate a TOML definition on saved data and explicitly named pending suggestions in memory. Returns the effective scope, sample rows, warnings and a PNG for graphics. Writes nothing.",
         required: &["definition"],
         properties: || view_args(false),
         run: preview,

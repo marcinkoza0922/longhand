@@ -106,6 +106,7 @@ pub trait StoryRecord: Clone + Serialize + DeserializeOwned + std::fmt::Debug {
     fn title(&self) -> &str;
     fn provenance(&self) -> Provenance;
     fn set_provenance(&mut self, provenance: Provenance);
+    fn extra_mut(&mut self) -> &mut toml::Table;
     fn source_hashes(&self) -> &SourceHashes;
     fn source_hashes_mut(&mut self) -> &mut SourceHashes;
 }
@@ -404,6 +405,9 @@ macro_rules! story_record {
             }
             fn set_provenance(&mut self, provenance: Provenance) {
                 self.provenance = provenance;
+            }
+            fn extra_mut(&mut self) -> &mut toml::Table {
+                &mut self.extra
             }
             fn source_hashes(&self) -> &SourceHashes {
                 &self.source_hashes

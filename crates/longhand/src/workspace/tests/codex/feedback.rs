@@ -132,3 +132,39 @@ fn linked_issue_and_independent_field_decisions(cx: &mut TestAppContext) {
             .any(|r| r.outcome == Outcome::Open && r.locations.len() == 3)
     );
 }
+
+#[gpui::test]
+fn mcp_entry_feedback_refreshes_issues_and_the_open_inspector_once(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup(cx);
+    let id = slug("mara-voss");
+    workspace.update_in(cx, |ws, window, cx| ws.open_entity(id.clone(), true, window, cx));
+    cx.run_until_parked();
+    workspace.update_in(cx, |ws, window, cx| ws.set_inspector_shown(true, window, cx));
+    cx.run_until_parked();
+    let mut server = longhand_mcp::Server::new(Project::open(&root).unwrap(), Default::default()).unwrap();
+    let answer = server.handle(serde_json::json!({
+        "jsonrpc":"2.0", "id":1, "method":"tools/call", "params":{
+            "name":"add_annotation", "arguments":{"entry":id,"slot":"field","key":"name","kind":"comment","body":"Check spelling"}
+        }
+    })).unwrap();
+    assert_eq!(answer["result"]["isError"], false, "{answer}");
+    workspace.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        window.refresh();
+        window.draw(cx).clear(cx);
+    });
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, cx| {
+        let rows = &ws.story_doc.feedback.rows;
+        let row = rows.iter().find(|row| row.summary.title == "Check spelling").unwrap();
+        assert_eq!(rows.iter().filter(|r| r.summary.key == row.summary.key).count(), 1);
+        let inspector = ws.inspector.read(cx);
+        assert_eq!(inspector.saved_feedback_rows().iter().filter(|r| r.summary.key == row.summary.key).count(), 1);
+    });
+    cx.simulate_keystrokes("ctrl-shift-r");
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, cx| {
+        assert_eq!(ws.issues().unwrap().read(cx).row().unwrap().summary.title, "Check spelling");
+    });
+}

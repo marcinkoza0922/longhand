@@ -148,6 +148,13 @@ without making Stage a prerequisite.
 
 ## 7. Connect agents
 
+MCP uses shared issue, annotation and suggestion operations. The server
+reports effective stages and open counts, and refreshes manuscript guidance
+while preserving writer files. Tests cover mixed locations, attributed
+replies, explicit suggestions, dismissal evidence, invalid arguments,
+decisions after reload, task undo and an open workspace with a separate
+MCP handle. The next phase is 8, Suggesting while typing.
+
 Follow [Agent tools](agents.md). Implement the core permission and target
 validators before exposing new tool arguments. Update MCP dispatch, schemas,
 examples, prompt text, default guidance and refresh behavior. Test independent

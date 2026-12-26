@@ -409,14 +409,6 @@ impl PlacedIssue {
         self.ranges.push(Some(range));
     }
 
-    /// Take passage `ix` out.
-    pub(crate) fn remove(&mut self, ix: usize) {
-        if ix < self.finding.passages.len() {
-            self.finding.passages.remove(ix);
-            self.ranges.remove(ix);
-        }
-    }
-
     /// Put passage `ix` where `new` is: its scene and anchor change, its
     /// `found` and note stay.
     pub(crate) fn move_to(&mut self, ix: usize, new: Passage, range: Range<usize>) {
