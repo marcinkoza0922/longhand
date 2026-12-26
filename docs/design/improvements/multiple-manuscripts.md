@@ -1,5 +1,7 @@
 # One project, several manuscripts (milestone 32, done)
 
+[Unified review](unified-review/README.md) supersedes the feedback workflow, vocabulary and tool names in this historical description.
+
 Two books can share Mara’s Codex entry and the date of the shipwreck.
 Each has its own title, Chapter 1 and export. A writer starting a single
 novel still goes straight to the first scene.

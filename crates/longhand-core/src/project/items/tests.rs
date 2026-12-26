@@ -17,7 +17,8 @@ fn export(p: &Project, manuscript: Option<&Slug>) -> Book {
 
 #[test]
 fn the_first_sequel_preserves_the_novel_and_shares_the_codex() {
-    let (_dir, mut p) = project();
+    let (_dir, p) = project();
+    let mut p = crate::project::older_format(p);
     let scene = p.structure.scenes().next().unwrap().clone();
     p.save_scene_prose(&scene, "First book").unwrap();
     let character = p.create_entity(&Slug::new("character").unwrap(), "Mara").unwrap();
@@ -100,7 +101,8 @@ fn hints_never_block_nesting_including_act_inside_act() {
 
 #[test]
 fn export_combines_scenes_without_printing_working_folders() {
-    let (_dir, mut p) = project();
+    let (_dir, p) = project();
+    let mut p = crate::project::older_format(p);
     let first = p.chapters().next().unwrap().id.clone();
     let start = p.structure.scenes().next().unwrap().clone();
     p.save_scene_prose(&start, "One").unwrap();

@@ -196,7 +196,7 @@ impl EntitySheet {
             .child(div().flex_1().min_w_0().px_1().py_0p5().child(control))
             .child(time_btn);
         let show_help = focused && !field.def.help.is_empty();
-        Some(
+        Some(self.field_review(field,
             v_flex()
                 .group(row_group)
                 .mt_1()
@@ -205,8 +205,7 @@ impl EntitySheet {
                 .children(self.render_field_preview_badge(&field.def.key, cx))
                 .when(show_help, |el| el.child(div().text_size(card::text_xs(cx)).text_color(muted).child(field.def.help.clone())))
                 .children(self.render_field_changes(&field.def.key, cx))
-                .into_any_element(),
-        )
+                ,cx))
     }
 
     /// Render structured sections as distinct dossier cards:

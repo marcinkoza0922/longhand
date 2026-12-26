@@ -79,7 +79,7 @@ impl Workspace {
                 Source::Codex => BinderRef::Entity(id),
                 Source::Events => BinderRef::Event(id),
                 Source::Knowledge => BinderRef::Fact(id),
-                Source::Findings => BinderRef::Finding(id),
+                Source::Issues => return self.open_finding(id, true, window, cx),
                 Source::Sessions => BinderRef::View(StoryView::Progress),
                 Source::Scenes | Source::Mentions | Source::Reviews | Source::Threads => return,
             }

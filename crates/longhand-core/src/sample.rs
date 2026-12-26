@@ -43,10 +43,10 @@ const FILES: &[(&str, &str)] = &[
     sample!("codex/supporting-characters/tobin-hale.md"),
     sample!("codex/factions/the-tide-guild.md"),
     sample!("codex/locations/dockside.md"),
-    sample!("findings/how-tobin-knew-her.toml"),
-    sample!("findings/maras-bag.toml"),
-    sample!("findings/the-red-ink.toml"),
-    sample!("findings/whose-letter-it-is.toml"),
+    sample!("issues/how-tobin-knew-her.toml"),
+    sample!("issues/maras-bag.toml"),
+    sample!("issues/the-red-ink.toml"),
+    sample!("issues/whose-letter-it-is.toml"),
     sample!("codex/facts/admiral-is-maras-father.toml"),
     sample!("codex/facts/tobin-owes-the-guild.toml"),
     sample!("manuscript/scenes/the-audience.html"),
@@ -58,8 +58,8 @@ const FILES: &[(&str, &str)] = &[
     sample!("notes/Act two/The flood.md"),
     sample!("notes/Ideas.md"),
     sample!("notes/The ferryman.md"),
-    sample!("proposals/p-7c1e.toml"),
-    sample!("proposals/p-9d04.toml"),
+    sample!("suggestions/p-7c1e.toml"),
+    sample!("suggestions/p-9d04.toml"),
     sample!("stats/sessions.jsonl"),
     sample!("threads/smuggling-ring.toml"),
     sample!("threads/the-inheritance.toml"),
@@ -94,16 +94,6 @@ calendar = "calder"
 words = 60000
 daily = 600
 session = 500
-
-[[revision.passes]]
-id = "trim"
-name = "Pass 1 – trim"
-color = "thread-1"
-
-[[revision.passes]]
-id = "dialogue"
-name = "Pass 2 – dialogue"
-color = "thread-3"
 "#;
 
 /// Make the sample novel in `dir`, which must not exist or be empty. Its

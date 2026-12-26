@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use longhand_core::project::Stored;
-use longhand_core::proposal::{Proposal, Target};
+use longhand_core::record_suggestion::{RecordSuggestion, Target};
 use longhand_core::story::records;
 use longhand_core::story::stale::StaleReason;
 use longhand_core::story::time::{Span, TimeRef, TimeSpec};
@@ -290,9 +290,9 @@ fn record_header<R: Stored>(out: &mut String, story: &Story, record: &R) {
         RecordKind::Fact => Target::Fact(id.clone()),
         RecordKind::Thread => Target::Thread(id.clone()),
     };
-    let proposals: Vec<Proposal> = project.proposals().0.into_iter().filter(|p| p.target == target).collect();
+    let proposals: Vec<RecordSuggestion> = project.proposals().0.into_iter().filter(|p| p.target == target).collect();
     for p in &proposals {
-        writeln!(out, "Open proposal `{}` by {}: {}", p.id, p.author, one_line(&p.note)).ok();
+        writeln!(out, "Open suggestion `record:{}` by {}: {}", p.id, p.author, one_line(&p.note)).ok();
     }
 }
 

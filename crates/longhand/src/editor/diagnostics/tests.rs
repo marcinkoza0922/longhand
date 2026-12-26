@@ -150,7 +150,8 @@ fn diagnostics_appear_when_the_checker_is_set(cx: &mut TestAppContext) {
     let mut s = setup(cx, Preset::Standard, "The cat sat on teh mat. It could of rained.");
     assert_eq!(s.calls(), 1);
     assert_eq!(s.ranges(), vec![15..18, 27..35]);
-    assert_eq!(s.squiggles(), vec![15..18, 27..35]);
+    assert_eq!(s.squiggles(), vec![15..18]);
+    assert!(s.editor.read_with(s.cx,|e,cx|e.decorations(cx).iter().any(|d|d.range== (27..35) && d.style.underline.is_some_and(|u|!u.wavy))));
     let marks = s.editor.read_with(s.cx, |e, _| e.marks());
     assert_eq!(
         marks,
@@ -425,12 +426,12 @@ fn menu_labels(s: &mut Setup) -> Vec<Vec<String>> {
 fn the_context_menu_offers_the_fixes_under_the_cursor(cx: &mut TestAppContext) {
     let mut s = setup(cx, Preset::Standard, "A cat sat on teh mat.");
     s.set_cursor(2);
-    let paste_only: Vec<Vec<String>> = vec![vec![], vec![], vec!["Paste".into()], vec![]];
+    let paste_only: Vec<Vec<String>> = vec![vec![], vec![], vec![], vec!["Paste".into()], vec![]];
     assert_eq!(menu_labels(&mut s), paste_only, "no issue, no selection, no annotations here");
     s.set_cursor(14);
     assert_eq!(menu_labels(&mut s)[0], ["Replace with “the”", "Replace with “ten”", "Add “teh” to dictionary"]);
     s.editor.update(s.cx, |e, cx| e.state.update(cx, |s, cx| s.set_selected_range(2..5, cx)));
-    assert_eq!(menu_labels(&mut s)[2], ["Cut", "Copy", "Send selection to notes", "Paste"]);
+    assert_eq!(menu_labels(&mut s)[3], ["Cut", "Copy", "Send selection to notes", "Paste"]);
 
     // A right-click on the word opens the menu there; its first item applies.
     s.set_cursor(0);

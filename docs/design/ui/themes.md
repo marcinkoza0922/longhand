@@ -96,7 +96,7 @@
 - **The semantic palette** starts from Okabe–Ito (colorblind-safe), eight
   slots `thread-1` … `thread-8`. Each theme shifts their lightness (in
   OKLCH) until each has at least 3:1 contrast with the page. Thread
-  colors, revision passes and knowledge states use it; knowledge states
+  colors and knowledge states use it; knowledge states
   keep their icons. Two more slots, `manuscript` and `codex`, color those
   sections in the binder: the palette's blue and reddish purple, shifted to
   4.5:1 with the panel, as they are text ([Sections](../sections/README.md#the-binder)).
@@ -174,8 +174,7 @@
     themes lighten it to a gray. Knowledge states: Suspects `thread-7`
     (yellow), Knows `thread-3` (green), Believes falsely `thread-2`
     (vermilion), Forgot `thread-4` (pink); Unaware is muted text.
-    `theme::semantic_color("thread-N")` gives a slot's color, for
-    revision passes.
+    `theme::semantic_color("thread-N")` gives a thread color.
   - **Picker.** The theme in use is listed first. Typing previews the
     top match, as moving does. Closing the picker any way but Enter
     restores the theme from before.

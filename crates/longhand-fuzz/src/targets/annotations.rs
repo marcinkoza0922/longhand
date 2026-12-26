@@ -9,7 +9,6 @@ use crate::check;
 use crate::input::{Input, SEPARATOR};
 
 const EDITS: usize = 8;
-const PASS: &str = "trim";
 
 /// What an edit types.
 const TYPED: &[&str] = &["", "a", " ", "“Yes,” she said.", "\n\n", "é", "the ", "…"];
@@ -43,18 +42,18 @@ fn file(jsonl: &str, prose: &str) {
     in_prose(&merged, prose);
 }
 
-/// Edits move annotations to places that exist, and marks of a revision pass
-/// remember the prose as it was: reverting all of them gives it back.
+/// Edits move annotations and retained marks to places that exist.
 fn moving(prose: &str, mut edits: Input) {
     let mut now = prose.to_owned();
     let mut comments = SceneAnnotations::default();
     let mut marks = SceneAnnotations::default();
+    marks.add(Annotation::revision("trim", "old"), Some(0..prose.len()), prose);
     while !edits.is_empty() {
         let range = edits.range(&now);
         let typed = edits.pick(TYPED).unwrap_or_default();
         comments.add(Annotation::new(Kind::Comment, "human"), Some(range.clone()), &now);
         comments.apply_edit(range.clone(), typed.len());
-        marks.mark_edit(&now, range.clone(), typed, PASS);
+        marks.apply_edit(range.clone(), typed.len());
         now = check::spliced(&now, &range, typed);
         in_prose(&comments, &now);
         in_prose(&marks, &now);
@@ -66,13 +65,7 @@ fn moving(prose: &str, mut edits: Input) {
         assert!(before.1.is_none() || before == after, "{before:?} came back as {after:?} in {now:?}");
     }
 
-    while let Some(id) = marks.marks_of_pass(PASS).last().map(|(a, _)| a.id.clone()) {
-        let (range, original) = marks.revert_edit(&id).expect("a placed mark can be reverted");
-        marks.apply_edit(range.clone(), original.len());
-        marks.accept_mark(&id);
-        now = check::spliced(&now, &range, &original);
-    }
-    assert_eq!(now, prose, "reverting every mark gives the prose back");
+
 }
 
 fn places(annotations: &SceneAnnotations) -> Vec<(String, Option<Range<usize>>)> {

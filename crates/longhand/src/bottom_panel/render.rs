@@ -2,13 +2,12 @@
 //! `Render` that puts them together.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{BottomPanel, CONTEXT, Tab};
-use crate::workspace::{FindInProject, ShowReview, ToggleBottomPanel};
+use crate::workspace::{FindInProject, ToggleBottomPanel};
 
 /// Theme colors used while rendering, copied out so `cx` stays free.
 #[derive(Clone, Copy)]
@@ -48,72 +47,10 @@ impl Colors {
 // ---- Rendering ------------------------------------------------------------
 
 impl BottomPanel {
-    /// The same list and comparison keep their selection and scroll offsets
-    /// when the sidebars leave too little space to show both at once.
-    pub(super) fn comparison(
-        &self,
-        list: impl IntoElement,
-        detail: AnyElement,
-        position: (usize, usize),
-        c: Colors,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let content = div()
-            .id("comparison")
-            .debug_selector(|| "comparison".into())
-            .size_full()
-            .overflow_y_scroll()
-            .track_scroll(&self.detail_scroll)
-            .child(detail)
-            .vertical_scrollbar(&self.detail_scroll);
-        if !self.compact {
-            return h_flex()
-                .size_full()
-                .items_start()
-                .child(div().h_full().w(relative(0.38)).min_w(px(260.)).max_w(px(520.)).border_r_1().border_color(c.border).child(list))
-                .child(div().h_full().flex_1().min_w_0().child(content))
-                .into_any_element();
-        }
-        let (index, len) = position;
-        if self.browsing || len == 0 {
-            return list.into_any_element();
-        }
-        let back = Button::new("back-to-list")
-            .xsmall()
-            .ghost()
-            .label("← Back to list")
-            .tooltip("Show the list (Backspace)")
-            .on_click(cx.listener(|this, _, window, cx| {
-                this.browsing = true;
-                this.focus(window, cx);
-                cx.notify();
-            }));
-        let bar = h_flex()
-            .flex_none()
-            .px_2()
-            .gap_2()
-            .text_xs()
-            .text_color(c.muted)
-            .child(div().debug_selector(|| "back-to-list".into()).child(back))
-            .child(format!("{} of {len}", index + 1))
-            .child(div().flex_1())
-            .when(self.tab == Tab::Review, |bar| {
-                bar.child(Button::new("review-open").xsmall().ghost().label("Open")
-                    .on_click(cx.listener(|this, _, window, cx| this.activate(window, cx))))
-            });
-        v_flex().size_full().child(bar).child(div().flex_1().min_h_0().child(content)).into_any_element()
-    }
-
     fn render_tabs(&self, c: Colors, cx: &mut Context<Self>) -> AnyElement {
-        let review_count = self.review.len();
         let tab = |tab: Tab, label: &'static str, count: usize, cx: &mut Context<Self>| {
             let active = self.tab == tab;
             let tooltip = match tab {
-                Tab::Review => crate::keys::tooltip(
-                    "Proposals, findings, comments, suggestions and stale items across the project, plus spelling and grammar in the open document",
-                    &ShowReview,
-                    cx,
-                ),
                 Tab::Highlights => "Browse highlights by color".into(),
                 Tab::Search => crate::keys::tooltip("Find and replace in the whole novel", &FindInProject, cx),
             };
@@ -137,7 +74,6 @@ impl BottomPanel {
             .text_xs()
             .border_b_1()
             .border_color(c.border)
-            .child(tab(Tab::Review, "Project review", review_count, cx))
             .child(tab(Tab::Search, "Search", self.search.as_ref().map_or(0, |s| s.read(cx).results().total), cx))
             .child(tab(Tab::Highlights, "Highlights", self.highlights.len(), cx))
             .child(div().flex_1())
@@ -195,7 +131,6 @@ impl Render for BottomPanel {
         let focused = self.focus.contains_focused(window, cx);
         let tabs = self.render_tabs(c, cx);
         let body = match self.tab {
-            Tab::Review => self.render_review(focused, c, cx),
             Tab::Highlights => self.render_highlights(focused, c, cx),
             Tab::Search => match &self.search {
                 Some(search) => search.clone().into_any_element(),
@@ -210,15 +145,6 @@ impl Render for BottomPanel {
             // its fields.
             .when(self.tab != Tab::Search, |this| this.key_context(CONTEXT))
             .track_focus(&self.focus)
-            .when(self.compact && self.tab == Tab::Review, |panel| {
-                panel.on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-                    if event.keystroke.key == "backspace" {
-                        this.browsing = true;
-                        cx.stop_propagation();
-                        cx.notify();
-                    }
-                }))
-            })
             .on_action(cx.listener(Self::on_select_next))
             .on_action(cx.listener(Self::on_select_previous))
             .on_action(cx.listener(Self::on_select_first))

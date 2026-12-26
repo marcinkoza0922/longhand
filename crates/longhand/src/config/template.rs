@@ -44,7 +44,7 @@ pub const DEFAULT_CONFIG: &str = r#"# Longhand user configuration (~/.config/lon
 # [focus]
 # Make the window fullscreen when entering focus mode.
 # fullscreen = true
-# Hide marks (links, comments, spelling, findings) in focus mode.
+# Hide marks (links, comments, spelling, issues) in focus mode.
 # clean_page = true
 # Text that stays bright around the cursor: "paragraph", "sentence", or "none".
 # dim = "paragraph"
@@ -63,7 +63,7 @@ pub const DEFAULT_CONFIG: &str = r#"# Longhand user configuration (~/.config/lon
 # Parent folder for new projects and Open project. Empty uses Documents/Longhand Projects.
 # projects_dir = ""
 # View opened inside a project (projects can override this):
-# "last-position", "progress", "timeline", "findings", "corkboard", "outline", or "none".
+# "last-position", "progress", "timeline", "issues", "corkboard", "outline", or "none".
 # open = "last-position"
 # What opens when Longhand starts without a project: "welcome" or "last-project".
 # launch = "welcome"

@@ -46,4 +46,6 @@ cursor, or applies it if there is only one; "Add word to dictionary" (`zg`
 in Vim) takes the misspelling or word at the cursor. "Turn diagnostics into
 suggestions" adds one `suggestion` annotation (author `harper`) per
 diagnostic with a fix, skipping changes an open one already proposes. The
-status bar shows the count; clicking it goes to the next one.
+status bar shows the local count. Clicking it opens Issues for that
+source. Issues and Progress request background checks as described in
+[Automatic checks](../improvements/unified-review/checks.md).

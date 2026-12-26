@@ -10,8 +10,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use crate::annotation::{Kind, now_rfc3339};
-use crate::fsutil::write_atomic;
-use crate::proposal::{Proposal, Target};
+use crate::record_suggestion::{RecordSuggestion, Target};
 use crate::{Error, Project, Result, Slug};
 
 /// The agent making a write.
@@ -129,20 +128,23 @@ impl WriteOutcome {
 
 impl Project {
     /// The agent's proposals for `target`, oldest first.
-    fn own_proposals(&self, agent: &Agent, target: &Target) -> Vec<Proposal> {
+    fn own_proposals(&self, agent: &Agent, target: &Target) -> Vec<RecordSuggestion> {
         let author = agent.author();
-        self.proposals().0.into_iter().filter(|p| p.author == author && &p.target == target).collect()
+        self.proposals().0.into_iter().filter(|p| p.author == author && &p.target == target && !p.extra.contains_key("explicit_review")).collect()
     }
 
     /// Write a proposal, in place of the agent's `earlier` ones for the
     /// same target: the first keeps its id, any others are deleted.
     /// Returns the proposal's id and file, relative to the root.
-    fn write_proposal(&mut self, agent: &Agent, draft: Draft, earlier: &[Proposal]) -> Result<(String, PathBuf)> {
+    fn write_proposal(&mut self, agent: &Agent, draft: Draft, earlier: &[RecordSuggestion]) -> Result<(String, PathBuf)> {
         let id = match earlier.first() {
             Some(p) => p.id.clone(),
             None => self.new_proposal_id(),
         };
-        let proposal = Proposal {
+        let proposal = RecordSuggestion {
+            status: Default::default(),
+            decided_at: None,
+            issue: None,
             id: id.clone(),
             author: agent.author(),
             created: now_rfc3339(),
@@ -154,19 +156,27 @@ impl Project {
             proposed: draft.proposed,
             extra: toml::Table::new(),
         };
-        let path = Proposal::file_path(&id);
-        write_atomic(&self.root().join(&path), proposal.to_toml()?.as_bytes())?;
+        self.ensure_review_format()?;
+        let path = RecordSuggestion::file_path(&id);
+        if let Some(previous) = earlier.first() {
+            let mut proposal = proposal;
+            proposal.issue.clone_from(&previous.issue);
+            proposal.extra.clone_from(&previous.extra);
+            self.replace_suggestion(previous, &proposal)?;
+        } else {
+            crate::fsutil::write_checked(&self.root().join(&path), None, &proposal.to_toml()?)?;
+        }
         for p in earlier.iter().skip(1) {
-            self.reject_proposal(&p.id)?;
+            self.finish_decision(p, crate::record_suggestion::Decision::Rejected)?;
         }
         Ok((id, path))
     }
 
     /// `p-` and six hex digits, not used by a proposal file.
-    fn new_proposal_id(&self) -> String {
+    pub(crate) fn new_proposal_id(&self) -> String {
         loop {
             let id = format!("p-{}", uuid::Uuid::new_v4().simple().to_string().chars().take(6).collect::<String>());
-            if !self.root().join(Proposal::file_path(&id)).exists() {
+            if !self.root().join(RecordSuggestion::file_path(&id)).exists() {
                 return id;
             }
         }
@@ -197,7 +207,7 @@ struct Draft<'a> {
     note: &'a str,
 }
 
-enum FieldError {
+pub(crate) enum FieldError {
     /// The type has no such field.
     Unknown,
     Invalid(String),
@@ -222,9 +232,11 @@ pub use planning::{Assessment, Evidence, Reading, ReviewData};
 mod entities;
 mod fields;
 mod findings;
-mod story;
+mod review;
+pub(crate) mod story;
 
-pub use findings::{FindingInput, FindingUpdate, PassageInput};
+pub use review::Position;
+pub use findings::{IssueInput, IssueUpdate};
 
 #[cfg(test)]
 mod tests;

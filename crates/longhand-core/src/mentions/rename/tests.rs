@@ -80,7 +80,7 @@ fn only_linked_spellings_and_explicitly_chosen_aliases_change() {
         .collect();
     let batch = review.plan(&p, &choices).unwrap();
     for (id, edits) in batch {
-        p.replace_text(&DocRef::Scene(id), &edits, None).unwrap();
+        p.replace_text(&DocRef::Scene(id), &edits).unwrap();
     }
     let p = Project::open(dir.path()).unwrap();
     let saved = p.scene(&scene).unwrap().prose();
@@ -120,7 +120,7 @@ fn first_name_only_edit_updates_only_first_name_in_full_and_standalone_mentions(
         .filter_map(|(i, h)| Some((i, h.proposed.clone()?)))
         .collect();
     for (sid, edits) in review.plan(&p, &choices).unwrap() {
-        p.replace_text(&DocRef::Scene(sid), &edits, None).unwrap();
+        p.replace_text(&DocRef::Scene(sid), &edits).unwrap();
     }
     assert_eq!(p.scene(&scene).unwrap().prose(), "David Reinford laughed. David waved. Reinford left.");
 }
@@ -161,7 +161,7 @@ fn manual_field_link_updates_birthdate_preserving_yearless_style() {
     assert_eq!(review.hits[1].proposed.as_deref(), Some("3 June 1990"));
     let choices: BTreeMap<usize, String> = BTreeMap::from([(0, "June 3".into()), (1, "June 3, 1990".into())]);
     for (sid, edits) in review.plan(&p, &choices).unwrap() {
-        p.replace_text(&DocRef::Scene(sid), &edits, None).unwrap();
+        p.replace_text(&DocRef::Scene(sid), &edits).unwrap();
     }
     assert_eq!(p.scene(&scene).unwrap().prose(), "His birthday was June 3, not June 3, 1990.");
     // Both field links stay anchored on the updated dates.
@@ -199,7 +199,7 @@ fn formatting_book_order_and_unplaced_scenes() {
     let batch = review.plan(&p, &choices).unwrap();
     assert_eq!(batch.len(), 2);
     for (id, edits) in batch {
-        p.replace_text(&DocRef::Scene(id), &edits, None).unwrap();
+        p.replace_text(&DocRef::Scene(id), &edits).unwrap();
     }
     let p = Project::open(dir.path()).unwrap();
     assert_eq!(p.scene(&first).unwrap().prose(), "*Marina Kader*’s.");
@@ -282,7 +282,7 @@ fn last_name_edit_leaves_first_name_alone() {
         .filter_map(|(i, h)| Some((i, h.proposed.clone()?)))
         .collect();
     for (sid, edits) in review.plan(&p, &choices).unwrap() {
-        p.replace_text(&DocRef::Scene(sid), &edits, None).unwrap();
+        p.replace_text(&DocRef::Scene(sid), &edits).unwrap();
     }
     assert_eq!(p.scene(&scene).unwrap().prose(), "Michael Vance and Vance talked to Michael.");
 }

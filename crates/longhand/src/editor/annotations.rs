@@ -51,6 +51,7 @@ mod tests;
 #[cfg(test)]
 mod draft_tests;
 
+pub use crate::workspace::{AcceptSuggestion, RejectSuggestion};
 pub use cards::{author_label, excerpt, time_label};
 pub(super) use cards::glow_card;
 pub(super) use layer::{AnnotationLayer, is_comment_thread, is_deletable, is_link_override};
@@ -67,10 +68,6 @@ actions!(
         ReplyToComment,
         /// Resolve the comment thread under the cursor.
         ResolveComment,
-        /// Apply the suggestion under the cursor.
-        ApplySuggestion,
-        /// Turn down the suggestion under the cursor.
-        RejectSuggestion,
         /// Move to the next comment or suggestion.
         NextAnnotation,
         /// Move to the previous comment or suggestion.

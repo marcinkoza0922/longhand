@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use super::{Agent, invalid};
-use crate::proposal::{Proposal, Target};
+use crate::record_suggestion::{RecordSuggestion, Target};
 use crate::views::{Preview, View};
 use crate::{Project, Result, Slug, annotation::now_rfc3339, fields::Field, fsutil::write_checked};
 use serde::{Deserialize, Serialize};
@@ -47,11 +47,11 @@ pub struct ReviewData {
     pub book: Option<Slug>,
 }
 
-impl Proposal {
+impl RecordSuggestion {
     pub fn review_data(&self) -> Result<ReviewData> {
         let raw =
             self.extra.get("review").and_then(toml::Value::as_str).ok_or_else(|| invalid("Missing review data"))?;
-        serde_json::from_str(raw).map_err(|e| invalid(format!("Invalid proposal evidence. {e}")))
+        serde_json::from_str(raw).map_err(|e| invalid(format!("Invalid suggestion evidence. {e}")))
     }
 
     pub fn explanation(&self) -> String {
@@ -84,14 +84,17 @@ impl Project {
         proposed: String,
         reason: &str,
         data: ReviewData,
-    ) -> Result<Proposal> {
+    ) -> Result<RecordSuggestion> {
         let base = self.planning_base(&target)?;
         if reason.trim().is_empty() || base == proposed {
             return Err(invalid("Provide a change and a reason."));
         }
         let mut extra = toml::Table::new();
         extra.insert("review".into(), serde_json::to_string(&data).map_err(|e| invalid(e.to_string()))?.into());
-        let mut draft = Proposal {
+        let mut draft = RecordSuggestion {
+            status: Default::default(),
+            decided_at: None,
+            issue: None,
             id: self.new_proposal_id(),
             target,
             author: agent.author(),
@@ -103,19 +106,19 @@ impl Project {
             proposed,
             extra,
         };
-        let path = self.proposal_target_path(&draft).ok_or_else(|| invalid("Unknown proposal target."))?;
+        let path = self.proposal_target_path(&draft).ok_or_else(|| invalid("Unknown suggestion target."))?;
         draft.path = super::rel_string(&path);
         Ok(draft)
     }
 
-    pub fn propose_field(&self, agent: &Agent, field: &Field, reason: &str) -> Result<Proposal> {
+    pub fn propose_field(&self, agent: &Agent, field: &Field, reason: &str) -> Result<RecordSuggestion> {
         field.check_definition(self)?;
         let target = Target::Field { target: field.target.clone(), key: field.key.clone() };
         let text = toml::to_string_pretty(field).map_err(|e| invalid(e.to_string()))?;
         self.draft_plan(agent, target, text, reason, ReviewData::default())
     }
 
-    pub fn propose_values(&self, _agent: &Agent, rows: &[Assessment], _pending: &[Slug]) -> Result<Vec<Proposal>> {
+    pub fn propose_values(&self, _agent: &Agent, rows: &[Assessment], _pending: &[Slug]) -> Result<Vec<RecordSuggestion>> {
         if rows.is_empty() || rows.len() > 200 {
             return Err(invalid("Propose 1 to 200 assessments at once."));
         }
@@ -129,7 +132,7 @@ impl Project {
         book: Option<Slug>,
         pending: &[Slug],
         reason: &str,
-    ) -> Result<Proposal> {
+    ) -> Result<RecordSuggestion> {
         self.preview_pending(view, book.as_ref(), pending)?;
         let data =
             ReviewData { book: view.query.book.clone().or(book), dependencies: pending.into(), ..Default::default() };
@@ -138,22 +141,23 @@ impl Project {
 
     /// Save a validated batch one proposal at a time so the caller can track
     /// each successful write in its agent task, even if a later one fails.
-    pub fn submit_plan(&self, draft: &Proposal) -> Result<()> {
+    pub fn submit_plan(&mut self, draft: &RecordSuggestion) -> Result<()> {
         Slug::new(&draft.id)?;
-        if !draft.planning() {
+        if !draft.planning() || draft.status != crate::record_suggestion::Decision::Open || draft.decided_at.is_some() {
             return Err(invalid("Expected a field, value or view."));
         }
-        let dir = self.root().join("proposals");
+        self.ensure_review_format()?;
+        let dir = self.root().join("suggestions");
         if dir.exists() {
-            crate::fsutil::checked_path(self.root(), "proposals")?;
+            crate::fsutil::checked_path(self.root(), "suggestions")?;
         }
-        let path = self.root().join(Proposal::file_path(&draft.id));
+        let path = self.root().join(RecordSuggestion::file_path(&draft.id));
         write_checked(&path, None, &draft.to_toml()?)
     }
 
-    fn pending_fields(&self, ids: &[Slug]) -> Result<Vec<Proposal>> {
+    fn pending_fields(&self, ids: &[Slug]) -> Result<Vec<RecordSuggestion>> {
         if ids.len() > 256 {
-            return Err(invalid("Preview at most 256 proposals."));
+            return Err(invalid("Preview at most 256 suggestions."));
         }
         ids.iter()
             .map(|id| {
@@ -182,7 +186,7 @@ impl Project {
         Ok(result)
     }
 
-    pub(crate) fn check_evidence(&self, proposal: &Proposal) -> Result<()> {
+    pub(crate) fn check_evidence(&self, proposal: &RecordSuggestion) -> Result<()> {
         if matches!(proposal.target, Target::FieldValue { .. }) {
             return Err(invalid("Custom manuscript fields have been removed."));
         }

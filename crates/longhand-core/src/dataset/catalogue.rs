@@ -67,7 +67,7 @@ pub struct Description {
 impl Source {
     pub const ALL: [Self; 10] = [
         Self::Scenes, Self::Sections, Self::Codex, Self::Mentions, Self::Events, Self::Threads,
-        Self::Knowledge, Self::Findings, Self::Sessions, Self::Reviews,
+        Self::Knowledge, Self::Issues, Self::Sessions, Self::Reviews,
     ];
 
     pub fn label(self) -> &'static str {
@@ -79,7 +79,7 @@ impl Source {
             Self::Events => "Events",
             Self::Threads => "Threads",
             Self::Knowledge => "Knowledge",
-            Self::Findings => "Findings",
+            Self::Issues => "Issues",
             Self::Sessions => "Sessions",
             Self::Reviews => "Reviews",
         }
@@ -94,9 +94,9 @@ impl Source {
             Self::Events => "One event, regardless of participant count",
             Self::Threads => "One thread in one scene",
             Self::Knowledge => "One change of knowledge for a character or the reader",
-            Self::Findings => "One finding, regardless of passage count",
+            Self::Issues => "One issue, regardless of location count",
             Self::Sessions => "One recorded writing session",
-            Self::Reviews => "Latest decision for a scene in a revision pass",
+            Self::Reviews => "Latest review decision for a scene",
         }
     }
 
@@ -105,7 +105,7 @@ impl Source {
             Self::Codex => "Shared across books. In a series a specific book includes entries mentioned or used as POV.",
             Self::Events => "Depicted in a scene in the book. Project includes undepicted events.",
             Self::Knowledge => "Reading order, at the change's scene or first depiction. Initial states are shared.",
-            Self::Findings => "At least one passage in the book. A shared finding appears once.",
+            Self::Issues => "At least one passage in the book. Project includes Codex-only issues. A shared issue appears once.",
             Self::Threads => "Explicit scene membership or a member event depicted in the scene.",
             Self::Sessions => "Totals for saves in the selected book, with duration for the whole session.",
             Self::Sections => "All sections in the book or at the specified level.",
@@ -172,8 +172,8 @@ pub fn describe(project: &Project, source: Source, level: Option<&Slug>, entry_t
             add("step?", Number);
             add("state source?", Text);
         }
-        Source::Findings => {
-            add("finding scenes*", Reference);
+        Source::Issues => {
+            add("issue scenes* entries*", Reference);
             add("kind author status summary", Text);
         }
         Source::Sessions => {
@@ -181,7 +181,7 @@ pub fn describe(project: &Project, source: Source, level: Option<&Slug>, entry_t
             add("duration added removed", Number);
         }
         Source::Reviews => {
-            add("scene pass", Reference);
+            add("scene", Reference);
             add("date", Date);
             add("finished changed?", Boolean);
         }

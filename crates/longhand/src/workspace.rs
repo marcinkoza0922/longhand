@@ -1,5 +1,4 @@
 //! The project workspace: binder, editor and status bar.
-
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
@@ -23,7 +22,7 @@ use doc::{Doc, OpenDoc};
 use save::SaveError;
 
 /// How long typing must pause before the scene is written to disk.
-const AUTOSAVE_DELAY: Duration = Duration::from_millis(800);
+pub(crate) const AUTOSAVE_DELAY: Duration = Duration::from_millis(800);
 /// How long the writer must be idle after editing before Longhand commits.
 const IDLE_COMMIT_DELAY: Duration = Duration::from_secs(5 * 60);
 
@@ -51,7 +50,6 @@ pub(super) struct StoryCache {
     pub(super) reading: Vec<Slug>,
     pub(super) continuity: std::cell::OnceCell<longhand_core::story::continuity::Continuity>,
 }
-
 pub struct Workspace {
     project: Project,
     binder: Entity<TreeState>,
@@ -94,7 +92,9 @@ pub struct Workspace {
     /// The sizes of the three panels around the editor.
     panels: panels::Panels,
     /// Review's items are stale; rebuilt on the next render.
+    pending_location: Option<(Slug, Slug)>,
     review_dirty: bool,
+    checks: review::Checks,
     /// Entity names for links, and short descriptions of entities.
     linker: Rc<longhand_core::mentions::Linker>,
     edit_baselines: BTreeMap<Slug, rename::EditBaseline>,
@@ -171,8 +171,6 @@ pub struct Workspace {
     stale_ids: Rc<HashMap<SharedString, usize>>,
     /// The running writing session (`writing`).
     writing: writing::Writing,
-    /// The active revision pass's id (`revision`); kept in UI state.
-    revision_pass: Option<String>,
     /// Which marks to draw in both panes.
     marks: crate::editor::MarkSettings,
     toolbars: crate::ui_state::Toolbars,
@@ -275,7 +273,9 @@ impl Workspace {
             history_view,
             show_bottom_panel: restored.show_bottom_panel,
             panels: panels::Panels::new(&restored, cx),
+            pending_location: None,
             review_dirty: true,
+            checks: Default::default(),
             linker,
             edit_baselines: BTreeMap::new(),
             cards,
@@ -321,7 +321,6 @@ impl Workspace {
             stale: Vec::new(),
             stale_ids: Rc::default(),
             writing: writing::Writing::new(restored.progress.clone()),
-            revision_pass: restored.revision_pass.clone(),
             marks: restored.marks,
             toolbars: restored.toolbars,
             focus_mode: None,
@@ -340,9 +339,6 @@ impl Workspace {
             this.recover_session(session, cx);
         }
         this.read_session_totals();
-        if this.revision_pass.as_deref().is_some_and(|p| this.project.revision_pass(p).is_none()) {
-            this.revision_pass = None;
-        }
         this.update_stale(cx);
         this.sync_findings(cx);
         this.start(start, &restored, window, cx);
@@ -402,7 +398,6 @@ impl Workspace {
         self.commit_blocking(None, cx);
     }
 }
-
 mod annotations;
 mod ask;
 mod codex;
@@ -458,6 +453,7 @@ mod returned;
 mod review;
 pub(crate) mod revision;
 mod save;
+pub(crate) mod suggesting;
 mod collate;
 mod search;
 mod sections;
@@ -488,12 +484,12 @@ pub use novel_settings::OpenNovelSettings;
 pub use pane::{ClosePane, OpenToSide};
 pub use places::{Back, Forward};
 pub use research::LargeFiles;
-pub use review::{AcceptProposal, RejectProposal, ShowDiagnostics, ShowReview, ToggleBottomPanel};
+pub use review::{AcceptSuggestion, RejectSuggestion, ShowDiagnostics, ToggleBottomPanel};
 pub use search::FindInProject;
 pub use snapshots::{SaveSnapshot, ShowSnapshots};
 pub use split_merge::{MergeWithNextScene, SplitScene};
 pub(crate) use startup::Start;
 pub(crate) use status_bar::format_count;
-pub use story_doc::OpenFindings;
+pub use story_doc::OpenIssues;
 #[cfg(test)]
 mod tests;

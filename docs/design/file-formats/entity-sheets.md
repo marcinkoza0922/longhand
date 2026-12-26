@@ -119,7 +119,7 @@ pending navigation continues. A failed save leaves the draft in Edit mode.
 
 Fields a sheet has but its type doesn't are kept and shown read-only. In the inspector,
 **Referenced by** groups references by kind (POV, entry types, Facts,
-Findings). [Schemas](../ui/novel-settings.md#the-pages)
+Issues). [Schemas](../ui/novel-settings.md#the-pages)
 edits types (whose IDs derive automatically from their names), and the binder
 creates, renames, re-identifies and deletes entries. Changing an entity's id
 updates every reference to it: scene `pov` and `ref` fields of other

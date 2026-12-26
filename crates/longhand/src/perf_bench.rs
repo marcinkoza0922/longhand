@@ -254,7 +254,7 @@ fn run_project_bench(label: &str, project_root: &Path, cx: &mut HeadlessAppConte
         ("Reading", BinderRef::Manuscript(ManuscriptView::Reading)),
         ("Timeline", BinderRef::View(StoryView::Timeline)),
         ("Knowledge", BinderRef::View(StoryView::Knowledge)),
-        ("Findings", BinderRef::View(StoryView::Findings)),
+        ("Issues", BinderRef::View(StoryView::Issues)),
         ("Progress", BinderRef::View(StoryView::Progress)),
     ];
     for (name, target) in views {

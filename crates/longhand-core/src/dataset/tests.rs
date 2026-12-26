@@ -3,6 +3,26 @@
 use super::*;
 use serde_json::json;
 
+#[test]
+fn issues_include_each_entry_and_scene_once() {
+    use crate::{issue::IssueKind, review::Target};
+    let root = tempfile::tempdir().unwrap();
+    let mut p = crate::sample::create(root.path()).unwrap();
+    let entry = slug("mara-voss");
+    let issue = p.report_issue(IssueKind::Other, "Name", "human", &Target::Entry(entry.clone())).unwrap();
+    p.add_issue_location(&issue, &Target::Field(entry, "name".into()), "").unwrap();
+    let q = Query { source: Source::Issues, scope: Scope::Project, ..Query::default() };
+    let values = |table: Table| table.rows.into_iter().find(|r| r.values["issue"] == issue.as_str()).unwrap().values;
+    let row = values(table(&p, &q));
+    assert_eq!(row["entries"], json!(["mara-voss"]));
+    assert_eq!(row["scenes"], json!([]));
+    let scene = slug("the-letter");
+    p.add_issue_location(&issue, &Target::Scene(scene.clone(), 0..1), "").unwrap();
+    p.add_issue_location(&issue, &Target::Scene(scene, 1..2), "").unwrap();
+    assert_eq!(values(table(&p, &q))["scenes"], json!(["the-letter"]));
+    assert!(toml::from_str::<Query>("source='findings'").is_err());
+}
+
 fn slug(id: &str) -> Slug {
     Slug::new(id).unwrap()
 }
@@ -155,14 +175,13 @@ fn reopened_reviews_link_to_the_saved_scene_without_writes() {
     let root = tempfile::tempdir().unwrap();
     let mut p = crate::sample::create(root.path()).unwrap();
     let scene = slug("the-letter");
-    let pass = slug("trim");
     let now = jiff::Timestamp::now();
-    p.set_scene_review(&scene, &pass, true, now).unwrap();
+    p.set_scene_review(&scene, true, now).unwrap();
     let q = Query { source: Source::Reviews, ..Query::default() };
     assert_eq!(table(&p, &q).rows[0].values["changed"], false);
     p.save_scene_prose(&scene, "Same *word* twice. Same word again.").unwrap();
     assert_eq!(table(&p, &q).rows[0].values["changed"], true);
-    p.set_scene_review(&scene, &pass, false, now).unwrap();
+    p.set_scene_review(&scene, false, now).unwrap();
     let t = table(&p, &q);
     assert_eq!(t.total_rows, 1);
     assert_eq!(t.rows[0].values["finished"], false);
@@ -171,4 +190,3 @@ fn reopened_reviews_link_to_the_saved_scene_without_writes() {
     assert_eq!(saved.unwrap(), t);
     assert!(!p.root().join("AGENTS.md").exists());
 }
-

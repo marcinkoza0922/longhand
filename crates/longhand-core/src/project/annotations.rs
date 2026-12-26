@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use super::{Problem, check_file_unchanged, files_with_extension, no_scene, read_if_exists, remove_file_if_exists};
 use crate::annotation::{ANNOTATIONS_DIR, SceneAnnotations};
-use crate::fsutil::write_atomic;
+use crate::fsutil::write_checked;
 use crate::{Project, Result, Slug};
 
 impl Project {
@@ -20,7 +20,7 @@ impl Project {
         }
         self.check_unchanged_on_disk(id)?;
         let path = self.annotations_path(id);
-        if read_if_exists(&path)?.as_deref().unwrap_or_default()
+        if self.problems.iter().any(|p| p.path == path) || read_if_exists(&path)?.as_deref().unwrap_or_default()
             != self.annotation_files.get(id).map_or("", String::as_str)
         {
             return Err(crate::Error::ChangedOnDisk(path));
@@ -65,19 +65,32 @@ impl Project {
     /// An empty set removes the file. A file that can't be read as text is
     /// never overwritten: that fails instead.
     pub fn set_annotations(&mut self, scene: &Slug, mut annotations: SceneAnnotations) -> Result<()> {
+        if annotations.iter().any(|(a, _)| a.expected.is_some() || a.issue.is_some() || a.decided_at.is_some()) {
+            self.ensure_review_format()?;
+        }
         let prose = self.scenes.get(scene).ok_or_else(|| no_scene(scene))?.prose();
         let path = self.annotations_path(scene);
-        let on_disk = read_if_exists(&path)?;
+        let on_disk = crate::fsutil::read_optional(self.root(), &format!("annotations/{scene}.jsonl"))?;
         let last_read = self.annotation_files.get(scene).map_or("", String::as_str);
         let mut theirs_text = None;
+        if on_disk.is_none() && !last_read.is_empty() {
+            return Err(crate::Error::ChangedOnDisk(path));
+        }
         if let Some(disk) = on_disk.as_deref().filter(|disk| *disk != last_read) {
             let attached = |text: &str| {
                 let mut set = SceneAnnotations::parse(text).0;
                 set.attach(prose);
                 set
             };
+            if !SceneAnnotations::parse(disk).1.is_empty() {
+                return Err(crate::Error::ChangedOnDisk(path));
+            }
             let theirs = attached(disk);
-            annotations.merge(&attached(last_read), &theirs, prose);
+            let base = attached(last_read);
+            if annotations.conflicts(&base, &theirs) {
+                return Err(crate::Error::ChangedOnDisk(path));
+            }
+            annotations.merge(&base, &theirs, prose);
             if annotations.to_jsonl(prose) == theirs.to_jsonl(prose) {
                 theirs_text = Some(disk.to_owned());
             }
@@ -98,7 +111,7 @@ impl Project {
             annotations.reanchor(prose);
             let text = annotations.to_jsonl(prose);
             if on_disk.as_deref() != Some(text.as_str()) {
-                write_atomic(&path, text.as_bytes())?;
+                write_checked(&path, on_disk.as_deref(), &text)?;
             }
             self.annotations.insert(scene.clone(), annotations);
             self.annotation_files.insert(scene.clone(), text);
@@ -131,9 +144,13 @@ impl Project {
         }
         for (id, path) in files_with_extension(&self.root.join(ANNOTATIONS_DIR), "jsonl", problems) {
             if !self.scenes.contains_key(&id) {
+                if let Some((annotations, text)) = self.read_scene_annotations(&id, problems) {
+                    self.annotations.insert(id.clone(), annotations);
+                    self.annotation_files.insert(id.clone(), text);
+                }
                 problems.push(Problem {
                     path,
-                    message: format!("annotations for scene {id}, which doesn't exist (or didn't load); not loaded"),
+                    message: format!("annotations for missing scene {id}"),
                 });
             }
         }
@@ -152,7 +169,7 @@ impl Project {
     }
 
     fn read_scene_annotations(&self, id: &Slug, problems: &mut Vec<Problem>) -> Option<(SceneAnnotations, String)> {
-        let scene = self.scenes.get(id)?;
+        let scene = self.scenes.get(id);
         let path = self.annotations_path(id);
         let text = match fs::read_to_string(&path) {
             Ok(text) => text,
@@ -166,7 +183,9 @@ impl Project {
         for b in bad {
             problems.push(Problem { path: path.clone(), message: format!("line {}: {}", b.line, b.message) });
         }
-        annotations.attach(scene.prose());
+        if let Some(scene) = scene {
+            annotations.attach(scene.prose());
+        }
         (!annotations.is_empty()).then_some((annotations, text))
     }
 }

@@ -14,10 +14,15 @@ use gpui_kit::*;
 
 use super::{Workspace, prompt};
 
+pub(super) type Extra = Rc<dyn Fn(&mut App) -> AnyElement>;
+
 impl Workspace {
     /// Ask for one line of text in a dialog. `submit` returns an error
     /// message to show in the status bar, or `Ok` to close.
-    #[expect(clippy::too_many_arguments, reason = "a dialog's parts, plus GPUI's window and context")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "a dialog's parts, plus GPUI's window and context"
+    )]
     pub(super) fn prompt(
         &mut self,
         title: impl Into<SharedString>,
@@ -29,13 +34,24 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let input = cx.new(|cx| InputState::new(window, cx).default_value(initial));
-        self.ask(prompt::PromptBox::Line(input), title.into(), detail.into(), ok, Rc::new(submit), window, cx);
+        self.ask(
+            prompt::PromptBox::Line(input),
+            title.into(),
+            detail.into(),
+            ok,
+            Rc::new(submit),
+            window,
+            cx,
+        );
     }
 
     /// Ask for text that may run to several lines (a comment, a reply): Enter
     /// starts a new line, Ctrl+Enter (or the OK button) submits, Escape
     /// cancels. Otherwise like [`Self::prompt`].
-    #[expect(clippy::too_many_arguments, reason = "a dialog's parts, plus GPUI's window and context")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "a dialog's parts, plus GPUI's window and context"
+    )]
     pub(super) fn prompt_text(
         &mut self,
         title: impl Into<SharedString>,
@@ -46,13 +62,57 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let input = cx.new(|cx| component::input::TextareaState::new(window, cx).auto_grow(4, 12).default_value(initial));
-        self.ask(prompt::PromptBox::Text(input), title.into(), detail.into(), ok, Rc::new(submit), window, cx);
+        let input = cx.new(|cx| {
+            component::input::TextareaState::new(window, cx)
+                .auto_grow(4, 12)
+                .default_value(initial)
+        });
+        self.ask(
+            prompt::PromptBox::Text(input),
+            title.into(),
+            detail.into(),
+            ok,
+            Rc::new(submit),
+            window,
+            cx,
+        );
+    }
+
+    #[expect(clippy::too_many_arguments, reason = "feedback form controls and submission")]
+    pub(super) fn ask_feedback(
+        &mut self,
+        title: &str,
+        detail: String,
+        initial: String,
+        ok: &'static str,
+        extra: Extra,
+        submit: prompt::Submit,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let input = cx.new(|cx| {
+            component::input::TextareaState::new(window, cx)
+                .auto_grow(3, 7)
+                .default_value(initial)
+        });
+        self.ask_with(
+            prompt::PromptBox::Text(input),
+            title.to_owned().into(),
+            detail.into(),
+            ok,
+            submit,
+            Some(extra),
+            window,
+            cx,
+        );
     }
 
     /// The dialog behind [`Self::prompt`] and [`Self::prompt_text`]. The
     /// initial text starts selected, so typing replaces it.
-    #[expect(clippy::too_many_arguments, reason = "a dialog's parts, plus GPUI's window and context")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "a dialog's parts, plus GPUI's window and context"
+    )]
     pub(super) fn ask(
         &mut self,
         input: prompt::PromptBox,
@@ -63,7 +123,24 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.ask_with(input, title, detail, ok, submit, None, window, cx);
+    }
+
+    #[expect(clippy::too_many_arguments, reason = "shared dialog controls and submission")]
+    pub(super) fn ask_with(
+        &mut self,
+        input: prompt::PromptBox,
+        title: SharedString,
+        detail: SharedString,
+        ok: &'static str,
+        submit: prompt::Submit,
+        extra: Option<Extra>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         input.select_all(cx);
+        let retain = extra.is_some();
+        let error = Rc::new(std::cell::RefCell::new(None::<String>));
         // Enter can fire both the input event and the dialog's OK. Run and
         // close exactly once, closing the dialog BEFORE running `submit` so
         // any new focus (a new scene editor, a card synopsis, or a follow-up
@@ -71,6 +148,7 @@ impl Workspace {
         let done = Rc::new(Cell::new(false));
         let previous_focus = window.focused(cx);
         let run = {
+            let error = error.clone();
             let input = input.clone();
             let previous_focus = previous_focus.clone();
             Rc::new(move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
@@ -78,9 +156,21 @@ impl Workspace {
                     return;
                 }
                 let value = input.value(cx);
+                if retain {
+                    if let Err(message) = submit(this, value.clone(), window, cx) {
+                        *error.borrow_mut() = Some(message);
+                        done.set(false);
+                        window.refresh();
+                        return;
+                    }
+                    this.notice = None;
+                }
                 window.close_dialog(cx);
                 if let Some(focus) = &previous_focus {
                     focus.focus(window, cx);
+                }
+                if retain {
+                    return;
                 }
                 match submit(this, value, window, cx) {
                     Ok(()) => this.notice = None,
@@ -101,12 +191,24 @@ impl Workspace {
             }
         };
         self._dialog_subscription = Some(match &input {
-            prompt::PromptBox::Line(line) => cx.subscribe_in(line, window, move |this, _, e, w, cx| on_event(this, e, w, cx)),
-            prompt::PromptBox::Text(text) => cx.subscribe_in(text, window, move |this, _, e, w, cx| on_event(this, e, w, cx)),
+            prompt::PromptBox::Line(line) => {
+                cx.subscribe_in(line, window, move |this, _, e, w, cx| on_event(this, e, w, cx))
+            }
+            prompt::PromptBox::Text(text) => {
+                cx.subscribe_in(text, window, move |this, _, e, w, cx| on_event(this, e, w, cx))
+            }
         });
         let this = cx.entity().downgrade();
         let initial_focus = Cell::new(true);
-        let submit_hint = format!("{} to {}", if cfg!(target_os = "macos") { "⌘↩" } else { "Ctrl+Enter" }, ok.to_lowercase());
+        let submit_hint = format!(
+            "{} to {}",
+            if cfg!(target_os = "macos") {
+                "⌘↩"
+            } else {
+                "Ctrl+Enter"
+            },
+            ok.to_lowercase()
+        );
         window.open_dialog(cx, move |dialog, window, cx| {
             if initial_focus.replace(false) {
                 input.focus_handle(cx).focus(window, cx);
@@ -118,6 +220,9 @@ impl Workspace {
                 .w(px(if multi_line { 480. } else { 420. }))
                 .child(
                     v_flex()
+                        .id("prompt-fields")
+                        .max_h(window.viewport_size().height * 0.6)
+                        .overflow_y_scrollbar()
                         .gap_2()
                         .child(
                             div()
@@ -129,7 +234,14 @@ impl Workspace {
                                 .overflow_y_scrollbar()
                                 .id("prompt-detail"),
                         )
-                        .child(input.element()),
+                        .child(input.element())
+                        .children(extra.as_ref().map(|render| render(cx)))
+                        .children(
+                            error
+                                .borrow()
+                                .clone()
+                                .map(|message| div().text_sm().text_color(cx.theme().danger).child(message)),
+                        ),
                 )
                 .footer(
                     DialogFooter::new()
@@ -144,7 +256,14 @@ impl Workspace {
                             )
                         })
                         .child(DialogClose::new().trigger(|button| button.label("Cancel")))
-                        .child(DialogAction::new().child(Button::new("prompt-ok").primary().label(ok))),
+                        .child(
+                            DialogAction::new().child(
+                                Button::new("prompt-ok")
+                                    .debug_selector(|| "prompt-ok".into())
+                                    .primary()
+                                    .label(ok),
+                            ),
+                        ),
                 )
                 .on_ok(move |_, window, cx| {
                     this.update(cx, |this, cx| run(this, window, cx)).ok();

@@ -1,7 +1,6 @@
 //! Revision progress in the same scrolling column as the word goals.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::select::Select;
 use gpui_kit::component::{IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -11,7 +10,7 @@ use longhand_core::stats::revision::{ReviewState, Words};
 use super::{Colors, ProgressView, meter, section, tile};
 use crate::binder::BinderRef;
 use crate::progress::revision::{
-    Metric, NextSceneReview, Revision, SetRevisionGoal, ToggleFinishProjection, ToggleProgressStreak,
+    NextSceneReview, Revision, SetRevisionGoal, ToggleFinishProjection, ToggleProgressStreak,
     ToggleRevisionProgress,
 };
 use crate::progress::text::{format_u64, short_date, signed};
@@ -54,8 +53,8 @@ impl ProgressView {
             .border_1()
             .border_color(colors.border)
             .child(mode("progress-words", "Words", false))
-            .child(mode("progress-revision", "Revision", true));
-        h_flex().flex_none().items_center().gap_2()
+            .child(mode("progress-revision", "Review", true));
+        h_flex().flex_wrap().flex_none().items_center().gap_2()
             .child(tabs)
             .when(!settings.revision, |row| row
                 .child(div().h(px(16.)).w(px(1.)).bg(colors.border))
@@ -83,72 +82,46 @@ impl ProgressView {
             Some(n) => format!("{} · {} / {} today", metric.label(), format_count(count), format_count(n)),
             None => format!("{} · {} today", metric.label(), format_count(count)),
         };
-        let pass_control = div().debug_selector(|| "progress-pass".into()).min_w(px(170.)).child(
-            Select::new(&self.pass_select)
-                .small()
-                .menu_width(px(240.))
-                .placeholder("Start revision pass…")
-                .accessibility_label("Revision pass")
-                .search_placeholder("Search or type a new pass…"),
-        );
-        let scope_control = div().debug_selector(|| "progress-scope".into()).min_w(px(150.)).child(
-            Select::new(&self.scope_select)
-                .small()
-                .menu_width(px(220.))
-                .accessibility_label("Revision scope")
-                .search_placeholder("Search books…"),
-        );
-        let controls = h_flex().flex_wrap().items_center().gap_2()
-            .child(pass_control)
-            .when(!self.data.books.is_empty(), |row| row.child(scope_control))
-            .child(self.revision_button("progress-goal", "Daily goal…".into(), SetRevisionGoal));
-        let note = if revision.pass.is_some() {
-            "This pass also marks your edits. Use Revise → Finish Scene Review when you’ve checked a scene."
-        } else {
-            "Start a pass to review scenes and mark edits. Until then, findings include all passes."
-        };
-        let ready = revision.pass.is_some() || metric == Metric::Findings;
         let heading = v_flex().gap_2()
-            .child(controls)
-            .child(div().text_xs().text_color(c.muted).child(note))
-            .when(ready, |part| part
-                .child(div().mt_2().text_xl().font_semibold().text_color(c.fg).child(goal))
-                .when_some(settings.daily, |part, n| {
-                    let color = if count >= n { c.met } else { c.bar.opacity(1.) };
-                    part.child(meter(f64::lossy_from(count), f64::lossy_from(n), color, c))
-                }));
+            .child(self.revision_button("progress-goal", "Daily goal…".into(), SetRevisionGoal))
+            .child(div().mt_2().text_xl().font_semibold().text_color(c.fg).child(goal))
+            .when_some(settings.daily, |part, n| {
+                let color = if count >= n { c.met } else { c.bar.opacity(1.) };
+                part.child(meter(f64::lossy_from(count), f64::lossy_from(n), color, c))
+            });
         let total = report.total;
+        use longhand_core::review::{Kind, Outcome};
         let detail = |n| Some(format!("{} total", format_count(n)));
         let today_tiles = h_flex().flex_wrap().gap_3()
-            .when(revision.pass.is_some(), |row| row.child(tile(
+            .child(tile(
                 "Reviewed today", format_count(today.counts.reviewed),
                 Some(format!("{} of {} scenes", format_count(total.reviewed), format_count(report.scenes.len()))), c,
-            )))
+            ))
             .child(tile("Resolved today", format_count(today.counts.resolved), detail(total.resolved), c))
             .child(tile("Dismissed today", format_count(today.counts.dismissed), detail(total.dismissed), c));
+        let outcomes = h_flex().gap_2().flex_wrap()
+            .when(self.data.stage != longhand_core::levels::Stage::Revision, |row| row.child(
+                self.feedback_link(format!("{} resolved issues", total.resolved), Some(Kind::Issue), Some(Outcome::Resolved), false, cx)))
+            .child(self.feedback_link(format!("{} dismissed issues", total.dismissed), Some(Kind::Issue), Some(Outcome::Dismissed), false, cx));
         let past = report.days.iter().rev().filter(|(date, _)| **date < self.data.progress.today).take(20);
         let unavailable = std::iter::once(&today).chain(past.clone().map(|(_, day)| day))
-            .any(|day| day.words.added.is_none() || (revision.pass.is_some() && day.pass_words.added.is_none()));
+            .any(|day| day.words.added.is_none());
         let words = section("Words between saves · Today", c)
             .child(word_row("All saves", today.words, c))
-            .when(revision.pass.is_some(), |part| part.child(word_row("This pass", today.pass_words, c)))
             .when(unavailable, |part| part.child(div().text_xs().text_color(c.muted)
                 .child("— Unavailable where the session history lacks this breakdown.")))
             .when(!self.data.problems.is_empty(), |part| part.child(div().text_xs().text_color(c.danger)
                 .child("Some writing sessions couldn’t be read. Word totals may be incomplete.")));
-        let mut column = column.child(heading).child(today_tiles).child(words);
-        if revision.pass.is_some() {
-            column = column.child(self.scene_reviews(revision, c, cx));
-        }
+        let mut column = column.child(heading).child(today_tiles).child(outcomes).child(words);
+        column = column.child(self.scene_reviews(revision, c, cx));
         if past.clone().next().is_some() {
             column = column.child(section("Recent days", c).children(past.map(|(date, day)| {
                 let counts = day.counts;
-                let reviewed = revision.pass.as_ref().map_or_else(String::new, |_| format!(" · {} reviewed", counts.reviewed));
+                let reviewed = format!(" · {} reviewed", counts.reviewed);
                 v_flex().py_1().gap_1().text_sm().border_b_1().border_color(c.border)
                     .child(format!("{}{reviewed} · {} resolved · {} dismissed",
                         short_date(*date), counts.resolved, counts.dismissed))
                     .child(word_row("All saves", day.words, c))
-                    .when(revision.pass.is_some(), |row| row.child(word_row("This pass", day.pass_words, c)))
             })));
         }
         column
@@ -158,7 +131,8 @@ impl ProgressView {
         let rows = &revision.report.scenes;
         let remaining = rows.iter().filter(|s| s.state == ReviewState::Pending).count();
         let changed = rows.iter().filter(|s| s.state == ReviewState::Changed).count();
-        let summary = format!("{} remaining · {} changed since review", format_count(remaining), format_count(changed));
+        let summary = format!("{} reviewed · {} changed since review · {} pending · {} remaining",
+            format_count(rows.len() - remaining - changed), format_count(changed), format_count(remaining), format_count(remaining + changed));
         let mut scenes = section("Scene reviews", c).child(
             h_flex().flex_wrap().gap_3().text_sm().child(summary)
                 .when(remaining + changed > 0, |row| row.child(
@@ -175,9 +149,9 @@ impl ProgressView {
             let id = row.scene.clone();
             let name = self.data.scene_titles.get(id.as_str()).cloned().unwrap_or_else(|| id.to_string());
             let state = match row.state {
-                ReviewState::Pending => "To review",
+                ReviewState::Pending => "Pending",
                 ReviewState::Reviewed => "Reviewed",
-                ReviewState::Changed => "Changed",
+                ReviewState::Changed => "Changed since review",
             };
             let status = row.date.map_or_else(|| state.to_owned(), |d| format!("{state} · {}", short_date(d)));
             h_flex().id(("progress-scene", ix)).gap_3().py_1()

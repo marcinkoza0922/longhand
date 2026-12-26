@@ -1,0 +1,26 @@
+id = "whose-letter-it-is"
+kind = "contradiction"
+summary = "Mara tells the harbourmaster that her letter is for the harbourmaster, but at the Lantern she still has it, unopened, and it is her mother's letter to her."
+status = "open"
+author = "agent:claude"
+created = "2026-12-12T09:20:00Z"
+records = ["event:mara-reads-the-letter", "entity:mara-voss"]
+
+[[passages]]
+id = "loc-1"
+scene = "untitled-scene"
+quote = "I have a letter for the harbourmaster."
+prefix = "“You have a letter for me,” the harbourmaster said.\n\n“"
+suffix = "”\n\n“Then you have a letter for me.”"
+hint = 2800
+found = "I have a letter for the harbourmaster."
+note = "The letter is for the harbourmaster."
+
+[[passages]]
+id = "loc-2"
+scene = "the-letter"
+quote = "She had carried the letter for nine hundred miles without opening it."
+suffix = " At the Lantern, by the honest fire"
+hint = 0
+found = "She had carried the letter for nine hundred miles without opening it."
+note = "Here it is hers, and she still has it."

@@ -132,6 +132,8 @@ fn changing_ids_updates_references() {
     fs::write(notes.join(format!("{old}.jsonl")), "{\"id\":\"a1\",\"kind\":\"comment\",\"body\":\"Note\"}\n").unwrap();
     project.save_scene_prose(&old, "Some prose here.").unwrap();
 
+    assert!(project.change_scene_id(&old, &new).is_err());
+    project.refresh();
     project.change_scene_id(&old, &new).unwrap();
     assert!(!project.scene_path(&old).exists());
     assert!(notes.join("dockside.jsonl").is_file());
@@ -139,6 +141,7 @@ fn changing_ids_updates_references() {
     assert!(reopened.problems.is_empty(), "{:?}", reopened.problems);
     assert_eq!(reopened.structure.scenes_in(&chapter).cloned().collect::<Vec<_>>(), vec![new.clone()]);
     assert_eq!(reopened.scene(&new).unwrap().meta().id, new);
+    assert!(reopened.annotations(&new).get("a1").is_some());
     assert_eq!(reopened.scene(&new).unwrap().prose(), "Some prose here.");
     assert_eq!(reopened.section_word_count(&chapter), 3);
 

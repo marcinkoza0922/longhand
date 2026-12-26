@@ -1,7 +1,7 @@
 //! The writer's revision day through the desktop, saved and reopened.
 
 use gpui::{Action, Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext};
-use longhand_core::finding::FindingKind;
+use longhand_core::issue::IssueKind;
 use longhand_core::stats::{self, revision::{Counts, ReviewState}};
 use longhand_core::{Project, Slug};
 
@@ -50,7 +50,7 @@ fn a_day_cutting_reviewing_and_resolving(cx: &mut TestAppContext) {
     let third = p.create_scene(&chapter, "Later").unwrap();
     p.save_scene_prose(&first, &format!("{}Night.", "word ".repeat(800))).unwrap();
     p.save_scene_prose(&second, "At dawn.").unwrap();
-    let finding = p.create_finding(FindingKind::PlotHole, "When?", "human",
+    let finding = p.create_finding(IssueKind::PlotHole, "When?", "human",
         &[(second.clone(), 0..7, String::new())], vec![]).unwrap();
     p.set_goals(stats_goals()).unwrap();
     {
@@ -60,9 +60,6 @@ fn a_day_cutting_reviewing_and_resolving(cx: &mut TestAppContext) {
         click(cx, "progress-streak");
         click(cx, "progress-projection");
         click(cx, "progress-revision");
-        click(cx, "progress-pass");
-        cx.simulate_input("Dialogue");
-        keys(cx, "enter");
         click(cx, "progress-goal");
         keys(cx, "enter");
         cx.simulate_input("3");
@@ -77,7 +74,6 @@ fn a_day_cutting_reviewing_and_resolving(cx: &mut TestAppContext) {
         keys(cx, "ctrl-a");
         cx.simulate_input("Night.");
         act(cx, FinishSceneReview);
-        ws.update(cx, |ws, cx| assert!(ws.accept_pass("dialogue", cx) > 0));
         act(cx, FinishSceneReview);
         assert_eq!(goal(&ws, cx).0, "Today · 1 / 3 reviewed");
         ws.update(cx, |ws, cx| ws.shutdown(cx));
@@ -86,7 +82,6 @@ fn a_day_cutting_reviewing_and_resolving(cx: &mut TestAppContext) {
     assert_eq!(p.scene_word_count(&first), 1);
     let sessions = stats::read(&root).unwrap().0;
     assert_eq!((sessions.len(), sessions[0].net()), (1, -800));
-    assert_eq!(sessions[0].changes[0].pass.as_deref(), Some("dialogue"));
     {
         let (ws, cx) = open_with_root(cx, &root, store.clone());
         assert_eq!(goal(&ws, cx).0, "Today · 1 / 3 reviewed");
@@ -108,11 +103,10 @@ fn a_day_cutting_reviewing_and_resolving(cx: &mut TestAppContext) {
     act(cx, OpenProgress);
     ws.read_with(cx, |ws, cx| {
         let data = ws.progress_view().unwrap().read(cx).data();
-        let r = &data.revision.as_ref().unwrap().report;
+        let r = &data.revision.report;
         let today = &r.days[&data.progress.today];
         assert_eq!(today.counts, Counts { reviewed: 3, resolved: 1, dismissed: 0 });
         assert_eq!((today.words.added, today.words.removed, today.words.net), (Some(0), Some(800), Some(-800)));
-        assert_eq!(today.words, today.pass_words);
         assert!(r.scenes.iter().all(|s| s.state == ReviewState::Reviewed));
         assert!(data.settings.hide_projection && data.settings.hide_streak);
     });
@@ -134,12 +128,10 @@ fn stats_goals() -> longhand_core::manifest::Goals {
 }
 
 #[gpui::test]
-fn switches_keep_pending_words_and_goals_under_the_right_pass(cx: &mut TestAppContext) {
+fn switches_keep_pending_words_and_goals(cx: &mut TestAppContext) {
     let (_dir, root, ws, cx) = super::setup_with_root(cx);
-    ws.update_in(cx, |ws, w, cx| ws.start_new_pass("Plot", w, cx));
     cx.simulate_input("First draft. ");
     cx.run_until_parked();
-    ws.update_in(cx, |ws, w, cx| ws.start_new_pass("Voice", w, cx));
     cx.simulate_input("More.");
     act(cx, FinishSceneReview);
     act(cx, OpenProgress);
@@ -151,9 +143,9 @@ fn switches_keep_pending_words_and_goals_under_the_right_pass(cx: &mut TestAppCo
     assert_eq!(Project::open(root).unwrap().manifest.goals.words, Some(85000));
     ws.read_with(cx, |ws, cx| {
         let data = ws.progress_view().unwrap().read(cx).data();
-        let report = &data.revision.as_ref().unwrap().report;
+        let report = &data.revision.report;
         let day = &report.days[&data.progress.today];
-        assert_eq!((day.words.added, day.pass_words.added), (Some(3), Some(1)));
+        assert_eq!(day.words.added, Some(3));
         assert_eq!(report.total.reviewed, 1);
     });
 }
@@ -161,7 +153,6 @@ fn switches_keep_pending_words_and_goals_under_the_right_pass(cx: &mut TestAppCo
 #[gpui::test]
 fn review_waits_for_a_save_conflict_to_be_resolved(cx: &mut TestAppContext) {
     let (_dir, root, ws, cx) = super::setup_with_root(cx);
-    ws.update_in(cx, |ws, w, cx| ws.start_new_pass("Plot", w, cx));
     cx.simulate_input("My draft.");
     let mut disk = Project::open(&root).unwrap();
     let scene = Slug::new("untitled-scene").unwrap();
@@ -184,7 +175,6 @@ fn next_review_and_goal_use_the_selected_book_after_reopening(cx: &mut TestAppCo
     let scene = p.create_scene(&chapter, "Storm").unwrap();
     {
         let (ws, cx) = open_with_root(cx, &root, store.clone());
-        ws.update_in(cx, |ws, w, cx| ws.start_new_pass("Plot", w, cx));
         act(cx, FinishSceneReview);
         act(cx, ToggleRevisionProgress);
         assert_eq!(goal(&ws, cx).0, "Today · 1 reviewed");
@@ -201,4 +191,53 @@ fn next_review_and_goal_use_the_selected_book_after_reopening(cx: &mut TestAppCo
     act(cx, FinishSceneReview);
     assert_eq!(goal(&ws, cx).0, "Today · 1 reviewed · Open Water");
     assert!(stats::read(&root).unwrap().0.is_empty());
+}
+
+#[gpui::test]
+fn progress_stage_select_saves_and_resets_without_switching_detail(cx: &mut TestAppContext) {
+    use longhand_core::levels::Stage;
+    let (_dir, root, ws, cx) = super::setup_with_root(cx);
+    act(cx, OpenProgress);
+    click(cx, "progress-revision");
+    click(cx, "progress-stage");
+    keys(cx, "down enter");
+    let stage = Project::open(&root).unwrap().effective_stage(None);
+    assert_eq!(stage, Stage::Revision);
+    ws.read_with(cx, |ws, cx| {
+        let data = ws.progress_view().unwrap().read(cx).data();
+        assert!(data.settings.revision);
+        assert_eq!(data.stage, stage);
+    });
+    click(cx, "progress-reset-stage");
+    assert_eq!(Project::open(&root).unwrap().manifest.manuscript.stage, None);
+    keys(cx, "escape");
+    assert!(ws.read_with(cx, |ws, _| ws.progress_view().is_none()));
+}
+
+#[gpui::test]
+fn continuous_draft_reviews_the_active_scene_and_undo_restores_the_review(cx: &mut TestAppContext) {
+    use crate::binder::BinderRef;
+    let (_dir, root, ws, cx) = super::setup_with_root(cx);
+    let chapter = ws.read_with(cx, |ws, _| ws.project.chapters().next().unwrap().id.clone());
+    let scene = ws.update(cx, |ws, _| {
+        let id = ws.project.create_scene(&chapter, "Harbour").unwrap();
+        ws.project.save_scene_prose(&id, "Lights in the fog.").unwrap();
+        id
+    });
+    ws.update_in(cx, |ws, window, cx| ws.open_item(BinderRef::Section(chapter), true, window, cx));
+    cx.run_until_parked();
+    let bounds = cx.debug_bounds("reading-scene-harbour").unwrap();
+    cx.simulate_click(bounds.center(), Modifiers::default());
+    cx.run_until_parked();
+    act(cx, FinishSceneReview);
+    assert!(Project::open(&root).unwrap().scene_review(&scene).is_some());
+    let state = |cx: &mut VisualTestContext| ws.read_with(cx, |ws, cx| {
+        let (_, editor) = ws.annotated_scene(cx).unwrap();
+        ws.project.review_state(&scene, editor.read(cx).text_str())
+    });
+    cx.simulate_input("Blue ");
+    cx.run_until_parked();
+    assert_eq!(state(cx), ReviewState::Changed);
+    keys(cx, "ctrl-z");
+    assert_eq!(state(cx), ReviewState::Reviewed);
 }

@@ -1,6 +1,6 @@
 //! The inspector's annotation sections for a scene
 //! (`docs/design/file-formats/annotations.md`, "In the app"): open
-//! comments and suggestions in text order, revision marks by pass
+//! comments and suggestions in text order, previous edits
 //! (`docs/design/revision-tools.md`), orphans with "Place at selection",
 //! and closed ones (collapsed).
 //!
@@ -16,7 +16,7 @@ use longhand_core::annotation::{Annotation, Kind, SceneAnnotations, Status};
 use super::render::SectionOpts;
 use super::{Colors, Inspector, InspectorEvent, Section};
 use crate::editor::annotations::{author_label, excerpt, time_label};
-use crate::editor::revision::{PassInfo, mark_summary, pass_color};
+use crate::editor::revision::{mark_summary};
 use crate::empty_state::{Empty, Room};
 
 /// How much of the annotated text a row shows.
@@ -61,22 +61,10 @@ pub struct AnnotationList {
     pub orphaned: Vec<AnnotationRow>,
     /// Resolved comments and applied or rejected suggestions.
     pub closed: Vec<AnnotationRow>,
-    /// Revision marks that are placed, by pass (in the order passes were
-    /// made, unknown ones last), each in text order.
-    pub revisions: Vec<PassMarks>,
+    /// Previous edits in text order.
+    pub revisions: Vec<AnnotationRow>,
     /// Scene cuts and named versions, newest first.
     pub cuts: Vec<AnnotationRow>,
-}
-
-/// One pass's marks in a scene.
-#[derive(Debug, Clone, PartialEq)]
-pub struct PassMarks {
-    pub pass: String,
-    /// The pass's name, or its id if the project has no such pass.
-    pub name: String,
-    /// Its palette slot.
-    pub color: Option<String>,
-    pub rows: Vec<AnnotationRow>,
 }
 
 impl AnnotationList {
@@ -114,7 +102,7 @@ impl AnnotationList {
         let mut open: Vec<(usize, AnnotationRow)> = Vec::new();
         let mut closed: Vec<(usize, AnnotationRow)> = Vec::new();
         let mut orphaned = Vec::new();
-        let mut revisions: Vec<PassMarks> = Vec::new();
+        let mut revisions: Vec<AnnotationRow> = Vec::new();
         let mut cuts = Vec::new();
         for (a, range) in annotations.iter() {
             if a.is_cut() {
@@ -144,21 +132,12 @@ impl AnnotationList {
             } else if notes(a) {
                 open.push((at, row(a, range)));
             } else if a.is_revision() {
-                let pass = a.pass.clone().unwrap_or_default();
-                let marked = row(a, range);
-                if let Some(group) = revisions.iter_mut().find(|g| g.pass == pass) {
-                    group.rows.push(marked);
-                } else {
-                    revisions.push(PassMarks { name: pass.clone(), pass, color: None, rows: vec![marked] });
-                }
+                revisions.push(row(a, range));
             }
         }
         open.sort_by_key(|(at, _)| *at);
         closed.sort_by_key(|(at, _)| *at);
-        for group in &mut revisions {
-            let start = |r: &AnnotationRow| annotations.range(&r.id).map_or(usize::MAX, |r| r.start);
-            group.rows.sort_by_cached_key(start);
-        }
+        revisions.sort_by_cached_key(|r| annotations.range(&r.id).map_or(usize::MAX, |r| r.start));
         cuts.reverse();
         Self {
             open: open.into_iter().map(|(_, r)| r).collect(),
@@ -169,22 +148,9 @@ impl AnnotationList {
         }
     }
 
-    /// Name the revision passes, and put them in the project's order.
-    pub fn with_passes(mut self, passes: &[PassInfo]) -> Self {
-        for group in &mut self.revisions {
-            if let Some(pass) = passes.iter().find(|p| p.id == group.pass) {
-                group.name = pass.name.clone();
-                group.color = Some(pass.color.clone());
-            }
-        }
-        let order = |g: &PassMarks| passes.iter().position(|p| p.id == g.pass).unwrap_or(usize::MAX);
-        self.revisions.sort_by_key(order);
-        self
-    }
-
     /// How many revision marks there are, placed.
     pub fn revision_count(&self) -> usize {
-        self.revisions.iter().map(|g| g.rows.len()).sum()
+        self.revisions.len()
     }
 }
 
@@ -197,7 +163,7 @@ fn kind_label(row: &AnnotationRow) -> &'static str {
         (Kind::Suggestion, _) => "Suggestion",
         (Kind::Link, _) => "Link",
         (Kind::NoLink, _) => "No link",
-        (Kind::Revision, _) => "Revision mark",
+        (Kind::Revision, _) => "Previous edit",
         (Kind::NextTime, _) => "Reminder",
         (Kind::Cut, _) => "Cut",
         (Kind::SceneVersion, _) => "Scene version",
@@ -248,7 +214,7 @@ impl Inspector {
         }))
     }
 
-    /// Placed revision marks grouped by pass (collapsed by default).
+    /// Placed previous edits (collapsed by default).
     pub(super) fn render_revision_annotations(&mut self, c: Colors, cx: &mut Context<Self>) -> Option<AnyElement> {
         let list = self.annotations.clone()?;
         if list.revisions.is_empty() {
@@ -256,29 +222,7 @@ impl Inspector {
         }
         let total = list.revision_count();
         Some(self.section(Section::Revisions, Some(total.to_string()), c, cx, |this, cx| {
-            let groups: Vec<_> = list
-                .revisions
-                .iter()
-                .map(|group| {
-                    let color = group.color.as_deref().map_or(c.muted, |slot| pass_color(slot, cx));
-                    let header = h_flex()
-                        .px_1()
-                        .pt_1()
-                        .gap_1p5()
-                        .items_center()
-                        .text_xs()
-                        .debug_selector({
-                            let pass = group.pass.clone();
-                            move || format!("revision-pass-{pass}")
-                        })
-                        .child(div().flex_none().size(px(8.)).rounded_full().bg(color))
-                        .child(div().flex_1().min_w_0().truncate().text_color(c.fg).child(group.name.clone()))
-                        .child(div().flex_none().text_color(c.muted).child(group.rows.len().to_string()));
-                    let rows: Vec<_> = group.rows.iter().map(|row| this.annotation_row(row, c, cx)).collect();
-                    v_flex().child(header).children(rows).into_any_element()
-                })
-                .collect();
-            v_flex().gap_1().children(groups).into_any_element()
+            v_flex().gap_1().children(list.revisions.iter().map(|row| this.annotation_row(row, c, cx))).into_any_element()
         }))
     }
 
@@ -373,6 +317,20 @@ impl Inspector {
         };
         let is_draft = row.status.is_open() && matches!(row.kind, Kind::Todo | Kind::Provisional);
         let clear_id = row.id.clone();
+        let preview=self.feedback.iter().find(|r|matches!(&r.summary.key,longhand_core::review::ReviewKey::Scene(_,id) if id==&row.id));
+        let decision=preview.filter(|r|matches!(r.summary.kind,longhand_core::review::Kind::Suggestion | longhand_core::review::Kind::PreviousEdit)).map(|r|{
+            let mut detail=v_flex().gap_1().children(r.evidence.iter().cloned());
+            if let Some(note)=&r.note{
+                detail=detail.child(crate::story::issues_view::text_preview(note,cx));
+            }
+            if r.summary.outcome==longhand_core::review::Outcome::Open{
+                detail=detail.child(crate::story::issues_view::decision_buttons(r,true,cx,|_,row,accept,cx|{
+                    cx.stop_propagation();
+                    cx.emit(InspectorEvent::Decide(row,accept));
+                }));
+            }
+            detail
+        });
         v_flex()
             .id(("inspector-row", ix))
             .debug_selector(move || selector)
@@ -395,6 +353,7 @@ impl Inspector {
                     .gap_1()
                     .items_center()
                     .child(div().flex_1().min_w_0().text_xs().text_color(c.muted).truncate().child(byline))
+                    .children(self.show_in_issues(row,cx))
                     .when(is_draft, |this| {
                         this.child(
                             Button::new(SharedString::from(format!("draft-clear-{}", clear_id)))
@@ -409,6 +368,7 @@ impl Inspector {
                         )
                     }),
             )
+            .children(decision)
             .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
                 cx.emit(InspectorEvent::Annotation(AnnotationRequest::Jump(id.clone())))
             }))
@@ -418,11 +378,16 @@ impl Inspector {
     /// An orphan: what it said and where it was, with Place and Delete.
     fn orphan_row(&mut self, row: &AnnotationRow, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         let (place_id, delete_id) = (row.id.clone(), row.id.clone());
+        let original = self.feedback.iter().find_map(|item| {
+            let note = item.note.as_ref()?;
+            (note.id == row.id && note.is_revision()).then_some(note.original.as_ref()?)
+        });
         let id = row.id.clone();
         v_flex()
             .px_1()
             .gap_0p5()
             .child(div().text_sm().truncate().child(format!("“{}”", row.excerpt)))
+            .when_some(original, |col, original| col.child("Before").child(original.clone()).child(crate::story::issues_view::copy_original(original)))
             .when(!row.summary.is_empty(), |this| this.child(div().text_sm().truncate().child(row.summary.clone())))
             .child(div().text_xs().text_color(c.muted).child(format!("{} · {}", kind_label(row), row.author)))
             .child(
@@ -440,7 +405,7 @@ impl Inspector {
                                 })),
                         ),
                     )
-                    .child(
+                    .when(row.kind != Kind::Revision, |row_actions| row_actions.child(
                         Button::new(SharedString::from(format!("orphan-delete-{}", row.id)))
                             .xsmall()
                             .ghost()
@@ -449,51 +414,11 @@ impl Inspector {
                             .on_click(cx.listener(move |_, _, _, cx| {
                                 cx.emit(InspectorEvent::Annotation(AnnotationRequest::Delete(delete_id.clone())))
                             })),
-                    ),
+                    )),
             )
             .into_any_element()
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind, SceneAnnotations, Status};
-
-    use super::AnnotationList;
-
-    #[test]
-    fn annotations_sort_into_sections() {
-        let text = "Mara walked to Dockside. Her hands were cold.";
-        let mut all = SceneAnnotations::default();
-        let comment = |body: &str| {
-            let mut a = Annotation::new(Kind::Comment, AUTHOR_HUMAN);
-            a.body = body.into();
-            a
-        };
-        let late = all.add(comment("Second\nmore"), Some(25..28), text);
-        let early = all.add(comment("First"), Some(0..4), text);
-        let mut reply = comment("A reply");
-        reply.reply_to = Some(early.clone());
-        all.add(reply, None, text);
-        let mut suggestion = Annotation::new(Kind::Suggestion, "harper");
-        suggestion.replacement = Some("strode".into());
-        let suggested = all.add(suggestion, Some(5..11), text);
-        let done = all.add(comment("Done"), Some(15..23), text);
-        all.set_status(&done, Status::Resolved);
-        let gone = all.add(comment("Gone"), Some(29..34), text);
-        // An edit that removes the whole of its text orphans it.
-        all.apply_edit(29..35, 0);
-
-        let list = AnnotationList::new(&all, text);
-        let ids = |rows: &[super::AnnotationRow]| rows.iter().map(|r| r.id.clone()).collect::<Vec<_>>();
-        assert_eq!(ids(&list.open), vec![early.clone(), suggested.clone(), late.clone()], "text order, no replies");
-        assert_eq!(ids(&list.orphaned), vec![gone]);
-        assert_eq!(ids(&list.closed), vec![done]);
-        let first = &list.open[0];
-        assert_eq!((first.excerpt.as_str(), first.summary.as_str(), first.replies), ("Mara", "First", 1));
-        assert_eq!(first.author, "You");
-        assert_eq!(list.open[1].summary, "→ strode");
-        assert_eq!(list.open[1].author, "Harper");
-        assert_eq!(list.open[2].summary, "Second", "the first line");
-    }
-}
+mod tests;

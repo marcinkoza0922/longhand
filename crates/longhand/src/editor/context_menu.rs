@@ -117,21 +117,22 @@ impl SceneEditor {
             };
             notes.push((label.into(), Box::new(ClearDraftMark)));
         }
+        let mut codex: Group = Vec::new();
         if let Some(name) = self.name_for_codex(cx) {
             // With a selection New entry… does it, and has a key to show.
             let add: Box<dyn Action> = if selection.is_empty() { Box::new(AddToCodex) } else { Box::new(NewEntity) };
-            notes.push((format!("Add “{name}” to Codex…").into(), add));
-            notes.push(("Another name for…".into(), Box::new(AddAlias)));
+            codex.push((format!("Add “{name}” to Codex…").into(), add));
+            codex.push(("Another name for…".into(), Box::new(AddAlias)));
         }
         if annotations && self.entity_cards().is_some() && self.link_override_range(cx).is_some() {
-            notes.push(("Link to entry…".into(), Box::new(LinkSelectionToEntity)));
+            codex.push(("Link to entry…".into(), Box::new(LinkSelectionToEntity)));
         }
         if annotations && self.links.is_some() && (name || !selection.is_empty()) {
-            notes.push(("Don't link here".into(), Box::new(DontLinkHere)));
+            codex.push(("Don't link here".into(), Box::new(DontLinkHere)));
         }
         if name {
-            notes.push(("Go to entry".into(), Box::new(GoToEntity)));
-            notes.push(("Open entry to the side".into(), Box::new(GoToEntityToSide)));
+            codex.push(("Go to entry".into(), Box::new(GoToEntity)));
+            codex.push(("Open entry to the side".into(), Box::new(GoToEntityToSide)));
         }
 
         let mut edit: Group = Vec::new();
@@ -154,7 +155,7 @@ impl SceneEditor {
         if annotations && !prose.scene && can_split(&self.text, at) {
             scene.push(("Split scene here".into(), Box::new(SplitScene)));
         }
-        vec![fixes, notes, edit, scene]
+        vec![fixes, notes, codex, edit, scene]
     }
 
     /// The menu for where the cursor is.

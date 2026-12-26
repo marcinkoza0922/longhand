@@ -263,7 +263,7 @@ pub(super) const SETTINGS: &[Setting] = &[
             Choice { label: "Resume", value: Lit::Str("last-position") },
             Choice { label: "Progress", value: Lit::Str("progress") },
             Choice { label: "Timeline", value: Lit::Str("timeline") },
-            Choice { label: "Findings", value: Lit::Str("findings") },
+            Choice { label: "Issues", value: Lit::Str("issues") },
             Choice { label: "Corkboard", value: Lit::Str("corkboard") },
             Choice { label: "Outline", value: Lit::Str("outline") },
             Choice { label: "Nothing", value: Lit::Str("none") },

@@ -41,7 +41,7 @@ pub(super) struct JumpTarget {
 pub(super) enum MarkKind {
     Comment,
     Suggestion,
-    Finding,
+    Issue,
     Todo,
     Provisional,
     Revision,
@@ -220,7 +220,7 @@ impl Content {
         }
         for passage in project.scene_passages(scene) {
             if let Some(range) = passage.range.filter(|r| !r.is_empty()) {
-                marks.push(MarkSpan { range, kind: MarkKind::Finding });
+                marks.push(MarkSpan { range, kind: MarkKind::Issue });
             }
         }
         if highlights.is_empty() {

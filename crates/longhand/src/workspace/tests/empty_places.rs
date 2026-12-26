@@ -92,14 +92,14 @@ fn an_empty_place_leads_to_its_part_of_the_manual(cx: &mut TestAppContext) {
 fn a_first_finding_starts_with_its_scene(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup_with_root(cx);
     cx.simulate_input("The gun was in the drawer.");
-    open_view(&workspace, StoryView::Findings, cx);
-    press("empty-workspace::NewFinding", cx);
+    open_view(&workspace, StoryView::Issues, cx);
+    press("new-finding",cx);
     assert_eq!(testing::rows(cx), ["The gun was in the drawer."]);
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     workspace.read_with(cx, |ws, _| {
         let (said, _) = ws.info.clone().expect("what to do next");
-        assert!(said.starts_with("Select the text the finding is about"), "{said}");
+        assert!(said.starts_with("Select text and choose Report issue"), "{said}");
     });
     select(&workspace, 4..7, cx);
     cx.dispatch_action(crate::workspace::NewFinding);

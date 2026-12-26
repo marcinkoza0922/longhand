@@ -11,7 +11,7 @@ use crate::manuscript::ManuscriptDoc;
 use crate::progress::ProgressView;
 use crate::sheet::EntitySheet;
 use crate::story::calendar_editor::CalendarEditor;
-use crate::story::findings_view::FindingsView;
+use crate::story::issues_view::IssuesView;
 use crate::story::knowledge_view::KnowledgeView;
 use crate::story::record_sheet::RecordSheet;
 use crate::story::timeline_view::TimelineView;
@@ -24,7 +24,7 @@ pub(super) enum Doc {
     Research(Entity<super::research::ResearchView>),
     Timeline(Entity<TimelineView>),
     Knowledge(Entity<KnowledgeView>),
-    Findings(Entity<FindingsView>),
+    Issues(Entity<IssuesView>),
     /// An event, fact or thread.
     Record(Entity<RecordSheet>),
     Calendar(Entity<CalendarEditor>),
@@ -49,7 +49,7 @@ impl Doc {
             Self::Research(v) => v.entity_id(),
             Self::Timeline(v) => v.entity_id(),
             Self::Knowledge(v) => v.entity_id(),
-            Self::Findings(v) => v.entity_id(),
+            Self::Issues(v) => v.entity_id(),
             Self::Record(v) => v.entity_id(),
             Self::Calendar(v) => v.entity_id(),
             Self::Manual(v) => v.entity_id(),
@@ -88,7 +88,7 @@ impl OpenDoc {
             Doc::Manuscript(ManuscriptDoc::Reading(view)) => view.read(cx).active_editor(),
             Doc::Timeline(_)
             | Doc::Knowledge(_)
-            | Doc::Findings(_)
+            | Doc::Issues(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
             | Doc::Research(_) | Doc::Manual(_)

@@ -60,10 +60,8 @@ impl Workspace {
         let Some(scene) = self.project.scene(scene_id) else { return };
         let links = self.links(None);
         let annotations = self.project.annotations(scene_id);
-        let checker = self.checker.clone();
+        let checker = self.scene_checker(scene_id);
         let has_languages = !self.language_entries().is_empty();
-        let passes = self.pass_infos();
-        let active_pass = self.active_pass().map(|p| p.id.to_string());
         let passages = self.project.scene_passages(scene_id);
         let finding_cards = Rc::new(self.finding_cards(&passages));
         let styles = longhand_core::draft::effective_styles(&self.project.manifest.styles);
@@ -75,14 +73,13 @@ impl Workspace {
                 editor.set_project_root(Some(self.project.root().to_owned()), cx);
                 editor.set_links(Some(links), cx);
                 editor.set_annotations(annotations, cx);
-                editor.set_revision_passes(passes, cx);
-                editor.set_revision_pass(active_pass, cx);
                 editor.set_findings(passages, finding_cards, cx);
                 editor.set_has_languages(has_languages);
                 editor.set_checker(checker, cx);
             })
         });
-        let ws_sub = cx.subscribe_in(&editor, window, |this, editor, event: &SceneEditorEvent, window, cx| {
+        let doc=longhand_core::review::Document::Scene(scene_id.clone());
+        let ws_sub = cx.subscribe_in(&editor, window, move |this, editor, event: &SceneEditorEvent, window, cx| {
             if event.is_request() {
                 this.lead_from(editor.entity_id(), window, cx);
             }
@@ -96,9 +93,10 @@ impl Workspace {
                     this.add_word_to_language_lexicon(word, window, cx)
                 }
                 SceneEditorEvent::IgnoreDiagnostic { rule, text } => this.ignore_diagnostic(rule, text, cx),
+                SceneEditorEvent::DiagnosticsChanged => {this.review_dirty=true;cx.notify();}
                 SceneEditorEvent::AnnotationsChanged => this.editor_annotations_changed(window, cx),
+                SceneEditorEvent::Changed => this.invalidate_checks(&doc,cx),
                 SceneEditorEvent::TitleChanged(_)
-                | SceneEditorEvent::Changed
                 | SceneEditorEvent::SelectionChanged
                 | SceneEditorEvent::Focused
                 | SceneEditorEvent::HeightChanged

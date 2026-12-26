@@ -1,5 +1,9 @@
 # Agents in the app (milestone 5)
 
+[Unified review](../improvements/unified-review/README.md) supersedes the feedback workflow, vocabulary and tool names in this historical description.
+
+The [unified review contract](../improvements/unified-review/agents.md) supersedes the feedback tools described here.
+
 - `longhand mcp [--project PATH]` runs the server; without `--project` it
   uses the current directory or the nearest folder above it that holds a
   `longhand.toml`. The server lives in `crates/longhand-mcp` (no GUI

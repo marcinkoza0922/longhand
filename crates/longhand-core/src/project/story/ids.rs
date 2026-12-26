@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 
 use super::{StoryReference, StoryTarget, Stored};
 use crate::entity::{EntityMeta, FieldKind};
-use crate::finding::PlacedFinding;
+use crate::issue::PlacedIssue;
 use crate::fsutil::write_atomic;
 use crate::manifest::{MANIFEST_FILE, TimelineSettings};
 use crate::note::NotePath;
@@ -41,7 +41,7 @@ pub(crate) struct Retarget {
     /// Calendars' new text.
     pub calendars: Vec<(Slug, String)>,
     pub timeline: Option<TimelineSettings>,
-    pub findings: Vec<PlacedFinding>,
+    pub findings: Vec<PlacedIssue>,
     /// The references found, one per field of each thing.
     pub refs: BTreeSet<StoryReference>,
 }
@@ -168,7 +168,7 @@ impl Project {
             let mut fields = Vec::new();
             placed.edit(|finding| fields = retarget_finding(finding, target, new));
             if !fields.is_empty() {
-                plan.refs.extend(fields.into_iter().map(|field| StoryReference::Finding { finding: id.clone(), field }));
+                plan.refs.extend(fields.into_iter().map(|field| StoryReference::Issue { finding: id.clone(), field }));
                 plan.findings.push(placed);
             }
         }

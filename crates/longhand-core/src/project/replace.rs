@@ -1,7 +1,7 @@
 //! Replacing text in a document that isn't open in the app
 //! (`docs/design/editor/find-replace.md#replace`): a scene's prose, with
 //! its annotations and findings' passages moved exactly as the edits move
-//! them (and the edits marked in an active revision pass); an entity sheet's fields and prose;
+//! them; an entity sheet's fields and prose;
 //! a story record's text; a note.
 
 use super::{no_entity, no_scene};
@@ -13,20 +13,19 @@ use crate::{Error, Project, Result, Slug};
 
 impl Project {
     /// Make replacements planned by [`search::plan_doc`] in one document,
-    /// and save it. `pass` is the active revision pass, if any: a scene's
-    /// replacements are marked like any edit then. Every replacement's
+    /// and save it. Every replacement's
     /// `found` must still be where it was, or nothing is changed. Returns
     /// how many were made.
     ///
     /// A scene's annotations move with each edit (as
     /// [`crate::annotation::SceneAnnotations::apply_edit`] moves them for an
     /// edit in the app), not by re-attaching them to the new prose.
-    pub fn replace_text(&mut self, doc: &DocRef, edits: &[Replacement], pass: Option<&str>) -> Result<usize> {
+    pub fn replace_text(&mut self, doc: &DocRef, edits: &[Replacement]) -> Result<usize> {
         if edits.is_empty() {
             return Ok(0);
         }
         match doc {
-            DocRef::Scene(id) => self.replace_in_scene(id, edits, pass)?,
+            DocRef::Scene(id) => self.replace_in_scene(id, edits)?,
             DocRef::Section(id) => self.replace_in_section(id, edits)?,
             DocRef::Entity(id) => self.replace_in_entity(id, edits)?,
             DocRef::Event(id) => {
@@ -83,7 +82,7 @@ impl Project {
         Ok(edits.len())
     }
 
-    fn replace_in_scene(&mut self, id: &Slug, edits: &[Replacement], pass: Option<&str>) -> Result<()> {
+    fn replace_in_scene(&mut self, id: &Slug, edits: &[Replacement]) -> Result<()> {
         let (title_edits, prose_edits): (Vec<&Replacement>, Vec<&Replacement>) =
             edits.iter().partition(|e| e.field == Field::Title);
         if let Some(other) = prose_edits.iter().find(|e| e.field != Field::Prose) {
@@ -91,26 +90,16 @@ impl Project {
         }
         if !prose_edits.is_empty() {
             let mut text = self.scene(id).ok_or_else(|| no_scene(id))?.prose().to_owned();
-            let before = text.clone();
             let done = search::apply(&mut text, &prose_edits).map_err(Error::Invalid)?;
             // Replay the edits (last first) on the annotations, as the editor
             // follows edits.
             let mut annotations = self.annotations(id);
             let mut passages = self.scene_passages(id);
-            let mut current = before;
             for (range, with) in done {
                 for passage in &mut passages {
                     passage.apply_edit(&range, with.len());
                 }
-                match pass {
-                    Some(pass) => {
-                        annotations.mark_edit(&current, range.clone(), &with, pass);
-                    }
-                    None => {
-                        annotations.apply_edit(range.clone(), with.len());
-                    }
-                }
-                current.replace_range(range, &with);
+                annotations.apply_edit(range, with.len());
             }
             self.save_scene_prose(id, &text)?;
             if !annotations.is_empty() || !self.annotations(id).is_empty() {

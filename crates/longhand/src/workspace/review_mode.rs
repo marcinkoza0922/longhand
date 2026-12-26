@@ -204,6 +204,13 @@ impl Workspace {
         self.review_mode.open.is_some()
     }
 
+    pub(super) fn review_target(&self,cx:&App)->Result<(Slug,Range<usize>),String>{
+        let session=self.review_mode.open.as_ref().ok_or("Review mode is closed.")?;
+        let (id,range)=session.selected_target()?;
+        self.verify_review_target(&id,&range,cx)?;
+        Ok((id,range))
+    }
+
     pub(super) fn review_mode_active_scene(&self) -> Option<Slug> {
         self.review_mode.open.as_ref()?.active_scene().cloned()
     }

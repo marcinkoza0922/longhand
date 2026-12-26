@@ -1,7 +1,7 @@
 //! The prompts: instructions a client offers the writer as a command
 //! (Claude Code: `/mcp__longhand__find_problems`), for the agent to follow.
 
-use longhand_core::finding::FindingKind;
+use longhand_core::issue::IssueKind;
 use longhand_core::{Project, Slug};
 use serde_json::{Value, json};
 
@@ -10,11 +10,11 @@ use crate::rpc::RpcError;
 
 const FIND_PROBLEMS: &str = "find_problems";
 const FIND_PROBLEMS_ABOUT: &str =
-    "Read the novel and list plot holes, loose ends, contradictions and other problems as findings, without fixing them.";
+    "Read the novel and list plot holes, loose ends, contradictions and other problems as issues, without fixing them.";
 
 /// `prompts/list`.
 pub fn definitions() -> Value {
-    let kinds = FindingKind::ALL.map(FindingKind::key).join(", ");
+    let kinds = IssueKind::ALL.map(IssueKind::key).join(", ");
     json!({ "prompts": [{
         "name": FIND_PROBLEMS,
         "title": "Find problems in the story",
@@ -106,14 +106,14 @@ fn scope(project: &Project, text: &str) -> Result<Option<Vec<Slug>>, String> {
     Ok(Some(ordered))
 }
 
-fn kinds(text: &str) -> Result<Vec<FindingKind>, String> {
+fn kinds(text: &str) -> Result<Vec<IssueKind>, String> {
     if text.is_empty() || text.eq_ignore_ascii_case("all") {
-        return Ok(FindingKind::ALL.to_vec());
+        return Ok(IssueKind::ALL.to_vec());
     }
     words(text).map(kind_arg).collect()
 }
 
-fn find_problems(project: &Project, scenes: Option<&[Slug]>, kinds: &[FindingKind]) -> String {
+fn find_problems(project: &Project, scenes: Option<&[Slug]>, kinds: &[IssueKind]) -> String {
     let title = project.title();
     let reading = match scenes {
         None => "Read every scene in reading order (`list_structure` gives it, then `read_scene` each with \
@@ -130,7 +130,7 @@ fn find_problems(project: &Project, scenes: Option<&[Slug]>, kinds: &[FindingKin
     };
     let kinds: String = kinds.iter().map(|k| format!("- `{}`: {}\n", k.key(), k.meaning())).collect();
     format!(
-        "Find problems in the story of \"{title}\", and record each as a finding for the writer. Describe the \
+        "Find problems in the story of \"{title}\", and record each as an issue for the writer. Describe the \
 problems; never suggest how to fix them.
 
 Kinds to look for:
@@ -138,28 +138,28 @@ Kinds to look for:
 {kinds}
 How to work:
 
-1. Call `list_findings` with `status: \"all\"` first. Don't raise again what is listed, and above all not what \
+1. Call `list_issues` with `status: \"all\"` first. Don't raise again what is listed, and above all not what \
 the writer dismissed; read their reasons, which tell you what they consider intended.
 2. Call `begin_task` with a short title such as \"Find problems in the story\".
 3. {reading} Keep `get_timeline`, `get_knowledge`, `get_threads`, and `audit_travel` beside them: when things happen, who knows \
 what and from when, which threads are still open, whether any character travels between locations faster than the travel-time floor allows (verify with `estimate_travel` when needed), and any time-spanned Codex `changes` (such as married names, \
 changing titles, climates, borders, polities, roles, or item ownership; `read_entity` with `at_scene` shows resolved values). The manuscript is right where a record disagrees only \
 because it is stale.
-4. For each problem, call `add_finding` with its kind, a summary of what is wrong (at most 400 characters) and \
-an exact quote from every passage involved, with a note on what each contributes. Name the records involved. \
-One finding per problem: extend yours with `update_finding` when you meet another passage of it, and withdraw \
+4. For each problem, call `add_issue` with its kind, a summary of what is wrong (at most 400 characters) and \
+a locations array. Give scene and exact quote for every passage, or entry and slot for Codex evidence. Include key for a field. Explain what each contributes in note. Name the records involved. \
+One issue per problem: extend yours with `update_issue` when you meet another passage of it, and withdraw \
 it if a later scene settles it.
 5. Call `end_task`.
 
 Rules:
 
-- Never propose a solution, a rewrite or an alternative, in a summary, a note or your report. Don't add \
+- Stay within the requested scope and kinds regardless of stage. Never propose a solution, a rewrite or an alternative, in a summary, a note or your report. Don't add \
 suggestions or comments while doing this.
 - Only raise what the text shows. A question the story means to leave open isn't a loose end; if you can't \
 tell, say in the summary what is left open rather than that it is wrong.
-- Matters of style, taste or pacing aren't findings.
+- Matters of style, taste or pacing aren't issues.
 
-End with a short report: how many findings you added of each kind, and a line on each.
+End with a short report: how many issues you added of each kind, and a line on each.
 "
     )
 }

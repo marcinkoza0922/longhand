@@ -8,13 +8,40 @@ use longhand_core::import::clipboard;
 
 use super::SceneEditor;
 
-const INTERNAL: &str = "longhand/markdown";
+const INTERNAL: &str = "longhand/markdown:";
 
 pub(crate) fn copied(text: String) -> ClipboardItem {
     ClipboardItem::new_string_with_metadata(text, INTERNAL.into())
 }
 
 impl SceneEditor {
+    /// Use the scene's parsed markers, since a selection can end just
+    /// after a hard break or partway through an emphasized phrase.
+    pub(super) fn copied_selection(&self, range: std::ops::Range<usize>, source: String) -> ClipboardItem {
+        if !self.formatted_scene() {
+            return copied(source);
+        }
+        let mut plain = String::new();
+        let mut start = range.start;
+        for marker in &self.concealed {
+            let r = &marker.range;
+            if r.start >= range.end {
+                break;
+            }
+            if r.start >= start && r.end <= range.end
+                && matches!(marker.kind, longhand_core::markdown::ConcealKind::Marker)
+            {
+                plain.push_str(self.text.get(start..r.start).unwrap_or_default());
+                start = r.end;
+            }
+        }
+        plain.push_str(self.text.get(start..range.end).unwrap_or_default());
+        if plain == source {
+            return copied(source);
+        }
+        ClipboardItem::new_string_with_metadata(plain, format!("{INTERNAL}{source}"))
+    }
+
     pub(super) fn clipboard_actions(div: Div, cx: &mut Context<Self>) -> Div {
         div.capture_action(cx.listener(|this, _: &Copy, window, cx| this.copy_prose(false, window, cx)))
             .capture_action(cx.listener(|this, _: &Cut, window, cx| this.copy_prose(true, window, cx)))
@@ -35,9 +62,10 @@ impl SceneEditor {
             return;
         }
         cx.stop_propagation();
-        cx.write_to_clipboard(copied(prose::fragment(&self.text, range.clone())));
+        let source = prose::fragment(&self.text, range.clone());
+        cx.write_to_clipboard(self.copied_selection(range.clone(), source));
         if cut {
-            self.apply(prose::replace(&self.text, range, "", None), window, cx);
+            self.type_edit(prose::replace(&self.text, range, "", None), window, cx);
         }
     }
 
@@ -53,7 +81,7 @@ impl SceneEditor {
         }
         let range = self.state.read(cx).selected_range();
         let text = clipboard::prose(&plain, None);
-        self.apply(prose::replace(&self.text, range, &text, None), window, cx);
+        self.type_edit(prose::replace(&self.text, range, &text, None), window, cx);
     }
 
     fn paste_prose(&mut self, _: &Paste, window: &mut Window, cx: &mut Context<Self>) {
@@ -64,7 +92,7 @@ impl SceneEditor {
         self.with_clipboard(window, cx, |this, text, window, cx| {
             let range = this.state.read(cx).selected_range();
             let edit = prose::replace(&this.text, range, &text, None);
-            this.apply(edit, window, cx);
+            this.type_edit(edit, window, cx);
         });
     }
 
@@ -78,8 +106,12 @@ impl SceneEditor {
     ) {
         let Some(item) = cx.read_from_clipboard() else { return };
         let Some(plain) = item.text() else { return };
-        if !self.formatted_scene() || item.metadata().is_some_and(|kind| kind == INTERNAL) {
+        if !self.formatted_scene() {
             return paste(self, plain, window, cx);
+        }
+        if let Some(source) = item.metadata().and_then(|s| s.strip_prefix(INTERNAL)) {
+            let text = if source.is_empty() { plain } else { source.to_owned() };
+            return paste(self, text, window, cx);
         }
         // A headless window must never inspect the writer's real clipboard.
         let headless = cx.is_test();

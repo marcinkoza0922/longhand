@@ -46,7 +46,7 @@ const TELLING_QUOTE: usize = 32;
 
 /// Prose to attach anchors to, with its characters indexed on first use.
 pub(super) struct Prose<'a> {
-    text: &'a str,
+    pub(super) text: &'a str,
     /// The characters and the byte offset of each, plus `text.len()` at the end.
     chars: OnceCell<(Vec<char>, Vec<usize>)>,
 }
@@ -176,7 +176,7 @@ fn common_len(a: impl Iterator<Item = char>, b: impl Iterator<Item = char>) -> u
 }
 
 /// Start of every occurrence of `needle` in `text`, overlapping ones too.
-fn occurrences<'t>(text: &'t str, needle: &'t str) -> impl Iterator<Item = usize> + 't {
+pub(super) fn occurrences<'t>(text: &'t str, needle: &'t str) -> impl Iterator<Item = usize> + 't {
     let mut from = 0;
     std::iter::from_fn(move || {
         let start = from + text.get(from..)?.find(needle)?;

@@ -162,6 +162,7 @@ impl Workspace {
         div()
             .id("binder-rows")
             .debug_selector(|| "binder-rows".into())
+            .overflow_hidden()
             .flex_1()
             .min_h_0()
             .on_drag_move(cx.listener(|this, event: &DragMoveEvent<Dragged>, _, cx| {

@@ -71,6 +71,21 @@ impl RowData {
 }
 
 impl Workspace {
+    pub(super) fn editorial_row(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        use gpui_kit::component::{v_flex, StyledExt as _};
+        let count = self.story_doc.feedback.open_count();
+        let active = self.is_open(&BinderRef::View(binder::StoryView::Issues));
+        let theme = cx.theme();
+        v_flex().flex_none().border_t_1().border_color(theme.sidebar_border).px_2().pt_1().pb_2().gap_1()
+            .child(div().px_2().text_xs().font_semibold().text_color(theme.muted_foreground).child("Editorial"))
+            .child(crate::choice_button::choice("binder-issues", "Issues", active, cx)
+                .debug_selector(|| "binder-issues".into())
+                .w_full().h_7().px_2().flex_none()
+                .tooltip(crate::keys::tooltip("Open feedback across the project, including your own", &super::super::OpenIssues, cx))
+                .child(h_flex().flex_1().justify_end().text_xs().children((count > 0).then(|| count.to_string())))
+                .on_click(|_, window, cx| window.dispatch_action(super::super::OpenIssues.boxed_clone(), cx)))
+    }
+
     /// The icons of the sections' rows, manuscripts and the entity types', by row id.
     pub(super) fn binder_icons(&self) -> HashMap<SharedString, SharedString> {
         let types = (self.project.entity_types()).map(|(id, _)| {
@@ -84,7 +99,7 @@ impl Workspace {
             (binder::CALENDARS, LucideIcon::CalendarDays),
             (binder::NOTES, LucideIcon::Notebook),
             (binder::EDITORIAL, LucideIcon::Book),
-            (BinderRef::View(binder::StoryView::Findings), LucideIcon::Flag),
+            (BinderRef::View(binder::StoryView::Issues), LucideIcon::Flag),
             (binder::RESEARCH, LucideIcon::Folder),
         ];
         // So that an empty one doesn't look like a note.
@@ -281,7 +296,7 @@ pub(super) fn tab_for(item: &BinderRef) -> Option<BinderTab> {
         | BinderRef::Research(_)
         | BinderRef::ResearchFolder(_) => Some(BinderTab::Notes),
         BinderRef::Group(_)
-        | BinderRef::View(binder::StoryView::Findings | binder::StoryView::Progress)
+        | BinderRef::View(binder::StoryView::Issues | binder::StoryView::Progress)
         | BinderRef::Finding(_)
         | BinderRef::Manual
         | BinderRef::Settings

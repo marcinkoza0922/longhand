@@ -39,23 +39,7 @@ impl Project {
     /// to run on another thread: the first checker in a process takes a few
     /// hundred milliseconds while Harper loads its dictionary.
     pub fn language_checker_builder(&self) -> impl FnOnce() -> crate::language::Checker + Send + 'static {
-        let settings = self.manifest.language.clone();
-        let style = self.effective_style(None);
-        let names: Vec<String> = self
-            .entities
-            .values()
-            .flat_map(|e| std::iter::once(&e.meta().name).chain(&e.meta().aliases))
-            .cloned()
-            .collect();
-        let lexicon = self.lexicon_terms();
-        move || {
-            crate::language::Checker::new_with_style_and_lexicon(
-                &settings,
-                &style,
-                names.iter().map(String::as_str),
-                lexicon.iter().map(String::as_str),
-            )
-        }
+        self.language_profile().builder(self.effective_style(None))
     }
 
     /// Build a checker using the effective style of the manuscript owning `scene`.
@@ -63,23 +47,17 @@ impl Project {
         &self,
         scene: &crate::Slug,
     ) -> impl FnOnce() -> crate::language::Checker + Send + 'static {
-        let settings = self.manifest.language.clone();
-        let style = self.manuscript_style_for_scene(scene);
-        let names: Vec<String> = self
-            .entities
-            .values()
+        self.language_profile().builder(self.manuscript_style_for_scene(scene))
+    }
+
+    pub fn language_profile(&self) -> crate::language::Profile {
+        let mut names: Vec<_> = self.entities.values()
             .flat_map(|e| std::iter::once(&e.meta().name).chain(&e.meta().aliases))
-            .cloned()
-            .collect();
-        let lexicon = self.lexicon_terms();
-        move || {
-            crate::language::Checker::new_with_style_and_lexicon(
-                &settings,
-                &style,
-                names.iter().map(String::as_str),
-                lexicon.iter().map(String::as_str),
-            )
-        }
+            .cloned().collect();
+        let mut lexicon = self.lexicon_terms();
+        names.sort();
+        lexicon.sort();
+        crate::language::Profile { settings: self.manifest.language.clone(), names, lexicon }
     }
 
     /// Accept `word` as correctly spelled in this project: add it to
@@ -213,6 +191,7 @@ impl Project {
         let path = self.root.join(MANIFEST_FILE);
         let manifest: Manifest = toml::from_str(text).map_err(|e| Error::parse(&path, e))?;
         manifest.check_format()?;
+        super::review_format::check_version(&self.root, manifest.format)?;
         if self.manifest.format >= crate::manifest::DRAFT_FORMAT && manifest.format < self.manifest.format {
             return Err(Error::Invalid("Cannot downgrade a draft with styles or templates".into()));
         }

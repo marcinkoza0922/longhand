@@ -96,10 +96,6 @@ and choose **Edit character schema…**. Pressing Enter on a type or running
 
 The right-hand pane splits fields into two sections:
 
-- **Built-in & inherited fields**: click **Hide** to omit a field from the
-  entry (any values already stored stay safe on disk and won't spill into
-  **Other fields**), or **Show** to bring it back. On a subtype, you can both
-  hide a field inherited as visible and **Show** a field hidden on a parent.
 - **Custom fields**: click **Add field** or **Edit** to define your own fields
   on either a top-level type or a subtype. Give the field a **Name** and choose
   its **Kind**. Leave **Key** blank to derive it from the name (for example,
@@ -107,6 +103,10 @@ The right-hand pane splits fields into two sections:
   and answers. **Help** appears under the field on each entry. Try an answer
   in **Test value**, then click **Save field**. Drag custom fields or use
   **Up** and **Down** to reorder.
+- **Built-in & inherited fields**: click **Hide** to omit a field from the
+  entry (any values already stored stay safe on disk and won't spill into
+  **Other fields**), or **Show** to bring it back. On a subtype, you can both
+  hide a field inherited as visible and **Show** a field hidden on a parent.
 
 For the type itself, open **Type details…** to edit it in a modal dialog and finish with **Save type**.
 
@@ -192,7 +192,7 @@ Subtypes inherit their parent's fields and visibility by default (and its icon
 unless you choose another). On a subtype's schema page, built-in and inherited
 fields appear with **Hide** and **Show** buttons so you can hide a field the
 parent shows or re-show a field hidden on a parent, while adding the subtype's
-own custom fields below. A reference field targeting a parent type (such as
+own custom fields above. A reference field targeting a parent type (such as
 Faction's **members** or Character's **race**) accepts entries of that type
 and any of its subtypes.
 
@@ -335,6 +335,30 @@ Longhand uses timed changes across the app:
   Escape in a field does too. Shift+Tab from the prose returns to the fields
   above it.
 
+### Reviewing an entry
+
+Choose **Review** in the entry header. Its count includes open feedback on
+the entry, its fields and Notes. Right-click a field label for the same
+commands on that field. Click a field’s count to see its feedback. Use
+**Show all** to return to the entry.
+
+Select text in Notes or a text field to comment on those words or suggest
+a replacement. Otherwise, use **Add comment…**, **Suggest change…** or
+**Report issue…** on the focused field or the whole entry. Check the target
+in the dialog. A proposed field change uses a separate copy of the controls.
+For an entry, edit the proposed values and Notes together. Choose **Suggest**
+to save the suggestion or **Cancel** to discard it.
+
+Review the proposed values in the inspector or choose **Show in Issues**.
+**Accept** applies the changes together. If a proposed value has changed,
+review the source and make a fresh suggestion. **Reject** closes the
+suggestion. A proposed name change leaves manuscript wording for the
+[separate rename workflow](#updating-the-manuscript-after-editing-a-codex-entry).
+
+Entry comments and text suggestions live in `entry-annotations/`. Leaving
+feedback keeps the entry’s authorship. Accepting an edit uses the same
+ownership rules as editing the entry.
+
 ### What an entry looks like on disk
 <!-- keywords: file format, toml -->
 
@@ -401,7 +425,7 @@ same.
 <!-- keywords: review mentions, update manuscript, replace name, change surname, rename character, aliases, field link, find in project -->
 
 When you edit a Codex entry and click **Save** (or press `Ctrl+S`, rename
-the entry in the binder, or accept an agent proposal that alters it), Longhand
+the entry in the binder, or accept an agent suggestion that alters it), Longhand
 checks whether any altered name, alias, or linked field appears in your
 manuscript. If nothing linked is affected, **Save** writes the entry and
 returns quietly to View mode. Otherwise, the **Update manuscript** dialog

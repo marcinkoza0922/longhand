@@ -235,7 +235,7 @@ impl Table {
             "timeline_view" => "TimelineView",
             "knowledge_view" => "KnowledgeView",
             "thread_graph" => "ThreadGraph",
-            "findings_view" => "FindingsView",
+            "issues_view" => "IssuesView",
             "manuscript_view" => "Outline",
             "record_sheet" => "RecordSheet",
             "calendar_editor" => "CalendarEditor",

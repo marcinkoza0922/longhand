@@ -45,7 +45,7 @@ When you return to a novel, Longhand opens the item you had open, with the curso
 ## The sample novel
 <!-- keywords: example, demo, tutorial, tour, try out, Harbour, reset sample -->
 
-To see what a novel looks like in Longhand before you have one of your own, choose **Open the sample novel** on the welcome screen or in the **Help** menu. It opens "Harbour": five scenes with their characters and places, a timeline in a calendar of its own, threads, facts and findings, comments and suggestions, and some weeks of writing sessions.
+To see what a novel looks like in Longhand before you have one of your own, choose **Open the sample novel** on the welcome screen or in the **Help** menu. It opens "Harbour": five scenes with their characters and places, a timeline in a calendar of its own, threads, facts and issues, comments and suggestions, and some weeks of writing sessions.
 
 Try commands and edit the sample freely. Longhand keeps your changes between visits. To start over, run **Reset sample novel…** from the [command palette](keyboard.md#the-command-palette). Resetting permanently deletes your changes and the sample’s history. Your other projects are unaffected.
 
@@ -56,8 +56,8 @@ The project window has five parts:
 
 - **The binder**, on the left, switched between three tabs: **Manuscript** (your parts, chapters and scenes), **Codex** (entries grouped by type, plus **Timeline**, **Knowledge Matrix** and **Calendars**), and **Notes** (your [notes](notes.md) and research). Typing in **Filter** searches across all three. Use **+** on a row to add to it, or **+** beside **Filter** on the **Manuscript** tab to [start a sequel](structure.md#writing-a-series). Drag rows to rearrange them. See [the binder](structure.md#the-binder).
 - **The editor area**, in the middle: the open scene, Codex entry, story view, event, fact or thread. What you write is on [a page](appearance.md#the-page), with the desk around it. See [Writing](writing.md).
-- **The inspector** on the right shows details of the current scene or item. Open [Scene review](structure.md#the-inspector) there to see the scene’s comments, suggestions, findings and revision marks.
-- **The bottom panel** under the editor holds [Project review](agents.md#project-review) and **Search**. Use **Project review** to work through items across scenes, including proposals and feedback from readers.
+- **The inspector** on the right shows details of the current scene or item. Open [Review](structure.md#the-inspector) there to see the scene’s comments, suggestions, issues and previous edits.
+- **Issues** under **Editorial** in the binder opens [feedback across the project](story.md#issues). The bottom panel holds **Search** and **Highlights**.
 - **The status bar**, along the bottom. Choose [History](files.md#history) here to compare versions in the editor area.
 
 Each panel can be shown, hidden and focused from the keyboard:
@@ -92,7 +92,7 @@ A document is open in one pane at a time, so opening it again takes you to its p
 ### Back and forward
 <!-- keywords: go back, return, previous, history, navigation, mouse buttons, where was I -->
 
-After following a name, a search result or a finding, {workspace::Back} takes you back to where you were, with the cursor at the same place, and {workspace::Forward} returns. So do the side buttons of a mouse, and **Back** and **Forward** in the **Go** menu. Each pane has its own.
+After following a name, a search result or an issue, {workspace::Back} takes you back to where you were, with the cursor at the same place, and {workspace::Forward} returns. So do the side buttons of a mouse, and **Back** and **Forward** in the **Go** menu. Each pane has its own.
 
 On the welcome screen, use the mouse’s side buttons to go back and forward through the manual. If you opened the manual from Settings, Back goes through the pages you visited before returning to Settings.
 
@@ -117,10 +117,10 @@ From left to right, the status bar shows:
 
 - in the Helix and Vim keymaps, the editing mode (`NORMAL`, `INSERT`, `SELECT` or `VISUAL`) and any count or command you are typing;
 - the word count of the current scene or manuscript (with selection count when highlighted; hover for the breakdown and reading time, click to open [Progress](goals.md#the-progress-view));
-- today's words against your [daily goal](goals.md#writing-sessions) or the session count, and the revision pass your edits are marked as (click to change it);
+- today's words against your [daily goal](goals.md#writing-sessions) or your [review goal](goals.md#review-progress), and the session count;
 - messages, such as why a command couldn't run;
 - warnings: files in the project Longhand couldn't read, mistakes in `config.toml` or your keymap, and large files it didn't commit (click one for the list);
-- the number of spelling and grammar issues in the open scene (click to go to the next one) and of open proposals from agents (click to review them);
+- the number of spelling and grammar results in the open scene (click to show them in Issues);
 - the latest commit;
 - the [zoom](appearance.md#zoom), when it isn't 100% (click to go back to 100%);
 - whether your work is saved.

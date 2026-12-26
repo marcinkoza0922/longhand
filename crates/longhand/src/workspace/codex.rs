@@ -90,6 +90,7 @@ impl Workspace {
                 let appearance_meta = sheet.meta(cx);
                 sheet.set_appearance_table(self.project.appearance_table_for_entity(&appearance_meta), cx);
             }
+            sheet.set_review_counts(Default::default(),cx);
             sheet.set_view_mode(cx);
             sheet
         });
@@ -98,7 +99,13 @@ impl Workspace {
                 this.lead_from(sheet.entity_id(), window, cx);
             }
             match event {
+                EntitySheetEvent::Review(field)=>this.show_entry_review(field.clone(),window,cx),
+                EntitySheetEvent::Feedback(action,key)=>{this.entry_feedback(*action,Some(key.clone()),window,cx);}
+                EntitySheetEvent::Finding(request)=>this.on_finding_request(request,window,cx),
+                EntitySheetEvent::FeedbackChanged=>this.review_changed(cx),
                 EntitySheetEvent::Changed => {
+                    this.invalidate_checks(&longhand_core::review::Document::Entry(sheet.read(cx).id().clone()),cx);
+                    this.review_dirty=true;
                     if has_appearance_field(sheet.read(cx).entity_type()) {
                         let meta = sheet.read(cx).meta(cx);
                         let table = this.project.appearance_table_for_entity(&meta);
@@ -125,6 +132,7 @@ impl Workspace {
                     }
                     this.finish_codex_edit(&entity_id, alias_renames, window, cx);
                 }
+                EntitySheetEvent::DiagnosticsChanged => {this.review_dirty=true;cx.notify();}
                 EntitySheetEvent::SelectionChanged => cx.notify(),
                 EntitySheetEvent::OpenEntity { id, to_side } => this.open_linked(id, *to_side, window, cx),
                 EntitySheetEvent::OpenManuscript(item) => this.go_to(item.clone(), false, window, cx),

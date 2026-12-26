@@ -46,6 +46,7 @@ impl NovelSource {
     fn override_key(&self, key: &str, cx: &App) -> Option<String> {
         let id = self.books.read(cx).selected_value()?.as_ref()?;
         let field = match key {
+            "manuscript.stage" => "stage",
             "export.byline" => "byline",
             "export.cover" => "cover",
             "goals.words" | "goals.deadline" | "goals.daily" | "goals.session" => key,
@@ -78,7 +79,7 @@ impl SettingsSource for NovelSource {
     fn world(&self) -> Option<AnyElement> { Some(self.world.clone().into_any_element()) }
     fn book_selector(&self, cx: &App) -> Option<AnyElement> {
         let count = self.workspace.upgrade()?.read(cx).project.manuscripts().count();
-        (count > 1).then(|| {
+        (count > 0).then(|| {
             use gpui_kit::component::Sizable as _;
             use gpui_kit::component::select::Select;
             div()
@@ -108,6 +109,9 @@ impl SettingsSource for NovelSource {
         for setting in registry::settings(Scope::Novel) {
             if let Some(key) = self.override_key(setting.key, cx) {
                 let value = file::get(&table, &key).cloned();
+                if setting.key == "manuscript.stage" && value.is_none() {
+                    continue;
+                }
                 file::set(&mut table, setting.key, value);
             }
             if file::get(&table, setting.key).is_none()
@@ -115,6 +119,9 @@ impl SettingsSource for NovelSource {
             {
                 file::set(&mut table, setting.key, Some(value));
             }
+        }
+        if file::get(&table, "manuscript.stage").is_none() {
+            file::set(&mut table, "manuscript.stage", Some("draft".into()));
         }
         table
     }
@@ -156,6 +163,15 @@ impl SettingsSource for NovelSource {
     }
 
     fn inherited(&self, key: &str, cx: &App) -> Option<String> {
+        if key == "manuscript.stage" {
+            let ws = self.workspace.upgrade()?;
+            let project = &ws.read(cx).project;
+            let book = self.books.read(cx).selected_value()?.as_ref()?;
+            if project.book_settings(Some(book)).is_none_or(|b| b.stage.is_none()) {
+                return Some("Inherited from project defaults".into());
+            }
+            return None;
+        }
         let mine = registry::find(Scope::Config, key)?;
         let config = to_table(cx.try_global::<Config>()?);
         Some(value_label(mine, file::get(&config, key)))

@@ -20,12 +20,13 @@ pub fn list_structure(server: &mut Server) -> ToolResult {
     let kinds: Vec<String> = levels.field_types().filter(|level| !project.structure.has_roles()
         && levels.get(&level.id).is_some() || project.structure.sections.iter().any(|s| s.level == level.id)).map(|level| plural_name(&level.lower())).collect();
     let mut out = format!("# {}: {} in reading order\n", project.title(), list(&kinds));
+    writeln!(out, "Project default stage: {}", project.effective_stage(None).key()).ok();
     if project.structure.sections.is_empty() {
         // Writing to a `String` can't fail, here and throughout this file.
         writeln!(out, "\nNo {} yet.", plural_name(&lowest)).ok();
     }
     for level in levels.manuscript_levels() {
-        writeln!(out, "\n{} (`{}`) has role `manuscript`. Use a section id to scope findings to a book.", level.name, level.id).ok();
+        writeln!(out, "\n{} (`{}`) has role `manuscript`. Use a section id to scope issues to a book.", level.name, level.id).ok();
     }
     let mut numbers: HashMap<&Slug, usize> = HashMap::new();
     let mut leaf_in_parent: HashMap<Option<Slug>, usize> = HashMap::new();
@@ -43,6 +44,7 @@ pub fn list_structure(server: &mut Server) -> ToolResult {
             continue;
         }
         if section.is_manuscript(levels) {
+            writeln!(out, "\nManuscript `{}` stage: {}", section.id, project.effective_stage(Some(&section.id)).key()).ok();
             numbers.retain(|level, _| **level == section.level);
         }
         let number = numbers.entry(&section.level).or_default();

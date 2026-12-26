@@ -281,7 +281,7 @@ impl Workspace {
                 });
             }
             Doc::Calendar(editor) => editor.update(cx, |editor, cx| editor.project_changed(&self.project, cx)),
-            Doc::Timeline(_) | Doc::Knowledge(_) | Doc::Findings(_) | Doc::Progress(_) | Doc::Manuscript(_) => {
+            Doc::Timeline(_) | Doc::Knowledge(_) | Doc::Issues(_) | Doc::Progress(_) | Doc::Manuscript(_) => {
                 self.refresh_open_view(cx);
             }
             Doc::Research(_) | Doc::Manual(_) | Doc::History(_) | Doc::Import(_) => {}
@@ -294,7 +294,7 @@ impl Workspace {
         self.sync_findings(cx);
     }
 
-    /// Links, annotations and revision passes, as the project has them now.
+    /// Links, and annotations, as the project has them now.
     fn refresh_scene_editor(&self, item: &BinderRef, editor: &Entity<SceneEditor>, cx: &mut Context<Self>) {
         let links = if let BinderRef::Scene(id) = item {
             self.links_for_scene(id)
@@ -303,6 +303,7 @@ impl Workspace {
         };
         let styles = longhand_core::draft::effective_styles(&self.project.manifest.styles);
         editor.update(cx, |editor, cx| {
+            if let BinderRef::Scene(id) = item { editor.set_checker(self.scene_checker(id), cx); }
             editor.set_styles(&styles, cx);
             editor.set_links(Some(links), cx);
             if let BinderRef::Scene(id) = item
@@ -315,7 +316,6 @@ impl Workspace {
                 }
             }
         });
-        self.configure_revision(editor, cx);
     }
 
     /// Whether a document that is out of sight, or in the pane that doesn't

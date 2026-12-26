@@ -16,7 +16,7 @@ use super::super::links::{Finder, HIDE_DELAY, HOVER_DELAY, Target};
 use super::super::marks::{Mark, MarkKind};
 use super::super::{Links, SceneEditor, SceneEditorEvent, ProseKind};
 use super::{
-    ApplySuggestion, DeleteAnnotation, DontLinkHere, NextAnnotation, PreviousAnnotation, RejectSuggestion,
+    AcceptSuggestion, DeleteAnnotation, DontLinkHere, NextAnnotation, PreviousAnnotation, RejectSuggestion,
     RemoveLinkOverride, ResolveComment,
 };
 use crate::codex::EntityCard;
@@ -234,7 +234,7 @@ fn applying_a_suggestion_is_one_undo_step(cx: &mut TestAppContext) {
     let (all, ids) = annotated(TEXT, vec![(suggestion("quay"), 14..21), (comment("Tide?"), 27..31)]);
     let (editor, cx) = editor(cx, TEXT, all);
     set_cursor(&editor, cx, 16);
-    cx.dispatch_action(ApplySuggestion);
+    cx.dispatch_action(AcceptSuggestion);
     cx.run_until_parked();
     assert_eq!(text(&editor, cx), "Mara left the quay. The tide was out.");
     assert_eq!(status_of(&editor, cx, &ids[0]), Status::Applied);
@@ -263,7 +263,7 @@ fn applying_a_suggestion_is_one_undo_step(cx: &mut TestAppContext) {
     // Undone again, then applied again by hand: a new step.
     undo(cx);
     set_cursor(&editor, cx, 16);
-    cx.dispatch_action(ApplySuggestion);
+    cx.dispatch_action(AcceptSuggestion);
     cx.run_until_parked();
     assert_eq!(status_of(&editor, cx, &ids[0]), Status::Applied);
     undo(cx);
@@ -279,7 +279,7 @@ fn undo_puts_a_suggestion_back_on_its_text_whatever_the_replacement(cx: &mut Tes
         let (all, ids) = annotated(TEXT, vec![(suggestion(replacement), 14..21)]);
         let (editor, cx) = editor(&mut app, TEXT, all);
         set_cursor(&editor, cx, 16);
-        cx.dispatch_action(ApplySuggestion);
+        cx.dispatch_action(AcceptSuggestion);
         cx.run_until_parked();
         let applied = TEXT.replacen("harbour", replacement, 1);
         assert_eq!(text(&editor, cx), applied);
@@ -464,16 +464,17 @@ fn a_hand_made_link_shows_remove_on_its_card(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_context_menu_offers_what_applies_at_the_cursor(cx: &mut TestAppContext) {
     let (editor, cx) = editor(cx, "Mara met the boatman.", SceneAnnotations::default());
-    let notes = |editor: &Entity<SceneEditor>, cx: &mut VisualTestContext| {
+    let labels = |editor: &Entity<SceneEditor>, cx: &mut VisualTestContext, index: usize| {
         let groups = editor.read_with(cx, |e, cx| e.context_menu_groups(cx));
-        groups.get(1).map(|g| g.iter().map(|(label, _)| label.to_string()).collect::<Vec<_>>()).unwrap_or_default()
+        groups.get(index).map(|g| g.iter().map(|(label, _)| label.to_string()).collect::<Vec<_>>()).unwrap_or_default()
     };
     set_cursor(&editor, cx, 2);
     let on_text = ["Add TODO text…", "Add provisional text…"];
-    assert_eq!(notes(&editor, cx), [&on_text[..], &["Link to entry…", "Don't link here", "Go to entry", "Open entry to the side"]].concat());
+    assert_eq!(labels(&editor, cx, 1), on_text);
+    assert_eq!(labels(&editor, cx, 2), ["Link to entry…", "Don't link here", "Go to entry", "Open entry to the side"]);
     set_cursor(&editor, cx, 15);
-    let on_word = [&on_text[..], &["Add “boatman” to Codex…", "Another name for…", "Link to entry…"]].concat();
-    assert_eq!(notes(&editor, cx), on_word, "a word, not a name");
+    let on_word = ["Add “boatman” to Codex…", "Another name for…", "Link to entry…"];
+    assert_eq!(labels(&editor, cx, 2), on_word, "a word, not a name");
 }
 
 #[gpui::test]

@@ -9,7 +9,7 @@ use jiff::tz::TimeZone;
 use jiff::Timestamp;
 
 use super::{Session, local_date, net_words};
-use crate::finding::FindingStatus;
+use crate::issue::IssueStatus;
 use crate::story::stale::prose_hash;
 use crate::{Project, Slug};
 
@@ -35,6 +35,16 @@ pub struct SceneRow {
     pub scene: Slug,
     pub state: ReviewState,
     pub date: Option<Date>,
+}
+
+impl Project {
+    pub fn review_state(&self, scene: &Slug, prose: &str) -> ReviewState {
+        match self.scene_review(scene) {
+            None => ReviewState::Pending,
+            Some((_, hash)) if hash == prose_hash(prose) => ReviewState::Reviewed,
+            Some(_) => ReviewState::Changed,
+        }
+    }
 }
 
 /// A missing split cannot be inferred from the net. In particular, adding
@@ -67,9 +77,8 @@ impl Words {
 #[derive(Debug, Clone, Default)]
 pub struct Day {
     pub counts: Counts,
-    /// All saves in the scope, whether or not a pass was running.
+    /// All saves in the scope.
     pub words: Words,
-    pub pass_words: Words,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -80,17 +89,15 @@ pub struct Report {
 }
 
 /// A book uses current membership, just like the word goal in the status
-/// bar. Project includes unplaced scenes. Without an active pass, show
-/// findings across all passes and leave the review queue empty.
+/// bar. Project includes unplaced scenes.
 pub struct Scope<'a> {
     project: &'a Project,
-    pass: Option<&'a Slug>,
     /// Distinguish scenes outside the book from old IDs we can no longer place.
     book: Option<HashMap<&'a str, bool>>,
 }
 
 impl<'a> Scope<'a> {
-    pub fn new(project: &'a Project, pass: Option<&'a Slug>, book: Option<&Slug>) -> Self {
+    pub fn new(project: &'a Project, book: Option<&Slug>) -> Self {
         let book = book.map(|id| {
             let mut membership: HashMap<_, _> = project.scenes().map(|(s, _)| (s.as_str(), false)).collect();
             for scene in project.structure.scenes_in(id) {
@@ -98,7 +105,7 @@ impl<'a> Scope<'a> {
             }
             membership
         });
-        Self { project, pass, book }
+        Self { project, book }
     }
 
     fn includes(&self, id: &str) -> bool {
@@ -106,28 +113,22 @@ impl<'a> Scope<'a> {
     }
 
     fn decisions(&self, mut count: impl FnMut(Option<Timestamp>, Decision)) {
-        if let Some(pass) = self.pass {
-            for (scene, _) in self.project.scenes() {
-                if self.includes(scene.as_str()) && let Some((at, _)) = self.project.scene_review(scene, pass) {
-                    count(Some(at), Decision::Reviewed);
-                }
+        for (scene, _) in self.project.scenes() {
+            if self.includes(scene.as_str()) && let Some((at, _)) = self.project.scene_review(scene) {
+                count(Some(at), Decision::Reviewed);
             }
         }
-        // Iterate IDs, not passages. A cross-book finding counts once in
-        // each book and still only once in the whole project.
         for (_, placed) in self.project.placed_findings() {
-            let f = placed.finding();
-            if self.pass.is_some_and(|p| f.status_pass.as_ref() != Some(p))
-                || !f.passages.iter().any(|p| self.includes(p.scene.as_str()))
-            {
+            let issue = placed.finding();
+            if self.book.is_some() && !issue.passages.iter().any(|p| self.includes(p.scene.as_str())) {
                 continue;
             }
-            let decision = match f.status {
-                FindingStatus::Resolved => Decision::Resolved,
-                FindingStatus::Dismissed => Decision::Dismissed,
-                FindingStatus::Open => continue,
+            let decision = match issue.status {
+                IssueStatus::Resolved => Decision::Resolved,
+                IssueStatus::Dismissed => Decision::Dismissed,
+                IssueStatus::Open => continue,
             };
-            count(f.status_changed.as_deref().and_then(|s| s.parse().ok()), decision);
+            count(issue.status_changed.as_deref().and_then(|s| s.parse().ok()), decision);
         }
     }
 
@@ -143,18 +144,13 @@ impl<'a> Scope<'a> {
     }
 
     pub fn scenes(&self, tz: &TimeZone) -> Vec<SceneRow> {
-        let Some(pass) = self.pass else { return Vec::new() };
         let project = self.project;
         project.structure.scenes().chain(project.unplaced_scenes())
             .filter(|id| self.includes(id.as_str()))
             .filter_map(|id| {
                 let scene = project.scene(id)?;
-                let review = project.scene_review(id, pass);
-                let state = match review {
-                    None => ReviewState::Pending,
-                    Some((_, hash)) if hash == prose_hash(scene.prose()) => ReviewState::Reviewed,
-                    Some(_) => ReviewState::Changed,
-                };
+                let review = project.scene_review(id);
+                let state = project.review_state(id, scene.prose());
                 Some(SceneRow { scene: id.clone(), state, date: review.map(|(at, _)| local_date(at, tz)) })
             })
             .collect()
@@ -170,16 +166,13 @@ impl<'a> Scope<'a> {
         });
         for session in sessions {
             let day = report.days.entry(local_date(session.start, tz)).or_default();
-            day.words.include(self.words(session, None));
-            if let Some(pass) = self.pass {
-                day.pass_words.include(self.words(session, Some(pass)));
-            }
+            day.words.include(self.words(session));
         }
         report
     }
 
-    fn words(&self, session: &Session, pass: Option<&Slug>) -> Words {
-        if self.book.is_none() && pass.is_none() {
+    fn words(&self, session: &Session) -> Words {
+        if self.book.is_none() {
             return Words::known(session.added, session.removed);
         }
         let mut all = Words::default();
@@ -188,9 +181,6 @@ impl<'a> Scope<'a> {
         for change in &session.changes {
             let words = Words::known(change.added, change.removed);
             all.include(words);
-            if pass.is_some_and(|p| change.pass.as_deref() != Some(p.as_str())) {
-                continue;
-            }
             if unknown(&change.scene) {
                 return Words { added: None, removed: None, net: None };
             }
@@ -201,9 +191,9 @@ impl<'a> Scope<'a> {
         if all == Words::known(session.added, session.removed) {
             return selected;
         }
-        // Old lines have no pass and may have no per-scene data at all.
+        // Old lines may have no per-scene data at all.
         let accounted = session.scenes.values().try_fold(0i64, |n, v| n.checked_add(*v));
-        let net = if pass.is_none() && !session.scenes.is_empty() && accounted == Some(session.net())
+        let net = if !session.scenes.is_empty() && accounted == Some(session.net())
             && !session.scenes.keys().any(|id| unknown(id))
         {
             session.scenes.iter().filter(|(id, _)| self.includes(id)).try_fold(0i64, |n, (_, v)| n.checked_add(*v))

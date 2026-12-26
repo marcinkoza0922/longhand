@@ -1,7 +1,6 @@
 //! Dated scene reviews. A log per scene follows its ID like annotations.
-//! A pass has at most one current decision, independent of its revision marks.
+//! The last valid decision wins, including older lines with a pass key.
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
@@ -16,7 +15,6 @@ pub(super) const REVIEWS_DIR: &str = "stats/reviews";
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Decision {
-    pass: Slug,
     #[serde(with = "crate::stats::rfc3339")]
     at: Timestamp,
     #[serde(flatten)]
@@ -31,7 +29,7 @@ enum Review {
 }
 
 #[derive(Default, Debug, PartialEq, Eq)]
-pub(super) struct SceneReviews(BTreeMap<Slug, Decision>);
+pub(super) struct SceneReviews(Option<Decision>);
 
 impl SceneReviews {
     pub(super) fn read(text: &str, path: &Path) -> (Self, Vec<Problem>) {
@@ -45,7 +43,7 @@ impl SceneReviews {
     }
 
     fn insert(&mut self, line: Decision) {
-        self.0.insert(line.pass.clone(), line);
+        self.0 = Some(line);
     }
 }
 
@@ -84,8 +82,8 @@ impl Project {
     }
 
     /// Date and prose hash of the current completed review, if any.
-    pub fn scene_review(&self, scene: &Slug, pass: &Slug) -> Option<(Timestamp, &str)> {
-        let decision = self.reviews.get(scene)?.0.get(pass)?;
+    pub fn scene_review(&self, scene: &Slug) -> Option<(Timestamp, &str)> {
+        let decision = self.reviews.get(scene)?.0.as_ref()?;
         match &decision.decision {
             Review::Finished { hash } => Some((decision.at, hash)),
             Review::Reopened => None,
@@ -94,10 +92,7 @@ impl Project {
 
     /// Record only a transition. Repeating Finish on unchanged text never
     /// moves a previous day's work into today.
-    pub fn set_scene_review(&mut self, scene: &Slug, pass: &Slug, finished: bool, at: Timestamp) -> Result<bool> {
-        if self.revision_pass(pass.as_str()).is_none() {
-            return Err(Error::Invalid(format!("there's no revision pass {pass}")));
-        }
+    pub fn set_scene_review(&mut self, scene: &Slug, finished: bool, at: Timestamp) -> Result<bool> {
         let prose = self.scene(scene).ok_or_else(|| no_scene(scene))?.prose();
         let decision = if finished {
             self.check_unchanged_on_disk(scene)?;
@@ -105,11 +100,11 @@ impl Project {
         } else {
             Review::Reopened
         };
-        let previous = self.reviews.get(scene).and_then(|r| r.0.get(pass));
+        let previous = self.reviews.get(scene).and_then(|r| r.0.as_ref());
         if previous.map_or(&Review::Reopened, |line| &line.decision) == &decision {
             return Ok(false);
         }
-        let line = Decision { pass: pass.clone(), at: crate::stats::to_second(at), decision };
+        let line = Decision { at: crate::stats::to_second(at), decision };
         let text = serde_json::to_string(&line).map_err(|e| Error::serialize("scene review", e))?;
         append_line(&self.reviews_path(scene), &text)?;
         self.reviews.entry(scene.clone()).or_default().insert(line);
@@ -118,14 +113,13 @@ impl Project {
 }
 
 impl Project {
-    /// A dataset includes reopened decisions and the last decisions for retired passes.
-    pub(crate) fn latest_reviews(&self, scene: &Slug) -> impl Iterator<Item = (&Slug, Timestamp, Option<&str>)> {
-        self.reviews.get(scene).into_iter().flat_map(|reviews| reviews.0.values()).map(|line| {
+    pub(crate) fn latest_review(&self, scene: &Slug) -> Option<(Timestamp, Option<&str>)> {
+        self.reviews.get(scene)?.0.as_ref().map(|line| {
             let hash = match &line.decision {
                 Review::Finished { hash } => Some(hash.as_str()),
                 Review::Reopened => None,
             };
-            (&line.pass, line.at, hash)
+            (line.at, hash)
         })
     }
 }

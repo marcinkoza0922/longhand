@@ -27,8 +27,9 @@ that require highlighted prose.
   opened (Bold with no scene open). The menu dispatches there, not to
   itself. The popup restores focus once on dismissal. A command that hides
   a focused panel can then move focus to the document or empty workspace.
-- **Selection.** Comment and Suggestion also require highlighted text in
-  the active scene. Move Selection to Cuts and Send Selection to Notes
+- **Selection.** Add Comment requires a passage in the active scene.
+  Suggest Change also works at the caret. In a Codex entry, both commands
+  can target selected text, a field or the whole entry. Move Selection to Cuts and Send Selection to Notes
   check for nonblank prose. The menu keeps the state it borrowed from
   the editor. The command checks the live passage again when it runs.
 - **Keyboard.** `F10`, or Alt pressed and released alone, moves the keyboard
@@ -77,12 +78,11 @@ Clear formatting, Use Theme Colors on Screen · Quote (`Ctrl+Alt+Q`), Scene Brea
 (`Ctrl+Alt+J`), Toolbars (Formatting Toolbar, Editorial Toolbar) · Split Pane…, Open Item in Other Pane, Close Pane
 (`Ctrl+W`, enabled when two panes are shown) · Corkboard (`Ctrl+Alt+V C`), Outline (`Ctrl+Alt+V O`), Threads
 (`Ctrl+Alt+V G`), Continuous Draft (`Ctrl+Alt+V R`) · Timeline
-(`Ctrl+Alt+V T`), Knowledge Matrix (`Ctrl+Alt+V K`), Findings
-(`Ctrl+Alt+V F`), Progress (`Ctrl+Alt+V P`), History (`Ctrl+Shift+H`) · Focus
+(`Ctrl+Alt+V T`), Knowledge Matrix (`Ctrl+Alt+V K`), Progress (`Ctrl+Alt+V P`), History (`Ctrl+Shift+H`) · Focus
 Mode (`Ctrl+Alt+Z`),
 Review Mode, Typewriter Scrolling (panels, modes and typewriter scrolling
 are checked while active), Marks ▸ Hide All Marks (`Ctrl+Alt+H`),
-Entry Links, Comments, Suggestions, Findings, Revision Marks, Spelling and
+Entry Links, Comments, Suggestions, Issues, Previous Edits, Spelling and
 Grammar, Zoom ▸ Zoom In (`Ctrl+=`), Zoom Out (`Ctrl+-`), Reset Zoom
 (`Ctrl+0`) · Color Theme… (`Ctrl+K Ctrl+T`), Keymap ▸ Standard, Helix, Vim
 (checked: the active one).
@@ -97,13 +97,13 @@ Editor, Other Pane (`F6`), Inspector, Bottom Panel (`Ctrl+1`–`Ctrl+4`).
 **Story.** Replaces the former Project, Codex and Revise menus: New Codex Entry
 (`Ctrl+Alt+E`) · Link to Entry… (`Ctrl+Alt+K`), Unlink Entry (`Ctrl+Alt+Shift+K`,
 enabled when the cursor is on a linked name), Review
-Mentions…, Mark Reviewed (`Ctrl+Alt+Enter`), Mark Up to Date · Highlight (`Ctrl+H`), Highlight Color…, Comment
-(`Ctrl+Alt+M`), Suggestion (`Ctrl+Alt+Shift+M`), Project Review (`Ctrl+Shift+R`),
-Spelling and Grammar (`Ctrl+Shift+D`), Revision Pass ▸ (Start, Stop,
-Finish/Reopen/Next Scene Review, Accept All/Rename/Recolor/Delete Pass),
-Findings ▸ (New/Add from selection, Resolve, Dismiss, Reopen, Delete),
-Proposals ▸ (Accept `Ctrl+Alt+A`, Reject `Ctrl+Alt+X`, Undo Agent Task…),
-Agent ▸ (Open Agent, Choose Agent… · Agent Instructions…) · Edit Structure…, Manage
+Mentions…, Mark Reviewed (`Ctrl+Alt+Enter`), Mark Up to Date · Highlight (`Ctrl+H`), Highlight Color…, Add Comment
+(`Ctrl+Alt+M`), Suggesting (checked in the active editor), Suggest Change (`Ctrl+Alt+Shift+M`), Issues (`Ctrl+Shift+R`),
+Spelling and Grammar (`Ctrl+Shift+D`), Mark Scene Reviewed, Reopen Scene Review,
+Next Scene to Review,
+Report Issue…, Add to Issue…, Resolve Issue, Dismiss Issue…, Reopen Issue, Delete Issue…,
+Accept Suggestion, Reject Suggestion,
+Agent ▸ (Undo Agent Task…, Open Agent, Choose Agent… · Agent Instructions…) · Edit Structure…, Manage
 Schemas…, Explore Manuscript Datasets….
 
 **Help.** Manual (`F1`), Search Manual (`Shift+F1`), Keyboard Reference
@@ -181,7 +181,6 @@ Settled while building it:
 - **The welcome screen** links to the manual, every command and Settings,
   with the active keymap's keys ([UI](README.md#the-welcome-screen)).
 - **The status bar is clickable.** The word count opens Progress, the
-  proposal count opens Project review, the revision pass opens Start Revision Pass,
   and a keymap or config problem opens a list of the problems (a click on
   one opens Settings at the setting, for config problems).
   Built: keymap and `config.toml` problems, which only went to the
@@ -191,7 +190,7 @@ Settled while building it:
   dialog, so it no longer says "see terminal". Opening Settings at the
   setting waits for the Settings page.
 - **A context menu in the editor**, on right-click and on the Menu key:
-  the fixes for the diagnostic under the cursor, then Comment, Suggestion,
+  the fixes for the diagnostic under the cursor, then annotations, followed by a separate Codex group with
   [Add to Codex and Another name for](../editor/entity-links.md#from-the-prose-to-the-codex)
   (milestone 20), Link to Entry, Don't Link Here, Go to Entry, then Cut, Copy,
   Paste, and [Split Scene Here](../editor/split-and-merge.md) (milestone 21).

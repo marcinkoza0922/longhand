@@ -18,9 +18,6 @@ impl SceneEditor {
             "scene_editor::ResolveComment" => {
                 (self.annotation_for_command(is_comment_thread, cx).is_some(), "on a comment in a scene")
             }
-            "scene_editor::ApplySuggestion" | "scene_editor::RejectSuggestion" => {
-                (self.suggestion_or_mark(cx).is_some(), "on a suggestion in a scene")
-            }
             "scene_editor::DeleteAnnotation" => {
                 (self.annotation_for_command(is_deletable, cx).is_some(), "on a comment or suggestion in a scene")
             }
@@ -38,11 +35,8 @@ impl SceneEditor {
                 (self.name_for_codex(cx).is_some(), "on a name that isn't in the Codex yet")
             }
             "scene_editor::GoToEntity" | "scene_editor::GoToEntityToSide" => (self.target_at(at).is_some_and(|t| t.is_name()), "on a linked name"),
-            "scene_editor::NextRevisionMark" | "scene_editor::PreviousRevisionMark" => {
-                (self.has_marks_to_visit(), "in a scene with revision marks")
-            }
             "scene_editor::AcceptRevisionMark" | "scene_editor::RevertRevisionMark" => {
-                (self.mark_for_command(cx).is_some(), "on a revision mark")
+                (self.mark_for_command(cx).is_some(), "on a previous edit")
             }
             "scene_editor::NextDiagnostic" | "scene_editor::PreviousDiagnostic" => {
                 (!issues.is_empty(), "where there are spelling or grammar issues")

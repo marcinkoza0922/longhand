@@ -111,6 +111,28 @@ fn undoing_an_agent_task() {
 }
 
 #[test]
+fn undo_entry_feedback_keeps_later_comments_and_decisions() {
+    use crate::review::Target;
+    let dir = tempfile::tempdir().unwrap();
+    let mut p = crate::Project::create(dir.path(), "Harbour").unwrap();
+    let id = p.create_entity(&crate::Slug::new("character").unwrap(), "Mara").unwrap();
+    let mut vcs = Vcs::open_or_init(dir.path()).unwrap();
+    commit(&mut vcs, &author());
+    let target = Target::Entry(id.clone());
+    let key = p.comment(&target, "agent:jo", "Check").unwrap();
+    p.comment(&target, "agent:jo", "Another").unwrap();
+    let task = commit(&mut vcs, &Author::agent("jo"));
+    p.resolve_thread(&key, true).unwrap();
+    p.comment(&target, "human", "Later").unwrap();
+    undo::plan(dir.path(), &task).unwrap().apply(dir.path()).unwrap();
+    let reopened = crate::Project::open(dir.path()).unwrap();
+    let notes = reopened.entry_annotations(&id).unwrap();
+    assert_eq!(notes.iter().count(), 2);
+    assert!(notes.iter().any(|(a, _)| a.body == "Later"));
+    assert!(notes.iter().any(|(a, _)| a.status == crate::annotation::Status::Resolved));
+}
+
+#[test]
 fn undo_removes_an_annotations_file_left_empty() {
     let (_dir, root, mut vcs) = setup();
     fs::write(root.join(SCENES_DIR).join("dockside.html"), "<body><p>The ship came in on the evening tide.</p></body>").unwrap();

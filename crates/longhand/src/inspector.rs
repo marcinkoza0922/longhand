@@ -141,6 +141,11 @@ pub struct EntityInfo {
 #[expect(clippy::large_enum_variant, reason = "held one at a time, not in bulk; boxing would only add indirection")]
 #[derive(Debug, Clone, PartialEq)]
 pub enum InspectorEvent {
+    Feedback(crate::sheet::FeedbackAction,Option<String>),
+    Decide(Rc<crate::story::issues_view::Row>,bool),
+    Proofread(Rc<crate::story::issues_view::Row>,crate::story::issues_view::Proofread),
+    Reply(longhand_core::review::ReviewKey),
+    ShowInIssues(longhand_core::review::ReviewKey),
     /// The writer edited the scene's metadata in the inspector.
     SceneMetaChanged(SceneMeta),
     /// The writer edited a section's synopsis in the inspector.
@@ -257,6 +262,10 @@ pub struct Inspector {
     more: bool,
     /// The open scene's annotations, when a scene is shown.
     annotations: Option<AnnotationList>,
+    review_field:Option<String>,
+    scene_review: Option<longhand_core::stats::revision::ReviewState>,
+    comparisons:HashMap<String,longhand_core::diff::Diff>,
+    feedback: Vec<Rc<crate::story::issues_view::Row>>,
     /// Focus handles for section headers and rows, in the order they're
     /// drawn; the first is always there, for [`Inspector::focus`].
     stops: Vec<FocusHandle>,
@@ -324,6 +333,10 @@ impl Inspector {
             draft: None,
             more,
             annotations: None,
+            review_field:None,
+            scene_review: None,
+            comparisons:Default::default(),
+            feedback: Vec::new(),
             stops: vec![cx.focus_handle().tab_stop(true)],
             next_stop: 0,
             _subscriptions: subscriptions,
@@ -332,6 +345,28 @@ impl Inspector {
 
     /// Show a subject. Called whenever the open item or the project changes;
     /// for the same scene, inputs the writer is editing keep their text.
+    pub(crate) fn set_scene_review(&mut self, state: Option<longhand_core::stats::revision::ReviewState>) {
+        self.scene_review = state;
+    }
+
+    pub(crate) fn set_review_field(&mut self,field:Option<String>,cx:&mut Context<Self>){
+        self.review_field=field;
+        cx.notify();
+    }
+    pub(crate) fn set_comparisons(&mut self, comparisons:HashMap<String,longhand_core::diff::Diff>){
+        self.comparisons=comparisons;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn saved_feedback_rows(&self) -> &[Rc<crate::story::issues_view::Row>] {
+        &self.feedback
+    }
+
+    pub fn set_feedback(&mut self, rows: Vec<Rc<crate::story::issues_view::Row>>, cx:&mut Context<Self>){
+        self.feedback=rows;
+        cx.notify();
+    }
+
     pub fn set_subject(&mut self, subject: Subject, cards: Cards, window: &mut Window, cx: &mut Context<Self>) {
         let same = self.subject.same_identity(&subject);
         self.cards = cards;
@@ -346,6 +381,7 @@ impl Inspector {
             self.sync_author(info.author.as_deref(), &info.inherited_author, !same, window, cx);
         }
         if !same {
+            self.review_field=None;
             self.draft = None;
             self.all_facts = false;
             self.expanded_facts.clear();

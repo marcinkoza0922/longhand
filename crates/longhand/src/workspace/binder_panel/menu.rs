@@ -8,7 +8,7 @@ use longhand_core::levels::Levels;
 use super::super::{
     DeleteItem, DismissFinding, EditEntityType, EditStructure, MakeFolder, ManageSchemas,
     MergeWithNextScene, MoveNote, MoveTo, MoveToCodex, MoveToGroup, MoveToNotes, NewCalendar, NewEvent, NewFinding,
-    OpenCollate, OpenCorkboard, OpenFindings, OpenItem, OpenKnowledge, OpenOutline, OpenReading, OpenThreads,
+    OpenCollate, OpenCorkboard, OpenIssues, OpenItem, OpenKnowledge, OpenOutline, OpenReading, OpenThreads,
     OpenTimeline, OpenToSide, RenameItem, ReopenFinding, ResolveFinding, SetHint, SetNoteTemplate, ToggleEmptyTypes,
     ToggleExcluded, TrackCodexFact, Workspace,
 };
@@ -212,10 +212,10 @@ fn row_menu(
             .menu("Open knowledge matrix", Box::new(OpenKnowledge))
             .separator()
             .menu("Select fact…", Box::new(TrackCodexFact)),
-        Some(BinderRef::View(binder::StoryView::Findings)) => menu
-            .menu("Open findings", Box::new(OpenFindings))
+        Some(BinderRef::View(binder::StoryView::Issues)) => menu
+            .menu("Open issues", Box::new(OpenIssues))
             .separator()
-            .menu("New finding from selection…", Box::new(NewFinding)),
+            .menu("Report issue…", Box::new(NewFinding)),
         Some(BinderRef::Calendar(_)) => match (ctx.calendar_renamable, ctx.calendar_deletable) {
             (true, true) => {
                 menu.menu("Rename…", Box::new(RenameItem)).separator().menu("Delete…", Box::new(DeleteItem))

@@ -23,6 +23,7 @@ impl SceneEditor {
     /// `[` (curly quotes when `[editor] autocorrect` is on). Runs in the
     /// capture phase before the text input replaces the selection.
     pub(super) fn on_wrap_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.suggesting.is_some() { return; }
         if self.modal.mode != Mode::Insert || !self.text_focused(window, cx) {
             return;
         }

@@ -75,7 +75,7 @@ impl SceneAnnotations {
         self
     }
 
-    fn append(&mut self, item: Annotation, range: Option<Range<usize>>) {
+    pub(super) fn append(&mut self, item: Annotation, range: Option<Range<usize>>) {
         self.lines.push(Line::Parsed(self.items.len()));
         self.items.push(item);
         self.ranges.push(range);

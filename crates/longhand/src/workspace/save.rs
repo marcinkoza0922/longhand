@@ -12,6 +12,11 @@ use crate::zoom::Zoom;
 
 impl Workspace {
     pub(super) fn on_save(&mut self, _: &Save, window: &mut Window, cx: &mut Context<Self>) {
+        let focused = self.prose_editor(cx).filter(|e| e.read(cx).is_focused(window, cx));
+        if !self.flush_typing(cx) { return; }
+        if let Some(editor) = focused {
+            editor.update(cx, |editor, cx| editor.focus(window, cx));
+        }
         if let Some(Doc::Entity(sheet)) = self.pane.open.as_ref().map(|o| &o.doc)
             && !sheet.read(cx).is_view_mode()
         {
@@ -168,7 +173,7 @@ impl Workspace {
             }
             Doc::Timeline(_)
             | Doc::Knowledge(_)
-            | Doc::Findings(_)
+            | Doc::Issues(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
             | Doc::Research(_) | Doc::Manual(_)
@@ -315,7 +320,7 @@ impl Workspace {
             }
             Doc::Timeline(_)
             | Doc::Knowledge(_)
-            | Doc::Findings(_)
+            | Doc::Issues(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
             | Doc::Research(_) | Doc::Manual(_)
@@ -366,7 +371,6 @@ impl Workspace {
             views: self.current_view_states(cx),
             story_view: Some(self.story_doc.views.last.key().to_owned()),
             manuscript_view: Some(self.manuscript_doc.last.key().to_owned()),
-            revision_pass: self.revision_pass.clone(),
             progress: self.writing.progress.clone(),
             session: self.writing.running.clone(),
             export: self.export_state.clone(),
@@ -391,7 +395,7 @@ impl Workspace {
             let (key, state) = match &open.doc {
                 Doc::Timeline(v) => (StoryView::Timeline.key(), v.read(cx).view_state()),
                 Doc::Knowledge(v) => (StoryView::Knowledge.key(), v.read(cx).view_state()),
-                Doc::Findings(v) => (StoryView::Findings.key(), v.read(cx).view_state()),
+                Doc::Issues(v) => (StoryView::Issues.key(), v.read(cx).view_state()),
                 Doc::Manuscript(doc) => (doc.view().key(), doc.view_state(cx)),
                 Doc::Manual(v) => (manual::VIEW_KEY, manual::view_state(&v.read(cx).location())),
                 Doc::Scene(_)

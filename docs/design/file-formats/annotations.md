@@ -1,7 +1,8 @@
 # Annotations
 
 Annotations are stored **outside the scene file**, one JSONL file per scene,
-in the style of the W3C Web Annotation text-quote selector.
+in the style of the W3C Web Annotation text-quote selector. Codex feedback uses
+`entry-annotations/<entry>.jsonl` with [typed locations](../improvements/unified-review/records.md#locations).
 
 ```json
 {"id":"a7f3","kind":"comment","author":"agent:claude","created":"2026-12-13T10:02:00Z",
@@ -15,12 +16,12 @@ in the style of the W3C Web Annotation text-quote selector.
 
 Kinds:
 - `comment`: a margin note.
-- `suggestion`: carries a `replacement` and has an **Apply** button. Apply
-  only works if the anchored text still matches exactly; otherwise it asks.
+- `suggestion`: carries a `replacement` and has an **Accept** button. Acceptance
+  requires an unambiguous match to the original passage or insertion point.
 - `link`: a manual entity link, optionally targeting a specific Codex `field`
   (and `field_value` for list items such as `aliases`).
 - `no-link`: suppresses an automatic link.
-- `revision`: a revision-pass mark (see [Revision tools](../revision-tools.md)).
+- `revision`: a retained previous edit (see [Revision tools](../revision-tools.md)).
 - `todo` and `provisional`: draft marks on scene prose that stay in the
   collated manuscript and exports, flagged with a warning in Collate and
   Export. Clearly distinguished in the editor (enclosed in a rounded,
@@ -56,7 +57,7 @@ Kinds:
 
 **In the app** (milestone 4):
 
-- Annotations belong to scenes only. A project loads every scene's
+- A project loads every scene's
   annotations when it opens and attaches them to the prose, so `link` and
   `no-link` overrides apply in the mention index for every scene, not only
   the open one. A line that doesn't parse is reported as a problem and kept
@@ -70,8 +71,15 @@ Kinds:
 - A [returned draft](../improvements/returned-drafts.md) adds a
   `returned` object with the `submission` UUID, `file_blake3`, stable
   `item` fingerprint and original `anchor`. A suggested insertion has
-  an empty quote. Apply checks the original target even after a save
+  an empty quote. Accept checks the original target even after a save
   refreshes the live anchor. An unsafe replacement stays pending.
+- Format 13 saves the original suggestion target as `expected`. For older
+  records capture the returned anchor or saved anchor before attaching to
+  live text. Write it on the next annotation save. Decisions add
+  `decided_at`. A suggestion can carry an `issue` slug.
+- The core also reads `entry-annotations/<entry>.jsonl` for comments,
+  replies and text suggestions. See [Review records](../improvements/unified-review/records.md)
+  for the slot and evidence fields.
 - **Threads**: a reply is a `comment` with `reply_to` set to the first
   comment's id and no anchor of its own. Resolving resolves the thread.
 - **Re-anchoring.** An edit before an anchored range shifts it; an edit
@@ -93,12 +101,12 @@ Kinds:
     instead.
   - Saving new prose re-attaches the scene's annotations in memory the
     same way; the editor then saves them with their exact ranges.
-- New comments and suggestions require selected prose in the active scene.
+- Scene comments and explicit replacements use the selected prose. Suggesting can also start at a cursor.
   The prompt quotes the passage as displayed, while the anchor and the
   replacement field keep the source text. Replies still work at the cursor.
 - In the editor, a comment's range gets a faint background and a gutter
   icon; a suggestion shows its replacement struck-through-and-inserted on
-  hover, with **Apply** and **Reject**. Annotations for the open scene are
+  hover, with **Accept** and **Reject**. Annotations for the open scene are
   listed in the inspector (with the orphans, each with **Place at
   selection**) and in the annotation picker. Comments and suggestions
   hidden by `resolved`, `applied` or `rejected` are kept in the file and
@@ -119,12 +127,10 @@ Kinds:
 - `link` and `no-link` are made from the editor ("Link selection to
   entity…", "Don't link here") and removed from the hover card.
 - Keys: in Helix and Vim, annotation commands are a `leader c` group
-  (`c` comment, `s` suggest, `r` reply, `d` resolve, `a` apply, `x`
+  (`c` comment, `s` suggest, `r` reply, `d` resolve, `a` accept, `x`
   reject, `l` link, `n` don't link, `u` remove link, `D` delete), `]c`/`[c`
   move between them, and `leader A` opens the annotation picker (`leader a`
   is "fix diagnostic", as code actions are in Helix). In Standard they are
   `Ctrl+Alt+…` chords (`M` comment, `Shift+M` suggest, `.`/`,` next and
   previous) and `Ctrl+Shift+O` opens the picker.
-- **Project review** in the [bottom panel](../ui/README.md#layout) also
-  lists readers', agents' and Harper's open notes across all scenes, and the open
-  scene's diagnostics.
+- [Issues](../improvements/unified-review/issues-page.md) opens in the editor and lists feedback and checks across the selected scope.

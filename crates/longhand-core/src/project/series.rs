@@ -90,6 +90,14 @@ impl Project {
         goals
     }
 
+    pub fn effective_stage(&self, book: Option<&Slug>) -> crate::levels::Stage {
+        self.explicit_stage(book).unwrap_or_default()
+    }
+
+    pub(crate) fn explicit_stage(&self, book: Option<&Slug>) -> Option<crate::levels::Stage> {
+        self.book_settings(book).and_then(|b| b.stage).or(self.manifest.manuscript.stage)
+    }
+
     pub fn effective_style(&self, book: Option<&Slug>) -> crate::manifest::StyleSettings {
         let base = &self.manifest.manuscript.style;
         match self.book_settings(book) {

@@ -216,7 +216,7 @@ impl Workspace {
     /// without switching the tab the writer chose.
     pub(super) fn select_in_current_tab(&self, item: &BinderRef, cx: &mut Context<Self>) {
         let id = match item {
-            BinderRef::View(binder::StoryView::Progress | binder::StoryView::Findings)
+            BinderRef::View(binder::StoryView::Progress | binder::StoryView::Issues)
             | BinderRef::Finding(_)
             | BinderRef::Manual
             | BinderRef::Settings
@@ -296,6 +296,8 @@ impl Workspace {
         let this = cx.entity().downgrade();
         v_flex()
             .size_full()
+            .min_h_0()
+            .overflow_hidden()
             .key_context(BINDER_CONTEXT)
             .bg(theme.sidebar)
             .text_color(theme.sidebar_foreground)
@@ -475,6 +477,7 @@ impl Workspace {
                 }),
                 cx,
             ))
+            .child(self.editorial_row(cx))
     }
 }
 

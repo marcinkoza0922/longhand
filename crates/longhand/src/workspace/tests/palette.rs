@@ -37,8 +37,8 @@ fn familiar_searches_find_the_renamed_views(cx: &mut TestAppContext) {
         ("read", "Continuous draft"),
         ("Read the manuscript", "Continuous draft"),
         ("review mode", "Review mode"),
-        ("review", "Project review"),
-        ("review proposals", "Project review"),
+        ("review", "Open issues"),
+        ("review proposals", "Open issues"),
     ] {
         cx.simulate_keystrokes("ctrl-shift-p");
         cx.run_until_parked();
@@ -100,18 +100,18 @@ fn commands_that_cannot_run_are_dimmed_and_last(cx: &mut TestAppContext) {
     let all = section(&listed(cx), "All commands");
     let dimmed = all.iter().position(|row| row.starts_with('(')).unwrap();
     assert!(all[dimmed..].iter().all(|row| row.starts_with('(')), "after everything that runs: {all:?}");
-    for here in ["Bold", "New scene…", "Move to…"] {
+    for here in ["Bold", "New scene…", "Move to…", "Suggest change…"] {
         assert!(all[..dimmed].contains(&here.to_owned()), "{here} runs in a scene");
     }
     for elsewhere in [
         "(Timeline: switch order (story, reading, both))",
         "(Change entry type…)",
         "(Add comment…)",
-        "(Suggest a replacement…)",
+
         "(Reply to comment…)",
-        "(Accept selected proposal)",
-        "(Next revision mark)",
-        "(Delete finding…)",
+        "(Accept suggestion)",
+        "(Reopen scene review)",
+        "(Delete issue…)",
     ] {
         assert!(all[dimmed..].contains(&elsewhere.to_owned()), "{elsewhere} can't run in a scene: {all:?}");
     }
@@ -154,7 +154,7 @@ fn a_command_that_is_not_dimmed_does_not_ask_for_a_selection(cx: &mut TestAppCon
     select(&workspace, 0..0, cx);
     let all = section(&listed(cx), "All commands");
     cx.simulate_keystrokes("escape");
-    for title in ["Edit type", "Choose note template…", "Move note to Codex…", "Restore selected version…", "Dismiss finding…"] {
+    for title in ["Edit type", "Choose note template…", "Move note to Codex…", "Restore selected version…", "Dismiss issue…"] {
         assert!(all.contains(&format!("({title})")), "{title} is dimmed: {all:?}");
     }
 }

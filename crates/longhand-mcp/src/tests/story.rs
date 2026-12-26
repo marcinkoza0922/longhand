@@ -54,9 +54,9 @@ fn file(h: &Harness, path: &str) -> String {
     fs::read_to_string(h.root.join(path)).unwrap()
 }
 
-/// The proposal id in a write's text: "… proposal `p-…` …".
+/// The proposal id in a write's text: "… suggestion `p-…` …".
 fn proposal_id(text: &str) -> String {
-    let at = text.find("proposal `p-").expect("a proposal") + "proposal `".len();
+    let at = text.find("suggestion `p-").expect("a proposal") + "suggestion `".len();
     text[at..].split('`').next().unwrap().to_owned()
 }
 
@@ -84,6 +84,13 @@ fn check_schema(schema: &Value, at: &str) {
         match key.as_str() {
             "type" => {}
             "description" => assert!(value.is_string(), "{at}: description"),
+            "minLength" => assert!(types.contains(&"string") && value.is_u64()),
+            "oneOf" => {
+                for sub in value.as_array().unwrap() {
+                    check_schema(sub, at);
+                }
+            }
+            "not" => check_schema(value, at),
             "minimum" => assert!(value.is_number(), "{at}: minimum"),
             "maximum" => {
                 let max = value.as_f64().unwrap_or_else(|| panic!("{at}: maximum must be numeric"));
@@ -99,7 +106,7 @@ fn check_schema(schema: &Value, at: &str) {
             "required" => {
                 for name in value.as_array().unwrap_or_else(|| panic!("{at}: required")) {
                     let name = name.as_str().unwrap();
-                    assert!(object.get("properties").and_then(|p| p.get(name)).is_some(), "{at}: requires {name}");
+                    assert!(object.get("properties").is_none_or(|p| p.get(name).is_some()), "{at}: requires {name}");
                 }
             }
             "additionalProperties" => match value {
@@ -150,7 +157,7 @@ fn every_tool_has_a_valid_schema() {
     };
     for name in ["upsert_event", "upsert_fact", "upsert_thread"] {
         let text = description(name);
-        for needle in ["`sources`", "proposal", "`human`", "null removes"] {
+        for needle in ["`sources`", "suggestion", "`human`", "null removes"] {
             assert!(text.contains(needle), "{name} lacks {needle}: {text}");
         }
     }

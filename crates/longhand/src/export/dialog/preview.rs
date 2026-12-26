@@ -192,7 +192,7 @@ impl ExportDialog {
             "No cover image"
         };
         column = column.child(note(cover.into()));
-        column = column.child(note("Comments, suggestions, cuts and revision marks stay private.".into()));
+        column = column.child(note("Comments, suggestions, cuts and previous edits stay private.".into()));
         if let Some(workspace) = self.workspace.upgrade() {
             let project = workspace.read(cx).project();
             let mut counts = longhand_core::collation::DraftMarkCounts::default();

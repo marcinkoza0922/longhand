@@ -99,6 +99,9 @@ impl SceneEditor {
         if self.read_only == read_only {
             return;
         }
+        if read_only && self.suggesting() && self.typed_change(true, cx).is_none() {
+            self.set_suggesting(None, cx);
+        }
         self.read_only = read_only;
         self.state.update(cx, |state, cx| state.set_readonly_preserving_history(read_only, cx));
         self.hide_card(cx);

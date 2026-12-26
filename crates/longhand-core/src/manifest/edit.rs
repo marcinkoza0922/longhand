@@ -1,5 +1,5 @@
 //! Small changes to settings files. Keep the writer's spelling, comments
-//! and unknown keys, including on individual revision passes and templates.
+//! and unknown keys, including on individual templates.
 
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, TableLike, Value};
 
@@ -70,8 +70,7 @@ pub(crate) fn section(text: &str, name: &str, before: &toml::Table, after: &toml
         if before.get(key) == Some(value) {
             continue;
         }
-        if ((name == "revision" && key == "passes")
-            || (name == "manuscript" && key == "field")
+        if ((name == "manuscript" && key == "field")
             || (name == "templates" && matches!(key.as_str(), "chapters" | "scenes")))
             && !inline
             && !table.get(key).is_some_and(Item::is_array)

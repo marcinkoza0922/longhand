@@ -177,12 +177,12 @@ fn commits_only_the_given_paths() {
     // deletes one.
     fs::write(root.join(SCENES_DIR).join("dockside.html"), "The writer's edit.").unwrap();
     fs::write(root.join("codex/characters/mara.md"), "Mara").unwrap();
-    fs::create_dir_all(root.join("proposals")).unwrap();
-    fs::write(root.join("proposals/p-1.toml"), "id = 'p-1'").unwrap();
+    fs::create_dir_all(root.join("suggestions")).unwrap();
+    fs::write(root.join("suggestions/p-1.toml"), "id = 'p-1'").unwrap();
     fs::remove_file(root.join("codex/characters/tobin.md")).unwrap();
 
     let agent = Author::agent("claude-code");
-    let paths = ["codex/characters/mara.md", "./proposals/p-1.toml", "codex/characters/tobin.md", "notes/never-written.md"];
+    let paths = ["codex/characters/mara.md", "./suggestions/p-1.toml", "codex/characters/tobin.md", "notes/never-written.md"];
     let out = vcs
         .commit_paths(&paths, "Codex pass\n\n- Created mara", &agent, Some(&author()), &limits)
         .unwrap();
@@ -190,7 +190,7 @@ fn commits_only_the_given_paths() {
     assert_eq!(out.summary.as_deref(), Some("Codex pass"));
     assert_eq!(head_blob(&root, "manuscript/scenes/dockside.html").as_deref(), Some("The ship came in."));
     assert_eq!(head_blob(&root, "codex/characters/mara.md").as_deref(), Some("Mara"));
-    assert!(head_blob(&root, "proposals/p-1.toml").is_some());
+    assert!(head_blob(&root, "suggestions/p-1.toml").is_some());
     assert_eq!(head_blob(&root, "codex/characters/tobin.md"), None);
 
     // Nothing new among the paths: no commit, though the scene changed.

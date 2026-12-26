@@ -1,5 +1,7 @@
 # Simplicity (milestone 19, done)
 
+[Unified review](unified-review/README.md) supersedes the feedback workflow, vocabulary and tool names in this historical description.
+
 Less on screen until it is wanted. Nothing was removed: every command keeps
 its place in the palette, and no file format changed. What was decided is in
 the part of the design each belongs to; this is why, and what was settled on

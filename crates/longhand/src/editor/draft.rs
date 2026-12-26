@@ -222,6 +222,7 @@ impl SceneEditor {
     }
 
     pub fn format_draft(&mut self, change: &Change, window: &mut Window, cx: &mut Context<Self>) {
+        if self.block_suggesting(cx) { return; }
         let selection = self.state.read(cx).selected_range();
         if selection.is_empty() {
             match change {

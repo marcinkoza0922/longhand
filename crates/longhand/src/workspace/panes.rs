@@ -33,7 +33,7 @@ impl Workspace {
             Some(Doc::Note(note)) => note.focus(window, cx),
             Some(Doc::Timeline(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::Knowledge(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
-            Some(Doc::Findings(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
+            Some(Doc::Issues(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::Record(sheet)) => sheet.update(cx, |sheet, cx| sheet.focus(window, cx)),
             Some(Doc::Calendar(editor)) => editor.update(cx, |editor, cx| editor.focus(window, cx)),
             Some(Doc::Research(v)) => v.read(cx).focus.clone().focus(window, cx),
@@ -74,6 +74,8 @@ impl Workspace {
             bottom_panel: self.show_bottom_panel,
             focus_mode: self.in_focus_mode(),
             review_mode: self.in_review_mode(),
+            suggesting: self.suggesting_source(cx).is_some_and(|(_, editor)| editor.read(cx).suggesting()),
+            can_suggest: self.suggesting_source(cx).is_some_and(|(_, editor)| editor.read(cx).can_suggest()),
             typewriter: cx.try_global::<crate::config::Config>().is_some_and(|c| c.editor.typewriter),
             has_cuts,
             two_panes: self.shows_both(),
@@ -97,7 +99,7 @@ impl Workspace {
             }
             Some(Doc::Timeline(v)) => v.clone().into_any_element(),
             Some(Doc::Knowledge(v)) => v.clone().into_any_element(),
-            Some(Doc::Findings(v)) => v.clone().into_any_element(),
+            Some(Doc::Issues(v)) => v.clone().into_any_element(),
             Some(Doc::Record(sheet)) => sheet.clone().into_any_element(),
             Some(Doc::Calendar(editor)) => editor.clone().into_any_element(),
             Some(Doc::Research(v)) => v.clone().into_any_element(),
@@ -231,6 +233,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_import_manuscript))
             .on_action(cx.listener(Self::on_compare_returned_draft))
             .on_action(cx.listener(Self::on_add_comment))
+            .on_action(cx.listener(Self::on_suggesting))
             .on_action(cx.listener(Self::on_add_suggestion))
             .on_action(cx.listener(Self::on_mark_as_todo))
             .on_action(cx.listener(Self::on_mark_as_provisional))
@@ -255,7 +258,6 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_focus_inspector))
             .on_action(cx.listener(Self::on_toggle_bottom_panel))
             .on_action(cx.listener(Self::on_focus_bottom_panel))
-            .on_action(cx.listener(Self::on_show_review))
             .on_action(cx.listener(Self::on_show_diagnostics))
             .on_action(cx.listener(Self::on_show_history))
             .on_action(cx.listener(Self::on_restore_version))
@@ -265,8 +267,8 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_version_control_settings))
             .on_action(cx.listener(Self::on_add_research))
             .on_action(cx.listener(Self::on_large_files))
-            .on_action(cx.listener(Self::on_accept_proposal))
-            .on_action(cx.listener(Self::on_reject_proposal))
+            .on_action(cx.listener(Self::on_accept_suggestion))
+            .on_action(cx.listener(Self::on_reject_suggestion))
             .on_action(cx.listener(Self::on_next_review_item))
             .on_action(cx.listener(Self::on_previous_review_item))
             .on_action(cx.listener(Self::on_help))
@@ -275,6 +277,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_keyboard_reference))
             .on_action(cx.listener(Self::on_open_settings))
             .on_action(cx.listener(Self::on_open_novel_settings))
+            .on_action(cx.listener(Self::on_retry_agent_instructions))
             .on_action(cx.listener(Self::on_toggle_focus_mode))
             .on_action(cx.listener(Self::on_toggle_typewriter))
             .on_key_down(cx.listener(Self::on_focus_mode_key))

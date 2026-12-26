@@ -35,6 +35,12 @@ impl Project {
                     let parsed = View::parse(&text).and_then(|v| {
                         if v.id == id { Ok(v) } else { Err(format!("Set id to “{id}” to match the file name.")) }
                     });
+                    let parsed = parsed.map_err(|error| {
+                        let name = text.parse::<toml::Table>().ok()
+                            .and_then(|table| table.get("name")?.as_str().map(str::to_owned))
+                            .unwrap_or_else(|| id.to_string());
+                        format!("“{name}” · {error}")
+                    });
                     (text, parsed)
                 }
                 Ok(None) => continue,

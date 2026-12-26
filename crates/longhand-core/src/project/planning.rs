@@ -1,7 +1,7 @@
 //! Validate a selection against a throwaway saved snapshot, then apply only
 //! the reviewed cells through the writer's checked save operations.
 
-use crate::proposal::{Proposal, Target};
+use crate::record_suggestion::{RecordSuggestion, Target};
 use crate::views::View;
 use crate::{Error, Project, Result, Slug};
 
@@ -17,26 +17,26 @@ impl Project {
                 Err(invalid("Custom manuscript fields have been removed."))
             }
             Target::Entity(_) | Target::EntityType(_) | Target::Event(_) | Target::Fact(_) | Target::Thread(_) => {
-                Err(invalid("Choose a planning proposal."))
+                Err(invalid("Choose a planning suggestion."))
             }
         }
     }
 
-    fn verify_plan(&self, p: &Proposal) -> Result<()> {
+    fn verify_plan(&self, p: &RecordSuggestion) -> Result<()> {
         if self.proposal(&p.id)? != *p {
-            return Err(invalid("The proposal changed. Review it again."));
+            return Err(invalid("The suggestion changed. Review it again."));
         }
         if self.planning_base(&p.target)? != p.base {
-            return Err(invalid(format!("{} changed since the proposal. Review the new value.", p.path)));
+            return Err(invalid(format!("{} changed since the suggestion. Review the new value.", p.path)));
         }
         self.check_evidence(p)
     }
 
     /// Only called on a private read snapshot. No writer or save command is reachable here.
-    pub(crate) fn stage(&mut self, plans: &[Proposal]) -> Result<()> {
+    pub(crate) fn stage(&mut self, plans: &[RecordSuggestion]) -> Result<()> {
         for (i, p) in plans.iter().enumerate() {
             if plans.iter().take(i).any(|prior| prior.target == p.target) {
-                return Err(invalid("Choose only one proposal for each target."));
+                return Err(invalid("Choose only one suggestion for each target."));
             }
             self.verify_plan(p)?;
         }
@@ -53,7 +53,7 @@ impl Project {
         Ok(())
     }
 
-    pub fn validate_planning(&self, plans: &[Proposal]) -> Result<()> {
+    pub fn validate_planning(&self, plans: &[RecordSuggestion]) -> Result<()> {
         let mut snapshot = Self::saved_snapshot(self.root())?;
         snapshot.stage(plans)?;
         if snapshot.structure.scenes().ne(self.structure.scenes())
@@ -70,17 +70,17 @@ impl Project {
         Ok(())
     }
 
-    pub fn accept_planning(&mut self, plans: &[Proposal]) -> Result<()> {
+    pub fn accept_planning(&mut self, plans: &[RecordSuggestion]) -> Result<()> {
         self.validate_planning(plans)?;
         for (i, p) in plans.iter().enumerate() {
             if let Err(e) = self.apply_plan(p) {
-                return Err(invalid(format!("Saved {i} of {} proposals. Stopped at {}. {e}", plans.len(), p.id)));
+                return Err(invalid(format!("Saved {i} of {} suggestions. Stopped at {}. {e}", plans.len(), p.id)));
             }
         }
         Ok(())
     }
 
-    fn apply_plan(&mut self, p: &Proposal) -> Result<()> {
+    fn apply_plan(&mut self, p: &RecordSuggestion) -> Result<()> {
         self.verify_plan(p)?;
         match &p.target {
             Target::View(_) => {
@@ -91,13 +91,13 @@ impl Project {
                 return Err(invalid("Custom manuscript fields have been removed."));
             }
             Target::Entity(_) | Target::EntityType(_) | Target::Event(_) | Target::Fact(_) | Target::Thread(_) => {
-                return Err(invalid("Choose a planning proposal."));
+                return Err(invalid("Choose a planning suggestion."));
             }
         }
-        self.reject_proposal(&p.id)
+        self.finish_decision(p, crate::record_suggestion::Decision::Accepted)
     }
 
-    pub fn assessment(&self, _target: &str, _item: &Slug, _key: &str) -> Option<Proposal> {
+    pub fn assessment(&self, _target: &str, _item: &Slug, _key: &str) -> Option<RecordSuggestion> {
         None
     }
 }

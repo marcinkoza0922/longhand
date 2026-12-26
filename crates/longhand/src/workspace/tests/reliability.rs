@@ -89,7 +89,7 @@ fn balanced_cut_and_paste_each_undo_in_one_step(cx: &mut TestAppContext) {
     cx.dispatch_action(Cut);
     cx.run_until_parked();
     assert_eq!(editor_text(&workspace, cx), "Mara *ran* early.");
-    assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), "*home* ");
+    assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), "home ");
     cx.dispatch_action(Paste);
     cx.run_until_parked();
     assert_eq!(editor_text(&workspace, cx), "Mara *ran* *home* early.");
@@ -97,6 +97,21 @@ fn balanced_cut_and_paste_each_undo_in_one_step(cx: &mut TestAppContext) {
     assert_eq!(editor_text(&workspace, cx), "Mara *ran* early.");
     keys(cx, "ctrl-z");
     assert_eq!(editor_text(&workspace, cx), original);
+}
+
+#[gpui::test]
+fn copy_keeps_break_markup_private(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    let source = "One.\n\\\n*Two.*\n\nThree.\\\nC:\\Folder";
+    cx.simulate_input(source);
+    select(&workspace, 0..source.len(), cx);
+    cx.dispatch_action(gpui_base::input::Copy);
+    cx.run_until_parked();
+    assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), "One.\n\nTwo.\n\nThree.\nC:\\Folder");
+    keys(cx, "backspace");
+    cx.dispatch_action(Paste);
+    cx.run_until_parked();
+    assert_eq!(editor_text(&workspace, cx), source);
 }
 
 #[gpui::test]
@@ -161,7 +176,7 @@ fn draft_keymap(cx: &mut TestAppContext, preset: Preset) {
     assert_eq!(editor_text(&workspace, cx), original);
     keys(cx, "ctrl-s");
     let project = Project::open(&root).unwrap();
-    assert_eq!(project.manifest.format, 6);
+    assert_eq!(project.manifest.format, longhand_core::manifest::REVIEW_FORMAT);
     assert_eq!(project.scenes().next().unwrap().1.prose(), original);
 }
 

@@ -30,7 +30,9 @@ pub const ITEM_FORMAT: u32 = 10;
 pub const COLLATION_FORMAT: u32 = 11;
 /// Manuscript images, plates, spreads, and the `Plate` collation hint.
 pub const IMAGE_FORMAT: u32 = 12;
-pub const FORMAT_VERSION: u32 = IMAGE_FORMAT;
+/// Issues, record suggestions and immutable text suggestion anchors.
+pub const REVIEW_FORMAT: u32 = 13;
+pub const FORMAT_VERSION: u32 = REVIEW_FORMAT;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Manifest {
@@ -61,9 +63,6 @@ pub struct Manifest {
     /// Word goals (`[goals]`).
     #[serde(default, skip_serializing_if = "Goals::is_default")]
     pub goals: Goals,
-    /// Revision passes (`[revision]`).
-    #[serde(default, skip_serializing_if = "RevisionSettings::is_default")]
-    pub revision: RevisionSettings,
     /// Export settings (`[export]`).
     #[serde(default, skip_serializing_if = "ExportSettings::is_default")]
     pub export: ExportSettings,
@@ -89,7 +88,7 @@ impl Manifest {
         let series = self.manuscript.levels.has_manuscripts();
         let message = match self.format {
             SINGLE_FORMAT if !series => return Ok(()),
-            DRAFT_FORMAT | TEMPLATE_FORMAT | FIELDS_FORMAT | 9 | ITEM_FORMAT | COLLATION_FORMAT | IMAGE_FORMAT => return Ok(()),
+            DRAFT_FORMAT | TEMPLATE_FORMAT | FIELDS_FORMAT | 9 | ITEM_FORMAT | COLLATION_FORMAT | IMAGE_FORMAT | REVIEW_FORMAT => return Ok(()),
             SERIES_FORMAT if series => return Ok(()),
             SINGLE_FORMAT => "a manuscript role requires project format 5".to_owned(),
             SERIES_FORMAT => "format 5 needs at least one manuscript level".to_owned(),
@@ -103,7 +102,7 @@ impl Manifest {
 
     pub fn new(title: impl Into<String>) -> Self {
         Self {
-            format: SINGLE_FORMAT,
+            format: FORMAT_VERSION,
             styles: Default::default(),
             templates: Default::default(),
             id: Uuid::new_v4(),
@@ -114,7 +113,6 @@ impl Manifest {
             language: LanguageSettings::default(),
             timeline: TimelineSettings::default(),
             goals: Goals::default(),
-            revision: RevisionSettings::default(),
             export: ExportSettings::default(),
             images: ImageOverrides::default(),
             extra: toml::Table::new(),
@@ -135,7 +133,7 @@ pub enum StartupOpen {
     /// The timeline.
     Timeline,
     /// The findings: plot holes, loose ends and the like.
-    Findings,
+    Issues,
     /// The corkboard: a card per scene.
     Corkboard,
     /// The outline: a table of the scenes.
@@ -218,40 +216,6 @@ impl ExportSettings {
     pub fn is_default(&self) -> bool {
         self == &Self::default()
     }
-}
-
-/// `[revision]` in `longhand.toml`: the project's revision passes
-/// (`docs/design/revision-tools.md`).
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct RevisionSettings {
-    /// Deleted passes can still be named by sessions, reviews and findings.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub retired_ids: Vec<crate::Slug>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub passes: Vec<RevisionPass>,
-    /// Keys this version doesn't know.
-    #[serde(flatten)]
-    pub extra: toml::Table,
-}
-
-impl RevisionSettings {
-    pub fn is_default(&self) -> bool {
-        self == &Self::default()
-    }
-}
-
-/// A named revision pass: edits made while it is active are marked with
-/// `revision` annotations that name its `id`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct RevisionPass {
-    pub id: crate::Slug,
-    pub name: String,
-    /// A semantic palette slot, `thread-1` … `thread-8`.
-    pub color: String,
-    /// Keys this version doesn't know.
-    #[serde(flatten)]
-    pub extra: toml::Table,
 }
 
 /// `[versioning]` in `longhand.toml`: limits that keep large files out of

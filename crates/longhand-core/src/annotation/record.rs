@@ -120,6 +120,15 @@ pub struct Annotation {
     /// `None` for a reply, which shares its thread's anchor.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub anchor: Option<Anchor>,
+    /// The text offered for replacement, before the live anchor moves.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expected: Option<Anchor>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub issue: Option<Slug>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decided_at: Option<String>,
+    #[serde(default, flatten)]
+    pub entry: Option<crate::review::EntryEvidence>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub body: String,
     /// For a suggestion, the proposed text. For a cut, the delimiters
@@ -163,6 +172,10 @@ impl Annotation {
             author: author.into(),
             created: now_rfc3339(),
             anchor: None,
+            expected: None,
+            issue: None,
+            decided_at: None,
+            entry: None,
             body: String::new(),
             replacement: None,
             target: None,

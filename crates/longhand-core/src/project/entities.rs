@@ -88,6 +88,7 @@ impl Project {
             remove_file_if_exists(&old_path)?;
         }
         *entity = updated;
+        self.reattach_entry(id);
         self.rebuild_events();
         Ok(())
     }
@@ -109,7 +110,11 @@ impl Project {
     }
 
     /// Like [`Self::save_entity`], but writes even if the file changed on disk.
-    pub fn overwrite_entity(&mut self, mut meta: EntityMeta, prose: &str) -> Result<()> {
+    pub fn overwrite_entity(&mut self, meta: EntityMeta, prose: &str) -> Result<()> {
+        self.write_entity(meta, prose, false)
+    }
+
+    pub(crate) fn write_entity(&mut self, mut meta: EntityMeta, prose: &str, reviewed: bool) -> Result<()> {
         let id = meta.id.clone();
         let path = self.entity_path(&id).ok_or_else(|| no_entity(&id))?;
         let entity = self.entities.get_mut(&id).expect("entity_path checked");
@@ -124,10 +129,21 @@ impl Project {
         let names_changed = link_names(old) != link_names(&meta);
         let display_name_changed = old.name != meta.name;
         let mut updated = entity.clone();
-        updated.set_meta(meta)?;
-        updated.set_prose(prose);
-        write_atomic(&path, updated.to_text().as_bytes())?;
+        if reviewed {
+            if old != &meta {
+                updated.set_reviewed_meta(meta)?;
+            }
+            if entity.prose() != prose {
+                updated.set_prose(prose);
+            }
+            crate::fsutil::write_checked(&path, Some(&entity.to_text()), &updated.to_text())?;
+        } else {
+            updated.set_meta(meta)?;
+            updated.set_prose(prose);
+            write_atomic(&path, updated.to_text().as_bytes())?;
+        }
         *entity = updated;
+        self.reattach_entry(&id);
         self.rebuild_events();
         if names_changed {
             self.rebuild_mentions();
@@ -200,6 +216,7 @@ impl Project {
             return Err(Error::Invalid(format!("an entry with the ID {new_id} already exists")));
         }
         // Check every file this touches before changing any of them.
+        let review = self.prepare_review_rename(id, new_id)?;
         let refs = self.references_to(id);
         let mut templates = self.manifest.templates.clone();
         let mut initial_povs = 0;
@@ -285,6 +302,7 @@ impl Project {
                 }
                 None => Ok(()),
             })
+            .and_then(|_| self.finish_review_rename(id, new_id, review))
             .and_then(|_| self.rename_entity_in_routes(id, new_id));
         self.rebuild_events();
         self.rebuild_mentions();
@@ -394,6 +412,7 @@ impl Project {
         let path = self.entity_path(id).ok_or_else(|| no_entity(id))?;
         remove_file_if_exists(&path)?;
         self.entities.remove(id);
+        self.reattach_entry(id);
         self.rebuild_events();
         self.rebuild_mentions();
         Ok(())
@@ -406,6 +425,9 @@ impl Project {
     /// Whether an entity, or a sheet file of any type, already has this id.
     pub(super) fn entity_id_taken(&self, id: &Slug) -> bool {
         self.entities.contains_key(id)
+            || self.entry_feedback_path(id).exists()
+            || self.findings_by_id().any(|f| f.finding().entries.iter().any(|p| &p.entry == id))
+            || self.record_target_reserved(id, true)
             || self.entity_types.iter().any(|(_, ty)| self.sheet_path(&ty.plural, id).exists())
     }
 

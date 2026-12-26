@@ -107,11 +107,11 @@ untouched. Check the warnings for content such as tables and objects.
   independently of any edit. Already applied and previously imported
   items need no further import.
 
-Choose **Add to Project review** or press **Ctrl+Enter**. **Escape** cancels.
-The returned file stays untouched. In [Project review](agents.md#project-review), press
-**Enter** on a note to open the passage. Reply, resolve, reject or
-apply there. Only **Apply** changes the prose. Undo reopens the
-suggestion. You can compare again without duplicating open or closed notes.
+Choose **Add to Issues** or press **Ctrl+Enter**. **Escape** cancels.
+[Issues](story.md#issues) opens at the first new item with **This import**
+selected. Choose **Reply…** or **Resolve** on a comment. Choose **Accept**
+to apply a suggestion or **Reject** to keep your wording. Undo reopens the
+suggestion. Comparing the file again skips previously imported items.
 
 ### What is exported
 <!-- keywords: exclude, leave out -->
@@ -119,7 +119,7 @@ suggestion. You can compare again without duplicating open or closed notes.
 - The parts, chapters and scenes of the manuscript, in the binder's order. Unplaced scenes are never exported.
 - [Templates](structure.md#templates) control chapter headings and breaks between scenes. Scene titles stay in the project. A scene with no text is left out, without a break of its own.
 - Italics, bold, block quotes, centered blocks, small caps and footnotes come along as you wrote them (see [the Markdown dialect](writing.md)). Footnotes are numbered through the whole book.
-- Never exported: synopses and other scene details, comments and suggestions, revision marks, the Codex and the story's events, facts and threads.
+- Never exported: synopses and other scene details, comments and suggestions, previous edits, the Codex and the story's events, facts and threads.
 
 **Scenes** chooses which scenes go in by their status: **All scenes**, **Outline and up**, **Draft and up**, **Revised and up** or **Final only**. A chapter left with no scene is left out, and so is a part left with no chapter. The line under it counts what will be exported: "12 chapters, 48 scenes, 84,210 words". The choice starts at the project's `include` setting (see [Export settings](#export-settings)).
 

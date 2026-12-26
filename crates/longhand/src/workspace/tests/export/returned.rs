@@ -8,7 +8,6 @@ use longhand_core::{Project, Slug};
 
 use super::super::open_with_root;
 use super::*;
-use crate::bottom_panel::{ReviewItem, Tab};
 use crate::ui_state::UiStateStore;
 
 const ORIGINAL: &str = "She *walked* home.[^a]\n\nThe rain stopped.\n\n[^a]: Late.";
@@ -57,16 +56,11 @@ fn compare(path: &Path, cx: &mut VisualTestContext) {
 }
 
 fn count(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> usize {
-    ws.update(cx, |ws, cx| {
-        ws.sync_bottom_panel(cx);
-        let panel = ws.bottom_panel.read(cx);
-        assert_eq!(panel.tab(), Tab::Review);
-        panel.review().iter().filter(|i| matches!(i, ReviewItem::Note(_))).count()
-    })
+    ws.update(cx,|ws,cx|{ws.refresh_feedback(cx);ws.story_doc.feedback.open_count()})
 }
 
 fn text(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> String {
-    ws.read_with(cx, |ws, cx| ws.annotated_editor(cx).unwrap().read(cx).text(cx))
+    ws.read_with(cx, |ws, cx| ws.annotated_editor(cx).map_or_else(||ws.project.scene(ws.project.structure.scenes().next().unwrap()).unwrap().prose().to_owned(),|e|e.read(cx).text(cx)))
 }
 
 #[gpui::test]
@@ -93,20 +87,24 @@ fn compare_cancel_review_reopen_reject_apply_undo_and_repeat(cx: &mut TestAppCon
     let (ws, cx) = open_with_root(cx, &root, UiStateStore::none());
     run(cx, "ctrl-shift-r");
     assert_eq!(count(&ws, cx), 2);
-    run(cx, "enter ctrl-alt-x");
+    run(cx, "ctrl-alt-x");
     assert_eq!(count(&ws, cx), 1);
     assert_eq!(text(&ws, cx), ORIGINAL);
-    run(cx, "ctrl-4 enter ctrl-alt-a");
+    run(cx, "ctrl-alt-a ctrl-s");
     assert_eq!(text(&ws, cx), ORIGINAL.replace("rain stopped", "rain finally stopped"));
     assert_eq!(count(&ws, cx), 0);
     run(cx, "ctrl-z ctrl-s");
     assert_eq!(text(&ws, cx), ORIGINAL);
     assert_eq!(count(&ws, cx), 1);
+    run(cx, "ctrl-shift-r ctrl-alt-x ctrl-s");
+    assert_eq!(count(&ws, cx), 0);
+    assert_eq!(text(&ws, cx), ORIGINAL);
     compare(&returned, cx);
     assert!(cx.debug_bounds("return-select").is_none());
     run(cx, "escape");
     let notes = Project::open(&root).unwrap().annotations(&id);
-    assert_eq!(notes.iter().map(|(a, _)| a.status).collect::<Vec<_>>(), [Status::Rejected, Status::Open]);
+    assert_eq!(notes.iter().map(|(a, _)| a.status).collect::<Vec<_>>(), [Status::Rejected, Status::Rejected]);
+    assert!(notes.iter().any(|(a, _)| a.author == "reader:Jo"));
     assert_eq!(fs::read(&returned).unwrap(), bytes);
 }
 
@@ -126,7 +124,7 @@ fn place_a_detached_reader_comment_and_reply(cx: &mut TestAppContext) {
     run(cx, "enter");
     run(cx, "ctrl-enter");
     assert_eq!(count(&ws, cx), 1);
-    run(cx, "enter ctrl-alt-r");
+    run(cx, "ctrl-shift-r enter ctrl-alt-r");
     cx.simulate_input("Tuesday");
     run(cx, "ctrl-enter ctrl-s");
     let notes = Project::open(&root).unwrap().annotations(&Slug::new("untitled-scene").unwrap());

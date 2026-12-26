@@ -25,8 +25,9 @@ const SCAFFOLD_DIRS: &[&str] = &[
     "codex/facts/groups",
     "threads",
     ANNOTATIONS_DIR,
-    crate::finding::FINDINGS_DIR,
-    crate::proposal::PROPOSALS_DIR,
+    crate::review::ENTRY_ANNOTATIONS_DIR,
+    crate::issue::ISSUES_DIR,
+    crate::record_suggestion::SUGGESTIONS_DIR,
     crate::note::NOTES_DIR,
     "research",
     "stats",
@@ -63,6 +64,7 @@ pub struct Project {
     /// Each annotations file as last read or written, to tell whether it
     /// changed on disk since.
     annotation_files: BTreeMap<Slug, String>,
+    entry_feedback: BTreeMap<Slug, feedback::Sidecar>,
     pub problems: Vec<Problem>,
     /// What [`Self::refresh`] last saw of each file.
     disk: refresh::DiskCache,
@@ -238,6 +240,7 @@ impl Project {
         } else {
             path.to_path_buf()
         };
+        review_format::check(&root)?;
         if initialize {
             crate::vcs::merge::recover(&root)?;
         }
@@ -247,6 +250,7 @@ impl Project {
         }
         let manifest: Manifest = read_toml(&manifest_path)?;
         manifest.check_format()?;
+        review_format::check_version(&root, manifest.format)?;
 
         let mut problems = Vec::new();
         let structure_path = root.join(STRUCTURE_FILE);
@@ -269,6 +273,7 @@ impl Project {
             mentions: MentionIndex::default(),
             annotations: BTreeMap::new(),
             annotation_files: BTreeMap::new(),
+            entry_feedback: BTreeMap::new(),
             problems: Vec::new(),
             disk: Default::default(),
             story: Default::default(),
@@ -290,6 +295,7 @@ impl Project {
             }
         }
         project.load_annotations(&mut problems);
+        project.load_entry_feedback(&mut problems);
         project.load_story(&mut problems);
         project.load_world(&mut problems);
         project.load_findings(&mut problems);
@@ -448,8 +454,17 @@ mod planning;
 mod items;
 mod annotations;
 mod entities;
+mod feedback;
 mod entity_types;
 pub use entity_types::{DeleteTypeEntries, DeleteTypeOutcome, TypeDeletionImpact};
+#[cfg(test)]
+pub(crate) fn older_format(project: Project) -> Project {
+    let path = project.root().join(MANIFEST_FILE);
+    let text = fs::read_to_string(&path).unwrap();
+    fs::write(path, text.replace("format = 13", "format = 4")).unwrap();
+    Project::open(project.root()).unwrap()
+}
+
 pub(crate) mod findings;
 mod mentions;
 pub(crate) mod notes;
@@ -457,13 +472,12 @@ pub use notes::EntityUses;
 mod refresh;
 mod replace;
 pub use refresh::ExternalChanges;
-mod revision;
 mod reviews;
-pub use revision::next_pass_color;
 mod scenes;
 mod templates;
 mod series;
 pub mod edition;
+mod review_format;
 pub(crate) mod sections;
 pub use sections::ChapterPlace;
 mod settings;

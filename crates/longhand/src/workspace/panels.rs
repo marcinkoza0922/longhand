@@ -163,7 +163,7 @@ impl Workspace {
                 | Doc::Record(_)
                 | Doc::Timeline(_)
                 | Doc::Knowledge(_)
-                | Doc::Findings(_),
+                | Doc::Issues(_),
             ) => true,
             Some(
                 Doc::Note(_)
@@ -356,7 +356,6 @@ impl Workspace {
 
     /// The editor, with the bottom panel under it when it's shown.
     fn render_center(&mut self, width: Pixels, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        self.bottom_panel.update(cx, |panel, cx| panel.set_width(width, cx));
         self.history_view.update(cx, |view, cx| view.set_width(width, cx));
         let (height, max) = self.bottom_height(window);
         let center_height = (window.viewport_size().height

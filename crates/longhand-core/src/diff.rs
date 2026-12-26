@@ -12,7 +12,7 @@ use similar::{Algorithm, DiffOp, TextDiff};
 
 use crate::Project;
 use crate::frontmatter;
-use crate::proposal::{Proposal, Target};
+use crate::record_suggestion::{RecordSuggestion, Target};
 
 /// Unchanged lines shown around a change.
 const CONTEXT_LINES: usize = 2;
@@ -34,12 +34,14 @@ pub struct Diff {
     pub hunks: Vec<Hunk>,
     /// Unchanged lines after the last hunk, not shown.
     pub skipped_after: usize,
+    /// For conflicting suggestions, show what changed between filing and review.
+    pub since_filing: Option<Box<Diff>>,
 }
 
 impl Diff {
     /// Nothing differs (as far as the diff shows).
     pub fn is_empty(&self) -> bool {
-        self.fields.is_empty() && self.hunks.is_empty()
+        self.fields.is_empty() && self.hunks.is_empty() && self.since_filing.is_none()
     }
 }
 
@@ -227,10 +229,32 @@ fn line<'a>(lines: &[&'a str], i: usize) -> &'a str {
 impl Project {
     /// What accepting a proposal would change: its target as it is now (or
     /// as it was, if it's gone) against the proposed text.
-    pub fn proposal_diff(&self, proposal: &Proposal) -> Diff {
+    pub fn proposal_diff(&self, proposal: &RecordSuggestion) -> Diff {
         let current = self.proposal_current_text(proposal).unwrap_or_else(|| proposal.base.clone());
+        if let Some(id) = proposal.entry_id()
+            && let Ok(updated) = self.merge_entry_suggestion(proposal, id) {
+            return entity(&current, &updated.to_text());
+        }
         match proposal.target {
-            Target::Entity(_) => entity(&current, &proposal.proposed),
+            Target::Entity(_) => {
+                // Keep the proposal's original field set visible even if another
+                // writer changed a value or edited an unrelated field.
+                let mut changes = entity(&proposal.base, &proposal.proposed);
+                let mut latest = entity(&proposal.base, &current);
+                latest.fields.retain(|f| changes.fields.iter().any(|change| change.key == f.key));
+                if changes.hunks.is_empty() {
+                    latest.hunks.clear();
+                }
+                if !latest.is_empty() {
+                    let mut proposed = entity(&current, &proposal.proposed);
+                    proposed.fields.retain(|f| changes.fields.iter().any(|change| change.key == f.key));
+                    changes.fields = proposed.fields;
+                    changes.hunks = proposed.hunks;
+                    changes.skipped_after = proposed.skipped_after;
+                    changes.since_filing = Some(Box::new(latest));
+                }
+                changes
+            },
             Target::EntityType(_) | Target::Field { .. } | Target::FieldValue { .. } | Target::View(_) => lines(&current, &proposal.proposed),
             Target::Event(_) => {
                 if proposal.proposed.trim_start().starts_with("---") {

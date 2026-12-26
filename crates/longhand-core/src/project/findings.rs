@@ -1,10 +1,10 @@
-//! The project's findings (`findings/<id>.toml`,
+//! The project's findings (`issues/<id>.toml`,
 //! `docs/design/ui/views/findings.md`): loading them, placing their
 //! passages in the scenes' prose, and saving them without losing what
 //! someone else wrote.
 //!
 //! [`FindingStore`] keeps each finding twice: as its file was last read or
-//! written, and placed ([`PlacedFinding`]), whose anchors follow the prose.
+//! written, and placed ([`PlacedIssue`]), whose anchors follow the prose.
 //! Conflicts compare the file with the first, so an anchor that moved in
 //! memory is never taken for someone else's change.
 
@@ -13,15 +13,15 @@ use std::ops::Range;
 use std::path::PathBuf;
 
 use super::{Problem, files_with_extension, no_scene, read_if_exists, remove_file_if_exists};
-use crate::finding::{FINDINGS_DIR, Finding, FindingKind, FindingStatus, Passage, PlacedFinding, ScenePassage, id_base};
-use crate::fsutil::{read_to_string, write_atomic};
+use crate::issue::{ISSUES_DIR, Issue, IssueKind, IssueStatus, Passage, PlacedIssue, ScenePassage};
+use crate::fsutil::{read_to_string, write_checked};
 use crate::{Error, Project, Result, Slug};
 
 #[derive(Debug, Default)]
 pub(super) struct FindingStore {
-    placed: BTreeMap<Slug, PlacedFinding>,
+    placed: BTreeMap<Slug, PlacedIssue>,
     /// Each as last read from its file, or written to it.
-    files: BTreeMap<Slug, Finding>,
+    files: BTreeMap<Slug, Issue>,
 }
 
 pub(crate) fn no_finding(id: &Slug) -> Error {
@@ -30,16 +30,16 @@ pub(crate) fn no_finding(id: &Slug) -> Error {
 
 impl Project {
     pub fn finding_path(&self, id: &Slug) -> PathBuf {
-        self.root.join(FINDINGS_DIR).join(format!("{id}.toml"))
+        self.root.join(ISSUES_DIR).join(format!("{id}.toml"))
     }
 
-    pub fn finding(&self, id: &Slug) -> Option<&PlacedFinding> {
+    pub fn finding(&self, id: &Slug) -> Option<&PlacedIssue> {
         self.findings.placed.get(id)
     }
 
     /// Every finding: open ones first, then dismissed, then resolved, each
     /// in the reading order of its first passage.
-    pub fn findings(&self) -> Vec<&PlacedFinding> {
+    pub fn findings(&self) -> Vec<&PlacedIssue> {
         let order = self.scene_order();
         let last = order.len();
         let mut all: Vec<_> = (self.findings.placed.values())
@@ -60,7 +60,7 @@ impl Project {
     }
 
     /// Every finding in id order, without computing reading-order positions.
-    pub fn findings_by_id(&self) -> impl Iterator<Item = &PlacedFinding> {
+    pub fn findings_by_id(&self) -> impl Iterator<Item = &PlacedIssue> {
         self.findings.placed.values()
     }
 
@@ -99,7 +99,7 @@ impl Project {
     /// the first words of the summary.
     pub fn create_finding(
         &mut self,
-        kind: FindingKind,
+        kind: IssueKind,
         summary: &str,
         author: &str,
         passages: &[(Slug, Range<usize>, String)],
@@ -112,7 +112,7 @@ impl Project {
     #[expect(clippy::too_many_arguments, reason = "stores evidence and uncertainty alongside the finding in one write")]
     pub fn create_review_finding(
         &mut self,
-        kind: FindingKind,
+        kind: IssueKind,
         summary: &str,
         author: &str,
         passages: &[(Slug, Range<usize>, String)],
@@ -128,10 +128,8 @@ impl Project {
         }
         let passages =
             passages.iter().map(|(s, range, note)| self.new_passage(s, range.clone(), note)).collect::<Result<_>>()?;
-        let id = Slug::unique(id_base(summary), |s| {
-            self.findings.placed.contains_key(s) || self.finding_path(s).exists()
-        });
-        let mut finding = Finding::new(id.clone(), kind, summary, author, passages);
+        let id = self.new_issue_id(summary);
+        let mut finding = Issue::new(id.clone(), kind, summary, author, passages);
         finding.records = records;
         finding.evidence = evidence;
         finding.uncertain = uncertain;
@@ -154,30 +152,38 @@ impl Project {
     pub(crate) fn edit_finding(
         &mut self,
         id: &Slug,
-        edit: impl FnOnce(&Self, &mut PlacedFinding) -> Result<()>,
+        edit: impl FnOnce(&Self, &mut PlacedIssue) -> Result<()>,
     ) -> Result<()> {
-        self.follow_finding_file(id)?;
+        self.check_finding_on_disk(id)?;
         let mut placed = self.finding(id).ok_or_else(|| no_finding(id))?.clone();
         edit(self, &mut placed)?;
         self.write_finding(placed)
     }
 
     /// Dismiss (with an optional reason), resolve or reopen a finding.
-    pub fn set_finding_status(&mut self, id: &Slug, status: FindingStatus, reason: Option<&str>) -> Result<()> {
-        self.set_finding_status_in_pass(id, status, reason, None, jiff::Timestamp::now())
+    pub fn set_finding_status(&mut self, id: &Slug, status: IssueStatus, reason: Option<&str>) -> Result<()> {
+        self.set_finding_status_at(id, status, reason, jiff::Timestamp::now())
     }
 
-    /// Persist the decision and its pass together, even outside a writing session.
-    pub fn set_finding_status_in_pass(
+    /// Persist the decision and its date together, even outside a writing session.
+    pub fn set_finding_status_at(
         &mut self,
         id: &Slug,
-        status: FindingStatus,
+        status: IssueStatus,
         reason: Option<&str>,
-        pass: Option<&Slug>,
         at: jiff::Timestamp,
     ) -> Result<()> {
-        self.edit_finding(id, |_, placed| {
-            placed.edit(|finding| finding.decide(status, reason, pass, at));
+        self.follow_finding_file(id)?;
+        self.edit_finding(id, |project, placed| {
+            placed.edit(|finding| {
+                for location in &mut finding.entries {
+                    location.extra.remove("dismissed_as");
+                    if status == IssueStatus::Dismissed && let Some(value) = project.entry_observation(location) {
+                        location.extra.insert("dismissed_as".into(), value.into());
+                    }
+                }
+                finding.decide(status, reason, at);
+            });
             Ok(())
         })
     }
@@ -186,7 +192,11 @@ impl Project {
     /// saved.
     pub fn add_passage(&mut self, id: &Slug, scene: &Slug, range: Range<usize>, note: &str) -> Result<()> {
         self.edit_finding(id, |project, placed| {
-            let passage = project.new_passage(scene, range.clone(), note)?;
+            if !placed.finding().status.is_open() || placed.passages().any(|(p, r)| &p.scene == scene && r == Some(&range)) {
+                return Err(Error::Invalid("Choose an open issue and a new location.".into()));
+            }
+            let mut passage = project.new_passage(scene, range.clone(), note)?;
+            passage.extra.insert("added_by".into(), crate::annotation::AUTHOR_HUMAN.into());
             placed.push(passage, range);
             Ok(())
         })
@@ -207,6 +217,7 @@ impl Project {
         if self.finding(id).is_none() {
             return Err(no_finding(id));
         }
+        self.check_finding_on_disk(id)?;
         let path = self.finding_path(id);
         remove_file_if_exists(&path)?;
         self.forget_finding(id);
@@ -275,11 +286,11 @@ impl Project {
     // ---- Files ----------------------------------------------------------
 
     pub(super) fn load_findings(&mut self, problems: &mut Vec<Problem>) {
-        let files = files_with_extension(&self.root.join(FINDINGS_DIR), "toml", problems);
+        let files = files_with_extension(&self.root.join(ISSUES_DIR), "toml", problems);
         let loaded = super::map_batch(files, |(id, path)| {
             read_to_string(&path)
                 .map_err(|e| e.to_string())
-                .and_then(|text| Finding::parse(&text, &id))
+                .and_then(|text| Issue::parse(&text, &id))
                 .map(|finding| (self.placed(finding.clone()), finding))
                 .map_err(|message| Problem { path, message })
         });
@@ -296,17 +307,17 @@ impl Project {
         self.findings.placed.keys().cloned().collect()
     }
 
-    /// Whether `finding` is what its file held when last read or written.
-    pub(super) fn is_finding_as_filed(&self, finding: &Finding) -> bool {
+    /// Compare the saved evidence before live scene placement.
+    pub fn is_finding_as_filed(&self, finding: &Issue) -> bool {
         self.findings.files.get(&finding.id) == Some(finding)
     }
 
     /// Keep a finding as just read from its file.
-    pub(super) fn take_finding(&mut self, finding: Finding) {
+    pub(super) fn take_finding(&mut self, finding: Issue) {
         self.store_finding(finding.clone(), self.placed(finding));
     }
 
-    fn store_finding(&mut self, finding: Finding, placed: PlacedFinding) {
+    fn store_finding(&mut self, finding: Issue, placed: PlacedIssue) {
         let id = finding.id.clone();
         self.findings.files.insert(id.clone(), finding);
         self.findings.placed.insert(id, placed);
@@ -320,9 +331,9 @@ impl Project {
     }
 
     /// A finding with its passages placed in the scenes as they are.
-    fn placed(&self, finding: Finding) -> PlacedFinding {
+    pub(crate) fn placed(&self, finding: Issue) -> PlacedIssue {
         let scenes: BTreeSet<Slug> = finding.passages.iter().map(|p| p.scene.clone()).collect();
-        let mut placed = PlacedFinding::new(finding);
+        let mut placed = PlacedIssue::new(finding);
         for scene in scenes {
             placed.place(&scene, self.scenes.get(&scene).map(|s| s.prose()));
         }
@@ -331,12 +342,12 @@ impl Project {
 
     /// Take in what someone else did to a finding's file since it was last
     /// read or written. Fails, changing nothing, if it doesn't parse.
-    fn follow_finding_file(&mut self, id: &Slug) -> Result<()> {
+    pub(super) fn follow_finding_file(&mut self, id: &Slug) -> Result<()> {
         let path = self.finding_path(id);
         match read_if_exists(&path)? {
             None => self.forget_finding(id),
             Some(text) => {
-                let finding = Finding::parse(&text, id).map_err(|e| Error::parse(&path, e))?;
+                let finding = Issue::parse(&text, id).map_err(|e| Error::parse(&path, e))?;
                 if !self.is_finding_as_filed(&finding) {
                     self.take_finding(finding);
                 }
@@ -347,21 +358,29 @@ impl Project {
 
     /// Fail with [`Error::ChangedOnDisk`] if a finding's file changed since
     /// it was last read or written.
-    pub(super) fn check_finding_on_disk(&self, id: &Slug) -> Result<()> {
+    pub(crate) fn check_finding_on_disk(&self, id: &Slug) -> Result<()> {
         let path = self.finding_path(id);
         match read_if_exists(&path)? {
-            Some(text) if !Finding::parse(&text, id).is_ok_and(|f| self.is_finding_as_filed(&f)) => {
+            Some(text) if !Issue::parse(&text, id).is_ok_and(|f| self.is_finding_as_filed(&f)) => {
                 Err(Error::ChangedOnDisk(path))
             }
+            None if self.findings.files.contains_key(id) => Err(Error::ChangedOnDisk(path)),
             Some(_) | None => Ok(()),
         }
     }
 
     /// Write a finding's file, and keep it in memory.
-    pub(super) fn write_finding(&mut self, placed: PlacedFinding) -> Result<()> {
+    pub(crate) fn write_finding(&mut self, placed: PlacedIssue) -> Result<()> {
+        self.ensure_review_format()?;
         let finding = placed.finding().clone();
         let path = self.finding_path(&finding.id);
-        write_atomic(&path, finding.to_toml()?.as_bytes())?;
+        finding.validate().map_err(Error::Invalid)?;
+        let before = crate::fsutil::read_optional(self.root(), &format!("issues/{}.toml", finding.id))?;
+        if before.as_ref().is_some_and(|text| !Issue::parse(text, &finding.id).is_ok_and(|f| self.is_finding_as_filed(&f)))
+            || before.is_none() && self.findings.files.contains_key(&finding.id) {
+            return Err(Error::ChangedOnDisk(path));
+        }
+        write_checked(&path, before.as_deref(), &finding.to_toml()?)?;
         self.problems.retain(|p| p.path != path);
         let id = finding.id.clone();
         self.findings.files.insert(id.clone(), finding);
@@ -371,7 +390,7 @@ impl Project {
 
     /// The findings in memory with their ids, for changing the ids they
     /// refer to (`story/ids.rs`).
-    pub(crate) fn placed_findings(&self) -> impl Iterator<Item = (&Slug, &PlacedFinding)> {
+    pub(crate) fn placed_findings(&self) -> impl Iterator<Item = (&Slug, &PlacedIssue)> {
         self.findings.placed.iter()
     }
 }

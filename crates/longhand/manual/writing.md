@@ -68,11 +68,11 @@ quotes and scene breaks. Plain text notes keep all punctuation visible.
 <!-- keywords: marks hidden, hide annotations, underlines, gutter, ruler -->
 
 Press {workspace::ToggleCleanPage} or choose **View › Marks › Hide All Marks**
-to hide or show entry links, comments, suggestions, findings, revision marks
+to hide or show entry links, comments, suggestions, issues, previous edits
 and spelling and grammar marks in both panes. New projects start with Clean
 page on so you can write without distraction. The icons beside the text and
 the ticks on the scrollbar disappear while it is on; marks still follow your
-edits, and an active revision pass keeps marking them.
+edits.
 
 **View › Marks** also has a switch for each kind. Choosing a kind on a clean
 page shows it and leaves Hide all marks.
@@ -168,6 +168,10 @@ bold phrase keeps the formatting on both sides of the paragraph break.
 You can cut across a style boundary and undo the cut in one
 step. The remaining words keep their formatting.
 
+When you copy or cut from a scene, the plain text keeps line breaks
+without adding backslashes. Paste into another Longhand scene to keep
+the formatting too.
+
 When you paste into a formatted scene, Longhand takes paragraphs, line
 breaks, emphasis and supported fonts, colors and paragraph formatting
 from the clipboard's HTML when available. Choose **Edit › Paste as plain text**
@@ -191,7 +195,8 @@ In the Helix and Vim keymaps the editor is modal: you move and act in normal mod
 Right-click in the text, or press the `Menu` key or {scene_editor::ShowContextMenu}, for a menu of what you can do where the cursor is (a right-click moves the cursor there first, unless you click inside the selection):
 
 - the fixes for a [spelling or grammar issue](annotations.md#fixing-a-problem) under the cursor, and **Add “word” to dictionary** for a misspelling;
-- **Add comment…** on the selection or the word, **Add “name” to Codex…** and **Another name for…** on the selection or a word that isn't linked (see [From a name in your prose](codex.md#from-a-name-in-your-prose)), **Link to entry…**, **Don't link here**, **Go to entry** and **Open entry to the side** on a name (see [Link overrides](annotations.md#link-overrides)). Editorial-pass actions (**Suggest a replacement…**, **New finding from selection…**, **Add selection to finding…**) live in [Review mode](planning.md#review-mode), the **Story** menu and the Findings/Checks panels;
+- **Add comment…** on the selection or the word;
+- In the Codex section, **Add “name” to Codex…** and **Another name for…** on the selection or a word that isn't linked (see [From a name in your prose](codex.md#from-a-name-in-your-prose)), **Link to entry…**, **Don't link here**, **Go to entry** and **Open entry to the side** on a name (see [Link overrides](annotations.md#link-overrides)). Feedback commands (**Suggest change…**, **Report issue…**, **Add to issue…**) are in **More** on the editorial toolbar, [Review mode](planning.md#review-mode) and the **Story** menu;
 - **Cut** and **Copy** when there is a selection, and **Paste**;
 - [**Split scene here**](planning.md#splitting-and-merging-scenes), with text before and after the cursor.
 
@@ -275,7 +280,7 @@ Type the replacement in the second field. **Replace** (`Enter` in that field, or
 
 - With `AB`, *Matching case* ({search::TogglePreserveCase}, on unless Match case is), the replacement follows the case of each match: replacing `harbour` with `port` makes `Harbour` into `Port` and `HARBOUR` into `PORT`.
 - With a regular expression, `$1` or `${name}` in the replacement is what the group matched: `(\w+) Calder` replaced with `$1 Kader`.
-- In the open document, a replacement is an edit like any other: **Undo** takes it back (Replace all in it is one step). In other documents, the file is changed directly. Either way, comments, suggestions and links stay on the text they were on, and in a [revision pass](revision.md) replacements are marked like any edit.
+- In the open document, a replacement is an edit like any other: **Undo** takes it back (Replace all in it is one step). In other documents, the file is changed directly. Either way, comments, suggestions and links stay on the text they were on.
 - Replace all saves everything and makes one commit of it, such as "Replace “Calder” with “Kader”: 42 in 17 scenes", so [History](files.md#history) can show it and put it back as a whole.
 
 ## Images and spreads

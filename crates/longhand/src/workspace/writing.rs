@@ -156,7 +156,7 @@ impl Workspace {
             self.info = None;
         }
         if let Some(session) = &mut self.writing.running {
-            session.record_in_pass(scene, before, after, self.revision_pass.as_deref());
+            session.record(scene, before, after);
         }
         let today = stats::local_date(self.writing.clock.now(cx), &self.writing.tz);
         if !self.writing.progress.revision
@@ -346,10 +346,28 @@ impl Workspace {
 
     fn progress_data(&self, cx: &App) -> progress::Data {
         let now = self.writing.clock.now(cx);
-        progress::Data::build(
+        let mut data = progress::Data::build(
             &self.project, self.writing.running.as_ref(), now, self.writing.tz.clone(),
-            self.writing.progress.clone(), self.active_pass(),
-        )
+            self.writing.progress.clone(),
+        );
+        data.can_snapshot = self.vcs.is_some();
+        for pane in self.panes() {
+            let Some(open) = &pane.open else { continue };
+            let editors = match &open.doc {
+                super::Doc::Scene(editor) => open.scene_id().map(|id| vec![(id.clone(), editor.clone())]).unwrap_or_default(),
+                super::Doc::Manuscript(crate::manuscript::ManuscriptDoc::Reading(view)) => view.read(cx).dirty_editors(),
+                super::Doc::Entity(_) | super::Doc::Note(_) | super::Doc::Research(_) | super::Doc::Timeline(_)
+                | super::Doc::Knowledge(_) | super::Doc::Issues(_) | super::Doc::Record(_) | super::Doc::Calendar(_)
+                | super::Doc::Manual(_) | super::Doc::History(_) | super::Doc::Progress(_) | super::Doc::Manuscript(_)
+                | super::Doc::Import(_) => continue,
+            };
+            for (scene, editor) in editors {
+                if let Some(row) = data.revision.report.scenes.iter_mut().find(|row| row.scene == scene) {
+                    row.state = self.project.review_state(&scene, editor.read(cx).text_str());
+                }
+            }
+        }
+        data
     }
 
     /// A Progress view, for the Progress modal dialog (`progress_modal`).

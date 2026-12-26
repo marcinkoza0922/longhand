@@ -86,7 +86,7 @@ replacing the entire window in `Workspace::render`:
   provisional marks, and revision marks—on the compiled prose using the
   editor's visual language. Keep private highlights visible and keep mark
   ranges refreshed whenever annotations or findings change from Review mode,
-  the inspector or Project review. Clicking a mark focuses its scene in the
+  the inspector or Issues. Clicking a mark focuses its scene in the
   inspector's **Scene review** tab.
 
 ### Shared highlights

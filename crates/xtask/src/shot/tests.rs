@@ -31,7 +31,7 @@ fn parses_shot_arguments() {
     let parsed = ShotArgs::parse(&args(&["--external", "codex/x.md=/tmp/x.md"])).unwrap();
     assert_eq!(parsed.external, vec![(PathBuf::from("codex/x.md"), PathBuf::from("/tmp/x.md"))]);
     assert!(ShotArgs::parse(&args(&["--external", "codex/x.md"])).is_err());
-    assert_eq!(ShotArgs::parse(&args(&["--panel", "review"])).unwrap().panel.as_deref(), Some("review"));
+    assert_eq!(ShotArgs::parse(&args(&["--panel", "search"])).unwrap().panel.as_deref(), Some("search"));
     assert!(ShotArgs::parse(&args(&["--panel", "history"])).is_err());
     let parsed = ShotArgs::parse(&args(&["--theme", "Nord", "--theme", "Longhand Dark"])).unwrap();
     assert_eq!(parsed.themes, ["Nord", "Longhand Dark"]);
@@ -53,8 +53,8 @@ fn ui_state_names_the_item() {
     assert_eq!(settings["item"].as_str(), Some("settings:"));
     assert_eq!(settings["views"]["settings"]["page"].as_str(), Some("Key bindings"));
     assert!(!table.contains_key("show_bottom_panel"));
-    let table: toml::Table = toml::from_str(&ui_state("scene:a", Some("review"))).unwrap();
-    assert_eq!((table["show_bottom_panel"].as_bool(), table["bottom_tab"].as_str()), (Some(true), Some("review")));
+    let table: toml::Table = toml::from_str(&ui_state("scene:a", Some("search"))).unwrap();
+    assert_eq!((table["show_bottom_panel"].as_bool(), table["bottom_tab"].as_str()), (Some(true), Some("search")));
     let modes = [("order".to_owned(), "both".to_owned())];
     let ui = with_layout(&ui_state("view:timeline", None), "view:timeline", false, &modes);
     let table: toml::Table = toml::from_str(&ui).unwrap();

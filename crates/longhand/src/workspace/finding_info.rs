@@ -8,13 +8,12 @@ use std::rc::Rc;
 
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::finding::{PlacedFinding, ScenePassage};
+use longhand_core::issue::{PlacedIssue, ScenePassage};
 use longhand_core::story::RecordRef;
 
 use super::Workspace;
 use super::story_info::binder_ref;
-use crate::bottom_panel::FindingItem;
-use crate::editor::annotations::{author_label, excerpt};
+use crate::editor::annotations::{author_label};
 use crate::editor::findings::{CardPassage, FindingCard};
 use crate::inspector::{FindingInfo, Link, PassagePlace, PassageRow, ScenePassageRow};
 
@@ -24,8 +23,6 @@ impl Workspace {
     /// saved keeps its own places for the passages it knows; a passage new
     /// to it is found in its text.
     pub(super) fn sync_findings(&mut self, cx: &mut Context<Self>) {
-        let open = self.project.open_findings();
-        self.story_doc.set_open_findings(open, cx);
         let Some((id, editor)) = self.annotated_scene(cx) else { return };
         let mut passages = self.project.scene_passages(&id);
         let editor_ref = editor.read(cx);
@@ -50,7 +47,7 @@ impl Workspace {
     /// What the cards over the open findings among these passages say.
     pub(super) fn finding_cards(&self, passages: &[ScenePassage]) -> BTreeMap<Slug, FindingCard> {
         let findings = passages.iter().filter_map(|p| self.project.finding(&p.finding));
-        (findings.map(PlacedFinding::finding).filter(|f| f.status.is_open()))
+        (findings.map(PlacedIssue::finding).filter(|f| f.status.is_open()))
             .map(|finding| {
                 let passages = (finding.passages.iter())
                     .map(|p| CardPassage { scene: self.scene_title(&p.scene), note: p.note.clone() })
@@ -96,7 +93,7 @@ impl Workspace {
         }
     }
 
-    fn passage_info(&self, placed: &PlacedFinding, ix: usize) -> Option<PassageRow> {
+    fn passage_info(&self, placed: &PlacedIssue, ix: usize) -> Option<PassageRow> {
         let passage = placed.finding().passages.get(ix)?;
         let scene = self.project.scene(&passage.scene);
         let place = match (scene, placed.range(ix)) {
@@ -137,33 +134,4 @@ impl Workspace {
         rows
     }
 
-    /// Open story findings formatted for the unified Review tab in the bottom panel.
-    pub(super) fn review_finding_items(&self) -> Vec<FindingItem> {
-        self.project
-            .findings()
-            .iter()
-            .filter(|placed| placed.finding().status.is_open())
-            .map(|placed| {
-                let f = placed.finding();
-                let mut scene_names: Vec<String> = Vec::new();
-                let mut passages = Vec::new();
-                for p in &f.passages {
-                    let title = self.scene_title(&p.scene);
-                    if !scene_names.contains(&title) {
-                        scene_names.push(title.clone());
-                    }
-                    passages.push((title, excerpt(&p.quote, 80)));
-                }
-                FindingItem {
-                    id: f.id.clone(),
-                    kind: f.kind.label().to_owned(),
-                    summary: f.summary.clone(),
-                    author: author_label(&f.author),
-                    scenes: scene_names.join(", "),
-                    changed: placed.changed(),
-                    passages,
-                }
-            })
-            .collect()
-    }
 }

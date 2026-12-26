@@ -232,12 +232,12 @@ impl Workspace {
                 self.language_changed(cx);
             }
         }
-        if changes.proposals || !changes.annotations.is_empty() {
+        if changes.proposals || !changes.annotations.is_empty() || !changes.entry_feedback.is_empty() || !changes.findings.is_empty() {
             self.review_changed(cx);
         }
         if changes.manifest {
             self.refresh_styles(cx);
-            self.revision_passes_changed(cx);
+            self.review_changed(cx);
         }
         // Scenes count too: their times, threads and prose (staleness).
         let story = !changes.calendars.is_empty()
@@ -296,7 +296,7 @@ impl Workspace {
             Doc::Scene(_)
             | Doc::Timeline(_)
             | Doc::Knowledge(_)
-            | Doc::Findings(_)
+            | Doc::Issues(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
             | Doc::Research(_) | Doc::Manual(_)
@@ -308,6 +308,13 @@ impl Workspace {
         // A scene edited in the inspector from a story view counts as open.
         let inspected = self.pending_meta.keys().any(|id| changes.scenes.contains(id));
         let saved = matches!(self.pane.save_state, SaveState::Saved);
+
+        if (changed || type_changed) && let Some(editor) = open.prose(cx)
+            && editor.read(cx).has_typed_draft()
+        {
+            editor.update(cx, |editor, cx| editor.stale_draft(cx));
+            return;
+        }
 
         if changed
             && !self.exists(&target)

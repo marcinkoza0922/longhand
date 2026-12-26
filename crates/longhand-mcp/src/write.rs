@@ -8,14 +8,14 @@ use std::path::PathBuf;
 
 use longhand_core::agent::{AnnotationInput, EntityInput, WriteOutcome};
 use longhand_core::annotation::Kind;
+use longhand_core::review::{Document, ReviewKey};
 use longhand_core::entity::{EntityType, FieldDef};
-use longhand_core::proposal::Proposal;
+use longhand_core::record_suggestion::RecordSuggestion;
 use longhand_core::story::RecordRef;
-use longhand_core::text::paragraphs;
 use longhand_core::{Error, Slug};
 use serde_json::Value;
 
-use crate::read::{find_entity, find_scene, kind_name, paragraph_of, relative, type_ids};
+use crate::read::{find_entity, relative, type_ids};
 use crate::server::{Server, plural};
 use crate::story;
 use crate::tools::{Args, ToolResult};
@@ -224,10 +224,11 @@ pub(crate) fn report(
     sources_only: bool,
 ) -> String {
     let mut paths = outcome.paths();
-    // Proposing again may replace (delete) the agent's earlier proposal;
+    // Proposing again may replace the agent's earlier proposal;
     // a write that takes its changes back withdraws it.
     let withdrawn: Vec<(String, PathBuf)> =
-        before.into_iter().filter(|(_, path)| !server.project.root().join(path).exists()).collect();
+        before.into_iter().filter(|(id, _)| server.project.record_suggestion(id)
+            .is_ok_and(|p| p.status == longhand_core::record_suggestion::Decision::Rejected)).collect();
     paths.extend(withdrawn.iter().map(|(_, path)| path.clone()));
     let shown = |path: &PathBuf| relative(&server.project, path);
     let (mut text, change) = match &outcome {
@@ -245,8 +246,8 @@ pub(crate) fn report(
         WriteOutcome::Proposed { id, proposal, path } => (
             format!(
                 "{what} `{id}` is the writer's (written or reviewed by them), so it wasn't changed: your change \
-                 was saved as proposal `{proposal}` ({}) for the writer to accept or reject. Proposing again \
-                 replaces it; list_proposals shows yours.",
+                 was saved as suggestion `{proposal}` (key `record:{proposal}`) ({}) for the writer to accept or reject. Proposing again \
+                 replaces it; list_suggestions shows it.",
                 shown(path)
             ),
             Some(format!("Proposed a change to {what} {id} ({proposal})")),
@@ -256,13 +257,13 @@ pub(crate) fn report(
     if !matches!(outcome, WriteOutcome::Proposed { .. }) {
         for (proposal, _) in &withdrawn {
             text.push_str(&format!(
-                " Your open proposal `{proposal}` for it was withdrawn: it no longer changes anything the writer wrote."
+                " Your open suggestion `{proposal}` for it was withdrawn: it no longer changes anything the writer wrote."
             ));
         }
     }
     let change = change.or_else(|| {
         let (proposal, _) = withdrawn.first()?;
-        Some(format!("Withdrew proposal {proposal} for {what} {}", outcome_id(&outcome)))
+        Some(format!("Withdrew suggestion {proposal} for {what} {}", outcome_id(&outcome)))
     });
     if let Some(change) = change {
         server.record_write(paths, change);
@@ -273,104 +274,119 @@ pub(crate) fn report(
 /// The agent's open proposals, by id with their files, before a write.
 pub(crate) fn own_proposals(server: &Server) -> Vec<(String, PathBuf)> {
     let me = server.agent.author();
-    server.project.proposals().0.into_iter().filter(|p| p.author == me).map(|p| (p.id.clone(), Proposal::file_path(&p.id))).collect()
+    server.project.proposals().0.into_iter().filter(|p| p.author == me).map(|p| (p.id.clone(), RecordSuggestion::file_path(&p.id))).collect()
+}
+
+pub fn suggest_entry_change(server: &mut Server, args: &Args) -> ToolResult {
+    let entry = args.required_slug("entry")?;
+    let kind = find_entity(&server.project, &entry)?.meta().kind.clone();
+    let fields = args.object("fields")?.cloned().unwrap_or_default().into_iter().collect();
+    let input = EntityInput {
+        kind, id: Some(entry.clone()), fields,
+        name: args.str("name")?.map(str::to_owned),
+        prose: args.str("prose")?.map(str::to_owned),
+        note: args.required_str("reason")?.into(),
+        changes: None, sources: Vec::new(),
+    };
+    let (id, path) = server.project.agent_suggest_entry_change(&server.agent, input, args.slug("issue")?).map_err(refused)?;
+    server.record_write([path], format!("Suggested a change to entry {entry} ({id})"));
+    Ok(format!("Saved suggestion `record:{id}` for entry `{entry}`."))
 }
 
 pub fn add_annotation(server: &mut Server, args: &Args) -> ToolResult {
-    let scene = args.required_slug("scene")?;
-    let kind = match args.required_str("kind")?.trim() {
-        "comment" => Kind::Comment,
-        "suggestion" => Kind::Suggestion,
-        "link" => Kind::Link,
-        "no-link" | "nolink" | "no_link" => Kind::NoLink,
-        other => return Err(format!("`kind` must be comment, suggestion, link or no-link, not `{other}`")),
+    let doc = crate::locations::required_document(args)?;
+    let kind = args.required_str("kind")?;
+    let body = args.str("body")?.unwrap_or_default();
+    let author = server.agent.author();
+    let (path, label) = match &doc {
+        Document::Scene(id) => (server.project.annotations_path(id), format!("scene `{id}`")),
+        Document::Entry(id) => (server.project.entry_feedback_path(id), format!("entry `{id}`")),
     };
-    let quote = args.str("quote")?.unwrap_or_default().to_owned();
-    let body = args.str("body")?.unwrap_or_default().trim().to_owned();
-    let replacement = args.str("replacement")?.map(str::to_owned);
-    let target = args.slug("target")?;
-    let field = args.str("field")?.map(|f| f.trim().to_owned()).filter(|f| !f.is_empty());
-    let field_value = args.str("field_value")?.map(|v| v.trim().to_owned()).filter(|v| !v.is_empty());
-    let reply_to = args.str("reply_to")?.map(|r| r.trim().to_owned()).filter(|r| !r.is_empty());
-    let paragraph = args.positive("paragraph")?;
-    let occurrence = args.positive("occurrence")?;
-    find_scene(&server.project, &scene)?;
-
-    if reply_to.is_some() {
-        if kind != Kind::Comment {
-            return Err("a reply (`reply_to`) is a comment: use kind `comment`".into());
+    if let Some(parent) = args.str("reply_to")? {
+        if kind != "comment" || args.raw().len() != 4 {
+            return Err("For replies give only the document, kind comment, reply_to and body, without `quote`.".into());
         }
-        if !quote.is_empty() {
-            return Err("a reply shares its thread's place: give `reply_to` and `body`, without `quote`".into());
+        let key = match doc {
+            Document::Scene(id) => ReviewKey::Scene(id, parent.into()),
+            Document::Entry(id) => ReviewKey::Entry(id, parent.into()),
+        };
+        server.project.reply(&key, &author, body).map_err(refused)?;
+        server.record_write([path], format!("Replied to {parent} on {label}"));
+        return Ok(format!("Replied to `{parent}` on {label}."));
+    }
+    if kind == "comment" && body.trim().is_empty() {
+        return Err("A comment needs a `body`.".into());
+    }
+    if kind == "link" && args.slug("target")?.is_none() {
+        return Err("A link requires `target`.".into());
+    }
+    if let Some(target) = args.slug("target")? {
+        find_entity(&server.project, &target)?;
+    }
+    let target = crate::locations::location(&server.project, args)?;
+    let key = match kind {
+        "comment" | "suggestion" => {
+            if ["target", "field", "field_value"].iter().any(|k| args.get(k).is_some()) {
+                return Err("Only scene links take target, field or field_value.".into());
+            }
+            if kind == "comment" {
+                if ["replacement", "issue", "position"].iter().any(|k| args.get(k).is_some()) {
+                    return Err("Only suggestions take replacement, issue or position.".into());
+                }
+                server.project.comment(&target, &author, body).map_err(refused)?
+            } else {
+                let position = match args.str("position")? {
+                    None => None,
+                    Some("before") => Some(longhand_core::agent::Position::Before),
+                    Some("after") => Some(longhand_core::agent::Position::After),
+                    Some(_) => return Err("Choose before or after.".into()),
+                };
+                server.project.agent_suggest_text(&server.agent, target, position, args.required_str("replacement")?, body, args.slug("issue")?).map_err(refused)?
+            }
         }
-    } else if quote.is_empty() {
-        return Err("`quote` is required: the exact text from the scene's prose that the annotation is about".into());
-    }
-    match kind {
-        Kind::Comment if body.is_empty() => return Err("a comment needs a `body`".into()),
-        Kind::Suggestion if replacement.is_none() => {
-            return Err("a suggestion needs a `replacement`: the text to put in place of the quote".into());
+        "link" | "no-link" => {
+            let Document::Scene(scene) = doc else { return Err("Links require a scene.".into()) };
+            if args.get("position").is_some() || args.get("issue").is_some() {
+                return Err("Only suggestions take issue or position.".into());
+            }
+            let input = AnnotationInput {
+                scene: scene.clone(), kind: if kind == "link" { Kind::Link } else { Kind::NoLink },
+                quote: args.required_str("quote")?.into(), paragraph: args.positive("paragraph")?,
+                occurrence: args.positive("occurrence")?, body: body.into(), replacement: args.str("replacement")?.map(str::to_owned),
+                target: args.slug("target")?, field: args.str("field")?.map(str::to_owned),
+                field_value: args.str("field_value")?.map(str::to_owned), reply_to: None,
+            };
+            let (id, _) = server.project.agent_add_annotation(&server.agent, input).map_err(refused)?;
+            ReviewKey::Scene(scene, id)
         }
-        Kind::Link if target.is_none() => return Err("a link needs a `target`: the id of the entity".into()),
-        Kind::Comment | Kind::Suggestion | Kind::Link | Kind::NoLink | Kind::Revision
-        | Kind::NextTime | Kind::Cut | Kind::SceneVersion | Kind::ReaderHighlight
-        | Kind::Todo | Kind::Provisional | Kind::Other(_) => {}
-    }
-    if let Some(target) = &target {
-        find_entity(&server.project, target)?;
-    }
-
-    let label = kind_name(&kind).to_owned();
-    let input = AnnotationInput {
-        scene: scene.clone(),
-        kind,
-        quote,
-        paragraph,
-        occurrence,
-        body,
-        replacement,
-        target,
-        field,
-        field_value,
-        reply_to: reply_to.clone(),
+        _ => return Err("`kind` must be comment, suggestion, link or no-link.".into()),
     };
-    let (id, path) = server.project.agent_add_annotation(&server.agent, input).map_err(refused)?;
-
-    let mut text = match &reply_to {
-        Some(parent) => format!("Replied to `{parent}` on scene `{scene}` with comment `{id}`"),
-        None => format!("Added {label} `{id}` on scene `{scene}`"),
+    let id = match &key {
+        ReviewKey::Scene(_, id) | ReviewKey::Entry(_, id) => id,
+        ReviewKey::Issue(_) | ReviewKey::Record(_) | ReviewKey::Language { .. } | ReviewKey::Stale(_) => return Err("Expected an annotation.".into()),
     };
-    if let Some(prose) = server.project.scene(&scene).map(|s| s.prose().to_owned())
-        && let Some(range) = server.project.annotations(&scene).range(&id)
+    let mut text = format!("Added {kind} `{id}` on {label} (`{}`)", crate::locations::key(&key));
+    if let ReviewKey::Scene(scene, _) = &key
+        && let Some(file) = server.project.scene(scene)
+        && let Some(range) = server.project.saved_annotations(scene).range(id)
     {
-        text.push_str(&format!(", paragraph {}", paragraph_of(&paragraphs(&prose), &range)));
+        text.push_str(&format!(", paragraph {}", crate::read::paragraph_of(&longhand_core::text::paragraphs(file.prose()), &range)));
     }
-    text.push('.');
-    server.record_write([path], format!("Added a {label} on scene {scene}"));
+    server.record_write([path], format!("Added a {kind} on {}", label.replace('`', "")));
     Ok(text)
 }
 
 pub fn resolve_annotation(server: &mut Server, args: &Args) -> ToolResult {
-    let scene = args.required_slug("scene")?;
-    let id = args.required_str("id")?.trim().to_owned();
-    find_scene(&server.project, &scene)?;
-    let annotations = server.project.annotations(&scene);
-    let annotation = annotations
-        .get(&id)
-        .ok_or_else(|| format!("there's no annotation `{id}` on scene `{scene}`; list_annotations shows them"))?;
-    let kind = annotation.kind.clone();
-    let path = server.project.agent_resolve_annotation(&server.agent, &scene, &id).map_err(refused)?;
-    let (text, change) = match kind {
-        Kind::Suggestion => (format!("Withdrew suggestion `{id}` on scene `{scene}`."), format!("Withdrew a suggestion on scene {scene}")),
-        other @ (Kind::Comment | Kind::Link | Kind::NoLink | Kind::Revision
-        | Kind::NextTime | Kind::Cut | Kind::SceneVersion | Kind::ReaderHighlight
-        | Kind::Todo | Kind::Provisional | Kind::Other(_)) => {
-            let label = kind_name(&other).to_owned();
-            (format!("Resolved {label} `{id}` on scene `{scene}`."), format!("Resolved a {label} on scene {scene}"))
-        }
-    };
-    server.record_write([path], change);
-    Ok(text)
+    let doc = crate::locations::required_document(args)?;
+    let id = args.required_str("id")?;
+    let note = match &doc {
+        Document::Scene(id) => Some(server.project.saved_annotations(id)),
+        Document::Entry(id) => server.project.entry_annotations(id),
+    }.and_then(|notes| notes.get(id)).ok_or_else(|| format!("no annotation `{id}`"))?;
+    let action = if note.kind == Kind::Suggestion { "Withdrew suggestion" } else { "Resolved comment" };
+    let path = server.project.agent_resolve_feedback(&server.agent, &doc, id).map_err(refused)?;
+    server.record_write([path], format!("Closed annotation {id}"));
+    Ok(format!("{action} `{id}`."))
 }
 
 pub fn begin_task(server: &mut Server, args: &Args) -> ToolResult {

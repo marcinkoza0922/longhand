@@ -4,7 +4,7 @@
 use std::fmt::Write as _;
 
 use longhand_core::entity::{FieldDef, FieldKind, StoryPoint};
-use longhand_core::proposal::{Proposal, Target};
+use longhand_core::record_suggestion::{RecordSuggestion, Target};
 use longhand_core::story::RecordRef;
 
 use super::{
@@ -92,7 +92,7 @@ pub fn list_entities(server: &mut Server, args: &Args) -> ToolResult {
     }
     let header = match total {
         0 => "No entities yet. Create them with upsert_entity.\n".to_owned(),
-        n => format!("{n} entit{}. Provenance `agent` is yours to overwrite; `human` and `confirmed` only get proposals.\n\n", if n == 1 { "y" } else { "ies" }),
+        n => format!("{n} entit{}. Provenance `agent` is yours to overwrite; `human` and `confirmed` only get suggestions.\n\n", if n == 1 { "y" } else { "ies" }),
     };
     Ok(format!("# Entities\n\n{header}{}", out.trim_end()))
 }
@@ -117,14 +117,14 @@ pub fn read_entity(server: &mut Server, args: &Args) -> ToolResult {
             stale_text(&stale.scenes)
         ).ok();
     }
-    let proposals: Vec<Proposal> = project
+    let proposals: Vec<RecordSuggestion> = project
         .proposals()
         .0
         .into_iter()
         .filter(|p| p.target == Target::Entity(id.clone()))
         .collect();
     for p in &proposals {
-        writeln!(out, "Open proposal `{}` by {}: {}", p.id, p.author, one_line(&p.note)).ok();
+        writeln!(out, "Open suggestion `record:{}` by {}: {}", p.id, p.author, one_line(&p.note)).ok();
     }
     let scenes = project.mentions().scenes_mentioning(&id);
     if !scenes.is_empty() {

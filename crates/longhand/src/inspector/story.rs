@@ -387,7 +387,7 @@ impl Inspector {
             BinderRef::Event(_) => "Events".to_owned(),
             BinderRef::Fact(_) => "Facts".to_owned(),
             BinderRef::Thread(_) => "Threads".to_owned(),
-            BinderRef::Finding(_) => "Findings".to_owned(),
+            BinderRef::Finding(_) => "Issues".to_owned(),
             BinderRef::Calendar(_) => "Calendars".to_owned(),
             BinderRef::Entity(id) => self.entity_ref_group(id),
             BinderRef::Group(_)

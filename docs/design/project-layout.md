@@ -39,20 +39,18 @@ MyNovel.longhand/
     facts/<slug>.toml        # atomic facts, holding each character's state over time
     <type-plural>/<slug>.md  # entity sheets: frontmatter fields + free prose
   threads/<slug>.toml        # plotlines and subplots
-  findings/<slug>.toml       # problems found in the story, with their passages (milestone 14)
-  annotations/<scene>.jsonl  # comments, suggestions, overrides, revision marks, reminders and cuts
-  proposals/<id>.toml        # changes awaiting the writer's decision
+  issues/<slug>.toml       # issues with scene and entry locations, evidence and replies
+  annotations/<scene>.jsonl  # comments, suggestions, overrides, previous edits, reminders and cuts
+  entry-annotations/<entry>.jsonl  # comments and text suggestions on a Codex sheet
+  suggestions/<id>.toml        # changes and decisions
   assessments/<kind>-<item>-<key>.toml  # evidence for the last accepted assessment
   views/<slug>.toml          # saved dataset queries, charts and diagrams
   notes/                     # the writer's notes, in folders (.md, .txt)
   research/                  # arbitrary reference material
   editorial/
-    style.md                 # style sheet and exceptions, on first save
     instructions.md          # standing instructions, on first save
-    checks/<slug>.md         # review question with ID, name and enabled flag
-    rules.toml               # local prose checks and anchored exceptions
   stats/sessions.jsonl       # writing session history
-  stats/reviews/<scene>.jsonl # dated scene reviews by pass
+  stats/reviews/<scene>.jsonl # dated scene review decisions, last valid line wins
   snapshots.jsonl            # named drafts, their commits and omissions
   submissions/<uuid>.json    # recorded exports, snapshots and paragraph maps
 ```
@@ -68,7 +66,7 @@ and their assignments. Format 8 adds [custom manuscript fields](improvements/man
 and section values. Format 9 moves events and facts under `codex/events/` (as
 first-class Codex Markdown sheets) and `codex/facts/`, adds Codex `Facts`,
 `Knowledge`, `Time`, and `Thread` field kinds plus `metadata` field flags, and
-adds section-level `threads` in `structure.toml`. Format 10 added per-item roles. Format 11 replaces roles and the manuscript schema with plain folders and documents, subtree `excluded` flags, non-enforcing [collation hints](sections/manuscript-levels.md) and a dedicated [Collation](sections/collation.md) step. Longhand opens formats 4 through 11. The first write of a style, formatted prose, exclusion or hint upgrades the manifest before saving data that older readers cannot understand. Opening a project leaves its format alone.
+adds section-level `threads` in `structure.toml`. Format 10 added per-item roles. Format 11 replaces roles and the manuscript schema with plain folders and documents, subtree `excluded` flags, non-enforcing [collation hints](sections/manuscript-levels.md) and a dedicated [Collation](sections/collation.md) step. Format 12 adds manuscript images. Format 13 stores issues and record suggestions in the new folders and saves the original suggestion anchor. Longhand opens formats 4 through 13. See the [development conversion](improvements/unified-review/transition.md) for projects with earlier feedback. The first write of a style, formatted prose, exclusion or hint upgrades the manifest before saving data that older readers cannot understand. Opening a project leaves its format alone.
 
 [Print editions](improvements/book-layout.md) live in `longhand.toml`
 under `editions.<id>` or `manuscript.books.<book>.editions.<id>`. Each

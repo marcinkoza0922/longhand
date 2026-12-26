@@ -29,8 +29,7 @@ Byline, Cover, Goals and the list of templates to offer use that selection.
 Reset removes an override and restores inheritance.
 
 - A modal dialog over the window, titled "Manuscript settings — *The Title*",
-  large enough for its pages (about two thirds of the window), closed with
-  Escape or Close.
+  with the same size as Settings. Escape or Close dismisses it.
 - It is laid out like Settings, so nothing has to be learned twice: search
   field on top, pages on the left, rows on the right, the same rows and
   controls, the same reset buttons and manual links, built from the same
@@ -79,14 +78,15 @@ Reset removes an override and restores inheritance.
 - **Images**: this novel's overrides of the image settings.
 - **Timeline**: the default calendar.
 
-Revision passes are not settings: their commands (Revise menu) manage them.
+[Stage](../improvements/unified-review/stages.md) appears beside Title and Author and in Progress.
 
 ## Settled while building it
 
 - **Opening it.** `Ctrl+K ,` is bound in the Standard keymap's Workspace
   section, which the Helix and Vim presets build on (neither rebinds
-  `Ctrl+K`). The dialog is two thirds of the window (at least 760 × 420),
-  with a **Close** button under it; Escape clears the search, then closes
+  `Ctrl+K`). Settings, Project settings and Manuscript settings share an
+  960 px width and a 704 px body above the **Close** button. Both dimensions
+  shrink to fit smaller windows. Escape clears the search, then closes
   it. Its header says "Project settings — *The Title*" and follows the
   title as it is typed, as the window's title does.
 - **The remote is git's**, not `longhand.toml`'s: its row (key
@@ -115,10 +115,9 @@ Revision passes are not settings: their commands (Revise menu) manage them.
   newest committed version that reads (History alone can only restore the
   open document).
 - **Changes from other commands** (milestone 24). The dictionary, goals,
-  revision passes, large files and default calendar use the same
+  stage, large files and default calendar use the same
   `toml_edit` approach. They compare changed keys against the latest file,
-  keep unrelated edits and stop on a conflict. A pass keeps its table by
-  ID, including its comments, when renamed or recolored.
+  keep unrelated edits and stop on a conflict.
 - **Where it is in code.** The table is `settings/registry/novel_table.rs`;
   the source for `longhand.toml` (and Settings' source with a novel open,
   for the "This novel uses …" note) is `workspace/novel_settings/source.rs`,

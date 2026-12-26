@@ -235,12 +235,23 @@ impl Render for Inspector {
         let subject = self.subject.clone();
         let header = match &subject {
             Subject::Scene(info) => self.render_scene_header(info, c, cx),
-            Subject::None | Subject::Section(_) | Subject::Entity(_) | Subject::Record(_) | Subject::Finding(_) => {
+            Subject::Entity(_) => {
+                let mut tabs=h_flex().flex_1().gap_1();
+                for tab in [super::InspectorTab::Details,super::InspectorTab::Review]{
+                    let count=self.feedback.iter().filter(|r|r.summary.outcome==longhand_core::review::Outcome::Open).count();
+                    tabs=tabs.child(crate::choice_button::tab(tab.key(),tab.label(),self.tab==tab,cx).when(tab==super::InspectorTab::Review&&count>0,|b|b.child(count.to_string())).on_click(cx.listener(move |this,_,window,cx|{
+                        this.switch_tab(tab,cx);
+                        this.focus.focus(window,cx);
+                    })));
+                }
+                h_flex().flex_none().h_9().px_1().border_b_1().border_color(c.border).child(tabs).child(Button::new("inspector-hide").ghost().xsmall().icon(IconName::PanelRightClose).tooltip("Hide inspector").on_click(|_,window,cx|window.dispatch_action(ToggleInspector.boxed_clone(),cx))).into_any_element()
+            }
+            Subject::None | Subject::Section(_) | Subject::Record(_) | Subject::Finding(_) => {
                 let label = match &subject {
                     Subject::Section(info) => info.level.as_str(),
                     Subject::Entity(_) => "Entry",
                     Subject::Record(info) => info.kind,
-                    Subject::Finding(_) => "Finding",
+                    Subject::Finding(_) => "Issue",
                     Subject::None | Subject::Scene(_) => "Inspector",
                 };
                 h_flex()
@@ -308,6 +319,7 @@ impl Render for Inspector {
             }
             Subject::None => div().pt_2().child(Empty::Inspector.render(Room::Section, cx)).into_any_element(),
             Subject::Scene(info) => self.render_scene(info, c, cx),
+            Subject::Entity(_) if self.tab==super::InspectorTab::Review=>self.feedback_rows(false,c,cx),
             Subject::Entity(info) => self.render_entity(info, c, cx),
             Subject::Record(info) => self.render_record(info, c, cx),
             Subject::Finding(info) => self.render_finding(info, c, cx),

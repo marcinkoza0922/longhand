@@ -73,6 +73,7 @@ impl SceneEditor {
     /// in the capture phase, before the text's own Backspace, and lets the
     /// key through otherwise.
     pub(super) fn on_backspace(&mut self, _: &Backspace, window: &mut Window, cx: &mut Context<Self>) {
+        if self.suggesting() { return; }
         let Some(corrected) = self.autocorrect.last.take() else { return };
         let selection = self.state.read(cx).selected_range();
         if selection != (corrected.range.end..corrected.range.end) || hash(&self.text) != corrected.after {

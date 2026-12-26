@@ -3,8 +3,8 @@
 - Word counts for the selection, scene, chapter and manuscript.
 - Goals per scene and per project, plus session goals.
 - Session history goes to `stats/sessions.jsonl`, with a progress view.
-- [Revision progress](../improvements/revision-progress.md) adds a
-  per-scene and per-pass breakdown to new sessions, review decisions
+- [Review progress](../improvements/unified-review/progress.md) adds a
+  per-scene breakdown to new sessions, review decisions
   outside sessions, and local choices for goals, streaks and projections.
 - Focus mode (hides all panels) and typewriter scrolling.
 - Typographic autocorrect (quotes, dashes, ellipses) that can be turned off.

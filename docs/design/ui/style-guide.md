@@ -10,7 +10,7 @@ When a task calls for an exception, explain it in the feature's design doc.
 A writer returning to **Arrival** should see the words and the caret first.
 The binder answers “Where am I?” and the inspector answers “What else do I
 know about this scene?” Neither should compete with the draft. In Timeline,
-the event names take the place of the prose. In Project review, the writer
+the event names take the place of the prose. In Issues, the writer
 needs the proposed change and its context before deciding whether to accept it.
 
 Start each view by naming the object, the decision and the shortest keyboard

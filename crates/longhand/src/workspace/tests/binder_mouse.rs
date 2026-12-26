@@ -339,7 +339,7 @@ fn resting_on_a_folded_row_opens_it(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_list_scrolls_near_its_edges(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
-    cx.simulate_resize(gpui::size(px(1280.), px(260.)));
+    cx.simulate_resize(gpui::size(px(1280.), px(330.)));
     cx.run_until_parked();
     let scrolled = |workspace: &Entity<Workspace>, cx: &mut VisualTestContext| {
         workspace.read_with(cx, |ws, cx| ws.binder.read(cx).scroll_handle().0.borrow().base_handle.offset().y)

@@ -2,7 +2,7 @@
 
 use super::super::StoryTarget;
 use crate::entity::{EntityMeta, EntityType, FieldKind};
-use crate::finding::Finding;
+use crate::issue::Issue;
 use crate::scene::SceneMeta;
 use crate::story::records::{Change, CharacterStates, Fact, RecordRef, SourceHashes, Thread};
 use crate::story::structured::{FactObject, SpanAnchor};
@@ -195,7 +195,7 @@ pub(super) fn retarget_scene(meta: &mut SceneMeta, target: &StoryTarget, new: &S
 }
 
 /// A finding's passages in a scene, or the records it names.
-pub(super) fn retarget_finding(finding: &mut Finding, target: &StoryTarget, new: &Slug) -> Vec<&'static str> {
+pub(super) fn retarget_finding(finding: &mut Issue, target: &StoryTarget, new: &Slug) -> Vec<&'static str> {
     let mut fields = Fields(Vec::new());
     let (old, record): (&Slug, fn(Slug) -> RecordRef) = match target {
         StoryTarget::Scene(old) => {
@@ -204,7 +204,11 @@ pub(super) fn retarget_finding(finding: &mut Finding, target: &StoryTarget, new:
             return fields.0;
         }
         StoryTarget::Calendar(_) => return fields.0,
-        StoryTarget::Entity(old) => (old, RecordRef::Entity),
+        StoryTarget::Entity(old) => {
+            let hit = finding.entries.iter_mut().fold(false, |hit, p| retarget_slug(&mut p.entry, old, new) | hit);
+            fields.hit("entries", hit);
+            (old, RecordRef::Entity)
+        }
         StoryTarget::Event(old) => (old, RecordRef::Event),
         StoryTarget::Fact(old) => (old, RecordRef::Fact),
         StoryTarget::Thread(old) => (old, RecordRef::Thread),

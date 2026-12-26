@@ -32,7 +32,7 @@ use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use longhand_core::finding::FindingKind;
+use longhand_core::issue::IssueKind;
 
 use super::SceneEditor;
 use crate::story::colors::finding_icon;
@@ -66,12 +66,12 @@ pub enum MarkKind {
     Suggestion,
     /// A passage of an open finding, by its kind, in the findings' color
     /// (`docs/design/ui/views/findings.md`).
-    Finding(FindingKind, Hsla),
+    Finding(IssueKind, Hsla),
     /// A comment or suggestion that's resolved, applied or rejected.
     Closed,
     Spelling,
     Grammar,
-    /// A revision mark, in its pass's color (`docs/design/revision-tools.md`).
+    /// A previous edit, in its pass's color (`docs/design/revision-tools.md`).
     Revision(Hsla),
 }
 
@@ -154,20 +154,20 @@ impl MarkKind {
             (Self::Comment, false) => "comments",
             (Self::Suggestion, true) => "suggestion",
             (Self::Suggestion, false) => "suggestions",
-            (Self::Finding(..), true) => "finding",
-            (Self::Finding(..), false) => "findings",
+            (Self::Finding(..), true) => "issue",
+            (Self::Finding(..), false) => "issues",
             (Self::Closed, true) => "closed annotation",
             (Self::Closed, false) => "closed annotations",
             (Self::Spelling, true) => "spelling mistake",
             (Self::Spelling, false) => "spelling mistakes",
             (Self::Grammar, true) => "grammar issue",
             (Self::Grammar, false) => "grammar issues",
-            (Self::Revision(_), true) => "revision mark",
-            (Self::Revision(_), false) => "revision marks",
+            (Self::Revision(_), true) => "previous edit",
+            (Self::Revision(_), false) => "previous edits",
         }
     }
 
-    /// Every kind, in [`Self::slot`]'s order; a revision mark's color and a
+    /// Every kind, in [`Self::slot`]'s order; a previous edit's color and a
     /// finding's kind and color are placeholders (a row keeps its first
     /// one's).
     const ALL: [Self; 10] = [
@@ -185,7 +185,7 @@ impl MarkKind {
         }),
         Self::Closed,
         Self::Finding(
-            FindingKind::Other,
+            IssueKind::Other,
             Hsla {
                 h: 0.,
                 s: 0.,
@@ -282,7 +282,7 @@ struct Row {
 }
 
 /// The gutter and each side of the ruler show the first mark of the most
-/// important kind, including its own finding icon or revision pass color.
+/// important kind, including its own finding icon or previous edit color.
 fn leading_mark<'a>(marks: impl DoubleEndedIterator<Item = &'a Mark>) -> Option<&'a Mark> {
     marks.rev().max_by_key(|mark| mark.kind.importance())
 }

@@ -47,6 +47,14 @@ impl Workspace {
         }
     }
 
+    fn defer_progress(&self, window: &mut Window, cx: &mut Context<Self>) {
+        // Wait for the window's Root to mount its dialog layer.
+        let this = cx.entity().downgrade();
+        window.defer(cx, move |window, cx| {
+            this.update(cx, |ws, cx| ws.open_progress_modal(true, window, cx)).ok();
+        });
+    }
+
     fn restore_documents(&mut self, restored: &UiState, window: &mut Window, cx: &mut Context<Self>) {
         // The last item open, or the last scene (as UI state from before
         // milestone 3 recorded it), or the first scene.
@@ -76,6 +84,7 @@ impl Workspace {
                         workspace.update(cx, |ws, cx| ws.open_entity_type(id, false, window, cx)).ok();
                     });
                 }
+                (Some(BinderRef::View(binder::StoryView::Progress)), _) => self.defer_progress(window, cx),
                 (Some(item), _) => {
                     self.open_item(item.clone(), true, window, cx);
                     let in_sheet_view = matches!(
@@ -92,15 +101,9 @@ impl Workspace {
                 (None, Some(item)) => self.open_item(item, true, window, cx),
                 (None, None) => self.focus.focus(window, cx),
             },
-            StartupOpen::Progress => {
-                // Defer until the window's Root is mounted so the modal dialog can open.
-                let this = cx.entity().downgrade();
-                window.defer(cx, move |window, cx| {
-                    this.update(cx, |ws, cx| ws.open_progress_modal(true, window, cx)).ok();
-                });
-            }
+            StartupOpen::Progress => self.defer_progress(window, cx),
             StartupOpen::Timeline => self.open_item(BinderRef::View(binder::StoryView::Timeline), true, window, cx),
-            StartupOpen::Findings => self.open_item(BinderRef::View(binder::StoryView::Findings), true, window, cx),
+            StartupOpen::Issues => self.open_item(BinderRef::View(binder::StoryView::Issues), true, window, cx),
             StartupOpen::Corkboard => self.open_manuscript(binder::ManuscriptView::Corkboard, true, window, cx),
             StartupOpen::Outline => self.open_manuscript(binder::ManuscriptView::Outline, true, window, cx),
             StartupOpen::None => self.focus.focus(window, cx),

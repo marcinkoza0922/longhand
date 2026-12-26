@@ -41,11 +41,7 @@ impl Workspace {
 
     pub(in crate::workspace) fn revision_goal_status(&self, cx: &App) -> (String, String, bool) {
         let settings = &self.writing.progress;
-        let pass = self.active_pass();
-        if pass.is_none() && settings.metric == Metric::Scenes {
-            return ("Revision · Choose a pass".into(), "Choose a pass in Progress to review scenes".into(), false);
-        }
-        let scope = settings.scope(&self.project, pass);
+        let scope = settings.scope(&self.project);
         let today = local_date(self.writing.clock.now(cx), &self.writing.tz);
         let n = settings.metric.count(scope.on_day(today, &self.writing.tz));
         let target = settings.daily.map_or_else(String::new, |g| format!(" / {}", format_count(g)));
@@ -60,19 +56,23 @@ impl Workspace {
         (label, detail, settings.daily.is_some_and(|goal| n >= goal))
     }
 
-    fn decide_review(&mut self, finish: bool, cx: &mut Context<Self>) {
-        let Some(pass) = self.active_pass().cloned() else {
-            return self.report("Start a revision pass first.".into(), cx);
-        };
-        let Some(scene) = self.open_scene_id().cloned() else {
+    pub(in crate::workspace) fn review_scene(&self, cx: &App) -> Option<longhand_core::Slug> {
+        self.review_mode_active_scene().or_else(|| self.annotated_scene(cx).map(|(id, _)| id))
+    }
+
+    pub(in crate::workspace) fn decide_review(&mut self, finish: bool, cx: &mut Context<Self>) {
+        let Some(scene) = self.review_scene(cx) else {
             return self.report("Open the scene you want to review.".into(), cx);
         };
         self.save_now(cx);
+        if self.in_review_mode() && let Err(message) = self.verify_review_target(&scene, &(0..0), cx) {
+            return self.report(message.into(), cx);
+        }
         if !matches!(self.pane.save_state, SaveState::Saved) {
             return self.report("Save this scene before recording its review.".into(), cx);
         }
         let now = self.writing.clock.now(cx);
-        match self.project.set_scene_review(&scene, &pass.id, finish, now) {
+        match self.project.set_scene_review(&scene, finish, now) {
             Ok(changed) => {
                 if changed {
                     self.schedule_commit(cx);
@@ -84,22 +84,27 @@ impl Workspace {
                     (false, true) => "Scene review reopened",
                     (false, false) => "Scene review already open",
                 };
-                self.report_info(format!("{message} · {}", pass.name).into(), None, cx);
+                let name = self.project.scene(&scene).map(crate::scene_title::label).unwrap_or_default();
+                self.inspector_dirty = true;
+                self.report_info(format!("{message} · {name}").into(), None, cx);
             }
             Err(e) => self.report_error(e, cx),
         }
     }
 
     pub(in crate::workspace) fn on_next_review(&mut self, _: &NextSceneReview, window: &mut Window, cx: &mut Context<Self>) {
-        if self.open_scene_id().is_some() && matches!(self.pane.save_state, SaveState::Pending) {
+        if self.review_scene(cx).is_some() && matches!(self.pane.save_state, SaveState::Pending) {
             self.save_now(cx);
         }
-        let Some(pass) = self.active_pass() else {
-            return self.report("Start a revision pass first.".into(), cx);
-        };
-        let scope = self.writing.progress.scope(&self.project, Some(pass));
-        let scenes = scope.scenes(&self.writing.tz);
-        let current = self.open_scene_id();
+        let scope = self.writing.progress.scope(&self.project);
+        let mut scenes = scope.scenes(&self.writing.tz);
+        if let Some((id, editor)) = self.annotated_scene(cx)
+            && let Some(row) = scenes.iter_mut().find(|row| row.scene == id)
+        {
+            row.state = self.project.review_state(&id, editor.read(cx).text_str());
+        }
+        let current = self.review_scene(cx);
+        let current = current.as_ref();
         let start = scenes.iter().position(|s| Some(&s.scene) == current).map_or(0, |i| i + 1);
         let next = scenes.iter().cycle().skip(start).take(scenes.len()).find(|s| s.state != ReviewState::Reviewed);
         match next {
@@ -117,12 +122,11 @@ impl Workspace {
             ids.push(Some(book.id.clone()));
         }
         let weak = cx.entity().downgrade();
-        Picker::open("Revision progress for…", items, move |ix, _, cx| {
+        Picker::open("Review progress for…", items, move |ix, _, cx| {
             let Some(book) = ids.get(ix) else { return };
             // The workspace can close with the picker.
             weak.update(cx, |ws, cx| {
                 ws.writing.progress.book.clone_from(book);
-                ws.writing.progress.revision = true;
                 ws.progress_settings_changed(cx);
             }).ok();
         }, window, cx);
@@ -136,7 +140,7 @@ impl Workspace {
         let metrics = [Metric::Scenes, Metric::Findings];
         let items = metrics.iter().map(|metric| PickerItem::new(metric.label())).collect();
         let weak = cx.entity().downgrade();
-        Picker::open("Daily revision goal…", items, move |ix, window, cx| {
+        Picker::open("Daily review goal…", items, move |ix, window, cx| {
             let Some(metric) = metrics.get(ix).copied() else { return };
             // The workspace can close with the picker.
             weak.update(cx, |ws, cx| {

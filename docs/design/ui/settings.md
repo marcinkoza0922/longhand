@@ -101,7 +101,7 @@ Both places, their search and the reset buttons are built from it.
   a page of its own, not built from the registry
   ([Keymaps](keymaps.md#the-key-binding-editor-milestone-12)).
 - **Startup** has three settings. **Startup view** (`[startup] open`) offers
-  Resume, Progress, Timeline, Findings, Corkboard, Outline or Nothing.
+  Resume, Progress, Timeline, Issues, Corkboard, Outline or Nothing.
   **When Longhand starts** (`[startup] launch`) offers Welcome screen
   (the default) or Last project when [starting without a project](README.md#startup).
   **Default project folder** (`[startup] projects_dir`) sets the parent folder for new projects and the starting folder for Open project.

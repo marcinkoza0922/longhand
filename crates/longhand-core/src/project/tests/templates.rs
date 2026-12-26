@@ -166,7 +166,8 @@ fn mixed_povs_filter_before_resolving_the_opening_and_incoming_breaks() {
 
 #[test]
 fn changing_templates_does_not_reassign_a_character_or_touch_text_and_annotations() {
-    let (_dir, mut p) = temp_project();
+    let (_dir, p) = temp_project();
+    let mut p = older_format(p);
     let emma = p.create_entity(&slug("character"), "Emma").unwrap();
     let scene_template = Template { marker: Some("Diamond".into()), pov: Some(emma.clone()), ..named("emma") };
     define(&mut p, Kind::Scene, scene_template.clone());
@@ -211,7 +212,8 @@ fn changing_templates_does_not_reassign_a_character_or_touch_text_and_annotation
 
 #[test]
 fn per_book_availability_import_defaults_and_cross_book_moves() {
-    let (_dir, mut p) = temp_project();
+    let (_dir, p) = temp_project();
+    let mut p = older_format(p);
     let pov = p.create_entity(&slug("character"), "Emma").unwrap();
     define(&mut p, Kind::Scene, Template { pov: Some(pov.clone()), ..named("emma") });
     define(&mut p, Kind::Chapter, Template { heading: Heading::Number, marker: Some("Sea".into()), ..named("voyage") });
@@ -255,7 +257,8 @@ fn per_book_availability_import_defaults_and_cross_book_moves() {
 
 #[test]
 fn missing_templates_are_reported_and_survive_saves_and_reordering() {
-    let (_dir, mut p) = temp_project();
+    let (_dir, p) = temp_project();
+    let mut p = older_format(p);
     let first = first_scene(&p);
     let chapter = slug("chapter-1");
     p.create_chapter("Second").unwrap();

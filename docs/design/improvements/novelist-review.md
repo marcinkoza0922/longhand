@@ -1,5 +1,7 @@
 # A novelist’s first week with Longhand
 
+[Unified review](unified-review/README.md) supersedes the feedback workflow, vocabulary and tool names in this historical description.
+
 A product review from the perspective of a writer deciding whether to
 entrust a novel to Longhand, 16 December 2026. These are proposals to test.
 They come from trying a new project and [Harbour](../sample-novel.md).

@@ -5,7 +5,7 @@ use std::ops::Range;
 
 use super::*;
 use crate::annotation::AUTHOR_HUMAN;
-use crate::finding::{FindingKind, FindingStatus};
+use crate::issue::{IssueKind, IssueStatus};
 use crate::story::{Event, RecordRef};
 
 const PROSE: &str = "Mara Voss came in on the evening tide. Nobody was waiting. The captain watched from the Gull.";
@@ -33,7 +33,7 @@ fn fixture() -> Fixture {
         (scene.clone(), at("Nobody was waiting"), "Nobody?".to_owned()),
         (scene.clone(), at("The captain watched"), String::new()),
     ];
-    let id = project.create_finding(FindingKind::Contradiction, "Somebody was waiting", AUTHOR_HUMAN, &passages, vec![]);
+    let id = project.create_finding(IssueKind::Contradiction, "Somebody was waiting", AUTHOR_HUMAN, &passages, vec![]);
     Fixture { _dir: dir, id: id.unwrap(), project, scene }
 }
 
@@ -128,7 +128,7 @@ fn someone_elses_change_to_the_file_is_kept() {
     let mut f = fixture();
     let path = f.project.finding_path(&f.id);
     f.edit_file(path.clone(), "Somebody was waiting", "The captain was waiting");
-    f.project.set_finding_status(&f.id, FindingStatus::Dismissed, Some("He hides")).unwrap();
+    f.project.set_finding_status(&f.id, IssueStatus::Dismissed, Some("He hides")).unwrap();
     assert!(f.file().contains("summary = \"The captain was waiting\"") && f.file().contains("reason = \"He hides\""));
 
     // Saving the scene moves the anchors of the version on disk.
@@ -146,7 +146,7 @@ fn a_broken_file_is_reported_and_left_alone() {
     f.edit_in_app(0..0, "That night ");
     assert_eq!(f.file(), "id = oops");
     assert!(f.project.problems.iter().any(|p| p.path == path));
-    assert!(f.project.set_finding_status(&f.id, FindingStatus::Resolved, None).is_err());
+    assert!(f.project.set_finding_status(&f.id, IssueStatus::Resolved, None).is_err());
     let reopened = Project::open(f.project.root()).unwrap();
     assert!(reopened.finding(&f.id).is_none() && reopened.problems.iter().any(|p| p.path == path));
 }
@@ -172,7 +172,7 @@ fn changing_ids_updates_passages_and_records() {
     })
     .unwrap();
     let references = f.project.story_references_to(&StoryTarget::Event(event.clone()));
-    assert_eq!(references, [StoryReference::Finding { finding: f.id.clone(), field: "records" }]);
+    assert_eq!(references, [StoryReference::Issue { finding: f.id.clone(), field: "records" }]);
 
     f.project.change_record_id::<Event>(&event, &Slug::new("mara-lands").unwrap()).unwrap();
     let new = Slug::new("arrival").unwrap();
@@ -197,14 +197,14 @@ fn findings_are_listed_open_first_in_reading_order() {
     let mut f = fixture();
     let add = |project: &mut Project, summary: &str, quote: &str| {
         let passage = [(f.scene.clone(), at(quote), String::new())];
-        project.create_finding(FindingKind::Other, summary, AUTHOR_HUMAN, &passage, vec![]).unwrap()
+        project.create_finding(IssueKind::Other, summary, AUTHOR_HUMAN, &passage, vec![]).unwrap()
     };
     let last = add(&mut f.project, "Last", "the Gull");
     let first = add(&mut f.project, "First", "Mara Voss");
     let ids = |project: &Project| project.findings().iter().map(|p| p.finding().id.clone()).collect::<Vec<_>>();
     assert_eq!(ids(&f.project), [first.clone(), f.id.clone(), last.clone()]);
-    f.project.set_finding_status(&first, FindingStatus::Resolved, None).unwrap();
-    f.project.set_finding_status(&f.id, FindingStatus::Dismissed, None).unwrap();
+    f.project.set_finding_status(&first, IssueStatus::Resolved, None).unwrap();
+    f.project.set_finding_status(&f.id, IssueStatus::Dismissed, None).unwrap();
     assert_eq!(ids(&f.project), [last, f.id.clone(), first]);
 }
 
@@ -218,7 +218,7 @@ fn replacing_text_moves_passages_exactly() {
         found: "waiting".into(),
         with: "there".into(),
     };
-    f.project.replace_text(&DocRef::Scene(f.scene.clone()), &[edit], None).unwrap();
+    f.project.replace_text(&DocRef::Scene(f.scene.clone()), &[edit]).unwrap();
     assert_eq!(f.quotes()[0].as_deref(), Some("Nobody was there"));
     assert!(f.file().contains("quote = \"Nobody was there\""));
 }

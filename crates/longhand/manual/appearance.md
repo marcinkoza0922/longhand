@@ -123,7 +123,7 @@ color. A `panel` or `desk` too close to the page to tell apart isn't used.
 ### Thread colors and other signals
 <!-- keywords: palette, accessibility, color blind -->
 
-Thread colors, revision passes and knowledge states use a separate set of
+Thread colors and knowledge states use a separate set of
 eight colors (`thread-1` … `thread-8`) chosen to be told apart by people
 with color blindness. Every theme adjusts them so they stay readable on its
 background. Longhand never relies on color alone: there is always an icon,

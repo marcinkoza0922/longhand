@@ -35,7 +35,7 @@ pub fn list_stale(server: &mut Server) -> ToolResult {
          below: read it once (read_scene), check each record listed under it against what it says now, and \
          update the record with that scene in `sources`. If the record is still right, a write with only `id` and \
          `sources` marks it up to date (written directly, even on the writer's records); any other change to a \
-         `human` or `confirmed` record becomes a proposal. A record listed under several scenes needs all of \
+         `human` or `confirmed` record becomes a suggestion. A record listed under several scenes needs all of \
          them in `sources`.\n",
         stale.len(),
         if stale.len() == 1 { " is stale," } else { "s are stale," },

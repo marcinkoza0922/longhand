@@ -57,7 +57,7 @@ pub(super) enum Target {
     Annotation { range: Range<usize>, id: String },
     /// A finding's passage, by its place among the finding's
     /// (`super::findings`).
-    Finding { range: Range<usize>, id: Slug, passage: usize },
+    Issue { range: Range<usize>, id: Slug, passage: usize },
     /// `index` indexes the editor's diagnostics.
     Diagnostic { range: Range<usize>, index: usize },
 }
@@ -68,7 +68,7 @@ impl Target {
             Self::Entity { range, .. }
             | Self::Ambiguous { range, .. }
             | Self::Annotation { range, .. }
-            | Self::Finding { range, .. }
+            | Self::Issue { range, .. }
             | Self::Diagnostic { range, .. } => range,
         }
     }
@@ -411,7 +411,7 @@ impl SceneEditor {
         let anchor = self.anchor_bounds(target.range(), cx)?;
         let card = match target {
             Target::Annotation { id, .. } => self.render_annotation_card(id, window, cx)?,
-            Target::Finding { id, passage, .. } => self.render_finding_card(id, *passage, window, cx)?,
+            Target::Issue { id, passage, .. } => self.render_finding_card(id, *passage, window, cx)?,
             Target::Diagnostic { index, .. } => self.render_diagnostic_card(*index, window, cx)?,
             Target::Entity { .. } | Target::Ambiguous { .. } => self.render_link_card(target, window, cx)?,
         };

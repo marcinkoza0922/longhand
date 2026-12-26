@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
-use longhand_core::finding::FindingKind;
+use longhand_core::issue::IssueKind;
 use longhand_core::manifest::StartupOpen;
 use longhand_core::{Project, Slug};
 
@@ -24,7 +24,7 @@ fn project(dir: &tempfile::TempDir) -> PathBuf {
     project.save_scene_prose(&scene, "The tide was out. She left.").unwrap();
     for (summary, range) in [("The tide", 0..16), ("She leaves", 18..26)] {
         let passages = [(scene.clone(), range, String::new())];
-        project.create_finding(FindingKind::Other, summary, "human", &passages, vec![]).unwrap();
+        project.create_finding(IssueKind::Other, summary, "human", &passages, vec![]).unwrap();
     }
     project.root().to_path_buf()
 }
@@ -53,7 +53,7 @@ fn every_view_has_its_key(cx: &mut TestAppContext) {
         ("t", BinderRef::View(StoryView::Timeline)),
         ("k", BinderRef::View(StoryView::Knowledge)),
         ("g", BinderRef::Manuscript(ManuscriptView::Threads)),
-        ("f", BinderRef::View(StoryView::Findings)),
+        ("f", BinderRef::View(StoryView::Issues)),
     ] {
         run(cx, &format!("ctrl-alt-v {key}"));
         assert_eq!(open_target(&workspace, cx), Some(expected));
@@ -92,7 +92,7 @@ fn events_timeline_and_knowledge_live_under_codex_and_editorial_lives_outside_bi
 fn views_are_kept_while_another_document_is_shown(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
     let selected = |workspace: &Entity<Workspace>, cx: &mut VisualTestContext| {
-        workspace.read_with(cx, |ws, _| ws.pane.story_selection.clone())
+        workspace.read_with(cx, |ws, cx| ws.issues().unwrap().read(cx).selected())
     };
     run(cx, "ctrl-alt-v f");
     run(cx, "down");
@@ -103,7 +103,7 @@ fn views_are_kept_while_another_document_is_shown(cx: &mut TestAppContext) {
     // Something new meanwhile.
     workspace.update(cx, |ws, cx| {
         let passages = [(slug("untitled-scene"), 4..8, String::new())];
-        ws.project.create_finding(FindingKind::Other, "New one", "human", &passages, vec![]).unwrap();
+        ws.project.create_finding(IssueKind::Other, "New one", "human", &passages, vec![]).unwrap();
         ws.story_changed(cx);
     });
     run(cx, "ctrl-alt-v f");
@@ -115,9 +115,9 @@ fn views_are_kept_while_another_document_is_shown(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_app_can_start_with_the_findings(cx: &mut TestAppContext) {
     init(cx);
-    cx.update(|cx| cx.global_mut::<crate::config::Config>().startup.open = StartupOpen::Findings);
+    cx.update(|cx| cx.global_mut::<crate::config::Config>().startup.open = StartupOpen::Issues);
     let dir = tempfile::tempdir().unwrap();
     let root = project(&dir);
     let (workspace, cx) = open_with_root(cx, &root, UiStateStore::none());
-    assert_eq!(open_target(&workspace, cx), Some(BinderRef::View(StoryView::Findings)));
+    assert_eq!(open_target(&workspace, cx), Some(BinderRef::View(StoryView::Issues)));
 }

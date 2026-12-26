@@ -1,4 +1,4 @@
-//! A finding in the inspector (`docs/design/ui/views/findings.md#the-findings-view`):
+//! A finding in the inspector (`docs/design/ui/views/findings.md#issues`):
 //! what is wrong, who found it, what the writer decided, its passages and
 //! records, and the actions; and, for an open scene, the findings with a
 //! passage in it, where a passage that lost its text is placed again.
@@ -8,7 +8,7 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::finding::{FindingKind, FindingStatus};
+use longhand_core::issue::{IssueKind, IssueStatus};
 
 use super::render::{SectionOpts, section_stack};
 use super::story::Link;
@@ -20,11 +20,11 @@ use crate::workspace::{DeleteFinding, DismissFinding, ReopenFinding, ResolveFind
 #[derive(Debug, Clone, PartialEq)]
 pub struct FindingInfo {
     pub id: Slug,
-    pub kind: FindingKind,
+    pub kind: IssueKind,
     pub summary: String,
     pub evidence: Vec<String>,
     pub uncertain: bool,
-    pub status: FindingStatus,
+    pub status: IssueStatus,
     /// Why the writer dismissed it.
     pub reason: Option<String>,
     pub author: String,
@@ -60,7 +60,7 @@ pub struct ScenePassageRow {
     pub finding: Slug,
     /// Its place among the finding's passages.
     pub passage: usize,
-    pub kind: FindingKind,
+    pub kind: IssueKind,
     pub summary: String,
     pub row: PassageRow,
 }
@@ -157,7 +157,7 @@ impl Inspector {
                 .ghost()
                 .text_color(danger)
                 .label("Delete…")
-                .tooltip(crate::keys::tooltip("Delete the finding", &DeleteFinding, cx))
+                .tooltip(crate::keys::tooltip("Delete the issue", &DeleteFinding, cx))
                 .on_click(cx.listener(move |_, _, _, cx| {
                     cx.emit(InspectorEvent::Finding(FindingAction::Delete(delete_id.clone())))
                 })),
@@ -190,13 +190,17 @@ impl Inspector {
         }
         let opts = SectionOpts {
             detail: Some(findings.len().to_string()),
-            tooltip: Some("Open findings with a passage in this scene"),
+            tooltip: Some("Open issues with a passage in this scene"),
             alert: true,
             expand_when_alert: true,
         };
         Some(self.section_with(Section::Findings, opts, c, cx, |this, cx| {
             let rows: Vec<_> = (findings.iter())
-                .map(|f| this.passage_row(&f.finding, f.passage, Some((f.kind, &f.summary)), &f.row, c, cx))
+                .map(|f| {
+                    let key=longhand_core::review::ReviewKey::Issue(f.finding.clone());
+                    v_flex().child(this.passage_row(&f.finding, f.passage, Some((f.kind, &f.summary)), &f.row, c, cx))
+                        .child(Button::new(SharedString::from(format!("issue-{}-{}",f.finding,f.passage))).xsmall().ghost().label("Show in Issues").on_click(cx.listener(move |_,_,_,cx|cx.emit(InspectorEvent::ShowInIssues(key.clone())))))
+                })
                 .collect();
             v_flex().gap_1().children(rows).into_any_element()
         }))
@@ -209,7 +213,7 @@ impl Inspector {
         &mut self,
         id: &Slug,
         ix: usize,
-        finding: Option<(FindingKind, &str)>,
+        finding: Option<(IssueKind, &str)>,
         row: &PassageRow,
         c: Colors,
         cx: &mut Context<Self>,

@@ -8,7 +8,7 @@ use crate::Result;
 
 /// Binder id prefixes `shot` accepts.
 const ITEM_KINDS: &[&str] = &[
-    "scene:", "entity:", "note:", "research:", "type:", "event:", "fact:", "thread:", "finding:", "calendar:", "view:", "manual:",
+    "scene:", "entity:", "note:", "research:", "type:", "event:", "fact:", "thread:", "issue:", "calendar:", "view:", "manual:",
     "settings:", "manuscript:", "section:",
 ];
 
@@ -32,7 +32,6 @@ impl ShotArgs {
             panel: None,
             hide_panels: false,
             view_state: Vec::new(),
-            pass: None,
             export: None,
             themes: Vec::new(),
             import: None,
@@ -50,7 +49,6 @@ impl ShotArgs {
                 "--hover" => parsed.hover = Some(value("--hover")?),
                 "--config" => parsed.config = Some(value("--config")?.into()),
                 "--hide-panels" => parsed.hide_panels = true,
-                "--pass" => parsed.pass = Some(value("--pass")?),
                 "--import" => parsed.import = Some(value("--import")?),
                 "--export" => {
                     let spec = value("--export")?;
@@ -79,8 +77,8 @@ impl ShotArgs {
                 }
                 "--panel" => {
                     let tab = value("--panel")?;
-                    if !["review", "diagnostics"].contains(&tab.as_str()) {
-                        return Err(format!("--panel must be review or diagnostics, not {tab:?}").into());
+                    if !["search", "highlights"].contains(&tab.as_str()) {
+                        return Err(format!("--panel must be search or highlights, not {tab:?}").into());
                     }
                     parsed.panel = Some(tab);
                 }

@@ -1,17 +1,14 @@
-//! The findings tools (`docs/design/ui/views/findings.md`, "The agent"):
-//! listing findings, and adding, changing and withdrawing the agent's own.
-//! The rules (whose finding may change, what may be raised again) are
-//! enforced by `longhand_core::agent`.
+//! List, report and discuss issues across manuscript and Codex sources.
 
 use std::fmt::Write as _;
 
-use longhand_core::Slug;
-use longhand_core::agent::{FindingInput, FindingUpdate, PassageInput};
-use longhand_core::finding::{FindingKind, FindingStatus, PlacedFinding};
+use longhand_core::agent::{IssueInput, IssueUpdate};
+use longhand_core::issue::{IssueKind, IssueStatus, PlacedIssue};
+use longhand_core::review::{EntryEvidence, ReviewKey};
 use longhand_core::text::paragraphs;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
-use crate::read::{find_scene, indent, one_line, paragraph_of, truncate, who_is};
+use crate::read::{indent, one_line, paragraph_of, truncate, who_is};
 use crate::server::{Server, plural};
 use crate::tools::{Args, ToolResult};
 use crate::write::refused;
@@ -19,49 +16,60 @@ use crate::write::refused;
 /// How much of a summary a commit message's line quotes.
 const CHANGE_CHARS: usize = 60;
 
-pub fn list_findings(server: &mut Server, args: &Args) -> ToolResult {
+pub fn list_issues(server: &mut Server, args: &Args) -> ToolResult {
     let status = match args.str("status")?.map(str::trim) {
-        None => Some(FindingStatus::Open),
+        None => Some(IssueStatus::Open),
         Some("all") => None,
         Some(key) => Some(
-            FindingStatus::from_key(key)
+            IssueStatus::from_key(key)
                 .ok_or_else(|| format!("`status` must be open, dismissed, resolved or all, not {key}"))?,
         ),
     };
     let kind = args.str("kind")?.map(kind_arg).transpose()?;
-    let scene = args.slug("scene")?;
-    if let Some(scene) = &scene {
-        find_scene(&server.project, scene)?;
-    }
+    let scope = crate::locations::document(args)?;
+    let rows = server.project.review(None).0;
     let all = server.project.findings();
     let total = all.len();
-    let shown: Vec<&PlacedFinding> = all
+    let shown: Vec<&PlacedIssue> = all
         .into_iter()
         .filter(|f| status.is_none_or(|s| f.finding().status == s))
         .filter(|f| kind.is_none_or(|k| f.finding().kind == k))
-        .filter(|f| scene.as_ref().is_none_or(|s| f.finding().passages.iter().any(|p| &p.scene == s)))
+        .filter(|f| {
+            rows.iter().any(|r| {
+                r.key == ReviewKey::Issue(f.finding().id.clone())
+                    && scope
+                        .as_ref()
+                        .is_none_or(|doc| r.locations.iter().any(|loc| &loc.document == doc))
+            })
+        })
         .collect();
     if shown.is_empty() {
         return Ok(match total {
-            0 => "The project has no findings yet.".to_owned(),
-            n => format!("No findings match ({n} in all; status \"all\" lists dismissed and resolved ones too)."),
+            0 => "The project has no issues yet.".to_owned(),
+            n => format!("No issues match ({n} in all; status \"all\" lists dismissed and resolved ones too)."),
         });
     }
-    let mut out = format!("{} finding{}:\n", shown.len(), plural(shown.len()));
+    let mut out = format!("{} issue{}:\n", shown.len(), plural(shown.len()));
     for finding in shown {
         out.push('\n');
-        describe(server, finding, &mut out);
+        describe(server, &rows, finding, &mut out);
     }
     Ok(out)
 }
 
 /// One finding, with everything an agent needs to judge or change it.
-fn describe(server: &Server, placed: &PlacedFinding, out: &mut String) {
+fn describe(server: &Server, rows: &[longhand_core::review::Summary], placed: &PlacedIssue, out: &mut String) {
     let finding = placed.finding();
+    let row = rows.iter().find(|r| r.key == ReviewKey::Issue(finding.id.clone()));
     // Writing to a `String` can't fail, here and below.
-    write!(out, "- `{}` {}, {}, by {}", finding.id, finding.kind, finding.status.key(), {
-        who_is(&finding.author, &server.agent.author())
-    })
+    write!(
+        out,
+        "- `{}` {}, {}, by {}",
+        finding.id,
+        finding.kind,
+        finding.status.key(),
+        { who_is(&finding.author, &server.agent.author()) }
+    )
     .ok();
     if let Some(reason) = &finding.reason {
         write!(out, " (reason: \"{}\")", one_line(reason)).ok();
@@ -76,130 +84,192 @@ fn describe(server: &Server, placed: &PlacedFinding, out: &mut String) {
     for (ix, (passage, range)) in placed.passages().enumerate() {
         let place = match (server.project.scene(&passage.scene), range) {
             (Some(scene), Some(range)) => {
-                format!("`{}`, paragraph {}", passage.scene, paragraph_of(&paragraphs(scene.prose()), range))
+                format!(
+                    "`{}`, paragraph {}",
+                    passage.scene,
+                    paragraph_of(&paragraphs(scene.prose()), range)
+                )
             }
-            (Some(_), None) => format!("`{}`, no longer found in its prose", passage.scene),
-            (None, _) => format!("`{}`, which no longer exists", passage.scene),
+            (Some(_), None) => format!("`{}`, unplaced, no longer found in its prose", passage.scene),
+            (None, _) => format!("`{}`, missing scene", passage.scene),
         };
         write!(out, "  {}. {place}: \"{}\"", ix + 1, indent(&passage.quote, "     ")).ok();
+
         if range.is_some() && placed.passage_changed(ix) {
-            write!(out, " [changed since it was found: \"{}\"]", indent(&passage.found, "     ")).ok();
+            write!(
+                out,
+                " [changed since it was found: \"{}\"]",
+                indent(&passage.found, "     ")
+            )
+            .ok();
         }
         if !passage.note.trim().is_empty() {
             write!(out, " ({})", one_line(&passage.note)).ok();
         }
-        out.push('\n');
+        writeln!(out, " [id: {}]", passage.id).ok();
+    }
+    for entry in &finding.entries {
+        let slot = match &entry.evidence {
+            EntryEvidence::Entry { .. } => "entry".to_owned(),
+            EntryEvidence::Notes => "notes".to_owned(),
+            EntryEvidence::Field { key, .. } => format!("field key={key}"),
+        };
+        let location = row.and_then(|r| r.locations.iter().find(|l| l.id.as_ref() == Some(&entry.id)));
+        let state = location.map_or(longhand_core::review::Availability::Missing, |l| l.availability);
+        let original = location.map_or("", |l| l.excerpt.as_str());
+        writeln!(
+            out,
+            "  [id: {}] entry `{}` slot={slot} {state:?}: {original} {}",
+            entry.id, entry.entry, entry.note
+        )
+        .ok();
+    }
+    for reply in &finding.replies {
+        writeln!(out, "  Reply `{}` by {}: {}", reply.id, reply.author, reply.body).ok();
+    }
+    for linked in rows.iter().filter(|r| r.issue.as_ref() == Some(&finding.id)) {
+        writeln!(out, "  Linked suggestion `{}`", crate::locations::key(&linked.key)).ok();
     }
     if !finding.records.is_empty() {
         writeln!(out, "  Records: {}", finding.records.join(", ")).ok();
     }
 }
 
-pub fn add_finding(server: &mut Server, args: &Args) -> ToolResult {
+pub fn add_issue(server: &mut Server, args: &Args) -> ToolResult {
     let kind = kind_arg(args.required_str("kind")?)?;
-    let input = FindingInput {
+    let input = IssueInput {
         evidence: strings_arg(args, "evidence")?.unwrap_or_default(),
         uncertain: args.bool("uncertain")?,
         kind,
         summary: args.required_str("summary")?.to_owned(),
-        passages: passages_arg(server, args, "passages")?,
+        locations: locations_arg(server, args, "locations")?,
         records: strings_arg(args, "records")?.unwrap_or_default(),
     };
     let summary = truncate(&one_line(&input.summary), CHANGE_CHARS);
-    let (id, path) = server.project.agent_add_finding(&server.agent, input).map_err(refused)?;
-    let text = format!("Added finding `{id}` ({kind}, {}).", path.display());
+    let (id, path) = server.project.agent_add_issue(&server.agent, input).map_err(refused)?;
+    let text = format!("Added issue `{id}` ({kind}, {}).", path.display());
     server.record_write([path], format!("Found {}: {summary} ({id})", with_article(kind)));
     Ok(text)
 }
 
-pub fn update_finding(server: &mut Server, args: &Args) -> ToolResult {
+pub fn update_issue(server: &mut Server, args: &Args) -> ToolResult {
     let id = args.required_slug("id")?;
     if args.bool("withdraw")? {
-        if args.raw().iter().any(|(key, value)| !value.is_null() && !matches!(key.as_str(), "id" | "withdraw")) {
-            return Err("`withdraw` deletes the finding; give it alone with `id`".into());
+        if args.raw().len() != 2 {
+            return Err("`withdraw` deletes the issue; give it alone with `id`".into());
         }
-        let path = server.project.agent_withdraw_finding(&server.agent, &id).map_err(refused)?;
-        server.record_write([path], format!("Withdrew finding {id}"));
-        return Ok(format!("Withdrew finding `{id}`: it's deleted."));
+        let path = server
+            .project
+            .agent_withdraw_issue(&server.agent, &id)
+            .map_err(refused)?;
+        server.record_write([path], format!("Withdrew issue {id}"));
+        return Ok(format!("Withdrew issue `{id}`: it's deleted."));
     }
-    let update = FindingUpdate {
+    if args.array("add_locations")?.is_some_and(Vec::is_empty) {
+        return Err("Omit add_locations or give at least one location.".into());
+    }
+    let update = IssueUpdate {
         evidence: strings_arg(args, "evidence")?,
-        uncertain: args.raw().get("uncertain").filter(|v| !v.is_null()).map(|_| args.bool("uncertain")).transpose()?,
+        uncertain: args.opt_bool("uncertain")?,
         summary: args.str("summary")?.map(str::to_owned),
         kind: args.str("kind")?.map(kind_arg).transpose()?,
-        add_passages: passages_arg(server, args, "add_passages")?,
-        remove_passages: numbers_arg(args, "remove_passages")?,
+        add_locations: locations_arg(server, args, "add_locations")?,
+        remove_locations: args.slug_list("remove_locations")?.unwrap_or_default(),
         records: strings_arg(args, "records")?,
     };
-    let path = server.project.agent_update_finding(&server.agent, &id, update).map_err(refused)?;
-    server.record_write([path], format!("Updated finding {id}"));
+    let path = server
+        .project
+        .agent_update_issue(&server.agent, &id, update)
+        .map_err(refused)?;
+    server.record_write([path], format!("Updated issue {id}"));
     let mut out = "Updated:\n".to_owned();
     if let Some(finding) = server.project.finding(&id) {
-        describe(server, finding, &mut out);
+        describe(server, &server.project.review(None).0, finding, &mut out);
     }
     Ok(out)
 }
 
 // ---- Arguments -----------------------------------------------------------
 
-pub(crate) fn kind_arg(key: &str) -> Result<FindingKind, String> {
-    let keys = FindingKind::ALL.map(FindingKind::key);
-    FindingKind::from_key(key.trim()).ok_or_else(|| format!("\"{key}\" isn't a kind of finding: use {}", keys.join(", ")))
+pub(crate) fn kind_arg(key: &str) -> Result<IssueKind, String> {
+    let keys = IssueKind::ALL.map(IssueKind::key);
+    IssueKind::from_key(key.trim()).ok_or_else(|| format!("\"{key}\" isn't a kind of issue: use {}", keys.join(", ")))
 }
 
-fn passages_arg(server: &Server, args: &Args, key: &str) -> Result<Vec<PassageInput>, String> {
+pub fn reply_to_issue(server: &mut Server, args: &Args) -> ToolResult {
+    let id = args.required_slug("id")?;
+    server
+        .project
+        .reply(
+            &ReviewKey::Issue(id.clone()),
+            &server.agent.author(),
+            args.required_str("body")?,
+        )
+        .map_err(refused)?;
+    let path = server.project.finding_path(&id);
+    server.record_write(
+        [path
+            .strip_prefix(server.project.root())
+            .map_err(|e| e.to_string())?
+            .to_owned()],
+        format!("Replied to issue {id}"),
+    );
+    Ok(format!("Replied to issue `{id}`."))
+}
+
+fn locations_arg(
+    server: &Server,
+    args: &Args,
+    key: &str,
+) -> Result<Vec<(longhand_core::review::Target, String)>, String> {
     let items = args.array(key)?.map(Vec::as_slice).unwrap_or_default();
-    (items.iter().enumerate())
-        .map(|(n, item)| {
-            let Value::Object(map) = item else {
-                return Err(format!("`{key}` must be a list of objects with `scene` and `quote`, not {item}"));
-            };
-            passage_arg(server, map).map_err(|e| format!("in `{key}`, passage {}: {e}", n + 1))
+    items
+        .iter()
+        .map(|item| {
+            let map = item.as_object().ok_or("Give a list of objects.")?;
+            let keys = [
+                "scene",
+                "entry",
+                "slot",
+                "key",
+                "quote",
+                "paragraph",
+                "occurrence",
+                "note",
+            ];
+            if let Some(unknown) = map.keys().find(|k| !keys.contains(&k.as_str())) {
+                return Err(format!("unknown key `{unknown}`"));
+            }
+            if map.values().any(Value::is_null) {
+                return Err("Omit unused location keys.".into());
+            }
+            let args = Args::new(map);
+            Ok((
+                crate::locations::location(&server.project, &args)?,
+                args.str("note")?.unwrap_or_default().into(),
+            ))
         })
         .collect()
-}
-
-fn passage_arg(server: &Server, map: &Map<String, Value>) -> Result<PassageInput, String> {
-    const KEYS: [&str; 5] = ["scene", "quote", "paragraph", "occurrence", "note"];
-    if let Some(unknown) = map.keys().find(|k| !KEYS.contains(&k.as_str())) {
-        return Err(format!("unknown key `{unknown}`; a passage takes: {}", KEYS.join(", ")));
-    }
-    let args = Args::new(map);
-    let scene: Slug = args.required_slug("scene")?;
-    find_scene(&server.project, &scene)?;
-    Ok(PassageInput {
-        scene,
-        quote: args.required_str("quote")?.to_owned(),
-        paragraph: args.positive("paragraph")?,
-        occurrence: args.positive("occurrence")?,
-        note: args.str("note")?.unwrap_or_default().to_owned(),
-    })
 }
 
 fn strings_arg(args: &Args, key: &str) -> Result<Option<Vec<String>>, String> {
     let Some(items) = args.array(key)? else { return Ok(None) };
     let strings = items.iter().map(|item| {
-        item.as_str().map(str::to_owned).ok_or_else(|| format!("`{key}` must be a list of strings, not {item}"))
+        item.as_str()
+            .map(str::to_owned)
+            .ok_or_else(|| format!("`{key}` must be a list of strings, not {item}"))
     });
     strings.collect::<Result<_, _>>().map(Some)
 }
 
-fn numbers_arg(args: &Args, key: &str) -> Result<Vec<usize>, String> {
-    let items = args.array(key)?.map(Vec::as_slice).unwrap_or_default();
-    let number = |item: &Value| item.as_u64().and_then(|n| usize::try_from(n).ok()).filter(|n| *n > 0);
-    (items.iter())
-        .map(|item| number(item).ok_or_else(|| format!("`{key}` must be a list of passage numbers from 1, not {item}")))
-        .collect()
-}
-
 /// The kind in a sentence: "a plot hole", "an unexplained point".
-fn with_article(kind: FindingKind) -> &'static str {
+fn with_article(kind: IssueKind) -> &'static str {
     match kind {
-        FindingKind::Contradiction => "a contradiction",
-        FindingKind::PlotHole => "a plot hole",
-        FindingKind::LooseEnd => "a loose end",
-        FindingKind::Unexplained => "an unexplained point",
-        FindingKind::Continuity => "a continuity problem",
-        FindingKind::Other => "a problem",
+        IssueKind::Contradiction => "a contradiction",
+        IssueKind::PlotHole => "a plot hole",
+        IssueKind::LooseEnd => "a loose end",
+        IssueKind::Unexplained => "an unexplained point",
+        IssueKind::Continuity => "a continuity problem",
+        IssueKind::Other => "a problem",
     }
 }

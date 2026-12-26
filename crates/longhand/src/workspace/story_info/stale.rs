@@ -6,13 +6,14 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use gpui_kit::*;
+use longhand_core::Slug;
 use longhand_core::story::RecordKind;
 use longhand_core::story::records::RecordRef;
 use longhand_core::story::stale::StaleReason;
 
 use super::{Doc, Workspace, binder_ref, record_ref};
 use crate::binder::BinderRef;
-use crate::bottom_panel::StaleItem;
+use crate::story::issues_view::StaleItem;
 use crate::inspector::StaleScene;
 
 impl Workspace {
@@ -75,6 +76,11 @@ impl Workspace {
             .collect()
     }
 
+    pub(in crate::workspace) fn review_hashes(&self,record:&RecordRef)->Vec<(Slug, Option<String>, String)> {
+        self.project.source_hashes_of(record).into_iter().flatten()
+            .map(|(id,old)|(id.clone(),self.project.scene_hash(id),old.clone())).collect()
+    }
+
     /// Review's Stale section: each stale record, entities first, then
     /// events, facts and threads, each by id.
     pub(in crate::workspace) fn stale_items(&self) -> Vec<StaleItem> {
@@ -82,11 +88,12 @@ impl Workspace {
             .map(|stale| {
                 let (name, kind, target) = self.describe_record(&stale.record);
                 StaleItem {
-                    key: binder_ref(&stale.record).id().to_string(),
+                    record: stale.record.clone(),
                     name,
                     kind,
                     target,
                     scenes: self.stale_scenes(&stale.record),
+                    hashes: self.review_hashes(&stale.record),
                 }
             })
             .collect()

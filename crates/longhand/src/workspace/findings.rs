@@ -8,8 +8,7 @@
 //! saving the scene gives them back (`Project::save_passages`).
 
 use gpui_kit::*;
-use longhand_core::annotation::AUTHOR_HUMAN;
-use longhand_core::finding::{FindingKind, FindingStatus, MAX_SUMMARY, PlacedFinding, ScenePassage};
+use longhand_core::issue::{IssueKind, IssueStatus, PlacedIssue, ScenePassage};
 use longhand_core::Slug;
 
 use super::{Doc, SaveState, Workspace};
@@ -68,7 +67,7 @@ impl Workspace {
     pub(super) fn on_finding_request(&mut self, request: &FindingRequest, window: &mut Window, cx: &mut Context<Self>) {
         match request {
             FindingRequest::Dismiss(id) => self.ask_to_dismiss(id.clone(), window, cx),
-            FindingRequest::Resolve(id) => self.set_finding_status(id, FindingStatus::Resolved, None, cx),
+            FindingRequest::Resolve(id) => self.set_finding_status(id, IssueStatus::Resolved, None, cx),
             FindingRequest::OpenPassage(id, ix) => self.open_passage(id, Some(*ix), window, cx),
         }
     }
@@ -76,8 +75,8 @@ impl Workspace {
     pub(super) fn on_finding_action(&mut self, action: &FindingAction, window: &mut Window, cx: &mut Context<Self>) {
         match action {
             FindingAction::Dismiss(id) => self.ask_to_dismiss(id.clone(), window, cx),
-            FindingAction::Resolve(id) => self.set_finding_status(id, FindingStatus::Resolved, None, cx),
-            FindingAction::Reopen(id) => self.set_finding_status(id, FindingStatus::Open, None, cx),
+            FindingAction::Resolve(id) => self.set_finding_status(id, IssueStatus::Resolved, None, cx),
+            FindingAction::Reopen(id) => self.set_finding_status(id, IssueStatus::Open, None, cx),
             FindingAction::Delete(id) => self.ask_to_delete_finding(id.clone(), window, cx),
             FindingAction::OpenPassage(id, ix) => self.open_passage(id, Some(*ix), window, cx),
             FindingAction::Place(id, ix) => self.place_finding_passage(id, *ix, cx),
@@ -121,7 +120,7 @@ impl Workspace {
         self.save_now(cx);
         let passages = self.project.open_passages();
         if passages.is_empty() {
-            return self.report("No open findings have a place in the text.".into(), cx);
+            return self.report("No open issues have a place in the text.".into(), cx);
         }
         let here = self.annotated_scene(cx).map(|(scene, editor)| (editor, scene));
         let target = match here {
@@ -173,7 +172,7 @@ impl Workspace {
                 let ok = !focused_only || editor.is_focused(window, cx);
                 editor.finding_for_command(cx).filter(|_| ok).map(|(id, _)| id)
             }
-            Doc::Findings(view) => {
+            Doc::Issues(view) => {
                 let view = view.read(cx);
                 let ok = !focused_only || view.focus_handle(cx).contains_focused(window, cx);
                 view.selected().filter(|_| ok).and_then(finding_id)
@@ -200,7 +199,7 @@ impl Workspace {
     fn finding_for(&mut self, what: &str, window: &Window, cx: &mut Context<Self>) -> Option<Slug> {
         let found = self.finding_target(window, cx);
         if found.is_none() {
-            let message = format!("Select a finding to {what}, or put the cursor in a passage of one.");
+            let message = format!("Select an issue to {what}, or put the cursor in a passage of one.");
             self.report(message.into(), cx);
         }
         found
@@ -214,13 +213,13 @@ impl Workspace {
 
     fn on_resolve_finding(&mut self, _: &ResolveFinding, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(id) = self.finding_for("resolve", window, cx) {
-            self.set_finding_status(&id, FindingStatus::Resolved, None, cx);
+            self.set_finding_status(&id, IssueStatus::Resolved, None, cx);
         }
     }
 
     fn on_reopen_finding(&mut self, _: &ReopenFinding, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(id) = self.finding_for("reopen", window, cx) {
-            self.set_finding_status(&id, FindingStatus::Open, None, cx);
+            self.set_finding_status(&id, IssueStatus::Open, None, cx);
         }
     }
 
@@ -232,30 +231,33 @@ impl Workspace {
 
     // ---- Changing them ------------------------------------------------------------------
 
-    fn ask_to_dismiss(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn ask_to_dismiss(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
         let Some(summary) = self.project.finding(&id).map(|f| f.finding().summary.clone()) else { return };
         let detail = format!("“{}” isn't a problem. Why not? (optional; agents read it)", excerpt(&summary, QUOTE_CHARS));
-        self.prompt("Dismiss the finding", detail, String::new(), "Dismiss", move |this, reason, _, cx| {
+        self.prompt("Dismiss the issue", detail, String::new(), "Dismiss", move |this, reason, _, cx| {
             let reason = Some(reason.trim()).filter(|r| !r.is_empty());
-            this.set_finding_status(&id, FindingStatus::Dismissed, reason, cx);
+            this.set_finding_status(&id, IssueStatus::Dismissed, reason, cx);
             Ok(())
         }, window, cx);
     }
 
-    fn set_finding_status(&mut self, id: &Slug, status: FindingStatus, reason: Option<&str>, cx: &mut Context<Self>) {
+    pub(super) fn set_finding_status(&mut self, id: &Slug, status: IssueStatus, reason: Option<&str>, cx: &mut Context<Self>) {
         // Its passages' text as the writer has it now.
         self.save_now(cx);
-        let pass = self.active_pass().map(|p| p.id.clone());
         let now = self.writing.clock.now(cx);
-        match self.project.set_finding_status_in_pass(id, status, reason, pass.as_ref(), now) {
+        match self.project.set_finding_status_at(id, status, reason, now) {
             Ok(()) => {
                 let done = match status {
-                    FindingStatus::Open => "Reopened",
-                    FindingStatus::Dismissed => "Dismissed",
-                    FindingStatus::Resolved => "Resolved",
+                    IssueStatus::Open => "Reopened",
+                    IssueStatus::Dismissed => "Dismissed",
+                    IssueStatus::Resolved => "Resolved",
                 };
                 let summary = self.project.finding(id).map(|f| excerpt(&f.finding().summary, QUOTE_CHARS));
                 self.findings_changed(cx);
+                if status==IssueStatus::Open && let Some(page)=self.issues(){
+                    self.refresh_feedback(cx);
+                    page.update(cx,|page,cx|page.select_reopened(id,cx));
+                }
                 self.report_info(format!("{done} “{}”.", summary.unwrap_or_default()).into(), None, cx);
             }
             Err(e) => self.report_error(e, cx),
@@ -264,8 +266,8 @@ impl Workspace {
 
     pub(super) fn ask_to_delete_finding(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
         let Some(summary) = self.project.finding(&id).map(|f| excerpt(&f.finding().summary, QUOTE_CHARS)) else { return };
-        let title = format!("Delete the finding “{summary}”?");
-        let detail = "An agent may raise a deleted finding again. Dismiss it to prevent that.";
+        let title = format!("Delete the issue “{summary}”?");
+        let detail = "This deletes the issue, its locations and discussion. Linked suggestions stay available. You can recover a committed copy through History.";
         Self::confirm_delete(title, detail, window, cx, move |ws, _, cx| ws.delete_finding(&id, cx));
     }
 
@@ -303,7 +305,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Option<(Slug, std::ops::Range<usize>, String)> {
         let Some((scene, editor)) = self.annotated_scene(cx) else {
-            self.report("Findings are about scenes: open one and select some text first.".into(), cx);
+            self.report("Open a scene and select text, or choose a Codex entry.".into(), cx);
             return None;
         };
         let range = editor.read(cx).annotation_range(cx);
@@ -329,37 +331,21 @@ impl Workspace {
         }
     }
 
-    /// A finding is about some text of a scene. With no scene open (in the
-    /// Findings view), go to one first.
-    fn pick_scene_for_finding(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let (scenes, items) = self.scene_items();
-        let this = cx.entity().downgrade();
-        let pick = move |ix: usize, window: &mut Window, cx: &mut App| {
-            let Some(scene) = scenes.get(ix).cloned() else { return };
-            let opened = this.update(cx, |this, cx| {
-                this.open_scene(scene, true, window, cx);
-                let next = crate::keys::tooltip("New finding from selection…", &NewFinding, cx);
-                this.report_info(format!("Select the text the finding is about, then choose {next}").into(), None, cx);
-            });
-            opened.ok(); // gone with its window
-        };
-        Picker::open("A finding about which scene?", items, pick, window, cx);
-    }
-
     pub(super) fn on_new_finding(&mut self, _: &NewFinding, window: &mut Window, cx: &mut Context<Self>) {
+        if self.entry_feedback(crate::sheet::FeedbackAction::Report,None,window,cx){return;}
         if self.in_review_mode() {
-            return self.review_mode_new_finding(window, cx);
+            return self.review_mode_feedback(crate::sheet::FeedbackAction::Report,window, cx);
         }
         if self.annotated_editor(cx).is_none() {
-            return self.pick_scene_for_finding(window, cx);
+            return self.pick_source(None,window,cx);
         }
-        let Some((scene, range, quote)) = self.selected_passage("Select the text the finding is about.", cx) else {
+        let Some((scene, range, quote)) = self.selected_passage("Select the text the issue is about.", cx) else {
             return;
         };
-        let items = FindingKind::ALL.map(|kind| PickerItem::new(kind.label()).detail(kind.meaning())).into();
+        let items = IssueKind::ALL.map(|kind| PickerItem::new(kind.label()).detail(kind.meaning())).into();
         let this = cx.entity().downgrade();
         let pick = move |ix: usize, window: &mut Window, cx: &mut App| {
-            let Some(kind) = FindingKind::ALL.get(ix).copied() else { return };
+            let Some(kind) = IssueKind::ALL.get(ix).copied() else { return };
             let (scene, range, quote) = (scene.clone(), range.clone(), quote.clone());
             this.update(cx, |this, cx| this.ask_for_summary(kind, scene, range, quote, window, cx)).ok();
         };
@@ -368,42 +354,30 @@ impl Workspace {
 
     fn ask_for_summary(
         &mut self,
-        kind: FindingKind,
+        kind: IssueKind,
         scene: Slug,
         range: std::ops::Range<usize>,
         quote: String,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let title = format!("New finding: {}", kind.label().to_lowercase());
-        let detail = format!("What is wrong with “{}”?", excerpt(&quote, QUOTE_CHARS));
-        self.prompt_text(title, detail, String::new(), "Add", move |this, summary, _, cx| {
-            let summary = summary.trim();
-            if summary.is_empty() {
-                return Err("A finding needs a summary: what is wrong.".into());
-            }
-            if summary.chars().count() > MAX_SUMMARY {
-                return Err(format!("Keep it under {MAX_SUMMARY} characters."));
-            }
-            this.still_there(&scene, &range, &quote)?;
-            let passage = (scene.clone(), range.clone(), String::new());
-            (this.project.create_finding(kind, summary, AUTHOR_HUMAN, &[passage], Vec::new()))
-                .map_err(|e| e.to_string())?;
-            this.findings_changed(cx);
-            Ok(())
-        }, window, cx);
+        self.report_passage(kind,scene,range,quote,window,cx);
     }
 
-    /// "Add selection to finding…": pick an open one; the first is made.
-    fn on_add_to_finding(&mut self, _: &AddToFinding, window: &mut Window, cx: &mut Context<Self>) {
+    /// "Add selection to issue…": pick an open one; the first is made.
+    pub(super) fn on_add_to_finding(&mut self, _: &AddToFinding, window: &mut Window, cx: &mut Context<Self>) {
+        if self.entry_feedback(crate::sheet::FeedbackAction::Add,None,window,cx){return;}
         if self.in_review_mode() {
-            return self.review_mode_add_to_finding(window, cx);
+            return self.review_mode_feedback(crate::sheet::FeedbackAction::Add,window, cx);
         }
-        let Some((scene, range, quote)) = self.selected_passage("Select the text to add to a finding.", cx) else {
+        let Some((scene, range, quote)) = self.selected_passage("Select the text to add to an issue.", cx) else {
             return;
         };
+        if let Some((id,expected))=self.pending_location.clone() && expected==scene{
+            return self.link_location(id,longhand_core::review::Target::Scene(scene,range),window,cx);
+        }
         let (ids, items): (Vec<Slug>, Vec<PickerItem>) = (self.project.findings().into_iter())
-            .map(PlacedFinding::finding)
+            .map(PlacedIssue::finding)
             .filter(|f| f.status.is_open())
             .map(|f| (f.id.clone(), PickerItem::new(f.summary.clone()).detail(f.kind.label())))
             .unzip();
@@ -424,14 +398,14 @@ impl Workspace {
             })
             .ok(); // gone with its window
         };
-        Picker::open("Add the selection to which finding?", items, pick, window, cx);
+        Picker::open("Add the selection to which issue?", items, pick, window, cx);
     }
 
     fn on_toggle_finding_marks(&mut self, _: &ToggleFindingMarks, _: &mut Window, cx: &mut Context<Self>) {
         self.toggle_marks(|m| &mut m.hide_findings, cx);
         let message = match self.marks.hide_findings {
-            true => "Findings are hidden in the prose.",
-            false => "Findings are shown in the prose.",
+            true => "Issues are hidden in the prose.",
+            false => "Issues are shown in the prose.",
         };
         self.report_info(message.into(), None, cx);
     }

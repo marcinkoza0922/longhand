@@ -1,7 +1,7 @@
 //! Settings in the workspace: Ctrl+, opens them in a dialog,
 //! Escape goes back, they reopen at their page, and `[startup] open`.
 
-use gpui::{Entity, TestAppContext, VisualTestContext};
+use gpui::{Entity, TestAppContext, VisualTestContext, px, size};
 use longhand_core::Project;
 use longhand_core::manifest::StartupOpen;
 
@@ -17,6 +17,39 @@ fn open_target(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Opt
 /// The open Settings' page, if Settings are open.
 fn settings_page(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Option<&'static str> {
     workspace.read_with(cx, |ws, cx| ws.settings.as_ref().map(|(view, _)| view.read(cx).page()))
+}
+
+#[gpui::test]
+fn units_and_travel_fits_in_project_settings(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    workspace.update_in(cx, |ws, window, cx| ws.open_novel_settings(Some("Units & Travel"), None, window, cx));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    workspace.read_with(cx, |ws, cx| {
+        let view = ws.novel_settings_view().expect("Project settings");
+        let settings = view.read(cx);
+        assert_eq!(settings.page(), "Units & Travel");
+        assert_eq!(settings.vertical_overflow(), px(0.));
+    });
+}
+
+#[gpui::test]
+fn settings_keep_their_size_on_large_screens_and_fit_small_windows(cx: &mut TestAppContext) {
+    let (_dir, _root, _workspace, cx) = setup_with_root(cx);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    cx.simulate_keystrokes("ctrl-,");
+    cx.run_until_parked();
+    let dialog = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        cx.debug_bounds("dialog-0").expect("Settings are open")
+    };
+    let initial = dialog(cx).size;
+    cx.simulate_resize(size(px(2560.), px(1440.)));
+    assert_eq!(dialog(cx).size, initial);
+    cx.simulate_resize(size(px(800.), px(500.)));
+    let small = dialog(cx);
+    assert!(small.right() <= px(800.) && small.bottom() <= px(500.));
 }
 
 #[gpui::test]

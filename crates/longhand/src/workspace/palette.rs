@@ -9,7 +9,7 @@ use longhand_core::entity::Provenance;
 use super::split_merge::{MERGE_NEEDS, SPLIT_NEEDS};
 use super::Workspace;
 use crate::binder::BinderRef;
-use crate::bottom_panel::ReviewItem;
+
 use crate::commands::{self, Command};
 use crate::picker::{self, Picker, PickerItem, Section};
 
@@ -115,8 +115,12 @@ impl Workspace {
             }
             "workspace::AddToFinding" => {
                 let open = self.project.findings().into_iter().any(|f| f.finding().status.is_open());
-                (open && self.has_passage(cx), "on some text in a scene, once a finding is open")
+                (open && (self.has_passage(cx) || self.prose_selection(window,cx).entry || self.review_target(cx).is_ok()), "on some text in a scene, once an issue is open")
             }
+            "workspace::Suggesting" => (
+                self.suggesting_source(cx).is_some_and(|(_, e)| e.read(cx).can_suggest()),
+                "in a scene or editable entry Notes",
+            ),
             "scene_editor::ReplyToComment" => {
                 let editor = self.annotated_editor(cx);
                 (editor.is_some_and(|e| e.read(cx).comment_for_reply(cx).is_some()), "on a comment in a scene")
@@ -174,9 +178,17 @@ impl Workspace {
                 let stale = record.is_some_and(|record| self.project.staleness(&record).is_some());
                 (stale, "on an entry, event, fact or thread that is out of date")
             }
-            "workspace::AcceptProposal" | "workspace::RejectProposal" => {
-                let panel = self.bottom_panel.read(cx);
-                (matches!(panel.selected_review(), Some(ReviewItem::Proposal(_))), "on a proposal selected in Project review")
+            "workspace::AcceptSuggestion" | "workspace::RejectSuggestion" => {
+                let preview = self.review_selection(window, cx).is_some_and(|r| {
+                    r.summary.kind == longhand_core::review::Kind::Suggestion
+                        && r.summary.outcome == longhand_core::review::Outcome::Open
+                        && (name == "workspace::RejectSuggestion" || r.summary.can_accept())
+                });
+                let prose = self.prose_editor(cx).is_some_and(|editor| {
+                    editor.read(cx).is_focused(window, cx)
+                        && editor.read(cx).suggestion_or_mark(cx).is_some()
+                });
+                (preview || prose, "with a suggestion preview open or on a suggestion in the text")
             }
             "workspace::Checkpoint" | "workspace::SaveSnapshot" | "workspace::Push" | "workspace::CheckForChanges" => {
                 (self.vcs.is_some(), "in a project under version control")
@@ -192,23 +204,14 @@ impl Workspace {
             "workspace::DismissFinding"
             | "workspace::ResolveFinding"
             | "workspace::ReopenFinding"
-            | "workspace::DeleteFinding" => (self.finding_target(window, cx).is_some(), "on a finding"),
+            | "workspace::DeleteFinding" => (self.finding_target(window, cx).is_some(), "on an issue"),
             "workspace::NextFindingPassage" | "workspace::PreviousFindingPassage" => {
-                (!self.project.open_passages().is_empty(), "once an open finding is about some text")
+                (!self.project.open_passages().is_empty(), "once an open issue is about some text")
             }
-            "workspace::AcceptAllMarksOfPass"
-            | "workspace::RenameRevisionPass"
-            | "workspace::RecolorRevisionPass"
-            | "workspace::DeleteRevisionPass" => (!self.pass_infos().is_empty(), "once there is a revision pass"),
-            "workspace::StopRevisionPass" => (self.revision_pass.is_some(), "during a revision pass"),
-            "workspace::NextSceneReview" => (self.active_pass().is_some(), "during a revision pass"),
-            "workspace::FinishSceneReview" => (
-                self.active_pass().is_some() && self.open_scene_id().is_some(), "in a scene during a revision pass",
-            ),
+            "workspace::FinishSceneReview" => (self.review_scene(cx).is_some(), "in a scene"),
             "workspace::ReopenSceneReview" => (
-                self.active_pass().zip(self.open_scene_id())
-                    .is_some_and(|(pass, scene)| self.project.scene_review(scene, &pass.id).is_some()),
-                "in a scene reviewed in the active pass",
+                self.review_scene(cx).is_some_and(|scene| self.project.scene_review(&scene).is_some()),
+                "in a reviewed scene",
             ),
             "workspace::NextSearchResult" | "workspace::PreviousSearchResult" => {
                 (self.has_search_results(cx), "after a search in Find in project")
@@ -236,7 +239,7 @@ impl Workspace {
     /// Whether Go to annotation… has any to list.
     fn has_annotations(&self, cx: &App) -> bool {
         self.annotation_list(cx).is_some_and(|list| {
-            let marks = self.marks.revisions() && list.revisions.iter().any(|group| !group.rows.is_empty());
+            let marks = self.marks.revisions() && !list.revisions.is_empty();
             marks || !list.open.is_empty() || !list.closed.is_empty()
         })
     }

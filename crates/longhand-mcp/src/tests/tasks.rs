@@ -38,7 +38,7 @@ fn tasks_commit_the_writers_changes_then_the_agents() {
     assert!(h.err("begin_task", json!({ "title": "Another" })).contains("still in progress"));
 
     simulate_write(&mut h, "codex/characters/tobin.md", "---\nid: tobin\ntype: character\nname: Tobin\nprovenance: agent\n---\n\nA boatman.\n", "Updated character tobin");
-    simulate_write(&mut h, "proposals/p-0002.toml", "id = 'p-0002'\n", "Proposed a change to character mara-voss (p-0002)");
+    simulate_write(&mut h, "suggestions/p-0002.toml", "id = 'p-0002'\n", "Proposed a change to character mara-voss (p-0002)");
     // Meanwhile the writer edits a scene: not the agent's to commit.
     fs::write(h.root.join("notes/ideas.md"), "A lighthouse, and a storm.").unwrap();
     h.server.tick(Instant::now() + Duration::from_secs(3600));
@@ -54,7 +54,7 @@ fn tasks_commit_the_writers_changes_then_the_agents() {
     assert_eq!(committer, &writer.name);
     assert!(message.starts_with("Build the Codex for chapter 1\n\n- Updated character tobin\n- Proposed a change"), "{message}");
     assert!(head_file(&h.root, "codex/characters/tobin.md").unwrap().contains("A boatman."));
-    assert!(head_file(&h.root, "proposals/p-0002.toml").is_some());
+    assert!(head_file(&h.root, "suggestions/p-0002.toml").is_some());
     assert_eq!(head_file(&h.root, "notes/ideas.md").as_deref(), Some("A lighthouse."), "the writer's edit isn't the agent's");
 
     assert!(h.err("end_task", json!({})).contains("no task in progress"));

@@ -2,6 +2,7 @@
 
 ## Workspace usability
 
+- [Unified review and manuscript stages](unified-review/README.md) specifies one Issues page, manuscript and Codex feedback, shared suggestion controls, review progress without passes and optional stages starting at Draft.
 - [Codex schema redesign and manuscript field simplification](codex-schema-redesign/README.md) removes custom manuscript fields, adds built-in scene/folder `location` and `author` fields, hardcodes the 16 top-level Codex types (including `Race`, `Creature`, `Plant`, `Magic`, `Technology`, and `Culture`), and supports bidirectional Show/Hide visibility for built-in and inherited fields.
 - [Editorial cleanup and Language Codex category](editorial-cleanup-and-languages/README.md) removes redundant Style Sheet, Editorial Checks and Local Rules/Prose Statistics screens, simplifies Story › Editorial into Story › Agent, and adds a Language Codex type with a Lexicon field wired into Harper spell checking.
 - [Manuscript images and two-page spreads](manuscript-images/README.md) adds inline images, block figures, full-page plates, panoramic and paired two-page spreads, `media/` storage, two-pass verso-floating Typst pagination and print preflight checks.
@@ -70,7 +71,7 @@ the writer hesitates over what will change or which book will go out.
 - [Chapter and scene templates](chapter-and-scene-templates.md) (milestone 34, done) covers shared definitions, book defaults, chapter openings and scene markers.
 - [Revision progress](revision-progress.md) (milestone 35, done) counts a day spent cutting and reviewing.
 - [Submissions](submissions.md) (milestone 36, done) selects, previews and records a sample for an agent or reader.
-- [Returned drafts](returned-drafts.md) (milestone 37, done) brings comments and proposed edits from a returned DOCX into Project review.
+- [Returned drafts](returned-drafts.md) (milestone 37, done) brings comments and proposed edits from a returned DOCX into Issues.
 - [Renaming from the Codex](codex-renaming.md) (milestone 38, done) lets the writer choose which linked mentions to change.
 - [Research and history](research-and-history.md) (milestone 39, done) shows reference files in the binder and follows renamed files in History and changed-source review.
 - [Fetch and merge](fetch-and-merge.md) (milestone 40, done) previews incoming work and resolves conflicts with local changes.

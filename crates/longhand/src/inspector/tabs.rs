@@ -36,7 +36,7 @@ impl InspectorTab {
         match self {
             Self::Details => "Details",
             Self::Story => "Story",
-            Self::Review => "Scene review",
+            Self::Review => "Review",
         }
     }
 
@@ -82,7 +82,7 @@ pub(super) enum Section {
     BasedOn,
     Details,
     Stale,
-    /// Revision marks, by pass.
+    /// Previous edits.
     Revisions,
     /// Saved scene cuts and named versions.
     Cuts,
@@ -109,9 +109,9 @@ impl Section {
             Self::BasedOn => "Based on this scene",
             Self::Details => "Details",
             Self::Stale => "Stale",
-            Self::Revisions => "Revision marks",
+            Self::Revisions => "Previous edits",
             Self::Cuts => "Scene cuts",
-            Self::Findings => "Findings",
+            Self::Findings => "Issues",
             Self::Passages => "Passages",
             Self::Records => "Involved",
         }
@@ -134,7 +134,7 @@ impl Section {
             Self::Stale => "stale",
             Self::Revisions => "revisions",
             Self::Cuts => "cuts",
-            Self::Findings => "findings",
+            Self::Findings => "issues",
             Self::Passages => "passages",
             Self::Records => "records",
         }
@@ -250,7 +250,7 @@ impl Inspector {
         self.focus.focus(window, cx);
     }
 
-    fn switch_tab(&mut self, tab: InspectorTab, cx: &mut Context<Self>) {
+    pub(super) fn switch_tab(&mut self, tab: InspectorTab, cx: &mut Context<Self>) {
         if self.tab != tab {
             self.tab = tab;
             cx.emit(InspectorEvent::TabChanged(tab));
@@ -274,7 +274,7 @@ impl Inspector {
             .annotations
             .as_ref()
             .map_or((0, 0), |list| (list.open.len(), list.orphaned.len()));
-        let review_count = open_notes + info.findings.len() + orphaned;
+        let review_count = if self.feedback.is_empty(){open_notes + info.findings.len() + orphaned}else{self.feedback.iter().filter(|r|r.summary.outcome==longhand_core::review::Outcome::Open).count()};
         let review_alert = !info.findings.is_empty() || orphaned > 0;
 
         let mut tabs = h_flex().flex_1().min_w_0().h_full().gap_0p5();
@@ -291,8 +291,8 @@ impl Inspector {
                 InspectorTab::Details => "Scene metadata and fields",
                 InspectorTab::Story if story_alert => "Continuity, mentions and derived entries — warnings or stale items need attention",
                 InspectorTab::Story => "Continuity, Codex mentions, events and derived entries",
-                InspectorTab::Review if review_alert => "Check this scene’s findings and orphaned comments or suggestions",
-                InspectorTab::Review => "Findings, comments, suggestions and revision marks in this scene",
+                InspectorTab::Review if review_alert => "Check this scene’s issues and orphaned comments or suggestions",
+                InspectorTab::Review => "Issues, comments, suggestions and previous edits in this scene",
             };
             let btn = crate::choice_button::tab((ElementId::from("inspector-tab"), tab.key()), tab.label(), active, cx)
                 .debug_selector(move || format!("inspector-tab-{}", tab.key()))

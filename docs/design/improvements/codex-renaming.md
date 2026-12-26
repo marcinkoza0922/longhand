@@ -1,5 +1,7 @@
 # Updating the manuscript from the Codex (milestone 38, redesigned)
 
+[Unified review](unified-review/README.md) supersedes the feedback workflow, vocabulary and tool names in this historical description.
+
 When the writer edits a Codex entry and clicks **Save** (or presses `Ctrl+S`
 / `Ctrl+E`, renames an entry in the binder, or accepts an agent proposal that
 modifies a Codex entry), Longhand diffs the pre-edit snapshot against the

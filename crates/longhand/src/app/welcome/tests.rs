@@ -205,7 +205,7 @@ fn new_project_dialog_uses_documents_dir_and_supports_presets_and_special_leaves
         cx,
     );
     let project = Project::open(&root).unwrap();
-    assert_eq!(project.manifest.format, 11);
+    assert_eq!(project.manifest.format, longhand_core::manifest::REVIEW_FORMAT);
     let hints: Vec<_> = project.structure.sections.iter().map(|s| s.hint.map(|h| h.name())).collect();
     assert_eq!(
         hints,

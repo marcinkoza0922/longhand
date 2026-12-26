@@ -17,7 +17,7 @@
   autocorrect); Structure and the binder; Keyboard (presets, keymap files,
   pickers, the palette); The Codex; Annotations, spelling and
   grammar; Story Tools records and views; Revision; Goals and progress; Agents
-  (MCP, provenance, proposals, Project review); Files and version control;
+  (MCP, provenance, proposals, Issues); Files and version control;
   Import and export (milestone 8); Appearance (themes, typography, focus mode); Configuration reference;
   About themes (generated).
 - It opens as a read-only page in the editor area, rendered with GPUI
@@ -105,12 +105,12 @@ Settled while building it:
   Picker → keyboard.md#pickers (the command palette →
   #the-command-palette); Manual → getting-started.md#getting-help;
   Progress → goals.md#the-progress-view; CalendarEditor, RecordSheet,
-  TimelineView, KnowledgeView, ThreadGraph, FindingsView → their sections of
+  TimelineView, KnowledgeView, ThreadGraph → their sections of
   story.md;
   TypeEditor → codex.md#types; EntitySheet → codex.md#entries;
   SceneEditor → writing.md; Inspector → structure.md#the-inspector;
   ReadingPage → planning.md#continuous-draft,
-  BottomPanel → agents.md#project-review, Binder → structure.md#the-binder, anything else →
+  IssuesView → story.md#issues, BottomPanel → keyboard.md#the-bottom-panel, Binder → structure.md#the-binder, anything else →
   getting-started.md. A test checks every entry names a real section.
   Pickers are dialogs outside the workspace, so F1 in one closes it and
   hands the workspace the picker's section.

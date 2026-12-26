@@ -10,11 +10,32 @@ use super::{Agent, Draft, FieldError, RecordInput, WriteOutcome, invalid, rel_st
 use crate::entity::Provenance;
 use crate::project::Stored;
 use crate::project::story::{a_kind, parse_record, same_value, title_key};
-use crate::proposal::Target;
+use crate::record_suggestion::Target;
 use crate::story::records::{self, Event, Fact, RecordKind, SourceHashes, StoryRecord, Thread};
 use crate::{Project, Result, Slug};
 
 impl Project {
+    /// Recheck references and values in saved suggestions using the same
+    /// validators as submission. A supporting record may have disappeared.
+    pub(crate) fn validate_story_suggestion<R: AgentRecord>(&self, record: &R) -> Result<()> {
+        let mut checked = record.clone();
+        let value = serde_json::to_value(record).map_err(|e| invalid(e.to_string()))?;
+        let map = value.as_object().ok_or_else(|| invalid("Invalid record."))?;
+        for (key, value) in map {
+            match R::merge(self, &mut checked, key, value) {
+                Err(FieldError::Invalid(message)) => return Err(invalid(message)),
+                Ok(()) | Err(FieldError::Unknown) => {}
+            }
+        }
+        for (scene, hash) in record.source_hashes() {
+            self.check_review_target(scene)?;
+            if self.scene_hash(scene).as_ref() != Some(hash) {
+                return Err(invalid("A supporting scene changed."));
+            }
+        }
+        Ok(())
+    }
+
     /// Create or change an event, fact or thread as `agent`, as
     /// [`Project::agent_upsert_entity`] does for entities: a new record, or
     /// an `agent` one, is written (as `agent`); a `human` or `confirmed`
@@ -48,22 +69,25 @@ impl Project {
 
     fn agent_upsert<R: AgentRecord>(&mut self, agent: &Agent, input: &RecordInput) -> Result<WriteOutcome> {
         let Some(current) = input.id.as_ref().and_then(|id| self.record::<R>(id)).cloned() else {
-            return self.agent_create_record::<R>(input);
+            return self.agent_create_record::<R>(agent, input);
         };
         let id = current.id().clone();
         if current.provenance() != Provenance::Agent {
             return self.propose_record(agent, &current, input);
         }
-        let updated = self.merge_record_input(&current, input)?;
+        let mut updated = self.merge_record_input(&current, input)?;
         if same_value(&updated, &current) {
             return Ok(WriteOutcome::Unchanged { id });
+        }
+        if !input.sources.is_empty() {
+            updated.extra_mut().insert("source_agent".into(), agent.author().into());
         }
         self.check_record_on_disk::<R>(&id)?;
         let path = self.put_record(updated)?;
         Ok(WriteOutcome::Updated { id, path: self.relative(&path) })
     }
 
-    fn agent_create_record<R: AgentRecord>(&mut self, input: &RecordInput) -> Result<WriteOutcome> {
+    fn agent_create_record<R: AgentRecord>(&mut self, agent: &Agent, input: &RecordInput) -> Result<WriteOutcome> {
         let (kind, key) = (R::KIND.key(), title_key(R::KIND));
         let explicit_title = input.fields.get(key).and_then(scalar_string).unwrap_or_default();
         let derived_title = if explicit_title.trim().is_empty() && R::KIND == RecordKind::Fact {
@@ -110,6 +134,9 @@ impl Project {
         blank.set_provenance(Provenance::Agent);
         let mut record = self.merge_record_input(&blank, input)?;
         self.fill_in_new_record(&mut record);
+        if !input.sources.is_empty() {
+            record.extra_mut().insert("source_agent".into(), agent.author().into());
+        }
         let path = self.put_record(record)?;
         Ok(WriteOutcome::Created { id, path: self.relative(&path) })
     }
@@ -165,7 +192,7 @@ impl Project {
             // is withdrawn), and new hashes are written in place.
             if builds_on_earlier {
                 for p in &earlier {
-                    self.reject_proposal(&p.id)?;
+                    self.finish_decision(p, crate::record_suggestion::Decision::Rejected)?;
                 }
             }
             if updated.source_hashes() == current.source_hashes() {
@@ -173,6 +200,7 @@ impl Project {
             }
             let mut stamped = current.clone();
             *stamped.source_hashes_mut() = updated.source_hashes().clone();
+            stamped.extra_mut().insert("source_agent".into(), agent.author().into());
             let path = self.put_record(stamped)?;
             return Ok(WriteOutcome::Updated { id, path: self.relative(&path) });
         }
@@ -254,7 +282,7 @@ fn same_but_hashes<R: StoryRecord>(a: &R, b: &R) -> bool {
 }
 
 /// How an agent's fields merge into each kind of record.
-trait AgentRecord: Stored {
+pub(crate) trait AgentRecord: Stored {
     /// The keys, with what they take, for messages.
     const KEYS: &'static str;
 

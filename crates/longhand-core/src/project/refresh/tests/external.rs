@@ -44,7 +44,8 @@ fn scenes_added_and_removed_outside() {
     assert_eq!(changes.scenes, [scene.clone()].into());
     assert_eq!(changes.annotations, [scene.clone()].into());
     assert!(project.scene(&scene).is_none());
-    assert!(project.annotations(&scene).is_empty());
+    assert!(!project.annotations(&scene).is_empty());
+    assert!(project.annotations(&scene).iter().all(|(_, range)| range.is_none()));
     assert_eq!(problems_for(&project, &project.scene_path(&scene)).len(), 1, "structure.toml still lists it");
     let notes = project.annotations_path(&scene);
     assert_eq!(problems_for(&project, &notes).len(), 1, "{:?}", project.problems);
@@ -173,7 +174,7 @@ fn types_structure_and_manifest() {
 fn proposals_only_set_the_flag() {
     let (_dir, mut project) = temp_project();
     assert!(!project.refresh().proposals);
-    let dir = project.root().join(crate::proposal::PROPOSALS_DIR);
+    let dir = project.root().join(crate::record_suggestion::SUGGESTIONS_DIR);
     fs::write(dir.join(".p-1.toml.123.tmp"), "half written").unwrap();
     assert!(!project.refresh().proposals, "temp files don't count");
     fs::write(dir.join("p-1.toml"), "id = \"p-1\"").unwrap();

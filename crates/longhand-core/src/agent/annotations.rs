@@ -7,8 +7,8 @@ use std::ops::Range;
 use std::path::PathBuf;
 
 use super::{Agent, AnnotationInput, invalid, no_scene};
-use crate::annotation::{AUTHOR_HUMAN, Annotation, Kind, Status};
-use crate::{Project, Result, Slug};
+use crate::annotation::{Annotation, Kind};
+use crate::{Project, Result};
 
 impl Project {
     /// Add an annotation to a scene, anchored to the quote as the scene is
@@ -24,6 +24,7 @@ impl Project {
             ));
         }
         let prose = self.scene(scene_id).ok_or_else(|| no_scene(scene_id))?.prose().to_owned();
+        self.check_review_target(scene_id)?;
         let mut set = self.annotations(scene_id);
         let mut annotation = Annotation::new(input.kind.clone(), agent.author());
         annotation.body = input.body.trim().to_owned();
@@ -55,6 +56,9 @@ impl Project {
                     return Err(invalid(format!(
                         "{parent} is itself a reply; reply to the comment that starts the thread, {root}"
                     )));
+                }
+                if !first.status.is_open() {
+                    return Err(invalid("Reopen the comment before replying."));
                 }
                 if first.kind != Kind::Comment {
                     return Err(invalid(format!(
@@ -119,51 +123,6 @@ impl Project {
         Ok((id, self.relative(&self.annotations_path(scene_id))))
     }
 
-    /// Resolve one of the agent's own annotations: a comment (and its
-    /// thread) becomes `resolved`, a suggestion `rejected`. Fails for
-    /// annotations by anyone else. Returns the file written.
-    pub fn agent_resolve_annotation(&mut self, agent: &Agent, scene: &Slug, id: &str) -> Result<PathBuf> {
-        self.scene(scene).ok_or_else(|| no_scene(scene))?;
-        let mut set = self.annotations(scene);
-        let id = id.trim();
-        let Some(annotation) = set.get(id).cloned() else {
-            return Err(invalid(format!("scene {scene} has no annotation {id}; list_annotations shows the ids")));
-        };
-        if annotation.author != agent.author() {
-            let by = match annotation.author.as_str() {
-                AUTHOR_HUMAN | "" => "the writer".to_owned(),
-                other => other.to_owned(),
-            };
-            return Err(invalid(format!(
-                "{id} is by {by}; you can only resolve your own annotations (yours are by {}). To respond, \
-                 add a comment instead",
-                agent.author()
-            )));
-        }
-        if let Some(root) = &annotation.reply_to {
-            return Err(invalid(format!("{id} is a reply; resolve the thread by resolving its first comment, {root}")));
-        }
-        let path = self.relative(&self.annotations_path(scene));
-        if !annotation.status.is_open() {
-            return Ok(path);
-        }
-        match annotation.kind {
-            Kind::Comment => set.set_status(id, Status::Resolved),
-            Kind::Suggestion => {
-                set.update(id, |a| a.status = Status::Rejected);
-            }
-            other @ (Kind::Link | Kind::NoLink | Kind::Revision | Kind::NextTime | Kind::Cut
-            | Kind::SceneVersion | Kind::ReaderHighlight | Kind::Todo | Kind::Provisional
-            | Kind::Other(_)) => {
-                return Err(invalid(format!(
-                    "{id} is a {}; only comments and suggestions can be resolved",
-                    kind_name(&other)
-                )));
-            }
-        }
-        self.set_annotations(scene, set)?;
-        Ok(path)
-    }
 }
 
 fn kind_name(kind: &Kind) -> &str {

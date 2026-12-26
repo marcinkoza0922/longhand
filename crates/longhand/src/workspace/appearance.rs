@@ -301,6 +301,7 @@ impl Workspace {
         let Some((field_label, value)) = sheet.read(cx).appearance_value(ix) else { return };
         let meta = sheet.read(cx).meta(cx);
         let entry_name = meta.name.clone();
+        let draft=sheet.read(cx).is_draft();
         let table = self.project.appearance_table_for_entity(&meta);
         sheet.update(cx, |s, cx| s.set_appearance_table(table.clone(), cx));
 
@@ -314,6 +315,7 @@ impl Workspace {
                 table,
                 value,
                 move |window, cx| {
+                    if draft{return;}
                     // Save any edits made so far before switching to the species table dialog.
                     if let Ok(val) = editor_ref.read_with(cx, |ed, cx| ed.value(cx)) {
                         sheet_manage.update(cx, |s, cx| s.set_appearance(ix, val, cx));

@@ -98,7 +98,9 @@ when a session started.
 <!-- keywords: statistics, stats, dashboard, word count history -->
 
 Choose **View › Progress** ({workspace::OpenProgress}) or click the daily or session count in the
-status bar. Progress shows the following information.
+status bar. **Proofreading** shows the project’s spelling and grammar count
+and how many documents Longhand has checked. Progress also shows the
+following information.
 
 - the manuscript against your word target, as a bar, with the words left;
 - with a deadline, the words a day you need to make it;
@@ -115,45 +117,52 @@ Choose **Words** to edit these goals. Longhand saves them to
 to hide or show each one. The same commands are under **View ›
 Progress Options** as **Toggle Writing Streak** and **Toggle Projected Finish Date**.
 
-## Revision progress
-<!-- keywords: rewrite, revision goal, scenes reviewed, findings resolved, words cut, daily target -->
+## Review progress
+<!-- keywords: rewrite, review goal, scenes reviewed, issues resolved, words cut, daily target -->
 
-Choose **Revision** in Progress to count a day of editing. For example,
-to check three scenes a day for dialogue, follow these steps.
+Open **Progress** and choose **Review**. In a series, select a manuscript
+or **Whole project**. Choose **Daily goal…** and pick **Scenes reviewed**
+or **Issues resolved**. Enter a target or leave it blank to count without
+a target. The status bar follows the selected detail. Click it to return
+to Progress.
 
-1. Click **Start revision pass…** and pick or create *Dialogue*. This
-   starts the [pass](revision.md#revision-passes) in the editor too.
-2. In a series, leave **Whole project** selected or choose one book.
-3. Click **Daily goal…** or press {progress::FocusGoals}. Choose
-   **Scenes reviewed**, enter `3` and confirm. Leave the number blank
-   to show a count without a target.
-4. Choose **Next scene to review**. After reading, choose **Story ›
-   Revision Pass › Finish Scene Review** ({workspace::FinishSceneReview}), even if you
-   didn’t change a word. Use **Next Scene to Review** to continue.
+Each scene counts on the day of its latest completed [review](revision.md#reviewing-a-scene).
+Changed scenes keep that credit and return to the queue. Remaining includes
+both pending and changed scenes. Reopening removes the credit.
 
-The status bar follows your daily revision goal. Click it to return to
-Progress. The list puts scenes still to check first. Click any scene to
-open it. A **Changed** scene keeps its credit but comes up again for
-[another look](revision.md#reviewing-a-scene). **Reopen Scene Review**
-removes the credit.
+An issue spanning two books counts once in each book and once for the
+project. An issue linked only to the Codex counts under **Whole project**.
+Reopening removes its resolution credit. Dismissals have their own count.
 
-For a continuity pass, try **Findings resolved** instead. A finding with
-passages in two books counts once for the project and appears in either
-book. Reopening removes it from the total. Dismissals have a separate
-count. With no active pass you see findings across all passes.
+**Words between saves** shows words added, removed and net. A dash means
+the session history lacks that breakdown. Longhand remembers your detail,
+scope, daily goal and display choices on this device.
 
-**Words between saves** shows gains, cuts and the net change together.
-If you cut 800 words and add 200 before saving, that save counts as 600
-removed. Moving, splitting and merging scenes earn no words. **All saves**
-includes writing outside the pass. A dash means an older session lacks
-the detail to calculate the figure, or a scene ID in that session is
-no longer in the project. Try **Whole project** for those totals.
+## Stage
+<!-- keywords: plan, draft, revision, editing, proofreading, complete -->
 
-Choose **Words** again to return to your writing goals. Switching views
-leaves the pass active until you stop it. Longhand remembers these display
-choices and the daily revision goal on this device for this project.
+Choose **Stage** in Progress or **Manuscript settings › Manuscript**.
+New projects start in **Draft**. You can change stages at any time.
+Progress keeps your detail and goal. **Stage priority** in Issues uses
+the stage of the selected manuscript or the project default.
 
-<!-- m7: check against implementation -->
+- **Plan** highlights synopses and scenes at Idea or Outline.
+- **Draft** emphasizes words and goals.
+- **Revision** highlights scene reviews and issues.
+- **Editing** highlights suggestion decisions and comments.
+- **Proofreading** brings spelling and grammar first and shows scan coverage.
+- **Complete** shows words, open feedback and the latest project snapshot.
+
+Click a feedback count to open its items in Issues. Use **Back** to return.
+**Save snapshot…** saves a named version when History is available.
+Changing the stage saves the setting immediately. If updating the agent
+instructions fails, run **Retry agent instructions** from the palette.
+
+In a series, **Project stage** sets the default. Select a book to give it
+its own stage. **Reset** restores inheritance for a book or Draft for the
+project. A stage guides general agent reviews. Scene status, review decisions
+and export choices are independent.
+
 ## Goals and agents
 <!-- keywords: ai -->
 

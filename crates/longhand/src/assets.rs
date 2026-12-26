@@ -70,7 +70,7 @@ pub fn type_icon(name: Option<&str>) -> SharedString {
 #[cfg(test)]
 mod tests {
     use gpui::AssetSource as _;
-    use longhand_core::finding::FindingKind;
+    use longhand_core::issue::IssueKind;
 
     use super::{Assets, type_icon};
 
@@ -82,7 +82,7 @@ mod tests {
 
     #[test]
     fn every_finding_kinds_icon_is_bundled() {
-        for kind in FindingKind::ALL {
+        for kind in IssueKind::ALL {
             let path = crate::story::colors::finding_icon(kind).path();
             assert!(Assets.load(&path).unwrap().is_some(), "{kind:?}: no such icon ({path})");
         }

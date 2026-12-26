@@ -328,3 +328,20 @@ fn orphaned_highlight_is_repaired_only_after_selecting_a_new_passage(cx: &mut Te
     let saved = Project::open(dir.path()).unwrap().annotations(&scene);
     assert_eq!(saved.get(&mark).unwrap().anchor.as_ref().unwrap().quote, "Mara");
 }
+
+#[gpui::test]
+fn compiled_review_acts_on_the_scene_at_the_reading_position(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup_with_root(cx);
+    cx.simulate_input("A lamp lit the pier.");
+    cx.run_until_parked();
+    cx.dispatch_action(ReviewMode);
+    cx.run_until_parked();
+    let scene = id("untitled-scene");
+    let before = Project::open(&root).unwrap().scene(&scene).unwrap().meta().status;
+    cx.dispatch_action(crate::progress::revision::FinishSceneReview);
+    cx.run_until_parked();
+    let project = Project::open(&root).unwrap();
+    assert!(project.scene_review(&scene).is_some());
+    assert_eq!(project.scene(&scene).unwrap().meta().status, before);
+    assert!(ws.read_with(cx, |ws, _| ws.in_review_mode()));
+}

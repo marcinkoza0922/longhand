@@ -257,3 +257,27 @@ fn choosing_a_cover_copies_only_external_files_and_keeps_comments(cx: &mut TestA
     assert!(copy.is_file());
     assert_eq!(manifest_text(&root), manifest);
 }
+
+#[gpui::test]
+fn stage_round_trips_and_conflicts_keep_the_external_value(cx: &mut TestAppContext) {
+    use longhand_core::levels::Stage;
+    let (_dir, root, ws, cx) = setup_with_root(cx);
+    let view = open(&ws, cx);
+    let path = root.join("longhand.toml");
+    assert!(!manifest_text(&root).contains("stage ="));
+    for stage in Stage::ALL.into_iter().chain([Stage::Draft]) {
+        write(&view, "manuscript.stage", Some(stage.key().into()), cx);
+        assert_eq!(longhand_core::Project::open(&root).unwrap().effective_stage(None), stage);
+    }
+    let text = manifest_text(&root).replace("stage = \"draft\"", "stage = \"editing\"");
+    fs::write(&path, &text).unwrap();
+    view.update(cx, |view, cx| view.write(setting("manuscript.stage"), Some("plan".into()), cx));
+    assert!(view.read_with(cx, |view, _| view.error("manuscript.stage").is_some()));
+    assert_eq!(manifest_text(&root), text);
+    ws.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
+    cx.run_until_parked();
+    assert_eq!(view.read_with(cx, |view, cx| view.value(setting("manuscript.stage"), cx)), Some("editing".into()));
+    view.update(cx, |view, cx| view.reset(setting("manuscript.stage"), cx));
+    assert!(!manifest_text(&root).contains("stage ="));
+    assert_eq!(longhand_core::Project::open(&root).unwrap().effective_stage(None), Stage::Draft);
+}

@@ -71,6 +71,37 @@ impl<M: Serialize + DeserializeOwned> Document<M> {
         Ok(())
     }
 
+    /// Keep hand-written YAML for unchanged fields when applying a reviewed edit.
+    pub(crate) fn set_reviewed_meta(&mut self, meta: M) -> Result<()> {
+        let yaml = to_yaml(&meta)?;
+        let old = serde_json::to_value(&self.meta).map_err(|e| Error::serialize("frontmatter", e))?;
+        let new = serde_json::to_value(&meta).map_err(|e| Error::serialize("frontmatter", e))?;
+        let mut merged = String::new();
+        let mut kept = std::collections::BTreeSet::new();
+        for (key, block) in fields(&self.yaml) {
+            if key.is_empty() || old.get(key) == new.get(key) {
+                merged.push_str(block);
+                kept.insert(key);
+            } else {
+                for line in block.lines().filter(|line| line.trim_start().starts_with('#')) {
+                    merged.push_str(line);
+                    merged.push('\n');
+                }
+            }
+        }
+        for (key, block) in fields(&yaml) {
+            if !kept.contains(key) {
+                merged.push_str(block);
+            }
+        }
+        let valid = serde_saphyr::from_str::<M>(&merged).ok()
+            .and_then(|value| serde_json::to_value(value).ok()).as_ref() == Some(&new);
+        self.yaml = if valid { merged } else { yaml };
+        self.meta = meta;
+        self.source = None;
+        Ok(())
+    }
+
     pub fn prose(&self) -> &str {
         &self.prose
     }
@@ -95,4 +126,27 @@ impl<M: Serialize + DeserializeOwned> Document<M> {
 
 fn to_yaml<M: Serialize>(meta: &M) -> Result<String> {
     serde_saphyr::to_string(meta).map_err(|e| Error::serialize("frontmatter", e))
+}
+
+/// Top-level field spans. Verify the result by parsing it before use.
+fn fields(yaml: &str) -> Vec<(&str, &str)> {
+    let mut blocks = Vec::new();
+    let mut start = 0;
+    let mut offset = 0;
+    let mut key = "";
+    for line in yaml.split_inclusive('\n') {
+        if !line.starts_with(char::is_whitespace) && !line.starts_with('#')
+            && let Some((next, _)) = line.split_once(':') {
+            if let Some(block) = yaml.get(start..offset) {
+                blocks.push((key, block));
+            }
+            start = offset;
+            key = next.trim();
+        }
+        offset += line.len();
+    }
+    if let Some(block) = yaml.get(start..) {
+        blocks.push((key, block));
+    }
+    blocks
 }

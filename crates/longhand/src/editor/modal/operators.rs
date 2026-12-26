@@ -77,7 +77,7 @@ impl SceneEditor {
         };
         if !text.is_empty() {
             self.modal.linewise_yank = linewise.then(|| text.clone());
-            cx.write_to_clipboard(super::super::clipboard::copied(text));
+            cx.write_to_clipboard(self.copied_selection(range.clone(), text));
         }
         let start = range.start;
         match op {
@@ -94,7 +94,7 @@ impl SceneEditor {
                     Edit { range, text: String::new(), selection: start..start }
                 };
                 let start = edit.selection.start;
-                self.apply(edit, window, cx);
+                self.type_edit(edit, window, cx);
                 if op == Operator::Change {
                     self.enter_insert(start, cx);
                 } else {
@@ -161,7 +161,7 @@ impl SceneEditor {
                 Edit { range: span, text: pasted, selection: start..start }
             };
             let end = edit.range.start + edit.text.len();
-            self.apply(edit, window, cx);
+            self.type_edit(edit, window, cx);
             self.set_mode(Mode::Normal, cx);
             let last = prev_char(&self.text, end);
             self.select_ends(last, last, cx);
@@ -199,7 +199,7 @@ impl SceneEditor {
         } else {
             Edit { range: at..at, text, selection: at..at }
         };
-        self.apply(edit, window, cx);
+        self.type_edit(edit, window, cx);
         if flavor(cx) == Some(Flavor::Helix) {
             // Helix selects what it pasted.
             self.select_ends(pasted_at, prev_char(&self.text, end), cx);

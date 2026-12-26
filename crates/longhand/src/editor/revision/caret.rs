@@ -3,6 +3,7 @@
 //! positions in the same frame.
 
 use gpui_kit::*;
+use gpui_kit::component::ActiveTheme as _;
 
 use super::super::SceneEditor;
 
@@ -17,7 +18,7 @@ impl SceneEditor {
         } else {
             (self.annotations.annotations.iter())
                 .filter(|(a, _)| a.is_revision())
-                .filter_map(|(a, r)| r.filter(|r| r.is_empty()).map(|r| (r.start, self.revision.color(a, cx))))
+                .filter_map(|(_, r)| r.filter(|r| r.is_empty()).map(|r| (r.start, cx.theme().muted_foreground)))
                 .collect()
         };
         CaretMarks { state: self.state.clone(), points }

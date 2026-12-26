@@ -216,25 +216,26 @@ fn resolves_only_the_agents_own_annotations() {
     let theirs = set.add(theirs, Some(0..4), &prose);
     project.set_annotations(&scene, set).unwrap();
 
-    let error = message(project.agent_resolve_annotation(&agent, &scene, &theirs));
+    let document = crate::review::Document::Scene(scene.clone());
+    let error = message(project.agent_resolve_feedback(&agent, &document, &theirs));
     assert!(error.contains("by the writer") && error.contains("only resolve your own"), "{error}");
     let other = Agent::from_client_name("Other");
-    assert!(message(project.agent_resolve_annotation(&other, &scene, &comment)).contains("by agent:claude"));
-    assert!(message(project.agent_resolve_annotation(&agent, &scene, &reply)).contains("is a reply"));
-    assert!(message(project.agent_resolve_annotation(&agent, &scene, &link)).contains("only comments and suggestions"));
-    assert!(message(project.agent_resolve_annotation(&agent, &scene, "ffffff")).contains("no annotation"));
+    assert!(message(project.agent_resolve_feedback(&other, &document, &comment)).contains("by agent:claude"));
+    assert!(message(project.agent_resolve_feedback(&agent, &document, &reply)).contains("is a reply"));
+    assert!(message(project.agent_resolve_feedback(&agent, &document, &link)).contains("Only comments and suggestions"));
+    assert!(message(project.agent_resolve_feedback(&agent, &document, "ffffff")).contains("no annotation"));
 
-    let path = project.agent_resolve_annotation(&agent, &scene, &comment).unwrap();
+    let path = project.agent_resolve_feedback(&agent, &document, &comment).unwrap();
     assert_eq!(path, PathBuf::from(format!("annotations/{scene}.jsonl")));
-    project.agent_resolve_annotation(&agent, &scene, &suggestion).unwrap();
+    project.agent_resolve_feedback(&agent, &document, &suggestion).unwrap();
     let set = Project::open(project.root()).unwrap().annotations(&scene);
     assert_eq!(set.get(&comment).unwrap().status, Status::Resolved);
     assert_eq!(set.get(&reply).unwrap().status, Status::Resolved, "the thread is resolved");
     assert_eq!(set.get(&suggestion).unwrap().status, Status::Rejected, "a suggestion is withdrawn");
     assert_eq!(set.get(&theirs).unwrap().status, Status::Open);
 
-    // Already closed: fine.
-    project.agent_resolve_annotation(&agent, &scene, &comment).unwrap();
+    // A closed thread cannot be decided again.
+    assert!(project.agent_resolve_feedback(&agent, &document, &comment).is_err());
 }
 
 #[test]

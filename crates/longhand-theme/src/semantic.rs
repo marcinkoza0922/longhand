@@ -1,4 +1,4 @@
-//! The semantic palette: eight colors for threads, revision passes and
+//! The semantic palette: eight colors for threads and
 //! knowledge states, the same in every theme up to lightness
 //! (`docs/design/ui/themes.md`).
 //!

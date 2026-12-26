@@ -115,7 +115,7 @@ fn replacing_a_closed_scene_moves_its_annotations_exactly() {
 
     let corpus = Corpus::build(&project, Scope::Manuscript);
     let edits = plan_doc(corpus.doc(&DocRef::Scene(b.clone())).unwrap(), &query("calder"), "Kaderly");
-    assert_eq!(project.replace_text(&DocRef::Scene(b.clone()), &edits, None).unwrap(), 2);
+    assert_eq!(project.replace_text(&DocRef::Scene(b.clone()), &edits).unwrap(), 2);
     let text = project.scene(&b).unwrap().prose().to_owned();
     assert_eq!(text, "Kaderly came in. The harbour was quiet; Kaderly’s ship lay at anchor.");
     let quotes: Vec<String> =
@@ -129,19 +129,13 @@ fn replacing_a_closed_scene_moves_its_annotations_exactly() {
 }
 
 #[test]
-fn replacements_in_a_revision_pass_are_marked() {
+fn replacements_create_no_previous_edits() {
     let (_dir, mut project) = project();
-    let pass = project.add_revision_pass("Names").unwrap();
     let b = slug("b");
     let corpus = Corpus::build(&project, Scope::Manuscript);
     let edits = plan_doc(corpus.doc(&DocRef::Scene(b.clone())).unwrap(), &query("calder"), "Kade");
-    project.replace_text(&DocRef::Scene(b.clone()), &edits, Some(pass.as_str())).unwrap();
-    let set = project.annotations(&b);
-    assert_eq!(set.count_pass(pass.as_str()), 2);
-    let text = project.scene(&b).unwrap().prose();
-    let marks: Vec<(String, String)> =
-        set.iter().map(|(a, r)| (text[r.unwrap().clone()].to_owned(), a.original.clone().unwrap())).collect();
-    assert_eq!(marks, [("Kade".into(), "Calder".into()), ("Kade".into(), "Calder".into())]);
+    project.replace_text(&DocRef::Scene(b.clone()), &edits).unwrap();
+    assert!(project.annotations(&b).revision_marks().is_empty());
 }
 
 #[test]
@@ -151,7 +145,7 @@ fn replacing_a_stale_match_changes_nothing() {
     let corpus = Corpus::build(&project, Scope::Manuscript);
     let edits = plan_doc(corpus.doc(&DocRef::Scene(b.clone())).unwrap(), &query("calder"), "Kade");
     project.save_scene_prose(&b, "Calder left. The harbour was empty.").unwrap();
-    let err = project.replace_text(&DocRef::Scene(b.clone()), &edits, None).unwrap_err();
+    let err = project.replace_text(&DocRef::Scene(b.clone()), &edits).unwrap_err();
     assert!(err.to_string().contains("changed since the search"), "{err}");
     assert_eq!(project.scene(&b).unwrap().prose(), "Calder left. The harbour was empty.");
 }
@@ -165,7 +159,7 @@ fn replacing_in_the_codex_and_notes() {
         if matches!(doc, DocRef::Scene(_)) {
             continue;
         }
-        project.replace_text(&doc, &edits, None).unwrap();
+        project.replace_text(&doc, &edits).unwrap();
     }
     let mara = project.entity(&slug("mara-calder")).unwrap();
     assert_eq!(mara.meta().name, "Mara Kade");
@@ -184,7 +178,7 @@ fn replacing_in_the_codex_and_notes() {
     assert_eq!(reopened.entity(&slug("mara-calder")).unwrap().meta().name, "Mara Kade");
     // A path outside notes/ is refused.
     let edit = Replacement { field: Field::Prose, range: 0..1, found: "x".into(), with: "y".into() };
-    assert!(project.replace_text(&DocRef::Note("../escape.md".into()), &[edit], None).is_err());
+    assert!(project.replace_text(&DocRef::Note("../escape.md".into()), &[edit]).is_err());
 }
 
 #[test]

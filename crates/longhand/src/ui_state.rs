@@ -109,14 +109,12 @@ pub struct UiState {
     /// Binder ids (`scene:dockside`) of recently opened items, most recent first.
     pub recent: Vec<String>,
     /// What each story view remembers (order, lanes, position), by view key
-    /// (`timeline`, `knowledge`, `threads`, `findings`).
+    /// (`timeline`, `knowledge`, `threads`, `issues`).
     pub views: std::collections::BTreeMap<String, toml::Table>,
-    /// The view the Story document showed last (`timeline`, `findings`…).
+    /// The view the Story document showed last (`timeline`, `issues`…).
     pub story_view: Option<String>,
     /// The view of the Manuscript document shown last, by key.
     pub manuscript_view: Option<String>,
-    /// The active revision pass's id (`docs/design/revision-tools.md`).
-    pub revision_pass: Option<String>,
     pub progress: crate::progress::revision::Settings,
     /// The writing session in progress, a `stats/sessions.jsonl` line not
     /// written yet (`docs/design/editor/writing-aids.md`).
@@ -163,7 +161,6 @@ impl Default for UiState {
             views: Default::default(),
             story_view: None,
             manuscript_view: None,
-            revision_pass: None,
             progress: Default::default(),
             session: None,
             export: Default::default(),
@@ -177,7 +174,7 @@ impl UiState {
         self.bottom_tab
             .as_deref()
             .and_then(crate::bottom_panel::Tab::from_key)
-            .unwrap_or(crate::bottom_panel::Tab::Review)
+            .unwrap_or(crate::bottom_panel::Tab::Search)
     }
 
     pub fn inspector_tab_or_default(&self) -> crate::inspector::InspectorTab {

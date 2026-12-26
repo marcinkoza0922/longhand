@@ -22,6 +22,16 @@ pub(crate) fn render(diff: &Diff, is_type: bool, no_changes: &'static str, c: Co
     if diff.is_empty() {
         return div().text_sm().text_color(c.muted).child(no_changes).into_any_element();
     }
+    let mut body = v_flex().gap_3();
+    if let Some(earlier) = &diff.since_filing {
+        body = body
+            .child(div().font_medium().child("Original → Current"))
+            .child(render(earlier, is_type, no_changes, c, mono.clone()))
+            .child(div().font_medium().child("Current → Suggested"));
+        if diff.fields.is_empty() && diff.hunks.is_empty() {
+            return body.child(no_changes).into_any_element();
+        }
+    }
     let fields = (!diff.fields.is_empty()).then(|| {
         v_flex()
             .gap_0p5()
@@ -44,7 +54,7 @@ pub(crate) fn render(diff: &Diff, is_type: bool, no_changes: &'static str, c: Co
             .child(section_label(if is_type { "File" } else { "Prose" }, c))
             .child(v_flex().border_1().border_color(c.border).rounded_sm().overflow_hidden().children(rows))
     });
-    v_flex().gap_3().children(fields).children(lines).into_any_element()
+    body.children(fields).children(lines).into_any_element()
 }
 
 fn section_label(label: &'static str, c: Colors) -> impl IntoElement {
@@ -178,17 +188,4 @@ fn skipped_row(count: usize, c: Colors) -> AnyElement {
         .child("⋯")
         .child(label)
         .into_any_element()
-}
-
-/// A line with a marker and a background, for a suggestion's old and new
-/// text.
-pub(super) fn marked_line(marker: &'static str, text: &str, bg: Hsla, c: Colors, mono: &SharedString) -> impl IntoElement + use<> {
-    h_flex()
-        .items_start()
-        .px_1()
-        .rounded_sm()
-        .bg(bg)
-        .text_sm()
-        .child(div().flex_none().w(px(14.)).font_family(mono.clone()).text_color(c.muted).child(marker))
-        .child(div().flex_1().min_w_0().child(if text.is_empty() { "(empty)".to_owned() } else { text.to_owned() }))
 }

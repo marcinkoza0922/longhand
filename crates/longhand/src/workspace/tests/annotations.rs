@@ -2,6 +2,8 @@
 //! scene, anchored again on reopening; suggestions applied; link overrides
 //! reaching the mention index; orphans placed from the inspector.
 
+mod suggesting;
+
 use std::fs;
 use std::path::PathBuf;
 
@@ -132,7 +134,7 @@ fn a_comment_follows_edits_and_is_anchored_after_reopening(cx: &mut TestAppConte
 }
 
 #[gpui::test]
-fn suggestions_apply_as_one_undo_step_and_ask_when_the_text_changed(cx: &mut TestAppContext) {
+fn suggestions_apply_as_one_undo_step_and_block_changed_text(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     select(&workspace, 43..47, cx); // "cold"
     run(cx, "ctrl-alt-shift-m");
@@ -159,7 +161,7 @@ fn suggestions_apply_as_one_undo_step_and_ask_when_the_text_changed(cx: &mut Tes
     assert_eq!(annotations(&workspace, cx)[0].2, Status::Applied, "redo applies it again");
     run(cx, "ctrl-z");
 
-    // A suggestion whose text was edited since asks before applying.
+    // A suggestion whose text was edited since stays pending.
     workspace.update(cx, |ws, cx| ws.annotated_editor(cx).unwrap().update(cx, |e, cx| e.remove_annotation(&id, cx)));
     select(&workspace, 15..23, cx);
     run(cx, "ctrl-alt-shift-m");
@@ -170,9 +172,10 @@ fn suggestions_apply_as_one_undo_step_and_ask_when_the_text_changed(cx: &mut Tes
     cx.run_until_parked();
     select(&workspace, 17..17, cx);
     run(cx, "ctrl-alt-a");
-    assert!(text(&workspace, cx).contains("Docksxide"), "not applied without asking");
+    assert!(text(&workspace, cx).contains("Docksxide"));
     run(cx, "enter");
-    assert_eq!(text(&workspace, cx), "Mara walked to the docks. Mara's hands were cold.\n");
+    assert!(text(&workspace, cx).contains("Docksxide"));
+    assert_eq!(annotations(&workspace, cx)[0].2, Status::Open);
 }
 
 #[gpui::test]

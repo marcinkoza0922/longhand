@@ -36,8 +36,8 @@ macro_rules! merge_doc {
 macro_rules! provenance_doc {
     () => {
         "A new record, or one with provenance `agent`, is written with provenance `agent`. One the writer wrote \
-        or reviewed (`human`, `confirmed`) is not changed: your change becomes a proposal the writer accepts or \
-        rejects (writes in a row build on your open proposal for it); say why in `note`, citing the scene. \
+        or reviewed (`human`, `confirmed`) is not changed: your change becomes a suggestion the writer accepts or \
+        rejects (writes in a row build on your open suggestion for it); say why in `note`, citing the scene. \
         Pass the scenes you based the write on as `sources`. A write with only `id` and `sources` marks the \
         record up to date and is written directly, even to the writer's records."
     };
@@ -55,7 +55,7 @@ pub(super) const READ: &[Tool] = &[
             scenes depicting it, provenance and whether it is stale. A scene without a time of its own takes \
             the span of the events it depicts. Then undated items, times that didn't resolve and why, and the \
             calendars with their months (`calendars: true` shows each in full, as TOML). `thread` and `who` \
-            narrow the list; `id` shows one event in full, as TOML, with its open proposals. ",
+            narrow the list; `id` shows one event in full, as TOML, with its open suggestions. ",
             time_doc!()
         ),
         read_only: true,
@@ -99,7 +99,7 @@ pub(super) const READ: &[Tool] = &[
             depict it; then the `leads_to` links that cross from one thread to another, and events in no thread. \
             An event is a member of a thread if the thread lists it in `events` or the event names the thread in \
             its own `threads`; listed ones come first, in their order, then the others in story order. `id` shows \
-            one thread in full, as TOML, with its scenes and open proposals.",
+            one thread in full, as TOML, with its scenes and open suggestions.",
         read_only: true,
         properties: || json!({ "id": { "type": "string", "description": "One thread's id, to show it in full." } }),
         required: &[],

@@ -17,7 +17,7 @@ Switch with **Use the Standard keymap**, **Use the Helix keymap** or **Use the V
 
 The Helix and Vim presets are built on top of Standard: Standard's Ctrl-chords keep working unless the preset uses the key for something else. They add modal editing in the scene editor and single-letter keys in the panels: `j` and `k` to move in lists, `/` to filter, and so on.
 
-Most Standard chords use `Ctrl+Alt` with a letter, because many plain `Ctrl` chords are already taken by the text fields and by desktops. Some keys are sequences: press the first chord, release, then the next key. The story views, for example, are {workspace::OpenTimeline}, {workspace::OpenKnowledge}, {workspace::OpenThreads} and {workspace::OpenFindings}.
+Most Standard chords use `Ctrl+Alt` with a letter, because many plain `Ctrl` chords are already taken by the text fields and by desktops. Some keys are sequences: press the first chord, release, then the next key. The story views, for example, are {workspace::OpenTimeline}, {workspace::OpenKnowledge}, {workspace::OpenThreads} and {workspace::OpenIssues}.
 
 ### The leader key
 <!-- keywords: space key, prefix key -->
@@ -132,9 +132,8 @@ In the Helix and Vim presets, `:` opens the palette too, like a command line. A 
 | `entry`, `entity` | **New entry…** |
 | `comment` | **Add comment…** |
 | `read` | **Continuous draft** |
-| `review` | **Project review** |
 | `history`, `log` | **Show history** |
-| `timeline`, `knowledge`, `threads`, `findings`, `progress` | Open the timeline, the knowledge matrix, the thread graph, the findings, progress |
+| `timeline`, `knowledge`, `threads`, `issues`, `progress` | Open the timeline, the knowledge matrix, the thread graph, Issues, progress |
 | `export` | **Export…** |
 | `import` | **Import manuscript…** |
 
@@ -225,12 +224,12 @@ Longhand reads the file again when you save it. **Reload keymaps** ({longhand::R
 | `EntitySheet` | A Codex entry; its form is `EntitySheetFields` |
 | `TypeEditor` | A type's editor |
 | `Inspector` | The inspector |
-| `BottomPanel` | Project review and Search, also used by History in the editor area |
+| `BottomPanel` | Search and Highlights, also used by History in the editor area |
 | `Picker` | A picker's list; its field is `Picker > Input` |
 | `Search` | The bottom panel's Search tab; its results are `SearchResults`, its fields `SearchQuery > Input` and `SearchReplace > Input` |
 | `Corkboard`, `Outline`, `ReadingPage` | [Corkboard, Outline and Continuous draft](planning.md#manuscript-views) |
 | `SceneField` | A synopsis on its card, or a cell of the outline, while you type in it |
-| `TimelineView`, `KnowledgeView`, `ThreadGraph`, `FindingsView` | The story views |
+| `TimelineView`, `KnowledgeView`, `ThreadGraph`, `IssuesView` | The story views |
 | `RecordSheet` | An event, a fact or a thread |
 | `CalendarEditor` | A calendar's text |
 | `Manual` | This manual |
@@ -305,7 +304,6 @@ Every command, with its key in your keymap.
 | **Focus editor** | {workspace::FocusEditor} |
 | **Focus inspector** | {workspace::FocusInspector} |
 | **Focus bottom panel** | {workspace::FocusBottomPanel} |
-| **Project review** | {workspace::ShowReview} |
 | **List spelling and grammar issues** | {workspace::ShowDiagnostics} |
 | **Show history** | {workspace::ShowHistory} |
 | **Next review item** | {workspace::NextReviewItem} |
@@ -321,7 +319,7 @@ Every command, with its key in your keymap.
 | **Open the timeline** | {workspace::OpenTimeline} |
 | **Open the knowledge matrix** | {workspace::OpenKnowledge} |
 | **Open the thread graph** | {workspace::OpenThreads} |
-| **Open findings** | {workspace::OpenFindings} |
+| **Open issues** | {workspace::OpenIssues} |
 | **Choose story view…** | {workspace::OpenStoryView} |
 | **Go to scene…** | {picker::Scenes} |
 | **Go to entry…** | {picker::Entities} |
@@ -342,9 +340,10 @@ Every command, with its key in your keymap.
 | **Import theme…** | {workspace::ImportTheme} |
 | **Open progress** | {workspace::OpenProgress} |
 | **Set session goal…** | {workspace::SetSessionGoal} |
-| **Start revision pass…** | {workspace::StartRevisionPass} |
-| **Stop revision pass** | {workspace::StopRevisionPass} |
-| **Accept all marks in a pass…** | {workspace::AcceptAllMarksOfPass} |
+| **Mark scene reviewed** | {workspace::FinishSceneReview} |
+| **Reopen scene review** | {workspace::ReopenSceneReview} |
+| **Next scene to review** | {workspace::NextSceneReview} |
+| **Set daily review goal…** | {workspace::SetRevisionGoal} |
 
 ### The editor
 
@@ -361,11 +360,12 @@ Every command, with its key in your keymap.
 | **Fix spelling or grammar issue…** | {scene_editor::FixDiagnostic} |
 | **Add word to dictionary** | {scene_editor::AddWordToDictionary} |
 | **Add comment…** | {scene_editor::AddComment} |
-| **Suggest a replacement…** | {scene_editor::AddSuggestion} |
+| **Suggesting** | {workspace::Suggesting} |
+| **Suggest change…** | {scene_editor::AddSuggestion} |
 | **Reply to comment…** | {scene_editor::ReplyToComment} |
 | **Resolve comment** | {scene_editor::ResolveComment} |
-| **Apply suggestion** | {scene_editor::ApplySuggestion} |
-| **Reject suggestion** | {scene_editor::RejectSuggestion} |
+| **Accept suggestion** | {workspace::AcceptSuggestion} |
+| **Reject suggestion** | {workspace::RejectSuggestion} |
 | **Next comment or suggestion** | {scene_editor::NextAnnotation} |
 | **Previous comment or suggestion** | {scene_editor::PreviousAnnotation} |
 | **Add to Codex…** | {scene_editor::AddToCodex} |
@@ -441,12 +441,8 @@ See [Planning and reading](planning.md).
 |---|---|
 | Move through the list | `Up` and `Down` (`j` and `k` in Helix and Vim); `Home` and `End` (`g g`, and `g e` or `G`) |
 | Open the selected row | `Enter` |
-| Switch between Project review and Search | `Left` and `Right` (`h` and `l`) |
-| Accept the selected proposal | {workspace::AcceptProposal} |
-| Reject the selected proposal | {workspace::RejectProposal} |
+| Switch between Search and Highlights | `Left` and `Right` (`h` and `l`) |
 | Back to the editor | `Escape` |
-
-See [Project review](agents.md#project-review).
 
 In the Search tab:
 
@@ -521,16 +517,20 @@ Press {workspace::ShowHistory} to open [History](files.md#history) in the editor
 | **Thread graph: zoom out** | {thread_graph::ZoomOut} |
 | **Thread graph: fit to the view** | {thread_graph::ZoomFit} |
 
-**Findings.** The keys that select a row are the timeline's. `Delete` deletes the selected finding, after asking. `Escape` goes to the binder.
+**Issues.** Use Up and Down to select feedback, or J and K in Helix and Vim.
+Home and End select the first and last rows. Page Up and Page Down move eight rows.
+Use {workspace::NextReviewItem} and {workspace::PreviousReviewItem} to visit open items in the last scope and order. Enter opens a source or shows details in a narrow pane. Backspace returns to the list. Delete asks before deleting an issue. Escape clears search or returns to the previous document.
 
 | Command | Key |
 |---|---|
-| **Findings: go to the selected finding's first passage** | {findings_view::OpenSelected} |
-| **Findings: switch status (open, dismissed, resolved, all)** | {findings_view::CycleStatus} |
-| **Findings: show one kind…** | {findings_view::FilterKind} |
-| **Findings: only those in the open scene, or all** | {findings_view::ToggleInScene} |
+| Accept the selected suggestion | Ctrl+Alt+A (Standard), A (Helix and Vim) |
+| Reject the selected suggestion | Ctrl+Alt+X (Standard), X (Helix and Vim) |
+| **Issues: open the selected item** | {issues_view::OpenSelected} |
+| **Issues: switch status (open, closed, all)** | {issues_view::CycleStatus} |
+| **Issues: filter by type…** | {issues_view::FilterKind} |
+| **Issues: toggle the current document** | {issues_view::ToggleInScene} |
 
-These have no key until you [give them one](#changing-keys): **Next finding passage**, **Previous finding passage**, **New finding from selection…**, **Add selection to finding…**, **Dismiss finding…**, **Resolve finding**, **Reopen finding** and **Show or hide findings in the prose**.
+These have no key until you [give them one](#changing-keys): **Next issue passage**, **Previous issue passage**, **Report issue…**, **Add to issue…**, **Dismiss issue…**, **Resolve issue**, **Reopen issue** and **Show or hide issues in the prose**.
 
 See [Events, facts, threads and views](story.md).
 

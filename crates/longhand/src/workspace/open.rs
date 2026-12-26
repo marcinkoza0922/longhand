@@ -3,7 +3,6 @@
 //! changes.
 
 use std::rc::Rc;
-use std::sync::Arc;
 
 use gpui_kit::*;
 use longhand_core::Slug;
@@ -126,9 +125,7 @@ impl Workspace {
         let Some(scene) = self.project.scene(&id) else { return };
         let links = self.links_for_scene(&id);
         let annotations = self.project.annotations(&id);
-        let checker = self.checker.clone();
-        let passes = self.pass_infos();
-        let active_pass = self.active_pass().map(|p| p.id.to_string());
+        let checker = self.scene_checker(&id);
         let passages = self.project.scene_passages(&id);
         let finding_cards = Rc::new(self.finding_cards(&passages));
         let meta = self.pending_meta.get(&id).unwrap_or(scene.meta());
@@ -142,8 +139,6 @@ impl Workspace {
                 editor.set_project_root(Some(self.project.root().to_owned()), cx);
                 editor.set_links(Some(links), cx);
                 editor.set_annotations(annotations, cx);
-                editor.set_revision_passes(passes, cx);
-                editor.set_revision_pass(active_pass, cx);
                 editor.set_findings(passages, finding_cards, cx);
                 editor.sync_title(&title, chapter.as_deref(), window, cx);
                 editor.set_has_languages(has_languages);
@@ -166,6 +161,11 @@ impl Workspace {
                     }
                 }
                 SceneEditorEvent::Changed => {
+                    let id = this.panes().find_map(|p| {
+                        let open=p.open.as_ref()?;
+                        matches!(&open.doc,Doc::Scene(e) if e==editor).then(||open.scene_id().cloned()).flatten()
+                    });
+                    if let Some(id)=id {this.invalidate_checks(&longhand_core::review::Document::Scene(id),cx);}
                     // A programmatic edit can reach the other pane without
                     // moving focus. Don't schedule its save on the lead.
                     if this.is_doc_beside(editor.entity_id()) {
@@ -176,6 +176,7 @@ impl Workspace {
                     let words_changed = this.shown_scene_words.get() != Some(editor.read(cx).words());
                     this.schedule_save_prose(started || words_changed, window, cx);
                 }
+                SceneEditorEvent::DiagnosticsChanged => {this.review_dirty=true;cx.notify();}
                 SceneEditorEvent::AnnotationsChanged => this.editor_annotations_changed(window, cx),
                 SceneEditorEvent::SelectionChanged => cx.notify(),
                 SceneEditorEvent::OpenEntity { id, to_side } => this.open_linked(id, *to_side, window, cx),
@@ -213,7 +214,6 @@ impl Workspace {
         .detach();
         self.restore_cursor(&target, &editor, window, cx);
         self.set_open(OpenDoc { target, doc: Doc::Scene(editor), _subscription: subscription }, cx);
-        self.story_doc.set_open_findings(self.project.open_findings(), cx);
         if focus {
             self.focus_open(window, cx);
         }
@@ -262,6 +262,7 @@ impl Workspace {
     /// Make `item` the open document; the previous one must be saved
     /// ([`Self::may_open`]).
     pub(super) fn set_open(&mut self, item: OpenDoc, cx: &mut Context<Self>) {
+        self.review_dirty = true;
         let target = item.target.clone();
         self.leave_place(cx);
         self.pane.reading = None;
@@ -304,6 +305,7 @@ impl Workspace {
 
     /// Close the open document, dropping edits that weren't saved.
     pub(super) fn close_open(&mut self, cx: &mut Context<Self>) {
+        self.review_dirty = true;
         self.pane.reading = None;
         self.pane.pending_save = None;
         self.pending_meta.clear();
@@ -368,7 +370,7 @@ impl Workspace {
                 // Entity names show in the story views and sheets.
                 Doc::Timeline(_)
                 | Doc::Knowledge(_)
-                | Doc::Findings(_)
+                | Doc::Issues(_)
                 | Doc::Record(_)
                 | Doc::Calendar(_)
                 | Doc::Research(_) | Doc::Manual(_)
@@ -383,29 +385,6 @@ impl Workspace {
         self.review_dirty = true;
         self.update_stale(cx);
         self.refresh_binder(cx);
-    }
-
-    /// After the dictionary or the Codex's names changed (and when the
-    /// project opens): build a new checker on a background thread, then give
-    /// it to the open editor (a scene's, or an entity sheet's body). The old
-    /// checker stays in use until then.
-    pub(super) fn language_changed(&mut self, cx: &mut Context<Self>) {
-        let build = self.project.language_checker_builder();
-        let task = cx.background_spawn(async move { Arc::new(build()) });
-        let has_languages = !self.language_entries().is_empty();
-        self.building_checker = Some(cx.spawn(async move |this, cx| {
-            let checker = task.await;
-            this.update(cx, |this, cx| {
-                this.building_checker = None;
-                this.checker = Some(checker.clone());
-                for editor in this.prose_editors(cx) {
-                    editor.update(cx, |editor, cx| {
-                        editor.set_has_languages(has_languages);
-                        editor.set_checker(Some(checker.clone()), cx);
-                    });
-                }
-            }).ok();
-        }));
     }
 
     pub(super) fn add_to_dictionary(&mut self, word: &str, cx: &mut Context<Self>) {

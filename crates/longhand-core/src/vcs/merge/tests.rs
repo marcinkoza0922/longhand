@@ -196,6 +196,52 @@ fn conflicting_edits_require_choices_and_keep_uncontested_changes() {
 }
 
 #[test]
+fn merge_keeps_independent_entry_comments_and_issue_replies() {
+    use crate::review::{ReviewKey, Target};
+    if !remote::git_available() {
+        return;
+    }
+    let mut c = copies();
+    let mut project = Project::open(&c.here).unwrap();
+    let id = project.create_entity(&Slug::new("character").unwrap(), "Mara").unwrap();
+    let target = Target::Entry(id.clone());
+    let issue = project.report_issue(crate::issue::IssueKind::Other, "Check this", "human", &target).unwrap();
+    commit(&c.here, "Shared issue");
+    remote::push(&c.here).unwrap();
+    run(&c.there, &["pull", "--ff-only"]).unwrap();
+    for (root, body) in [(&c.here, "Here"), (&c.there, "There")] {
+        let mut p = Project::open(root).unwrap();
+        p.reply(&ReviewKey::Issue(issue.clone()), "human", body).unwrap();
+        p.comment(&target, "human", body).unwrap();
+    }
+    commit(&c.here, "Local discussion");
+    c.send();
+    c.check().prepare().unwrap().apply(&mut c.work).unwrap();
+    let reopened = Project::open(&c.here).unwrap();
+    assert_eq!(reopened.finding(&issue).unwrap().finding().replies.len(), 2);
+    assert_eq!(reopened.entry_annotations(&id).unwrap().iter().count(), 2);
+}
+
+#[test]
+fn merge_checks_incoming_review_records() {
+    if !remote::git_available() {
+        return;
+    }
+    let mut c = copies();
+    let mut project = Project::open(&c.there).unwrap();
+    let id = project.create_finding(crate::issue::IssueKind::Continuity, "Check the tide", "agent:Jo",
+        &[(scene(), 0..7, String::new())], Vec::new()).unwrap();
+    c.send();
+    c.check().prepare().unwrap().apply(&mut c.work).unwrap();
+    assert!(Project::open(&c.here).unwrap().finding(&id).is_some());
+    fs::create_dir_all(c.there.join("suggestions")).unwrap();
+    fs::write(c.there.join("suggestions/broken.toml"), "id = 'broken'").unwrap();
+    c.send();
+    assert!(c.check().prepare().is_err());
+    assert!(!c.here.join("suggestions/broken.toml").exists());
+}
+
+#[test]
 fn deleting_the_last_comment_does_not_drop_an_independent_addition() {
     if !remote::git_available() {
         return;

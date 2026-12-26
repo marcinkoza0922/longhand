@@ -32,7 +32,7 @@ At 900 × 640, compare the event names in **Story** with the two columns in
 **Both**. Dates and chapter positions move above the titles, leaving the
 connectors aligned with the same rows. In Findings the kind moves above
 the wrapping summary. Widen the pane and check that the columns return.
-See `story/timeline_view/rows.rs` and `story/findings_view/render.rs`.
+See `story/timeline_view/rows.rs` and `story/issues_view/render.rs`.
 
 ## Controls and typography
 
@@ -46,7 +46,7 @@ See `story/timeline_view/rows.rs` and `story/findings_view/render.rs`.
 
 ## Navigation
 
-History opens in the editor area. Project review and Search occupy the
+History opens in the editor area. Highlights and Search occupy the
 bottom panel. The [story view map](views/story-switcher.md) records the
 current binder, manuscript, menu and picker destinations. Check **Choose
 story view…** against that map when moving or adding a view.
@@ -58,9 +58,9 @@ the paths to the captures. Keep both panels at their default widths.
 The click positions assume the default 1280 × 820 window and scale.
 
 ```sh
-cargo xtask shot --theme 'Longhand Light' scene:untitled-scene view:timeline view:knowledge view:findings manuscript:outline settings:Keyboard welcome
-cargo xtask shot --theme 'Longhand Dark' --size 900x640 scene:untitled-scene view:timeline view:knowledge view:findings manuscript:outline settings:Keyboard welcome
-cargo xtask shot --theme 'Github Dark High Contrast' --size 900x640 view:timeline view:knowledge view:findings
+cargo xtask shot --theme 'Longhand Light' scene:untitled-scene view:timeline view:knowledge view:issues manuscript:outline settings:Keyboard welcome
+cargo xtask shot --theme 'Longhand Dark' --size 900x640 scene:untitled-scene view:timeline view:knowledge view:issues manuscript:outline settings:Keyboard welcome
+cargo xtask shot --theme 'Github Dark High Contrast' --size 900x640 view:timeline view:knowledge view:issues
 cargo xtask shot --theme 'Longhand Light' --keys ctrl-shift-h scene:untitled-scene
 cargo xtask shot --theme 'Longhand Light' --keys 'click:509,82' view:timeline
 cargo xtask shot --theme 'Longhand Light' --keys 'click:509,82 click:652,82 click:395,82' view:timeline

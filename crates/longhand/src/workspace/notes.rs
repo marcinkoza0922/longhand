@@ -164,6 +164,7 @@ impl Workspace {
             | SceneEditorEvent::AnnotationsChanged
             | SceneEditorEvent::Finding(_)
             | SceneEditorEvent::Focused
+            | SceneEditorEvent::DiagnosticsChanged
             | SceneEditorEvent::HeightChanged
             | SceneEditorEvent::BoundaryUp
             | SceneEditorEvent::BoundaryDown => {}
@@ -182,7 +183,7 @@ impl Workspace {
         }
         match event {
             EntitySheetEvent::Changed => self.schedule_save(window, cx),
-            EntitySheetEvent::SelectionChanged => cx.notify(),
+            EntitySheetEvent::DiagnosticsChanged | EntitySheetEvent::SelectionChanged => cx.notify(),
             EntitySheetEvent::OpenEntity { id, to_side } => self.open_linked(id, *to_side, window, cx),
             EntitySheetEvent::OpenManuscript(item) => self.go_to(item.clone(), false, window, cx),
             EntitySheetEvent::Create(create) => self.create_for(create, window, cx),
@@ -198,7 +199,7 @@ impl Workspace {
                 self.open_record(longhand_core::story::RecordKind::Fact, id.clone(), true, window, cx);
             }
             // A note is not an entity, so it has no staleness, type switching, or entity knowledge links.
-            EntitySheetEvent::MarkUpToDate(_)
+            EntitySheetEvent::Review(_) | EntitySheetEvent::Feedback(..) | EntitySheetEvent::Finding(_) | EntitySheetEvent::FeedbackChanged | EntitySheetEvent::MarkUpToDate(_)
             | EntitySheetEvent::EditStarted
             | EntitySheetEvent::SaveRequested
             | EntitySheetEvent::EditFinished

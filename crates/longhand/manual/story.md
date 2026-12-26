@@ -11,15 +11,15 @@ story information:
   promoted Codex field values) and who knows them when.
 - **Threads** (`threads/*.toml`): plotlines and subplots across scenes,
   sections, and events.
-- **Findings** (`findings/*.toml`): problems noticed in the story, such as a
-  contradiction or a loose end (see [Findings](#findings)).
+- **Issues** (`issues/*.toml`): problems noticed in the story, such as a
+  contradiction or a loose end (see [Issues](#issues)).
 
 Dates are counted in a [calendar](#calendars), which is part of the Codex.
 
 In the binder, **Events** sits right alongside **Characters** and **Locations**
 under **Codex** (sorted in story order). Below a **World** divider sit
 **Timeline**, **Knowledge Matrix**, and **Calendars**; **Timeline** and
-**Knowledge Matrix** are always visible even when empty. **Findings** sits under
+**Knowledge Matrix** are always visible even when empty. **Issues** sits under
 **Editorial**, and **Threads** is a manuscript view alongside **Corkboard**,
 **Outline**, and **Continuous draft**. Items written from scenes that have changed since
 are marked "● stale".
@@ -34,7 +34,7 @@ Open views from the binder, the **View** menu, or with their keys:
 | [Timeline](#the-timeline) | **Codex** tab › **Timeline** (or **View** menu) | {workspace::OpenTimeline} |
 | [Knowledge Matrix](#the-knowledge-matrix) | **Codex** tab › **Knowledge Matrix** (or **View** menu) | {workspace::OpenKnowledge} |
 | [Threads](#the-thread-graph) | Manuscript header (**Threads**) or **View** menu | {workspace::OpenThreads} |
-| [Findings](#findings) | **View › Findings** | {workspace::OpenFindings} |
+| [Issues](#issues) | **Story › Issues** | {workspace::OpenIssues} |
 | [Progress](goals.md#the-progress-view) | **View › Progress** | {workspace::OpenProgress} |
 | **Choose story view…** opens a quick view picker. | | {workspace::OpenStoryView} |
 
@@ -53,7 +53,7 @@ In the binder:
 | **Timeline** | The timeline |
 | **Knowledge Matrix** | The knowledge matrix |
 | An event under **Codex › Events** | Its Codex entry (fields + prose notes) |
-| **Findings** (under **Editorial**) | The findings view |
+| **Issues** (under **Editorial**) | Feedback across the project |
 
 ## Calendars
 <!-- keywords: dates, fantasy calendar, custom calendar, weekdays, julian, chinese, hebrew, islamic, persian, holidays, festivals -->
@@ -576,55 +576,63 @@ the view (the graph opens fitted). `Ctrl` with the wheel zooms around the
 pointer. The spacing and the zoom are remembered with the project's view
 state.
 
-## Findings
-<!-- keywords: plot holes, contradictions, inconsistencies, continuity errors, loose ends, problems, issues -->
+## Issues
+<!-- keywords: plot holes, contradictions, inconsistencies, continuity errors, loose ends, problems, findings -->
 
-A **finding** is a problem in the story, with the passages it is about:
-Mara says she has never left the city, and three chapters earlier she
-grew up by the sea. An agent adds findings when you ask it to look for
+An **issue** links a story problem to passages, Codex entries or fields.
+Mara says she has never left the city. Three chapters earlier she
+grew up by the sea. An agent reports issues when you ask it to look for
 problems (see [Finding problems](agents.md#finding-problems)); you can note
 your own. Each has a kind: contradiction, plot hole, loose end,
 unexplained, continuity or other.
 
 ### In the text
 
-The passages of open findings have a faint orange underline, an icon in
+The passages of open issues have a faint orange underline, an icon in
 the gutter and a tick on the scrollbar. Point at the tick for a preview.
 Point at the underlined passage to see what is wrong,
-what this passage has to do with it, and the finding's other passages;
-click one of those to go to it. **Show or hide findings in the prose**
-(also **View › Marks › Findings**) hides the marks.
+what this passage has to do with it, and the issue's other passages;
+click one of those to go to it. **Show or hide issues in the prose**
+(also **View › Marks › Issues**) hides the marks.
 
-**Next finding passage** and **Previous finding passage**, in the **Go**
-menu, go through the passages of every open finding in reading order,
+Use **Next issue passage** and **Previous issue passage** in the command palette to visit the passages of every open issue in reading order,
 from scene to scene. They have no key until you [give them
 one](keyboard.md#changing-keys).
 
-### The Findings view
+### Reviewing feedback
 
-Open it with **Open findings** ({workspace::OpenFindings}). Each row shows
-the kind, what is wrong, the scenes it is about and who found it. In a
-narrow pane the summary wraps below the kind. "●
-changed since" means that one of its passages reads differently now than
-when the finding was made: perhaps you have fixed it.
+Open **Issues** ({workspace::OpenIssues}) from **Story** or the fixed
+**Editorial** row below the binder. Its count includes your open comments,
+issues and suggestions. The page also lists stale entries and story items and available
+spelling and grammar results. Press {workspace::ShowDiagnostics} for
+the checks in the current document. See [Checking the project](annotations.md#checking-the-project).
 
-Open findings come first, in reading order, with dismissed and resolved
-ones under headings that expand. **Show** ({findings_view::CycleStatus})
-switches between open, dismissed, resolved and all; the kind menu
-({findings_view::FilterKind}) keeps one kind; **In the open scene**
-({findings_view::ToggleInScene}) keeps those about the scene you had open
-last. {findings_view::OpenSelected} or a double click goes to the first
-passage. The inspector shows the selected finding with all its passages;
-click one to go to it.
+For a stale entry, event, fact or thread, choose **Review changes** to compare each changed
+scene with its earlier text in History. Check any missing scenes before
+choosing **Mark up to date**.
+
+Search by author, passage, reply or proposed wording. Combine the scope,
+type, author and status filters. Choose a chapter to see items linked to
+any of its scenes. **Closed** shows past decisions. Use **Clear filters**
+to return to open feedback across the project.
+
+Select an item to see its discussion, evidence and locations. Use **Jump to**
+or **Open to the side** beside a location. Press Enter or double-click to
+visit the first available source in scope. In a narrow pane, Enter shows
+the details first. **Back to list** returns to the selected row. Use Back
+after visiting the source to resume your review.
+
+Choose **Reply…** to discuss a comment or issue. Open a related suggestion
+with **Preview**. Accepting a suggestion leaves the issue open until you
+resolve it.
 
 ### What to do about one
 
-In the inspector, on the card in the text, under **Story › Findings**
-or in the Findings view:
+Use **Issues**, the card in the text or the scene’s **Review** tab.
 
 - **Dismiss…**: it isn't a problem. You can say why; agents read the
-  reason, and don't raise the finding again.
-- **Resolve**: you have fixed it. Longhand never resolves a finding by
+  reason, and don't raise the issue again.
+- **Resolve**: you have fixed it. Longhand never resolves an issue by
   itself, even when its passages change.
 - **Reopen** a dismissed or resolved one.
 - **Delete…** ({workspace::DeleteFinding} in the view) removes it. An agent
@@ -632,15 +640,19 @@ or in the Findings view:
 
 ### Noting your own
 
-Select the text in a scene and choose **New finding from selection…** (in
-[Review mode](planning.md#review-mode), or **Story › Findings**), pick the kind, and write what is
-wrong. **Add selection to finding…** adds the selected text to an open
-finding as another passage. **New…** at the top of the Findings view asks
-which scene the finding is about first, and opens it for you to select the
-text.
+Select text in a scene and choose **Story › Report Issue…**. Pick a kind,
+write a summary and optionally add evidence or mark the issue **Uncertain**.
+In a Codex entry, use **Review** or right-click a field label. An issue can
+start with a single entry or field.
+
+Use **Add to issue…** on another source to connect it to the same problem.
+In **Issues**, choose **Add location…** to pick an entry, field or scene.
+For a scene, select the passage and choose **Add to issue…** to return to
+that issue. Add a location note if useful. Choose **Suggest change…** on
+an open issue to propose a correction to one of its locations.
 
 Passages move with the text as you edit. If you delete a passage's text,
-the finding says so: the scene's inspector lists it under **Findings**,
+look for the issue under **Issues** in the scene’s **Review** tab,
 where **Place at selection** attaches it to the text you have selected.
 
 ## Staleness
@@ -654,8 +666,7 @@ that link. Neither changes when a character learns the fact.
 When an agent writes an entry, event, fact or thread from your scenes, it
 keeps note of the text of those scenes. If you then change one of them, what
 it wrote is **stale**: it may no longer match what you wrote. It is marked
-"● stale" in the binder and listed in the Stale section of
-[Project review](agents.md#project-review). Its form and the inspector name the scenes that
+"● stale" in the binder and listed in **Stale records** in Issues. Its form and the inspector name the scenes that
 changed.
 
 For a stale fact, choose **Review changes** in the inspector or the fact’s
@@ -704,12 +715,16 @@ Open **Columns** to see which columns are visible. Check a column to add it at t
 
 For a date you added to a scene or section, enter the same date or date and calendar you use in the inspector. Comparisons use the start of the date on the project calendar.
 
+**Issues** has one row per issue. **Scenes** and **Entries** list the linked sources once each. Choose **Project** to include issues linked only to Codex entries. Open a row to see the issue in **Issues**. **Reviews** shows the latest decision for each scene, including a reopened review.
+
 An agent can use `list_datasets`, `describe_dataset` and `query_dataset` to read the same saved data. It can follow the source IDs in a result. These tools cannot edit the draft.
 
 ## Custom views
 <!-- keywords: charts, bar, scatter, line, tension, plot, distribution, heatmap, matrix, swimlane, network, table, graphics -->
 
 Choose **Project › New View…** ({workspace::NewView}). Start with the same saved data and controls as [Exploring manuscript datasets](#exploring-manuscript-datasets). Choose **Save…** to name the view. Reopen it with **Custom Views…** ({workspace::CustomViews}). Save again to change its name or definition. **Duplicate** makes a separate copy. **Delete** removes just the selected view. Close without saving to discard a preview.
+
+If **Custom Views…** flags an older view, select it to edit its TOML. Change `findings` to `issues` and the `finding` column to `issue`. Remove references to `pass` from Reviews. Save the repaired view or create a new one. Longhand keeps the original file until you save.
 
 To see how much space each kind of scene takes, add a scene choice field called Purpose in Project settings and fill in a few scenes. In a new view, group by Purpose, calculate **Sum · Words**, then choose **Chart… › Bar**. Choose Purpose horizontally and the sum vertically. Select a bar or use **Inspect mark…** to reach its scenes. For a total, **Highlight in outline** marks the contributing scenes. **Back** ({workspace::Back}) returns to the view. The table gives you the same source links for crowded or overlapping marks.
 

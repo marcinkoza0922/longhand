@@ -18,6 +18,9 @@ use crate::settings::registry::{Control, Setting};
 
 /// The width of the rows' column.
 const MEASURE: f32 = 760.;
+/// Reserve the widest field and a separate slot for Reset on every row.
+const FIELD_WIDTH: f32 = 280.;
+const RESET_WIDTH: f32 = 56.;
 
 impl SettingsView {
     #[expect(clippy::too_many_arguments, reason = "row rendering takes index, setting, search context, manual flag, window, and context")]
@@ -42,6 +45,8 @@ impl SettingsView {
         let ranges = fuzzy::highlight_ranges(setting.name, positions, setting.name.len());
         let name = StyledText::new(setting.name).with_highlights(ranges.into_iter().map(|r| (r, style)));
         let title = h_flex()
+            .flex_wrap()
+            .min_h(px(28.))
             .items_center()
             .gap_1p5()
             .child(div().font_semibold().child(name))
@@ -104,7 +109,7 @@ impl SettingsView {
                 .ghost()
                 .xsmall()
                 .label("Reset")
-                .tooltip(format!("Back to the default: {}", default_label(setting)))
+                .tooltip(if setting.key == "manuscript.stage" { "Reset stage".into() } else { format!("Back to the default: {}", default_label(setting)) })
                 .on_click(cx.listener(move |this, _, _, cx| this.reset(setting, cx)))
         });
         let active = focus.contains_focused(window, cx) || self.row_dropdown_open(setting.key, cx);
@@ -132,6 +137,9 @@ impl SettingsView {
                             .min_w(px(200.))
                             .gap_0p5()
                             .child(title)
+                            .when_some((setting.key == "manuscript.stage").then(|| self.source.inherited(setting.key, cx)).flatten(), |column, inherited| {
+                                column.child(div().text_xs().text_color(muted).child(inherited))
+                            })
                             .when(!setting.description.is_empty(), |column| {
                                 column.child(div().text_sm().text_color(muted).child(setting.description))
                             })
@@ -139,7 +147,15 @@ impl SettingsView {
                             .children(error.map(|e| div().text_sm().text_color(theme.danger).child(e)))
                             .children(manual.map(|m| h_flex().pt_0p5().child(m))),
                     )
-                    .child(h_flex().flex_none().gap_1().items_start().child(control).children(reset)),
+                    .child(
+                        h_flex()
+                            .flex_none()
+                            .w(px(FIELD_WIDTH + RESET_WIDTH))
+                            .max_w_full()
+                            .items_start()
+                            .child(h_flex().flex_1().min_w_0().min_h(px(28.)).child(control))
+                            .child(h_flex().flex_none().w(px(RESET_WIDTH)).h(px(28.)).justify_end().children(reset)),
+                    ),
             )
             .children(under)
             .into_any_element()
@@ -226,7 +242,7 @@ impl SettingsView {
                     Some(FieldInput::Lines(input)) => Textarea::new(input).small().disabled(read_only).into_any_element(),
                     None => div().into_any_element(),
                 };
-                div().w(px(280.)).child(input).into_any_element()
+                div().w_full().child(input).into_any_element()
             }
             Control::Key => {
                 let focus = self.key_fields.entry(setting.key).or_insert_with(|| cx.focus_handle().tab_stop(true)).clone();

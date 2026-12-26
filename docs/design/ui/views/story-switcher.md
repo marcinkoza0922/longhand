@@ -1,8 +1,8 @@
 # Where the story views live
 
-Open each view from **View**, the command palette or the quick picker
+Open Issues from **Story** and the other views from **View**. Use the command palette or the quick picker
 (**Choose story view…**). The picker lists the five destinations together,
-including the number of open findings. Each opens in the editor area.
+including the number of open feedback items. Each opens in the editor area.
 This replaces the shared Story Tools row and dropdown from milestone 14.
 
 ## Ways in
@@ -12,10 +12,10 @@ This replaces the shared Story Tools row and dropdown from milestone 14.
 | [Timeline](timeline.md) | Binder › Codex › World › Timeline | T |
 | [Knowledge Matrix](knowledge-matrix.md) | Binder › Codex › World › Knowledge Matrix | K |
 | [Threads](thread-graph.md) | [Manuscript](manuscript.md) header beside Corkboard and Outline | G |
-| [Findings](findings.md) | View › Findings opens the editorial view. Story › Findings holds commands for individual findings. | F |
+| [Issues](../../improvements/unified-review/issues-page.md) | Story › Issues or the fixed Editorial button under the binder tree. | F |
 | Progress | View › Progress | P |
 
-Start with `Ctrl+Alt+V` in Standard or `leader v` in Helix and Vim.
+Open Issues directly with `Ctrl+Shift+R` in Standard or `leader r` in Helix and Vim. For the view shortcuts start with `Ctrl+Alt+V` or `leader v`.
 Press the last key in the table to go directly to that view, or `V`
 to choose from the picker. Use the next letter without Shift.
 
@@ -30,7 +30,7 @@ and scroll position while the writer visits another document. Each
 - Timeline's **New** menu offers **New event…** and **New scene…**.
 - Knowledge Matrix has **Select fact…** and **Add character…**.
 - Threads offers **New thread…** and **New event…**.
-- Findings has a single **New…** button. Progress has no creation command.
+- Issues includes feedback, stale records and available language results. Progress has no creation command.
 
 The header measures its controls against the pane. Drop redundant group
 labels first, then move the summary to a tooltip. Keep the matrix step

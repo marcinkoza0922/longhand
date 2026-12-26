@@ -51,6 +51,7 @@ impl Workspace {
             this.on_story_event(view.entity_id(), event, window, cx);
         });
         self.progress_dialog = Some(ProgressDialog { view: view.downgrade(), _subscription: subscription });
+        self.review_changed(cx);
         let this = cx.entity().downgrade();
         let first = Cell::new(focus);
         window.open_dialog(cx, move |dialog, window, cx| {
@@ -139,6 +140,7 @@ impl Workspace {
         if self.progress_dialog.is_some() {
             self.save_progress_dialog(cx);
             self.progress_dialog = None;
+            self.review_changed(cx);
             window.close_dialog(cx);
         }
     }
@@ -193,14 +195,13 @@ impl Workspace {
     }
 
     /// Whether the Progress view is open (modal dialog or pane).
-    #[cfg(test)]
     pub(crate) fn progress_view(&self) -> Option<Entity<ProgressView>> {
         if let Some(view) = self.progress_dialog.as_ref().and_then(|d| d.view.upgrade()) {
             return Some(view);
         }
         match &self.pane.open.as_ref()?.doc {
             Doc::Progress(view) => Some(view.clone()),
-            _ => None,
+            Doc::Scene(_) | Doc::Entity(_) | Doc::Note(_) | Doc::Research(_) | Doc::Timeline(_) | Doc::Knowledge(_) | Doc::Issues(_) | Doc::Record(_) | Doc::Calendar(_) | Doc::Manual(_) | Doc::History(_) | Doc::Manuscript(_) | Doc::Import(_) => None,
         }
     }
 }

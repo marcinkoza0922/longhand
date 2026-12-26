@@ -1,5 +1,7 @@
 # Agent proposals for fields and views (milestone 50)
 
+[Unified review](unified-review/README.md) supersedes the feedback workflow, vocabulary and tool names in this historical description.
+
 “Does my protagonist stop making decisions halfway through the book?”
 An agent can propose a way to track the question, read the scenes and
 prepare a view. The writer can disagree with an assessment and still

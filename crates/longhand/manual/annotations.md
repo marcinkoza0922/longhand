@@ -51,7 +51,7 @@ project and stay out of manuscript exports and agent annotation lists.
 <!-- keywords: note, annotate, remark, margin note -->
 
 Select a passage in the active scene, then click **Comment…** on the
-editorial toolbar or choose **Story › Comment…**
+editorial toolbar or choose **Story › Add Comment…**
 ({scene_editor::AddComment}) or **Add comment…** in the inspector.
 Type the comment and press
 Ctrl+Enter, or click **Comment**. In this box Enter starts a new line, so a
@@ -60,15 +60,41 @@ comment can run to several paragraphs; Escape cancels.
 The commented text gets a faint background, and an icon appears in the
 gutter to the left of the line.
 
+### Suggesting while typing
+
+Choose **Story › Suggesting** or switch **Editing** to **Suggesting** in
+the editorial toolbar. The choice belongs to the current editor. You can
+use it in a scene, the active scene in Continuous draft or an entry’s
+editable **Notes**. Each new editor opens in **Editing**.
+
+Select **ran quickly** and type **sprinted**. The proposed text opens
+beside the passage. Type at the cursor to suggest an insertion. Use
+Backspace, Delete or Cut to suggest a removal. Choose **More** to add a
+reason. Undo and redo inside the proposed text work on that text.
+
+Longhand saves the suggestion after a pause, when you leave the input,
+when you save or when you switch back to **Editing**. Press Escape to
+discard changes since the last save. Returning to the original wording
+withdraws the suggestion. To remove a saved suggestion, reject it in
+**Review** or **Issues**.
+
+If saving fails, use **Copy text** to keep the proposed wording or
+**Review again** to retry. Switch to **Editing** for formatting and images.
+The original wording appears in the draft and exports until you accept
+the suggestion.
+
 ### Suggesting a replacement
 <!-- keywords: track changes, tracked change, propose edit, redline -->
 
-Select the text in the active scene and choose **Story › Suggestion…**
+Select the text in the active scene and choose **Story › Suggest Change…**
 ({scene_editor::AddSuggestion}). The box starts with the text as it is;
 change it to what you'd write instead, and press Ctrl+Enter. The text is
 underlined until the suggestion is applied or rejected.
 
-Both commands need selected scene text. One character is enough.
+For a comment, select at least one character. To suggest an insertion,
+place the cursor where the new text belongs. To suggest a deletion, clear
+the proposed text. Add a reason or choose a related issue if useful.
+In Continuous draft, keep the selection in one scene.
 In Helix or Vim, press `v` to select the character under the cursor.
 The dialog quotes the passage as it appears in your current view. The
 replacement field includes any Markdown formatting in the selection.
@@ -81,7 +107,7 @@ Rest the mouse on annotated text to see its card:
 - A **comment** shows the thread, who wrote each note and when, with
   **Reply**, **Resolve** and **Delete**.
 - A **suggestion** shows the original struck through beside the
-  replacement, with **Apply** and **Reject**.
+  replacement, with **Accept** and **Reject**.
 
 The same actions are commands, which act on the annotation whose card is
 showing, or else the one under the cursor:
@@ -90,17 +116,16 @@ showing, or else the one under the cursor:
 |---|---|
 | **Reply to comment…** | {scene_editor::ReplyToComment} |
 | **Resolve comment** (resolves the whole thread) | {scene_editor::ResolveComment} |
-| **Apply suggestion** | {scene_editor::ApplySuggestion} |
-| **Reject suggestion** | {scene_editor::RejectSuggestion} |
+| **Accept suggestion** | {workspace::AcceptSuggestion} |
+| **Reject suggestion** | {workspace::RejectSuggestion} |
 | **Delete comment or suggestion** | {scene_editor::DeleteAnnotation} |
 | **Next comment or suggestion** | {scene_editor::NextAnnotation} |
 | **Previous comment or suggestion** | {scene_editor::PreviousAnnotation} |
 
-Applying a suggestion replaces the text. If the text has changed since the
-suggestion was made, Longhand shows what it was made for and what is there
-now, and asks before replacing it. If a [returned draft](export.md#comparing-a-returned-draft)
-suggestion no longer matches its passage or insertion point, it stays
-pending. Check the text and make any changes yourself.
+Applying a suggestion replaces the text. If the passage changed, Longhand
+shows the original, current and suggested wording. The suggestion stays
+pending. Check the text and make any changes yourself. The same rule applies
+to passages and insertion points in a [returned draft](export.md#comparing-a-returned-draft).
 
 Applying, rejecting and resolving can be undone like typing: undo puts the
 text and the annotation back as they were, and redo does it again. Adding
@@ -119,20 +144,19 @@ it: it is kept in the file and listed under **Closed** in the inspector.
   line share an icon with a count, and its tooltip lists them. Click an
   icon to put the cursor there.
 - **The overview ruler** is the thin line on the scrollbar. Its ticks
-  show where marks fall in the whole scene. Comments, suggestions, findings
-  and revision marks sit on the left, spelling and grammar issues on the right.
+  show where marks fall in the whole scene. Comments, suggestions, issues
+  and previous edits sit on the left, spelling and grammar issues on the right.
   Point at a tick to preview the passage. Longhand highlights the passage
   and its gutter icon if they're in view. Point at a gutter icon to find
   its tick. When several marks share a tick, the preview counts them by
   kind and gives open comments priority. Click to jump to the passage shown.
-- **Scene review** in the inspector lists the scene's comments and suggestions under
+- **Review** in the inspector lists the scene's comments and suggestions under
   **Comments & suggestions**, in text order. Click a row to show it in the
   editor. Below it, **Closed** holds the resolved, applied and rejected
   ones.
 - **Go to annotation…** ({picker::Annotations}) lists them all in a
   picker; pick one to go to it.
-- Comments and suggestions from readers, agents or the checker, across all
-  scenes, also appear in [Project review](agents.md#project-review).
+- All comments and suggestions across scenes appear in [Issues](story.md#issues).
 
 ### Orphaned annotations
 <!-- keywords: lost comment, deleted text, detached -->
@@ -220,8 +244,7 @@ text again: where it was, then where the surrounding text matches best,
 then a close match. Anything it can't place with confidence is orphaned
 rather than put in the wrong place.
 
-Revision marks are annotations too; see
-[Revision passes](revision.md#revision-passes).
+See [Previous edits](revision.md#previous-edits) for changes retained from older projects.
 
 ## Spelling and grammar
 <!-- keywords: spell check, spellcheck, proofreading, typos, red underline, grammar check -->
@@ -230,8 +253,8 @@ Longhand checks spelling and grammar as you write, in scenes and Codex
 entries, with the Harper checker built in. Nothing is sent anywhere. The
 check runs a moment after you stop typing.
 
-Problems are underlined: spelling in the error color, grammar and
-punctuation in the warning color, style in a third color. The card names
+Spelling has a wavy underline. Grammar and
+punctuation have a straight underline. The card names
 the kind, so color is never the only sign.
 
 ### Fixing a problem
@@ -258,19 +281,40 @@ lists every fix (and **Add to dictionary** for a misspelling), or applies
 the only one there is. **Add word to dictionary** takes the misspelled word
 at the cursor, or the word under it.
 
-The status bar counts the problems in the open scene or entry ("3 issues");
-click it to go to the next one. **List spelling and grammar issues**
-({workspace::ShowDiagnostics}) opens the Spelling and grammar tab of the
-bottom panel, which lists them; choose one to put the cursor there.
+Click **Spelling and grammar** in the status bar or press
+{workspace::ShowDiagnostics} to open **Issues** for the current scene or
+entry. Select a result to see the passage, rule and available fixes.
+Choose a fix to open the source and apply it. Undo it in the editor.
+Use Back to return to your list.
+
+### Checking the project
+
+Open **Issues** and choose a scope. Longhand checks scenes, including
+unplaced scenes in **Whole project**, and Codex **Notes**, summaries and
+long text fields. Each scene uses its manuscript’s style. Entries use the
+project defaults. **Spelling** lists misspellings. **Grammar** includes
+punctuation and style. Choose **Automatic checks** under Author to see
+both groups and **Stale records**.
+
+You can review results while Longhand checks the remaining documents.
+**Stop checking** keeps the results so far. **Resume** continues from
+there. If a check fails, use **Retry**. Closing the last view that needs
+the results stops the scan. Longhand reuses current results when you
+return. Checks stay in memory for this session.
 
 ### Reviewing them as suggestions
 <!-- keywords: fix all, batch fix -->
 
-To go through the problems at your own pace, run **Turn spelling and
-grammar issues into suggestions** in a scene. Each problem that has a fix
-becomes a suggestion by Harper, with its first fix as the replacement,
-unless an open suggestion already proposes the same change. Then apply or
-reject them like any suggestion. They appear in Project review too.
+In **Issues** or **Review**, choose **Suggest this change** beside a fix.
+**Turn into suggestions** uses the first fix for each result with a fix
+in that document. The count shows how many results are eligible. In a
+scene you can also run **Turn spelling and grammar issues into suggestions**.
+
+Harper’s suggestions stay with the project. When an open suggestion
+already proposes the same change, the combined list shows it once.
+Filter by **Spelling** or **Grammar** and choose **Review suggestion**
+to see the proposed change. Rejecting it leaves the check available
+while the wording still triggers the rule.
 
 ### The dictionary
 <!-- keywords: custom dictionary, ignore word, learn spelling, british spelling, american spelling, language lexicon, conlang -->

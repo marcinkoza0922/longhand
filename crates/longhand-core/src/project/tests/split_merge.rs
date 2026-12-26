@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::annotation::{AUTHOR_HUMAN, Annotation, Kind, SceneAnnotations};
-use crate::finding::FindingKind;
+use crate::issue::IssueKind;
 use crate::scene::{SceneMeta, SceneStatus};
 use crate::story::records::{Anchor, Change, CharacterStates, KnowledgeState, READER};
 use crate::story::time::{Relative, TimeSpec};
@@ -121,7 +121,7 @@ fn a_mark_on_text_that_goes_stays_at_the_end() {
     set.add(Annotation::revision("pass", "# # #"), Some(6..9), "One.\n\n***\n\nTwo.");
     project.set_annotations(&slug("arrival"), set).unwrap();
     split_at(&mut project, "Two");
-    assert_eq!(project.annotations(&slug("arrival")).marks_of_pass("pass")[0].1, 4..4);
+    assert_eq!(project.annotations(&slug("arrival")).revision_marks()[0].1, Some(4..4));
 }
 
 /// The finding's passages: the scene and the text of each.
@@ -140,7 +140,7 @@ fn passages_follow_their_text_there_and_back() {
         (slug("arrival"), at("The captain watched"), String::new()),
         (slug("lantern"), 4..8, String::new()),
     ];
-    let id = project.create_finding(FindingKind::Contradiction, "Somebody", AUTHOR_HUMAN, &found, vec![]).unwrap();
+    let id = project.create_finding(IssueKind::Contradiction, "Somebody", AUTHOR_HUMAN, &found, vec![]).unwrap();
     split_at(&mut project, "The captain");
     let apart = [
         ("arrival".to_owned(), Some("Nobody was waiting".to_owned())),

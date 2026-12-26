@@ -3,7 +3,7 @@
 //! - [`Theme`]: the Longhand theme format, a TOML file of base tokens with
 //!   optional overrides of GPUI Kit's theme keys and of the semantic palette.
 //! - [`derive`]: the full GPUI Kit color set derived from a theme.
-//! - [`semantic`]: the colorblind-safe palette for threads, revision passes
+//! - [`semantic`]: the colorblind-safe palette for threads
 //!   and knowledge states, adjusted to each theme.
 //! - [`helix`], [`terminal`]: converters from Helix themes and from kitty and
 //!   Ghostty terminal palettes; [`import`] picks one for a file.

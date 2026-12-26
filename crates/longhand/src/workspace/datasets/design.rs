@@ -10,7 +10,7 @@ use gpui_kit::*;
 use longhand_core::{
     Project, Slug,
     dataset::{Query, Scope},
-    proposal::Proposal,
+    record_suggestion::RecordSuggestion,
     views::{self, Preview, View},
 };
 use std::sync::{
@@ -145,7 +145,7 @@ impl Workspace {
 
     pub(in crate::workspace) fn preview_proposal(
         &mut self,
-        proposal: &Proposal,
+        proposal: &RecordSuggestion,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {

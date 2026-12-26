@@ -73,12 +73,12 @@ pub(crate) fn dialog(
     view: &Entity<SettingsView>,
 ) -> gpui_kit::component::dialog::Dialog {
     use gpui_kit::component::dialog::{DialogClose, DialogFooter};
-    let size = window.viewport_size();
-
-    let width = (size.width * 0.78).max(px(900.)).min((size.width - px(40.)).max(px(760.)));
-    let height = (size.height * 0.75).max(px(520.)).min((size.height - px(80.)).max(px(420.)));
+    // Leave room for the page rail and a label beside its control.
+    // The dialog caps its width to the viewport. Reserve space for the footer.
+    // Fit the default Units & Travel page without scrolling.
+    let height = px(704.).min((window.viewport_size().height - px(80.)).max(px(0.)));
     dialog
-        .w(width)
+        .w(px(960.))
         .p_0()
         .pb_3()
         .close_button(false)

@@ -77,7 +77,7 @@ impl SceneEditor {
                 let Some(old) = self.text.get(span.clone()) else { return };
                 let replaced: String = old.chars().map(|old| if old == '\n' { old } else { c }).collect();
                 let start = span.start;
-                self.apply(Edit { range: span, text: replaced, selection: start..start }, window, cx);
+                self.type_edit(Edit { range: span, text: replaced, selection: start..start }, window, cx);
                 self.set_mode(Mode::Normal, cx);
                 self.select_ends(start, start, cx);
             }

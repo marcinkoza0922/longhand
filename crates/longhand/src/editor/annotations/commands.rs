@@ -13,7 +13,7 @@ use super::super::{SceneEditor, SceneEditorEvent};
 use super::super::links::Target;
 use super::super::revision::is_mark;
 use super::{
-    ApplySuggestion, ClearDraftMark, DeleteAnnotation, DontLinkHere, LinkSelectionToEntity, NextAnnotation, Placed,
+    AcceptSuggestion, ClearDraftMark, DeleteAnnotation, DontLinkHere, LinkSelectionToEntity, NextAnnotation, Placed,
     PreviousAnnotation, RejectSuggestion, RemoveLinkOverride, ResolveComment, StatusChange, excerpt,
     is_comment_thread, is_deletable, is_link_override, is_open_suggestion,
 };
@@ -22,47 +22,23 @@ use crate::picker::{Picked, Picker, PickerItem};
 
 impl SceneEditor {
     /// Apply a suggestion as one undo step, which undo reverses for the
-    /// suggestion too. If the text there changed since it was made, ask
-    /// first, showing what's there now.
+    /// suggestion too. A changed passage requires a fresh suggestion.
     pub fn apply_suggestion(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         match self.annotations.annotations.suggestion_edit(id, &self.text) {
             Ok((range, replacement)) => self.apply_suggestion_edit(id, range, replacement, window, cx),
             Err(ApplyError::Changed { now }) => {
                 let Some(a) = self.annotations.annotations.get(id) else { return };
-                let quote = a.anchor.as_ref().map(|q| q.quote.clone()).unwrap_or_default();
+                let quote = a.expected.as_ref().map(|q| q.quote.clone()).unwrap_or_default();
                 let replacement = a.replacement.clone().unwrap_or_default();
-                let this = cx.entity().downgrade();
-                let id = id.to_owned();
                 window.open_alert_dialog(cx, move |alert, _, _| {
-                    let (this, id) = (this.clone(), id.clone());
-                    alert
-                        .confirm()
-                        .title("The text has changed since this suggestion")
-                        .description(format!(
-                            "It was made for “{}”; the text there is now “{}”. Replace it with “{}”?",
-                            excerpt(&quote, 80),
-                            excerpt(&now, 80),
-                            excerpt(&replacement, 80),
-                        ))
-                        .ok_text("Apply anyway")
-                        .on_ok(move |_, window, cx| {
-                            this.update(cx, |this, cx| {
-                                let a = this.annotations.annotations.get(&id);
-                                let replacement = a.and_then(|a| a.replacement.clone());
-                                let range = this.annotations.annotations.range(&id);
-                                if let (Some(range), Some(replacement)) = (range, replacement) {
-                                    this.apply_suggestion_edit(&id, range, replacement, window, cx);
-                                }
-                            })
-                            .ok();
-                            true
-                        })
+                    alert.title("The text has changed since this suggestion")
+                        .description(format!("Original “{}”\nCurrent “{}”\nSuggested “{}”\nCheck the passage and make a new suggestion.", excerpt(&quote, 80), excerpt(&now, 80), excerpt(&replacement, 80)))
                 });
             }
             Err(ApplyError::StaleReturn) => {
                 window.open_alert_dialog(cx, |dialog, _, _| {
                     dialog.title("The returned edit no longer fits")
-                        .description("The text or the insertion point changed. Check the passage and edit it by hand. The suggestion stays in Project review.")
+                        .description("The text or the insertion point changed. Check the passage and edit it by hand. The suggestion stays in Issues.")
                 });
             }
             Err(ApplyError::Orphaned | ApplyError::NotASuggestion) => {}
@@ -80,7 +56,7 @@ impl SceneEditor {
         let new = range.start..range.start + replacement.len();
         let before = Placed { status: self.placed(id).map_or(Status::Open, |p| p.status), range: Some(range.clone()) };
         let last = self.state.read(cx).last_undo_step();
-        self.apply(Edit { range, text: replacement, selection: new.end..new.end }, window, cx);
+        self.apply_direct(Edit { range, text: replacement, selection: new.end..new.end }, window, cx);
         // The edit is an undo step of its own (an atomic one); the change of
         // status goes with it. No new step: the text didn't change.
         let step = self.state.read(cx).last_undo_step();
@@ -108,14 +84,14 @@ impl SceneEditor {
 
     /// The suggestion or revision mark Apply and Reject (Accept and Revert
     /// on a mark) act on.
-    pub(in crate::editor) fn suggestion_or_mark(&self, cx: &App) -> Option<(String, bool)> {
+    pub(crate) fn suggestion_or_mark(&self, cx: &App) -> Option<(String, bool)> {
         let marks = self.visibility.revisions();
         let id = self.annotation_for_command(|a| is_open_suggestion(a) || marks && is_mark(a), cx)?;
         let mark = self.annotations.annotations.get(&id).is_some_and(is_mark);
         Some((id, mark))
     }
 
-    fn on_apply_suggestion(&mut self, _: &ApplySuggestion, window: &mut Window, cx: &mut Context<Self>) {
+    fn on_accept_suggestion(&mut self, _: &AcceptSuggestion, window: &mut Window, cx: &mut Context<Self>) {
         match self.suggestion_or_mark(cx) {
             Some((id, true)) => self.accept_revision_mark(&id, cx),
             Some((id, false)) => self.apply_suggestion(&id, window, cx),
@@ -372,7 +348,7 @@ impl SceneEditor {
         div.on_action(cx.listener(Self::on_toggle_highlight))
             .on_action(cx.listener(Self::on_highlight_color))
             .on_action(cx.listener(Self::on_resolve_comment))
-            .on_action(cx.listener(Self::on_apply_suggestion))
+            .on_action(cx.listener(Self::on_accept_suggestion))
             .on_action(cx.listener(Self::on_reject_suggestion))
             .on_action(cx.listener(Self::on_delete_annotation))
             .on_action(cx.listener(Self::on_clear_draft_mark))

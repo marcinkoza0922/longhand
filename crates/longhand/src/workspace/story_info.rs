@@ -44,11 +44,12 @@ impl Workspace {
         }
         let open = self.pane.open.as_ref()?;
         match &open.doc {
-            Doc::Timeline(_) | Doc::Knowledge(_) | Doc::Findings(_) | Doc::Manuscript(_) => {
+            Doc::Timeline(_) | Doc::Knowledge(_) | Doc::Manuscript(_) => {
                 self.pane.story_selection.clone().or_else(|| {
                     matches!(open.target, BinderRef::Section(_)).then(|| open.target.clone())
                 })
             }
+            Doc::Issues(_) => None,
             Doc::Scene(_)
             | Doc::Entity(_)
             | Doc::Note(_)
@@ -297,7 +298,7 @@ impl Workspace {
                     StoryReference::Event { event, field } => (BinderRef::Event(event), "event", field.to_owned()),
                     StoryReference::Fact { fact, field } => (BinderRef::Fact(fact), "fact", field.to_owned()),
                     StoryReference::Thread { thread, field } => (BinderRef::Thread(thread), "thread", field.to_owned()),
-                    StoryReference::Finding { finding, field } => (BinderRef::Finding(finding), "finding", field.to_owned()),
+                    StoryReference::Issue { finding, field } => (BinderRef::Finding(finding), "issue", field.to_owned()),
                     StoryReference::Scene { scene, field } => (BinderRef::Scene(scene), "scene", field.to_owned()),
                     StoryReference::Section(id) => (BinderRef::Section(id), "section", "custom".into()),
                     StoryReference::Entity { entity, field } => (BinderRef::Entity(entity), "entry", field),

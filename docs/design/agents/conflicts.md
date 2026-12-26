@@ -23,7 +23,7 @@ happen with Codex, timeline, knowledge and thread files.
   wins; deleted on one side and unchanged on the other are deleted. The
   open scene's editor merges an external change the same way, with no
   prompt.
-- Binder, inspector, entity names (links, dictionary) and the Project review tab
+- Binder, inspector, entity names (links, dictionary) and the Issues tab
   follow external changes.
 - Settled while building it:
   - `refresh` reads only files whose stat (mtime, length, inode) changed,
@@ -33,7 +33,7 @@ happen with Codex, timeline, knowledge and thread files.
     write that also updates memory (the app's, the agent-write helpers')
     is never an external change. Files modified within 2 s of a refresh
     are read again next time (a same-tick rewrite could keep the stat).
-    Proposals aren't held in memory, so any change under `proposals/`,
+    Record suggestions aren't held in memory, so any change under `suggestions/`,
     ours included, sets the flag.
   - A missing `longhand.toml` or `structure.toml` is left alone (a
     checkout in progress); the version in memory stays. A missing scene or

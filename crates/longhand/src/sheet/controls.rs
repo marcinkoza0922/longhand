@@ -219,11 +219,11 @@ impl EntitySheet {
             .when(!field.def.help.is_empty(), |d| d.tooltip(crate::keys::tip(field.def.help.clone())))
             .child(field.def.label());
 
-        let timed = !field.def.kind.is_codex_only();
+        let timed = self.draft.is_none() && !field.def.kind.is_codex_only();
         let has_changes = !self.changes_for_field(&field.def.key).is_empty()
             || self.editing_change.as_ref().is_some_and(|d| d.field == field.def.key);
         let is_tracked = self.knowledge.tracked_fields.contains_key(&(field.def.key.clone(), None));
-        let canonical = longhand_core::story::is_canonical_field(&field.def);
+        let canonical = self.draft.is_none() && longhand_core::story::is_canonical_field(&field.def);
         let raw_has_value = fields::get(&self.meta, &field.def.key).is_some();
 
         let track_btn = canonical
@@ -288,7 +288,7 @@ impl EntitySheet {
             .py_1()
             .when(!is_first, |el| el.border_t_1().border_color(card::row_divider(cx)))
             .hover(move |s| s.bg(hover.opacity(0.32)))
-            .child(label)
+            .child(self.field_review(field, label, cx))
             .child(value_col)
             .into_any_element()
     }

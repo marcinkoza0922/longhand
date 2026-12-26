@@ -46,7 +46,7 @@ pub enum Source {
     Events,
     Threads,
     Knowledge,
-    Findings,
+    Issues,
     Sessions,
     Reviews,
 }

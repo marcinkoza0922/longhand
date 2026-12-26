@@ -158,7 +158,7 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
         cx.set_global(crate::editor::ProseSelection::default());
         let story = find(&menus, "Story");
         let story_labels = labels(story);
-        assert!(story_labels.contains(&"Project Review".to_owned()));
+        assert!(story_labels.contains(&"Issues".to_owned()));
         assert_eq!(story_labels.first().map(String::as_str), Some("New Codex Entry…"));
         assert!(!story_labels.iter().any(|l| l.starts_with("New ") && l != "New Codex Entry…"), "{story_labels:?}");
         assert!(story_labels.contains(&"Unlink Entry".to_owned()));
@@ -180,33 +180,14 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
         let menus_two_panes = build(Options { project: true, mnemonics: false }, cx);
         assert_eq!(close_pane_disabled(find(&menus_two_panes, "View")), Some(false));
         cx.set_global(super::MenuToggles::default());
-        assert_eq!(
-            labels(submenu(story, "Revision Pass")),
-            [
-                "Start Revision Pass…",
-                "Stop Revision Pass",
-                "Finish Scene Review",
-                "Reopen Scene Review",
-                "Next Scene to Review",
-                "-",
-                "Accept All Marks in a Pass…",
-                "Rename Pass…",
-                "Recolor Pass…",
-                "Delete Pass…"
-            ]
-        );
-        assert_eq!(
-            labels(submenu(story, "Proposals")),
-            ["Accept Proposal", "Reject Proposal", "Undo Agent Task…"]
-        );
-        assert_eq!(
-            labels(submenu(story, "Findings")).len(),
-            7,
-            "the six commands on findings"
-        );
+        for action in ["Mark Scene Reviewed", "Reopen Scene Review", "Next Scene to Review"] {
+            assert!(labels(story).iter().any(|label| label == action));
+        }
+        assert!(labels(story).iter().any(|label| label == "Report Issue…"));
+        assert!(labels(story).iter().any(|label| label == "Accept Suggestion"));
         assert_eq!(
             labels(submenu(story, "Agent")),
-            ["Open Agent", "Choose Agent…", "-", "Agent Instructions…"]
+            ["Undo Agent Task…", "Open Agent", "Choose Agent…", "-", "Agent Instructions…"]
         );
         let help = labels(find(&menus, "Help"));
         assert_eq!(help, ["Manual", "Search Manual", "Keyboard Reference", "-", "Open the Sample Novel", "-", "About Longhand…"]);
@@ -315,7 +296,7 @@ fn marks_menu_checks_the_visible_kinds(cx: &mut TestAppContext) {
             labels(submenu(find(&menus, "View"), "Marks")).into_iter().filter(|s| s.ends_with(" *")).collect::<Vec<_>>()
         };
         cx.set_global(marks);
-        assert_eq!(checked(cx), ["Entry Links *", "Comments *", "Highlights *", "Findings *", "Revision Marks *", "Spelling and Grammar *"]);
+        assert_eq!(checked(cx), ["Entry Links *", "Comments *", "Highlights *", "Issues *", "Previous Edits *", "Spelling and Grammar *"]);
         cx.set_global(MarkSettings { clean_page: true, ..marks });
         assert_eq!(checked(cx), ["Hide All Marks *", "Highlights *"]);
     });
@@ -339,6 +320,8 @@ fn view_toggles_reflect_menu_toggles_and_typewriter(cx: &mut TestAppContext) {
             bottom_panel: true,
             focus_mode: false,
             review_mode: true,
+            suggesting: false,
+            can_suggest: false,
             typewriter: false,
             has_cuts: false,
             two_panes: false,
@@ -353,6 +336,8 @@ fn view_toggles_reflect_menu_toggles_and_typewriter(cx: &mut TestAppContext) {
             bottom_panel: false,
             focus_mode: true,
             review_mode: false,
+            suggesting: false,
+            can_suggest: false,
             typewriter: true,
             has_cuts: false,
             two_panes: false,

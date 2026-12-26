@@ -1,6 +1,6 @@
 //! Settings, the scene inspector and section details use the saved definitions.
 
-use gpui::{Modifiers, MouseButton, TestAppContext, VisualTestContext, px, size};
+use gpui::{Modifiers, MouseButton, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, px, size};
 use longhand_core::{Project, Slug};
 
 use super::setup_with_root;
@@ -45,7 +45,7 @@ fn shared_schema_editor_changes_an_open_sheet_and_preserves_its_body(cx: &mut Te
     cx.run_until_parked();
     click(cx, "save-field");
     let p = Project::open(&root).unwrap();
-    assert_eq!(p.manifest.format, 4);
+    assert_eq!(p.manifest.format, longhand_core::manifest::REVIEW_FORMAT);
     let ty = p.entity_type(&kind).unwrap();
     assert_eq!(ty.fields.last().map(|f| (f.key.as_str(), f.label())), Some(("home_town", "Birthplace".into())));
     ws.read_with(cx, |ws, cx| {
@@ -120,6 +120,14 @@ fn new_type_and_details_from_the_schema_page(cx: &mut TestAppContext) {
     let (_dir, root, _ws, cx) = setup_with_root(cx);
     cx.simulate_resize(size(px(1500.), px(1350.)));
     cx.dispatch_action(crate::workspace::ManageSchemas);
+    cx.run_until_parked();
+    // Vehicle is near the end of the scrollable schema tree.
+    let position = cx.debug_bounds("schema-codex:character").unwrap().center();
+    cx.simulate_event(ScrollEvent {
+        position,
+        delta: ScrollDelta::Pixels(gpui::point(px(0.), px(-500.))),
+        ..Default::default()
+    });
     cx.run_until_parked();
     click(cx, "tree-add-codex:vehicle");
     cx.simulate_input("Ship");
@@ -368,6 +376,14 @@ fn subtypes_tree_inheritance_and_sibling_uniqueness(cx: &mut TestAppContext) {
     assert_eq!(p.entity_type_children(Some(&Slug::new("location").unwrap())).len(), 1);
 
     // Showing brings the inherited field back.
+    // The new custom field pushes the inherited rows down.
+    let position = cx.debug_bounds("add-field-codex:location-city").unwrap().center();
+    cx.simulate_event(ScrollEvent {
+        position,
+        delta: ScrollDelta::Pixels(gpui::point(px(0.), px(-200.))),
+        ..Default::default()
+    });
+    cx.run_until_parked();
     click(cx, "codex:location-city-within-Show");
     let p = Project::open(&root).unwrap();
     let keys: Vec<String> = p.entity_type_effective_fields(&city).into_iter().map(|f| f.key).collect();

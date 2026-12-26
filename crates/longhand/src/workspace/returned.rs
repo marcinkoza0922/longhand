@@ -12,7 +12,7 @@ use longhand_core::vcs::snapshot::{self, Snapshot};
 
 use super::{Doc, Workspace};
 use crate::binder::BinderRef;
-use crate::bottom_panel::{Tab, full_time};
+use crate::bottom_panel::full_time;
 use crate::import::{ManuscriptKind, file_name};
 use crate::picker::{Picker, PickerItem};
 
@@ -187,6 +187,8 @@ impl Workspace {
         if let Err(e) = self.save_both(cx) {
             return self.report(e.into(), cx);
         }
+        self.refresh_feedback(cx);
+        let before:std::collections::HashSet<_>=self.story_doc.feedback.rows.iter().map(|r|r.summary.key.clone()).collect();
         let result = preview.comparison.bring_into_review(&mut self.project, &preview.choices);
         // A disk error can follow a successful write in another scene.
         // Refresh both panes even then. A repeat skips those already saved.
@@ -194,12 +196,20 @@ impl Workspace {
         self.review_changed(cx);
         self.inspector_dirty = true;
         self.schedule_commit(cx);
+        self.refresh_feedback(cx);
+        let fingerprint=preview.comparison.fingerprint();
+        let added:Vec<_>=self.story_doc.feedback.rows.iter().filter(|r|r.import.as_deref()==Some(fingerprint)&&!before.contains(&r.summary.key)).map(|r|r.summary.key.clone()).collect();
         match result {
-            Ok(count) => {
-                self.show_bottom_panel_at(Tab::Review, window, cx);
-                self.report_info(format!("Added {count} to Project review. The prose is unchanged.").into(), None, cx);
+            Ok(0)=>self.report("Nothing added. Select new feedback to add to Issues.".into(),cx),
+            Ok(count)=>{
+                window.close_dialog(cx);
+                self.open_view(crate::binder::StoryView::Issues,true,window,cx);
+                if let Some(view)=self.issues() && let Some(key)=added.first(){
+                    view.update(cx,|page,cx|page.imported(fingerprint.to_owned(),key,window,cx));
+                }
+                self.report_info(format!("Added {count} to Issues.").into(),None,cx);
             }
-            Err(e) => self.report_error(e, cx),
+            Err(e)=>self.report(format!("Saved {} items. {e} Retry to add the rest.",added.len()).into(),cx),
         }
     }
 }

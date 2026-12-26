@@ -68,7 +68,7 @@ Choose **Default project folder** to change where Longhand saves new projects an
 
 Choose **Startup › Startup view** to set how projects open. **Resume**
 reopens your last document with the cursor where you left it. This is
-the default. You can also choose **Progress**, **Timeline**, **Findings**,
+the default. You can also choose **Progress**, **Timeline**, **Issues**,
 [**Corkboard**](planning.md#the-corkboard), [**Outline**](planning.md#the-outline)
 or **Nothing**.
 
@@ -122,14 +122,14 @@ Settings"); click it to search there instead, and Settings do the same the
 other way. Escape clears the search, then closes the dialog; so does
 **Close**.
 
-In a [series](structure.md#writing-a-series), use the selector at the top of
+For an explicit manuscript or a [series](structure.md#writing-a-series), use the selector at the top of
 **This manuscript** to edit project defaults or just one book. When a book is
 selected, blank fields inherit project values. Reset a value to restore that
 default.
 
 The pages under **This manuscript**:
 
-- **Manuscript** sets the title, author, narration style, narrative tense,
+- **Manuscript** sets the title, author, [stage](goals.md#stage), narration style, narrative tense,
   world type, era and setting, dialogue quotes, internal thought style, and
   genre and tone.
 - **Agent instructions** toggles prebaked review guidelines and edits your

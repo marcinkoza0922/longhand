@@ -5,6 +5,10 @@ use longhand_core::Slug;
 use crate::create::Create;
 
 pub enum EntitySheetEvent {
+    Review(Option<String>),
+    Feedback(super::FeedbackAction, String),
+    Finding(crate::editor::findings::FindingRequest),
+    FeedbackChanged,
     /// A field or the prose changed; the workspace saves after a pause.
     Changed,
     /// The Codex entry switched from View mode into Edit mode.
@@ -17,6 +21,7 @@ pub enum EntitySheetEvent {
     EditFinished,
     /// The prose editor's selection moved.
     SelectionChanged,
+    DiagnosticsChanged,
     /// The writer asked to open another entity (a reference field, a link),
     /// here or in the other pane.
     OpenEntity {
@@ -107,8 +112,8 @@ impl EntitySheetEvent {
     /// The writer asked for something, so they are in this sheet.
     pub fn is_request(&self) -> bool {
         match self {
-            Self::Changed | Self::EditStarted | Self::SaveRequested | Self::EditFinished | Self::SelectionChanged => false,
-            Self::OpenEntity { .. }
+            Self::FeedbackChanged | Self::Changed | Self::EditStarted | Self::SaveRequested | Self::EditFinished | Self::DiagnosticsChanged | Self::SelectionChanged => false,
+            Self::Review(_) | Self::Feedback(..) | Self::Finding(_) | Self::OpenEntity { .. }
             | Self::Create(_)
             | Self::OpenManuscript(_)
             | Self::AddAlias(..)

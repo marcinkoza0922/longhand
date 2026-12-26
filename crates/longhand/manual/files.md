@@ -6,7 +6,33 @@ and history together. Longhand recognizes a project by the `longhand.toml`
 file inside, even if you rename the folder. For a single file you can
 send or back up, [export a project archive](export.md#project-archives).
 
-This version opens single novels in **format 4** and [series](structure.md#writing-a-series) in **format 5**. Both use HTML scenes. Format 6 adds [draft formatting](writing.md#draft-formatting), format 7 adds [templates](structure.md#templates), format 8 added planning fields, and **format 9** stores events and facts under `codex/events/` and `codex/facts/`. **Format 10** added roles for documents and folders. **Format 11** replaces roles and manuscript schemas with plain folders and documents, subtree `excluded` flags, non-enforcing [collation hints](structure.md#levels) and interactive collation. Opening a project or changing your screen font leaves the format alone. It cannot open or convert earlier project formats. Changing the number in `longhand.toml` won’t convert the files.
+New projects use **format 13**. Issues live in `issues/` and suggestions in
+`suggestions/`. A text suggestion keeps the original passage alongside
+its current position, so you can check a change even after editing the scene.
+
+Longhand opens formats 4 through 13. Opening a project or changing your
+screen font leaves the format alone. Saving an issue, suggestion or text
+suggestion upgrades an older project to format 13.
+
+Formats 4 and 5 use HTML scenes, with [series](structure.md#writing-a-series)
+support in format 5. Format 6 adds [draft formatting](writing.md#draft-formatting),
+format 7 adds [templates](structure.md#templates) and format 8 added
+planning fields. Format 9 stores events and facts under `codex/events/`
+and `codex/facts/`. Format 10 added roles for documents and folders.
+Format 11 adds [collation hints](structure.md#levels) and exclusions.
+Format 12 adds manuscript images.
+
+If an older development project contains `findings/` or `proposals/`,
+close it and convert a copy from the Longhand source checkout.
+
+```sh
+cargo xtask upgrade-review Harbour.longhand Harbour-copy.longhand
+```
+
+Open the new folder. The copy includes project history and saved feedback.
+It leaves exports and local Git settings, including remotes, in the source
+folder. The conversion keeps earlier review logs and previous edits and
+removes the named pass settings.
 
 ## The project folder
 <!-- keywords: folder structure, directory layout, where is my novel saved -->
@@ -22,11 +48,12 @@ This version opens single novels in **format 4** and [series](structure.md#writi
 | `codex/events/<id>.md` | Events (first-class Codex entries: YAML frontmatter + prose notes). |
 | `codex/facts/<id>.toml` | Tracked facts: who knows what, and from when. |
 | `threads/<id>.toml` | Plot threads. |
-| `findings/<id>.toml` | Problems found in the story: contradictions, plot holes, loose ends (see [Findings](story.md#findings)). |
-| `annotations/<scene>.jsonl` | Comments, suggestions, link overrides, revision marks, reminders, cuts and scene versions, one per line. |
-| `proposals/<id>.toml` | Changes agents proposed to your Codex and story, waiting for review. |
+| `issues/<id>.toml` | Problems found in the story: contradictions, plot holes, loose ends (see [Issues](story.md#issues)). |
+| `annotations/<scene>.jsonl` | Comments, suggestions, link overrides, previous edits, reminders, cuts and scene versions, one per line. |
+| `entry-annotations/<entry>.jsonl` | Comments and text suggestions on a Codex entry, its fields or Notes. |
+| `suggestions/<id>.toml` | Proposed changes to the Codex and Story, including accepted and rejected changes. |
 | `stats/sessions.jsonl` | Your writing sessions, one per line. |
-| `stats/reviews/<scene>.jsonl` | Dated decisions to [finish or reopen a review](revision.md#reviewing-a-scene), with the pass ID and a hash of the reviewed text. |
+| `stats/reviews/<scene>.jsonl` | Dated decisions to [finish or reopen a review](revision.md#reviewing-a-scene), with a hash of the reviewed text on completion. The last valid decision wins, including earlier lines with a pass ID. |
 | `snapshots.jsonl` | [Named drafts](#snapshots-and-backups), one per line, with each draft’s ID, date, commit and omitted files. |
 | `submissions/` | [Recorded exports](export.md#submissions-and-reader-copies), including the exported passages and the revision they came from. |
 | `exports/` | Files you exported (see [Import and export](export.md#the-exports-folder)). It is in `.gitignore`, so exports aren't versioned. |
@@ -155,7 +182,7 @@ project works with all the usual tools. The commands for it are under **File
 - when you quit, or open another project;
 - before deleting a scene, an entry, a type, an event, a fact, a thread or a
   calendar, and before replacing all, restoring a version or accepting an
-  agent's proposal, so what was there stays in the history (if that commit
+  agent's suggestion, so what was there stays in the history (if that commit
   fails, nothing is changed and the status bar says so);
 - when you change an ID, rename a note or move a note or folder, so you
   can follow each change of path in History,

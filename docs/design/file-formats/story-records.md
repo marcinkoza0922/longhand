@@ -88,7 +88,7 @@ in events' and scenes' `threads`; a calendar's in every `calendar` key
 and the manifest. Deleting a record leaves references in place and says
 how many there are.
 
-**Proposals** gain the targets `event`, `fact` and `thread`. Their diff is
+**Record suggestions** gain the targets `event`, `fact` and `thread`. Their diff is
 fields one per row as for entities (long text by line); a fact's states
 are one row per character. `provenance` and `source_hashes` are left out
 of the diff.

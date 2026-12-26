@@ -312,7 +312,7 @@ pub struct EntityMeta {
 }
 
 /// Keys of [`EntityMeta`] that aren't type fields.
-pub const RESERVED_KEYS: &[&str] = &["id", "type", "name", "provenance", "source_hashes", CHANGES_KEY];
+pub const RESERVED_KEYS: &[&str] = &["id", "type", "name", "provenance", "source_hashes", "source_agent", CHANGES_KEY];
 
 impl EntityMeta {
     pub fn new(id: Slug, kind: Slug, name: impl Into<String>) -> Self {

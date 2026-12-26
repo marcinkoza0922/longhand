@@ -120,7 +120,7 @@ What to do with an image you add to `research/` (see [Adding research](files.md#
 
 | Key | Default | Meaning | In Settings |
 |---|---|---|---|
-| `open` | `"last-position"` | Choose `"last-position"` to resume where you left off, or use `"progress"`, `"timeline"`, `"findings"`, `"corkboard"`, `"outline"` or `"none"`. Projects can override this setting. | Settings › Startup › Startup view |
+| `open` | `"last-position"` | Choose `"last-position"` to resume where you left off, or use `"progress"`, `"timeline"`, `"issues"`, `"corkboard"`, `"outline"` or `"none"`. Projects can override this setting. | Settings › Startup › Startup view |
 | `launch` | `"welcome"` | What Longhand does when started without a project to open: `"welcome"` (the welcome screen, with your recent projects) or `"last-project"` (open the project you had open last). | Settings › Startup › When Longhand starts |
 | `projects_dir` | `~/Documents/Longhand Projects` | Parent folder for new projects and the starting folder for Open project. Use an absolute path. | Settings › Startup › Default project folder |
 
@@ -206,7 +206,7 @@ beside the novel's title in the binder; the last column says where.
 
 Longhand changes individual settings and keeps surrounding comments,
 the order of your settings and unfamiliar keys. This also applies when
-you add a dictionary word, save goals in Progress, edit revision passes,
+you add a dictionary word, save goals in Progress, change the stage,
 change the default calendar or allow a large file. If the file has a
 mistake, Project settings say so. **Restore from History** brings back
 the last committed version that reads.
@@ -396,28 +396,14 @@ The remote itself isn't here: it is the repository's `origin`, in its git config
 See [Goals and progress](goals.md#project-goals).
 
 <!-- m7: check against implementation -->
-### [revision]
-<!-- keywords: track changes -->
+### Manuscript stage
 
-Revision passes, one `[[revision.passes]]` table each. They aren't in
-Project settings: the **Story › Revision Pass** commands start, rename and delete them.
+**Manuscript settings › Manuscript › Stage**
 
-| Key | Meaning |
-|---|---|
-| `id` | The pass's id, lowercase with hyphens. |
-| `name` | The name shown, such as `"Pass 2 – dialogue"`. |
-| `color` | One of `"thread-1"` … `"thread-8"`. |
-
-```toml
-[[revision.passes]]
-id = "dialogue"
-name = "Pass 2 – dialogue"
-color = "thread-3"
-```
-
-Longhand keeps deleted pass IDs in `[revision] retired_ids` so a new pass
-with the same name starts with its own [progress](goals.md#revision-progress).
-See [Revision passes](revision.md#revision-passes).
+Use `stage` under `[manuscript]` or `[manuscript.books.<id>]`.
+Choose `plan`, `draft`, `revision`, `editing`, `proofreading` or `complete`.
+Omit the book key to inherit the project setting. Omit the project key
+for Draft. See [Stage](goals.md#stage).
 
 ### The project's [export]
 <!-- keywords: title page, author name, pen name -->
