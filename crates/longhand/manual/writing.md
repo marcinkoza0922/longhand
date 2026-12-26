@@ -52,7 +52,8 @@ to style the manuscript and the [editorial toolbar](annotations.md#highlights)
 to comment, flag unfinished text or highlight a passage. Hover over a button
 for its command and shortcut.
 
-Choose **View › Toolbars › Formatting Toolbar** or **Editorial Toolbar** to
+Press `Ctrl+Alt+1` to toggle the formatting toolbar or `Ctrl+Alt+2` to
+toggle the editorial toolbar. Choose **View › Toolbars › Formatting Toolbar** or **Editorial Toolbar** to
 show or hide each row. In the command palette, use **Toggle formatting
 toolbar** or **Toggle editorial toolbar**. Longhand remembers your choices
 for this project.

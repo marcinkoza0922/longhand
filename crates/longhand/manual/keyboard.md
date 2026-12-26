@@ -298,6 +298,8 @@ Every command, with its key in your keymap.
 | **Next scene** | {workspace::NextScene} |
 | **Toggle binder** | {workspace::ToggleBinder} |
 | **Toggle inspector** | {workspace::ToggleInspector} |
+| **Toggle formatting toolbar** | {workspace::ToggleFormattingToolbar} |
+| **Toggle editorial toolbar** | {workspace::ToggleEditorialToolbar} |
 | **Toggle bottom panel** | {workspace::ToggleBottomPanel} |
 | **Focus binder** | {workspace::FocusBinder} |
 | **Focus editor** | {workspace::FocusEditor} |

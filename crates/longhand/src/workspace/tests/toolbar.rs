@@ -457,7 +457,6 @@ fn compact_menus_apply_to_selected_text(cx: &mut TestAppContext) {
 #[gpui::test]
 fn toolbar_visibility_is_independent_and_saved(cx: &mut TestAppContext) {
     use crate::ui_state::UiStateStore;
-    use crate::workspace::{ToggleEditorialToolbar, ToggleFormattingToolbar};
 
     let (dir, _root, workspace, cx) = setup_with_root(cx);
     let path = dir.path().join("ui.toml");
@@ -470,10 +469,10 @@ fn toolbar_visibility_is_independent_and_saved(cx: &mut TestAppContext) {
         let saved = UiStateStore::at(path.clone()).load().toolbars;
         assert_eq!((!saved.hide_formatting, !saved.hide_editorial), (formatting, editorial));
     };
-    cx.dispatch_action(ToggleEditorialToolbar);
+    cx.simulate_keystrokes("ctrl-alt-2");
     check(cx, true, false);
-    cx.dispatch_action(ToggleFormattingToolbar);
+    cx.simulate_keystrokes("ctrl-alt-1");
     check(cx, false, false);
-    cx.dispatch_action(ToggleEditorialToolbar);
+    cx.simulate_keystrokes("ctrl-alt-2");
     check(cx, false, true);
 }

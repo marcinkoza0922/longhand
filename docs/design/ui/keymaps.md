@@ -25,6 +25,8 @@ context = "SceneEditor && mode == normal > Input"
   then `helix.toml` or `vim.toml` if chosen, then the user's file. A later
   binding wins in the same context; a deeper context always wins. Bad entries
   are reported and skipped, never fatal.
+- In all three presets, `Ctrl+Alt+1` toggles the formatting toolbar and
+  `Ctrl+Alt+2` toggles the editorial toolbar.
 - Modal sections are written as `SceneEditor && mode == normal > Input`. The
   text field inside the editor is a deeper context than `SceneEditor`, and its
   own keys (`h`, `x`, …) would otherwise win. The mode (`normal`, `select`,
