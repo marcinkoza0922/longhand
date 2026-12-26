@@ -191,7 +191,7 @@ Settled while building it:
   dialog, so it no longer says "see terminal". Opening Settings at the
   setting waits for the Settings page.
 - **A context menu in the editor**, on right-click and on the Menu key:
-  the fixes for the diagnostic under the cursor, then Comment, Suggestion,
+  the fixes for the diagnostic under the cursor, then annotations, followed by a separate Codex group with
   [Add to Codex and Another name for](../editor/entity-links.md#from-the-prose-to-the-codex)
   (milestone 20), Link to Entry, Don't Link Here, Go to Entry, then Cut, Copy,
   Paste, and [Split Scene Here](../editor/split-and-merge.md) (milestone 21).

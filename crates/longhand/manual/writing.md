@@ -195,7 +195,8 @@ In the Helix and Vim keymaps the editor is modal: you move and act in normal mod
 Right-click in the text, or press the `Menu` key or {scene_editor::ShowContextMenu}, for a menu of what you can do where the cursor is (a right-click moves the cursor there first, unless you click inside the selection):
 
 - the fixes for a [spelling or grammar issue](annotations.md#fixing-a-problem) under the cursor, and **Add “word” to dictionary** for a misspelling;
-- **Add comment…** on the selection or the word, **Add “name” to Codex…** and **Another name for…** on the selection or a word that isn't linked (see [From a name in your prose](codex.md#from-a-name-in-your-prose)), **Link to entry…**, **Don't link here**, **Go to entry** and **Open entry to the side** on a name (see [Link overrides](annotations.md#link-overrides)). Editorial-pass actions (**Suggest a replacement…**, **New finding from selection…**, **Add selection to finding…**) live in [Review mode](planning.md#review-mode), the **Story** menu and the Findings/Checks panels;
+- **Add comment…** on the selection or the word;
+- In the Codex section, **Add “name” to Codex…** and **Another name for…** on the selection or a word that isn't linked (see [From a name in your prose](codex.md#from-a-name-in-your-prose)), **Link to entry…**, **Don't link here**, **Go to entry** and **Open entry to the side** on a name (see [Link overrides](annotations.md#link-overrides)). Editorial-pass actions (**Suggest a replacement…**, **New finding from selection…**, **Add selection to finding…**) live in [Review mode](planning.md#review-mode), the **Story** menu and the Findings/Checks panels;
 - **Cut** and **Copy** when there is a selection, and **Paste**;
 - [**Split scene here**](planning.md#splitting-and-merging-scenes), with text before and after the cursor.
 

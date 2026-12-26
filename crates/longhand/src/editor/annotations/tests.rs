@@ -464,16 +464,17 @@ fn a_hand_made_link_shows_remove_on_its_card(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_context_menu_offers_what_applies_at_the_cursor(cx: &mut TestAppContext) {
     let (editor, cx) = editor(cx, "Mara met the boatman.", SceneAnnotations::default());
-    let notes = |editor: &Entity<SceneEditor>, cx: &mut VisualTestContext| {
+    let labels = |editor: &Entity<SceneEditor>, cx: &mut VisualTestContext, index: usize| {
         let groups = editor.read_with(cx, |e, cx| e.context_menu_groups(cx));
-        groups.get(1).map(|g| g.iter().map(|(label, _)| label.to_string()).collect::<Vec<_>>()).unwrap_or_default()
+        groups.get(index).map(|g| g.iter().map(|(label, _)| label.to_string()).collect::<Vec<_>>()).unwrap_or_default()
     };
     set_cursor(&editor, cx, 2);
     let on_text = ["Add TODO text…", "Add provisional text…"];
-    assert_eq!(notes(&editor, cx), [&on_text[..], &["Link to entry…", "Don't link here", "Go to entry", "Open entry to the side"]].concat());
+    assert_eq!(labels(&editor, cx, 1), on_text);
+    assert_eq!(labels(&editor, cx, 2), ["Link to entry…", "Don't link here", "Go to entry", "Open entry to the side"]);
     set_cursor(&editor, cx, 15);
-    let on_word = [&on_text[..], &["Add “boatman” to Codex…", "Another name for…", "Link to entry…"]].concat();
-    assert_eq!(notes(&editor, cx), on_word, "a word, not a name");
+    let on_word = ["Add “boatman” to Codex…", "Another name for…", "Link to entry…"];
+    assert_eq!(labels(&editor, cx, 2), on_word, "a word, not a name");
 }
 
 #[gpui::test]
