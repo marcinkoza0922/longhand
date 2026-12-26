@@ -41,7 +41,22 @@ impl Page {
             }
         }
 
-        let mut root = v_flex().gap_4();
+        let mut custom = self.field_list_header(target.clone(), "Custom fields".into(), cx);
+        if own_entries.is_empty() {
+            custom = custom.child(
+                div()
+                    .text_sm()
+                    .text_color(cx.theme().muted_foreground)
+                    .child("No custom fields yet."),
+            );
+        } else {
+            let own_total = own_entries.len();
+            for (own_index, entry) in own_entries.into_iter().enumerate() {
+                let f = entry.def.field(&target);
+                custom = custom.child(self.own_field_row(&f, own_index, own_total, cx));
+            }
+        }
+        let mut root = v_flex().gap_4().child(custom);
 
         if !base_entries.is_empty() {
             let mut section = v_flex().gap_1().child(
@@ -113,22 +128,7 @@ impl Page {
             root = root.child(section);
         }
 
-        let mut custom = self.field_list_header(target.clone(), "Custom fields".into(), cx);
-        if own_entries.is_empty() {
-            custom = custom.child(
-                div()
-                    .text_sm()
-                    .text_color(cx.theme().muted_foreground)
-                    .child("No custom fields yet."),
-            );
-        } else {
-            let own_total = own_entries.len();
-            for (own_index, entry) in own_entries.into_iter().enumerate() {
-                let f = entry.def.field(&target);
-                custom = custom.child(self.own_field_row(&f, own_index, own_total, cx));
-            }
-        }
-        root.child(custom)
+        root
     }
 
     fn field_list_header(&self, target: String, title: String, cx: &Context<Self>) -> Div {

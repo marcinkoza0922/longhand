@@ -96,10 +96,6 @@ and choose **Edit character schema…**. Pressing Enter on a type or running
 
 The right-hand pane splits fields into two sections:
 
-- **Built-in & inherited fields**: click **Hide** to omit a field from the
-  entry (any values already stored stay safe on disk and won't spill into
-  **Other fields**), or **Show** to bring it back. On a subtype, you can both
-  hide a field inherited as visible and **Show** a field hidden on a parent.
 - **Custom fields**: click **Add field** or **Edit** to define your own fields
   on either a top-level type or a subtype. Give the field a **Name** and choose
   its **Kind**. Leave **Key** blank to derive it from the name (for example,
@@ -107,6 +103,10 @@ The right-hand pane splits fields into two sections:
   and answers. **Help** appears under the field on each entry. Try an answer
   in **Test value**, then click **Save field**. Drag custom fields or use
   **Up** and **Down** to reorder.
+- **Built-in & inherited fields**: click **Hide** to omit a field from the
+  entry (any values already stored stay safe on disk and won't spill into
+  **Other fields**), or **Show** to bring it back. On a subtype, you can both
+  hide a field inherited as visible and **Show** a field hidden on a parent.
 
 For the type itself, open **Type details…** to edit it in a modal dialog and finish with **Save type**.
 
@@ -192,7 +192,7 @@ Subtypes inherit their parent's fields and visibility by default (and its icon
 unless you choose another). On a subtype's schema page, built-in and inherited
 fields appear with **Hide** and **Show** buttons so you can hide a field the
 parent shows or re-show a field hidden on a parent, while adding the subtype's
-own custom fields below. A reference field targeting a parent type (such as
+own custom fields above. A reference field targeting a parent type (such as
 Faction's **members** or Character's **race**) accepts entries of that type
 and any of its subtypes.
 
