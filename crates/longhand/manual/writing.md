@@ -53,7 +53,9 @@ to comment, flag unfinished text or highlight a passage. Hover over a button
 for its command and shortcut.
 
 Choose **View › Toolbars › Formatting Toolbar** or **Editorial Toolbar** to
-show or hide each row. Longhand remembers your choices for this project.
+show or hide each row. In the command palette, use **Toggle formatting
+toolbar** or **Toggle editorial toolbar**. Longhand remembers your choices
+for this project.
 In narrow panes, open the alignment menu to change alignment and **+** for
 a block quote, image or scene break.
 [Focus mode](appearance.md#focus-mode) temporarily hides both.

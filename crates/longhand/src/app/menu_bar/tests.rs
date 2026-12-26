@@ -199,7 +199,7 @@ fn the_keymap_menu_follows_the_preset(cx: &mut TestAppContext) {
         view.items
             .into_iter()
             .find_map(|item| match item {
-                gpui_kit::OwnedMenuItem::Submenu(menu) => Some(menu),
+                gpui_kit::OwnedMenuItem::Submenu(menu) if menu.name.as_ref() == "Keymap" => Some(menu),
                 _ => None,
             })
             .unwrap()

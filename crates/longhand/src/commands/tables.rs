@@ -412,6 +412,8 @@ pub(super) const KEYWORDS: &[(&str, &[&str])] = &[
     ("workspace::RenameItem", &["change name", "retitle"]),
     ("workspace::DeleteItem", &["remove", "trash"]),
     ("workspace::ToggleBinder", &["sidebar", "outline", "navigator", "tree"]),
+    ("workspace::ToggleFormattingToolbar", &["show formatting", "hide formatting", "font", "styles"]),
+    ("workspace::ToggleEditorialToolbar", &["show editorial", "hide editorial", "comments", "highlights"]),
     ("workspace::ToggleInspector", &["sidebar", "notes", "metadata", "properties"]),
     ("workspace::ToggleFocusMode", &["distraction free", "zen", "fullscreen", "dim"]),
     ("workspace::ToggleCleanPage", &["clean page", "hide marks", "show marks", "annotations", "distraction free"]),
