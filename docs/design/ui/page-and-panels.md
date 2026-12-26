@@ -35,8 +35,8 @@ especially, the page didn't read as a page.
   pages rather than documents. They fill the pane in the page color, with no
   desk. So do the entity type and calendar editors and Import manuscript's
   split view. They are content too; only the chrome is on the desk color.
-- **Chrome stays on the desk side.** The formatting toolbar spans the
-  pane above the sheet in the panel color.
+- **Chrome stays on the desk side.** The formatting and editorial toolbars
+  span the pane above the sheet in the panel color.
 - **Automatic line length.** The sheet aims for half the window width,
   bounded to 70–140 characters, whether the window is resized by hand,
   maximized or fullscreen. A number in the current

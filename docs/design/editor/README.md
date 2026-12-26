@@ -13,10 +13,20 @@ editor. The reversible Markdown representation stays internal. Keep markers
 hidden during editing and count visible characters in motions. Old UI state
 and `[editor] view` settings no longer change the page.
 
-Each scene has a [formatting toolbar](../improvements/draft-formatting.md)
-above its page. Codex entries and Markdown notes have the shorter emphasis,
+Scenes and Continuous draft have two rows above the page. The
+[formatting toolbar](../improvements/draft-formatting.md) changes the
+manuscript. The editorial toolbar groups Comment, TODO, Provisional and
+Highlighter with its color swatch. Comment needs a selection. TODO and
+Provisional mark the selection or insert text at the caret. Use the gutter
+icons with labels. As the pane narrows, group alignment under its current
+icon, quote and inserts under **+**, and draft marks under **Mark**.
+Keep the active highlighter visible.
+**View › Toolbars** toggles each row independently for both panes. Both
+start visible and their settings persist per project.
+
+Codex entries and Markdown notes have the shorter emphasis,
 quote and break toolbar. Plain text notes keep punctuation visible and have
-no toolbar. Focus mode hides the toolbar.
+no toolbar. Focus mode temporarily hides all toolbars.
 
 In a scene Enter inserts a paragraph boundary and Shift+Enter inserts an
 explicit line break. In notes and Codex sheets Enter inserts a single

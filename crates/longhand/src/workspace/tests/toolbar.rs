@@ -15,6 +15,8 @@ fn click(selector: &'static str, cx: &mut VisualTestContext) {
 #[gpui::test]
 fn toolbar_applies_to_the_selection_and_returns_to_typing(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    cx.simulate_resize(size(px(1600.), px(810.)));
+    cx.run_until_parked();
     cx.simulate_input("Dear Mara");
     select(&workspace, 5..9, cx);
     click("fmt-underline", cx);
@@ -265,9 +267,15 @@ fn toolbar_groups_fit_narrow_and_wide_panes(cx: &mut TestAppContext) {
         cx.run_until_parked();
         cx.update(|w, cx| w.draw(cx).clear(cx));
         let bar = cx.debug_bounds("format-toolbar").unwrap();
-        for id in ["fmt-style", "fmt-font", "fmt-size", "fmt-bold", "highlight", "highlight-color", "fmt-clear", "fmt-spacing"] {
+        for id in ["fmt-style", "fmt-font", "fmt-size", "fmt-bold", "fmt-clear", "fmt-spacing"] {
             let control = cx.debug_bounds(id).unwrap();
             assert!(bar.contains(&control.center()), "{width} {id} {control:?} in {bar:?}");
+        }
+        let editorial = cx.debug_bounds("editorial-toolbar").unwrap();
+        assert_eq!(bar.bottom(), editorial.top());
+        for id in ["editorial-comment", "highlight", "highlight-color"] {
+            let control = cx.debug_bounds(id).unwrap();
+            assert!(editorial.contains(&control.center()), "{width} {id} {control:?} in {editorial:?}");
         }
     }
 }
@@ -307,6 +315,8 @@ fn continuous_draft_shows_full_formatting_toolbar_and_applies_formatting(cx: &mu
     use crate::workspace::focus::ToggleFocusMode;
 
     let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    cx.simulate_resize(size(px(1600.), px(810.)));
+    cx.run_until_parked();
     let chapter = workspace.read_with(cx, |ws, _| ws.project.chapters().next().unwrap().id.clone());
     let second = workspace.update(cx, |ws, _| {
         let id = ws.project.create_scene(&chapter, "Harbour").unwrap();
@@ -349,6 +359,7 @@ fn continuous_draft_shows_full_formatting_toolbar_and_applies_formatting(cx: &mu
     cx.run_until_parked();
     cx.update(|w, cx| w.draw(cx).clear(cx));
     assert!(cx.debug_bounds("format-toolbar").is_none(), "toolbar hidden in focus mode");
+    assert!(cx.debug_bounds("editorial-toolbar").is_none());
 }
 
 #[gpui::test]
@@ -377,4 +388,92 @@ fn toolbar_keeps_selection_highlight_visible(cx: &mut TestAppContext) {
 
     click("fmt-underline", cx);
     assert!(has_selection_focus(cx), "fmt-underline must keep selection highlight visible");
+}
+
+#[gpui::test]
+fn editorial_buttons_use_the_selection_or_insert_at_the_caret(cx: &mut TestAppContext) {
+    use longhand_core::annotation::Kind;
+
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    cx.simulate_resize(size(px(1600.), px(810.)));
+    cx.run_until_parked();
+    cx.simulate_input("Dear Mara");
+    click("editorial-comment", cx);
+    assert!(!cx.update(gpui_kit::component::WindowExt::has_active_dialog));
+    select(&workspace, 5..9, cx);
+    click("editorial-comment", cx);
+    cx.simulate_input("Check name");
+    cx.simulate_keystrokes("ctrl-enter");
+    cx.run_until_parked();
+    select(&workspace, 0..4, cx);
+    click("editorial-todo", cx);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(editor_text(&workspace, cx), "Dear Mara");
+    select(&workspace, 9..9, cx);
+    click("editorial-provisional", cx);
+    cx.simulate_input(" Voss");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(editor_text(&workspace, cx), "Dear Mara Voss");
+    workspace.read_with(cx, |ws, cx| {
+        let marks = ws.scene_editor().unwrap().read(cx).annotations();
+        for (kind, range) in [(Kind::Comment, 5..9), (Kind::Todo, 0..4), (Kind::Provisional, 9..14)] {
+            assert!(marks.iter().any(|(a, r)| a.kind == kind && r == Some(&range)), "{kind:?}");
+        }
+    });
+}
+
+#[gpui::test]
+fn compact_menus_apply_to_selected_text(cx: &mut TestAppContext) {
+    use longhand_core::annotation::Kind;
+
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    cx.simulate_resize(size(px(900.), px(810.)));
+    workspace.update_in(cx, |ws, window, cx| ws.set_inspector_shown(true, window, cx));
+    cx.run_until_parked();
+    cx.simulate_input("Dear Mara");
+    select(&workspace, 5..9, cx);
+    click("editorial-mark", cx);
+    let format = cx.debug_bounds("format-toolbar").unwrap();
+    let editorial = cx.debug_bounds("editorial-toolbar").unwrap();
+    assert!(format.size.height <= editorial.size.height * 2., "formatting should fit on two rows");
+    assert!(cx.debug_bounds("fmt-insert").is_some());
+    cx.simulate_keystrokes("down enter");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, cx| {
+        let marks = ws.scene_editor().unwrap().read(cx).annotations();
+        assert!(marks.iter().any(|(a, r)| a.kind == Kind::Todo && r == Some(&(5..9))));
+    });
+    select(&workspace, 5..9, cx);
+    click("fmt-align", cx);
+    cx.simulate_keystrokes("down down enter");
+    cx.run_until_parked();
+    assert_eq!(editor_text(&workspace, cx), "[]{.para align=center}Dear Mara");
+}
+
+#[gpui::test]
+fn toolbar_visibility_is_independent_and_saved(cx: &mut TestAppContext) {
+    use crate::ui_state::UiStateStore;
+    use crate::workspace::{ToggleEditorialToolbar, ToggleFormattingToolbar};
+
+    let (dir, _root, workspace, cx) = setup_with_root(cx);
+    let path = dir.path().join("ui.toml");
+    workspace.update(cx, |ws, _| ws.ui_state = UiStateStore::at(path.clone()));
+    let check = |cx: &mut VisualTestContext, formatting, editorial| {
+        cx.run_until_parked();
+        cx.update(|w, cx| w.draw(cx).clear(cx));
+        assert_eq!(cx.debug_bounds("format-toolbar").is_some(), formatting);
+        assert_eq!(cx.debug_bounds("editorial-toolbar").is_some(), editorial);
+        let saved = UiStateStore::at(path.clone()).load().toolbars;
+        assert_eq!((!saved.hide_formatting, !saved.hide_editorial), (formatting, editorial));
+    };
+    cx.dispatch_action(ToggleEditorialToolbar);
+    check(cx, true, false);
+    cx.dispatch_action(ToggleFormattingToolbar);
+    check(cx, false, false);
+    cx.dispatch_action(ToggleEditorialToolbar);
+    check(cx, false, true);
 }

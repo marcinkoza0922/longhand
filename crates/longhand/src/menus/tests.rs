@@ -333,6 +333,7 @@ fn view_toggles_reflect_menu_toggles_and_typewriter(cx: &mut TestAppContext) {
         assert_eq!(checked(cx), Vec::<String>::new());
 
         cx.set_global(MenuToggles {
+            toolbars: Default::default(),
             binder: true,
             inspector: false,
             bottom_panel: true,
@@ -346,6 +347,7 @@ fn view_toggles_reflect_menu_toggles_and_typewriter(cx: &mut TestAppContext) {
 
         cx.global_mut::<Config>().editor.typewriter = true;
         cx.set_global(MenuToggles {
+            toolbars: Default::default(),
             binder: false,
             inspector: true,
             bottom_panel: false,

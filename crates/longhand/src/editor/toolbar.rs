@@ -1,6 +1,7 @@
-//! Formatting at the selection. Each control targets its own pane's prose,
+//! Formatting and editorial tools. Each control targets its own pane's prose,
 //! even when the title or another pane had keyboard focus.
 
+mod editorial;
 mod font;
 mod size;
 
@@ -10,7 +11,7 @@ pub(crate) use size::ToolbarFontSize;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, h_flex};
+use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::draft::{Properties, edit::Change};
@@ -19,6 +20,9 @@ use super::{
     InsertImage, InsertSceneBreak, SceneEditor, ToggleBold, ToggleItalic, ToggleQuote, draft::*,
     prose_font, prose_size,
 };
+
+// Width in rem at which the labeled editorial row and insert buttons fit.
+const NARROW: f32 = 31.;
 
 fn group(cx: &App) -> Div {
     h_flex().flex_none().gap_px().px_1().border_l_1().border_color(cx.theme().border)
@@ -109,6 +113,36 @@ impl SceneEditor {
     }
 
     pub(crate) fn toolbar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let scene = self.title.is_some() || self.inline_boundaries;
+        if !scene {
+            return self.formatting_toolbar(f32::INFINITY, window, cx);
+        }
+        let settings = cx.try_global::<crate::menus::MenuToggles>().copied().unwrap_or_default().toolbars;
+        let bars = v_flex().relative().flex_none().w_full();
+        if settings.hide_formatting && settings.hide_editorial {
+            return bars;
+        }
+        // Each pane owns its measured width, including the shared header in Continuous draft.
+        let width = window.use_keyed_state("draft-toolbar-width", cx, |_, _| Pixels::ZERO);
+        let available = *width.read(cx) / window.rem_size();
+        bars.child(canvas(move |bounds, _, cx| {
+            if *width.read(cx) != bounds.size.width {
+                cx.defer(move |cx| width.update(cx, |width, cx| {
+                    *width = bounds.size.width;
+                    cx.notify();
+                }));
+            }
+        }, |_, (), _, _| ()).absolute().size_full())
+            .when(!settings.hide_formatting, |bars| {
+                bars.child(self.formatting_toolbar(available, window, cx))
+            })
+            .when(!settings.hide_editorial, |bars| {
+                bars.child(self.editorial_toolbar(available < NARROW, cx))
+            })
+    }
+
+    fn formatting_toolbar(&mut self, available: f32, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let compact = available < 51.;
         let focus = self.state.read(cx).focus_handle(cx);
         let scene = self.title.is_some() || self.inline_boundaries;
         // Avoid parsing the scene again on unrelated redraws (e.g. hover).
@@ -190,7 +224,7 @@ impl SceneEditor {
             control(
                 id,
                 trigger
-                    .when(matches!(key, "line" | "color"), |b| b.w(px(36.)))
+                    .when(matches!(key, "line" | "color" | "align" | "insert"), |b| b.w_9())
                     .dropdown_caret(true)
                     .dropdown_menu(move |menu, _, cx| {
                         let Some(editor) = editor.upgrade() else { return menu };
@@ -217,12 +251,12 @@ impl SceneEditor {
                     h_flex()
                         .items_center()
                         .gap_1()
-                        .child(
+                        .when(available >= NARROW, |row| row.child(
                             component::Icon::new(IconName::Pilcrow)
                                 .xsmall()
                                 .text_color(cx.theme().muted_foreground),
-                        )
-                        .child(div().w(px(88.)).truncate().child(current.style.clone())),
+                        ))
+                        .child(div().w(if compact { rems(3.25) } else { rems(5.5) }).truncate().child(current.style.clone())),
                 ),
         );
         let fonts = h_flex()
@@ -248,7 +282,17 @@ impl SceneEditor {
             ));
         let align = value("align", "left");
         let paragraphs = group(cx)
-            .child(control(
+            .when(compact, |row| {
+                let icon = match align {
+                    "center" => IconName::TextAlignCenter,
+                    "right" => IconName::TextAlignEnd,
+                    "justify" => IconName::TextAlignJustify,
+                    _ => IconName::TextAlignStart,
+                };
+                row.child(menu("fmt-align", "align", Button::new("fmt-align").ghost().small()
+                    .icon(icon).tooltip("Alignment").accessibility_label("Alignment")))
+            })
+            .when(!compact, |row| row.child(control(
                 "fmt-left",
                 button("fmt-left", IconName::TextAlignStart, "Align left", &AlignLeft, &focus, cx)
                     .selected(align == "left"),
@@ -267,7 +311,7 @@ impl SceneEditor {
                 "fmt-justify",
                 button("fmt-justify", IconName::TextAlignJustify, "Justify", &Justify, &focus, cx)
                     .selected(align == "justify"),
-            ))
+            )))
             .child(menu(
                 "fmt-spacing",
                 "line",
@@ -278,10 +322,17 @@ impl SceneEditor {
                     .tooltip("Line spacing and paragraph indents")
                     .accessibility_label("Paragraph"),
             ));
+        let inserts = if available < NARROW {
+            group(cx).child(menu(
+                "fmt-insert",
+                "insert",
+                Button::new("fmt-insert").small().ghost().icon(IconName::Plus)
+                    .tooltip("Block quote, image or scene break").accessibility_label("Insert"),
+            ))
+        } else {
+            inserts
+        };
         bar.child(styles).child(fonts).child(emphasis).child(colors).child(paragraphs).child(inserts)
-            .child(group(cx).child(super::highlight::controls(
-                focus, self.can_highlight(), self.highlighting(cx), Some(cx.weak_entity()), self.highlight_target(cx).1, cx,
-            )))
     }
 }
 
@@ -326,6 +377,15 @@ fn choices(mut menu: PopupMenu, key: &str, editor: &Entity<SceneEditor>, cx: &Ap
         menu.item(apply(item.checked(selected == v), editor, change))
     };
     match key {
+        "insert" => menu
+            .menu_with_icon("Block quote", IconName::TextQuote, Box::new(ToggleQuote))
+            .menu_with_icon("Insert image…", IconName::Image, Box::new(InsertImage))
+            .menu_with_icon("Insert a scene break", IconName::SeparatorHorizontal, Box::new(InsertSceneBreak)),
+        "align" => menu
+            .menu_with_check("Align left", matches!(selected, "" | "left"), Box::new(AlignLeft))
+            .menu_with_check("Center", selected == "center", Box::new(AlignCenter))
+            .menu_with_check("Align right", selected == "right", Box::new(AlignRight))
+            .menu_with_check("Justify", selected == "justify", Box::new(Justify)),
         "style" => {
             let styles = &scene.styles;
             let body = styles.get("body").map_or("Body", |s| s.name.as_str());

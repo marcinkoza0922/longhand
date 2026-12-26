@@ -13,7 +13,7 @@ but no annotations.
 ## Highlights
 <!-- keywords: highlighter, color, marker, private, highlight color -->
 
-Click **Highlighter** at the end of the toolbar in a scene or Continuous
+Click **Highlighter** on the editorial toolbar in a scene or Continuous
 draft, or in the bottom bar in [Review mode](planning.md#review-mode).
 The pointer becomes a marker over the text. Drag across the words you
 want to mark and release to save the highlight. Drag again to mark
@@ -50,7 +50,8 @@ project and stay out of manuscript exports and agent annotation lists.
 ### Adding a comment
 <!-- keywords: note, annotate, remark, margin note -->
 
-Select a passage in the active scene, then choose **Story › Comment…**
+Select a passage in the active scene, then click **Comment…** on the
+editorial toolbar or choose **Story › Comment…**
 ({scene_editor::AddComment}) or **Add comment…** in the inspector.
 Type the comment and press
 Ctrl+Enter, or click **Comment**. In this box Enter starts a new line, so a
@@ -160,9 +161,12 @@ Text cannot be marked as both **TODO** and **provisional** at the same
 time. Marking a passage with the opposite kind replaces any overlapping
 draft mark.
 
-To mark existing text, select it in the scene and choose **Mark as TODO…**
-or **Mark as provisional…** from the context menu or command palette (with
-an optional note). To insert new marked text at the cursor, choose
+Choose **TODO…** or **Provisional…** on the editorial toolbar. Select text
+first to mark it with an optional note, or place the cursor where you want
+to insert new text. In a narrow pane, open **Mark** to find both commands.
+
+From the context menu or command palette, select text and choose **Mark as TODO…**
+or **Mark as provisional…**. To insert new marked text at the cursor, choose
 **Add TODO text…** or **Add provisional text…**.
 
 To unmark text while keeping the prose, right-click it and choose

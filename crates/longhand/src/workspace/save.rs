@@ -356,6 +356,7 @@ impl Workspace {
             bottom_tab: Some(self.bottom_panel.read(cx).tab().key().to_owned()),
             inspector_tab: Some(self.inspector.read(cx).tab().key().to_owned()),
             marks: self.chosen_marks(),
+            toolbars: self.toolbars,
             pane_split: self.panels.saved_split(),
             show_empty_types: self.show_empty_types,
             show_more_fields: self.inspector.read(cx).shows_more(),

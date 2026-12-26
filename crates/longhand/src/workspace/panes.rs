@@ -70,6 +70,7 @@ impl Workspace {
         });
         let toggles = crate::menus::MenuToggles {
             binder: self.show_binder,
+            toolbars: self.toolbars,
             inspector: self.inspector_shown(),
             bottom_panel: self.show_bottom_panel,
             focus_mode: self.in_focus_mode(),
@@ -192,6 +193,16 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_save_snapshot))
             .on_action(cx.listener(Self::on_show_snapshots))
             .on_action(cx.listener(Self::on_toggle_binder))
+            .on_action(cx.listener(|this, _: &super::ToggleFormattingToolbar, window, cx| {
+                this.toolbars.hide_formatting = !this.toolbars.hide_formatting;
+                this.persist_ui_state(cx);
+                window.refresh();
+            }))
+            .on_action(cx.listener(|this, _: &super::ToggleEditorialToolbar, window, cx| {
+                this.toolbars.hide_editorial = !this.toolbars.hide_editorial;
+                this.persist_ui_state(cx);
+                window.refresh();
+            }))
             .on_action(cx.listener(Self::on_focus_binder))
             .on_action(cx.listener(Self::on_focus_editor))
             .on_action(cx.listener(Self::on_rename))

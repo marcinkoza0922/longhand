@@ -334,7 +334,7 @@ impl ReviewSession {
                     })),
             )
             .child(div().flex_1())
-            .child(highlight::controls(self.focus.clone(), true, self.highlighter, None, self.selected_highlight(), cx))
+            .child(highlight::controls(self.focus.clone(), true, self.highlighter, None, self.selected_highlight(), false, cx))
             .child(
                 Button::new("review-comment")
                     .small()

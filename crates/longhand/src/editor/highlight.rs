@@ -45,6 +45,7 @@ pub(crate) fn controls(
     active: bool,
     editor: Option<WeakEntity<SceneEditor>>,
     current: Option<HighlightColor>,
+    compact: bool,
     cx: &App,
 ) -> Div {
     let color = current.filter(|_| !active).unwrap_or_else(|| pen(cx));
@@ -70,7 +71,7 @@ pub(crate) fn controls(
                     .toggled(active)
                     .accessibility_label(title)
                     .icon(IconName::Highlighter)
-                    .when(review, |b| b.label("Highlighter"))
+                    .when(!compact, |b| b.label("Highlighter"))
                     .tooltip(tip)
                     .on_click(move |_, w, cx| {
                         target.focus(w, cx);
