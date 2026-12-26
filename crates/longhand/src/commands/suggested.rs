@@ -10,7 +10,7 @@ pub(super) const SUGGESTED: &[(&str, &[&str])] = &[
     ("Search", &["workspace::NextSearchResult", "workspace::ReplaceInProject", "workspace::FocusEditor"]),
     (
         "BottomPanel",
-        &["workspace::NextReviewItem", "workspace::AcceptReviewSuggestion", "workspace::RejectReviewSuggestion", "workspace::RestoreVersion", "workspace::Checkpoint"],
+        &["workspace::FindInProject", "workspace::ReplaceInProject", "workspace::FocusEditor"],
     ),
     (
         "TimelineView",
@@ -20,7 +20,7 @@ pub(super) const SUGGESTED: &[(&str, &[&str])] = &[
     ("ThreadGraph", &["workspace::NewThread", "workspace::NewEvent", "thread_graph::ToggleSpacing", "thread_graph::ZoomFit"]),
     (
         "IssuesView",
-        &["workspace::NextFindingPassage", "workspace::ResolveFinding", "workspace::DismissFinding", "issues_view::CycleStatus"],
+        &["workspace::AcceptSuggestion", "workspace::RejectSuggestion", "workspace::NextReviewItem", "issues_view::CycleStatus"],
     ),
     ("Corkboard", &["workspace::NewScene", "manuscript_view::FilterScenes", "manuscript_view::EditSelected", "workspace::OpenOutline", "workspace::MoveTo"]),
     ("Outline", &["workspace::NewScene", "manuscript_view::FilterScenes", "manuscript_view::SortByColumn", "workspace::OpenCorkboard", "workspace::MoveTo"]),

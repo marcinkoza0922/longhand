@@ -1,5 +1,7 @@
 # Binder and menus (milestone 30, done)
 
+[Unified review](unified-review/README.md) supersedes the feedback workflow, vocabulary and tool names in this historical description.
+
 ## Reopen the binder
 
 In a new project, focus the binder with `Ctrl+1`, click **View › Binder**

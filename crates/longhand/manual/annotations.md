@@ -116,8 +116,8 @@ showing, or else the one under the cursor:
 |---|---|
 | **Reply to comment…** | {scene_editor::ReplyToComment} |
 | **Resolve comment** (resolves the whole thread) | {scene_editor::ResolveComment} |
-| **Apply suggestion** | {scene_editor::ApplySuggestion} |
-| **Reject suggestion** | {scene_editor::RejectSuggestion} |
+| **Accept suggestion** | {workspace::AcceptSuggestion} |
+| **Reject suggestion** | {workspace::RejectSuggestion} |
 | **Delete comment or suggestion** | {scene_editor::DeleteAnnotation} |
 | **Next comment or suggestion** | {scene_editor::NextAnnotation} |
 | **Previous comment or suggestion** | {scene_editor::PreviousAnnotation} |
@@ -144,7 +144,7 @@ it: it is kept in the file and listed under **Closed** in the inspector.
   line share an icon with a count, and its tooltip lists them. Click an
   icon to put the cursor there.
 - **The overview ruler** is the thin line on the scrollbar. Its ticks
-  show where marks fall in the whole scene. Comments, suggestions, findings
+  show where marks fall in the whole scene. Comments, suggestions, issues
   and previous edits sit on the left, spelling and grammar issues on the right.
   Point at a tick to preview the passage. Longhand highlights the passage
   and its gutter icon if they're in view. Point at a gutter icon to find

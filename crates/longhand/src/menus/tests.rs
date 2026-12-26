@@ -184,7 +184,7 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
             assert!(labels(story).iter().any(|label| label == action));
         }
         assert!(labels(story).iter().any(|label| label == "Report Issue…"));
-        assert!(labels(story).iter().any(|label| label == "Accept Suggestion in Issues"));
+        assert!(labels(story).iter().any(|label| label == "Accept Suggestion"));
         assert_eq!(
             labels(submenu(story, "Agent")),
             ["Undo Agent Task…", "Open Agent", "Choose Agent…", "-", "Agent Instructions…"]
@@ -296,7 +296,7 @@ fn marks_menu_checks_the_visible_kinds(cx: &mut TestAppContext) {
             labels(submenu(find(&menus, "View"), "Marks")).into_iter().filter(|s| s.ends_with(" *")).collect::<Vec<_>>()
         };
         cx.set_global(marks);
-        assert_eq!(checked(cx), ["Entry Links *", "Comments *", "Highlights *", "Findings *", "Previous Edits *", "Spelling and Grammar *"]);
+        assert_eq!(checked(cx), ["Entry Links *", "Comments *", "Highlights *", "Issues *", "Previous Edits *", "Spelling and Grammar *"]);
         cx.set_global(MarkSettings { clean_page: true, ..marks });
         assert_eq!(checked(cx), ["Hide All Marks *", "Highlights *"]);
     });

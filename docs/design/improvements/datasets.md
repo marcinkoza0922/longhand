@@ -22,10 +22,9 @@ under `custom.<key>` on their target, with display names and choices.
 | Events | An event | Story time, participants, location and depictions |
 | Threads | A thread's appearance in a scene | Thread, scene, order and distance from the previous appearance |
 | Knowledge | A change of state | Fact, character or reader, step, state and source |
-| Findings | A finding | Kind, check, author, status and affected scenes |
+| Issues | One issue | `issue`, kind, author, status, summary, scenes and entries |
 | Sessions | A writing session | Date, duration and recorded word changes |
-| Reviews | A scene's latest decision in a pass | Scene, pass, date and whether the draft changed |
-| Local checks | A match of an enabled [rule](local-rules.md) | Rule, scene, passage and position |
+| Reviews | A scene's latest decision | Scene, date, finished and whether the draft changed |
 
 Begin with scenes and sections, then add the other datasets with
 tests for their counting rules. Use the existing story model for thread
@@ -120,5 +119,5 @@ Run the example on the original [Harbour](../sample-novel.md) sample.
 Expect 610 words for *Port Calder* and 129 for *The Admiralty*. The
 four matching scenes span a gap of 82 words. Move the flashback and
 check the gap changes without changing the totals. Compare the app,
-MCP and source rows. Try an unplaced scene, a shared finding, an empty
+MCP and source rows. Try an unplaced scene, a shared issue, an empty
 group, a missing field and a result spanning several pages.

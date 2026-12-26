@@ -69,7 +69,7 @@ pub const CONTEXT_HELP: &[(&str, &str)] = &[
     ("SceneEditor", "writing.md"),
     ("Inspector", "structure.md#the-inspector"),
     ("Search", "writing.md#find-and-replace-in-the-project"),
-    ("BottomPanel", "story.md#issues"),
+    ("BottomPanel", "keyboard.md#the-bottom-panel"),
     ("Binder", "structure.md#the-binder"),
     ("Workspace", "getting-started.md"),
 ];

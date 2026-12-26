@@ -257,7 +257,7 @@ impl ReviewSession {
                     .ghost()
                     .selected(self.settings.show_marks)
                     .label("Marks")
-                    .tooltip("Show or hide open comments, suggestions, findings, TODO, provisional and previous edits")
+                    .tooltip("Show or hide open comments, suggestions, issues, TODO, provisional and previous edits")
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.review_action("marks", window, cx);
                     })),
@@ -369,7 +369,7 @@ impl ReviewSession {
                     })),
             )
             .child(
-                Button::new("review-finding")
+                Button::new("review-issue")
                     .small()
                     .ghost()
                     .disabled(!has_selection)

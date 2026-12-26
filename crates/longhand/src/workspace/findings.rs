@@ -120,7 +120,7 @@ impl Workspace {
         self.save_now(cx);
         let passages = self.project.open_passages();
         if passages.is_empty() {
-            return self.report("No open findings have a place in the text.".into(), cx);
+            return self.report("No open issues have a place in the text.".into(), cx);
         }
         let here = self.annotated_scene(cx).map(|(scene, editor)| (editor, scene));
         let target = match here {
@@ -199,7 +199,7 @@ impl Workspace {
     fn finding_for(&mut self, what: &str, window: &Window, cx: &mut Context<Self>) -> Option<Slug> {
         let found = self.finding_target(window, cx);
         if found.is_none() {
-            let message = format!("Select a finding to {what}, or put the cursor in a passage of one.");
+            let message = format!("Select an issue to {what}, or put the cursor in a passage of one.");
             self.report(message.into(), cx);
         }
         found
@@ -234,7 +234,7 @@ impl Workspace {
     pub(super) fn ask_to_dismiss(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
         let Some(summary) = self.project.finding(&id).map(|f| f.finding().summary.clone()) else { return };
         let detail = format!("“{}” isn't a problem. Why not? (optional; agents read it)", excerpt(&summary, QUOTE_CHARS));
-        self.prompt("Dismiss the finding", detail, String::new(), "Dismiss", move |this, reason, _, cx| {
+        self.prompt("Dismiss the issue", detail, String::new(), "Dismiss", move |this, reason, _, cx| {
             let reason = Some(reason.trim()).filter(|r| !r.is_empty());
             this.set_finding_status(&id, IssueStatus::Dismissed, reason, cx);
             Ok(())
@@ -305,7 +305,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Option<(Slug, std::ops::Range<usize>, String)> {
         let Some((scene, editor)) = self.annotated_scene(cx) else {
-            self.report("Findings are about scenes: open one and select some text first.".into(), cx);
+            self.report("Open a scene and select text, or choose a Codex entry.".into(), cx);
             return None;
         };
         let range = editor.read(cx).annotation_range(cx);
@@ -339,7 +339,7 @@ impl Workspace {
         if self.annotated_editor(cx).is_none() {
             return self.pick_source(None,window,cx);
         }
-        let Some((scene, range, quote)) = self.selected_passage("Select the text the finding is about.", cx) else {
+        let Some((scene, range, quote)) = self.selected_passage("Select the text the issue is about.", cx) else {
             return;
         };
         let items = IssueKind::ALL.map(|kind| PickerItem::new(kind.label()).detail(kind.meaning())).into();
@@ -364,13 +364,13 @@ impl Workspace {
         self.report_passage(kind,scene,range,quote,window,cx);
     }
 
-    /// "Add selection to finding…": pick an open one; the first is made.
+    /// "Add selection to issue…": pick an open one; the first is made.
     pub(super) fn on_add_to_finding(&mut self, _: &AddToFinding, window: &mut Window, cx: &mut Context<Self>) {
         if self.entry_feedback(crate::sheet::FeedbackAction::Add,None,window,cx){return;}
         if self.in_review_mode() {
             return self.review_mode_feedback(crate::sheet::FeedbackAction::Add,window, cx);
         }
-        let Some((scene, range, quote)) = self.selected_passage("Select the text to add to a finding.", cx) else {
+        let Some((scene, range, quote)) = self.selected_passage("Select the text to add to an issue.", cx) else {
             return;
         };
         if let Some((id,expected))=self.pending_location.clone() && expected==scene{
@@ -398,14 +398,14 @@ impl Workspace {
             })
             .ok(); // gone with its window
         };
-        Picker::open("Add the selection to which finding?", items, pick, window, cx);
+        Picker::open("Add the selection to which issue?", items, pick, window, cx);
     }
 
     fn on_toggle_finding_marks(&mut self, _: &ToggleFindingMarks, _: &mut Window, cx: &mut Context<Self>) {
         self.toggle_marks(|m| &mut m.hide_findings, cx);
         let message = match self.marks.hide_findings {
-            true => "Findings are hidden in the prose.",
-            false => "Findings are shown in the prose.",
+            true => "Issues are hidden in the prose.",
+            false => "Issues are shown in the prose.",
         };
         self.report_info(message.into(), None, cx);
     }

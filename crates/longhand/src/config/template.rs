@@ -44,7 +44,7 @@ pub const DEFAULT_CONFIG: &str = r#"# Longhand user configuration (~/.config/lon
 # [focus]
 # Make the window fullscreen when entering focus mode.
 # fullscreen = true
-# Hide marks (links, comments, spelling, findings) in focus mode.
+# Hide marks (links, comments, spelling, issues) in focus mode.
 # clean_page = true
 # Text that stays bright around the cursor: "paragraph", "sentence", or "none".
 # dim = "paragraph"

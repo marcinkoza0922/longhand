@@ -17,17 +17,17 @@ impl Project {
                 Err(invalid("Custom manuscript fields have been removed."))
             }
             Target::Entity(_) | Target::EntityType(_) | Target::Event(_) | Target::Fact(_) | Target::Thread(_) => {
-                Err(invalid("Choose a planning proposal."))
+                Err(invalid("Choose a planning suggestion."))
             }
         }
     }
 
     fn verify_plan(&self, p: &RecordSuggestion) -> Result<()> {
         if self.proposal(&p.id)? != *p {
-            return Err(invalid("The proposal changed. Review it again."));
+            return Err(invalid("The suggestion changed. Review it again."));
         }
         if self.planning_base(&p.target)? != p.base {
-            return Err(invalid(format!("{} changed since the proposal. Review the new value.", p.path)));
+            return Err(invalid(format!("{} changed since the suggestion. Review the new value.", p.path)));
         }
         self.check_evidence(p)
     }
@@ -36,7 +36,7 @@ impl Project {
     pub(crate) fn stage(&mut self, plans: &[RecordSuggestion]) -> Result<()> {
         for (i, p) in plans.iter().enumerate() {
             if plans.iter().take(i).any(|prior| prior.target == p.target) {
-                return Err(invalid("Choose only one proposal for each target."));
+                return Err(invalid("Choose only one suggestion for each target."));
             }
             self.verify_plan(p)?;
         }
@@ -74,7 +74,7 @@ impl Project {
         self.validate_planning(plans)?;
         for (i, p) in plans.iter().enumerate() {
             if let Err(e) = self.apply_plan(p) {
-                return Err(invalid(format!("Saved {i} of {} proposals. Stopped at {}. {e}", plans.len(), p.id)));
+                return Err(invalid(format!("Saved {i} of {} suggestions. Stopped at {}. {e}", plans.len(), p.id)));
             }
         }
         Ok(())
@@ -91,7 +91,7 @@ impl Project {
                 return Err(invalid("Custom manuscript fields have been removed."));
             }
             Target::Entity(_) | Target::EntityType(_) | Target::Event(_) | Target::Fact(_) | Target::Thread(_) => {
-                return Err(invalid("Choose a planning proposal."));
+                return Err(invalid("Choose a planning suggestion."));
             }
         }
         self.finish_decision(p, crate::record_suggestion::Decision::Accepted)

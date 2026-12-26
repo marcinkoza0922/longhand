@@ -227,7 +227,7 @@ pub const MENUS: &[Menu] = &[
                     cmd("Comments", "workspace::ToggleCommentMarks"),
                     cmd("Highlights", "workspace::ToggleHighlightMarks"),
                     cmd("Suggestions", "workspace::ToggleSuggestionMarks"),
-                    cmd("Findings", "workspace::ToggleFindingMarks"),
+                    cmd("Issues", "workspace::ToggleFindingMarks"),
                     cmd("Previous Edits", "workspace::ToggleRevisionMarks"),
                     cmd("Spelling and Grammar", "workspace::ToggleDiagnosticMarks"),
                 ],
@@ -308,8 +308,8 @@ pub const MENUS: &[Menu] = &[
             cmd("Dismiss Issue…", "workspace::DismissFinding"),
             cmd("Reopen Issue", "workspace::ReopenFinding"),
             cmd("Delete Issue…", "workspace::DeleteFinding"),
-            cmd("Accept Suggestion in Issues", "workspace::AcceptReviewSuggestion"),
-            cmd("Reject Suggestion in Issues", "workspace::RejectReviewSuggestion"),
+            cmd("Accept Suggestion", "workspace::AcceptSuggestion"),
+            cmd("Reject Suggestion", "workspace::RejectSuggestion"),
             Item::Submenu {
                 label: "Agent",
                 items: &[

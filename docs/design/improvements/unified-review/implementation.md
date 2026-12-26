@@ -38,7 +38,7 @@ new folders. Phase 2 starts with shared operations on these records.
 The saved review projection is `Project::review` with an optional document
 scope. The core tests cover independent entry edits, issue discussions,
 missing sources, unreadable sidecars and recovery of a saved insertion.
-Archive, merge and task undo tests include entry feedback. Project review
+Archive, merge and task undo tests include entry feedback. Issues
 checks the displayed version before a decision and keeps the outcome in
 the suggestion file. Phase 3 connects the shared projection to the workspace.
 
@@ -153,7 +153,7 @@ reports effective stages and open counts, and refreshes manuscript guidance
 while preserving writer files. Tests cover mixed locations, attributed
 replies, explicit suggestions, dismissal evidence, invalid arguments,
 decisions after reload, task undo and an open workspace with a separate
-MCP handle. The next phase is 8, Suggesting while typing.
+MCP handle. Phase 8 adds Suggesting while typing.
 
 Follow [Agent tools](agents.md). Implement the core permission and target
 validators before exposing new tool arguments. Update MCP dispatch, schemas,
@@ -176,6 +176,13 @@ bytes intact. Then enable Continuous draft and entry Notes. Keep this
 phase isolated so changes to editor input do not block explicit feedback.
 
 ## 9. Audit the complete workflow
+
+The three presets share `workspace::AcceptSuggestion` and
+`workspace::RejectSuggestion`. The Issues dataset includes scene and
+entry references. Custom Views reports obsolete queries by name and
+keeps their source until the writer saves. The workflow tests cover
+export at Draft and Complete, a compiled issue with an MCP reply and
+a split-pane edit, and a returned edit accepted, undone and rejected.
 
 Check `menus/table.rs`, `commands/{tables,suggested}.rs`, `keys.rs`,
 `wording.rs`, `workspace/{palette,actions}.rs`, all three files in

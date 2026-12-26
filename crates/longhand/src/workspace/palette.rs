@@ -115,7 +115,7 @@ impl Workspace {
             }
             "workspace::AddToFinding" => {
                 let open = self.project.findings().into_iter().any(|f| f.finding().status.is_open());
-                (open && (self.has_passage(cx) || self.prose_selection(window,cx).entry || self.review_target(cx).is_ok()), "on some text in a scene, once a finding is open")
+                (open && (self.has_passage(cx) || self.prose_selection(window,cx).entry || self.review_target(cx).is_ok()), "on some text in a scene, once an issue is open")
             }
             "workspace::Suggesting" => (
                 self.suggesting_source(cx).is_some_and(|(_, e)| e.read(cx).can_suggest()),
@@ -178,8 +178,17 @@ impl Workspace {
                 let stale = record.is_some_and(|record| self.project.staleness(&record).is_some());
                 (stale, "on an entry, event, fact or thread that is out of date")
             }
-            "workspace::AcceptReviewSuggestion" | "workspace::RejectReviewSuggestion" => {
-                (self.review_selection(window, cx).is_some_and(|r| r.summary.kind == longhand_core::review::Kind::Suggestion && r.summary.outcome == longhand_core::review::Outcome::Open), "with a suggestion preview open in Issues")
+            "workspace::AcceptSuggestion" | "workspace::RejectSuggestion" => {
+                let preview = self.review_selection(window, cx).is_some_and(|r| {
+                    r.summary.kind == longhand_core::review::Kind::Suggestion
+                        && r.summary.outcome == longhand_core::review::Outcome::Open
+                        && (name == "workspace::RejectSuggestion" || r.summary.can_accept())
+                });
+                let prose = self.prose_editor(cx).is_some_and(|editor| {
+                    editor.read(cx).is_focused(window, cx)
+                        && editor.read(cx).suggestion_or_mark(cx).is_some()
+                });
+                (preview || prose, "with a suggestion preview open or on a suggestion in the text")
             }
             "workspace::Checkpoint" | "workspace::SaveSnapshot" | "workspace::Push" | "workspace::CheckForChanges" => {
                 (self.vcs.is_some(), "in a project under version control")
@@ -195,9 +204,9 @@ impl Workspace {
             "workspace::DismissFinding"
             | "workspace::ResolveFinding"
             | "workspace::ReopenFinding"
-            | "workspace::DeleteFinding" => (self.finding_target(window, cx).is_some(), "on a finding"),
+            | "workspace::DeleteFinding" => (self.finding_target(window, cx).is_some(), "on an issue"),
             "workspace::NextFindingPassage" | "workspace::PreviousFindingPassage" => {
-                (!self.project.open_passages().is_empty(), "once an open finding is about some text")
+                (!self.project.open_passages().is_empty(), "once an open issue is about some text")
             }
             "workspace::FinishSceneReview" => (self.review_scene(cx).is_some(), "in a scene"),
             "workspace::ReopenSceneReview" => (

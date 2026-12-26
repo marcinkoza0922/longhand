@@ -405,18 +405,18 @@ impl Workspace {
         self.decide_feedback(&row, accept, window, cx);
     }
 
-    pub(in crate::workspace) fn on_accept_proposal(
+    pub(in crate::workspace) fn on_accept_suggestion(
         &mut self,
-        _: &AcceptReviewSuggestion,
+        _: &AcceptSuggestion,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         self.decide_selected(true, window, cx);
     }
 
-    pub(in crate::workspace) fn on_reject_proposal(
+    pub(in crate::workspace) fn on_reject_suggestion(
         &mut self,
-        _: &RejectReviewSuggestion,
+        _: &RejectSuggestion,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {

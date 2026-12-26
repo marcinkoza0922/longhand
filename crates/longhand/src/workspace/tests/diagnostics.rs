@@ -288,8 +288,12 @@ fn stopping_and_reopening_a_large_scan_reuses_results(cx: &mut TestAppContext) {
         assert!(model.rows.len() >= 2000);
         page.read(cx).row().unwrap().summary.key.clone()
     });
+    assert!(cx.debug_bounds("review-row-0").is_some());
+    assert!(cx.debug_bounds("review-row-1000").is_none());
     cx.simulate_keystrokes("end");
     cx.run_until_parked();
+    assert!(cx.debug_bounds("review-row-0").is_none());
+    assert!(cx.debug_bounds("review-row-1000").is_none());
     assert_ne!(
         workspace.read_with(cx, |ws, cx| ws
             .issues()
@@ -307,6 +311,16 @@ fn stopping_and_reopening_a_large_scan_reuses_results(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     assert!(workspace.read_with(cx, |ws, _| ws.story_doc.feedback.checking.is_none()));
+    cx.simulate_input("She was waitng. ");
+    cx.executor().advance_clock(std::time::Duration::from_millis(600));
+    cx.run_until_parked();
+    workspace.update_in(cx, |ws, window, cx| {
+        let editor = ws.scene_editor().unwrap().read(cx);
+        assert!(editor.is_focused(window, cx));
+        assert!(editor.text(cx).contains("waitng"));
+        let checker = ws.scene_checker(&Slug::new("untitled-scene").unwrap()).unwrap();
+        assert!(!editor.current_diagnostics(&checker).unwrap().is_empty());
+    });
     run("workspace::OpenIssues", cx);
     assert_eq!(
         workspace.read_with(cx, |ws, _| ws.story_doc.feedback.checking.as_ref().unwrap().done),

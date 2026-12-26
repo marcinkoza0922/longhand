@@ -263,7 +263,7 @@ pub(crate) fn report(
     }
     let change = change.or_else(|| {
         let (proposal, _) = withdrawn.first()?;
-        Some(format!("Withdrew proposal {proposal} for {what} {}", outcome_id(&outcome)))
+        Some(format!("Withdrew suggestion {proposal} for {what} {}", outcome_id(&outcome)))
     });
     if let Some(change) = change {
         server.record_write(paths, change);

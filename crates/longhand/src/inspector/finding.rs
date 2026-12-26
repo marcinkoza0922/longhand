@@ -157,7 +157,7 @@ impl Inspector {
                 .ghost()
                 .text_color(danger)
                 .label("Delete…")
-                .tooltip(crate::keys::tooltip("Delete the finding", &DeleteFinding, cx))
+                .tooltip(crate::keys::tooltip("Delete the issue", &DeleteFinding, cx))
                 .on_click(cx.listener(move |_, _, _, cx| {
                     cx.emit(InspectorEvent::Finding(FindingAction::Delete(delete_id.clone())))
                 })),
@@ -190,7 +190,7 @@ impl Inspector {
         }
         let opts = SectionOpts {
             detail: Some(findings.len().to_string()),
-            tooltip: Some("Open findings with a passage in this scene"),
+            tooltip: Some("Open issues with a passage in this scene"),
             alert: true,
             expand_when_alert: true,
         };

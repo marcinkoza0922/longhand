@@ -252,18 +252,8 @@ fn content(root: &Path) -> Result<BTreeMap<PathBuf, blake3::Hash>> {
 
 fn report_views(project: &Project) -> Result<()> {
     for saved in project.views()? {
-        let Some(view) = saved.definition.ok() else {
-            println!("Check saved view {}. Edit or recreate it in Saved views.", saved.id);
-            continue;
-        };
-        if std::iter::once(&view.query).chain(view.sources.values()).any(|query| {
-            query.source == longhand_core::dataset::Source::Findings
-                || (query.source == longhand_core::dataset::Source::Reviews
-                    && (query.columns.iter().chain(&query.group_by).any(|key| key == "pass")
-                        || query.filter.iter().any(|condition| condition.field == "pass")
-                        || matches!(query.order.as_deref(), Some("pass" | "-pass"))))
-        }) {
-            println!("Check saved view {:?} for old columns. Edit or recreate it in Saved views.", view.name);
+        if let Err(message) = saved.definition {
+            println!("Check views/{}.toml in Custom Views. {message}", saved.id);
         }
     }
     Ok(())

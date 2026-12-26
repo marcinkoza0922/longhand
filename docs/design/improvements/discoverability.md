@@ -1,5 +1,7 @@
 # Discoverability (milestone 20, done)
 
+[Unified review](unified-review/README.md) supersedes the feedback workflow, vocabulary and tool names in this historical description.
+
 The app shows what can be done from where the writer is, instead of
 expecting them to know a command's name. What was decided is in the part of
 the design each belongs to; this is why, and what was settled on the way.

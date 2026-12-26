@@ -13,7 +13,7 @@ use super::super::{SceneEditor, SceneEditorEvent};
 use super::super::links::Target;
 use super::super::revision::is_mark;
 use super::{
-    ApplySuggestion, ClearDraftMark, DeleteAnnotation, DontLinkHere, LinkSelectionToEntity, NextAnnotation, Placed,
+    AcceptSuggestion, ClearDraftMark, DeleteAnnotation, DontLinkHere, LinkSelectionToEntity, NextAnnotation, Placed,
     PreviousAnnotation, RejectSuggestion, RemoveLinkOverride, ResolveComment, StatusChange, excerpt,
     is_comment_thread, is_deletable, is_link_override, is_open_suggestion,
 };
@@ -84,14 +84,14 @@ impl SceneEditor {
 
     /// The suggestion or revision mark Apply and Reject (Accept and Revert
     /// on a mark) act on.
-    pub(in crate::editor) fn suggestion_or_mark(&self, cx: &App) -> Option<(String, bool)> {
+    pub(crate) fn suggestion_or_mark(&self, cx: &App) -> Option<(String, bool)> {
         let marks = self.visibility.revisions();
         let id = self.annotation_for_command(|a| is_open_suggestion(a) || marks && is_mark(a), cx)?;
         let mark = self.annotations.annotations.get(&id).is_some_and(is_mark);
         Some((id, mark))
     }
 
-    fn on_apply_suggestion(&mut self, _: &ApplySuggestion, window: &mut Window, cx: &mut Context<Self>) {
+    fn on_accept_suggestion(&mut self, _: &AcceptSuggestion, window: &mut Window, cx: &mut Context<Self>) {
         match self.suggestion_or_mark(cx) {
             Some((id, true)) => self.accept_revision_mark(&id, cx),
             Some((id, false)) => self.apply_suggestion(&id, window, cx),
@@ -348,7 +348,7 @@ impl SceneEditor {
         div.on_action(cx.listener(Self::on_toggle_highlight))
             .on_action(cx.listener(Self::on_highlight_color))
             .on_action(cx.listener(Self::on_resolve_comment))
-            .on_action(cx.listener(Self::on_apply_suggestion))
+            .on_action(cx.listener(Self::on_accept_suggestion))
             .on_action(cx.listener(Self::on_reject_suggestion))
             .on_action(cx.listener(Self::on_delete_annotation))
             .on_action(cx.listener(Self::on_clear_draft_mark))

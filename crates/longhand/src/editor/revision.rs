@@ -11,7 +11,7 @@ use gpui_kit::*;
 use longhand_core::annotation::{Annotation, MarkSnapshot};
 
 use super::SceneEditor;
-use super::annotations::{ApplySuggestion, RejectSuggestion, excerpt, time_label};
+use super::annotations::{AcceptSuggestion, RejectSuggestion, excerpt, time_label};
 use super::marks::{Mark, MarkKind};
 
 mod caret;
@@ -129,7 +129,7 @@ impl SceneEditor {
         let buttons = h_flex()
             .pt_1()
             .gap_1()
-            .child(self.card_button("revision-accept", "Keep change", &ApplySuggestion, window, cx, {
+            .child(self.card_button("revision-accept", "Keep change", &AcceptSuggestion, window, cx, {
                 let id = id.clone();
                 move |this, _, cx| this.accept_revision_mark(&id, cx)
             }))

@@ -18,9 +18,6 @@ impl SceneEditor {
             "scene_editor::ResolveComment" => {
                 (self.annotation_for_command(is_comment_thread, cx).is_some(), "on a comment in a scene")
             }
-            "scene_editor::ApplySuggestion" | "scene_editor::RejectSuggestion" => {
-                (self.suggestion_or_mark(cx).is_some(), "on a suggestion in a scene")
-            }
             "scene_editor::DeleteAnnotation" => {
                 (self.annotation_for_command(is_deletable, cx).is_some(), "on a comment or suggestion in a scene")
             }

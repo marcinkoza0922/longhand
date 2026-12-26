@@ -8,7 +8,7 @@ use crate::Result;
 
 /// Binder id prefixes `shot` accepts.
 const ITEM_KINDS: &[&str] = &[
-    "scene:", "entity:", "note:", "research:", "type:", "event:", "fact:", "thread:", "finding:", "calendar:", "view:", "manual:",
+    "scene:", "entity:", "note:", "research:", "type:", "event:", "fact:", "thread:", "issue:", "calendar:", "view:", "manual:",
     "settings:", "manuscript:", "section:",
 ];
 
@@ -77,8 +77,8 @@ impl ShotArgs {
                 }
                 "--panel" => {
                     let tab = value("--panel")?;
-                    if !["review", "diagnostics"].contains(&tab.as_str()) {
-                        return Err(format!("--panel must be review or diagnostics, not {tab:?}").into());
+                    if !["search", "highlights"].contains(&tab.as_str()) {
+                        return Err(format!("--panel must be search or highlights, not {tab:?}").into());
                     }
                     parsed.panel = Some(tab);
                 }

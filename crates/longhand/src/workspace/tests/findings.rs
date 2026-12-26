@@ -172,7 +172,7 @@ fn the_writer_decides_from_the_text_and_the_view(cx: &mut TestAppContext) {
     // Nothing under the cursor.
     select(&workspace, 20..20, cx);
     act(cx, ResolveFinding);
-    assert!(notice(&workspace, cx).starts_with("Select a finding to resolve"), "{}", notice(&workspace, cx));
+    assert!(notice(&workspace, cx).starts_with("Select an issue to resolve"), "{}", notice(&workspace, cx));
     assert_eq!(status(&workspace, &id, cx).0, IssueStatus::Open);
 
     select(&workspace, 5..5, cx);

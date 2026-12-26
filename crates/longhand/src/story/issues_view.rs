@@ -205,6 +205,14 @@ impl IssuesView {
         }
         let old = std::mem::take(&mut self.rows);
         self.rows = model::filtered(&self.model, &self.filters, self.order, &self.search.read(cx).value());
+        // With no feedback, let the writer reach the first result without
+        // overriding a deliberate choice to collapse its group.
+        if let Some(row) = self.rows.first()
+            && !self.chosen.contains(&row.group)
+            && self.rows.iter().all(|r| self.collapsed.contains(&r.group))
+        {
+            self.collapsed.retain(|group| *group != row.group);
+        }
         self.visible = self
             .rows
             .iter()
@@ -288,7 +296,8 @@ impl IssuesView {
     }
 
     pub fn step_open(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let open: Vec<_> = self.rows.iter()
+        let open: Vec<_> = self.visible.iter()
+            .filter_map(|index| self.rows.get(*index))
             .filter(|r| r.summary.outcome == Outcome::Open)
             .map(|r| r.summary.key.clone())
             .collect();
@@ -305,14 +314,6 @@ impl IssuesView {
             (_, _, false) => len - 1,
         };
         self.stepped = true;
-        if let Some(row) = self.rows.iter().find(|r| Some(&r.summary.key) == open.get(index))
-            && self.collapsed.contains(&row.group)
-        {
-            let group = row.group;
-            self.collapsed.retain(|g| *g != group);
-            if !self.chosen.contains(&group) { self.chosen.push(group); }
-            self.relist(cx);
-        }
         self.select(open.get(index).cloned(), cx);
         if let Some(row) = self.row().cloned() {
             if row.proposal.is_some() {

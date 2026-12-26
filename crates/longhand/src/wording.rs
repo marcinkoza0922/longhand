@@ -10,11 +10,14 @@ use gpui::TestAppContext;
 use crate::menus::{Item, MENUS};
 use crate::settings::registry::{Scope, settings};
 
-const OLD_WORDS: [&str; 9] =
-    ["entity", "entities", "sheet", "sheets", "record", "records", "confirmed", "diagnostic", "diagnostics"];
+const OLD_WORDS: [&str; 13] =
+    ["entity", "entities", "sheet", "sheets", "record", "records", "confirmed", "diagnostic", "diagnostics", "finding", "findings", "proposal", "proposals"];
 
 /// Where the manual means another thing by one of them.
-const OTHER_SENSES: [&str; 3] = ["a sheet in the middle of the editor area", "Keep a record of this export", "Stale records"];
+const OTHER_SENSES: [&str; 8] = [
+    "a sheet in the middle of the editor area", "Keep a record of this export", "Stale records",
+    "Finding problems", "finding-problems", "Finding annotations", "Finding a version", "finding-a-version",
+];
 
 /// The old words in `text`.
 fn old_words(text: &str) -> Vec<&'static str> {

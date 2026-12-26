@@ -364,8 +364,8 @@ Every command, with its key in your keymap.
 | **Suggest change…** | {scene_editor::AddSuggestion} |
 | **Reply to comment…** | {scene_editor::ReplyToComment} |
 | **Resolve comment** | {scene_editor::ResolveComment} |
-| **Apply suggestion** | {scene_editor::ApplySuggestion} |
-| **Reject suggestion** | {scene_editor::RejectSuggestion} |
+| **Accept suggestion** | {workspace::AcceptSuggestion} |
+| **Reject suggestion** | {workspace::RejectSuggestion} |
 | **Next comment or suggestion** | {scene_editor::NextAnnotation} |
 | **Previous comment or suggestion** | {scene_editor::PreviousAnnotation} |
 | **Add to Codex…** | {scene_editor::AddToCodex} |
@@ -444,8 +444,6 @@ See [Planning and reading](planning.md).
 | Switch between Search and Highlights | `Left` and `Right` (`h` and `l`) |
 | Back to the editor | `Escape` |
 
-See [Issues](story.md#issues).
-
 In the Search tab:
 
 | To | Press |
@@ -519,18 +517,20 @@ Press {workspace::ShowHistory} to open [History](files.md#history) in the editor
 | **Thread graph: zoom out** | {thread_graph::ZoomOut} |
 | **Thread graph: fit to the view** | {thread_graph::ZoomFit} |
 
-**Issues.** Use the timeline’s row keys to select feedback. Enter opens a source or shows details in a narrow pane. Backspace returns to the list. Delete asks before deleting an issue. Escape clears search or returns to the previous document.
+**Issues.** Use Up and Down to select feedback, or J and K in Helix and Vim.
+Home and End select the first and last rows. Page Up and Page Down move eight rows.
+Use {workspace::NextReviewItem} and {workspace::PreviousReviewItem} to visit open items in the last scope and order. Enter opens a source or shows details in a narrow pane. Backspace returns to the list. Delete asks before deleting an issue. Escape clears search or returns to the previous document.
 
 | Command | Key |
 |---|---|
-| Accept the selected suggestion | {workspace::AcceptReviewSuggestion} |
-| Reject the selected suggestion | {workspace::RejectReviewSuggestion} |
+| Accept the selected suggestion | Ctrl+Alt+A (Standard), A (Helix and Vim) |
+| Reject the selected suggestion | Ctrl+Alt+X (Standard), X (Helix and Vim) |
 | **Issues: open the selected item** | {issues_view::OpenSelected} |
-| **Issues: switch status (open, dismissed, resolved, all)** | {issues_view::CycleStatus} |
+| **Issues: switch status (open, closed, all)** | {issues_view::CycleStatus} |
 | **Issues: filter by type…** | {issues_view::FilterKind} |
 | **Issues: toggle the current document** | {issues_view::ToggleInScene} |
 
-These have no key until you [give them one](#changing-keys): **Next finding passage**, **Previous finding passage**, **Report issue…**, **Add to issue…**, **Dismiss finding…**, **Resolve finding**, **Reopen finding** and **Show or hide findings in the prose**.
+These have no key until you [give them one](#changing-keys): **Next issue passage**, **Previous issue passage**, **Report issue…**, **Add to issue…**, **Dismiss issue…**, **Resolve issue**, **Reopen issue** and **Show or hide issues in the prose**.
 
 See [Events, facts, threads and views](story.md).
 

@@ -236,7 +236,7 @@ impl Workspace {
         }
     }
 
-    /// Open the findings with one selected.
+    /// Open Issues with one issue selected.
     pub(super) fn open_finding(&mut self, id: Slug, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.open_view(StoryView::Issues, focus, window, cx);
         let Some(Doc::Issues(view)) = self.pane.open.as_ref().map(|open| &open.doc) else { return };
@@ -267,7 +267,7 @@ impl Workspace {
         .on_action(cx.listener(Self::on_open_story_view))
     }
 
-    /// Choose a view (Timeline, Knowledge, Threads, Findings, Progress) from a picker.
+    /// Choose a view (Timeline, Knowledge, Threads, Issues, Progress) from a picker.
     fn on_open_story_view(&mut self, _: &OpenStoryView, window: &mut Window, cx: &mut Context<Self>) {
         use crate::binder::ManuscriptView;
         use crate::picker::{Picker, PickerItem};

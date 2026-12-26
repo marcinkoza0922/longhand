@@ -75,7 +75,7 @@ impl Workspace {
             BinderRef::Event(_) => "Event",
             BinderRef::Fact(_) => "Fact",
             BinderRef::Thread(_) => "Thread",
-            BinderRef::Finding(_) => "Finding",
+            BinderRef::Finding(_) => "Issue",
             BinderRef::Note(_) => "Note",
             BinderRef::Research(_) => "Research",
             BinderRef::NoteFolder(_) | BinderRef::ResearchFolder(_) => "",

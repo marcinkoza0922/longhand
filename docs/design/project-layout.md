@@ -39,7 +39,7 @@ MyNovel.longhand/
     facts/<slug>.toml        # atomic facts, holding each character's state over time
     <type-plural>/<slug>.md  # entity sheets: frontmatter fields + free prose
   threads/<slug>.toml        # plotlines and subplots
-  issues/<slug>.toml       # problems found in the story, with their passages (milestone 14)
+  issues/<slug>.toml       # issues with scene and entry locations, evidence and replies
   annotations/<scene>.jsonl  # comments, suggestions, overrides, previous edits, reminders and cuts
   entry-annotations/<entry>.jsonl  # comments and text suggestions on a Codex sheet
   suggestions/<id>.toml        # changes and decisions
@@ -48,10 +48,7 @@ MyNovel.longhand/
   notes/                     # the writer's notes, in folders (.md, .txt)
   research/                  # arbitrary reference material
   editorial/
-    style.md                 # style sheet and exceptions, on first save
     instructions.md          # standing instructions, on first save
-    checks/<slug>.md         # review question with ID, name and enabled flag
-    rules.toml               # local prose checks and anchored exceptions
   stats/sessions.jsonl       # writing session history
   stats/reviews/<scene>.jsonl # dated scene review decisions, last valid line wins
   snapshots.jsonl            # named drafts, their commits and omissions

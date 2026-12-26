@@ -32,13 +32,13 @@ actions!(
         FocusBottomPanel,
         /// The open document's spelling and grammar issues, as a list.
         ShowDiagnostics,
-        /// Accept the suggestion selected in Issues.
-        AcceptReviewSuggestion,
-        /// Reject the suggestion selected in Issues.
-        RejectReviewSuggestion,
-        /// Go to the next proposal, comment or suggestion to review.
+        /// Accept the focused suggestion.
+        AcceptSuggestion,
+        /// Reject the focused suggestion.
+        RejectSuggestion,
+        /// Go to the next open review item.
         NextReviewItem,
-        /// Go to the previous proposal, comment or suggestion to review.
+        /// Go to the previous open review item.
         PreviousReviewItem,
     ]
 );

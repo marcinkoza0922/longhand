@@ -15,7 +15,7 @@ events, facts, threads and calendars.
 
 - **Navigation.** Under **Codex**, the World group contains Timeline,
   Knowledge Matrix and Calendars. Threads is a manuscript view.
-  **View** and **Choose story view…** include Findings and Progress.
+  **Choose story view…** includes Issues and Progress. Story opens Issues.
   See [view destinations and keys](story-switcher.md).
 - **Record sheets**, the **timeline view**, the **knowledge matrix** and the **thread
   graph**: see [Record sheets](record-sheets.md), [Timeline view](timeline.md),
@@ -142,7 +142,7 @@ Settled while building it (inspector, binder, Issues, staleness):
   record (name, kind, “Source scenes · …”), entities first, then events,
   facts and threads, each by id; the detail lists the scenes, changed or
   deleted. Activating a row opens the record with the keyboard left in
-  Issues (as for a proposal); `F7`/`]r` opens it with the keyboard in it
+  Issues (as for a suggestion); `F7`/`]r` opens it with the keyboard in it
   (as for a note).
 - **Binder**: events in story order (`Project::timeline().story`): dated
   ones by time, then the undated in reading order, then those no scene
@@ -156,4 +156,4 @@ Settled while building it (inspector, binder, Issues, staleness):
 - [Thread graph](thread-graph.md): threads as lanes of events, `leads_to` links.
 - [Record sheets](record-sheets.md): the forms for events, facts and threads, the calendar editor, and the commands on records.
 - [Where the story views live](story-switcher.md) covers the binder, View menu and quick picker.
-- [Findings](findings.md): plot holes, loose ends and contradictions an agent finds, with their passages; the record, the view, the marks and the tools (milestone 14).
+- [Issues](../../improvements/unified-review/issues-page.md) gathers feedback and checks. [Milestone 14](findings.md) describes the original passage marks.

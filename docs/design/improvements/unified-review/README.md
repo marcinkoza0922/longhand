@@ -1,6 +1,6 @@
 # Unified review and manuscript stages
 
-**Implementation specification · Phase 8** · Source baseline `1425c183`
+**Implementation specification · Phase 9** · Source baseline `1425c183`
 
 The writer notices a contradiction in chapter eight. They flag the passage,
 attach a character’s eye color from the Codex, discuss it with a reader and
@@ -16,8 +16,7 @@ up a review, starting a pass, choosing a stage or running an agent.
 > `AGENTS.md`. Treat this as the target design where older descriptions
 > disagree. Work in phase order, keeping each phase testable. Update the
 > manual and affected design references as behavior lands. Report completed
-> phases, verification and remaining work. The specification itself does
-> not implement the features.
+> phases, verification and remaining work. The work queue records the implementation and verification.
 
 For a smaller assignment, name a phase from the work queue. Use its exit
 checks and return the next phase number. The following reading order keeps

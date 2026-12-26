@@ -3,7 +3,7 @@
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use longhand_core::annotation::{Annotation, SceneAnnotations};
 
-use super::super::annotations::{ApplySuggestion};
+use super::super::annotations::{AcceptSuggestion};
 use super::super::marks::MarkKind;
 use super::super::links::Target;
 use super::super::{SceneEditor, ProseKind};
@@ -161,7 +161,7 @@ fn hidden_marks_are_retained(cx: &mut TestAppContext) {
     assert!(!underlined);
     // The suggestion keys don't act on marks you can't see.
     set_cursor(&editor, cx, 1);
-    cx.dispatch_action(ApplySuggestion);
+    cx.dispatch_action(AcceptSuggestion);
     cx.run_until_parked();
     assert_eq!(marks(&editor, cx).len(), 1);
     editor.update(cx, |e, cx| e.set_mark_settings(Default::default(), cx));

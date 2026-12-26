@@ -84,7 +84,7 @@ fn makes(view: StoryView) -> Vec<(&'static str, Box<dyn Action>)> {
     match view {
         StoryView::Timeline => vec![("New event…", Box::new(NewEvent)), ("New scene…", Box::new(NewScene))],
         StoryView::Knowledge | StoryView::Progress => Vec::new(),
-        StoryView::Issues => vec![("New finding…", Box::new(NewFinding))],
+        StoryView::Issues => vec![("Report issue…", Box::new(NewFinding))],
     }
 }
 

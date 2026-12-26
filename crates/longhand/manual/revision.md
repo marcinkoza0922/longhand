@@ -81,5 +81,5 @@ selection** in the inspector. Check the location before reverting.
 
 **View › Marks › Previous Edits** controls the underlines and deletion
 markers. On a visible mark, the suggestion keys also work for keeping
-({scene_editor::ApplySuggestion}) and reverting ({scene_editor::RejectSuggestion}).
+({workspace::AcceptSuggestion}) and reverting ({workspace::RejectSuggestion}).
 Use [History](files.md#version-control) to compare ordinary edits.

@@ -120,7 +120,7 @@ fn an_editors_passage_follows_edits() {
 #[test]
 fn an_id_comes_from_the_first_words() {
     assert_eq!(id_base("The letter is dated the day after Mara reads it.").as_str(), "the-letter-is-dated-the-day-after");
-    assert_eq!(id_base("…").as_str(), "finding");
+    assert_eq!(id_base("…").as_str(), "issue");
 }
 
 #[test]

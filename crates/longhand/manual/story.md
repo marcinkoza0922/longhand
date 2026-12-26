@@ -579,24 +579,23 @@ state.
 ## Issues
 <!-- keywords: plot holes, contradictions, inconsistencies, continuity errors, loose ends, problems, findings -->
 
-An **issue** is a problem in the story, with the passages it is about:
-Mara says she has never left the city, and three chapters earlier she
-grew up by the sea. An agent adds findings when you ask it to look for
+An **issue** links a story problem to passages, Codex entries or fields.
+Mara says she has never left the city. Three chapters earlier she
+grew up by the sea. An agent reports issues when you ask it to look for
 problems (see [Finding problems](agents.md#finding-problems)); you can note
 your own. Each has a kind: contradiction, plot hole, loose end,
 unexplained, continuity or other.
 
 ### In the text
 
-The passages of open findings have a faint orange underline, an icon in
+The passages of open issues have a faint orange underline, an icon in
 the gutter and a tick on the scrollbar. Point at the tick for a preview.
 Point at the underlined passage to see what is wrong,
-what this passage has to do with it, and the finding's other passages;
-click one of those to go to it. **Show or hide findings in the prose**
-(also **View › Marks › Findings**) hides the marks.
+what this passage has to do with it, and the issue's other passages;
+click one of those to go to it. **Show or hide issues in the prose**
+(also **View › Marks › Issues**) hides the marks.
 
-**Next finding passage** and **Previous finding passage**, in the **Go**
-menu, go through the passages of every open finding in reading order,
+Use **Next issue passage** and **Previous issue passage** in the command palette to visit the passages of every open issue in reading order,
 from scene to scene. They have no key until you [give them
 one](keyboard.md#changing-keys).
 
@@ -629,11 +628,11 @@ resolve it.
 
 ### What to do about one
 
-In the inspector, on the card in the text, under **Story** or in **Issues**:
+Use **Issues**, the card in the text or the scene’s **Review** tab.
 
 - **Dismiss…**: it isn't a problem. You can say why; agents read the
-  reason, and don't raise the finding again.
-- **Resolve**: you have fixed it. Longhand never resolves a finding by
+  reason, and don't raise the issue again.
+- **Resolve**: you have fixed it. Longhand never resolves an issue by
   itself, even when its passages change.
 - **Reopen** a dismissed or resolved one.
 - **Delete…** ({workspace::DeleteFinding} in the view) removes it. An agent
@@ -653,7 +652,7 @@ that issue. Add a location note if useful. Choose **Suggest change…** on
 an open issue to propose a correction to one of its locations.
 
 Passages move with the text as you edit. If you delete a passage's text,
-the finding says so: the scene's inspector lists it under **Findings**,
+look for the issue under **Issues** in the scene’s **Review** tab,
 where **Place at selection** attaches it to the text you have selected.
 
 ## Staleness
@@ -716,12 +715,16 @@ Open **Columns** to see which columns are visible. Check a column to add it at t
 
 For a date you added to a scene or section, enter the same date or date and calendar you use in the inspector. Comparisons use the start of the date on the project calendar.
 
+**Issues** has one row per issue. **Scenes** and **Entries** list the linked sources once each. Choose **Project** to include issues linked only to Codex entries. Open a row to see the issue in **Issues**. **Reviews** shows the latest decision for each scene, including a reopened review.
+
 An agent can use `list_datasets`, `describe_dataset` and `query_dataset` to read the same saved data. It can follow the source IDs in a result. These tools cannot edit the draft.
 
 ## Custom views
 <!-- keywords: charts, bar, scatter, line, tension, plot, distribution, heatmap, matrix, swimlane, network, table, graphics -->
 
 Choose **Project › New View…** ({workspace::NewView}). Start with the same saved data and controls as [Exploring manuscript datasets](#exploring-manuscript-datasets). Choose **Save…** to name the view. Reopen it with **Custom Views…** ({workspace::CustomViews}). Save again to change its name or definition. **Duplicate** makes a separate copy. **Delete** removes just the selected view. Close without saving to discard a preview.
+
+If **Custom Views…** flags an older view, select it to edit its TOML. Change `findings` to `issues` and the `finding` column to `issue`. Remove references to `pass` from Reviews. Save the repaired view or create a new one. Longhand keeps the original file until you save.
 
 To see how much space each kind of scene takes, add a scene choice field called Purpose in Project settings and fill in a few scenes. In a new view, group by Purpose, calculate **Sum · Words**, then choose **Chart… › Bar**. Choose Purpose horizontally and the sum vertically. Select a bar or use **Inspect mark…** to reach its scenes. For a total, **Highlight in outline** marks the contributing scenes. **Back** ({workspace::Back}) returns to the view. The table gives you the same source links for crowded or overlapping marks.
 

@@ -228,8 +228,27 @@ impl View {
         for key in ["id", "name", "version", "chart", "interaction", "sources", "scales", "layers"] {
             query.remove(key);
         }
+        for source in std::iter::once(&raw).chain(
+            raw.get("sources").and_then(toml::Value::as_table).into_iter()
+                .flat_map(toml::Table::values).filter_map(toml::Value::as_table)
+        ) {
+            if source.get("source").and_then(toml::Value::as_str) == Some("findings") {
+                return Err("Edit the view to use issues and the issue column, or create a new view.".into());
+            }
+        }
         let _: Query = query.try_into().map_err(|e: toml::de::Error| e.to_string())?;
         let view: Self = toml::from_str(text).map_err(|e| e.to_string())?;
+        for q in std::iter::once(&view.query).chain(view.sources.values()) {
+            if q.source == dataset::Source::Reviews
+                && (q.columns.iter().chain(&q.group_by).any(|key| key == "pass")
+                    || q.filter.iter().any(|filter| filter.field == "pass")
+                    || q.expand.as_deref() == Some("pass")
+                    || matches!(q.order.as_deref(), Some("pass" | "-pass"))
+                    || q.measure.as_deref() == Some("count(pass)"))
+            {
+                return Err("Reviews has one decision per scene. Remove the pass column or create a new view.".into());
+            }
+        }
         if !view.sources.is_empty() && raw.contains_key("source") {
             return Err("Choose a single source or named sources.".into());
         }
@@ -350,13 +369,13 @@ pub fn preview_saved(
     for id in pending {
         match project.proposal(id.as_str()) {
             Ok(p) if project.proposal_state(&p) == crate::record_suggestion::RecordSuggestionState::Current => plans.push(p),
-            Ok(_) => notices.push(format!("Excluded conflicting proposal {id}.")),
+            Ok(_) => notices.push(format!("Excluded conflicting suggestion {id}.")),
             Err(_) => notices.push(format!("RecordSuggestion {id} is no longer pending. Using saved data.")),
         }
     }
     if !plans.is_empty() {
         project.stage(&plans).map_err(|e| e.to_string())?;
-        notices.push(format!("Preview includes {} unaccepted proposals.", plans.len()));
+        notices.push(format!("Preview includes {} unaccepted suggestions.", plans.len()));
     }
     let mut result = view.preview(&project, current, cancel)?;
     result.warnings.extend(notices);

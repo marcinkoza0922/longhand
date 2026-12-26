@@ -148,14 +148,14 @@ context = "SceneEditor && (mode == normal || mode == select) > Input"
 "leader c s" = "scene_editor::AddSuggestion"
 "leader c r" = "scene_editor::ReplyToComment"
 "leader c d" = "scene_editor::ResolveComment"
-"leader c a" = "scene_editor::ApplySuggestion"
-"leader c x" = "scene_editor::RejectSuggestion"
+"leader c a" = "workspace::AcceptSuggestion"
+"leader c x" = "workspace::RejectSuggestion"
 "leader c D" = "scene_editor::DeleteAnnotation"
 "leader c l" = "scene_editor::LinkSelectionToEntity"
 "leader c n" = "scene_editor::DontLinkHere"
 "leader c u" = "scene_editor::RemoveLinkOverride"
 "leader A" = "picker::Annotations"
-# The bottom panel: `leader r` opens Project review, `leader d` starts at spelling and grammar.
+# `leader r` opens Issues, `leader d` starts at spelling and grammar.
 # `] r` and `[ r` go to the next and previous item to review.
 "leader r" = "workspace::OpenIssues"
 "leader d" = "workspace::ShowDiagnostics"
@@ -234,9 +234,7 @@ context = "EntitySheetView"
 # The bottom panel: j and k move, h and l switch tabs, Enter opens the
 # selected row; in History `s` switches between the document and the
 # whole project, `d` switches the diff, `r` restores the selected version
-# and `u` undoes the selected agent task; `a` accepts and `x` rejects the
-# selected proposal (as
-# `leader c a` and `leader c x` do for a suggestion).
+# and `u` undoes the selected agent task.
 context = "BottomPanel"
 
 [section.bindings]
@@ -310,12 +308,12 @@ context = "TimelineView"
 ":" = "picker::Commands"
 
 [[section]]
-# The findings: j and k move, `g g` and `g e` go to the ends; Ctrl+D and Ctrl+U move by a page.
+# Issues: j and k move, `g g` and `g e` go to the ends; Ctrl+D and Ctrl+U move by a page.
 context = "IssuesView"
 
 [section.bindings]
-"a" = "workspace::AcceptReviewSuggestion"
-"x" = "workspace::RejectReviewSuggestion"
+"a" = "workspace::AcceptSuggestion"
+"x" = "workspace::RejectSuggestion"
 "j" = "issues_view::SelectNext"
 "k" = "issues_view::SelectPrevious"
 "g g" = "issues_view::SelectFirst"

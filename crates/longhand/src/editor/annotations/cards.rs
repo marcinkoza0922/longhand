@@ -14,7 +14,7 @@ use super::super::SceneEditor;
 use super::super::links::Target;
 use super::super::revision::is_mark;
 use super::{
-    ApplySuggestion, ClearDraftMark, DeleteAnnotation, RejectSuggestion, RemoveLinkOverride, ReplyToComment,
+    AcceptSuggestion, ClearDraftMark, DeleteAnnotation, RejectSuggestion, RemoveLinkOverride, ReplyToComment,
     ResolveComment, is_open_note,
 };
 
@@ -167,7 +167,7 @@ impl SceneEditor {
                 let buttons = h_flex()
                     .pt_1()
                     .gap_1()
-                    .child(self.card_button("annotation-apply", "Accept", &ApplySuggestion, window, cx, {
+                    .child(self.card_button("annotation-apply", "Accept", &AcceptSuggestion, window, cx, {
                         let id = id.clone();
                         move |this, window, cx| this.apply_suggestion(&id, window, cx)
                     }))

@@ -1,6 +1,6 @@
 # Where the story views live
 
-Open each view from **View**, the command palette or the quick picker
+Open Issues from **Story** and the other views from **View**. Use the command palette or the quick picker
 (**Choose story view…**). The picker lists the five destinations together,
 including the number of open feedback items. Each opens in the editor area.
 This replaces the shared Story Tools row and dropdown from milestone 14.
@@ -15,7 +15,7 @@ This replaces the shared Story Tools row and dropdown from milestone 14.
 | [Issues](../../improvements/unified-review/issues-page.md) | Story › Issues or the fixed Editorial button under the binder tree. | F |
 | Progress | View › Progress | P |
 
-Start with `Ctrl+Alt+V` in Standard or `leader v` in Helix and Vim.
+Open Issues directly with `Ctrl+Shift+R` in Standard or `leader r` in Helix and Vim. For the view shortcuts start with `Ctrl+Alt+V` or `leader v`.
 Press the last key in the table to go directly to that view, or `V`
 to choose from the picker. Use the next letter without Shift.
 

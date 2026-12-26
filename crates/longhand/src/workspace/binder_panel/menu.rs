@@ -215,7 +215,7 @@ fn row_menu(
         Some(BinderRef::View(binder::StoryView::Issues)) => menu
             .menu("Open issues", Box::new(OpenIssues))
             .separator()
-            .menu("New finding from selection…", Box::new(NewFinding)),
+            .menu("Report issue…", Box::new(NewFinding)),
         Some(BinderRef::Calendar(_)) => match (ctx.calendar_renamable, ctx.calendar_deletable) {
             (true, true) => {
                 menu.menu("Rename…", Box::new(RenameItem)).separator().menu("Delete…", Box::new(DeleteItem))

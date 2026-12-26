@@ -96,11 +96,15 @@ fn compare_cancel_review_reopen_reject_apply_undo_and_repeat(cx: &mut TestAppCon
     run(cx, "ctrl-z ctrl-s");
     assert_eq!(text(&ws, cx), ORIGINAL);
     assert_eq!(count(&ws, cx), 1);
+    run(cx, "ctrl-shift-r ctrl-alt-x ctrl-s");
+    assert_eq!(count(&ws, cx), 0);
+    assert_eq!(text(&ws, cx), ORIGINAL);
     compare(&returned, cx);
     assert!(cx.debug_bounds("return-select").is_none());
     run(cx, "escape");
     let notes = Project::open(&root).unwrap().annotations(&id);
-    assert_eq!(notes.iter().map(|(a, _)| a.status).collect::<Vec<_>>(), [Status::Rejected, Status::Open]);
+    assert_eq!(notes.iter().map(|(a, _)| a.status).collect::<Vec<_>>(), [Status::Rejected, Status::Rejected]);
+    assert!(notes.iter().any(|(a, _)| a.author == "reader:Jo"));
     assert_eq!(fs::read(&returned).unwrap(), bytes);
 }
 

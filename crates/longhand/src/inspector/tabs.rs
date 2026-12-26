@@ -111,7 +111,7 @@ impl Section {
             Self::Stale => "Stale",
             Self::Revisions => "Previous edits",
             Self::Cuts => "Scene cuts",
-            Self::Findings => "Findings",
+            Self::Findings => "Issues",
             Self::Passages => "Passages",
             Self::Records => "Involved",
         }
@@ -134,7 +134,7 @@ impl Section {
             Self::Stale => "stale",
             Self::Revisions => "revisions",
             Self::Cuts => "cuts",
-            Self::Findings => "findings",
+            Self::Findings => "issues",
             Self::Passages => "passages",
             Self::Records => "records",
         }
@@ -291,7 +291,7 @@ impl Inspector {
                 InspectorTab::Details => "Scene metadata and fields",
                 InspectorTab::Story if story_alert => "Continuity, mentions and derived entries — warnings or stale items need attention",
                 InspectorTab::Story => "Continuity, Codex mentions, events and derived entries",
-                InspectorTab::Review if review_alert => "Check this scene’s findings and orphaned comments or suggestions",
+                InspectorTab::Review if review_alert => "Check this scene’s issues and orphaned comments or suggestions",
                 InspectorTab::Review => "Issues, comments, suggestions and previous edits in this scene",
             };
             let btn = crate::choice_button::tab((ElementId::from("inspector-tab"), tab.key()), tab.label(), active, cx)

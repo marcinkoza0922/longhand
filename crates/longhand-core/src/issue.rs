@@ -291,7 +291,7 @@ impl Issue {
 
     /// The file's text.
     pub fn to_toml(&self) -> crate::Result<String> {
-        toml::to_string(self).map_err(|e| crate::Error::serialize("finding", e))
+        toml::to_string(self).map_err(|e| crate::Error::serialize("issue", e))
     }
 
     /// Parse a finding's file. Its id must be the file's name, `id`.
@@ -319,7 +319,7 @@ pub fn id_base(summary: &str) -> Slug {
         words.push_str(word);
         words.push(' ');
     }
-    Slug::from_title(&words).unwrap_or_else(|| Slug::new("finding").expect("valid"))
+    Slug::from_title(&words).unwrap_or_else(|| Slug::new("issue").expect("valid"))
 }
 
 /// A finding and where its passages are.

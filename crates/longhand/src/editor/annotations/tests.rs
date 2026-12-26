@@ -16,7 +16,7 @@ use super::super::links::{Finder, HIDE_DELAY, HOVER_DELAY, Target};
 use super::super::marks::{Mark, MarkKind};
 use super::super::{Links, SceneEditor, SceneEditorEvent, ProseKind};
 use super::{
-    ApplySuggestion, DeleteAnnotation, DontLinkHere, NextAnnotation, PreviousAnnotation, RejectSuggestion,
+    AcceptSuggestion, DeleteAnnotation, DontLinkHere, NextAnnotation, PreviousAnnotation, RejectSuggestion,
     RemoveLinkOverride, ResolveComment,
 };
 use crate::codex::EntityCard;
@@ -234,7 +234,7 @@ fn applying_a_suggestion_is_one_undo_step(cx: &mut TestAppContext) {
     let (all, ids) = annotated(TEXT, vec![(suggestion("quay"), 14..21), (comment("Tide?"), 27..31)]);
     let (editor, cx) = editor(cx, TEXT, all);
     set_cursor(&editor, cx, 16);
-    cx.dispatch_action(ApplySuggestion);
+    cx.dispatch_action(AcceptSuggestion);
     cx.run_until_parked();
     assert_eq!(text(&editor, cx), "Mara left the quay. The tide was out.");
     assert_eq!(status_of(&editor, cx, &ids[0]), Status::Applied);
@@ -263,7 +263,7 @@ fn applying_a_suggestion_is_one_undo_step(cx: &mut TestAppContext) {
     // Undone again, then applied again by hand: a new step.
     undo(cx);
     set_cursor(&editor, cx, 16);
-    cx.dispatch_action(ApplySuggestion);
+    cx.dispatch_action(AcceptSuggestion);
     cx.run_until_parked();
     assert_eq!(status_of(&editor, cx, &ids[0]), Status::Applied);
     undo(cx);
@@ -279,7 +279,7 @@ fn undo_puts_a_suggestion_back_on_its_text_whatever_the_replacement(cx: &mut Tes
         let (all, ids) = annotated(TEXT, vec![(suggestion(replacement), 14..21)]);
         let (editor, cx) = editor(&mut app, TEXT, all);
         set_cursor(&editor, cx, 16);
-        cx.dispatch_action(ApplySuggestion);
+        cx.dispatch_action(AcceptSuggestion);
         cx.run_until_parked();
         let applied = TEXT.replacen("harbour", replacement, 1);
         assert_eq!(text(&editor, cx), applied);

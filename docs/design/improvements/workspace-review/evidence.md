@@ -168,7 +168,7 @@ fields to scroll and two different card sizes.*
 ## Small windows and export
 
 ~~~sh
-cargo xtask shot --size 940x640 --panel review
+cargo xtask shot --size 940x640 view:issues
 cargo xtask shot --size 1024x690 --keys 'ctrl-shift-h'
 cargo xtask shot --size 1024x690 --export docx
 ~~~

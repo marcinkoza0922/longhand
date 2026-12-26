@@ -48,7 +48,7 @@ Commands:
                              opening a window.
                              ITEM is a binder id: scene:<id>, entity:<id>, type:<id>,
                              note:<path>, research:<path>,
-                             event:<id>, fact:<id>, thread:<id>, finding:<id>,
+                             event:<id>, fact:<id>, thread:<id>, issue:<id>,
                              calendar:<id>, or view:timeline, view:knowledge,
                              view:threads, view:issues, view:progress,
                              manuscript:corkboard, manuscript:outline,
@@ -70,7 +70,7 @@ Commands:
       --window               Open a real window and shoot that with Spectacle (KDE), for
                              the title bar, the desktop's scaling or animations
       --annotation ID        In a scene, show this annotation with its hover card
-                             (finding:<id>: that finding's first passage)
+                             (issue:<id>: that issue's first passage)
                              (sets LONGHAND_SHOW_ANNOTATION for the app)
       --keys KEYS            Press these keys a second after opening (and after
                              --annotation): keystrokes separated by spaces, text in
@@ -84,7 +84,7 @@ Commands:
                              top left, under its title bar (sets LONGHAND_HOVER)
       --config FILE          Start with FILE as config.toml, in a private
                              XDG_CONFIG_HOME (default: the writer's own config)
-      --panel TAB            Show the bottom panel at a tab: review or diagnostics
+      --panel TAB            Show the bottom panel at a tab: search or highlights
       --theme NAME           Use this color theme (set through a private XDG_CONFIG_HOME,
                              so your own config isn't read; with --config, set in a copy
                              of it); may be repeated: one shot per theme and item

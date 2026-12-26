@@ -109,9 +109,9 @@ fn commands_that_cannot_run_are_dimmed_and_last(cx: &mut TestAppContext) {
         "(Add comment…)",
 
         "(Reply to comment…)",
-        "(Accept selected suggestion in Issues)",
+        "(Accept suggestion)",
         "(Reopen scene review)",
-        "(Delete finding…)",
+        "(Delete issue…)",
     ] {
         assert!(all[dimmed..].contains(&elsewhere.to_owned()), "{elsewhere} can't run in a scene: {all:?}");
     }
@@ -154,7 +154,7 @@ fn a_command_that_is_not_dimmed_does_not_ask_for_a_selection(cx: &mut TestAppCon
     select(&workspace, 0..0, cx);
     let all = section(&listed(cx), "All commands");
     cx.simulate_keystrokes("escape");
-    for title in ["Edit type", "Choose note template…", "Move note to Codex…", "Restore selected version…", "Dismiss finding…"] {
+    for title in ["Edit type", "Choose note template…", "Move note to Codex…", "Restore selected version…", "Dismiss issue…"] {
         assert!(all.contains(&format!("({title})")), "{title} is dimmed: {all:?}");
     }
 }

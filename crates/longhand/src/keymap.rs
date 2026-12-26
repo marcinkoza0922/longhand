@@ -231,6 +231,24 @@ mod tests {
     }
 
     #[gpui::test]
+    fn retired_review_commands_cannot_bind_other_actions(cx: &mut TestAppContext) {
+        init(cx);
+        cx.update(|cx| {
+            let parsed = parse("keymap.toml", r#"
+                [[section]]
+                context = "Workspace"
+                [section.bindings]
+                "ctrl-r" = "workspace::ShowReview"
+                "ctrl-f" = "workspace::OpenFindings"
+                "ctrl-a" = "workspace::AcceptProposal"
+                "ctrl-x" = "scene_editor::ApplySuggestion"
+            "#, "space", cx);
+            assert!(parsed.bindings.is_empty());
+            assert_eq!(parsed.problems.len(), 4);
+        });
+    }
+
+    #[gpui::test]
     fn bad_entries_are_reported_and_skipped(cx: &mut TestAppContext) {
         init(cx);
         cx.update(|cx| {

@@ -208,7 +208,7 @@ impl Project {
                         files.insert(format!("thread:{thread}"));
                     }
                     StoryReference::Issue { finding, .. } => {
-                        files.insert(format!("finding:{finding}"));
+                        files.insert(format!("issue:{finding}"));
                     }
                     StoryReference::Scene { scene, .. } => {
                         files.insert(format!("scene:{scene}"));

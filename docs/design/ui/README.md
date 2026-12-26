@@ -2,7 +2,7 @@
 
 - [Style guide](style-guide.md) covers visual and interaction patterns.
 - [UI audit](style-audit.md) records fixes and how to check them.
-- [Views](views/README.md): corkboard, outline and the story views; the binder, inspector and Issues for story records; findings.
+- [Views](views/README.md): corkboard, outline and the story views; the binder, inspector and Issues for story records and feedback.
 - [Binder](binder.md) covers add buttons and drag and drop.
 - [Side-by-side panes](side-by-side.md) covers splitting, focus and closing.
 - [Back and Forward](back-and-forward.md) explains navigation history.
@@ -25,8 +25,8 @@ bottom panel closed, and Clean page on.
 - **Left: Binder.** Switched between three tabs (**Manuscript**, **Codex**,
   **Notes**) so only one domain is shown at a time; typing in **Filter**
   searches across all three. Rows stay free of per-row word counts and
-  stale text; they have a "+" and can be [dragged](binder.md). Editorial
-  documents and Findings open from the menus. See [story view destinations](views/story-switcher.md).
+  stale text; they have a "+" and can be [dragged](binder.md). The fixed Editorial
+  row opens Issues. See [story view destinations](views/story-switcher.md).
 - **Center: The editor area.** Scenes, entity sheets, the
   [manuscript](views/manuscript.md) as a whole, and the timeline, knowledge
   and thread views, one at a time or [two side by
@@ -43,8 +43,8 @@ bottom panel closed, and Clean page on.
   **Fields**), **Story** (relevance-filtered Continuity, entities mentioned
   grouped by top-level type, ambiguous names, events shown, and derived
   items collapsed unless stale), and **Review** (orphaned annotations,
-  findings, comments and suggestions, revision marks and closed notes). For
-  an entity or story record: whether it is stale, the scenes that mention it
+  issues, comments and suggestions, previous edits and closed notes). For
+  a Codex entry, Review shows its feedback. For an entry or story record, Details shows whether it is stale, the scenes that mention it
   in reading order, and what refers to it, capped per section/group with an
   inline filter when long. Section collapse choices are kept in `ui.toml`.
 - **Issues** opens in the editor with a fixed button below the binder tree.
@@ -103,18 +103,20 @@ The app, its messages and the manual say (milestone 19):
 | Mark reviewed | Mark confirmed |
 | Spelling and grammar | Diagnostics |
 | Continuous draft | Read |
-| Scene review | Review in the inspector |
+| Review | Scene review in the inspector |
+| Issue | Finding |
+| Suggestion | Proposal |
 | Issues | Project review and Findings |
 | Start writing… | Quick start |
 | Customize project… | New project… |
 
 - **Continuous draft** lets the writer edit consecutive scenes on one page.
   **Review mode** shows the collated book with review tools and sidebars.
-- **Scene review** follows the selected scene. **Issues** gathers
-  items across the project, plus spelling and grammar for the open document.
+- **Review** follows the selected scene or entry. **Issues** gathers
+  feedback, stale records and spelling and grammar in the selected scope.
 - **Style sheet** is the writer's [editorial document](../improvements/editorial-guidelines.md) for spellings and conventions. An item in the Codex is still an entry.
 - For several possible kinds, use a name that fits the action (“The
-  original was deleted” in a proposal) or list the kinds.
+  original was deleted” in a suggestion) or list the kinds.
 - The old words are search keywords in the palette and the manual, so "new
   entity" still finds **New entry…**, and `:entity` still runs it.
 - Command names (`workspace::NewEntity`), key contexts (`EntitySheet`), files
@@ -137,10 +139,9 @@ The app, its messages and the manual say (milestone 19):
 | Detach without deleting the underlying item | **Remove** | E.g. export cover, link override, thread link (`Remove from thread`). |
 | Empty a filter, selection, or mark | **Clear** | `Clear filter`, `Clear mark`, `Clear selection`. |
 | Drop unsaved edits or a draft | **Discard** | `Discard changes`. |
-| Approve or turn down a proposal | **Accept** / **Reject** | In Issues. |
-| Approve or turn down a suggestion | **Apply** / **Reject** | In annotation cards and Scene review. |
+| Decide a suggestion | **Accept** / **Reject** | In Issues, Review and annotation cards. |
 | Decide a previous edit | **Keep change** / **Revert change** | In Issues and Review. |
-| Close out a comment or fixed finding | **Resolve** | Findings that aren't a problem use **Dismiss**. |
+| Close out a comment or fixed issue | **Resolve** | Issues that aren't a problem use **Dismiss**. |
 | Mark an agent-authored item as checked | **Mark reviewed** | `workspace::MarkConfirmed` (`agent` → `confirmed`). |
 | Clear staleness after checking changed scenes | **Mark up to date** | `workspace::MarkUpToDate` (distinct from **Mark reviewed**). |
 | Bring back a saved version or cut | **Restore** | `Restore passage`, `Restore version`, `Restore from History`. |

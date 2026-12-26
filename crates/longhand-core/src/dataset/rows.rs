@@ -138,7 +138,7 @@ pub(super) fn collect(p: &Project, q: &Query) -> Result<Input, String> {
         Source::Events => story::events(p, &selected, shared, &mut input)?,
         Source::Threads => story::threads(p, &places, &mut input)?,
         Source::Knowledge => story::knowledge(p, &selected, q.scope, &mut input)?,
-        Source::Findings => {
+        Source::Issues => {
             for placed in p.findings() {
                 let f = placed.finding();
                 let mut seen = BTreeSet::new();
@@ -146,8 +146,10 @@ pub(super) fn collect(p: &Project, q: &Query) -> Result<Input, String> {
                 if !shared && !scenes.iter().any(|scene| selected.contains(scene)) {
                     continue;
                 }
+                let mut seen = BTreeSet::new();
+                let entries = f.entries.iter().map(|e| &e.entry).filter(|id| seen.insert(*id)).collect::<Vec<_>>();
                 input.add(Link::record(&f.id), json!({
-                    "finding": f.id, "scenes": scenes, "kind": f.kind.key(),
+                    "issue": f.id, "scenes": scenes, "entries": entries, "kind": f.kind.key(),
                     "author": f.author, "status": f.status.key(), "summary": f.summary,
                 }))?;
             }

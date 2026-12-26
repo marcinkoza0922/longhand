@@ -1,5 +1,7 @@
 # Draft formatting (milestone 33, done)
 
+[Unified review](unified-review/README.md) supersedes the feedback workflow, vocabulary and tool names in this historical description.
+
 Mara reads a letter printed in blue ink. Later chapters quote the same
 letter. The writer should be able to change the typeface once for every
 extract, italicize one word and highlight a sentence to check tomorrow.

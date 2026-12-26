@@ -115,6 +115,34 @@ fn the_dialog_starts_from_config_and_the_project(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn exporting_at_draft_and_complete_preserves_status_without_feedback(cx: &mut TestAppContext) {
+    use longhand_core::{Project, Slug, levels::Stage};
+    let (_dir, root, workspace, cx) = setup_with_root(cx);
+    let scene = Slug::new("untitled-scene").unwrap();
+    let status = Project::open(&root).unwrap().scene(&scene).unwrap().meta().status;
+    cx.simulate_input("The ship came in.");
+    for stage in [Stage::Draft, Stage::Complete] {
+        if stage == Stage::Complete {
+            let mut project = Project::open(&root).unwrap();
+            let manifest = fs::read_to_string(root.join("longhand.toml")).unwrap();
+            let text = longhand_core::manifest::set_key(&manifest, "manuscript.stage", Some(&stage.key().into())).unwrap();
+            project.write_manifest_text(&text).unwrap();
+            workspace.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
+            cx.run_until_parked();
+        }
+        let dialog = open_dialog(&workspace, cx);
+        dialog.update(cx, |dialog, cx| dialog.set_format(Format::Markdown, cx));
+        let folder = export_as(stage.key(), cx);
+        let text = fs::read_to_string(folder.join(format!("{}.md", stage.key()))).unwrap();
+        assert!(text.contains("The ship came in."));
+        let project = Project::open(&root).unwrap();
+        assert_eq!(project.effective_stage(None), stage);
+        assert_eq!(project.scene(&scene).unwrap().meta().status, status);
+        assert!(project.review(None).0.is_empty());
+    }
+}
+
+#[gpui::test]
 fn markdown_exports_to_the_projects_exports_folder(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup_with_root(cx);
     let config = tempfile::tempdir().unwrap();

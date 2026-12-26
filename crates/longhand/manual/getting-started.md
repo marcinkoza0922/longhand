@@ -45,7 +45,7 @@ When you return to a novel, Longhand opens the item you had open, with the curso
 ## The sample novel
 <!-- keywords: example, demo, tutorial, tour, try out, Harbour, reset sample -->
 
-To see what a novel looks like in Longhand before you have one of your own, choose **Open the sample novel** on the welcome screen or in the **Help** menu. It opens "Harbour": five scenes with their characters and places, a timeline in a calendar of its own, threads, facts and findings, comments and suggestions, and some weeks of writing sessions.
+To see what a novel looks like in Longhand before you have one of your own, choose **Open the sample novel** on the welcome screen or in the **Help** menu. It opens "Harbour": five scenes with their characters and places, a timeline in a calendar of its own, threads, facts and issues, comments and suggestions, and some weeks of writing sessions.
 
 Try commands and edit the sample freely. Longhand keeps your changes between visits. To start over, run **Reset sample novel…** from the [command palette](keyboard.md#the-command-palette). Resetting permanently deletes your changes and the sample’s history. Your other projects are unaffected.
 
@@ -92,7 +92,7 @@ A document is open in one pane at a time, so opening it again takes you to its p
 ### Back and forward
 <!-- keywords: go back, return, previous, history, navigation, mouse buttons, where was I -->
 
-After following a name, a search result or a finding, {workspace::Back} takes you back to where you were, with the cursor at the same place, and {workspace::Forward} returns. So do the side buttons of a mouse, and **Back** and **Forward** in the **Go** menu. Each pane has its own.
+After following a name, a search result or an issue, {workspace::Back} takes you back to where you were, with the cursor at the same place, and {workspace::Forward} returns. So do the side buttons of a mouse, and **Back** and **Forward** in the **Go** menu. Each pane has its own.
 
 On the welcome screen, use the mouse’s side buttons to go back and forward through the manual. If you opened the manual from Settings, Back goes through the pages you visited before returning to Settings.
 

@@ -1,5 +1,7 @@
 # Findings (milestone 14)
 
+[Unified review](../../improvements/unified-review/README.md) supersedes the feedback workflow, vocabulary and tool names in this historical description.
+
 An agent reads the novel and finds **plot holes, loose ends,
 contradictions, unexplained plot points** and similar problems, and links
 every passage involved, **without suggesting fixes**. The writer decides

@@ -82,7 +82,7 @@ Clear formatting, Use Theme Colors on Screen · Quote (`Ctrl+Alt+Q`), Scene Brea
 Mode (`Ctrl+Alt+Z`),
 Review Mode, Typewriter Scrolling (panels, modes and typewriter scrolling
 are checked while active), Marks ▸ Hide All Marks (`Ctrl+Alt+H`),
-Entry Links, Comments, Suggestions, Findings, Previous Edits, Spelling and
+Entry Links, Comments, Suggestions, Issues, Previous Edits, Spelling and
 Grammar, Zoom ▸ Zoom In (`Ctrl+=`), Zoom Out (`Ctrl+-`), Reset Zoom
 (`Ctrl+0`) · Color Theme… (`Ctrl+K Ctrl+T`), Keymap ▸ Standard, Helix, Vim
 (checked: the active one).
@@ -102,7 +102,7 @@ Mentions…, Mark Reviewed (`Ctrl+Alt+Enter`), Mark Up to Date · Highlight (`Ct
 Spelling and Grammar (`Ctrl+Shift+D`), Mark Scene Reviewed, Reopen Scene Review,
 Next Scene to Review,
 Report Issue…, Add to Issue…, Resolve Issue, Dismiss Issue…, Reopen Issue, Delete Issue…,
-Accept Suggestion in Issues, Reject Suggestion in Issues,
+Accept Suggestion, Reject Suggestion,
 Agent ▸ (Undo Agent Task…, Open Agent, Choose Agent… · Agent Instructions…) · Edit Structure…, Manage
 Schemas…, Explore Manuscript Datasets….
 

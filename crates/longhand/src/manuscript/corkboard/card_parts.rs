@@ -29,9 +29,9 @@ pub(super) fn render_signals(id: &Slug, signals: SceneSignals, cx: &App) -> Opti
     let mut parts = Vec::new();
     if signals.findings > 0 {
         parts.push(if signals.findings == 1 {
-            "1 open finding".to_owned()
+            "1 open issue".to_owned()
         } else {
-            format!("{} open findings", signals.findings)
+            format!("{} open issues", signals.findings)
         });
     }
     if signals.notes > 0 {

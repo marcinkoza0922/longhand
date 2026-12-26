@@ -2,6 +2,25 @@
 
 use super::*;
 
+#[test]
+fn obsolete_review_views_keep_their_original_text_and_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = crate::sample::create(dir.path()).unwrap();
+    assert!(View::parse("version=1\nid='audit'\nname='My review'\nsource='issues'").is_ok());
+    let views = project.root().join("views");
+    std::fs::create_dir_all(&views).unwrap();
+    for query in ["source='findings'", "source='reviews'\ncolumns=['pass']"] {
+        let text = format!("version=1\nid='audit'\nname='My review'\n{query}");
+        let path = views.join("audit.toml");
+        std::fs::write(&path, &text).unwrap();
+        let saved = project.views().unwrap().into_iter().find(|v| v.id == slug("audit")).unwrap();
+        let message = saved.definition.unwrap_err();
+        assert!(message.contains("My review") && message.contains("new view"), "{message}");
+        assert_eq!(saved.text, text);
+        assert_eq!(std::fs::read_to_string(path).unwrap(), text);
+    }
+}
+
 fn slug(s: &str) -> Slug {
     Slug::new(s).unwrap()
 }

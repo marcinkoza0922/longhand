@@ -26,7 +26,7 @@ new material.
    returned and current text together. Never guess at a replacement
    when the target moved or disappeared.
 
-## Bring selected items into Project review
+## Bring selected items into Issues
 
 Create only the writer’s chosen [comments and suggestions](../file-formats/annotations.md).
 Keep their attribution, the associated export and a stable identity for

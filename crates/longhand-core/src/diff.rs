@@ -34,12 +34,14 @@ pub struct Diff {
     pub hunks: Vec<Hunk>,
     /// Unchanged lines after the last hunk, not shown.
     pub skipped_after: usize,
+    /// For conflicting suggestions, show what changed between filing and review.
+    pub since_filing: Option<Box<Diff>>,
 }
 
 impl Diff {
     /// Nothing differs (as far as the diff shows).
     pub fn is_empty(&self) -> bool {
-        self.fields.is_empty() && self.hunks.is_empty()
+        self.fields.is_empty() && self.hunks.is_empty() && self.since_filing.is_none()
     }
 }
 
@@ -237,17 +239,19 @@ impl Project {
             Target::Entity(_) => {
                 // Keep the proposal's original field set visible even if another
                 // writer changed a value or edited an unrelated field.
-                let mut changes=entity(&proposal.base,&proposal.proposed);
-                let latest=entity(&proposal.base,&current);
-                for field in &mut changes.fields {
-                    if let Some(other)=latest.fields.iter().find(|f|f.key==field.key){
-                        let original=field.old.as_deref().unwrap_or("None");
-                        let value=other.new.as_deref().unwrap_or("None");
-                        field.old=Some(format!("Original · {original}\nCurrent · {value}"));
-                    }
+                let mut changes = entity(&proposal.base, &proposal.proposed);
+                let mut latest = entity(&proposal.base, &current);
+                latest.fields.retain(|f| changes.fields.iter().any(|change| change.key == f.key));
+                if changes.hunks.is_empty() {
+                    latest.hunks.clear();
                 }
-                if !changes.hunks.is_empty() && !latest.hunks.is_empty() {
-                    changes.hunks=entity(&current,&proposal.proposed).hunks;
+                if !latest.is_empty() {
+                    let mut proposed = entity(&current, &proposal.proposed);
+                    proposed.fields.retain(|f| changes.fields.iter().any(|change| change.key == f.key));
+                    changes.fields = proposed.fields;
+                    changes.hunks = proposed.hunks;
+                    changes.skipped_after = proposed.skipped_after;
+                    changes.since_filing = Some(Box::new(latest));
                 }
                 changes
             },

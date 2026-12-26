@@ -15,6 +15,7 @@ use crate::ui_state::UiStateStore;
 use crate::workspace::{AUTOSAVE_DELAY, Workspace};
 use longhand_core::review::{Outcome, ReviewKey};
 use std::rc::Rc;
+mod workflow;
 
 const MARA: &str = "codex/characters/mara-voss.md";
 const MARA_TEXT: &str =
@@ -165,7 +166,10 @@ fn a_narrow_review_keeps_the_diff_and_both_decisions_visible(cx: &mut TestAppCon
     let (_dir, _root, _workspace, cx) = setup(cx);
     run(cx, "ctrl-alt-i");
     cx.simulate_resize(size(px(940.), px(640.)));
-    run(cx, "ctrl-shift-r end enter");
+    run(cx, "ctrl-shift-r end");
+    run(cx, "ctrl-alt-a");
+    assert!(cx.debug_bounds("review-row-0").is_some());
+    run(cx, "enter");
     let comparison = cx.debug_bounds("comparison").unwrap();
     assert!(comparison.size.width >= px(280.));
     for selector in ["proposal-accept", "proposal-reject", "diff-field-role"] {
@@ -252,17 +256,6 @@ fn accepting_and_rejecting_proposals(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_replaced_proposal_requires_a_new_comparison(cx: &mut TestAppContext) {
-    let (_dir, root, workspace, cx) = setup(cx);
-    run(cx, "ctrl-shift-r end");
-    propose(&root, "p-1a2b", &PROPOSED.replace("Grey eyes.", "Blue eyes."));
-    run(cx, "ctrl-alt-a");
-    assert_eq!(fs::read_to_string(root.join(MARA)).unwrap(), MARA_TEXT);
-    assert!(Project::open(&root).unwrap().proposal("p-1a2b").is_ok());
-    assert!(notice(&workspace, cx).unwrap().contains("Review it again"));
-}
-
-#[gpui::test]
 fn accepting_over_a_changed_record_preserves_edits(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     workspace.update_in(cx, |ws, window, cx| ws.open_entity(slug("mara-voss"), true, window, cx));
@@ -292,6 +285,11 @@ fn accepting_over_a_changed_record_preserves_edits(cx: &mut TestAppContext) {
 
     let row = selected(&workspace, cx);
     let p = row.proposal.as_ref().unwrap();
+    let project = Project::open(&root).unwrap();
+    let comparison = project.proposal_diff(&p.reviewed);
+    let earlier = comparison.since_filing.unwrap();
+    assert!(!earlier.hunks.is_empty());
+    assert!(!comparison.hunks.is_empty());
     assert_eq!(
         p.state,
         longhand_core::record_suggestion::RecordSuggestionState::TargetChanged

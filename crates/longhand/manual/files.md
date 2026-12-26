@@ -6,12 +6,12 @@ and history together. Longhand recognizes a project by the `longhand.toml`
 file inside, even if you rename the folder. For a single file you can
 send or back up, [export a project archive](export.md#project-archives).
 
-New projects use **format 13**. Findings live in `issues/` and proposals in
+New projects use **format 13**. Issues live in `issues/` and suggestions in
 `suggestions/`. A text suggestion keeps the original passage alongside
 its current position, so you can check a change even after editing the scene.
 
 Longhand opens formats 4 through 13. Opening a project or changing your
-screen font leaves the format alone. Saving a finding, proposal or text
+screen font leaves the format alone. Saving an issue, suggestion or text
 suggestion upgrades an older project to format 13.
 
 Formats 4 and 5 use HTML scenes, with [series](structure.md#writing-a-series)
@@ -48,7 +48,7 @@ removes the named pass settings.
 | `codex/events/<id>.md` | Events (first-class Codex entries: YAML frontmatter + prose notes). |
 | `codex/facts/<id>.toml` | Tracked facts: who knows what, and from when. |
 | `threads/<id>.toml` | Plot threads. |
-| `issues/<id>.toml` | Problems found in the story: contradictions, plot holes, loose ends (see [Findings](story.md#issues)). |
+| `issues/<id>.toml` | Problems found in the story: contradictions, plot holes, loose ends (see [Issues](story.md#issues)). |
 | `annotations/<scene>.jsonl` | Comments, suggestions, link overrides, previous edits, reminders, cuts and scene versions, one per line. |
 | `entry-annotations/<entry>.jsonl` | Comments and text suggestions on a Codex entry, its fields or Notes. |
 | `suggestions/<id>.toml` | Proposed changes to the Codex and Story, including accepted and rejected changes. |
@@ -182,7 +182,7 @@ project works with all the usual tools. The commands for it are under **File
 - when you quit, or open another project;
 - before deleting a scene, an entry, a type, an event, a fact, a thread or a
   calendar, and before replacing all, restoring a version or accepting an
-  agent's proposal, so what was there stays in the history (if that commit
+  agent's suggestion, so what was there stays in the history (if that commit
   fails, nothing is changed and the status bar says so);
 - when you change an ID, rename a note or move a note or folder, so you
   can follow each change of path in History,

@@ -68,7 +68,7 @@ quotes and scene breaks. Plain text notes keep all punctuation visible.
 <!-- keywords: marks hidden, hide annotations, underlines, gutter, ruler -->
 
 Press {workspace::ToggleCleanPage} or choose **View › Marks › Hide All Marks**
-to hide or show entry links, comments, suggestions, findings, previous edits
+to hide or show entry links, comments, suggestions, issues, previous edits
 and spelling and grammar marks in both panes. New projects start with Clean
 page on so you can write without distraction. The icons beside the text and
 the ticks on the scrollbar disappear while it is on; marks still follow your

@@ -93,7 +93,7 @@ impl RecordSuggestion {
 
     /// The proposal as its file's text.
     pub fn to_toml(&self) -> Result<String> {
-        toml::to_string_pretty(self).map_err(|e| Error::serialize("proposal", e))
+        toml::to_string_pretty(self).map_err(|e| Error::serialize("suggestion", e))
     }
 
     /// The file a proposal lives in, relative to the project root.
@@ -131,7 +131,7 @@ impl Project {
                 Ok(p) if p.id == stem => out.push(p),
                 Ok(p) => problems.push(Problem {
                     path,
-                    message: format!("the proposal's id is {:?}, but its file is named {stem}.toml", p.id),
+                    message: format!("the suggestion's id is {:?}, but its file is named {stem}.toml", p.id),
                 }),
                 Err(e) => problems.push(Problem { path, message: e.to_string() }),
             }
@@ -158,13 +158,13 @@ impl Project {
         Slug::new(id)?;
         let path = self.root().join(RecordSuggestion::file_path(id));
         if !path.is_file() {
-            return Err(Error::Invalid(format!("no proposal {id}")));
+            return Err(Error::Invalid(format!("no suggestion {id}")));
         }
         let proposal = read_proposal(&crate::fsutil::checked_path(self.root(), &format!("suggestions/{id}.toml"))?)?;
         if proposal.status.open() == proposal.decided_at.is_some() {
             return Err(Error::Invalid("The decision and its date disagree.".into()));
         }
-        if proposal.id != id { return Err(Error::Invalid("The proposal id does not match its file.".into())); }
+        if proposal.id != id { return Err(Error::Invalid("The suggestion id does not match its file.".into())); }
         Ok(proposal)
     }
 
@@ -249,7 +249,7 @@ impl Project {
             }
             return self.finish_decision(proposal, Decision::Accepted);
         }
-        let missing = || Error::Invalid(format!("what proposal {id} changes no longer exists; reject it instead"));
+        let missing = || Error::Invalid(format!("what suggestion {id} changes no longer exists; reject it instead"));
         match &proposal.target {
             Target::Field { .. } | Target::FieldValue { .. } | Target::View(_) => {
                 return self.accept_planning(std::slice::from_ref(proposal));
@@ -258,7 +258,7 @@ impl Project {
             Target::EntityType(target) => {
                 self.entity_type(target).ok_or_else(missing)?;
                 let ty: EntityType = toml::from_str(&proposal.proposed)
-                    .map_err(|e| Error::Invalid(format!("proposal {id} isn't a valid entity type: {e}")))?;
+                    .map_err(|e| Error::Invalid(format!("suggestion {id} isn't a valid entity type: {e}")))?;
                 self.save_entity_type(target, ty)?;
             }
             Target::Event(target) => self.accept_record_proposal::<crate::story::Event>(proposal, target)?,
@@ -274,13 +274,13 @@ impl Project {
         let id = &proposal.id;
         let kind = R::KIND.key();
         let current = self.record::<R>(target).ok_or_else(|| {
-            Error::Invalid(format!("the {kind} proposal {id} changes no longer exists; reject it instead"))
+            Error::Invalid(format!("the {kind} suggestion {id} changes no longer exists; reject it instead"))
         })?;
         let provenance = current.provenance();
         let mut record: R = crate::story::records::from_toml(&proposal.proposed)
-            .map_err(|e| Error::Invalid(format!("proposal {id} isn't a valid {kind}: {e}")))?;
+            .map_err(|e| Error::Invalid(format!("suggestion {id} isn't a valid {kind}: {e}")))?;
         if record.id() != target {
-            return Err(Error::Invalid(format!("proposal {id} changes the id of {target}; only the writer can do that")));
+            return Err(Error::Invalid(format!("suggestion {id} changes the id of {target}; only the writer can do that")));
         }
         record.set_provenance(provenance);
         self.validate_story_suggestion(&record)?;
@@ -398,6 +398,6 @@ mod tests {
         let (_dir, mut project, id) = project();
         let proposal = propose(&project, &id, "---\nid: someone-else\ntype: character\nname: Mara\n---\n");
         assert!(project.accept_proposal(&proposal.id).is_err());
-        assert_eq!(project.proposals().0.len(), 1, "a refused proposal stays");
+        assert_eq!(project.proposals().0.len(), 1, "a refused suggestion stays");
     }
 }

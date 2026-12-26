@@ -71,7 +71,7 @@ the writer hesitates over what will change or which book will go out.
 - [Chapter and scene templates](chapter-and-scene-templates.md) (milestone 34, done) covers shared definitions, book defaults, chapter openings and scene markers.
 - [Revision progress](revision-progress.md) (milestone 35, done) counts a day spent cutting and reviewing.
 - [Submissions](submissions.md) (milestone 36, done) selects, previews and records a sample for an agent or reader.
-- [Returned drafts](returned-drafts.md) (milestone 37, done) brings comments and proposed edits from a returned DOCX into Project review.
+- [Returned drafts](returned-drafts.md) (milestone 37, done) brings comments and proposed edits from a returned DOCX into Issues.
 - [Renaming from the Codex](codex-renaming.md) (milestone 38, done) lets the writer choose which linked mentions to change.
 - [Research and history](research-and-history.md) (milestone 39, done) shows reference files in the binder and follows renamed files in History and changed-source review.
 - [Fetch and merge](fetch-and-merge.md) (milestone 40, done) previews incoming work and resolves conflicts with local changes.

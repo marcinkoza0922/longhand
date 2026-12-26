@@ -251,7 +251,7 @@ impl Render for Inspector {
                     Subject::Section(info) => info.level.as_str(),
                     Subject::Entity(_) => "Entry",
                     Subject::Record(info) => info.kind,
-                    Subject::Finding(_) => "Finding",
+                    Subject::Finding(_) => "Issue",
                     Subject::None | Subject::Scene(_) => "Inspector",
                 };
                 h_flex()

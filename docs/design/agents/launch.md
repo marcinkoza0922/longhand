@@ -5,7 +5,7 @@
 While revising *Arrival*, the writer wants to check who knows about the
 letter. They open their usual agent in *Harbour*, ask the question there,
 and return to the same sentence in Longhand. If they ask for changes,
-the existing [Project review](proposals.md) and [History](../version-control/milestone-9.md#history)
+[Issues](../improvements/unified-review/issues-page.md) and [History](../version-control/milestone-9.md#history)
 show the agent’s work through MCP.
 
 Longhand prepares the project and opens the chosen tool on explicit request.
@@ -22,7 +22,7 @@ Use a small, neutral split button immediately before **Panel** in the
 with either pane active and the binder closed.
 
 ```text
-524 words    Today 318 / 600                 2 proposals    Open agent ▾    Panel
+524 words    Today 318 / 600                 Issues    Open agent ▾    Panel
 ```
 
 1. **First use** opens a short chooser. Show the project name and folder,
@@ -167,7 +167,7 @@ at setup and in the manual.
 4. **Check each combination.** Record OS and client version. From a cold
    start and with a different novel open, confirm the folder, instructions,
    skills and `project_info`. Use a sample novel to verify a proposal in
-   Project review, attribution in History and unchanged prose. Repeat after
+   Issues, attribution in History and unchanged prose. Repeat after
    declining trust and after removing the default executable. Check keyboard
    access, Escape, narrow windows, both themes and both panes. Update the
    Agents, Files and Configuration manual chapters and the design references

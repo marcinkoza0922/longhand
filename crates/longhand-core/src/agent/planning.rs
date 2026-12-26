@@ -51,7 +51,7 @@ impl RecordSuggestion {
     pub fn review_data(&self) -> Result<ReviewData> {
         let raw =
             self.extra.get("review").and_then(toml::Value::as_str).ok_or_else(|| invalid("Missing review data"))?;
-        serde_json::from_str(raw).map_err(|e| invalid(format!("Invalid proposal evidence. {e}")))
+        serde_json::from_str(raw).map_err(|e| invalid(format!("Invalid suggestion evidence. {e}")))
     }
 
     pub fn explanation(&self) -> String {
@@ -106,7 +106,7 @@ impl Project {
             proposed,
             extra,
         };
-        let path = self.proposal_target_path(&draft).ok_or_else(|| invalid("Unknown proposal target."))?;
+        let path = self.proposal_target_path(&draft).ok_or_else(|| invalid("Unknown suggestion target."))?;
         draft.path = super::rel_string(&path);
         Ok(draft)
     }
@@ -157,7 +157,7 @@ impl Project {
 
     fn pending_fields(&self, ids: &[Slug]) -> Result<Vec<RecordSuggestion>> {
         if ids.len() > 256 {
-            return Err(invalid("Preview at most 256 proposals."));
+            return Err(invalid("Preview at most 256 suggestions."));
         }
         ids.iter()
             .map(|id| {

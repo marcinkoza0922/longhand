@@ -198,8 +198,8 @@ and the feedback you want.
 Choose **Story › Issues** ({workspace::OpenIssues}) and filter by
 **Suggestions**. Select a change to compare the original and proposed
 values. The comparison marks removals with `−` and additions with `+`.
-Choose **Accept** ({workspace::AcceptReviewSuggestion}) or **Reject**
-({workspace::RejectReviewSuggestion}). See [Issues](story.md#issues)
+Choose **Accept** or **Reject**. In Issues, press Ctrl+Alt+A or Ctrl+Alt+X
+in Standard, or A or X in Helix and Vim. See [Issues](story.md#issues)
 for discussion, navigation and filters.
 
 - **Accept** saves any open edits first. For a Codex entry, Longhand applies

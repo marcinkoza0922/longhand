@@ -484,7 +484,7 @@ pub use novel_settings::OpenNovelSettings;
 pub use pane::{ClosePane, OpenToSide};
 pub use places::{Back, Forward};
 pub use research::LargeFiles;
-pub use review::{ShowDiagnostics, ToggleBottomPanel};
+pub use review::{AcceptSuggestion, RejectSuggestion, ShowDiagnostics, ToggleBottomPanel};
 pub use search::FindInProject;
 pub use snapshots::{SaveSnapshot, ShowSnapshots};
 pub use split_merge::{MergeWithNextScene, SplitScene};

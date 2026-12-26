@@ -9,8 +9,8 @@
 # its filter field is `Binder > Input`, the tree `Binder > Tree`),
 # SceneEditor (the prose editor, in scenes and in entity sheets),
 # EntitySheet (an entity's form and prose), TypeEditor (an entity type),
-# Inspector (the right panel), BottomPanel (Project review, History and
-# Search, under the editor), Search (the bottom panel's Search tab: its
+# Inspector (the right panel), IssuesView (feedback and checks),
+# BottomPanel (Highlights and Search below the editor, also used by History), Search (the bottom panel's Search tab: its
 # results `SearchResults`, its fields `SearchQuery > Input` and
 # `SearchReplace > Input`), Manual (the manual: its page and chapter list are
 # `Manual > ManualPage`, its search field `ManualSearch > Input`, its search
@@ -61,7 +61,7 @@ context = "Workspace"
 "ctrl-alt-i" = "workspace::ToggleInspector"
 "ctrl-alt-1" = "workspace::ToggleFormattingToolbar"
 "ctrl-alt-2" = "workspace::ToggleEditorialToolbar"
-# Project review includes spelling and grammar for the open document.
+# Issues includes spelling and grammar for the open document.
 "ctrl-4" = "workspace::FocusBottomPanel"
 "ctrl-alt-j" = "workspace::ToggleBottomPanel"
 "ctrl-shift-r" = "workspace::OpenIssues"
@@ -77,7 +77,7 @@ context = "Workspace"
 "ctrl-alt-e" = "workspace::NewEntity"
 "ctrl-alt-enter" = "workspace::MarkConfirmed"
 # The Story document: Ctrl+Alt+V, then T (timeline), K (knowledge), G
-# (threads), F (findings) or P (progress); V drops down the list of views.
+# (threads), F (issues) or P (progress); V drops down the list of views.
 # The Manuscript document, likewise: C (corkboard), O (outline), R (continuous draft).
 "ctrl-alt-v t" = "workspace::OpenTimeline"
 "ctrl-alt-v k" = "workspace::OpenKnowledge"
@@ -180,8 +180,8 @@ context = "SceneEditor"
 "ctrl-alt-shift-m" = "scene_editor::AddSuggestion"
 "ctrl-alt-r" = "scene_editor::ReplyToComment"
 "ctrl-alt-d" = "scene_editor::ResolveComment"
-"ctrl-alt-a" = "scene_editor::ApplySuggestion"
-"ctrl-alt-x" = "scene_editor::RejectSuggestion"
+"ctrl-alt-a" = "workspace::AcceptSuggestion"
+"ctrl-alt-x" = "workspace::RejectSuggestion"
 "ctrl-alt-." = "scene_editor::NextAnnotation"
 "ctrl-alt-," = "scene_editor::PreviousAnnotation"
 "ctrl-alt-k" = "scene_editor::LinkSelectionToEntity"
@@ -285,8 +285,7 @@ context = "InspectorValue > Input"
 
 [[section]]
 # The bottom panel: move through the list, open the selected row, switch
-# tabs; accept or reject the selected proposal (as Apply and Reject do for
-# a suggestion in the editor). Escape returns to the editor.
+# tabs. Escape returns to the editor.
 context = "BottomPanel"
 
 [section.bindings]
@@ -327,15 +326,13 @@ context = "TimelineView"
 "escape" = "workspace::FocusBinder"
 
 [[section]]
-# The findings: move through them; Enter goes to the selected one's first
-# passage, or shows and hides what is under a heading. `s` switches the
-# status shown, `t` picks a kind, `i` keeps to the open scene. Escape
-# returns to the binder.
+# Issues: Enter opens a source or shows details in a narrow pane.
+# `s` switches status, `t` picks a type, `i` toggles the current document.
 context = "IssuesView"
 
 [section.bindings]
-"ctrl-alt-a" = "workspace::AcceptReviewSuggestion"
-"ctrl-alt-x" = "workspace::RejectReviewSuggestion"
+"ctrl-alt-a" = "workspace::AcceptSuggestion"
+"ctrl-alt-x" = "workspace::RejectSuggestion"
 "up" = "issues_view::SelectPrevious"
 "down" = "issues_view::SelectNext"
 "home" = "issues_view::SelectFirst"

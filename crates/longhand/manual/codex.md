@@ -347,7 +347,7 @@ a replacement. Otherwise, use **Add comment…**, **Suggest change…** or
 **Report issue…** on the focused field or the whole entry. Check the target
 in the dialog. A proposed field change uses a separate copy of the controls.
 For an entry, edit the proposed values and Notes together. Choose **Suggest**
-to save the proposal or **Cancel** to discard it.
+to save the suggestion or **Cancel** to discard it.
 
 Review the proposed values in the inspector or choose **Show in Issues**.
 **Accept** applies the changes together. If a proposed value has changed,
@@ -425,7 +425,7 @@ same.
 <!-- keywords: review mentions, update manuscript, replace name, change surname, rename character, aliases, field link, find in project -->
 
 When you edit a Codex entry and click **Save** (or press `Ctrl+S`, rename
-the entry in the binder, or accept an agent proposal that alters it), Longhand
+the entry in the binder, or accept an agent suggestion that alters it), Longhand
 checks whether any altered name, alias, or linked field appears in your
 manuscript. If nothing linked is affected, **Save** writes the entry and
 returns quietly to View mode. Otherwise, the **Update manuscript** dialog
