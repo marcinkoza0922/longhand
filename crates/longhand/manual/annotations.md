@@ -20,8 +20,12 @@ want to mark and release to save the highlight. Drag again to mark
 another passage. Right-click, press `Escape` or click **Highlighter** again to stop.
 
 Click the swatch beside **Highlighter** to choose a color. Gold is selected
-by default. Paint over the same words to change their color. Undo and redo
-work one stroke at a time.
+by default. Drag across any part of a highlight to change its color.
+Painting within a highlight of the same color leaves it alone. Paint the
+gap between two highlights of the same color to join them.
+
+While **Highlighter** is on, hold `Shift` and click a highlight to erase it.
+Undo and redo work one stroke or erasure at a time.
 
 Open **Highlights** in the bottom panel to browse passages by color. Choose
 **Current scene** or **Project**. Click a passage or select it and press

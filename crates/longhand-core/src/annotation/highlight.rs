@@ -67,27 +67,21 @@ impl Annotation {
 
 type Snapshot = (Annotation, Option<Range<usize>>);
 
-/// Only the affected record, so undo cannot roll back unrelated annotations.
+/// One stroke can change several records. Check all of them before replay.
 #[derive(Clone, Debug)]
 pub struct HighlightChange {
-    id: String,
-    before: Option<Snapshot>,
-    after: Option<Snapshot>,
+    before: Vec<Snapshot>,
+    after: Vec<Snapshot>,
+    range: Range<usize>,
 }
 
 impl HighlightChange {
     pub fn removed(&self) -> bool {
-        self.after.is_none()
+        self.after.is_empty()
     }
 
-    /// The source range affected by this change, including the former
-    /// range when a highlight has been removed.
     pub fn range(&self) -> &Range<usize> {
-        self.after
-            .iter()
-            .chain(&self.before)
-            .find_map(|(_, r)| r.as_ref())
-            .expect("one side is a placed highlight")
+        &self.range
     }
 
     pub fn replay(&self, notes: &mut SceneAnnotations, undo: bool) -> bool {
@@ -96,14 +90,20 @@ impl HighlightChange {
         } else {
             (&self.before, &self.after)
         };
-        let current = notes.get(&self.id);
-        if current != expected.as_ref().map(|(a, _)| a) {
+        if expected.iter().any(|(a, _)| notes.get(&a.id) != Some(a))
+            || target.iter().any(|(a, _)| {
+                notes.get(&a.id).is_some() && !expected.iter().any(|(old, _)| old.id == a.id)
+            })
+        {
             return false;
         }
-        if let Some((mark, range)) = target {
+        for (a, _) in expected {
+            if !target.iter().any(|(new, _)| new.id == a.id) {
+                notes.remove(&a.id);
+            }
+        }
+        for (mark, range) in target {
             notes.restore_mark(mark, range);
-        } else {
-            notes.remove(&self.id);
         }
         true
     }
@@ -120,6 +120,75 @@ impl SceneAnnotations {
             .min_by_key(|(_, r)| r.len())
     }
 
+    pub fn erase_highlight(&mut self, at: usize) -> Option<HighlightChange> {
+        let (mark, range) = self.highlight_at(&(at..at))?;
+        let range = range.clone();
+        let mark = mark.clone();
+        self.remove(&mark.id);
+        Some(HighlightChange {
+            before: vec![(mark, Some(range.clone()))],
+            after: Vec::new(),
+            range,
+        })
+    }
+
+    /// Recolor whole marks touched by the stroke and join adjoining marks
+    /// of the resulting color, including chains from older drafts.
+    fn paint(&mut self, stroke: Range<usize>, prose: &str, color: HighlightColor) -> Option<HighlightChange> {
+        let mut candidates: Vec<_> = self.iter()
+            .filter(|(a, _)| a.is_highlight())
+            .filter_map(|(a, r)| Some((a, r?)))
+            .filter(|(a, r)| !r.is_empty() && (a.highlight_color() == color
+                || (r.start < stroke.end && stroke.start < r.end)))
+            .collect();
+        let mut range = stroke;
+        let mut before = Vec::new();
+        loop {
+            let count = candidates.len();
+            candidates.retain(|(a, r)| {
+                if r.start > range.end || r.end < range.start {
+                    return true;
+                }
+                range.start = range.start.min(r.start);
+                range.end = range.end.max(r.end);
+                before.push(((*a).clone(), Some((*r).clone())));
+                false
+            });
+            if count == candidates.len() {
+                break;
+            }
+        }
+        if prose.get(range.clone())?.trim().is_empty() {
+            return None;
+        }
+        before.sort_by_key(|(_, r)| r.as_ref().map(|r| r.start));
+        let id = if let Some(((first, old), rest)) = before.split_first() {
+            if rest.is_empty() && old.as_ref() == Some(&range) && first.highlight_color() == color {
+                return None;
+            }
+            let id = first.id.clone();
+            for (mark, _) in rest {
+                self.remove(&mark.id);
+            }
+            if old.as_ref() != Some(&range) {
+                self.place(&id, range.clone(), prose);
+            }
+            if first.highlight_color() != color {
+                self.update(&id, |mark| mark.set_highlight_color(color));
+            }
+            id
+        } else {
+            let mut mark = Annotation::new(Kind::ReaderHighlight, AUTHOR_HUMAN);
+            mark.set_highlight_color(color);
+            self.add(mark, Some(range.clone()), prose)
+        };
+        Some(HighlightChange {
+            before,
+            after: vec![(self.get(&id)?.clone(), Some(range.clone()))],
+            range,
+        })
+    }
+
     /// Toggle with the last pen color, or choose a color to add or recolor.
     pub fn highlight(
         &mut self,
@@ -128,28 +197,23 @@ impl SceneAnnotations {
         pen: HighlightColor,
         choice: Option<HighlightColor>,
     ) -> Option<HighlightChange> {
-        let existing = self.highlight_at(&selection);
-        let before = existing.map(|(a, r)| (a.clone(), Some(r.clone())));
-        let id = if let Some((a, _)) = &before {
+        if let Some((mark, range)) = self.highlight_at(&selection) {
+            let range = range.clone();
             if let Some(color) = choice {
-                if a.highlight_color() == color {
-                    return None;
-                }
-                self.update(&a.id, |mark| mark.set_highlight_color(color));
-            } else {
-                self.remove(&a.id);
+                return self.paint(range, prose, color);
             }
-            a.id.clone()
-        } else {
-            if prose.get(selection.clone())?.trim().is_empty() {
-                return None;
-            }
-            let mut note = Annotation::new(Kind::ReaderHighlight, AUTHOR_HUMAN);
-            note.set_highlight_color(choice.unwrap_or(pen));
-            self.add(note, Some(selection), prose)
-        };
-        let after = self.get(&id).map(|a| (a.clone(), self.range(&id)));
-        Some(HighlightChange { id, before, after })
+            let mark = mark.clone();
+            self.remove(&mark.id);
+            return Some(HighlightChange {
+                before: vec![(mark, Some(range.clone()))],
+                after: Vec::new(),
+                range,
+            });
+        }
+        if selection.is_empty() {
+            return None;
+        }
+        self.paint(selection, prose, choice.unwrap_or(pen))
     }
 
     pub fn place_highlight(&mut self, id: &str, range: Range<usize>, prose: &str) -> Option<HighlightChange> {
@@ -159,9 +223,9 @@ impl SceneAnnotations {
         }
         self.place(id, range.clone(), prose);
         Some(HighlightChange {
-            id: id.to_owned(),
-            before: Some((note, None)),
-            after: Some((self.get(id)?.clone(), Some(range))),
+            before: vec![(note, None)],
+            after: vec![(self.get(id)?.clone(), Some(range.clone()))],
+            range,
         })
     }
 }
@@ -169,6 +233,28 @@ impl SceneAnnotations {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn highlight_strokes_recolor_and_bridge_in_one_undo_step() {
+        let mut notes = SceneAnnotations::default();
+        let prose = "Mara and Jo";
+        let blue = HighlightColor::Blue;
+        let gold = HighlightColor::Gold;
+        notes.highlight(0..4, prose, gold, None).unwrap();
+        notes.highlight(1..3, prose, blue, Some(blue)).unwrap();
+        assert_eq!(notes.highlight_at(&(0..4)).unwrap().0.highlight_color(), blue);
+        assert!(notes.highlight(1..3, prose, blue, Some(blue)).is_none());
+        notes.highlight(9..11, prose, blue, None).unwrap();
+        let bridge = notes.highlight(4..9, prose, blue, Some(blue)).unwrap();
+        assert_eq!(notes.iter().count(), 1);
+        assert!(notes.highlight_at(&(0..11)).is_some());
+        assert!(bridge.replay(&mut notes, true));
+        assert!(notes.highlight_at(&(0..4)).is_some());
+        assert!(notes.highlight_at(&(9..11)).is_some());
+        assert!(bridge.replay(&mut notes, false));
+        assert!(notes.erase_highlight(6).is_some());
+        assert!(notes.is_empty());
+    }
 
     #[test]
     fn custom_ink_survives_save_and_reopen() {

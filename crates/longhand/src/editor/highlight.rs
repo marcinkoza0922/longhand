@@ -12,7 +12,7 @@ use gpui_kit::component::menu::DropdownMenu as _;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, Theme, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use longhand_core::annotation::HighlightColor;
+use longhand_core::annotation::{HighlightChange, HighlightColor};
 
 use super::SceneEditor;
 
@@ -171,6 +171,14 @@ impl SceneEditor {
                         .read(cx)
                         .text_bounds()
                         .is_some_and(|b| b.contains(&event.position));
+                    if over_text && event.button == MouseButton::Left && event.modifiers == Modifiers::shift() {
+                        let at = e.state.read(cx).index_for_mouse_position(event.position).0;
+                        if let Some(change) = e.annotations.annotations.erase_highlight(at) {
+                            e.record_highlight(change, cx);
+                        }
+                        cx.stop_propagation();
+                        return;
+                    }
                     e.highlighter.start = (plain && over_text).then_some(event.position);
                     cx.notify();
                 }))
@@ -270,6 +278,10 @@ impl SceneEditor {
         else {
             return;
         };
+        self.record_highlight(change, cx);
+    }
+
+    fn record_highlight(&mut self, change: HighlightChange, cx: &mut Context<Self>) {
         let step = self.state.update(cx, |s, _| s.push_undo_marker());
         self.annotations.highlights.insert(step, change);
         self.annotations_changed(cx);

@@ -76,6 +76,15 @@ fn highlighter_paints_repeatedly_until_escape(cx: &mut TestAppContext) {
     assert_eq!(inspect(cx), (Some(HighlightColor::Gold), None, 4..4));
     drag_text(&ws, 0..4, cx);
     assert_eq!(inspect(cx).0, Some(HighlightColor::Gold));
+    let inside = ws.read_with(cx, |ws, cx| {
+        ws.annotated_editor(cx).unwrap().read(cx).state().read(cx).range_to_bounds(&(0..4)).unwrap().center()
+    });
+    cx.simulate_click(inside, Modifiers::shift());
+    cx.run_until_parked();
+    assert_eq!(inspect(cx).0, None);
+    cx.simulate_keystrokes("ctrl-z");
+    cx.run_until_parked();
+    assert_eq!(inspect(cx).0, Some(HighlightColor::Gold));
     click("highlight-color", cx);
     click("swatch-Sky", cx);
     cx.run_until_parked();

@@ -98,8 +98,10 @@ to prose, changes no style and never appears in a manuscript export.
 
 - **Highlighter** switches on a marker pointer over prose. Drag to preview
   a stroke in the chosen color. Release to save it and clear the selection.
-  A click alone leaves no mark. Painting the same passage again recolors
-  it or leaves it alone. Keep the tool on for more strokes. Click it again
+  A click alone leaves no mark. A stroke recolors each highlight it overlaps
+  and joins touching highlights of the resulting color. Painting within a
+  single highlight of the same color leaves it alone. Shift+click erases
+  the shortest highlight under the pointer. Keep the tool on for more strokes. Click it again
   or right-click or press `Escape` to stop before leaving Review mode.
 - The swatch and **Highlight color…** offer eight presets. Gold is the
   default. Remember the pen color for the session. **View › Marks › Highlights**
@@ -112,7 +114,7 @@ to prose, changes no style and never appears in a manuscript export.
   each change at once and keeps its own undo and redo history across
   scenes, including placement of unplaced highlights. Leaving or
   recompiling the book ends this history. Replay checks the source
-  and saved annotation and changes only the affected record.
+  and saved annotation and changes only the affected records.
 - **Highlights** lists the passage, color and scene. Show the same marks
   when the writer returns to editing.
 

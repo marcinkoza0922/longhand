@@ -125,7 +125,10 @@ fn review_highlighter_paints_with_the_chosen_pen(cx: &mut TestAppContext) {
         assert_eq!(notes.iter().next().unwrap().0.highlight_color(), HighlightColor::Rgb(0x86D9B2));
         assert!(ws.review_mode.open.as_ref().unwrap().range().is_none());
     });
-    keys(cx, "ctrl-z escape");
+    cx.simulate_click(start, Modifiers::shift());
+    cx.run_until_parked();
+    assert!(ws.read_with(cx, |ws, _| ws.project.annotations(&scene).is_empty()));
+    keys(cx, "ctrl-z ctrl-z escape");
     drag(start, end, cx);
     ws.read_with(cx, |ws, _| {
         assert!(ws.project.annotations(&scene).is_empty());
