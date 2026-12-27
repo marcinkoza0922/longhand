@@ -24,8 +24,8 @@ impl Overview {
         true
     }
 
-    pub fn section(&self, book: &Manuscript, section: &SectionRow) -> Body {
-        match self.content(book, Some(&section.level)).0.as_str() {
+    pub fn section(&self, _book: &Manuscript, section: &SectionRow) -> Body {
+        match self.text.as_str() {
             "titles" => Body::Titles,
             "synopsis" => Body::Synopsis,
             "threads" => threads(&section.threads),
@@ -40,7 +40,7 @@ impl Overview {
         {
             return Body::Link(from.clone(), format!("Back to {}", origin.label), scene.meta.synopsis.clone());
         }
-        match self.content(book, None).0.as_str() {
+        match self.text.as_str() {
             "titles" => Body::Titles,
             "synopsis" => Body::Synopsis,
             "threads" => threads(&scene.threads),
@@ -111,7 +111,7 @@ impl Manuscript {
 
 #[cfg(test)]
 mod tests {
-    use super::{Manuscript, Overview, Slug};
+    use super::{Manuscript, Slug};
     use longhand_core::Project;
 
     #[test]
@@ -127,8 +127,6 @@ mod tests {
         project.save_scene_prose(&gap, "Three words here.").unwrap();
         project.save_scene_prose(&payoff, "The answer.").unwrap();
         project.set_section_synopsis(&chapter, "A question.").unwrap();
-        let full = Manuscript::of(&project, &Default::default());
-        assert_eq!(Overview::default().level(&full), Some(&Slug::new("chapter").unwrap()));
         let book = Manuscript::in_section(&project, &Default::default(), Some(&chapter));
         assert!(book.scene(&payoff).is_none());
         assert_eq!(book.distance(&setup, &payoff).as_deref(), Some("3 words and 1 scene between"));

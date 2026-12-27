@@ -15,7 +15,7 @@ or edit consecutive scenes in **Continuous draft**.
 - **Startup**: `corkboard` and `outline` are among [what opens with a
   project](../README.md#startup).
 - Each opens at the scene the writer comes from.
-- **Scope** stays on the same book, act, part or chapter across Continuous
+- **Scope** stays on the same folder or manuscript root across Continuous
   draft, Corkboard and Outline. In Corkboard or Outline, use breadcrumbs
   or ↑ to go up. Choose → or double-click a section to see its children.
 
@@ -29,14 +29,14 @@ or edit consecutive scenes in **Continuous draft**.
   The workspace saves edits after the same pause as inspector edits.
 - Views retain scroll, selection and sorting. UI state stores sorting.
 
-## Filtering scenes
+## Filtering items
 
 On the corkboard, outline and Threads in Scenes mode, **Filter** (`F`) opens a searchable dropdown
 of POVs and threads in use, statuses and **Missing synopsis**. Combine
-one of each. Each new choice previews how many scenes would match.
+one of each. Each new choice previews how many items would match.
 The dropdown stays open while the writer makes multiple choices. Uncheck
 a choice or remove it with **×** in the summary. The summary shows the
-filters and how many scenes match, with **Clear** (`Shift+F`) even when
+filters and how many items match, with **Clear** (`Shift+F`) even when
 none match. **Legend** (`T`) pairs thread dots with names and a click
 on a name toggles that thread. Matching uses IDs and includes threads
 inherited through events.
@@ -48,14 +48,20 @@ contains for text, inclusive bounds for dates and numbers, and distinguish
 No and empty lists from Missing. If a definition disappears, name the
 field so its filter can be cleared.
 
+**Hint** matches the assigned hint on a folder or document, including Scene
+or no hint. **Missing synopsis** checks the item's own synopsis. POV, status
+and thread require document data. Search visits the entire subtree in binder
+order. Outline includes ancestor rows for context and counts only matches.
+**Show in folder** clears the shared filters and selects the item in its parent.
+
 Both views share the filters while the project is open, including when
 they are side by side. Continuous draft and the binder keep the whole book. Headings
 above a match keep their full word count. In manuscript order, between
 two matching scenes, a line gives the number of scenes skipped and their
 total words. Unplaced scenes have no distances. Sorting hides the gaps.
 
-Selection and keyboard navigation follow the visible scenes. When no
-scene matches, the binder selects the scope’s root. A field being typed in
+Selection and keyboard navigation follow the visible items. When no
+item matches, the binder selects the scope’s root. A field being typed in
 stays until editing ends, including a missing synopsis being filled in
 on the card, in the outline or in the inspector. New scene and binder
 undo clear the filters if needed to show the result. Moves use positions
@@ -66,45 +72,29 @@ The layout choices below and each view’s legend are kept in UI state
 
 ## Reading the plan
 
-Outline starts at the highest level with a synopsis, or scenes
-if there are no section synopses. It remembers a level per scope.
-The corkboard starts in **Contents** on entry or scope change. Overviews use
-the project's plural names. Open a section to see its children. The parent
-link selects that section again. Both views share selection, scope, text
-preferences and an inspector that starts closed independently of the editor.
+[Binder hierarchy](../../improvements/planning-hierarchy.md) defines both
+views. Each starts with the current folder's immediate children in binder
+order. **Unplaced** at the root opens documents outside the tree.
 
-**Synopses** (`V`) offers **Titles only**, fields for this level and a
-searchable list of levels and top-level sections. Remember the field independently for each level.
-The synopsis wraps in full, with higher levels reduced to headings. Scene
-references give the number of words and scenes strictly between endpoints
-in manuscript order. Filters temporarily show scenes and gaps, preserving
-the writer's earlier choice. Grouped boards and columns also show scenes.
+Switching from an expanded Outline row to Corkboard selects the direct child
+containing it. Returning restores the row unless the writer changed selection.
+The inspector starts closed independently of the editor. **Synopses** (`V`)
+offers **Titles only** and **Synopses** across both kinds of item.
 
 ## The corkboard
 
-In **Structure** and **Rows**, **Contents** shows the current folder’s direct
-children in binder order. Folder cards show their own synopsis, child count
-and draft words. **Synopses** and **Titles only** apply to both kinds of card.
-Choose **Scenes** to see all scenes, including **Unplaced** at the root.
-**Show in folder** opens a card’s actual parent and selects it. Filters,
-grouping and columns temporarily show scenes. Clearing the last override
-restores the chosen overview. Folding applies to overview headings.
+Folders show their own synopsis, child count and draft words. Documents
+can show opening prose. Both show their kind and exclusion status.
+Grouped boards and columns keep folders in a separate group. Lane drops
+update document metadata. **Structure** and **Rows** restore the board
+or the current search results.
 
 Each row takes the height of its tallest card. Size changes minimum width
 and spacing. Cards show title, chosen text and word count. Blank scene synopses
 can show the opening in italics. **Show scene metadata** adds health cues,
-clickable POV, status and threads, and goal progress. Each heading has a
-fold toggle, counts, drill-down, reading, add and delete actions. Empty
-folders retain the parent link and **+** for creating a document or folder.
+clickable POV, status and threads, and goal progress. Empty folders retain the parent link and **+** for creating a document or folder.
 
-- **Fold and unfold**: click a heading's chevron (`▸` / `▾`), press `Z` (or
-  `Left` / `Right` on a selected heading), or use **Collapse** (`Shift+Z`)
-  and **Expand all** (`Alt+Z`) to fold headings in place. Folded headings
-  show a single-row preview of hidden scenes or child sections (status dots,
-  finding cues, `+N more`); click to expand, or click a chip to expand and
-  select that item.
-- **Card level, sizes and Display**: pick **Contents**, **Parts**, **Chapters** or
-  **Scenes** in the toolbar (or **Display**), press `C` for **Compact**, `=`
+- **Sizes and Display** — press `C` for **Compact**, `=`
   and `-` to step **Compact / Medium / Large**, and open **Display** for
   card size, **Color cards by** (`S`: None, Status, POV, Thread — a 3 px left
   stripe), **Group by** (Structure, Status, POV, Thread), **Layout** (`M`:
@@ -123,12 +113,11 @@ folders retain the parent link and **+** for creating a document or folder.
   of a sibling to insert it before or after. Open the parent
   to reorder deeper items. Keyboard moves use full sibling order even
   under a filter. In grouped/Columns views, dragging into another Status, POV or Thread lane
-  updates it. Arrows move across cards, `[` / `]` jump between section
-  headings, `Backspace` steps up, and `Alt+Up`/`Alt+Down` or
+  updates it. Arrows move across cards, `Backspace` steps up, and `Alt+Up`/`Alt+Down` or
   `Ctrl+Shift+Left`/`Right` reorder.
 
 **Display › Card details…** (`D`) orders fields by card size. Point for the
-full value and click to edit. Narrow panes put folding under **More**.
+full value and click to edit.
 
 ## The outline
 
@@ -138,21 +127,27 @@ peer. **Titles only** drops the paragraph and bar. Left and right select the
 title or synopsis. **Table** in the content menu restores the columns.
 Column controls and sort shortcuts also enter the table.
 
-The table shows editable folders and indented scenes with Scene, Status,
+The table shows editable folders and indented documents with Title, Status,
 POV, Synopsis, Goal, Words, Time and Threads.
 
-- **Navigation** uses the same chevrons, breadcrumbs and drill-down actions
-  as Corkboard. Sections offer Open in Continuous draft, add and delete.
-  Scene rows offer delete on hover or selection.
+- **Navigation** — use a chevron or `Z` to expand or collapse a folder in
+  place. Folding an ancestor selects it if it hides the active row and
+  preserves nested expansion. **Collapse all** (`Shift+Z`) shows direct
+  children. **Expand all** (`Alt+Z`) shows the subtree. Narrow panes put
+  these controls under **More**. Expansion is remembered per scope for
+  the session. Enter opens the selected item.
+- **Moves** — drag before or after an actual sibling or use `Alt+Up` and
+  `Alt+Down`. An insertion after an expanded folder follows its entire subtree.
+  Filtered moves use the full sibling order. Sorting disables manual moves.
 - **Columns** (`C`) opens a checkbox dropdown at its button. Each choice
   updates the table and leaves the list open. Type to search or use arrows
   and Space. Escape or a click outside dismisses it. **Compact
-  outline** keeps Scene, Status, POV, Words and Threads. **Show all columns**
+  outline** keeps Title, Status, POV, Words and Threads. **Show all columns**
   restores the full table, and **Show thread legend** toggles the thread key
   below the header. The arrow keys skip hidden columns. Hiding the
   sorted column restores manuscript order. Scene fields start hidden.
   The heading arrow (`Shift+C`) opens move, resize and wrap commands.
-  The Scene column stays pinned when scrolling horizontally. The table
+  The Title column stays pinned when scrolling horizontally. The table
   scrolls to the active cell. Choices stay on the device for this project,
   including the position and width of hidden fields, keyed by the stable
   field key.
@@ -165,11 +160,9 @@ POV, Synopsis, Goal, Words, Time and Threads.
   correction. Leaving an invalid cell restores the previous value with
   an explanation. The word count is read-only.
 - **Sorting** is by a click on a column's title or `S`: up, down, then the
-  manuscript's order again. It changes the view, never the manuscript.
+  manuscript's order again. It sorts siblings within each folder.
   The sort and **Restore manuscript order** stay visible above the rows.
-  While sorted, each row shows the chapter below the scene title. Scenes with
-  nothing in the column come last both ways. The chapter name opens
-  the section. Sort scene fields by number, calendar time, choice order
+  Blank values come last both ways. Sort scene fields by number, calendar time, choice order
   or display name. Break ties in manuscript order.
 - A row keeps its place while one of its cells is edited, also when sorted by
   that column.

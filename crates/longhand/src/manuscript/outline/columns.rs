@@ -6,8 +6,8 @@ use gpui_kit::{AnyElement, Context, Window};
 use longhand_core::num::LossyFrom as _;
 
 use super::super::dropdown::{Dropdown, Host, Row};
-use super::super::model::{Manuscript, SceneRow};
-use super::OutlineView;
+use super::super::model::Manuscript;
+use super::{ItemRef, Line, OutlineView, Sort};
 use crate::story::StoryEvent;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -187,7 +187,7 @@ impl Column {
 
     pub fn label(self, _book: &Manuscript) -> &str {
         match self {
-            Self::Title => "Scene",
+            Self::Title => "Title",
             Self::Status => "Status",
             Self::Pov => "POV",
             Self::Synopsis => "Synopsis",
@@ -213,37 +213,88 @@ impl Column {
     }
 }
 
-/// The scenes' places in the list, sorted by a column. Equal ones stay in
-/// reading order, and those with nothing in the column come last either way.
-pub(super) fn sorted(book: &Manuscript, column: Column, descending: bool) -> Vec<usize> {
-    let mut rows: Vec<(usize, &SceneRow)> = book.scenes.iter().enumerate().collect();
-    let way = |order: Ordering| if descending { order.reverse() } else { order };
-    let text = |text: &str| Some(text.trim().to_lowercase()).filter(|text| !text.is_empty());
-    match column {
-        Column::Title => by(&mut rows, |scene| text(&scene.label), way),
-        Column::Status => by(&mut rows, |scene| Some(scene.meta.status), way),
-        Column::Pov => by(&mut rows, |scene| text(scene.pov.as_deref().unwrap_or_default()), way),
-        Column::Synopsis => by(&mut rows, |scene| text(&scene.meta.synopsis), way),
-        Column::Goal => by(&mut rows, |scene| scene.meta.goal_words, way),
-        Column::Words => by(&mut rows, |scene| Some(scene.words), way),
-        Column::Time => by(&mut rows, |scene| scene.when.span().map(|span| (span.start, span.end)), way),
-        Column::Threads => by(&mut rows, |scene| text(&thread_names(scene)), way),
-        Column::Location => by(&mut rows, |scene| text(scene.location.as_deref().unwrap_or_default()), way),
-        Column::Author => by(&mut rows, |scene| text(&scene.author), way),
+/// Sort siblings independently, then visit each folder before its children.
+/// Keep ties in Binder order and put missing values last in both directions.
+pub(super) fn sorted(
+    book: &Manuscript,
+    rows: Vec<Line>,
+    sort: Sort,
+    editing: Option<&ItemRef>,
+    previous: &[Line],
+) -> Vec<Line> {
+    let parent = |line: &Line| match line {
+        Line::Scene(ix) => book.scenes.get(*ix).and_then(|s| s.parent.as_ref()),
+        Line::Section(ix) => book.sections.get(*ix).and_then(|s| s.parent.as_ref()),
+        Line::Unplaced(_) | Line::Gap(_) => None,
+    };
+    let mut siblings = std::collections::BTreeMap::<_, Vec<Line>>::new();
+    for line in rows {
+        if matches!(line, Line::Scene(_) | Line::Section(_)) {
+            siblings.entry(parent(&line)).or_default().push(line);
+        }
     }
-    rows.into_iter().map(|(ix, _)| ix).collect()
+    for (folder, group) in &mut siblings {
+        sort_group(book, group, sort);
+        if let Some(edit) = editing
+            && let Some(new) = group.iter().position(|line| book.line_item(line).as_ref() == Some(edit))
+            && let Some(old) = previous.iter().filter(|line| parent(line) == *folder)
+                .position(|line| book.line_item(line).as_ref() == Some(edit))
+        {
+            let edited = group.remove(new);
+            group.insert(old.min(group.len()), edited);
+        }
+        group.reverse();
+    }
+    let mut stack = siblings.remove(&book.scope_id.as_ref()).unwrap_or_default();
+    let mut result = Vec::new();
+    while let Some(line) = stack.pop() {
+        if let Line::Section(ix) = line
+            && let Some(folder) = book.sections.get(ix)
+            && let Some(children) = siblings.remove(&Some(&folder.id))
+        {
+            stack.extend(children);
+        }
+        result.push(line);
+    }
+    result
 }
 
-pub(super) fn thread_names(scene: &SceneRow) -> String {
-    scene.threads.iter().map(|thread| thread.title.as_str()).collect::<Vec<_>>().join(", ")
+fn sort_group(book: &Manuscript, rows: &mut [Line], sort: Sort) {
+    let way = |order: Ordering| if sort.descending { order.reverse() } else { order };
+    let text = |text: &str| Some(text.trim().to_lowercase()).filter(|text| !text.is_empty());
+    let scene = |line: &Line| match line {
+        Line::Scene(ix) => book.scenes.get(*ix),
+        Line::Section(_) | Line::Gap(_) | Line::Unplaced(_) => None,
+    };
+    let folder = |line: &Line| match line {
+        Line::Section(ix) => book.sections.get(*ix),
+        Line::Scene(_) | Line::Gap(_) | Line::Unplaced(_) => None,
+    };
+    match sort.column {
+        Column::Title => by(rows, |l| scene(l).and_then(|s| text(&s.label)).or_else(|| text(&folder(l)?.title)), way),
+        Column::Status => by(rows, |l| Some(scene(l)?.meta.status), way),
+        Column::Pov => by(rows, |l| text(scene(l)?.pov.as_deref()?), way),
+        Column::Synopsis => by(rows, |l| {
+            scene(l).and_then(|s| text(&s.meta.synopsis)).or_else(|| text(&folder(l)?.synopsis))
+        }, way),
+        Column::Goal => by(rows, |l| scene(l)?.meta.goal_words, way),
+        Column::Words => by(rows, |l| scene(l).map(|s| s.words).or_else(|| Some(folder(l)?.draft_words)), way),
+        Column::Time => by(rows, |l| scene(l)?.when.span().map(|span| (span.start, span.end)), way),
+        Column::Threads => by(rows, |l| {
+            let threads = scene(l).map(|s| &s.threads).or_else(|| Some(&folder(l)?.threads))?;
+            text(&threads.iter().map(|t| t.title.as_str()).collect::<Vec<_>>().join(", "))
+        }, way),
+        Column::Location => by(rows, |l| text(scene(l)?.location.as_deref()?), way),
+        Column::Author => by(rows, |l| text(&scene(l)?.author), way),
+    }
 }
 
 fn by<K: Ord>(
-    rows: &mut [(usize, &SceneRow)],
-    key: impl Fn(&SceneRow) -> Option<K>,
+    rows: &mut [Line],
+    key: impl Fn(&Line) -> Option<K>,
     way: impl Fn(Ordering) -> Ordering,
 ) {
-    rows.sort_by(|(_, a), (_, b)| match (key(a), key(b)) {
+    rows.sort_by(|a, b| match (key(a), key(b)) {
         (Some(a), Some(b)) => way(a.cmp(&b)),
         (Some(_), None) => Ordering::Less,
         (None, Some(_)) => Ordering::Greater,
@@ -281,8 +332,13 @@ mod tests {
         project.delete_scene(&Slug::new("untitled-scene").unwrap()).unwrap();
         let book = Manuscript::of(&project, &Pending::new());
         let titles = |column, descending| {
-            let order = sorted(&book, column, descending);
-            order.into_iter().map(|ix| book.scenes[ix].meta.title.clone()).collect::<Vec<_>>()
+            let order = sorted(&book, book.lines.clone(), Sort { column, descending }, None, &[]);
+            order.into_iter()
+                .filter_map(|line| match line {
+                    Line::Scene(ix) => Some(book.scenes[ix].meta.title.clone()),
+                    Line::Section(_) | Line::Gap(_) | Line::Unplaced(_) => None,
+                })
+                .collect::<Vec<_>>()
         };
         assert_eq!(titles(Column::Title, true), ["Coast", "Bells", "Arrival"]);
         assert_eq!(titles(Column::Goal, false), ["Coast", "Arrival", "Bells"]);

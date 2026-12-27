@@ -34,7 +34,10 @@ impl Workspace {
                 let lacks = selection.lacks(command.name).or_else(|| self.command_lacks(&command, &focus, window, cx));
                 (command, lacks)
             })
-            .filter(|(command, lacks)| command.name != "manuscript_view::ShowInFolder" || lacks.is_none())
+            .filter(|(command, lacks)| {
+                !matches!(command.name, "manuscript_view::ShowInFolder" | "manuscript_view::ToggleUnplaced")
+                    || lacks.is_none()
+            })
             .collect();
         // Recently used first, most recent first, which settles ties between
         // equally good matches; the rest keep title order.
@@ -111,10 +114,18 @@ impl Workspace {
         let target = || self.target(cx);
         let (has, needs) = match name {
             "manuscript_view::ShowInFolder" => {
-                let available = matches!(self.manuscript(), Some(crate::manuscript::ManuscriptDoc::Corkboard(board))
-                    if board.read(cx).can_show_selected());
-                (available, "on a placed corkboard card")
+                use crate::manuscript::ManuscriptDoc;
+                let available = match self.manuscript() {
+                    Some(ManuscriptDoc::Corkboard(board)) => board.read(cx).can_show_selected(),
+                    Some(ManuscriptDoc::Outline(outline)) => outline.read(cx).can_show_selected(),
+                    Some(ManuscriptDoc::Threads(_) | ManuscriptDoc::Reading(_)) | None => false,
+                };
+                (available, "on a placed card or outline row")
             }
+            "manuscript_view::ToggleUnplaced" => (
+                matches!(self.pane.target(), Some(BinderRef::Manuscript(_))) && !self.project.unplaced_scenes().is_empty(),
+                "at the manuscript root with unplaced documents",
+            ),
             // With no scene open it asks which.
             "workspace::NewFinding" => {
                 (self.annotated_editor(cx).is_none() || self.has_passage(cx), "on some text in a scene")
@@ -158,7 +169,7 @@ impl Workspace {
                 (target().is_some_and(|item| has_id(&item)), "on an item with an ID")
             }
             "workspace::MoveItemUp" | "workspace::MoveItemDown" => {
-                let moves = self.can_step_board(name == "workspace::MoveItemUp", window, cx)
+                let moves = self.can_step_planning(name == "workspace::MoveItemUp", window, cx)
                     .unwrap_or_else(|| matches!(target(), Some(BinderRef::Scene(_) | BinderRef::Section(_))));
                 (moves, "on a scene or a section of the manuscript")
             }

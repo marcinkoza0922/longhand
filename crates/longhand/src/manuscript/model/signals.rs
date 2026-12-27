@@ -152,32 +152,17 @@ pub(super) fn chapter_targets(project: &Project) -> Vec<(Slug, String)> {
         .collect()
 }
 
-/// A human summary of a container's direct children, e.g. `"3 chapters"`, `"2 scenes"`, `"Empty"`.
-pub(super) fn summarize_children(project: &Project, direct: &[usize], containers: usize, scenes: usize) -> String {
-    let total = containers + scenes;
-    if total == 0 {
+/// Count direct children by kind, independently of their collation hints.
+pub(super) fn summarize_children(folders: usize, documents: usize) -> String {
+    if folders == 0 && documents == 0 {
         return "Empty".to_owned();
     }
-    let label = |file, fallback: &str| {
-        let mut items = direct.iter().filter_map(|ix| project.structure.sections.get(*ix))
-            .filter(|s| s.is_file(project.levels()) == file);
-        items.next().filter(|first| items.all(|s| s.level == first.level))
-            .map_or_else(|| fallback.to_owned(), |s| project.level_name(s).to_lowercase())
-    };
-    let container_name = label(false, "folder");
-    let leaf_name = label(true, "document");
-    let mut parts = Vec::new();
-    if containers > 0 {
-        let word = container_name.as_str();
-        let label = if containers == 1 { word.to_owned() } else { longhand_core::levels::plural(word) };
-        parts.push(format!("{containers} {label}"));
-    }
-    if scenes > 0 {
-        let word = leaf_name.as_str();
-        let label = if scenes == 1 { word.to_owned() } else { longhand_core::levels::plural(word) };
-        parts.push(format!("{scenes} {label}"));
-    }
-    parts.join(", ")
+    [(folders, "folder"), (documents, "document")]
+        .into_iter()
+        .filter(|(count, _)| *count > 0)
+        .map(|(count, kind)| format!("{count} {kind}{}", if count == 1 { "" } else { "s" }))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// What is looked up for every scene, worked out once.
@@ -241,6 +226,7 @@ impl<'a> Reader<'a> {
             .map(|id| self.project.entity(id).map_or_else(|| id.to_string(), |e| e.meta().name.clone()));
         let author = self.project.effective_author_for_scene(id, Some(&meta));
         Some(SceneRow {
+            hint: None,
             document: None,
             parent: None,
             excluded: false,

@@ -1,15 +1,18 @@
 //! The outline (`docs/design/ui/views/manuscript.md#the-outline`) for
-//! reading a single level or editing the whole tree as a table.
+//! reading or editing the expanded manuscript tree.
 
 mod columns;
 mod editing;
+mod dragging;
 mod layout;
 mod reading;
 mod render;
+mod tree;
+pub(crate) use tree::Expansion;
 mod section_row;
 mod state;
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 
 use gpui_kit::*;
 use longhand_core::{Project, Slug};
@@ -44,10 +47,10 @@ pub struct OutlineView {
     longest: usize,
     focus: FocusHandle,
     manuscript: Manuscript,
-    /// What is listed: the manuscript's visible lines, or its scenes sorted.
+    /// Visible rows, with each folder followed by its expanded children.
     rows: Vec<Line>,
-    /// Container section IDs whose children are currently collapsed.
-    collapsed: HashSet<Slug>,
+    expansion: Expansion,
+    unplaced: bool,
     sort: Option<Sort>,
     /// Includes hidden columns, so showing one restores its position.
     order: Vec<Column>,
@@ -63,6 +66,7 @@ pub struct OutlineView {
     list: ListState,
     editing: Option<Editing>,
     edit_error: Option<SharedString>,
+    insertion: Option<(ItemRef, bool)>,
 }
 
 impl EventEmitter<StoryEvent> for OutlineView {}
@@ -74,22 +78,18 @@ impl Host for OutlineView {
 }
 
 impl OutlineView {
-    pub fn new(project: &Project, pending: &Pending, scope: Option<&Slug>, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(project: &Project, pending: &Pending, scope: Option<&Slug>, expansion: Expansion, cx: &mut Context<Self>) -> Self {
         let manuscript = Manuscript::in_section(project, pending, scope);
-        let initial = manuscript
-            .scenes
-            .first()
-            .map(|scene| ItemRef::Scene(scene.id().clone()))
-            .or_else(|| manuscript.sections.first().map(|sec| ItemRef::Section(sec.id.clone())));
         let mut this = Self {
             overview: Overview::default(),
             table: false,
             longest: 0,
             focus: cx.focus_handle(),
-            selected: initial,
+            selected: None,
             manuscript,
             rows: Vec::new(),
-            collapsed: HashSet::new(),
+            expansion,
+            unplaced: false,
             sort: None,
             order: Column::ALL.into(),
             hidden: Vec::new(),
@@ -103,17 +103,15 @@ impl OutlineView {
             list: ListState::new(0, ListAlignment::Top, px(400.)),
             editing: None,
             edit_error: None,
+            insertion: None,
         };
         this.relist();
         this.ensure_selection();
         this
     }
 
-    pub(super) fn containing_section(&self, scene: &Slug) -> Option<Slug> {
-        if self.table { return None; }
-        let level = self.overview.level(&self.manuscript)?;
-        self.manuscript.ancestors_of(&ItemRef::Scene(scene.clone())).into_iter()
-            .find(|id| self.manuscript.section(id).is_some_and(|s| &s.level == level))
+    pub(super) fn selection(&self) -> Option<ItemRef> {
+        self.selected.clone()
     }
 
     pub fn selected(&self) -> Option<&Slug> {
@@ -131,7 +129,8 @@ impl OutlineView {
         let place = self.selected_row();
         let filtered = self.manuscript.planning.filters != manuscript.planning.filters;
         let scope_changed = self.manuscript.scope_id != manuscript.scope_id;
-        self.overview.enter(&self.manuscript, &manuscript);
+        self.expansion.prune(&manuscript);
+        self.unplaced &= !scope_changed && manuscript.has_unplaced();
         self.manuscript = manuscript;
         if self.editing.as_ref().is_some_and(|editing| !self.item_exists(&editing.target)) {
             self.editing = None;
@@ -147,22 +146,27 @@ impl OutlineView {
     }
 
     pub(super) fn rebuild(&mut self, place: Option<usize>, reset: bool, cx: &mut Context<Self>) {
+        self.insertion = None;
         self.relist();
         if self.selected_row().is_none() {
             let row = if reset { 0 } else { place.unwrap_or(0).min(self.rows.len().saturating_sub(1)) };
-            let near = self.rows.iter().skip(row).chain(self.rows.iter().take(row).rev());
-            // When resetting onto a fresh scope/filter, prefer the first scene if any,
-            // otherwise the nearest visible section or scene.
-            let picked = if reset {
-                near.clone()
-                    .find_map(|line| match line {
-                        Line::Scene(ix) => self.manuscript.scenes.get(*ix).map(|s| ItemRef::Scene(s.id().clone())),
-                        Line::Section(_) | Line::Unplaced(_) | Line::Gap(_) => None,
-                    })
-                    .or_else(|| near.clone().find_map(|line| self.item_on(line)))
-            } else {
-                near.clone().find_map(|line| self.item_on(line))
-            };
+            let mut near = self.rows.iter().skip(row).chain(self.rows.iter().take(row).rev());
+            let ancestor = self.selected.as_ref().filter(|_| !self.manuscript.planning.filters.active()).and_then(|item| {
+                self.manuscript.ancestors_of(item).into_iter()
+                    .map(ItemRef::Section)
+                    .find(|parent| self.rows.iter().any(|line| self.item_on(line).as_ref() == Some(parent)))
+            });
+            let picked = ancestor.or_else(|| {
+                near.find_map(|line| {
+                    if let Line::Section(ix) = line
+                        && let Some(folder) = self.manuscript.sections.get(*ix)
+                        && !self.manuscript.planning.filters.matches_folder(folder)
+                    {
+                        return None;
+                    }
+                    self.item_on(line)
+                })
+            });
             self.select(picked, cx);
         } else if reset || self.selected_row() != place {
             self.scroll_to_selection();
@@ -174,77 +178,12 @@ impl OutlineView {
         self.manuscript.position(scene).is_some_and(|ix| self.rows.contains(&Line::Scene(ix)))
     }
 
-    /// Select a scene and bring its row into view, expanding collapsed ancestors if needed.
     pub fn reveal(&mut self, scene: &Slug, cx: &mut Context<Self>) {
-        let target = ItemRef::Scene(scene.clone());
-        let change = !self.table && self.overview.level(&self.manuscript).is_some();
-        if change {
-            self.overview.choose_level(&self.manuscript, None);
-        }
-        if self.manuscript.unfold(&target, &mut self.collapsed) || change {
-            self.relist();
-        }
-        if self.shows(scene) {
-            self.select(Some(target), cx);
-        }
+        self.reveal_item(ItemRef::Scene(scene.clone()), cx);
     }
 
-    /// Select a section and bring its row into view, expanding collapsed ancestors if needed.
     pub fn reveal_section(&mut self, section: &Slug, cx: &mut Context<Self>) {
-        let target = ItemRef::Section(section.clone());
-        let hidden = !self.table
-            && self.manuscript.section_position(section).is_some_and(|ix| !self.rows.contains(&Line::Section(ix)));
-        if hidden && let Some(sec) = self.manuscript.section(section) {
-            self.overview.choose_level(&self.manuscript, Some(&sec.level));
-        }
-        if self.manuscript.unfold(&target, &mut self.collapsed) || hidden {
-            self.relist();
-        }
-        if self.manuscript.section_position(section).is_some_and(|ix| self.rows.contains(&Line::Section(ix))) {
-            self.select(Some(target), cx);
-        }
-    }
-
-    // ---- Expanding & navigating levels --------------------------------------------
-
-    pub(super) fn is_collapsed(&self, id: &Slug) -> bool {
-        self.collapsed.contains(id)
-    }
-
-    pub(super) fn toggle_collapsed(&mut self, id: &Slug, cx: &mut Context<Self>) {
-        self.finish(cx);
-        if !self.collapsed.remove(id) {
-            self.collapsed.insert(id.clone());
-        }
-        let place = self.selected_row();
-        self.rebuild(place, false, cx);
-        cx.emit(StoryEvent::StateChanged);
-    }
-
-    fn expand_all(&mut self, cx: &mut Context<Self>) {
-        self.finish(cx);
-        let mut changed = false;
-        for sec in &self.manuscript.sections {
-            changed |= self.collapsed.remove(&sec.id);
-        }
-        if changed {
-            let place = self.selected_row();
-            self.rebuild(place, false, cx);
-            cx.emit(StoryEvent::StateChanged);
-        }
-    }
-
-    fn collapse_all(&mut self, cx: &mut Context<Self>) {
-        self.finish(cx);
-        let mut changed = false;
-        for sec in &self.manuscript.sections {
-            changed |= self.collapsed.insert(sec.id.clone());
-        }
-        if changed {
-            let place = self.selected_row();
-            self.rebuild(place, false, cx);
-            cx.emit(StoryEvent::StateChanged);
-        }
+        self.reveal_item(ItemRef::Section(section.clone()), cx);
     }
 
     fn go_to_parent(&mut self, cx: &mut Context<Self>) {
@@ -256,36 +195,13 @@ impl OutlineView {
     // ---- The rows -------------------------------------------------------------------
 
     fn relist(&mut self) {
-        let editing_scene = self.editing.as_ref().and_then(|edit| match &edit.target {
-            ItemRef::Scene(id) => Some(id),
-            ItemRef::Section(_) => None,
-        });
-        self.rows = match self.sort.filter(|_| self.table) {
-            None if !self.table => {
-                self.manuscript.overview_lines(self.overview.level(&self.manuscript), editing_scene, &self.collapsed)
-            }
-            None => self.manuscript.visible_lines(editing_scene, &self.collapsed),
-            Some(sort) => {
-                let mut order = columns::sorted(&self.manuscript, sort.column, sort.descending);
-                order.retain(|ix| self.manuscript.scenes.get(*ix).is_some_and(|s| self.manuscript.visible(s, editing_scene)));
-                if let Some(id) = editing_scene
-                    && let Some(index) = self.manuscript.position(id)
-                    && let Some(old) = self.rows.iter().position(|row| row == &Line::Scene(index))
-                    && let Some(new) = order.iter().position(|ix| *ix == index)
-                {
-                    order.remove(new);
-                    order.insert(old.min(order.len()), index);
-                }
-                order.into_iter().map(Line::Scene).collect()
-            }
-        };
-        let level = self.overview.level(&self.manuscript);
+        self.rows = self.visible_rows();
         self.longest = self
             .rows
             .iter()
             .filter_map(|line| match line {
                 Line::Scene(i) => self.manuscript.scenes.get(*i).map(|s| s.words),
-                Line::Section(i) => self.manuscript.sections.get(*i).filter(|s| Some(&s.level) == level).map(|s| s.words),
+                Line::Section(i) => self.manuscript.sections.get(*i).map(|s| s.draft_words),
                 Line::Unplaced(_) | Line::Gap(_) => None,
             })
             .max()
@@ -312,6 +228,12 @@ impl OutlineView {
         self.set_sort(sort, cx);
     }
 
+    pub fn restore_order(&mut self, cx: &mut Context<Self>) {
+        if self.sort.is_some() {
+            self.set_sort(None, cx);
+        }
+    }
+
     fn set_sort(&mut self, sort: Option<Sort>, cx: &mut Context<Self>) {
         self.finish(cx);
         self.sort = sort;
@@ -324,11 +246,7 @@ impl OutlineView {
     // ---- The selection ----------------------------------------------------------------
 
     fn item_on(&self, line: &Line) -> Option<ItemRef> {
-        match line {
-            Line::Scene(ix) => self.manuscript.scenes.get(*ix).map(|s| ItemRef::Scene(s.id().clone())),
-            Line::Section(ix) => self.manuscript.sections.get(*ix).map(|s| ItemRef::Section(s.id.clone())),
-            Line::Unplaced(_) | Line::Gap(_) => None,
-        }
+        self.manuscript.line_item(line)
     }
 
     fn selected_row(&self) -> Option<usize> {
@@ -387,7 +305,8 @@ impl OutlineView {
         }
     }
 
-    fn open(&self, cx: &mut Context<Self>) {
+    fn open(&mut self, cx: &mut Context<Self>) {
+        self.finish(cx);
         match &self.selected {
             Some(ItemRef::Scene(scene)) => cx.emit(StoryEvent::Open(BinderRef::Scene(scene.clone()))),
             Some(ItemRef::Section(section)) => cx.emit(StoryEvent::ScopeSection(Some(section.clone()))),
@@ -415,9 +334,24 @@ impl OutlineView {
                 this.sort_by(this.column, cx);
             }))
             .on_action(cx.listener(|this, _: &GoToParent, _, cx| this.go_to_parent(cx)))
+            .on_action(cx.listener(|this, _: &super::ToggleSectionCollapse, _, cx| {
+                if let Some(ItemRef::Section(id)) = this.selected.clone() {
+                    this.toggle_collapsed(&id, cx);
+                }
+            }))
+            .on_action(cx.listener(|this, _: &super::ShowInFolder, _, cx| {
+                if this.can_show_selected() && let Some(item) = this.selected.clone() {
+                    this.finish(cx);
+                    if this.sort.is_some() {
+                        this.set_sort(None, cx);
+                    }
+                    cx.emit(StoryEvent::ShowInFolder(item));
+                }
+            }))
             .on_action(cx.listener(|this, _: &ExpandAll, _, cx| this.expand_all(cx)))
             .on_action(cx.listener(|this, _: &CollapseAll, _, cx| this.collapse_all(cx)))
             .on_action(cx.listener(|this, _: &super::FilterScenes, window, cx| this.show(Kind::Filters, window, cx)))
+            .on_action(cx.listener(|this, _: &super::ToggleUnplaced, _, cx| this.toggle_unplaced(cx)))
             .on_action(
                 cx.listener(|_, _: &super::ClearFilters, _, cx| cx.emit(StoryEvent::FilterScenes(Filters::default()))),
             )

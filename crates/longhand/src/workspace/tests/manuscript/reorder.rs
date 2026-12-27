@@ -82,7 +82,7 @@ fn harbour_round_trip(cx: &mut TestAppContext, pointer: bool) {
     let (workspace, cx) = open(cx, project.root(), UiStateStore::none());
     cx.simulate_resize(size(px(1450.), px(900.)));
     let mut book = Novel { _dir: dir, workspace, cx };
-    book.keys("ctrl-alt-v c home enter");
+    book.keys("ctrl-alt-v c backspace");
     let original = persisted(&mut book).structure;
     let chapter = Some(BinderRef::Section(slug("the-night-boat")));
     if pointer {
@@ -215,14 +215,65 @@ fn boundaries_and_cancel(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn nested_overview_requires_its_parent(cx: &mut TestAppContext) {
+fn filtered_moves_cannot_cross_parents(cx: &mut TestAppContext) {
     let mut book = mixed(cx);
     let before = persisted(&mut book);
-    book.click("board-level-scenes");
-    book.keys("home right alt-down");
-    drag(&mut book, "card-a", "card-d", true, false);
+    book.pick("f", "Missing synopsis");
+    select_pair(&mut book, "card-p", "card-d");
+    drag(&mut book, "card-p", "card-q", true, false);
+    book.keys("escape");
+    drag(&mut book, "card-b", "card-d", true, false);
+    book.click("card-b");
+    book.keys("alt-up");
     assert!(!book.drawn("undo-binder"));
     assert_eq!(persisted(&mut book).structure, before.structure);
+}
+
+#[gpui::test]
+fn outline_drops_after_subtrees_and_respects_sibling_boundaries(cx: &mut TestAppContext) {
+    let mut book = mixed(cx);
+    let before = persisted(&mut book);
+    book.cx.simulate_resize(size(px(1600.), px(1800.)));
+    book.keys("ctrl-alt-v o alt-z home");
+    let drag_row = |book: &mut Novel<'_>, source, target, after| {
+        let from = book.cx.debug_bounds(source).unwrap().center();
+        book.cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+        book.cx.simulate_mouse_move(from + point(px(6.), px(0.)), MouseButton::Left, Modifiers::none());
+        book.cx.run_until_parked();
+        let row = book.cx.debug_bounds(target).unwrap();
+        let to = point(row.center().x, if after { row.bottom() - px(5.) } else { row.top() + px(5.) });
+        book.cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::none());
+        book.cx.run_until_parked();
+        let line = book.cx.debug_bounds("outline-drop-line");
+        book.cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+        book.cx.run_until_parked();
+        line
+    };
+    let bottom = book.cx.debug_bounds("outline-d").unwrap().bottom();
+    let line = drag_row(&mut book, "outline-p", "outline-section-a", true).expect("insertion after A");
+    assert_eq!(line.bottom(), bottom);
+    assert_eq!(book.selected(), Some(scene("p")));
+    verify(&mut book, "AaBbcdpqCefEr", &before);
+    assert!(drag_row(&mut book, "outline-q", "outline-section-a", true).is_none());
+    assert!(drag_row(&mut book, "outline-b", "outline-d", false).is_none());
+    book.keys("home down down down down");
+    assert_eq!(book.selected(), Some(scene("b")));
+    book.keys("alt-up");
+    assert_eq!(persisted(&mut book).structure, before.structure);
+    assert!(!book.drawn("undo-binder"));
+    book.keys("home");
+    drag_row(&mut book, "outline-d", "outline-section-b", false).expect("insertion before B");
+    verify(&mut book, "pAadBbcqCefEr", &before);
+    book.keys("home s");
+    book.click("outline-d-title");
+    book.keys("alt-up");
+    assert!(drag_row(&mut book, "outline-d", "outline-section-b", false).is_none());
+    assert_eq!(persisted(&mut book).structure, before.structure);
+    assert!(!book.drawn("undo-binder"));
+    book.click("restore-order");
+    book.click("outline-d-title");
+    book.keys("alt-up");
+    verify(&mut book, "pAadBbcqCefEr", &before);
 }
 
 #[gpui::test]
@@ -253,12 +304,21 @@ fn rejects_stale_target_and_scope(cx: &mut TestAppContext) {
         for (scope, target) in [(None, "missing"), (Some(slug("a")), "q"), (None, "d"), (None, "p")] {
             let movement = CardMove {
                 scope,
+                parent: None,
                 sources: vec![ItemRef::Scene(slug("p"))],
                 target: ItemRef::Scene(slug(target)),
                 after: true,
             };
             ws.reorder_cards(&movement, window, cx);
         }
+        let moved = CardMove {
+            scope: None,
+            parent: Some(slug("a")),
+            sources: vec![ItemRef::Scene(slug("p"))],
+            target: ItemRef::Scene(slug("q")),
+            after: true,
+        };
+        ws.reorder_cards(&moved, window, cx);
     });
     book.cx.run_until_parked();
     assert_eq!(persisted(&mut book).structure, before.structure);
@@ -269,7 +329,7 @@ fn rejects_stale_target_and_scope(cx: &mut TestAppContext) {
 fn invalid_hover_clears_a_valid_mark(cx: &mut TestAppContext) {
     let mut book = mixed(cx);
     let before = persisted(&mut book);
-    book.click("board-level-scenes");
+    book.pick("f", "Missing synopsis");
     let from = book.cx.debug_bounds("card-p").unwrap().center();
     let over = book.cx.debug_bounds("card-q").unwrap();
     let to = point(over.right() - px(10.), over.center().y);

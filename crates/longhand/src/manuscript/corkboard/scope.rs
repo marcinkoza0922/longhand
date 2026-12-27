@@ -1,10 +1,10 @@
-//! The board's transient scale and navigation by stable binder identity.
+//! Corkboard navigation by stable binder identity.
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 use longhand_core::Slug;
 
-use super::{BoardChoice, Corkboard, GroupBy, ItemRef, LayoutMode};
+use super::{Corkboard, GroupBy, ItemRef, LayoutMode};
 use crate::story::StoryEvent;
 
 pub(super) fn excluded(cx: &App) -> impl IntoElement {
@@ -12,41 +12,20 @@ pub(super) fn excluded(cx: &App) -> impl IntoElement {
 }
 
 impl Corkboard {
-    pub fn reset_choice(&mut self) {
-        self.choice = BoardChoice::Contents;
-        self.selected_scenes.clear();
-    }
-
-    pub(super) fn structured_rows(&self) -> bool {
-        self.group_by == GroupBy::Structure && self.layout == LayoutMode::Grid
-            && !self.manuscript.planning.filters.active()
-    }
-
-    pub(super) fn showing_contents(&self) -> bool {
-        self.structured_rows() && matches!(self.choice, BoardChoice::Contents)
-    }
-
-    pub(super) fn active_card_level(&self) -> Option<&Slug> {
-        match &self.choice {
-            BoardChoice::Level(level) if self.structured_rows() => level.as_ref(),
-            BoardChoice::Contents | BoardChoice::Level(_) => None,
-        }
-    }
-
-    pub(super) fn set_card_level(&mut self, choice: BoardChoice, cx: &mut Context<Self>) {
-        self.finish(cx);
-        if let BoardChoice::Level(level) = &choice {
-            self.overview.choose_level(&self.manuscript, level.as_ref());
-        }
-        self.choice = choice;
-        let next = self.selected.clone();
-        if let Some(item) = next {
-            self.reveal_item(item, cx);
-        } else {
+    pub(super) fn toggle_unplaced(&mut self, cx: &mut Context<Self>) {
+        if self.manuscript.has_unplaced() {
+            self.finish(cx);
+            self.unplaced = !self.unplaced;
+            self.reset_selection();
             self.rebuild(None, true, cx);
         }
-        cx.emit(StoryEvent::StateChanged);
     }
+
+    pub fn reset_selection(&mut self) {
+        self.selected_scenes.clear();
+        self.returning = None;
+    }
+
 
     pub fn reveal(&mut self, scene: &Slug, cx: &mut Context<Self>) {
         self.reveal_item(ItemRef::Scene(scene.clone()), cx);
@@ -57,18 +36,9 @@ impl Corkboard {
     }
 
     pub fn reveal_item(&mut self, item: ItemRef, cx: &mut Context<Self>) {
-        let target = if self.showing_contents() {
-            Some(item)
-        } else {
-            self.manuscript.at_level(&item, self.active_card_level())
-        };
-        if let Some(target) = &target {
-            self.manuscript.unfold(target, &mut self.collapsed);
-        }
+        self.unplaced = self.manuscript.is_unplaced(&item);
         self.lay_out(cx);
-        let visible = target.and_then(|target| {
-            if self.is_visible(&target) { Some(target) } else { self.visible_ancestor_of(&target) }
-        });
+        let visible = if self.is_visible(&item) { Some(item) } else { self.visible_ancestor_of(&item) };
         self.select(visible.or_else(|| self.first_visible_item()), cx);
     }
 
@@ -81,7 +51,7 @@ impl Corkboard {
             ItemRef::Scene(id) => self.manuscript.scene(id).filter(|row| row.document.is_some()).map(|row| &row.parent),
             ItemRef::Section(id) => self.manuscript.section(id).map(|row| &row.parent),
         };
-        parent.is_some_and(|parent| !self.showing_contents() || parent != &self.manuscript.scope_id)
+        parent.is_some_and(|parent| self.manuscript.planning.filters.active() || self.group_by != GroupBy::Structure || self.layout != LayoutMode::Grid || parent != &self.manuscript.scope_id)
     }
 
     pub(super) fn show_in_folder(&mut self, item: &ItemRef, cx: &mut Context<Self>) {
@@ -92,8 +62,11 @@ impl Corkboard {
     }
 
     pub fn use_contents(&mut self, cx: &mut Context<Self>) {
+        self.unplaced = false;
         self.group_by = GroupBy::Structure;
         self.layout = LayoutMode::Grid;
-        self.set_card_level(BoardChoice::Contents, cx);
+        self.finish(cx);
+        self.rebuild(None, true, cx);
+        cx.emit(StoryEvent::StateChanged);
     }
 }

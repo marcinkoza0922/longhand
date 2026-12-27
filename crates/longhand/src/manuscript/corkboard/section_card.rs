@@ -1,5 +1,4 @@
-//! Container sections shown as index cards in the
-//! corkboard grid, plus section collapse/expand and parent-navigation helpers.
+//! Folder cards and parent navigation in the corkboard grid.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -11,7 +10,7 @@ use longhand_core::Slug;
 
 use super::dragging::{DragKind, DraggedCard, Mark};
 use super::editing::{SynopsisBox, render_synopsis_box};
-use super::{CardItem, Corkboard, GAP, Row};
+use super::{Corkboard, GAP};
 use crate::binder::BinderRef;
 use crate::manuscript::ItemRef;
 use crate::manuscript::cards::words;
@@ -20,77 +19,6 @@ use crate::manuscript::model::SectionRow;
 use crate::story::StoryEvent;
 
 impl Corkboard {
-    pub(super) fn toggle_collapsed(&mut self, id: &Slug, cx: &mut Context<Self>) {
-        self.finish(cx);
-        if !self.collapsed.remove(id) {
-            self.collapsed.insert(id.clone());
-        }
-        self.lay_out(cx);
-        self.selected_scenes
-            .retain(|scene| self.manuscript.position(scene).is_some_and(|ix| self.visible.contains(&CardItem::Scene(ix))));
-        if self.selected_row().is_none() {
-            // The selected scene or nested section was hidden inside `id`.
-            // Move selection onto `id`'s own heading without jumping the viewport.
-            let fallback = self
-                .manuscript
-                .section_position(id)
-                .filter(|&ix| self.rows.iter().any(|r| matches!(r, Row::SectionHeading { ix: r_ix, .. } if *r_ix == ix)))
-                .map(|_| ItemRef::Section(id.clone()))
-                .or_else(|| self.selected.as_ref().and_then(|item| self.visible_ancestor_of(item)))
-                .or_else(|| self.first_visible_item());
-            self.set_selected(fallback, cx);
-            // If `id`'s heading had been scrolled off the top (e.g. folding via `z`
-            // from deep inside a long chapter), bring the collapsed heading into view.
-            if let Some(row) = self.selected_row()
-                && self.list.item_is_above_viewport(row).unwrap_or(false)
-            {
-                self.list.scroll_to(ListOffset { item_ix: row, offset_in_item: px(0.) });
-            }
-        }
-        cx.emit(StoryEvent::StateChanged);
-        cx.notify();
-    }
-
-    pub(super) fn expand_all(&mut self, cx: &mut Context<Self>) {
-        self.finish(cx);
-        let mut changed = false;
-        for id in self.foldable_section_ids() {
-            changed |= self.collapsed.remove(&id);
-        }
-        if changed {
-            self.lay_out(cx);
-            if self.selected_row().is_none() {
-                let fallback = self.first_visible_item();
-                self.set_selected(fallback, cx);
-            }
-            cx.emit(StoryEvent::StateChanged);
-            cx.notify();
-        }
-    }
-
-    pub(super) fn collapse_all(&mut self, cx: &mut Context<Self>) {
-        self.finish(cx);
-        let mut changed = false;
-        for id in self.foldable_section_ids() {
-            changed |= self.collapsed.insert(id);
-        }
-        if changed {
-            self.lay_out(cx);
-            self.selected_scenes.retain(|scene| {
-                self.manuscript.position(scene).is_some_and(|ix| self.visible.contains(&CardItem::Scene(ix)))
-            });
-            if self.selected_row().is_none() {
-                let fallback = self
-                    .selected
-                    .as_ref()
-                    .and_then(|item| self.visible_ancestor_of(item))
-                    .or_else(|| self.first_visible_item());
-                self.set_selected(fallback, cx);
-            }
-            cx.emit(StoryEvent::StateChanged);
-            cx.notify();
-        }
-    }
 
     pub(super) fn go_to_parent(&mut self, cx: &mut Context<Self>) {
         self.finish(cx);
@@ -102,32 +30,6 @@ impl Corkboard {
     pub(super) fn drill_into(&mut self, section: &Slug, cx: &mut Context<Self>) {
         self.finish(cx);
         cx.emit(StoryEvent::ScopeSection(Some(section.clone())));
-    }
-
-    /// Section IDs currently rendered as foldable headings on the board.
-    pub(super) fn foldable_section_ids(&self) -> Vec<Slug> {
-        if !self.structured_rows() || self.showing_contents() {
-            return Vec::new();
-        }
-        match self.active_card_level() {
-            None => self.manuscript.sections.iter().map(|s| s.id.clone()).collect(),
-            Some(lvl) => {
-                let mut out = Vec::new();
-                let mut skip_below: Option<usize> = None;
-                for sec in &self.manuscript.sections {
-                    if skip_below.is_some_and(|d| sec.depth > d) {
-                        continue;
-                    }
-                    skip_below = None;
-                    if sec.level == *lvl {
-                        skip_below = Some(sec.depth);
-                    } else {
-                        out.push(sec.id.clone());
-                    }
-                }
-                out
-            }
-        }
     }
 
     /// A section with the same reading width and text treatment as a scene.
@@ -202,7 +104,7 @@ impl Corkboard {
                 .into_any_element(),
         };
 
-        let content = if self.showing_contents() { self.overview.contents_body() } else { self.overview.section(&self.manuscript, section) };
+        let content = self.overview.section(&self.manuscript, section);
         let card_body = match editing.and_then(|e| e.render_synopsis(None, cx)) {
             Some(input) => input,
             None if !matches!(content, crate::manuscript::overview::Body::Synopsis) => content.render(&id, cx),
@@ -256,7 +158,7 @@ impl Corkboard {
                             .items_center()
                             .gap_0p5()
                             .when(!selected, |r| r.invisible().group_hover(group_name, |s| s.visible()))
-                            .children(controls::section_add_button(&section.id, &section.child_levels, cx))
+                            .child(controls::section_add_button(&section.id, cx))
                             .child(controls::delete_button(
                                 &format!("section-{}", section.id),
                                 format!("Delete {}", section.title),
@@ -280,7 +182,7 @@ impl Corkboard {
                     .child({
                         let drill_btn_id = section.id.clone();
                         let selector = format!("drill-{drill_btn_id}");
-                        let tip = format!("Open {} level", section.title);
+                        let tip = format!("Open {}", section.title);
                         div()
                             .id(SharedString::from(selector.clone()))
                             .debug_selector(move || selector.clone())

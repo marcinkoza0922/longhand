@@ -12,13 +12,13 @@ use longhand_core::Slug;
 
 use super::button;
 use crate::binder::BinderRef;
-use crate::manuscript::cards::new_scene_button;
 use crate::manuscript::dropdown::Kind;
-use crate::manuscript::model::{ChildLevel, Manuscript, SectionRow};
+use crate::manuscript::model::{Manuscript, SectionRow};
 use crate::manuscript::{CollapseAll, ExpandAll, FilterScenes, GoToParent};
 use crate::story::StoryEvent;
 
 pub(in crate::manuscript) struct Header {
+    pub unplaced: bool,
     pub width: Pixels,
     pub has_columns: bool,
     pub legend: bool,
@@ -29,7 +29,6 @@ pub(in crate::manuscript) struct Header {
     /// Optional corkboard "Display" dropdown trigger rendered in the right cluster.
     pub view_options: Option<AnyElement>,
     pub content: String,
-    pub level_switcher: Option<AnyElement>,
 }
 
 impl Header {
@@ -40,6 +39,7 @@ impl Header {
         cx: &mut Context<V>,
     ) -> Div {
         let Self {
+            unplaced,
             width,
             has_columns,
             legend,
@@ -48,11 +48,10 @@ impl Header {
             any_expanded,
             mut popup,
             view_options,
-            level_switcher,
             content,
         } = self;
         let narrow = width < px(if has_columns { 360. } else { 460. });
-        let small = width < px(320.) && view_options.is_none();
+
         let mut attach = |button: AnyElement, kinds: &[Kind]| {
             let menu = popup.take_if(|(k, _)| kinds.contains(k));
             div().relative().flex_none().child(button).children(menu.map(|(_, menu)| menu)).into_any_element()
@@ -75,7 +74,7 @@ impl Header {
             &[Kind::Content],
         );
         let filter = attach(
-            button("filter-scenes", "Filter", "Filter scenes", FilterScenes, book.planning.filters.active(), focus, cx),
+            button("filter-scenes", "Filter", "Filter items", FilterScenes, book.planning.filters.active(), focus, cx),
             &[Kind::Filters],
         );
         let columns = has_columns.then(|| {
@@ -89,23 +88,22 @@ impl Header {
                 .flex_none()
                 .gap_1()
                 .when(any_collapsed, |row| {
-                    row.child(button("expand-all", "Expand all", "Expand all lower levels", ExpandAll, false, focus, cx))
+                    row.child(button("expand-all", "Expand all", "Expand all", ExpandAll, false, focus, cx))
                 })
                 .when(any_expanded, |row| {
-                    row.child(button("collapse-all", "Collapse", "Collapse lower levels", CollapseAll, false, focus, cx))
+                    row.child(button("collapse-all", "Collapse all", "Collapse all", CollapseAll, false, focus, cx))
                 })
         });
         let view_menu = view_options.map(|trigger| attach(trigger, &[Kind::Options, Kind::Details]));
-        let has_more = small || (has_sections && (any_collapsed || any_expanded));
+        let has_more = has_sections && (any_collapsed || any_expanded);
         let extras = if narrow {
             let context = focus.clone();
             let more = has_more.then(|| {
                 Button::new("planning-more").xsmall().outline().label("More").dropdown_caret(true).dropdown_menu(
                     move |menu: PopupMenu, _, _| {
                         menu.action_context(context.clone())
-                            .when(small, |m| m.menu("New scene…", Box::new(crate::workspace::NewScene)))
                             .when(has_sections && any_collapsed, |m| m.menu("Expand all", Box::new(ExpandAll)))
-                            .when(has_sections && any_expanded, |m| m.menu("Collapse lower levels", Box::new(CollapseAll)))
+                            .when(has_sections && any_expanded, |m| m.menu("Collapse all", Box::new(CollapseAll)))
                     },
                 )
             });
@@ -116,7 +114,13 @@ impl Header {
         let tools = h_flex()
             .flex_none()
             .gap_1p5()
-            .when(!small, |row| row.child(render_add_button(book, focus, cx)))
+            .when(book.has_unplaced(), |row| {
+                row.child(button(
+                    "planning-unplaced", "Unplaced", "Show or hide unplaced documents",
+                    crate::manuscript::ToggleUnplaced, unplaced, focus, cx,
+                ))
+            })
+            .child(add_button("planning-add".into(), book.scope_id.clone(), cx))
             .child(filter);
         let (table_tools, reading_tools) = if has_columns { (Some(tools), None) } else { (None, Some(tools)) };
         v_flex()
@@ -133,7 +137,6 @@ impl Header {
                     .gap_1p5()
                     .border_b_1()
                     .border_color(cx.theme().border)
-                    .children(level_switcher)
                     .child(content)
                     .children(table_tools)
                     .children(columns)
@@ -150,7 +153,7 @@ impl Header {
                     .children(reading_tools)
                     .child(extras),
             )
-            .children(book.filter_bar(focus, cx))
+            .children(book.filter_bar(super::FilterScope::planning(unplaced), focus, cx))
             .when(legend, |this| this.child(book.legend(cx)))
     }
 }
@@ -224,138 +227,40 @@ fn render_nav_bar<V: EventEmitter<StoryEvent> + Focusable>(
     )
 }
 
-/// Context-aware "+ New …" control matching the current scope's direct child levels.
-fn render_add_button<V: EventEmitter<StoryEvent> + Focusable>(
-    book: &Manuscript,
-    focus: &FocusHandle,
-    cx: &mut Context<V>,
-) -> AnyElement {
-    let parent = book.scope_id.clone();
-    match book.scope_child_levels.as_slice() {
-        [] => new_scene_button(focus, cx),
-        [only] => {
-            let level = only.id.clone();
-            let label = format!("New {}…", only.name.to_lowercase());
-            let tip = format!("Add a new {} here", only.name.to_lowercase());
-            div()
-                .debug_selector(|| "planning-add".into())
-                .flex_none()
-                .child(
-                    Button::new("planning-add")
-                        .xsmall()
-                        .outline()
-                        .icon(IconName::Plus)
-                        .label(label)
-                        .tooltip(tip)
-                        .on_click(cx.listener(move |_, _, _, cx| {
-                            cx.emit(StoryEvent::AddItem { parent: parent.clone(), level: level.clone() });
-                        })),
-                )
-                .into_any_element()
-        }
-        many => {
-            let choices: Vec<ChildLevel> = many.to_vec();
-            let view = cx.entity().downgrade();
-            let btn = Button::new("planning-add")
-                .xsmall()
-                .outline()
-                .icon(IconName::Plus)
-                .label("New")
-                .dropdown_caret(true)
-                .dropdown_menu(move |mut menu: PopupMenu, _, _| {
-                    for choice in &choices {
-                        let view = view.clone();
-                        let parent = parent.clone();
-                        let level = choice.id.clone();
-                        menu = menu.item(
-                            PopupMenuItem::new(format!("New {}…", choice.name.to_lowercase())).on_click(
-                                move |_, _, cx| {
-                                    view.update(cx, |_, cx| {
-                                        cx.emit(StoryEvent::AddItem { parent: parent.clone(), level: level.clone() });
-                                    })
-                                    .ok();
-                                },
-                            ),
-                        );
-                    }
-                    menu
-                });
-            div().debug_selector(|| "planning-add".into()).flex_none().child(btn).into_any_element()
-        }
-    }
+pub(in crate::manuscript) fn add_button<V: EventEmitter<StoryEvent>>(selector: String, parent: Option<Slug>, cx: &mut Context<V>) -> AnyElement {
+    let view = cx.entity().downgrade();
+    let button = Button::new(SharedString::from(selector.clone()))
+        .xsmall()
+        .outline()
+        .icon(IconName::Plus)
+        .tooltip("Add a document or folder")
+        .dropdown_menu(move |mut menu: PopupMenu, _, _| {
+            for (name, kind) in [("New document…", "document"), ("New folder…", "folder")] {
+                let view = view.clone();
+                let parent = parent.clone();
+                let level = Slug::new(kind).expect("item kinds are valid slugs");
+                menu = menu.item(PopupMenuItem::new(name).on_click(move |_, _, cx| {
+                    view.update(cx, |_, cx| {
+                        cx.emit(StoryEvent::AddItem { parent: parent.clone(), level: level.clone() });
+                    }).ok();
+                }));
+            }
+            menu
+        });
+    div()
+        .id(SharedString::from(selector.clone()))
+        .debug_selector(move || selector.clone())
+        .flex_none()
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .child(button)
+        .into_any_element()
 }
 
-/// Compact inline `+` button to add a child item inside a specific container section.
 pub(in crate::manuscript) fn section_add_button<V: EventEmitter<StoryEvent>>(
     section_id: &Slug,
-    child_levels: &[ChildLevel],
     cx: &mut Context<V>,
-) -> Option<AnyElement> {
-    let parent = Some(section_id.clone());
-    match child_levels {
-        [] => None,
-        [only] => {
-            let level = only.id.clone();
-            let tip = format!("New {}…", only.name.to_lowercase());
-            let sid = section_id.clone();
-            Some(
-                div()
-                    .id(SharedString::from(format!("add-in-{sid}")))
-                    .debug_selector(move || format!("add-in-{sid}"))
-                    .flex_none()
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .child(
-                        Button::new(SharedString::from(format!("add-btn-{section_id}")))
-                            .ghost()
-                            .xsmall()
-                            .icon(IconName::Plus)
-                            .tooltip(tip)
-                            .on_click(cx.listener(move |_, _, _, cx| {
-                                cx.stop_propagation();
-                                cx.emit(StoryEvent::AddItem { parent: parent.clone(), level: level.clone() });
-                            })),
-                    )
-                    .into_any_element(),
-            )
-        }
-        many => {
-            let choices: Vec<ChildLevel> = many.to_vec();
-            let view = cx.entity().downgrade();
-            let sid = section_id.clone();
-            let btn = Button::new(SharedString::from(format!("add-btn-{section_id}")))
-                .ghost()
-                .xsmall()
-                .icon(IconName::Plus)
-                .tooltip("Add item inside")
-                .dropdown_menu(move |mut menu: PopupMenu, _, _| {
-                    for choice in &choices {
-                        let view = view.clone();
-                        let parent = parent.clone();
-                        let level = choice.id.clone();
-                        menu = menu.item(
-                            PopupMenuItem::new(format!("New {}…", choice.name.to_lowercase())).on_click(
-                                move |_, _, cx| {
-                                    view.update(cx, |_, cx| {
-                                        cx.emit(StoryEvent::AddItem { parent: parent.clone(), level: level.clone() });
-                                    })
-                                    .ok();
-                                },
-                            ),
-                        );
-                    }
-                    menu
-                });
-            Some(
-                div()
-                    .id(SharedString::from(format!("add-in-{sid}")))
-                    .debug_selector(move || format!("add-in-{sid}"))
-                    .flex_none()
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .child(btn)
-                    .into_any_element(),
-            )
-        }
-    }
+) -> AnyElement {
+    add_button(format!("add-in-{section_id}"), Some(section_id.clone()), cx)
 }
 
 /// Compact delete icon button for a scene or section item on Outline / Corkboard.
@@ -393,7 +298,7 @@ pub(in crate::manuscript) fn drill_button<V: EventEmitter<StoryEvent>>(
 ) -> AnyElement {
     let id = section_id.clone();
     let selector = format!("drill-{section_id}");
-    let tip = format!("Open {title} level");
+    let tip = format!("Open {title}");
     div()
         .id(SharedString::from(selector.clone()))
         .debug_selector(move || selector.clone())

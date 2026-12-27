@@ -249,12 +249,15 @@ impl Workspace {
             InspectorEvent::SceneMetaChanged(meta) => {
                 if self.inspected_scene().as_ref() == Some(&meta.id) {
                     if self.planning.filters.missing_synopsis && self.inspector.read(cx).editing_synopsis(window, cx) {
-                        self.planning.editing_synopsis = Some(meta.id.clone());
+                        self.planning.editing_synopsis = Some(crate::manuscript::ItemRef::Scene(meta.id.clone()));
                     }
                     self.scene_meta_edited(meta, window, cx);
                 }
             }
             InspectorEvent::SectionSynopsisChanged { section, synopsis } => {
+                if self.planning.filters.missing_synopsis && self.inspector.read(cx).editing_synopsis(window, cx) {
+                    self.planning.editing_synopsis = Some(crate::manuscript::ItemRef::Section(section.clone()));
+                }
                 self.section_synopsis_edited(section, synopsis, cx);
             }
             InspectorEvent::SectionAuthorChanged { section, author } => {

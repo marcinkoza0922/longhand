@@ -46,6 +46,7 @@ pub(super) struct Pane {
     pub(super) pending_save: Option<Task<()>>,
     /// What is selected in the open story view; the inspector shows it.
     pub(super) story_selection: Option<BinderRef>,
+    pub(super) outline_expansion: crate::manuscript::outline::Expansion,
     /// The writer opened the inspector on a page with nothing to inspect,
     /// where it is otherwise hidden; until they leave the page.
     pub(super) inspector_anyway: bool,
@@ -74,6 +75,7 @@ impl Pane {
             save_state: SaveState::Saved,
             pending_save: None,
             story_selection: None,
+            outline_expansion: Default::default(),
             inspector_anyway: false,
             places: Places::default(),
             focus,

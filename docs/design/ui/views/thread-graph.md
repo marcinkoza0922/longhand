@@ -19,7 +19,7 @@ the lane title. Keep event spacing and zoom when returning to Events.
   **Equal** and **By words**. Leave a minimum width for
   unwritten scenes and legibility at each level.
 - Share **Filter** and **Clear** with the [other planning
-  views](manuscript.md#filtering-scenes). Leave filtered-out columns in
+  views](manuscript.md#filtering-items). Leave filtered-out columns in
   place, dimmed and unavailable for editing. Label a gap between appearances
   with the intervening scene and word counts where space permits. Flag a
   filtered appearance instead of presenting it as a gap.

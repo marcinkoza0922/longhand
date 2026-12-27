@@ -1,5 +1,5 @@
 //! The corkboard (`docs/design/ui/views/manuscript.md#the-corkboard`): a
-//! multi-level card board with scene and collapsed-section cards, inline title
+//! board of immediate binder children, inline title
 //! and synopsis editing, clickable metadata chips, multi-select, right-click
 //! menus, grouped lanes, and horizontal chapter/Kanban columns.
 
@@ -9,7 +9,6 @@ mod details;
 mod dragging;
 pub(crate) mod reorder;
 mod editing;
-mod folded_hint;
 mod menus;
 mod navigation;
 mod options;
@@ -32,7 +31,7 @@ use self::editing::Editing;
 use self::options::{CardSize, ColorBy, GroupBy, LayoutMode};
 use super::ItemRef;
 use super::dropdown::{Dropdown, Host};
-use super::model::{Gap, Heading, Line, Manuscript, Pending};
+use super::model::{Gap, Line, Manuscript, Pending};
 use super::overview::{Choice, Controls, Overview, PlanningView};
 use crate::binder::BinderRef;
 use crate::story::StoryEvent;
@@ -43,14 +42,6 @@ const GAP: f32 = 12.;
 const PADDING: f32 = 16.;
 /// How many rows Page Up and Page Down move by.
 const PAGE: isize = 3;
-
-#[derive(Default)]
-enum BoardChoice {
-    #[default]
-    Contents,
-    Level(Option<Slug>),
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum CardItem {
     Scene(usize),
@@ -60,10 +51,6 @@ pub(super) enum CardItem {
 /// A row of the grid board.
 #[derive(Debug, Clone, PartialEq)]
 enum Row {
-    SectionHeading {
-        ix: usize,
-        folded: bool,
-    },
     LaneHeading {
         title: String,
         count: usize,
@@ -71,24 +58,20 @@ enum Row {
         accent: Option<Hsla>,
         target: Option<LaneTarget>,
     },
-    Unplaced(Heading),
     Gap(Gap),
     Cards(Vec<CardItem>),
-    /// An expanded chapter with no scenes yet, where one can be dropped or added.
-    Empty(Slug),
 }
 
 pub struct Corkboard {
     focus: FocusHandle,
     dropdown: Option<Dropdown>,
     manuscript: Manuscript,
+    unplaced: bool,
     selected: Option<ItemRef>,
     /// Multi-selected scene IDs (empty or 1 item during single selection).
     selected_scenes: HashSet<Slug>,
-    /// Container section IDs whose headings are folded in place.
-    collapsed: HashSet<Slug>,
+    pub(super) returning: Option<ItemRef>,
     pub(super) overview: Overview,
-    choice: BoardChoice,
     show_metadata: bool,
     /// How wide it was last drawn, and how many cards that has in a row.
     width: Rc<Cell<Pixels>>,
@@ -127,22 +110,15 @@ impl Corkboard {
         cx: &mut Context<Self>,
     ) -> Self {
         let manuscript = Manuscript::in_section(project, pending, scope);
-        let collapsed = state
-            .get("collapsed")
-            .and_then(toml::Value::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(|v| Slug::new(v.as_str()?).ok())
-            .collect();
         let mut this = Self {
             focus: cx.focus_handle(),
             dropdown: None,
             selected: None,
             selected_scenes: HashSet::new(),
             manuscript,
-            collapsed,
+            unplaced: false,
+            returning: None,
             overview: Overview::load(state),
-            choice: BoardChoice::Contents,
             show_metadata: state.get("metadata").and_then(toml::Value::as_bool).unwrap_or(false),
             width: Rc::default(),
             columns: 3,
@@ -168,28 +144,20 @@ impl Corkboard {
 
     fn controls(&self) -> Controls<'_> {
         Controls {
-            contents: self.showing_contents(),
             overview: &self.overview,
             book: &self.manuscript,
-            level: self.active_card_level(),
             table: false,
-            grouped: self.group_by != GroupBy::Structure || self.layout != LayoutMode::Grid,
         }
     }
 
     pub(super) fn follow(&mut self, overview: Overview, cx: &mut Context<Self>) {
-        self.overview.follow_text(overview);
+        self.overview = overview;
         self.list.remeasure();
         self.rebuild(None, true, cx);
     }
 
-    pub(super) fn containing_section(&self, scene: &Slug) -> Option<Slug> {
-        if self.showing_contents() {
-            return self.manuscript.ancestors_of(&ItemRef::Scene(scene.clone())).pop();
-        }
-        let level = self.active_card_level()?;
-        self.manuscript.ancestors_of(&ItemRef::Scene(scene.clone())).into_iter()
-            .find(|id| self.manuscript.section(id).is_some_and(|s| &s.level == level))
+    pub(super) fn selection(&self) -> Option<ItemRef> {
+        self.selected.clone()
     }
 
     pub fn selected(&self) -> Option<&Slug> {
@@ -218,11 +186,6 @@ impl Corkboard {
         state.insert("legend".into(), self.legend.into());
         self.overview.save(&mut state);
         state.insert("metadata".into(), self.show_metadata.into());
-        if !self.collapsed.is_empty() {
-            let mut ids: Vec<String> = self.collapsed.iter().map(ToString::to_string).collect();
-            ids.sort();
-            state.insert("collapsed".into(), toml::Value::Array(ids.into_iter().map(Into::into).collect()));
-        }
         state
     }
 
@@ -231,8 +194,9 @@ impl Corkboard {
         let filtered = self.manuscript.planning.filters != manuscript.planning.filters;
         let scope_changed = self.manuscript.scope_id != manuscript.scope_id;
         if scope_changed {
-            self.reset_choice();
+            self.reset_selection();
         }
+        self.unplaced &= !scope_changed && manuscript.has_unplaced();
         self.manuscript = manuscript;
         self.selected_scenes.retain(|id| self.manuscript.scene(id).is_some());
         if self.editing.as_ref().is_some_and(|editing| !self.item_exists(&editing.target)) {
@@ -251,23 +215,15 @@ impl Corkboard {
 
     pub(super) fn rebuild(&mut self, place: Option<usize>, reset: bool, cx: &mut Context<Self>) {
         self.lay_out(cx);
-        let filtered_heading = reset && self.manuscript.planning.filters.active() && self.selected_visible_index().is_none();
-        if self.selected_row().is_none() || filtered_heading {
+        if self.selected_row().is_none() {
             let next = if reset {
                 self.visible.first()
             } else {
                 self.visible.get(place.unwrap_or_default()).or_else(|| self.visible.last())
             };
-            let item = self.selected.as_ref().and_then(|item| {
-                if reset && !self.showing_contents() {
-                    self.manuscript.at_level(item, self.active_card_level()).filter(|target| self.is_visible(target))
-                } else if !self.manuscript.planning.filters.active() {
-                    self.visible_ancestor_of(item)
-                } else {
-                    None
-                }
-            })
-                .or_else(|| next.and_then(|c| self.card_ref(c)))
+            let item = self.selected.as_ref().filter(|_| !self.manuscript.planning.filters.active())
+                .and_then(|item| self.visible_ancestor_of(item))
+                .or_else(|| next.and_then(|card| self.card_ref(card)))
                 .or_else(|| self.first_visible_item());
             self.select(item, cx);
         } else if reset || self.selected_visible_index() != place {
@@ -289,7 +245,7 @@ impl Corkboard {
             for lane in self.build_lanes(cx) {
                 rows.push(Row::LaneHeading {
                     title: lane.title,
-                    count: lane.scenes.len(),
+                    count: lane.scenes.len() + lane.folders.len(),
                     words: lane.words,
                     accent: lane.accent,
                     target: lane.target,
@@ -297,46 +253,26 @@ impl Corkboard {
                 for scene_ix in lane.scenes {
                     self.push_card(&mut rows, CardItem::Scene(scene_ix));
                 }
+                for folder in lane.folders {
+                    self.push_card(&mut rows, CardItem::Section(folder));
+                }
             }
             self.sync_list(rows);
             return;
         }
 
-        if self.showing_contents() {
-            for ix in 0..self.manuscript.contents.len() {
-                let Some(line) = self.manuscript.contents.get(ix) else { continue };
-                match line {
-                    Line::Scene(ix) => self.push_card(&mut rows, CardItem::Scene(*ix)),
-                    Line::Section(ix) => self.push_card(&mut rows, CardItem::Section(*ix)),
-                    Line::Unplaced(_) | Line::Gap(_) => {}
-                }
-            }
-            self.sync_list(rows);
-            return;
-        }
-        let level = self.active_card_level().cloned();
-        let editing_scene = self.editing.as_ref().and_then(|edit| match &edit.target {
-            ItemRef::Scene(id) => Some(id),
-            ItemRef::Section(_) => None,
-        });
-        let filtered = self.manuscript.planning.filters.active();
-        for line in self.manuscript.overview_lines(level.as_ref(), editing_scene, &self.collapsed) {
+        let editing = self.editing.as_ref().map(|edit| &edit.target);
+        let lines = if self.unplaced {
+            self.manuscript.unplaced_lines(editing)
+        } else if self.manuscript.planning.filters.active() {
+            self.manuscript.filtered_cards(editing)
+        } else {
+            self.manuscript.contents.clone()
+        };
+        for line in lines {
             match line {
-                Line::Section(ix) => {
-                    let Some(sec) = self.manuscript.sections.get(ix) else {
-                        continue;
-                    };
-                    if level.as_ref() == Some(&sec.level) {
-                        self.push_card(&mut rows, CardItem::Section(ix));
-                        continue;
-                    }
-                    let folded = !filtered && self.collapsed.contains(&sec.id);
-                    rows.push(Row::SectionHeading { ix, folded });
-                    if !folded && !filtered && level.is_none() && sec.holds_scenes && sec.scenes == 0 {
-                        rows.push(Row::Empty(sec.id.clone()));
-                    }
-                }
-                Line::Unplaced(heading) => rows.push(Row::Unplaced(heading)),
+                Line::Section(ix) => self.push_card(&mut rows, CardItem::Section(ix)),
+                Line::Unplaced(_) => {}
                 Line::Gap(gap) => rows.push(Row::Gap(gap)),
                 Line::Scene(scene) => self.push_card(&mut rows, CardItem::Scene(scene)),
             }
@@ -370,10 +306,7 @@ impl Corkboard {
         let old_end = old_count - suffix;
         let new_count = rows.len() - prefix - suffix;
 
-        // If the viewport's top row sits inside the replaced span (for example,
-        // Expand all / Collapse all, or collapsing a section whose heading was
-        // scrolled above the viewport), map that logical row to its new index
-        // before splicing so the viewport stays anchored in place.
+        // Preserve the viewport anchor when cards wrap into different rows.
         let relocated = (prefix..old_end)
             .contains(&old_top.item_ix)
             .then(|| self.relocate_scroll_top(old_top, &rows))
@@ -432,10 +365,7 @@ impl Focusable for Corkboard {
 impl PlanningView for Corkboard {
     const OUTLINE: bool = false;
     fn follow_link(&mut self, from: Slug, to: Slug, cx: &mut Context<Self>) {
-        if self.overview.visit(&self.manuscript, from, &to) {
-            if !self.shows(&to) {
-                self.set_card_level(BoardChoice::Level(None), cx);
-            }
+        if self.shows(&to) && self.overview.visit(&self.manuscript, from, &to) {
             self.list.remeasure();
             self.reveal(&to, cx);
         } else {
@@ -445,16 +375,8 @@ impl PlanningView for Corkboard {
     fn choose(&mut self, choice: Choice, cx: &mut Context<Self>) {
         self.finish(cx);
         match choice {
-            Choice::Jump(id) => self.reveal_section(&id, cx),
-            Choice::Contents => self.set_card_level(BoardChoice::Contents, cx),
-            Choice::Level(level) => self.set_card_level(BoardChoice::Level(level), cx),
             Choice::Text(field) => {
-                if self.showing_contents() {
-                    self.overview.choose_contents_text(field);
-                } else {
-                    let level = self.active_card_level().cloned();
-                    self.overview.choose_text(level.as_ref(), field);
-                }
+                self.overview.choose_text(field);
                 self.list.remeasure();
                 self.scroll_to_selection();
                 cx.emit(StoryEvent::StateChanged);

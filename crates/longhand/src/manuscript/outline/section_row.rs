@@ -18,6 +18,31 @@ const ROW_H: f32 = 30.;
 const INDENT: f32 = 16.;
 
 impl OutlineView {
+    pub(super) fn disclosure(&self, section: &SectionRow, cx: &mut Context<Self>) -> AnyElement {
+        let slot = h_flex().flex_none().w(px(18.)).h(px(20.)).justify_center().rounded_sm();
+        if section.child_count == 0 || self.manuscript.planning.filters.active() {
+            return slot.into_any_element();
+        }
+        let id = section.id.clone();
+        let collapsed = self.is_collapsed(&id);
+        let chevron = if collapsed { IconName::ChevronRight } else { IconName::ChevronDown };
+        let action = if collapsed { "Expand" } else { "Collapse" };
+        slot.id(SharedString::from(format!("outline-toggle-{id}")))
+            .debug_selector(|| format!("outline-toggle-{id}"))
+            .cursor_pointer()
+            .text_color(cx.theme().muted_foreground)
+            .hover(|s| s.text_color(cx.theme().foreground))
+            .tooltip(crate::keys::tip(format!("{action} {}", section.title)))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_click(cx.listener(move |this, _, window, cx| {
+                cx.stop_propagation();
+                this.focus.focus(window, cx);
+                this.toggle_collapsed(&id, cx);
+            }))
+            .child(Icon::new(chevron).xsmall())
+            .into_any_element()
+    }
+
     pub(super) fn render_section(&self, section: &SectionRow, focused: bool, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let target = ItemRef::Section(section.id.clone());
@@ -27,8 +52,7 @@ impl OutlineView {
             (theme.border, theme.list_hover, theme.list_active, theme.primary, theme.muted_foreground, theme.background);
         let id = section.id.clone();
         let group_name = SharedString::from(format!("outline-sec-{id}"));
-        let collapsed = self.is_collapsed(&id);
-        let indent = px(f32::lossy_from(section.depth) * INDENT);
+        let indent = px(f32::lossy_from(section.depth) * INDENT).min(self.width(Column::Title) / 3.);
         let tint = theme.muted.opacity(if section.depth == 0 { 0.45 } else { 0.25 });
         h_flex()
             .id(SharedString::from(format!("outline-section-{id}")))
@@ -56,7 +80,7 @@ impl OutlineView {
                     .cursor_pointer()
                     .child(match editing {
                         Some(editing) => editing.render(column.label(&self.manuscript), cx),
-                        None => self.render_section_cell(section, column, collapsed, selected, indent, &group_name, muted, row_bg, cx),
+                        None => self.render_section_cell(section, column, selected, indent, &group_name, muted, row_bg, cx),
                     })
                     .when(editing.is_none(), |this| {
                         this.on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
@@ -67,7 +91,7 @@ impl OutlineView {
                             this.select(Some(target.clone()), cx);
                             let twice = event.click_count() == 2;
                             match column {
-                                Column::Title if twice => cx.emit(StoryEvent::ScopeSection(Some(id.clone()))),
+                                Column::Title if twice => this.edit_cell(window, cx),
                                 Column::Synopsis if was_here || twice => this.edit_cell(window, cx),
                                 Column::Title
                                 | Column::Synopsis
@@ -86,12 +110,11 @@ impl OutlineView {
             .into_any_element()
     }
 
-    #[expect(clippy::too_many_arguments, reason = "cell rendering needs section, column, toggle, selection, indent, hover group, colors, and context")]
+    #[expect(clippy::too_many_arguments, reason = "cell rendering needs section, column, selection, indent, hover group, colors, and context")]
     fn render_section_cell(
         &self,
         section: &SectionRow,
         column: Column,
-        collapsed: bool,
         selected: bool,
         indent: Pixels,
         group_name: &SharedString,
@@ -102,9 +125,7 @@ impl OutlineView {
         let id = section.id.clone();
         match column {
             Column::Title => {
-                let toggle_id = id.clone();
                 let read_id = id.clone();
-                let chevron = if collapsed { IconName::ChevronRight } else { IconName::ChevronDown };
                 let actions = h_flex()
                     .absolute()
                     .right_0()
@@ -134,7 +155,7 @@ impl OutlineView {
                                     })),
                             ),
                     )
-                    .children(controls::section_add_button(&id, &section.child_levels, cx))
+                    .child(controls::section_add_button(&id, cx))
                     .child(controls::delete_button(
                         &format!("section-{id}"),
                         format!("Delete {}", section.title),
@@ -148,31 +169,8 @@ impl OutlineView {
                     .pl(indent)
                     .items_center()
                     .gap_1()
-                    .child(
-                        div()
-                            .id(SharedString::from(format!("outline-toggle-{toggle_id}")))
-                            .debug_selector(move || format!("outline-toggle-{toggle_id}"))
-                            .flex_none()
-                            .w(px(18.))
-                            .h(px(20.))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .rounded_sm()
-                            .text_color(muted)
-                            .hover(|s| s.text_color(cx.theme().foreground))
-                            .tooltip(crate::keys::tip(if collapsed {
-                                format!("Expand {}", section.title)
-                            } else {
-                                format!("Collapse {}", section.title)
-                            }))
-                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                cx.stop_propagation();
-                                this.toggle_collapsed(&id, cx);
-                            }))
-                            .child(Icon::new(chevron).xsmall()),
-                    )
+                    .child(self.disclosure(section, cx))
+                    .child(Icon::new(IconName::Folder).xsmall().text_color(muted))
                     .child(
                         div()
                             .debug_selector(|| format!("outline-heading-{}", section.title))
@@ -185,13 +183,6 @@ impl OutlineView {
                     .child(actions)
                     .into_any_element()
             }
-            Column::Status => div()
-                .min_w_0()
-                .truncate()
-                .text_xs()
-                .text_color(muted)
-                .child(section.child_summary.clone())
-                .into_any_element(),
             Column::Synopsis => {
                 let empty = section.synopsis.is_empty();
                 let text = if empty {
@@ -211,10 +202,10 @@ impl OutlineView {
                 .truncate()
                 .font_medium()
                 .text_color(muted)
-                .child(crate::inspector::thousands(section.words))
+                .child(crate::inspector::thousands(section.draft_words))
                 .into_any_element(),
             Column::Threads => super::super::cards::thread_dots(&section.id, &section.threads, cx),
-            Column::Pov | Column::Goal | Column::Time | Column::Location | Column::Author => {
+            Column::Status | Column::Pov | Column::Goal | Column::Time | Column::Location | Column::Author => {
                 div().into_any_element()
             }
         }

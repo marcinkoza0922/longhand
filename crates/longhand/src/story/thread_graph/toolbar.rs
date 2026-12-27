@@ -127,7 +127,7 @@ impl ThreadGraph {
                 .dropdown
                 .as_ref()
                 .filter(|d| d.kind == Kind::Filters)
-                .map(|menu| self.model.book.filter_menu(menu, cx));
+                .map(|menu| self.model.book.filter_menu(crate::manuscript::controls::FilterScope::Threads, menu, cx));
             Some(
                 div()
                     .relative()

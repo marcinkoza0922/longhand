@@ -1,7 +1,7 @@
 //! Shared planning controls, the filter dropdown and the gaps between matches.
 
 mod header;
-pub(super) use header::{Header, delete_button, details, drill_button, section_add_button};
+pub(super) use header::{Header, add_button, delete_button, details, drill_button, section_add_button};
 
 use gpui_kit::component::button::Button;
 use gpui_kit::component::scroll::ScrollableElement as _;
@@ -10,7 +10,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use super::cards::words;
 use super::dropdown::{Dropdown, Host, Row};
-use super::model::{Filters, Gap, Manuscript};
+use super::model::{Filters, Gap, HintFilter, Manuscript};
+use longhand_core::structure::CollationHint;
 use super::ClearFilters;
 use crate::inspector::STATUSES;
 use crate::story::StoryEvent;
@@ -36,6 +37,35 @@ pub(super) fn gap(gap: Gap, cx: &App) -> Div {
         .child(rule())
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum FilterScope {
+    Tree,
+    Unplaced,
+    Threads,
+}
+
+impl FilterScope {
+    pub fn planning(unplaced: bool) -> Self {
+        if unplaced { Self::Unplaced } else { Self::Tree }
+    }
+
+    fn count(self, book: &Manuscript, filters: &Filters) -> usize {
+        match self {
+            Self::Tree => book.match_count(filters),
+            Self::Unplaced => book.scenes.iter().filter(|scene| scene.document.is_none() && filters.matches(scene)).count(),
+            Self::Threads => book.scenes.iter().filter(|scene| filters.matches(scene)).count(),
+        }
+    }
+
+    fn label(self, count: usize) -> String {
+        match self {
+            Self::Threads => scene_count(count),
+            Self::Tree | Self::Unplaced if count == 1 => "1 item".into(),
+            Self::Tree | Self::Unplaced => format!("{count} items"),
+        }
+    }
+}
+
 /// What a choice will show, with the other filters left in place.
 #[derive(Clone)]
 enum Filter {
@@ -57,12 +87,19 @@ impl Choices {
 
 impl Manuscript {
     /// Include all used POVs and threads, even those with no matches left.
-    fn choices(&self) -> Choices {
+    fn choices(&self, scope: FilterScope) -> Choices {
         let mut choices = Choices::default();
         let current = &self.planning.filters;
         let mut next = current.clone();
         next.missing_synopsis = !current.missing_synopsis;
         choices.add("", "Missing synopsis", "", next, current.missing_synopsis);
+        for hint in std::iter::once(HintFilter::Unassigned)
+            .chain(CollationHint::ALL.into_iter().map(HintFilter::Assigned))
+        {
+            let active = current.hint == Some(hint);
+            let next = Filters { hint: (!active).then_some(hint), ..current.clone() };
+            choices.add("Hint", hint.label(), "", next, active);
+        }
         let mut povs = self.povs();
         // After the last scene using this POV or thread changes, the writer
         // can still remove just that filter.
@@ -96,22 +133,23 @@ impl Manuscript {
         // Show the result of adding or replacing a filter before it's picked.
         for row in &mut choices.0 {
             let Filter::Apply(filters) = &row.action;
-            let count = self.scenes.iter().filter(|scene| filters.matches(scene)).count();
-            row.hint = if row.checked == Some(true) { format!("{count} if cleared") } else { scene_count(count) };
+            let count = scope.count(self, filters);
+            row.hint = if row.checked == Some(true) { format!("{count} if cleared") } else { scope.label(count) };
         }
         choices
     }
 
     pub(crate) fn filter_menu<V: Host + EventEmitter<StoryEvent>>(
         &self,
+        scope: FilterScope,
         menu: &Dropdown,
         cx: &mut Context<V>,
     ) -> AnyElement {
-        let n = self.scenes.iter().filter(|scene| self.planning.filters.matches(scene)).count();
-        let title = format!("{} · One POV, thread and status each", scene_count(n));
+        let n = scope.count(self, &self.planning.filters);
+        let title = scope.label(n);
         menu.render(
             Some(title),
-            self.choices().0,
+            self.choices(scope).0,
             |_, choice, _, cx| match choice {
                 Filter::Apply(filters) => cx.emit(StoryEvent::FilterScenes(filters)),
             },
@@ -122,6 +160,9 @@ impl Manuscript {
     fn active_filters(&self) -> Vec<(String, Filters)> {
         let filters = &self.planning.filters;
         let mut names = Vec::new();
+        if let Some(hint) = filters.hint {
+            names.push((format!("Hint {}", hint.label()), Filters { hint: None, ..filters.clone() }));
+        }
         if let Some(id) = &filters.pov {
             let name = self.povs().get(id).copied().unwrap_or(id.as_str());
             names.push((format!("POV {name}"), Filters { pov: None, ..filters.clone() }));
@@ -142,6 +183,7 @@ impl Manuscript {
     /// Keep the result count and Clear within reach even in a narrow pane.
     pub(crate) fn filter_bar<V: EventEmitter<StoryEvent> + Focusable>(
         &self,
+        scope: FilterScope,
         focus: &FocusHandle,
         cx: &mut Context<V>,
     ) -> Option<AnyElement> {
@@ -149,8 +191,8 @@ impl Manuscript {
         if !filters.active() {
             return None;
         }
-        let n = self.scenes.iter().filter(|scene| filters.matches(scene)).count();
-        let count = if n == 0 { "No matches".to_owned() } else { format!("{n} of {}", scene_count(self.scenes.len())) };
+        let n = scope.count(self, filters);
+        let count = if n == 0 { "No matches".to_owned() } else { format!("{n} of {}", scope.label(scope.count(self, &Filters::default()))) };
         let hover = cx.theme().list_hover;
         Some(
             h_flex()
@@ -197,7 +239,7 @@ impl Manuscript {
                         .overflow_y_scrollbar()
                         .id("filter-summary"),
                 )
-                .child(button("clear-filters", "Clear", "Clear all scene filters", ClearFilters, false, focus, cx))
+                .child(button("clear-filters", "Clear", "Clear all filters", ClearFilters, false, focus, cx))
                 .into_any_element(),
         )
     }

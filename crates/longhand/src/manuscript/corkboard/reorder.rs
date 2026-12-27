@@ -1,12 +1,13 @@
 //! Sibling order shared by drop indicators, keyboard moves and commits.
 
-use super::{Corkboard, ItemRef};
-use crate::manuscript::model::Line;
+use super::{Corkboard, ItemRef, GroupBy, LayoutMode};
+use crate::manuscript::model::Manuscript;
 use longhand_core::Slug;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CardMove {
     pub scope: Option<Slug>,
+    pub parent: Option<Slug>,
     pub sources: Vec<ItemRef>,
     pub target: ItemRef,
     pub after: bool,
@@ -46,7 +47,12 @@ impl Corkboard {
         self.manuscript.scope_id.clone()
     }
 
+    fn structured_rows(&self) -> bool {
+        !self.unplaced && self.group_by == GroupBy::Structure && self.layout == LayoutMode::Grid
+    }
+
     pub(crate) fn move_sources(&self) -> Option<Vec<ItemRef>> {
+        if !self.structured_rows() { return None }
         let item = self.selected.as_ref()?;
         if !self.is_visible(item) {
             return None;
@@ -57,38 +63,41 @@ impl Corkboard {
         })
     }
 
-    fn section_id(&self, item: &ItemRef) -> Option<&Slug> {
+    pub(crate) fn can_reorder(&self, movement: &CardMove) -> bool {
+        self.structured_rows() && self.manuscript.can_drop(movement)
+    }
+}
+
+impl Manuscript {
+    pub(crate) fn placement(&self, item: &ItemRef) -> Option<(&Slug, Option<&Slug>)> {
         match item {
-            ItemRef::Section(id) => Some(&self.manuscript.section(id)?.id),
-            ItemRef::Scene(id) => self.manuscript.scene(id)?.document.as_ref(),
+            ItemRef::Section(id) => {
+                let row = self.section(id)?;
+                Some((&row.id, row.parent.as_ref()))
+            }
+            ItemRef::Scene(id) => {
+                let row = self.scene(id)?;
+                Some((row.document.as_ref()?, row.parent.as_ref()))
+            }
         }
     }
 
-    pub(super) fn can_drop(&self, movement: &CardMove) -> bool {
-        if self.scope() != movement.scope {
+    pub(crate) fn can_drop(&self, movement: &CardMove) -> bool {
+        if self.scope_id != movement.scope {
             return false;
         }
-        let Some(target) = self.section_id(&movement.target) else {
+        let Some((target, parent)) = self.placement(&movement.target) else { return false };
+        if parent != movement.parent.as_ref() {
             return false;
-        };
-        let Some(sources) = movement
-            .sources
-            .iter()
-            .map(|item| self.section_id(item).cloned())
-            .collect::<Option<Vec<_>>>()
-        else {
-            return false;
-        };
-        let order = self
-            .manuscript
-            .contents
-            .iter()
-            .filter_map(|line| match line {
-                Line::Section(ix) => Some(self.manuscript.sections.get(*ix)?.id.clone()),
-                Line::Scene(ix) => self.manuscript.scenes.get(*ix)?.document.clone(),
-                Line::Gap(_) | Line::Unplaced(_) => None,
-            })
-            .collect();
+        }
+        let Some(sources) = movement.sources.iter()
+            .map(|item| self.placement(item).map(|(id, _)| id.clone()))
+            .collect::<Option<Vec<_>>>() else { return false };
+        let order = self.lines.iter()
+            .filter_map(|line| self.line_item(line))
+            .filter_map(|item| self.placement(&item))
+            .filter(|(_, p)| *p == parent)
+            .map(|(id, _)| id.clone()).collect();
         Siblings::new(order, &sources).is_some_and(|siblings| siblings.changes(target, movement.after))
     }
 }

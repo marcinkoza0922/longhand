@@ -1,4 +1,4 @@
-//! Planning at one level at a time, with real list measurement and selection.
+//! Planning across views, with real list measurement and selection.
 
 use gpui::{TestAppContext, px};
 
@@ -21,23 +21,22 @@ fn planned(cx: &mut TestAppContext) -> Novel<'_> {
 }
 
 #[gpui::test]
-fn the_level_text_and_selection_follow_the_writer(cx: &mut TestAppContext) {
+fn the_text_and_selection_follow_the_writer(cx: &mut TestAppContext) {
     let mut book = planned(cx);
-    book.keys("ctrl-alt-v o");
-    assert!(!book.drawn("outline-storm"), "open at the highest level with a synopsis");
+    book.keys("ctrl-alt-v o backspace");
+    assert!(!book.drawn("outline-storm"), "start with direct children");
     assert!(book.drawn("outline-section-chapter-2-synopsis"));
     assert!(!book.drawn("outline-sort-title"));
     book.keys("ctrl-alt-v c");
-    assert!(book.drawn("board-level-contents"));
+    assert!(!book.drawn("board-level-contents"));
     assert!(book.drawn("card-section-chapter-1"));
     assert!(!book.drawn("board-heading-Chapter 1"));
-    book.click("board-level-scenes");
+    book.click("drill-chapter-1");
     assert_eq!(book.selected(), Some(scene("untitled-scene")));
-    assert!(book.drawn("card-synopsis-storm"));
+    assert!(book.drawn("card-synopsis-harbour"));
     book.keys("ctrl-alt-v o");
     assert_eq!(book.selected(), Some(scene("untitled-scene")));
-    book.click("outline-level-chapter");
-    book.keys("down enter");
+    book.keys("backspace down enter");
     assert!(book.drawn("outline-storm"));
     book.keys("backspace");
     assert_eq!(book.selected(), Some(BinderRef::Section(slug("chapter-2"))));
@@ -46,11 +45,12 @@ fn the_level_text_and_selection_follow_the_writer(cx: &mut TestAppContext) {
 #[gpui::test]
 fn contents_maps_descendants_and_returns_to_the_folder_card(cx: &mut TestAppContext) {
     let mut book = planned(cx);
-    book.keys("ctrl-alt-v c");
-    book.click("board-level-scenes");
+    book.keys("ctrl-alt-v c backspace");
     book.keys("end");
     book.keys("v");
-    book.click("planning-choice-Show Contents");
+    assert!(!book.drawn("planning-choice-Show Contents"));
+    assert!(!book.drawn("planning-choice-Show Scenes"));
+    book.keys("escape");
     assert_eq!(book.selected(), Some(BinderRef::Section(slug("chapter-2"))));
     book.keys("z shift-z alt-z");
     assert!(book.drawn("card-section-chapter-2"));
@@ -72,7 +72,7 @@ fn contents_uses_one_text_choice_and_restores_it_after_columns(cx: &mut TestAppC
         ws.project.new_document("Prologue", None, Some(0), None, "A cold dawn.", |_| {}).unwrap();
         ws.structure_changed(cx);
     });
-    book.keys("ctrl-alt-v c");
+    book.keys("ctrl-alt-v c backspace");
     assert!(book.drawn("card-synopsis-prologue"));
     assert!(book.drawn("card-synopsis-section-chapter-1"));
     book.keys("v");
@@ -81,15 +81,17 @@ fn contents_uses_one_text_choice_and_restores_it_after_columns(cx: &mut TestAppC
     assert!(!book.drawn("card-synopsis-section-chapter-1"));
     book.keys("m");
     assert!(book.drawn("corkboard-columns"));
-    assert!(book.drawn("card-synopsis-untitled-scene"));
+    assert!(!book.drawn("card-synopsis-untitled-scene"));
     book.keys("m");
     assert!(book.drawn("card-section-chapter-1"));
     assert!(!book.drawn("card-synopsis-prologue"));
     book.click("corkboard-display");
-    book.click("planning-choice-Show Scenes");
-    book.keys("escape ctrl-a");
+    assert!(!book.drawn("planning-choice-Show Scenes"));
+    book.keys("escape");
+    book.click("drill-chapter-1");
+    book.keys("ctrl-a");
     assert!(book.drawn("corkboard-selection-bar"));
-    book.click("board-level-contents");
+    book.keys("backspace");
     book.click("card-section-chapter-2");
     assert!(!book.drawn("corkboard-selection-bar"));
 }
@@ -97,7 +99,7 @@ fn contents_uses_one_text_choice_and_restores_it_after_columns(cx: &mut TestAppC
 #[gpui::test]
 fn creating_inside_a_card_changes_scope_only_after_success(cx: &mut TestAppContext) {
     let mut book = planned(cx);
-    book.keys("ctrl-alt-v c");
+    book.keys("ctrl-alt-v c backspace");
     book.click("add-in-chapter-1");
     book.click("menu-item-New folder…");
     book.keys("escape");
@@ -120,17 +122,16 @@ fn creating_inside_a_card_changes_scope_only_after_success(cx: &mut TestAppConte
 }
 
 #[gpui::test]
-fn show_in_folder_keeps_the_filter_and_selects_the_actual_document(cx: &mut TestAppContext) {
+fn show_in_folder_clears_the_filter_and_selects_the_actual_document(cx: &mut TestAppContext) {
     let mut book = planned(cx);
-    book.keys("ctrl-alt-v c f");
+    book.keys("ctrl-alt-v c backspace backspace f");
     book.type_text("Missing synopsis");
     book.keys("enter escape end");
     assert_eq!(book.selected(), Some(scene("storm")));
     book.cx.dispatch_action(crate::manuscript::ShowInFolder);
     book.cx.run_until_parked();
     assert_eq!(book.at().0, Some(BinderRef::Section(slug("chapter-2"))));
-    assert!(book.drawn("planning-matches-1"));
-    book.keys("shift-f");
+    assert!(!book.drawn("planning-matches-1"));
     assert_eq!(book.selected(), Some(scene("storm")));
     assert!(!book.drawn("board-heading-Chapter 2"));
 }
@@ -138,8 +139,7 @@ fn show_in_folder_keeps_the_filter_and_selects_the_actual_document(cx: &mut Test
 #[gpui::test]
 fn full_text_drives_card_and_outline_height_even_in_compact_size(cx: &mut TestAppContext) {
     let mut book = planned(cx);
-    book.keys("ctrl-alt-v c c");
-    book.click("board-level-chapter");
+    book.keys("ctrl-alt-v c backspace c");
     let long = book.cx.debug_bounds("card-synopsis-section-chapter-1").unwrap();
     let card = book.cx.debug_bounds("card-section-chapter-1").unwrap();
     let peer = book.cx.debug_bounds("card-section-chapter-2").unwrap();
@@ -155,10 +155,10 @@ fn full_text_drives_card_and_outline_height_even_in_compact_size(cx: &mut TestAp
     assert!(!book.drawn("outline-section-chapter-1-synopsis"));
     assert!(book.cx.debug_bounds("outline-section-chapter-1").unwrap().size.height < px(50.));
     book.keys("ctrl-alt-v c");
-    assert!(book.drawn("card-synopsis-section-chapter-1"));
-    book.click("board-level-chapter");
     assert!(!book.drawn("card-synopsis-section-chapter-1"));
-    book.click("board-level-scenes");
+    book.keys("v");
+    book.click("planning-choice-Synopses");
+    book.click("drill-chapter-1");
     let text = book.cx.debug_bounds("card-synopsis-untitled-scene").unwrap();
     let card = book.cx.debug_bounds("card-untitled-scene").unwrap();
     assert!(text.size.height > px(120.) && text.bottom() < card.bottom());
@@ -167,7 +167,7 @@ fn full_text_drives_card_and_outline_height_even_in_compact_size(cx: &mut TestAp
 #[gpui::test]
 fn planning_has_its_own_inspector_preference(cx: &mut TestAppContext) {
     let mut book = planned(cx);
-    book.keys("ctrl-alt-v c");
+    book.keys("ctrl-alt-v c backspace");
     assert!(book.drawn("inspector-rail"));
     book.keys("ctrl-alt-i ctrl-alt-v o");
     assert!(!book.drawn("inspector-rail"));
