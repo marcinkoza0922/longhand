@@ -42,6 +42,26 @@ The app reports unsupported elements when it reads the scene.
 
 Go to another scene and come back, and everything is as you left it: the cursor, the scroll position and the undo history, so `Undo` still takes back what you wrote before you left. This works for the last 20 scenes, Codex entries and notes you had open. If the text changed in the meantime, through **Replace all**, an agent or another program, the cursor is kept but the undo history starts anew. After you restart Longhand, the cursor is where you left it in each one.
 
+### Document navigation
+
+Use the six buttons at the lower right of the desk. In a narrow pane or on
+a Codex entry, look in the pane header. If space is tight, open **Document navigation**.
+
+- **Go to top** and **Go to bottom** show the first or last content.
+  **Page up** and **Page down** keep two lines in view when there’s room.
+  Your selection stays in place. Typing brings it back into view, even
+  with **Typewriter Scrolling** on. **Go to bottom** stops at the end
+  of the text, before the extra space for typewriter scrolling.
+- **Previous document** and **Next document** open the neighbouring scene
+  at its beginning, across chapters and parts in the same manuscript.
+  Hover to see where you’ll go. The binder and the **Previous scene**
+  and **Next scene** commands resume where you left off. Once you’ve
+  opened a scene at the beginning, Longhand remembers your new position.
+
+Use **View › Navigation Controls** to show or hide the buttons in both
+panes. Longhand remembers your choice for this project. Focus mode hides
+them temporarily.
+
 ## The writing page
 <!-- keywords: wysiwyg, toolbar, rich text, formatting -->
 
@@ -281,7 +301,7 @@ The default is half a line. Change it in **Settings › Appearance**. See [prose
 
 **Toggle typewriter scrolling** ({workspace::ToggleTypewriterScrolling}) keeps the line you are writing in the middle of the editor as the cursor moves, gliding smoothly into place with room after the last line so the end of a scene can reach the middle too. Outside typewriter mode, a small vertical margin keeps the active line clear of the viewport's edge. Longhand remembers the setting (`typewriter` under `[editor]` in `config.toml`).
 
-Move directly between adjacent scenes in manuscript order with **Previous scene** ({workspace::PreviousScene}) and **Next scene** ({workspace::NextScene}), or move between a scene's title and its first line with `Down` and `Up`. `Ctrl+click` an underlined Codex name in prose to open its entry right away (`Ctrl+Shift+click` opens it beside). Longhand remembers your window size and position, your cursor, and your exact scroll position across restarts.
+Move directly between adjacent scenes in the current manuscript with **Previous scene** ({workspace::PreviousScene}) and **Next scene** ({workspace::NextScene}), or move between a scene's title and its first line with `Down` and `Up`. `Ctrl+click` an underlined Codex name in prose to open its entry right away (`Ctrl+Shift+click` opens it beside). Longhand remembers your window size and position, your cursor, and your exact scroll position across restarts.
 
 It works on its own or together with [focus mode](appearance.md#focus-mode), which hides everything but the page.
 

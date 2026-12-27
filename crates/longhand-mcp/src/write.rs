@@ -20,7 +20,7 @@ use crate::server::{Server, plural};
 use crate::story;
 use crate::tools::{Args, ToolResult};
 
-pub fn upsert_entity(server: &mut Server, args: &Args) -> ToolResult {
+pub fn upsert_entry(server: &mut Server, args: &Args) -> ToolResult {
     let kind = args.required_slug("type")?;
     let id = args.slug("id")?;
     let name = args.str("name")?.map(|n| n.trim().to_owned()).filter(|n| !n.is_empty());
@@ -47,7 +47,7 @@ pub fn upsert_entity(server: &mut Server, args: &Args) -> ToolResult {
 
     if server.project.entity_type(&kind).is_none() {
         return Err(format!(
-            "there's no entity type `{kind}`; the types are: {}. To add a type, use upsert_entity_type.",
+            "there's no entity type `{kind}`; the types are: {}. To add a type, use upsert_type.",
             type_ids(&server.project)
         ));
     }
@@ -89,7 +89,7 @@ pub(crate) fn outcome_id(outcome: &WriteOutcome) -> &Slug {
     }
 }
 
-pub fn upsert_entity_type(server: &mut Server, args: &Args) -> ToolResult {
+pub fn upsert_type(server: &mut Server, args: &Args) -> ToolResult {
     use longhand_core::entity::builtins;
 
     let id = args.required_slug("id")?;

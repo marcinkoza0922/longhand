@@ -44,6 +44,7 @@ pub mod marks;
 mod modal;
 mod prose_keys;
 mod render;
+mod navigation;
 mod search;
 mod selection;
 pub(crate) use selection::ProseSelection;
@@ -445,6 +446,13 @@ impl SceneEditor {
         if y.is_finite() && y <= 0. {
             self.state.update(cx, |state, cx| state.set_scroll_y_f64(y, cx));
         }
+    }
+
+    pub(crate) fn go_to_beginning(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.set_cursor(0, window, cx);
+        self.typewriter.recenter_task = None;
+        self.typewriter.manual_position = Some(0..0);
+        self.state.update(cx, |state, cx| state.set_scroll_offset(point(px(0.), px(0.)), cx));
     }
 
     /// Put the cursor at a byte offset (clamped to the text) and scroll to it.

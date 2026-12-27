@@ -51,7 +51,10 @@ pub(super) struct State {
     pointer_down: bool,
     down_click_count: usize,
     down_position: Option<Point<Pixels>>,
-    recenter_task: Option<Task<()>>,
+    pub(super) recenter_task: Option<Task<()>>,
+    /// The selection when the viewport was explicitly positioned. A queued
+    /// notification for that selection must not undo the scroll.
+    pub(super) manual_position: Option<std::ops::Range<usize>>,
     applied_surrounding: Option<Option<usize>>,
     applied_smooth: Option<Option<Duration>>,
     smooth_scroll_override: Option<Option<Duration>>,
@@ -114,7 +117,7 @@ impl SceneEditor {
         self.state.update(cx, |state, cx| {
             state.set_cursor_surrounding_lines(lines, window, cx);
             state.set_smooth_scroll(smooth);
-            if became_centered && reveal {
+            if became_centered && reveal && self.typewriter.manual_position.is_none() {
                 state.reveal_cursor(cx);
             }
         });
@@ -132,6 +135,9 @@ impl SceneEditor {
     /// If a click-wait is pending while the mouse button is up, any selection
     /// change came from the keyboard or a command, so end the wait at once.
     pub(super) fn typewriter_selection_changed(&mut self, cx: &mut Context<Self>) {
+        if self.typewriter.manual_position.take().as_ref() == Some(&self.selection) {
+            return;
+        }
         if !self.typewriter.pointer_down && self.typewriter.recenter_task.is_some() {
             self.typewriter.recenter_task = None;
             if self.inline {

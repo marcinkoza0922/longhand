@@ -444,3 +444,51 @@ fn reading_view_double_click_highlights_before_typewriter_scroll(cx: &mut TestAp
         "page should scroll to center after highlight: {after_center_top:?} vs {before_top:?}"
     );
 }
+
+#[gpui::test]
+fn document_buttons_open_the_heading_and_follow_the_latest_visit(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
+    let chapter = project.structure.sections[0].id.clone();
+    let second = project.create_scene(&chapter, "Second").unwrap();
+    let third = project.create_scene(&chapter, "Third").unwrap();
+    let (workspace, cx) = open(cx, project.root(), UiStateStore::none());
+    cx.simulate_resize(size(px(1300.), px(820.)));
+    draw(cx);
+    click("nav-previous", cx);
+    assert_ne!(workspace.read_with(cx, |ws, _| ws.open_scene_id().cloned()), Some(second.clone()));
+    click("nav-next", cx);
+    draw(cx);
+    workspace.read_with(cx, |ws, cx| {
+        assert_eq!(ws.open_scene_id(), Some(&second));
+        assert_eq!(ws.scene_editor().unwrap().read(cx).scroll_y(cx), 0.);
+    });
+    click("nav-next", cx);
+    click("nav-previous", cx);
+    draw(cx);
+    assert_eq!(workspace.read_with(cx, |ws, _| ws.open_scene_id().cloned()), Some(second));
+    click("nav-next", cx);
+    assert_eq!(workspace.read_with(cx, |ws, _| ws.open_scene_id().cloned()), Some(third));
+}
+
+#[gpui::test]
+fn continuous_draft_navigation_stays_on_the_combined_page(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
+    let chapter = project.structure.sections[0].id.clone();
+    let second = project.create_scene(&chapter, "Second").unwrap();
+    project.save_scene_prose(&second, &"A line.\n\n".repeat(80)).unwrap();
+    let (workspace, cx) = open(cx, project.root(), UiStateStore::none());
+    cx.simulate_resize(size(px(1300.), px(820.)));
+    cx.dispatch_action(crate::workspace::OpenReading);
+    draw(cx);
+    click("nav-next", cx);
+    workspace.read_with(cx, |ws, cx| {
+        let Some(crate::manuscript::ManuscriptDoc::Reading(view)) = ws.manuscript() else {
+            panic!("expected Continuous draft");
+        };
+        assert_eq!(view.read(cx).top_scene(), Some(&second));
+    });
+}

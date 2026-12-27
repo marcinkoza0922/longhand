@@ -260,3 +260,96 @@ fn only_so_many_editors_are_kept(cx: &mut TestAppContext) {
     }
     workspace.read_with(cx, |ws, _| assert_eq!(ws.kept.len(), MAX_KEPT));
 }
+
+#[gpui::test]
+fn document_buttons_start_over_but_ordinary_visits_resume(cx: &mut TestAppContext) {
+    let (_dir, _, workspace, cx) = setup(cx);
+    let first = scene("untitled-scene");
+    let second = scene("harbour");
+    go(&workspace, second.clone(), cx);
+    cx.simulate_input(PROSE);
+    cx.run_until_parked();
+    select(&workspace, 5..11, cx);
+    go(&workspace, first.clone(), cx);
+    let visit = |cx: &mut VisualTestContext| {
+        workspace.update_in(cx, |ws, window, cx| ws.open_beginning(second.clone(), window, cx));
+        cx.run_until_parked();
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        assert_eq!(prose(&workspace, cx), (PROSE.to_owned(), 0..0));
+    };
+    visit(cx);
+    select(&workspace, 8..8, cx);
+    go(&workspace, first.clone(), cx);
+    cx.dispatch_action(crate::workspace::NextScene);
+    cx.run_until_parked();
+    assert_eq!(prose(&workspace, cx).1, 8..8);
+    cx.dispatch_action(crate::workspace::Back);
+    cx.run_until_parked();
+    visit(cx);
+    cx.simulate_keystrokes("ctrl-z");
+    cx.run_until_parked();
+    assert_eq!(prose(&workspace, cx).0, "");
+}
+
+#[gpui::test]
+fn an_evicted_scene_starts_at_zero_on_a_document_visit(cx: &mut TestAppContext) {
+    let (_dir, _, workspace, cx) = setup(cx);
+    cx.simulate_input(PROSE);
+    cx.run_until_parked();
+    let ids: Vec<Slug> = workspace.update(cx, |ws, _| {
+        let chapter = ws.project.structure.sections[0].id.clone();
+        (0..=MAX_KEPT).map(|i| ws.project.create_scene(&chapter, &format!("Scene {i}")).unwrap()).collect()
+    });
+    for id in ids {
+        go(&workspace, BinderRef::Scene(id), cx);
+    }
+    workspace.update_in(cx, |ws, window, cx| ws.open_beginning(scene("untitled-scene"), window, cx));
+    cx.run_until_parked();
+    assert_eq!(prose(&workspace, cx), (PROSE.to_owned(), 0..0));
+}
+
+#[gpui::test]
+fn a_document_visit_replaces_the_saved_position_across_restart(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = project(&dir);
+    let store = UiStateStore::at(dir.path().join("ui.toml"));
+    {
+        let (workspace, cx) = open(cx, &root, store.clone());
+        cx.simulate_input(PROSE);
+        cx.run_until_parked();
+        go(&workspace, scene("harbour"), cx);
+        workspace.update_in(cx, |ws, window, cx| {
+            ws.open_beginning(scene("untitled-scene"), window, cx);
+            ws.open_beginning(scene("harbour"), window, cx);
+            ws.open_beginning(scene("untitled-scene"), window, cx);
+        });
+        cx.run_until_parked();
+        workspace.update(cx, |ws, cx| ws.shutdown(cx));
+    }
+    let (workspace, cx) = open(cx, &root, store);
+    assert_eq!(prose(&workspace, cx), (PROSE.to_owned(), 0..0));
+}
+
+#[gpui::test]
+fn note_navigation_crosses_collapsed_folders_in_binder_order(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = project(&dir);
+    let folder = root.join("notes/Plans/Nested");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(folder.join("First.md"), PROSE).unwrap();
+    let (workspace, cx) = open(cx, &root, UiStateStore::none());
+    let first = BinderRef::Note(NotePath::new("Plans/Nested/First.md").unwrap());
+    let ideas = BinderRef::Note(NotePath::new("Ideas.md").unwrap());
+    go(&workspace, first.clone(), cx);
+    cx.simulate_keystrokes("end shift-left");
+    cx.run_until_parked();
+    assert!(!prose(&workspace, cx).1.is_empty());
+    go(&workspace, ideas.clone(), cx);
+    cx.simulate_resize(gpui::size(gpui::px(1280.), gpui::px(820.)));
+    super::toolbar::click("nav-previous", cx);
+    assert_eq!(prose(&workspace, cx), (PROSE.to_owned(), 0..0));
+    super::toolbar::click("nav-next", cx);
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.pane.target(), Some(&ideas)));
+}

@@ -61,6 +61,8 @@ Commands:
                              (its recent projects are the ones shot before it in the same run)
                              (default scene:untitled-scene). Prints each PNG's path.
       --out DIR              Where screenshots go (default: a new temp dir)
+      --beside ITEM          Open a second item in the right pane
+      --hide-navigation      Hide the document navigation controls
       --project DIR          An existing project (default: a fresh copy of the sample)
       --new                  A new novel with nothing in it, instead of the sample
       --wait SECONDS         How long the app gets before the shot (default 4; without a

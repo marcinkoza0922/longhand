@@ -36,7 +36,7 @@ pub fn get_timeline(server: &mut Server, args: &Args) -> ToolResult {
     let story = Story::new(project);
     if let Some(id) = id {
         if project.record::<Event>(&id).is_none() && project.scene(&id).is_some() {
-            return Err(format!("`{id}` is a scene, not an event: read_scene shows it, and get_timeline lists it"));
+            return Err(format!("`{id}` is a scene, not an event: read_document shows it, and get_timeline lists it"));
         }
         let event = find_record::<Event>(project, &id)?;
         return Ok(event_in_full(&story, event));

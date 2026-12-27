@@ -99,8 +99,8 @@ Execute and run `cargo nextest run --profile agent` after **each phase**:
    `merge_builtin_type`,
    `load_codex`/`refresh_entity_types`/`save_entity_type`/`delete_entity_type_with`/`validate_entity_type`
    updates, `presets.rs` refactor + core unit tests.
-3. **Phase C (MCP & `AGENTS.md`)**: Update `upsert_entity_type`,
-   `read_scene`/`list_structure`, retire manuscript custom-field MCP tools,
+3. **Phase C (MCP & `AGENTS.md`)**: Update `upsert_type`,
+   `read_document`/`list_structure`, retire manuscript custom-field MCP tools,
    update `defaults/agents.md` + MCP tests.
 4. **Phase D (Desktop UI — Schemas, Sheet, Wizard, Binder)**: Make Schemas
    Codex-only, implement Show/Hide UI for built-in/inherited fields, lock
@@ -145,7 +145,7 @@ Execute and run `cargo nextest run --profile agent` after **each phase**:
   tests and Scene `location`/`author` inspector tests.
 - `crates/longhand/src/workspace/tests/deleting.rs` & `commit_first.rs` —
   switch `delete_entity_type(slug("location"))` cases to a deletable subtype.
-- `crates/longhand-mcp/src/tests/` — update `upsert_entity_type` tests for
+- `crates/longhand-mcp/src/tests/` — update `upsert_type` tests for
   subtype-only creation and `hidden_fields`/`shown_fields`.
 
 ## Acceptance criteria

@@ -67,4 +67,4 @@ pub mod world;
 
 pub use error::{Error, Result};
 pub use id::Slug;
-pub use project::{ExternalChanges, Problem, Project};
+pub use project::{neighbours, ExternalChanges, Problem, Project};

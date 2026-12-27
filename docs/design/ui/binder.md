@@ -63,6 +63,16 @@ reveal it by clearing the filter.
 | An entry | In a subtype of its type, or in none, on the type's row |
 | A note or a folder | In a folder, or at the top of Notes |
 
+- The middle half of a document or note accepts another of the same kind.
+  A brief border fade marks the target. **Prepend** and **Append** show
+  the two reading orders and preserve the target. **Create folder** puts
+  the target first and keeps both files. The outer quarters retain the
+  usual placement behavior. The center works with a filter on.
+- **Consolidate folder…** appears only for nonempty flat folders of documents
+  or notes. It previews the complete folder in binder order and replaces it
+  with a file named after the folder. Notes include full file text. Manuscript
+  combinations follow the [scene merge rules](../editor/split-and-merge.md).
+  All three drop choices and consolidation are single binder undo steps.
 - Entries and notes are sorted by name, so they go *into* something and
   never between two rows. An entry's row stands for its group there, and a
   note's for its folder.

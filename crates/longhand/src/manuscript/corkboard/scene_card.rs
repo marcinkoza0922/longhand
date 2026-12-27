@@ -138,6 +138,7 @@ impl Corkboard {
                     .w_full()
                     .items_center()
                     .gap_1p5()
+                    .child(controls::drag_grip(cx))
                     .child(Icon::new(IconName::FileText).small().text_color(muted))
                     .when(self.show_numbers, |row| {
                         row.child(
@@ -186,6 +187,7 @@ impl Corkboard {
                     })
                     .cursor_pointer()
                     .when(dragged_self, |c| c.opacity(0.4).border_dashed())
+            .when(!cx.has_active_drag(), |card| crate::manuscript::feedback::card(card, primary))
                     .child(
                         h_flex()
                             .flex_grow(1.)

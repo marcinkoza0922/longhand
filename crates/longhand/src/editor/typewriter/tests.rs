@@ -344,3 +344,20 @@ fn typing_during_click_delay_recenters_immediately(cx: &mut TestAppContext) {
     keys(cx, "right");
     assert_centered(&editor, cx);
 }
+
+#[gpui::test]
+fn paging_leaves_the_caret_until_typing_resumes(cx: &mut TestAppContext) {
+    use crate::navigation::Scroll;
+    let (editor, cx) = editor(cx, Preset::Standard, true);
+    let at = offset_of(&editor, "Paragraph 16", cx);
+    editor.update_in(cx, |editor, window, cx| editor.set_cursor(at, window, cx));
+    draw(cx);
+    editor.update(cx, |editor, cx| editor.scroll_screen(Scroll::Bottom, cx));
+    draw(cx);
+    let bottom = scroll_y(&editor, cx);
+    assert_eq!(editor.read_with(cx, |editor, cx| editor.cursor(cx)), at);
+    cx.simulate_input("X");
+    draw(cx);
+    assert!(scroll_y(&editor, cx) > bottom);
+    assert_centered(&editor, cx);
+}

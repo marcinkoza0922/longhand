@@ -22,6 +22,7 @@ pub(super) struct RowMenu {
 }
 
 struct RowContext {
+    consolidate: Option<longhand_core::Result<()>>,
     schema: String,
     placed: bool,
     excluded: bool,
@@ -68,6 +69,7 @@ impl RowMenu {
                 _ => (false, false),
             };
             RowContext {
+                consolidate: parsed.as_ref().and_then(|item| ws.consolidation(item)),
                 schema,
                 placed,
                 excluded,
@@ -78,6 +80,7 @@ impl RowMenu {
             }
         });
         let ctx = ctx.unwrap_or_else(|| RowContext {
+            consolidate: None,
             schema: "Edit fields…".into(),
             placed: false,
             excluded: false,
@@ -135,6 +138,15 @@ fn row_menu(
         false => menu,
     };
     let exclude_label = if ctx.excluded { "Include in draft" } else { "Exclude from draft" };
+    let menu = match ctx.consolidate {
+        Some(Ok(())) => menu.menu("Consolidate folder…", Box::new(super::combine::ConsolidateFolder)).separator(),
+        Some(Err(error)) => {
+            let mut menu = menu;
+            menu.menu = menu.menu.item(PopupMenuItem::new(format!("Consolidate folder…  ·  {error}")).disabled(true));
+            menu.separator()
+        }
+        None => menu,
+    };
     match item {
         Some(BinderRef::Manuscript(_)) => {
             menu.menu("Open", Box::new(OpenItem))

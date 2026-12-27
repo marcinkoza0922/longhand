@@ -47,6 +47,7 @@ mod large_files;
 mod launcher;
 mod manual;
 mod manuscript;
+mod navigation;
 mod menus;
 mod page;
 mod picker;

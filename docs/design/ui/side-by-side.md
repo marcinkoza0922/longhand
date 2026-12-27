@@ -25,6 +25,17 @@ do their work.
   a menu. With two, each has a close button and the inactive title is muted.
   Unsaved work is marked in its pane.
 
+In a single scene, **Previous scene** and **Next scene** stop at the
+ends of the current manuscript. When editing with neighbouring excerpts,
+the current Continuous draft scope also limits the available scenes.
+
+Each document pane has [navigation controls](../improvements/document-navigation.md)
+on the desk or in its header. In a narrow header, **Document navigation**
+holds all six actions. View › Navigation Controls applies to both
+panes. Focus mode hides the controls temporarily. The document buttons
+open at the beginning, including when the destination is already beside
+the source. The scene commands keep their usual position rules.
+
 ## Ways in and out
 
 | | Standard | Helix and Vim |

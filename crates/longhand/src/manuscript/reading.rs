@@ -47,6 +47,7 @@ impl Row {
 }
 
 struct Scene {
+    book: Option<Slug>,
     id: Slug,
     title: SharedString,
     prose: String,
@@ -78,6 +79,9 @@ pub struct ReadingView {
     active: Option<Slug>,
     styles: longhand_core::draft::Styles,
     rows: Vec<Row>,
+    starts: Vec<(usize, usize)>,
+    text_rows: navigation::TextRows,
+    scroll_visit: u64,
     list: ListState,
     focus_mode: bool,
     /// A focus or config change can rewrap paragraphs without resizing the pane.
@@ -101,6 +105,9 @@ impl ReadingView {
             active: None,
             styles: Default::default(),
             rows: Vec::new(),
+            starts: Vec::new(),
+            text_rows: Default::default(),
+            scroll_visit: 0,
             list: ListState::new(0, ListAlignment::Top, px(800.)),
             focus_mode: false,
             column: px(0.),
@@ -312,6 +319,7 @@ impl ReadingView {
                 written |= !blocks.is_empty();
                 let title = scene.meta().title.clone().into();
                 self.scenes.push(Scene {
+                    book: book.cloned(),
                     id: id.clone(),
                     title,
                     prose,
@@ -336,10 +344,12 @@ impl ReadingView {
 
     pub(super) fn rebuild_rows(&mut self) {
         self.rows.clear();
+        self.starts.clear();
         for (ix, scene) in self.scenes.iter().enumerate() {
             for (title, depth, style) in &scene.headings {
                 self.rows.push(Row::Section { title: title.clone(), depth: *depth, style: style.clone() });
             }
+            self.starts.push((self.rows.len(), ix));
             if scene.show_title {
                 self.rows.push(Row::Scene { scene: ix, marker: scene.marker.clone() });
             }
@@ -366,24 +376,45 @@ impl ReadingView {
         (self.list.viewport_bounds().size.height.as_f32() * 0.9).max(LINE)
     }
 
+    /// Find scene starts in the combined view, including untitled scenes.
+    fn scene_starts(&self) -> impl DoubleEndedIterator<Item = (usize, usize)> + '_ {
+        self.rows.iter().enumerate().filter_map(|(row, item)| match item {
+            Row::Scene { scene, .. } => Some((row, *scene)),
+            Row::Editor { scene } | Row::Text { scene, block: 0 }
+                if self.scenes.get(*scene).is_some_and(|s| !s.show_title) => Some((row, *scene)),
+            Row::Section { .. } | Row::Text { .. } | Row::Editor { .. } => None,
+        })
+    }
+
+    /// Resolve adjacent scene starts from the visible scene, within its book.
+    fn scene_neighbours(&self, id: &Slug) -> (Option<usize>, Option<usize>) {
+        let Some(current) = self.scenes.iter().find(|s| &s.id == id) else { return (None, None) };
+        let mut previous = None;
+        let mut starts = self.scene_starts().filter(|(_, ix)| self.scenes.get(*ix).is_some_and(|s| s.book == current.book));
+        while let Some((row, ix)) = starts.next() {
+            if self.scenes.get(ix).is_some_and(|s| &s.id == id) {
+                return (previous, starts.next().map(|(row, _)| row));
+            }
+            previous = Some(row);
+        }
+        (None, None)
+    }
+
     /// Move to the next scene or back to the current or previous scene start.
     fn step_scene(&mut self, forward: bool, cx: &mut Context<Self>) {
         let top = self.list.logical_scroll_top();
-        let start = |(ix, row): (usize, &Row)| match row {
-            Row::Scene { .. } => Some(ix),
-            Row::Editor { scene } | Row::Text { scene, block: 0 }
-                if self.scenes.get(*scene).is_some_and(|s| !s.show_title) =>
-            {
-                Some(ix)
+        let current = self.scene_starts().rfind(|(row, _)| *row <= top.item_ix);
+        let at = if let Some((row, ix)) = current && let Some(scene) = self.scenes.get(ix) {
+            if !forward && (row < top.item_ix || top.offset_in_item > px(0.)) {
+                Some(row)
+            } else {
+                let (before, after) = self.scene_neighbours(&scene.id);
+                if forward { after } else { before }
             }
-            Row::Section { .. } | Row::Text { .. } | Row::Editor { .. } => None,
-        };
-        let mut titles = self.rows.iter().enumerate().filter_map(start);
-        let at = if forward {
-            titles.find(|ix| *ix > top.item_ix)
+        } else if forward {
+            self.scene_starts().next().map(|(row, _)| row)
         } else {
-            let into = top.offset_in_item > px(0.);
-            titles.rfind(|ix| *ix < top.item_ix || (into && *ix == top.item_ix)).or(Some(0))
+            Some(0)
         };
         if let Some(row) = at {
             self.scroll_to_row(row, cx);
@@ -465,34 +496,5 @@ impl Focusable for ReadingView {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Project, ReadingView, Row, Slug};
-    use gpui::{AppContext as _, TestAppContext};
-    use longhand_core::templates::{Heading, Kind, Template};
-
-    #[gpui::test]
-    fn read_uses_the_opening_and_the_incoming_scene_even_after_a_gap(cx: &mut TestAppContext) {
-        let dir = tempfile::tempdir().unwrap();
-        let mut p = Project::create(dir.path(), "Letters").unwrap();
-        let chapter = p.chapters().next().unwrap().id.clone();
-        let start = p.structure.scenes().next().unwrap().clone();
-        p.save_scene_prose(&start, "First.").unwrap();
-        let template = Template { heading: Heading::Number, marker: Some("Wrong".into()), ..Default::default() };
-        p.save_template(Kind::Chapter, Some(template), None, vec![]).unwrap();
-        p.create_scene(&chapter, "Empty").unwrap();
-        let id = Slug::new("emma").unwrap();
-        let t = Template { id: id.clone(), name: "Emma".into(), marker: Some("◆".into()), ..Default::default() };
-        p.save_template(Kind::Scene, Some(t), None, vec![]).unwrap();
-        let last = p.create_scene_from_template(&chapter, 2, Some(id)).unwrap();
-        p.save_scene_prose(&last, "Last.").unwrap();
-        let view = cx.new(|cx| ReadingView::new(&p, Some(chapter), cx));
-        view.read_with(cx, |view, _| {
-            assert!(matches!(&view.rows[0], Row::Section { title, .. } if title == "1"));
-            let marks: Vec<_> = view.rows.iter().filter_map(|r| match r {
-                Row::Scene { marker: Some(m), .. } => Some(m.as_ref()),
-                Row::Scene { marker: None, .. } | Row::Section { .. } | Row::Text { .. } | Row::Editor { .. } => None,
-            }).collect();
-            assert_eq!(marks, ["◆"]);
-        });
-    }
-}
+mod tests;
+mod navigation;

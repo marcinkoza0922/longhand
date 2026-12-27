@@ -19,6 +19,7 @@ use crate::binder::{self, BinderRef, Section};
 use crate::ui_state::BinderTab;
 
 mod adding;
+mod combine;
 mod dragging;
 mod labels;
 mod landing;
@@ -72,6 +73,9 @@ impl Workspace {
     }
 
     pub(super) fn refresh_binder(&mut self, cx: &mut Context<Self>) {
+        for pane in self.panes() {
+            pane.navigation.invalidate();
+        }
         self.binder_rows.take();
         self.clear_story_cache();
         self.prune_kept();

@@ -45,6 +45,7 @@ impl BinderTab {
 #[serde(default)]
 pub struct Toolbars {
     pub hide_formatting: bool,
+    pub hide_navigation: bool,
     pub hide_editorial: bool,
 }
 

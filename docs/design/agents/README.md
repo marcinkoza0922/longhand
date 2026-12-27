@@ -22,9 +22,9 @@ Every new project generates:
 
 | Read | Write |
 |---|---|
-| `project_info`, `list_structure` | `upsert_entity`, `upsert_entity_type` |
-| `read_scene` (prose plus metadata, with optional paragraph numbering) | `upsert_event`, `upsert_fact`, `upsert_thread` |
-| `list_entities`, `read_entity` | `add_annotation` (scene or entry feedback, scene links) |
+| `project_info`, `list_structure` | `upsert_entry`, `upsert_type` |
+| `read_document` (prose plus metadata, with optional paragraph numbering) | `upsert_event`, `upsert_fact`, `upsert_thread` |
+| `list_entries`, `read_entry` | `add_annotation` (scene or entry feedback, scene links) |
 | `search` (full text plus fuzzy) | `resolve_annotation` (only for annotations the agent wrote) |
 | `get_timeline`, `get_knowledge`, `get_threads` | `begin_task` / `end_task` (groups writes into one commit) |
 | `list_stale`, `list_mentions` | `suggest_entry_change` |

@@ -121,7 +121,7 @@ fn entry_threads_and_explicit_suggestions_have_independent_owners() {
     );
     assert_eq!(h.server.project.entity(&entry).unwrap().meta().name, "Tobin");
     h.ok(
-        "upsert_entity",
+        "upsert_entry",
         json!({"type":"character","id":"tobin","prose":"A sailor."}),
     );
     assert_eq!(h.server.project.proposals().0.len(), 2);
@@ -346,20 +346,20 @@ fn undo_preserves_later_writer_work_in_the_same_feedback_files() {
 fn documented_eye_color_example_uses_an_inherited_field() {
     let mut h = Harness::new();
     h.ok(
-        "upsert_entity_type",
+        "upsert_type",
         json!({
             "id":"sailor","name":"Sailor","parent":"character",
             "fields":[{"key":"eye_color","kind":"text"}]
         }),
     );
     h.ok(
-        "upsert_entity_type",
+        "upsert_type",
         json!({
             "id":"captain","name":"Captain","parent":"sailor","fields":[]
         }),
     );
     h.ok(
-        "upsert_entity",
+        "upsert_entry",
         json!({
             "id":"mara","name":"Mara","type":"captain","fields":{"eye_color":"Green"},
             "prose":"She returned to Calder."

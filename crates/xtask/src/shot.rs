@@ -23,6 +23,8 @@ use ui_state::{ui_state, with_layout};
 #[derive(Debug, PartialEq)]
 pub(crate) struct ShotArgs {
     items: Vec<String>,
+    beside: Option<String>,
+    hide_navigation: bool,
     out: Option<PathBuf>,
     project: Option<PathBuf>,
     /// Start from a new novel with nothing in it, not the sample.
@@ -137,6 +139,17 @@ pub(crate) fn run(args: ShotArgs) -> Result<()> {
     for (item, theme) in args.items.iter().flat_map(|i| themes.iter().map(move |t| (i, *t))) {
         let ui_text = ui_state(item, args.panel.as_deref());
         let mut ui_text = with_layout(&ui_text, item, args.hide_panels, &args.view_state);
+        if args.beside.is_some() || args.hide_navigation {
+            let mut table: toml::Table = ui_text.parse()?;
+            if let Some(beside) = &args.beside {
+                table.insert("beside".into(), beside.as_str().into());
+            }
+            if args.hide_navigation {
+                let toolbars = toml::Table::from_iter([("hide_navigation".to_owned(), true.into())]);
+                table.insert("toolbars".into(), toolbars.into());
+            }
+            ui_text = toml::to_string(&table)?;
+        }
         if let Some((format, layout)) = &args.export {
             let mut table: toml::Table = ui_text.parse()?;
             let mut export = toml::Table::from_iter([("format".to_owned(), format.as_str().into())]);

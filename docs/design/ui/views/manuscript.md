@@ -83,6 +83,11 @@ offers **Titles only** and **Synopses** across both kinds of item.
 
 ## The corkboard
 
+Cards grow slightly and glow as you point to them. Outline rows glow in
+place. In both views, the preview shrinks slightly under the pointer as
+you drag. With reduced motion, the glow still shows and the preview
+changes size immediately.
+
 Folders show their own synopsis, child count and draft words. Documents
 can show opening prose. Both show their kind and exclusion status.
 Grouped boards and columns keep folders in a separate group. Lane drops

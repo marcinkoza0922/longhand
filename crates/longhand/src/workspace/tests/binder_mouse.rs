@@ -1,5 +1,5 @@
 //! The binder with the pointer: the **+** of its rows, and dragging them.
-
+mod combine;
 use std::path::PathBuf;
 
 use gpui::{Entity, Modifiers, MouseButton, Pixels, Point, TestAppContext, VisualTestContext, point, px};

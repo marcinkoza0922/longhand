@@ -190,8 +190,8 @@ fn refuses_unknown_and_reserved_keys_listing_the_keys() {
 fn references_must_exist() {
     let (_dir, mut project) = project();
     let cases = [
-        (json!({ "participants": ["mara-voss", "lira"] }), "participants: there's no entity lira", "list_entities"),
-        (json!({ "location": "nowhere" }), "location: there's no entity nowhere", "list_entities"),
+        (json!({ "participants": ["mara-voss", "lira"] }), "participants: there's no entity lira", "list_entries"),
+        (json!({ "location": "nowhere" }), "location: there's no entity nowhere", "list_entries"),
         (json!({ "threads": ["main"] }), "threads: there's no thread main", "get_threads"),
         (json!({ "depicted_in": ["the-wedding-scene"] }), "depicted_in: there's no scene the-wedding-scene", "list_structure"),
         (json!({ "leads_to": ["later"] }), "leads_to: there's no event later", "get_timeline"),

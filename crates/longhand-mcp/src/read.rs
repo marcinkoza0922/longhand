@@ -18,8 +18,8 @@ mod manuscript;
 mod overview;
 
 pub use annotations::{list_annotations, list_suggestions};
-pub use codex::{list_entities, list_entity_types, list_mentions, read_entity};
-pub use manuscript::{list_structure, read_scene};
+pub use codex::{list_entries, list_types, list_mentions, read_entry};
+pub use manuscript::{list_structure, read_document};
 #[cfg(test)]
 pub use overview::progress_lines;
 pub use overview::project_info;
@@ -43,7 +43,7 @@ pub fn find_scene<'a>(project: &'a Project, id: &Slug) -> Result<&'a SceneFile, 
 pub fn find_entity<'a>(project: &'a Project, id: &Slug) -> Result<&'a EntityFile, String> {
     project.entity(id).ok_or_else(|| {
         let ids: Vec<Slug> = project.entities().map(|(id, _)| id.clone()).collect();
-        format!("there's no entity `{id}`.{} list_entities or search can find it.", did_you_mean(id, &ids))
+        format!("there's no entity `{id}`.{} list_entries or search can find it.", did_you_mean(id, &ids))
     })
 }
 

@@ -1,6 +1,7 @@
 //! Corkboard interactions with folder cards, editing, display options and grouped lanes.
 
 use gpui::{Modifiers, MouseButton, TestAppContext, point, px};
+use std::time::Duration;
 use longhand_core::scene::SceneStatus;
 
 use super::{BinderRef, Novel, init, scene, start};
@@ -8,6 +9,39 @@ use super::{BinderRef, Novel, init, scene, start};
 fn board_novel(cx: &mut TestAppContext) -> Novel<'_> {
     init(cx);
     start(cx, &[("untitled-scene", "Cold rain over the jetty."), ("harbour", "Lanterns sway.")])
+}
+
+#[gpui::test]
+fn hover_scales_only_the_paint_and_reverses_from_the_current_size(cx: &mut TestAppContext) {
+    let mut novel = board_novel(cx);
+    novel.keys("ctrl-alt-v c");
+    let bounds = novel.cx.debug_bounds("card-harbour").unwrap();
+    let paint = |cx: &mut gpui::VisualTestContext| {
+        cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+            let center = bounds.center().scale(window.scale_factor());
+            let width = f64::from(bounds.size.width.scale(window.scale_factor()));
+            window.painted_quads().into_iter()
+                .filter(|quad| quad.bounds.contains(&center))
+                .map(|quad| quad.bounds.size.width)
+                .min_by(|a, b| (f64::from(*a) - width).abs().total_cmp(&(f64::from(*b) - width).abs()))
+                .unwrap()
+        })
+    };
+    novel.cx.update(|window, cx| {
+        cx.set_reduce_motion(false);
+        window.simulate_mouse_move(bounds.center(), cx);
+    });
+    let start = paint(novel.cx);
+    novel.cx.executor().advance_clock(Duration::from_millis(60));
+    let middle = paint(novel.cx);
+    assert!(middle > start);
+    assert_eq!(novel.cx.debug_bounds("card-harbour"), Some(bounds));
+    novel.cx.update(|window, cx| window.simulate_mouse_move(point(px(0.), px(0.)), cx));
+    assert_eq!(paint(novel.cx), middle);
+    novel.cx.executor().advance_clock(Duration::from_millis(120));
+    assert_eq!(paint(novel.cx), start);
 }
 
 #[gpui::test]

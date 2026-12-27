@@ -222,6 +222,19 @@ Drag a row to move it. A line shows where it will go, or the row it will go into
 
 Rest on a collapsed row to open it, or near the top or bottom of the binder to scroll. `Escape` cancels. While the binder is filtered you can only drop things *onto* a row, because the rows between may be hidden.
 
+### Combining documents
+<!-- keywords: combine, consolidate folder, prepend, append, group, join fragments -->
+
+Drop a document on the middle of another document to preview both reading orders. **Prepend** puts the dragged text first. **Append** puts it last. Both keep the document you dropped onto. Drop near the top or bottom edge to reorder instead.
+
+Choose **Create folder** to keep both documents separate, with the target first. This also works when their details differ.
+
+Right-click a folder containing only documents and choose **Consolidate folder…** to preview them in binder order. **Consolidate** replaces the folder with one document named after it. Empty folders and folders with subfolders skip this command.
+
+Use these commands for fragments of one scene. Each of **POV**, **Location** and **Time** must agree wherever set. A blank inherits the shared value. Resolve differences and any time relative to a fragment being combined before continuing. Longhand joins synopses, combines threads and asks which status to use if they differ.
+
+Press **Ctrl+Z** in the binder or choose **Undo** in the status bar to reverse the whole operation. If an affected file has changed since, check [History](files.md#history).
+
 ### The right-click menu
 
 Right-click a row for its commands. The menu leaves your current page in place. **Open in right pane** or **Open in left pane** opens the item [in the other pane](getting-started.md#two-documents-side-by-side). Each folder offers only the **New** commands for the roles or entry type it can contain, along with **Rename…**, **Move to…**, **Edit … schema…** and **Delete…**.

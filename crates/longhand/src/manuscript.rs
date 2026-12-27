@@ -8,6 +8,7 @@
 pub(crate) mod cards;
 pub(crate) mod controls;
 pub mod corkboard;
+mod feedback;
 pub(crate) mod dropdown;
 pub mod model;
 pub mod outline;

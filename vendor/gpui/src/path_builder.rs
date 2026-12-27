@@ -402,6 +402,18 @@ impl Path {
         self.even_odd
     }
 
+    // longhand: apply the paint transform in logical pixels before tiling.
+    pub(crate) fn scaled(mut self, factor: f32, origin: Point<crate::ScaledPixels>, device_scale: f32) -> Self {
+        let translation = origin.map(|v| v.0 / device_scale);
+        for curve in Arc::make_mut(&mut self.curves) {
+            curve.p0 = curve.p0 * factor + translation;
+            curve.p1 = curve.p1 * factor + translation;
+            curve.a = curve.a * factor;
+            curve.b = curve.b * factor;
+        }
+        self
+    }
+
     /// Bin the curves into tiles in device pixels, for painting at the given
     /// display scale.
     pub(crate) fn bin(&self, scale: f32) -> PathTiles {

@@ -119,16 +119,27 @@ impl Project {
     ///
     /// Fails if a file it changes was changed by someone else.
     pub fn merge_scenes(&mut self, first: &Slug, second: &Slug, scene_break: bool) -> Result<usize> {
+        self.merge_into(first, second, scene_break, false, None)
+    }
+
+    /// Keep the destination's ID and metadata even when its prose comes last.
+    pub fn merge_into(&mut self, first: &Slug, second: &Slug, scene_break: bool, prepend: bool, status: Option<crate::scene::SceneStatus>) -> Result<usize> {
         if first == second {
             return Err(Error::Invalid("a scene can't be merged with itself".into()));
         }
-        if self.scene_manuscript(first) != self.scene_manuscript(second) {
-            return Err(Error::Invalid("Choose two documents in the same manuscript.".into()));
-        }
         let mut scene = self.scene(first).ok_or_else(|| no_scene(first))?.clone();
         let other = self.scene(second).ok_or_else(|| no_scene(second))?;
-        let joined = compose::join(scene.prose(), other.prose(), scene_break);
-        let meta = merged_meta(scene.meta(), other.meta());
+        let (left, right) = if prepend { (other.prose(), scene.prose()) } else { (scene.prose(), other.prose()) };
+        let joined = compose::join(left, right, scene_break);
+        let target = usize::from(prepend);
+        let source = 1 - target;
+        let mut meta = self.combined_meta(&[first.clone(), second.clone()])?;
+        if let Some(status) = status {
+            meta.status = status;
+        }
+        if prepend {
+            meta.synopsis = merged_meta(other.meta(), scene.meta()).synopsis;
+        }
         scene.set_meta(meta)?;
         scene.set_prose(joined.text());
         self.check_scene_files(first)?;
@@ -155,13 +166,13 @@ impl Project {
             let joined = &joined;
             move |note: &Annotation, range: &Range<usize>| joined.place(source, range).or_else(|| lost(note, joined))
         };
-        let notes = self.annotations(first).moved(place(0)).join(self.annotations(second).moved(place(1)));
+        let notes = self.annotations(first).moved(place(target)).join(self.annotations(second).moved(place(source)));
         let findings = self.placed_in(&[first, second]);
 
         self.write_scene(first, scene)?;
         self.set_annotations(first, notes)?;
         for mut finding in findings {
-            let here = [(0, first), (1, second)].map(|(source, scene)| (source, passages_in(&finding, scene)));
+            let here = [(target, first), (source, second)].map(|(source, scene)| (source, passages_in(&finding, scene)));
             for (source, passages) in here {
                 for (ix, range) in passages {
                     let range = range.and_then(|range| joined.place(source, &range));
@@ -178,7 +189,7 @@ impl Project {
 
     /// Fail with [`Error::ChangedOnDisk`] if someone else changed a scene,
     /// its annotations, or a finding or record that goes with its text.
-    fn check_scene_files(&self, id: &Slug) -> Result<()> {
+    pub(super) fn check_scene_files(&self, id: &Slug) -> Result<()> {
         self.check_unchanged_on_disk(id)?;
         self.check_annotations_unchanged_on_disk(id)?;
         self.findings_in(id).iter().try_for_each(|finding| self.check_finding_on_disk(finding))
@@ -239,11 +250,9 @@ fn passages_in(finding: &PlacedIssue, scene: &Slug) -> Vec<(usize, Option<Range<
 /// has none. Both synopses and all the threads are kept, the goals are
 /// added, and the status is the earlier one, since some of the text is no
 /// further than that.
-fn merged_meta(first: &SceneMeta, second: &SceneMeta) -> SceneMeta {
+pub(super) fn merged_meta(first: &SceneMeta, second: &SceneMeta) -> SceneMeta {
     let mut meta = first.clone();
-    let time = |meta: &SceneMeta, other: &Slug| meta.time.clone().filter(|time| !is_relative_to(time, other));
-    meta.time =
-        time(first, &second.id).or_else(|| time(second, &first.id)).filter(|time| !is_relative_to(time, &second.id));
+    meta.time = first.time.clone().or_else(|| second.time.clone());
     meta.pov = meta.pov.or_else(|| second.pov.clone());
     meta.location = meta.location.or_else(|| second.location.clone());
     meta.author = meta.author.or_else(|| second.author.clone());
@@ -269,6 +278,6 @@ fn merged_meta(first: &SceneMeta, second: &SceneMeta) -> SceneMeta {
     meta
 }
 
-fn is_relative_to(time: &TimeSpec, scene: &Slug) -> bool {
+pub(super) fn is_relative_to(time: &TimeSpec, scene: &Slug) -> bool {
     [&time.after, &time.before].into_iter().flatten().any(|relative| relative.scene.as_ref() == Some(scene))
 }

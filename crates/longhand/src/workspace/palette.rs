@@ -154,6 +154,9 @@ impl Workspace {
             "workspace::ContinueReading" | "workspace::EditNextScene" | "workspace::EditPreviousScene" => {
                 (self.pane.reading.is_some(), "while editing a scene from Continuous draft")
             }
+            "workspace::ScrollToTop" | "workspace::ScrollPageUp" | "workspace::ScrollPageDown" | "workspace::ScrollToBottom" => {
+                (self.can_scroll(cx), "in a document or Continuous draft")
+            }
             "workspace::NextScene" | "workspace::PreviousScene" => {
                 (self.open_scene_id().is_some() || self.pane.reading.is_some(), "in a scene")
             }

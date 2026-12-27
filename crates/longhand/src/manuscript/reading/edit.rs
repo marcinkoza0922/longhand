@@ -240,8 +240,10 @@ impl ReadingView {
             return;
         }
         let this = cx.entity().downgrade();
+        let visit = self.scroll_visit;
         window.on_next_frame(move |_, cx| {
             this.update(cx, |view, cx| {
+                if view.scroll_visit != visit { return; }
                 let Some(editor) = view.active_editor() else { return };
                 if !editor.read(cx).centering(cx) {
                     return;

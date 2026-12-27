@@ -25,7 +25,7 @@ impl Workspace {
         header_label(&path, title, prose, cx)
     }
 
-    fn parents(&self, target: &BinderRef) -> Vec<String> {
+    pub(super) fn parents(&self, target: &BinderRef) -> Vec<String> {
         let project = &self.project;
         let structure = &project.structure;
         let sections = match target {

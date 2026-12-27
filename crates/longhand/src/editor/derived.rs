@@ -24,6 +24,7 @@ impl SceneEditor {
     /// Each edit is narrowed to what really changed first: an IME commit
     /// arrives as one whole-text replacement, which would orphan everything.
     pub(super) fn text_edited(&mut self, event: &InputEditsEvent, cx: &mut Context<Self>) {
+        self.typewriter.manual_position = None;
         let edits = event.edits();
         let base = self.edit_base.take().filter(|base| edits.first().is_some_and(|(edit, after)| fits(base, edit, after)));
         let mut before = base.unwrap_or_else(|| self.text.clone());

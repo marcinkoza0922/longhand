@@ -4,6 +4,14 @@ Guidance for agents (and people) working on this repository. This is about
 developing Longhand itself, not the `AGENTS.md` that Longhand generates inside
 novel projects.
 
+## Third-party repositories
+
+Agents must get the user's explicit permission before posting a comment,
+opening an issue or creating a pull request in any third-party repository.
+Permission must cover the specific action and repository. Instructions to
+commit, push, open a pull request or merge changes in Longhand do not
+authorize activity in upstream repositories.
+
 ## Start here
 
 - `docs/design/` is the source of truth for product decisions and the
@@ -144,6 +152,7 @@ How:
    says what changed and why.
 4. Add `vendor/<crate>/LONGHAND.md` recording the upstream version, the reason
    for vendoring, and a list of our changes. Keep the crate's own license file.
-5. Where the fix would help upstream, open an issue or pull request there, and
-   link it from `LONGHAND.md`. When upstream releases the fix, drop the vendored
+5. If the fix would help upstream, describe it to the user and ask for explicit
+   permission before posting there. Link any approved upstream issue or pull
+   request from `LONGHAND.md`. When upstream releases the fix, drop the vendored
    copy.

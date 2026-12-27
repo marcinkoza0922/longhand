@@ -9,11 +9,11 @@ use crate::{read, story, write};
 /// The Codex upserts, after the story read tools.
 pub(super) const CODEX: &[Tool] = &[
     Tool {
-        name: "upsert_entity",
-        title: "Create or update an entity",
-        description: "Create an entity sheet, or change one. Fields are merged: a key given replaces that field, \
+        name: "upsert_entry",
+        title: "Create or update a Codex entry",
+        description: "Create a Codex entry, or change one. Fields are merged: a key given replaces that field, \
             null removes it, keys not given stay; `prose` replaces the sheet's prose only if given. Fields must \
-            fit the type (see read_entity or list_entity_types): only the type's keys, `enum` values from its \
+            fit the type (see read_entry or list_types): only the type's keys, `enum` values from its \
             options, `ref` values that are ids of existing entities (of the type in `to`; a list if `multiple`), \
             numbers for `number`, lists of strings for `list` (such as `aliases`), a string like \"1182-03-14\" \
             for `date`. A new entity, or one with provenance `agent`, is written with provenance `agent`. An \
@@ -50,11 +50,11 @@ pub(super) const CODEX: &[Tool] = &[
             })
         },
         required: &["type"],
-        run: write::upsert_entity,
+        run: write::upsert_entry,
     },
     Tool {
-        name: "upsert_entity_type",
-        title: "Create a subtype or change an entity type",
+        name: "upsert_type",
+        title: "Create a subtype or change a Codex type",
         description: "Create a subtype under one of the 16 built-in Codex top-level types (character, location, \
             event, polity, institution, faction, item, vehicle, race, creature, plant, language, magic, \
             technology, culture, concept), or propose a change to an existing type; types are the writer's, \
@@ -109,7 +109,7 @@ pub(super) const CODEX: &[Tool] = &[
             })
         },
         required: &["id", "fields"],
-        run: write::upsert_entity_type,
+        run: write::upsert_type,
     },
 ];
 
@@ -117,13 +117,13 @@ pub(super) const CODEX: &[Tool] = &[
 pub(super) const REVIEW: &[Tool] = &[
     Tool {
         name: "add_annotation",
-        title: "Annotate a scene or entry",
+        title: "Annotate a document or entry",
         description: "Add feedback to a scene or a Codex entry: a `comment` (a \
             margin note or question for the writer), a `suggestion` (replacement text the writer can apply or \
             reject), a `link` (this text refers to entity `target`) or a `no-link` (this text is not the entity \
-            its name matches). `quote` is the exact text from the prose as read_scene shows it (Markdown \
+            its name matches). `quote` is the exact text from the prose as read_document shows it (Markdown \
             included), as short as makes it clear; if it occurs more than once, give `paragraph` (from \
-            read_scene with `numbered`) and/or `occurrence` (1-based). To reply to a comment, give `reply_to` \
+            read_document with `numbered`) and/or `occurrence` (1-based). To reply to a comment, give `reply_to` \
             with its id and a `body`, and no quote. For an entry use slot entry, notes or field with key. Use quote for notes or text within a field. For insertion give position before or after the quote. Link suggestions with issue.",
         read_only: false,
         properties: || {

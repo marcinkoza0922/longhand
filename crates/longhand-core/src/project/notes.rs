@@ -14,6 +14,7 @@ use crate::note::{NOTES_DIR, Note, NoteMeta, NotePath};
 use crate::{Error, Project, Result, Slug};
 
 mod codex;
+mod combine;
 mod files;
 
 pub use codex::EntityUses;

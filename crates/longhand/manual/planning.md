@@ -45,6 +45,11 @@ Corkboard, Outline and **Threads** in **Scenes** mode share these filters, even 
 ## The corkboard
 <!-- keywords: index cards, storyboard, plan, synopsis, rearrange scenes, scrivener, plotter, beat sheet, kanban, columns -->
 
+Cards grow slightly and glow as you point to them. Outline rows glow in
+place. In both views, the preview shrinks slightly under the pointer as
+you drag. With reduced motion, the glow still shows and the preview
+changes size immediately.
+
 Folder cards show their own synopsis, the number of items inside and the
 draft word count. Click **Add a synopsis…** to write one. **Titles only** hides synopses on both folders and documents. Cards in the same row grow to fit the longest text. Changing the size changes how many cards fit across the page. A scene with a blank synopsis can show its opening words in italics. Unwritten scenes have a dashed border.
 
@@ -109,7 +114,7 @@ references use names. Blank cells come last in either direction.
 Sorting changes the order within each folder. Restore manuscript order before moving items.
 Choose **Restore manuscript order** above the table to stop sorting.
 
-- **Reorder** by dragging a row before or after a sibling, or use {workspace::MoveItemUp} and {workspace::MoveItemDown}. Dropping after an expanded folder places the item after all its children.
+- **Reorder** by dragging a row before or after a sibling, or use {workspace::MoveItemUp} and {workspace::MoveItemDown}. The six dots mark rows you can drag in manuscript order. Dropping after an expanded folder places the item after all its children.
 - **Move** from cell to cell with the arrow keys, or click one.
 - **Change a cell** with {manuscript_view::EditSelected}. On documents you can edit title, synopsis, goal, [time](story.md#times), status, POV and threads; on folders you can edit title and synopsis inline. `Enter` or **Save** accepts it, `Tab` accepts and moves one column, and `Escape` cancels. Leaving a cell applies a valid value. If there’s an error, `Enter` keeps the cell open to fix it and clicking away keeps the old value. The word count updates from the prose.
 - **Open or drill down** with `Enter`, or a double-click on a title (opens a document, or opens a folder).
@@ -122,6 +127,16 @@ Sort by **Status** to see what is still an idea, by **Words** for the longest sc
 <!-- keywords: read the manuscript, reading a chapter or the whole novel, continue reading, read through, continuous, full manuscript, combined view -->
 
 Click a chapter or part in the binder to edit its scenes together on one page. Choose **View › Continuous Draft** ({workspace::OpenReading}) for the whole novel. To read the compiled book, choose [Reading mode](#reading-mode).
+
+Use the **Previous scene** and **Next scene** buttons to show the start
+of a neighbouring scene on the combined page. The buttons stop at the
+ends of the current manuscript. **Page down** and **Page up** move through
+the whole page, keeping two lines in view when there’s room. **Go to top**
+and **Go to bottom** take you to the ends of the combined page.
+
+When editing with excerpts above or below the scene, **Previous document**
+and **Next document** open the adjacent scene at its beginning and keep
+**Return to continuous draft** available.
 
 After editing a scene in the whole novel, click **Manuscript** in the binder to return to scrolling the draft with the keyboard.
 
@@ -167,6 +182,8 @@ Reading mode includes written, placed scenes and respects collation exclusions. 
 
 **Merge with next scene…** ({workspace::MergeWithNextScene}) does the opposite: it adds the next scene of the chapter to the end of this one, and asks whether to put a scene break between them. It is in the **Edit** menu and the right-click menu of a scene in the binder. The scene keeps its own title and details, and takes from the other what it lacks: the synopses are joined, their goals added up, and it is in the threads of both.
 
+The same [metadata rules](structure.md#combining-documents) apply to merging with the next scene. Resolve conflicting points of view, locations or times first. If the statuses differ, choose one for the combined scene.
+
 Nothing that belongs to the text is lost:
 
 - comments, suggestions, previous edits and issues stay with their words, in whichever scene those are;
@@ -174,4 +191,4 @@ Nothing that belongs to the text is lost:
 - after a split, what named the scene still names its first half. If an event is now shown in the second, change it on [the event's form](story.md#event-fact-and-thread-forms);
 - footnotes go with the text that refers to them.
 
-Moving text between scenes doesn't count as [words written](goals.md#writing-sessions). `Undo` doesn't reach back past a split or a merge, but Longhand commits the novel as it was first, so you can get it back from the [history](files.md#history).
+Moving text between scenes doesn't count as [words written](goals.md#writing-sessions). Use **Edit → Undo Binder Change** to undo a merge. To reverse a split, restore the earlier revision from [History](files.md#history).

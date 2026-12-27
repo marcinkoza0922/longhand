@@ -193,6 +193,7 @@ pub const MENUS: &[Menu] = &[
             cmd("Binder", "workspace::ToggleBinder"),
             cmd("Inspector", "workspace::ToggleInspector"),
             cmd("Bottom Panel", "workspace::ToggleBottomPanel"),
+            cmd("Navigation Controls", "workspace::ToggleNavigationControls"),
             Item::Submenu {
                 label: "Toolbars",
                 items: &[
@@ -263,6 +264,11 @@ pub const MENUS: &[Menu] = &[
             cmd("Forward", "workspace::Forward"),
             cmd("Previous Scene", "workspace::PreviousScene"),
             cmd("Next Scene", "workspace::NextScene"),
+            SEP,
+            cmd("Go to Top", "workspace::ScrollToTop"),
+            cmd("Page Up", "workspace::ScrollPageUp"),
+            cmd("Page Down", "workspace::ScrollPageDown"),
+            cmd("Go to Bottom", "workspace::ScrollToBottom"),
             SEP,
             cmd("Open Command Palette", "picker::Commands"),
             cmd("Scene…", "picker::Scenes"),

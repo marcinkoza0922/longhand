@@ -289,8 +289,10 @@ impl Render for EntitySheet {
 
         if std::mem::take(&mut self.scroll_to_caret) && !focus_mode {
             let this = cx.entity().downgrade();
+            let visit = self.scroll_visit;
             window.defer(cx, move |_, cx| {
                 this.update(cx, |sheet, cx| {
+                    if sheet.scroll_visit != visit { return; }
                     sheet.scroll_caret_into_view(cx);
                     cx.notify();
                 })

@@ -273,7 +273,7 @@ impl Project {
             let known = who == READER || Slug::new(who).is_ok_and(|id| self.entity(&id).is_some());
             if !known {
                 errors.push(format!(
-                    "states: there's no entity {who}; a fact's states are keyed by entity ids (list_entities shows \
+                    "states: there's no entity {who}; a fact's states are keyed by entity ids (list_entries shows \
                      them), or \"{READER}\" for the reader"
                 ));
                 continue;
@@ -426,7 +426,7 @@ impl Ref {
 
     fn where_listed(self) -> &'static str {
         match self {
-            Self::Entity => "list_entities shows them",
+            Self::Entity => "list_entries shows them",
             Self::Scene => "list_structure shows the scene ids",
             Self::Event => "get_timeline shows them",
             Self::Thread => "get_threads shows them",

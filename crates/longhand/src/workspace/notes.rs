@@ -66,18 +66,15 @@ impl Workspace {
     // ---- Opening ----------------------------------------------------------
 
     pub(super) fn open_note(&mut self, path: NotePath, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.visit_note(path, super::open::Arrival::Remember(focus), window, cx);
+    }
+
+    pub(super) fn visit_note(&mut self, path: NotePath, arrival: super::open::Arrival, window: &mut Window, cx: &mut Context<Self>) {
         let target = BinderRef::Note(path.clone());
-        if self.show_open(&target, window, cx) {
-            if focus {
-                self.focus_open(window, cx);
-            }
-            return;
-        }
         let again = path.clone();
-        if !self.may_open(move |this, window, cx| this.open_note(again, focus, window, cx), window, cx) {
-            return;
-        }
-        if self.resume(&target, focus, window, cx) {
+        if !self.prepare_visit(&target, &arrival, move |this, arrival, window, cx| {
+            this.visit_note(again, arrival, window, cx);
+        }, window, cx) {
             return;
         }
         let Some(note) = self.project.note(&path) else { return };
@@ -121,11 +118,7 @@ impl Workspace {
                 body.set_checker(checker, cx);
             });
         }
-        self.restore_cursor(&target, &doc.body(cx), window, cx);
-        self.set_open(OpenDoc { target, doc: Doc::Note(doc), _subscription: subscription }, cx);
-        if focus {
-            self.focus_open(window, cx);
-        }
+        self.install_visit(OpenDoc { target, doc: Doc::Note(doc), _subscription: subscription }, arrival, window, cx);
     }
 
     /// The type whose fields a note with a template shows.

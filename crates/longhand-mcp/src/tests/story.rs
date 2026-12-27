@@ -169,8 +169,8 @@ fn every_tool_has_a_valid_schema() {
     for needle in ["believes_false", "\"@reader\"", "at_scene", "\"from\": \"start\""] {
         assert!(fact.contains(needle), "{needle}: {fact}");
     }
-    assert!(description("upsert_entity").contains("`sources`"));
-    assert!(description("list_stale").contains("read_scene"));
+    assert!(description("upsert_entry").contains("`sources`"));
+    assert!(description("list_stale").contains("read_document"));
 }
 
 mod reading;

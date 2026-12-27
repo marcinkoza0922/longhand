@@ -201,7 +201,7 @@ impl Workspace {
         }
     }
 
-    fn adjacent<'a>(&'a self, pane: &Pane) -> Option<(Option<&'a Slug>, Option<&'a Slug>)> {
+    pub(super) fn adjacent<'a>(&'a self, pane: &Pane) -> Option<(Option<&'a Slug>, Option<&'a Slug>)> {
         let scene = pane.open.as_ref()?.scene_id()?;
         let order = &self.project.structure;
         let sections = if let BinderRef::Section(id) = pane.reading.as_ref()? {
@@ -209,15 +209,10 @@ impl Workspace {
         } else {
             order.sections.as_slice()
         };
-        let mut scenes = sections.iter().flat_map(|section| &section.scenes);
-        let mut previous = None;
-        while let Some(id) = scenes.next() {
-            if id == scene {
-                return Some((previous, scenes.next()));
-            }
-            previous = Some(id);
-        }
-        None
+        let (before, after) = longhand_core::neighbours(sections.iter().flat_map(|section| &section.scenes), scene);
+        let book = self.project.scene_manuscript(scene);
+        let same_book = |id: &&Slug| self.project.scene_manuscript(id) == book;
+        Some((before.filter(same_book), after.filter(same_book)))
     }
 
     pub(super) fn edit_adjacent(&mut self, next: bool, window: &mut Window, cx: &mut Context<Self>) {

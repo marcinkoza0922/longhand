@@ -48,6 +48,14 @@ A Markdown paragraph is a single line of the file, so "line" commands and the li
 ### Moving
 <!-- keywords: motions, navigation, cursor movement, jump -->
 
+Use Tab and Shift+Tab to reach the document navigation buttons. Press
+Enter or Space to activate one. In **Go** and the command palette, look
+for **Go to Top**, **Page Up**, **Page Down** and **Go to Bottom**.
+These scroll the view and keep your selection. You can assign keys in
+**Settings › Key bindings**. Search for “viewport” to find the scroll
+commands. Page Up and Page Down still move the caret in the editor.
+The scroll commands also work when **View › Navigation Controls** is off.
+
 | Motion | Helix | Vim |
 |---|---|---|
 | Character left, down, up, right | `h` `j` `k` `l` | `h` `j` `k` `l` |
@@ -293,8 +301,8 @@ Every command, with its key in your keymap.
 | **Close pane** | {workspace::ClosePane} |
 | **Back** | {workspace::Back} |
 | **Forward** | {workspace::Forward} |
-| **Previous scene** | {workspace::PreviousScene} |
-| **Next scene** | {workspace::NextScene} |
+| **Previous scene** in this manuscript | {workspace::PreviousScene} |
+| **Next scene** in this manuscript | {workspace::NextScene} |
 | **Toggle binder** | {workspace::ToggleBinder} |
 | **Toggle inspector** | {workspace::ToggleInspector} |
 | **Toggle formatting toolbar** | {workspace::ToggleFormattingToolbar} |

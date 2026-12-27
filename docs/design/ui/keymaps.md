@@ -74,9 +74,8 @@ context = "SceneEditor && mode == normal > Input"
   - It lists **every command** in the app, with its keybinding in the active
     keymap and fuzzy matching on the name. With nothing typed it starts
     with [what fits](#what-the-palette-lists).
-  - Commands are registered in one place, so a new feature is in the palette
-    as soon as it exists: every action in the app's command namespaces
-    (`longhand`, `workspace`, `scene_editor`, `picker`) is listed. Modal
+  - The palette lists every action in the app's command namespaces
+    (`longhand`, `workspace`, `scene_editor`, `picker`). Modal
     editing primitives (`modal::NextWordStart`) and GPUI Kit's own actions
     can be bound but aren't listed. The palette, the keymap files and the menus all use
     the same command names.
@@ -92,6 +91,11 @@ context = "SceneEditor && mode == normal > Input"
   be mouse-first.
 
 ## What the palette lists
+
+The four [document scroll commands](../improvements/document-navigation.md)
+are unbound by default. They move the viewport without changing the
+selection. Page Up, Page Down, Home and End retain their existing bindings.
+Use Tab and Shift+Tab to reach the buttons and Enter or Space to activate one.
 
 With nothing typed, the list has three headed parts (milestone 20):
 
