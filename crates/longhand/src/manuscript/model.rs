@@ -75,6 +75,10 @@ pub struct BoardLevel {
 #[derive(Debug, Clone, PartialEq)]
 pub struct SceneRow {
     pub meta: SceneMeta,
+    /// Binder identity, distinct from the scene and its display section.
+    pub document: Option<Slug>,
+    pub parent: Option<Slug>,
+    pub excluded: bool,
     /// The title or its opening words, never copied into editable metadata.
     pub label: String,
     /// Short plain-text excerpt of the opening prose, for cards without a synopsis.
@@ -124,6 +128,8 @@ pub struct SectionRow {
     pub parent: Option<Slug>,
     pub title: String,
     pub synopsis: String,
+    pub excluded: bool,
+    pub draft_words: usize,
     /// Depth relative to the current scope (0 = direct child of scope).
     pub depth: usize,
     /// Words in it and in everything inside it.
@@ -173,6 +179,8 @@ pub struct Manuscript {
     /// Available corkboard card levels in this scope, from highest container down to scenes.
     pub board_levels: Vec<BoardLevel>,
     pub lines: Vec<Line>,
+    /// Direct binder children in mixed order, before the unplaced divider.
+    pub contents: Vec<Line>,
     pub sections: Vec<SectionRow>,
     pub scenes: Vec<SceneRow>,
     /// The novel's calendars, to read a date as it's typed.
@@ -262,10 +270,21 @@ impl Manuscript {
             }
             section_threads.push(inherited);
         }
+        let excluded = structure.excluded_mask();
+        let mut draft_words = vec![0usize; n_secs];
         let mut section_words = vec![0usize; n_secs];
         for (ix, (sec, &parent)) in structure.sections.iter().zip(&parents).enumerate().rev() {
             let own: usize = sec.scenes.iter().map(|id| project.scene_word_count(id)).sum();
             let total = section_words.get(ix).copied().unwrap_or(0) + own;
+            if !excluded.get(ix).copied().unwrap_or_default()
+                && let Some(slot) = draft_words.get_mut(ix)
+            {
+                *slot += own;
+                let draft = *slot;
+                if let Some(p) = parent && let Some(outer) = draft_words.get_mut(p) {
+                    *outer += draft;
+                }
+            }
             if let Some(slot) = section_words.get_mut(ix) {
                 *slot = total;
             }
@@ -283,13 +302,21 @@ impl Manuscript {
         for (abs_ix, (sec, abs_depth)) in
             structure.sections.iter().zip(depths.iter().copied()).enumerate().skip(range.start).take(range.len())
         {
+            let is_excluded = excluded.get(abs_ix).copied().unwrap_or_default();
+            let placed = |mut row: SceneRow| {
+                row.document = Some(sec.id.clone());
+                row.parent = parents.get(abs_ix).copied().flatten()
+                    .and_then(|ix| structure.sections.get(ix)).map(|parent| parent.id.clone());
+                row.excluded = is_excluded;
+                row
+            };
             // The scoped container itself is the header/breadcrumb, not a row inside itself.
             if section == Some(&sec.id) {
                 let sec_threads = section_threads.get(abs_ix).map(Vec::as_slice).unwrap_or_default();
                 for id in &sec.scenes {
                     let count = section_scene_counts.entry(Some(sec.id.clone())).or_default();
                     *count += 1;
-                    this.push_scene(reader.scene(id, Some(sec), sec_threads, 0, *count));
+                    this.push_scene(reader.scene(id, Some(sec), sec_threads, 0, *count).map(placed));
                 }
                 continue;
             }
@@ -301,7 +328,7 @@ impl Manuscript {
                 for id in &sec.scenes {
                     let count = section_scene_counts.entry(parent.map(|p| p.id.clone())).or_default();
                     *count += 1;
-                    this.push_scene(reader.scene(id, parent.or(Some(sec)), sec_threads, rel_depth, *count));
+                    this.push_scene(reader.scene(id, parent.or(Some(sec)), sec_threads, rel_depth, *count).map(placed));
                 }
                 continue;
             }
@@ -332,6 +359,8 @@ impl Manuscript {
                 parent: sec.parent.clone(),
                 title: sec.title.clone(),
                 synopsis: sec.synopsis.clone(),
+                excluded: is_excluded,
+                draft_words: draft_words.get(abs_ix).copied().unwrap_or_default(),
                 depth: rel_depth,
                 words: section_words.get(abs_ix).copied().unwrap_or(0),
                 scenes: direct_scenes,
@@ -346,7 +375,7 @@ impl Manuscript {
             for id in &sec.scenes {
                 let count = section_scene_counts.entry(Some(sec.id.clone())).or_default();
                 *count += 1;
-                this.push_scene(reader.scene(id, Some(sec), sec_threads, rel_depth + 1, *count));
+                this.push_scene(reader.scene(id, Some(sec), sec_threads, rel_depth + 1, *count).map(placed));
             }
         }
         if section.is_none() {
@@ -382,6 +411,7 @@ impl Manuscript {
         counts.push(levels.lowest().count(this.scenes.len()));
         this.summary = counts.join(" · ");
         this.board_levels = board_levels;
+        this.contents = this.direct_lines().cloned().collect();
         this
     }
 
@@ -390,6 +420,14 @@ impl Manuscript {
             self.lines.push(Line::Scene(self.scenes.len()));
             self.scenes.push(scene);
         }
+    }
+
+    fn direct_lines(&self) -> impl Iterator<Item = &Line> {
+        self.lines.iter().take_while(|line| !matches!(line, Line::Unplaced(_))).filter(|line| match line {
+            Line::Section(ix) => self.sections.get(*ix).is_some_and(|row| row.depth == 0),
+            Line::Scene(ix) => self.scenes.get(*ix).is_some_and(|row| row.depth == 0),
+            Line::Gap(_) | Line::Unplaced(_) => false,
+        })
     }
 
     pub fn scene(&self, id: &Slug) -> Option<&SceneRow> {

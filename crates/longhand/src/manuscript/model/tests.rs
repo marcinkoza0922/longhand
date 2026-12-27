@@ -67,3 +67,89 @@ fn scoped_manuscript_sets_breadcrumbs_and_rebases_depth() {
     assert_eq!(in_ch.scenes.len(), 1);
     assert_eq!(in_ch.scenes[0].depth, 0);
 }
+
+#[test]
+fn contents_follow_direct_binder_children_across_reopen() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("novel");
+    let mut project = Project::create(&path, "Novel").unwrap();
+    let initial = project.structure.sections[0].id.clone();
+    let unplaced = Manuscript::of(&project, &Pending::new()).scenes[0].id().clone();
+    project.place_scene(&unplaced, None).unwrap();
+    project.delete_section(&initial).unwrap();
+    let a = project.new_folder("A", None, None, None).unwrap();
+    let b = project.new_folder("B", Some(&a), None, None).unwrap();
+    let c = project.new_folder("C", None, None, None).unwrap();
+    let e = project.new_folder("E", None, None, None).unwrap();
+    for (title, parent, index) in [
+        ("p", None, Some(0)),
+        ("a", Some(&a), Some(0)),
+        ("b", Some(&b), None),
+        ("c", Some(&b), None),
+        ("d", Some(&a), None),
+        ("q", None, Some(2)),
+        ("e", Some(&c), None),
+        ("f", Some(&c), None),
+        ("r", None, None),
+    ] {
+        project.new_document(title, parent, index, None, "One word", |_| {}).unwrap();
+    }
+    project.set_section_excluded(&b, true).unwrap();
+    let q = project.structure.section_of(&slug("q")).unwrap().id.clone();
+    project.change_section_id(&q, &slug("document-q")).unwrap();
+    for pass in 0..2 {
+        let board = |scope| Manuscript::in_section(&project, &Pending::new(), scope);
+        let root = board(None);
+        let inside = board(Some(&a));
+        let nested = board(Some(&b));
+        let empty = board(Some(&e));
+        for (model, expected) in [(&root, "pAqCEr"), (&inside, "aBd"), (&nested, "bc"), (&empty, "")] {
+            let titles: String = model.contents.iter().map(|line| match line {
+                Line::Section(i) => model.sections[*i].title.as_str(),
+                Line::Scene(i) => model.scenes[*i].meta.title.as_str(),
+                Line::Gap(_) | Line::Unplaced(_) => panic!("unexpected heading"),
+            }).collect();
+            assert_eq!(titles, expected);
+        }
+        let folder = root.section(&a).unwrap();
+        assert_eq!(folder.level, inside.section(&b).unwrap().level);
+        assert_eq!(folder.synopsis, if pass == 0 { "" } else { "A synopsis" });
+        assert_eq!((folder.child_count, folder.draft_words), (3, 4));
+        assert!(inside.section(&b).unwrap().excluded);
+        assert!(nested.scenes.iter().all(|row| row.excluded && row.parent.as_ref() == Some(&b)));
+        let q = root.scene(&slug("q")).unwrap();
+        assert_eq!(q.document, Some(slug("document-q")));
+        assert_eq!(q.parent, None);
+        assert_eq!(root.scene(&unplaced).unwrap().document, None);
+        assert!(empty.parent_crumb().is_some());
+        assert!(!empty.scope_child_levels.is_empty());
+        if pass == 0 {
+            project.set_section_synopsis(&a, "A synopsis").unwrap();
+            project = Project::open(&path).unwrap();
+        }
+    }
+}
+
+#[test]
+fn contents_use_normalized_legacy_chapter_documents() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("novel");
+    let mut project = Project::create(&path, "Novel").unwrap();
+    let chapter = project.structure.sections[0].id.clone();
+    let second = project.create_scene(&chapter, "Second").unwrap();
+    let scenes: Vec<_> = project.structure.scenes().cloned().collect();
+    let mut legacy = project.structure.clone();
+    legacy.sections.truncate(1);
+    legacy.sections[0].role = None;
+    legacy.sections[0].scenes = scenes.clone();
+    std::fs::write(path.join(longhand_core::structure::STRUCTURE_FILE), toml::to_string(&legacy).unwrap()).unwrap();
+
+    let reopened = Project::open(&path).unwrap();
+    assert!(reopened.structure.section(&chapter).unwrap().scenes.is_empty());
+    let root = Manuscript::of(&reopened, &Pending::new());
+    assert_eq!(root.contents, [Line::Section(0)]);
+    let inside = Manuscript::in_section(&reopened, &Pending::new(), Some(&chapter));
+    assert_eq!(inside.contents, [Line::Scene(0), Line::Scene(1)]);
+    assert_eq!(inside.scene(&second).unwrap().parent.as_ref(), Some(&chapter));
+    assert_eq!(inside.scene(&second).unwrap().document.as_ref(), Some(&second));
+}
