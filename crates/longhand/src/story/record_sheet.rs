@@ -160,7 +160,7 @@ impl RecordSheet {
 
     /// The project changed: refresh reference choices, names, staleness and
     /// the resolved time, and take the record's provenance and source
-    /// hashes as the project has them (Mark reviewed, Mark up to date). The
+    /// hashes as the project has them (Approve agent item, Mark up to date). The
     /// form's values stay (a record changed on disk is reopened instead).
     pub fn project_changed(&mut self, project: &Project, cx: &mut Context<Self>) {
         self.lookup = Lookup::new(project, Some(&self.record_ref()));

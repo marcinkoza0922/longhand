@@ -282,7 +282,7 @@ impl Workspace {
         }
     }
 
-    /// Whether Mark reviewed has something an agent made to mark.
+    /// Whether Approve agent item has something an agent made to mark.
     fn target_is_agents(&self, cx: &App) -> bool {
         use longhand_core::story::{Event, Fact, StoryRecord as _, Thread};
         let provenance = match self.target(cx) {

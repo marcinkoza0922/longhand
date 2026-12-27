@@ -281,7 +281,7 @@ Every command, with its key in your keymap.
 | **New chapter…** | {workspace::NewSection} |
 | **New section…** | {workspace::NewSectionOfLevel} |
 | **New entry…** | {workspace::NewEntity} |
-| **Mark reviewed** | {workspace::MarkConfirmed} |
+| **Approve agent item** | {workspace::MarkConfirmed} |
 | **Rename…** | {workspace::RenameItem} |
 | **Change ID…** | {workspace::ChangeItemId} |
 | **Move to…** | {workspace::MoveTo} |

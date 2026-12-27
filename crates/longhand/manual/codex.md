@@ -541,7 +541,7 @@ the binder until you add an entry or turn on **Show empty types**).
 <!-- keywords: ai, unreviewed, mark confirmed -->
 
 Agents can fill in the Codex for you. What they write is marked "Generated,
-not reviewed" until you check it: **Mark reviewed**
+not reviewed" until you check it: **Approve agent item**
 ({workspace::MarkConfirmed}) marks the selected or open entry as reviewed,
 and editing it yourself marks it as yours. Either way, agents can then only
 propose changes to it. See [Provenance](agents.md#provenance).

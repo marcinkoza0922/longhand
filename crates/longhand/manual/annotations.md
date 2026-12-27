@@ -289,7 +289,7 @@ Use Back to return to your list.
 
 ### Checking the project
 
-Open **Issues** and choose a scope. Longhand checks scenes, including
+Choose **Story › Issues**, then choose a scope. Longhand checks scenes, including
 unplaced scenes in **Whole project**, and Codex **Notes**, summaries and
 long text fields. Each scene uses its manuscript’s style. Entries use the
 project defaults. **Spelling** lists misspellings. **Grammar** includes

@@ -115,7 +115,8 @@ empty search. Indicate automatic checks still running as described in
 ## Commands and focus
 
 - Use one **Open issues** action (`workspace::OpenIssues`). Standard
-  `Ctrl+Shift+R`, Helix/Vim `leader r`. **Spelling and Grammar** opens this
+  `Ctrl+Shift+R`, Helix/Vim `leader r`. The **List spelling and grammar issues**
+  palette command and the **Spelling and grammar** count in the status bar open this
   page scoped to the current document with both check groups expanded
   (`Ctrl+Shift+D`, `leader d`). Capture the document before switching.
   A scoped shortcut displays its active filters and replaces incompatible
@@ -132,10 +133,11 @@ empty search. Indicate automatic checks still running as described in
   list** or Backspace there restores the row. Escape dismisses the top layer,
   clears focused search, backs out of narrow detail, then returns to the
   previous document or binder. Respect input fields and IME.
-- In **Story**, group **Issues**, **Spelling and Grammar**, **Add Comment…**,
-  **Suggest Change…**, **Report Issue…**, **Add to Issue…**, **Suggesting**,
+- Keep **Issues**, **Add Comment…**, **Suggest Change…**, **Report Issue…**,
+  **Add to Issue…** and **Suggesting** directly in **Story**. Group
   **Mark Scene Reviewed**, **Reopen Scene Review** and **Next Scene to
-  Review**. Keep Go navigation, **Agent › Undo Agent Task…**, Highlights,
+  Review** under **Story › Scene Review**. Keep Go navigation,
+  **Agent › Undo Agent Task…**, Highlights,
   draft marks and unrelated commands reachable. Remove Proposals, Findings
   and Revision Pass submenus. Update palette, keymaps and native menus as
   one change. Keep “finding”, “proposal” and “project review” as search words.

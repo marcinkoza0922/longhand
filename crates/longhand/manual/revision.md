@@ -48,7 +48,7 @@ until Longhand can place them again or you place them yourself.
 ## Reviewing a scene
 <!-- keywords: finish scene review, reopen, reviewed, next scene to review, changed -->
 
-Choose **Story › Mark Scene Reviewed** ({workspace::FinishSceneReview}) or
+Choose **Story › Scene Review › Mark Scene Reviewed** ({workspace::FinishSceneReview}) or
 use **Review** in the inspector. Longhand saves the scene first and stores
 the date and a hash of the prose. In Continuous draft this applies to the
 active scene. In Review mode it applies to the selection or the scene at

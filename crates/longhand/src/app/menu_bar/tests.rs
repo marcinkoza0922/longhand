@@ -274,6 +274,7 @@ fn every_menu_fits_the_window_the_app_opens_with(cx: &mut TestAppContext) {
     let root = novel(dir.path());
     let (app, cx) = open(Preset::Standard, Some(&root), cx);
     assert_eq!(cut_off(&app, 820., cx), Vec::<&str>::new());
+    assert!(!cut_off(&app, 640., cx).contains(&"&Story"));
     assert!(cut_off(&app, 400., cx).contains(&"&File"), "a short window's scrolls");
 }
 

@@ -100,7 +100,7 @@ The app, its messages and the manual say (milestone 19):
 | entry | entity, sheet |
 | type | entity type |
 | event, fact, thread, by name | record |
-| Mark reviewed | Mark confirmed |
+| Approve agent item | Mark confirmed |
 | Spelling and grammar | Diagnostics |
 | Continuous draft | Read |
 | Review | Scene review in the inspector |
@@ -142,8 +142,8 @@ The app, its messages and the manual say (milestone 19):
 | Decide a suggestion | **Accept** / **Reject** | In Issues, Review and annotation cards. |
 | Decide a previous edit | **Keep change** / **Revert change** | In Issues and Review. |
 | Close out a comment or fixed issue | **Resolve** | Issues that aren't a problem use **Dismiss**. |
-| Mark an agent-authored item as checked | **Mark reviewed** | `workspace::MarkConfirmed` (`agent` → `confirmed`). |
-| Clear staleness after checking changed scenes | **Mark up to date** | `workspace::MarkUpToDate` (distinct from **Mark reviewed**). |
+| Mark an agent-authored item as checked | **Approve agent item** | `workspace::MarkConfirmed` (`agent` → `confirmed`). |
+| Clear staleness after checking changed scenes | **Mark up to date** | `workspace::MarkUpToDate` (distinct from **Approve agent item**). |
 | Bring back a saved version or cut | **Restore** | `Restore passage`, `Restore version`, `Restore from History`. |
 | Step back an edit, binder action, or agent task | **Undo** | `Undo binder change`, `Undo this agent task`. |
 | Return defaults or sample novel to initial state | **Reset** | `Reset sample novel…`. |

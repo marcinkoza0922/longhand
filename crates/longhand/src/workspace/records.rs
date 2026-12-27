@@ -1,6 +1,6 @@
 //! Commands on events, facts, threads and calendars
 //! (`docs/design/ui/views/README.md`, "Binder"): new, rename, change id, delete,
-//! mark reviewed and the record sheet's Mark up to date, as for entities.
+//! approve agent item and the record sheet's Mark up to date, as for entities.
 
 use gpui_kit::*;
 use longhand_core::Slug;

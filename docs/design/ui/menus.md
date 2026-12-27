@@ -94,17 +94,21 @@ Grammar, Zoom ▸ Zoom In (`Ctrl+=`), Zoom Out (`Ctrl+-`), Reset Zoom
 linked name), Next and Previous Review Item (`F7`, `Shift+F7`) · Focus Binder,
 Editor, Other Pane (`F6`), Inspector, Bottom Panel (`Ctrl+1`–`Ctrl+4`).
 
-**Story.** Replaces the former Project, Codex and Revise menus: New Codex Entry
-(`Ctrl+Alt+E`) · Link to Entry… (`Ctrl+Alt+K`), Unlink Entry (`Ctrl+Alt+Shift+K`,
-enabled when the cursor is on a linked name), Review
-Mentions…, Mark Reviewed (`Ctrl+Alt+Enter`), Mark Up to Date · Highlight (`Ctrl+H`), Highlight Color…, Add Comment
-(`Ctrl+Alt+M`), Suggesting (checked in the active editor), Suggest Change (`Ctrl+Alt+Shift+M`), Issues (`Ctrl+Shift+R`),
-Spelling and Grammar (`Ctrl+Shift+D`), Mark Scene Reviewed, Reopen Scene Review,
-Next Scene to Review,
-Report Issue…, Add to Issue…, Resolve Issue, Dismiss Issue…, Reopen Issue, Delete Issue…,
-Accept Suggestion, Reject Suggestion,
-Agent ▸ (Undo Agent Task…, Open Agent, Choose Agent… · Agent Instructions…) · Edit Structure…, Manage
-Schemas…, Explore Manuscript Datasets….
+**Story.** New Codex Entry… (`Ctrl+Alt+E`), Link to Entry…
+(`Ctrl+Alt+K`), Unlink Entry (`Ctrl+Alt+Shift+K`, enabled when the cursor is
+on a linked name) · Mark Up to Date ·
+Highlight (`Ctrl+H`), Highlight Color…, Add Comment… (`Ctrl+Alt+M`),
+Suggesting (checked in the active editor), Suggest Change…
+(`Ctrl+Alt+Shift+M`) · Issues (`Ctrl+Shift+R`), Report Issue…, Add to Issue…,
+Scene Review ▸ (Mark Scene Reviewed, Reopen Scene Review, Next Scene to Review) ·
+Manuscript ▸ (Exclude / Include in Draft, Collation Hint…, Convert to Folder ·
+Explore Manuscript Datasets…), Agent ▸ (Approve Agent Item (`Ctrl+Alt+Enter`), Undo Agent Task…, Open Agent,
+Choose Agent… · Agent Instructions…).
+
+Decide issues and suggestions in **Issues** beside the selected feedback.
+**Manuscript Fields…** and **Manage Schemas…** open the corresponding
+sections of Manuscript Settings from the binder context menus. All these
+commands remain in the palette.
 
 **Help.** Manual (`F1`), Search Manual (`Shift+F1`), Keyboard Reference
 (the manual's Keyboard chapter) · Open the Sample Novel · About Longhand.
@@ -180,8 +184,10 @@ Settled while building it:
   license and links to the manual and the source.
 - **The welcome screen** links to the manual, every command and Settings,
   with the active keymap's keys ([UI](README.md#the-welcome-screen)).
-- **The status bar is clickable.** The word count opens Progress, the
-  and a keymap or config problem opens a list of the problems (a click on
+- **The status bar is clickable.** The word count opens Progress.
+  The **Spelling and grammar** count (`Ctrl+Shift+D`) opens **Issues**
+  filtered to checks for the current scene or Codex entry.
+  A keymap or config problem opens a list of the problems (a click on
   one opens Settings at the setting, for config problems).
   Built: keymap and `config.toml` problems, which only went to the
   terminal before, are counted ("2 config problems"); the count opens a

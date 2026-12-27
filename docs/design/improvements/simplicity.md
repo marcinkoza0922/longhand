@@ -55,7 +55,7 @@ holds *entries* to the writer and *entities* in code. Parts of the app
 followed that ("No scene mentions this entry yet"), and others didn't ("New
 entity…", "3 sheets use this type"). "Facts" was both a story record and a
 section of the inspector, and one command was "Mark Confirmed" in the menu
-and "Mark reviewed" in the palette.
+and "Approve agent item" in the palette.
 
 **Now.** [One word for each](../ui/README.md#one-word-per-thing), in the
 app, its messages and the manual, with a test for it.
