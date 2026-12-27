@@ -254,15 +254,31 @@ impl Render for Picker {
             return self.management(w, cx).into_any_element();
         }
         let highlight = matches!(self.sample.target, Target::Highlight);
+        let theme = longhand_theme::derive::Resolved::new(crate::theme::active(cx));
+        let color = match self.sample.target {
+            Target::Text => theme.foreground,
+            Target::Background => theme.page,
+            Target::Highlight => Color::parse(crate::editor::draft::GOLD).expect("Gold is RGB"),
+        };
+        let hex = color.to_hex().to_uppercase();
         let automatic = Button::new("automatic")
-            .label(if highlight { "Gold" } else { "Automatic" })
-            .on_click(cx.listener(|p, _, w, cx| {
-                let theme = longhand_theme::derive::Resolved::new(crate::theme::active(cx));
-                let color = match p.sample.target {
-                    Target::Text => theme.foreground,
-                    Target::Background => theme.page,
-                    Target::Highlight => Color::parse(crate::editor::draft::GOLD).expect("Gold is RGB"),
-                };
+            .when(highlight, |button| button.label("Gold"))
+            .when(!highlight, |button| {
+                button
+                    .accessibility_label(format!("Automatic, {hex}, follows theme"))
+                    .tooltip("This color changes when you switch themes.")
+                    .child("Automatic")
+                    .child(
+                        div()
+                            .size_4()
+                            .rounded_sm()
+                            .border_1()
+                            .border_color(cx.theme().border)
+                            .bg(crate::theme::hsla(color)),
+                    )
+                    .child(hex)
+            })
+            .on_click(cx.listener(move |p, _, w, cx| {
                 let choice = if matches!(p.sample.target, Target::Highlight) {
                     Choice::Rgb(color)
                 } else {
@@ -301,7 +317,11 @@ impl Render for Picker {
                 .child(
                     h_flex()
                         .gap_2()
+                        .flex_wrap()
                         .children((!highlight).then_some(automatic))
+                        .children((!highlight).then(|| {
+                            div().text_color(cx.theme().muted_foreground).child("Follows theme")
+                        }))
                         .children(self.inherit.then_some(inherit)),
                 )
                 .child(self.swatch_rows(w, cx))
@@ -381,6 +401,7 @@ impl Render for Picker {
             .child(
                 h_flex()
                     .gap_2()
+                    .flex_wrap()
                     .justify_end()
                     .children((!self.row).then_some(automatic))
                     .children((!self.row && self.inherit).then_some(inherit))
