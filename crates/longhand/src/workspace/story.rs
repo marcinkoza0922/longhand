@@ -116,6 +116,7 @@ impl Workspace {
             | StoryEvent::MountEditor { .. }
             | StoryEvent::NewChildSection { .. }
             | StoryEvent::ScopeSection(_)
+            | StoryEvent::ShowInFolder(_)
             | StoryEvent::SectionSynopsis { .. }
             | StoryEvent::RenameSection { .. }
             | StoryEvent::AddItem { .. }
@@ -161,6 +162,7 @@ impl Workspace {
             StoryEvent::ScopeSection(section) => {
                 self.scope_manuscript(section.clone(), window, cx);
             }
+            StoryEvent::ShowInFolder(item) => self.show_in_folder(item, window, cx),
             StoryEvent::SectionSynopsis { section, synopsis } => {
                 self.section_synopsis_edited(section, synopsis, cx);
             }

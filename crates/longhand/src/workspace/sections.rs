@@ -18,10 +18,29 @@ impl Workspace {
         if let BinderRef::Section(id) = target { Some(id) } else { None }
     }
 
+    pub(super) fn reveal_new_folder(&mut self, id: Slug, parent: Option<&Slug>, window: &mut Window, cx: &mut Context<Self>) {
+        let item = BinderRef::Section(id.clone());
+        if matches!(self.manuscript(), Some(crate::manuscript::ManuscriptDoc::Corkboard(_)))
+            && parent.is_some_and(|id| self.pane.target() != Some(&BinderRef::Section(id.clone())))
+        {
+            self.show_in_folder(&crate::manuscript::ItemRef::Section(id), window, cx);
+        } else {
+            if let Some(doc) = self.manuscript().filter(|doc| doc.has_scenes()).cloned() {
+                doc.reveal_section(&id, cx);
+            }
+            self.select_in_binder(&item, cx);
+        }
+    }
+
     pub(super) fn created_scene(&mut self, result: longhand_core::Result<Slug>, window: &mut Window, cx: &mut Context<Self>) {
         match result {
             Ok(scene) => {
                 self.structure_changed(cx);
+                if let Some(crate::manuscript::ManuscriptDoc::Corkboard(board)) = self.manuscript()
+                    && !board.read(cx).shows(&scene)
+                {
+                    self.show_in_folder(&crate::manuscript::ItemRef::Scene(scene.clone()), window, cx);
+                }
                 if !self.show_new_scene(&scene, window, cx) {
                     self.open_scene(scene, true, window, cx);
                 }

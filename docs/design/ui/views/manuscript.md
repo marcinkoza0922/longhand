@@ -5,13 +5,11 @@ or edit consecutive scenes in **Continuous draft**.
 
 ## Ways in
 
-- **Pane header.** The switcher highlights the active view. Narrow panes
-  group all four choices under **Views** or the current view's name.
-  [Split pane](../side-by-side.md) keeps the original document open alongside.
+- **Pane header.** Narrow panes group views under **Views** or the current
+  view's name. [Split pane](../side-by-side.md) keeps the original open.
 - **Binder.** **Manuscript** returns to the last view (initially Corkboard).
-  With named manuscripts, click the selected **Manuscript** tab for the
-  combined view. A manuscript, part or chapter opens in Continuous draft. Its chevron toggles children.
-  Filter by view name, “cards” for Corkboard or “read” for Continuous draft.
+  Click the selected **Manuscript** tab for the combined view. Folders open
+  in Continuous draft. Filter by view name, “cards” or “read”.
 - **Keys**. Press `Ctrl+Alt+V` (`leader v` in Helix and Vim), then `C`,
   `O`, `G` or `R`. Also available from View, the palette and Go to anything….
 - **Startup**: `corkboard` and `outline` are among [what opens with a
@@ -26,14 +24,10 @@ or edit consecutive scenes in **Continuous draft**.
 - **Selection** follows the binder, inspector and commands such as rename,
   delete, move and merge.
   Sections carry their own editable **synopsis** alongside custom fields.
-  Deleting a completely blank entry removes it immediately (with Undo in the
-  status bar); anything with content or children asks for confirmation first.
-- **Completed edits** go to the workspace (`StoryEvent::SceneMeta`) and
-  are written after the same pause as inspector edits. A card synopsis
-  updates as the writer types. Outline cells keep a local draft.
-- A view that is left keeps its scroll, selection and sorting; the sorting
-  is in the UI state too.
-- Scenes in no section are at the end, under **Unplaced**.
+  Blank entries delete immediately with Undo. Other deletions require confirmation.
+- Card synopses update while typing. Outline cells keep a local draft.
+  The workspace saves edits after the same pause as inspector edits.
+- Views retain scroll, selection and sorting. UI state stores sorting.
 
 ## Filtering scenes
 
@@ -72,9 +66,10 @@ The layout choices below and each view’s legend are kept in UI state
 
 ## Reading the plan
 
-Both planning views read one level at a time. The level switch uses the
-project's plural names. Start at the highest level with a synopsis, or scenes
-if there are no section synopses. Remember a level per scope. Opening a
+Outline starts at the highest level with a synopsis, or scenes
+if there are no section synopses. It remembers a level per scope.
+The corkboard opens in **Contents** at each scope. The level switch uses the
+project's plural names for explicit overviews. Opening a
 section from its row or card steps down to its children. The parent link
 returns to the enclosing selection. Changing layout carries the selection,
 scope and reading choices across. Both planning views share an inspector
@@ -88,6 +83,14 @@ in manuscript order. Filters temporarily show scenes and gaps, preserving
 the writer's earlier choice. Grouped boards and columns also show scenes.
 
 ## The corkboard
+
+In **Structure** and **Rows**, **Contents** shows the current folder’s direct
+children in binder order. Folder cards show their own synopsis, child count
+and draft words. **Synopses** and **Titles only** apply to both kinds of card.
+Choose **Scenes** to see all scenes, including **Unplaced** at the root.
+**Show in folder** opens a card’s actual parent and selects it. Filters,
+grouping and columns temporarily show scenes. Clearing the last override
+restores the chosen overview. Folding applies to overview headings.
 
 Each row on the desk takes the height of its tallest card. Size changes
 the minimum width and spacing. A card contains the title, chosen text and
@@ -125,9 +128,8 @@ chapter remains a drop target.
   headings, `Backspace` steps up, and `Alt+Up`/`Alt+Down` or
   `Ctrl+Shift+Left`/`Right` reorder.
 
-**Display › Card details…** (`D`) shows checked fields, their order and move
-controls for the current card size. **More** holds collapse/new controls when
-a pane is narrow. Point for the full value and click to edit. The outline table shows all section fields below their rows.
+**Display › Card details…** (`D`) orders fields by card size. Point for the
+full value and click to edit. Narrow panes put folding under **More**.
 
 ## The outline
 
@@ -137,8 +139,7 @@ peer. **Titles only** drops the paragraph and bar. Left and right select the
 title or synopsis. **Table** in the content menu restores the columns.
 Column controls and sort shortcuts also enter the table.
 
-The table has selectable, editable container rows (acts, parts,
-chapters) and indented scene rows underneath, with the columns Scene, Status,
+The table shows editable folders and indented scenes with Scene, Status,
 POV, Synopsis, Goal, Words, Time and Threads.
 
 - **Navigation** uses the same chevrons, breadcrumbs and drill-down actions

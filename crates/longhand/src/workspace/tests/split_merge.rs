@@ -170,7 +170,9 @@ fn merges_scenes_open_side_by_side(cx: &mut TestAppContext) {
 #[gpui::test]
 fn merging_on_the_corkboard_stays_there(cx: &mut TestAppContext) {
     let mut novel = novel(cx);
-    novel.keys("ctrl-alt-v c home");
+    novel.keys("ctrl-alt-v c");
+    novel.click("board-level-scenes");
+    novel.keys("home");
     novel.merge("down enter");
     assert_eq!(novel.at().0, Some(BinderRef::Manuscript(ManuscriptView::Corkboard)));
     assert_eq!(novel.selected(), Some(scene("untitled-scene")));

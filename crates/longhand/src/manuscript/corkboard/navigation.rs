@@ -10,6 +10,16 @@ use crate::manuscript::ItemRef;
 use crate::story::StoryEvent;
 
 impl Corkboard {
+    pub(super) fn is_visible(&self, item: &ItemRef) -> bool {
+        match item {
+            ItemRef::Scene(id) => self.shows(id),
+            ItemRef::Section(id) => self.manuscript.section_position(id).is_some_and(|ix| {
+                self.visible.contains(&CardItem::Section(ix))
+                    || self.rows.iter().any(|r| matches!(r, Row::SectionHeading { ix: i, .. } if *i == ix))
+            }),
+        }
+    }
+
     pub(super) fn card_ref(&self, card: &CardItem) -> Option<ItemRef> {
         match card {
             CardItem::Scene(ix) => self.manuscript.scenes.get(*ix).map(|s| ItemRef::Scene(s.id().clone())),
@@ -74,7 +84,7 @@ impl Corkboard {
     pub(super) fn visible_ancestor_of(&self, item: &ItemRef) -> Option<ItemRef> {
         for ancestor in self.manuscript.ancestors_of(item) {
             if let Some(ix) = self.manuscript.section_position(&ancestor)
-                && self.rows.iter().any(|r| matches!(r, Row::SectionHeading { ix: r_ix, .. } if *r_ix == ix))
+                && (self.visible.contains(&CardItem::Section(ix)) || self.rows.iter().any(|r| matches!(r, Row::SectionHeading { ix: r_ix, .. } if *r_ix == ix)))
             {
                 return Some(ItemRef::Section(ancestor));
             }
@@ -301,6 +311,7 @@ impl Corkboard {
 
     /// Collapse or expand the selected section, or the chapter holding the selected scene.
     pub(super) fn toggle_current_section_collapse(&mut self, cx: &mut Context<Self>) {
+        if !self.structured_rows() || self.showing_contents() { return; }
         let id = match &self.selected {
             Some(ItemRef::Section(id)) => Some(id.clone()),
             Some(ItemRef::Scene(id)) => self.manuscript.scene(id).and_then(|s| s.section.clone()),
@@ -312,6 +323,7 @@ impl Corkboard {
     }
 
     pub(super) fn open(&mut self, cx: &mut Context<Self>) {
+        self.finish(cx);
         match self.selected.clone() {
             Some(ItemRef::Scene(scene)) => cx.emit(StoryEvent::Open(BinderRef::Scene(scene))),
             Some(ItemRef::Section(section)) => self.drill_into(&section, cx),

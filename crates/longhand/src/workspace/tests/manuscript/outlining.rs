@@ -85,6 +85,7 @@ fn outline_drills_down_steps_up_expands_and_edits_section_synopsis(cx: &mut Test
 fn corkboard_folds_in_place_switches_card_levels_drills_down_and_edits_synopses(cx: &mut TestAppContext) {
     let mut novel = three_level_novel(cx);
     novel.keys("ctrl-alt-v c");
+    novel.click("board-level-scenes");
     assert!(novel.drawn("board-heading-Act I"));
     assert!(novel.drawn("card-the-storm"));
 

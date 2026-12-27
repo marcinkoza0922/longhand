@@ -78,6 +78,10 @@ Longhand remembers which panels were shown, and their sizes, the next time you o
 
 Choose **Split pane** above your first scene. Pick **Corkboard** or **Outline** to open it on the right, with the scene still on the left. **Choose document…** searches by name. You can also use **View › Split Pane…**.
 
+On the corkboard, double-click a chapter to see its documents. Press
+`Backspace` to return to the chapter card. Choose **Scenes** to see
+all the scenes in the current folder.
+
 You can open a particular item directly in the other pane.
 
 - Right-click the item in the binder and choose **Open in right pane** or **Open in left pane**. Cancelling leaves the current page in place.

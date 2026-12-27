@@ -50,6 +50,7 @@ actions!(
         MovePageDown,
         /// Open the selected scene.
         OpenSelected,
+        ShowInFolder,
         /// Edit the selected card's synopsis, or the outline's selected cell.
         EditSelected,
         /// Edit the selected card's title inline on the corkboard.

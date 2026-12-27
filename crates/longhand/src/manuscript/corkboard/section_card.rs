@@ -11,7 +11,6 @@ use longhand_core::Slug;
 
 use super::dragging::{DragKind, DraggedCard, Mark};
 use super::editing::{SynopsisBox, render_synopsis_box};
-use super::options::{GroupBy, LayoutMode};
 use super::{CardItem, Corkboard, GAP, Row};
 use crate::binder::BinderRef;
 use crate::manuscript::ItemRef;
@@ -94,44 +93,20 @@ impl Corkboard {
     }
 
     pub(super) fn go_to_parent(&mut self, cx: &mut Context<Self>) {
+        self.finish(cx);
         if let Some(parent) = self.manuscript.parent_crumb() {
             cx.emit(StoryEvent::ScopeSection(parent.section.clone()));
         }
     }
 
-    /// The effective card level for the current scope and filters (`None` = scenes).
-    pub(super) fn active_card_level(&self) -> Option<&Slug> {
-        if self.group_by != GroupBy::Structure || self.layout != LayoutMode::Grid {
-            return None;
-        }
-        self.overview.level(&self.manuscript)
-    }
-
-    pub(super) fn set_card_level(&mut self, level: Option<Slug>, cx: &mut Context<Self>) {
-        self.finish(cx);
-        if level.is_some() {
-            self.layout = LayoutMode::Grid;
-        }
-        self.overview.choose_level(&self.manuscript, level.as_ref());
-        let next = self.selected.as_ref().and_then(|s| self.manuscript.at_level(s, level.as_ref()));
-        self.selected_scenes.clear();
-        if let Some(ref item) = next {
-            for parent in self.manuscript.ancestors_of(item) {
-                self.collapsed.remove(&parent);
-            }
-        }
-        self.lay_out(cx);
-        self.select(next.or_else(|| self.first_visible_item()), cx);
-        cx.emit(StoryEvent::StateChanged);
-    }
-
     pub(super) fn drill_into(&mut self, section: &Slug, cx: &mut Context<Self>) {
+        self.finish(cx);
         cx.emit(StoryEvent::ScopeSection(Some(section.clone())));
     }
 
     /// Section IDs currently rendered as foldable headings on the board.
     pub(super) fn foldable_section_ids(&self) -> Vec<Slug> {
-        if self.group_by != GroupBy::Structure {
+        if !self.structured_rows() || self.showing_contents() {
             return Vec::new();
         }
         match self.active_card_level() {
@@ -229,7 +204,7 @@ impl Corkboard {
                 .into_any_element(),
         };
 
-        let content = self.overview.section(&self.manuscript, section);
+        let content = if self.showing_contents() { self.overview.contents_body() } else { self.overview.section(&self.manuscript, section) };
         let card_body = match editing.and_then(|e| e.render_synopsis(None, cx)) {
             Some(input) => input,
             None if !matches!(content, crate::manuscript::overview::Body::Synopsis) => content.render(&id, cx),
@@ -276,8 +251,9 @@ impl Corkboard {
                     .w_full()
                     .items_center()
                     .gap_1p5()
-                    .child(div().flex_none().text_xs().text_color(muted).child(section.number.to_string()))
+                    .child(component::Icon::new(IconName::Folder).small().text_color(muted))
                     .child(title_el)
+                    .when(section.excluded, |row| row.child(super::scope::excluded(cx)))
                     .child(
                         h_flex()
                             .flex_none()
@@ -304,7 +280,7 @@ impl Corkboard {
                     .text_xs()
                     .text_color(muted)
                     .child(div().flex_1().min_w_0().truncate().child(section.child_summary.clone()))
-                    .child(div().flex_none().child(words(section.words)))
+                    .child(div().flex_none().child(words(section.draft_words)))
                     .child({
                         let drill_btn_id = section.id.clone();
                         let selector = format!("drill-{drill_btn_id}");

@@ -34,6 +34,7 @@ impl Workspace {
                 let lacks = selection.lacks(command.name).or_else(|| self.command_lacks(&command, &focus, window, cx));
                 (command, lacks)
             })
+            .filter(|(command, lacks)| command.name != "manuscript_view::ShowInFolder" || lacks.is_none())
             .collect();
         // Recently used first, most recent first, which settles ties between
         // equally good matches; the rest keep title order.
@@ -109,6 +110,11 @@ impl Workspace {
     fn lacks(&self, name: &str, window: &Window, cx: &App) -> Option<&'static str> {
         let target = || self.target(cx);
         let (has, needs) = match name {
+            "manuscript_view::ShowInFolder" => {
+                let available = matches!(self.manuscript(), Some(crate::manuscript::ManuscriptDoc::Corkboard(board))
+                    if board.read(cx).can_show_selected());
+                (available, "on a placed corkboard card")
+            }
             // With no scene open it asks which.
             "workspace::NewFinding" => {
                 (self.annotated_editor(cx).is_none() || self.has_passage(cx), "on some text in a scene")

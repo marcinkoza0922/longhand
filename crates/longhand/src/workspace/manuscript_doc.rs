@@ -10,7 +10,7 @@ use longhand_core::scene::SceneMeta;
 
 use super::{Doc, OpenDoc, Workspace};
 use crate::binder::{BinderRef, ManuscriptView};
-use crate::manuscript::ManuscriptDoc;
+use crate::manuscript::{ItemRef, ManuscriptDoc};
 use crate::manuscript::corkboard::Corkboard;
 use crate::manuscript::model::Filters;
 use crate::manuscript::outline::OutlineView;
@@ -21,7 +21,7 @@ use crate::story::{ScenePicker, StoryEvent};
 actions!(
     workspace,
     [
-        /// Open the corkboard: a card for each scene, to plan and reorder.
+        /// Open the corkboard: a card for each folder or document.
         OpenCorkboard,
         /// Open the outline: a table of the scenes, edited in place.
         OpenOutline,
@@ -74,6 +74,9 @@ impl Workspace {
             };
             self.set_open(open, cx);
             // A kept view missed what changed since.
+            if let Some(ManuscriptDoc::Corkboard(board)) = self.manuscript() {
+                board.update(cx, |board, _| board.reset_choice());
+            }
             self.refresh_open_view(cx);
             if let Some(ManuscriptDoc::Reading(view)) = self.manuscript().cloned() {
                 self.mount_reading_editors(&view, window, cx);
@@ -86,7 +89,9 @@ impl Workspace {
             }
             self.pane.story_selection = self.view_selection(cx);
             self.inspector_dirty = true;
-            if let Some(section @ BinderRef::Section(_)) = self.pane.target() {
+            if let Some(section @ BinderRef::Section(_)) = self.pane.target()
+                && !matches!(self.manuscript(), Some(ManuscriptDoc::Corkboard(_)))
+            {
                 self.select_in_current_tab(section, cx);
             } else {
                 self.select_open_in_binder(cx);
@@ -142,6 +147,25 @@ impl Workspace {
         cx.notify();
     }
 
+    pub(super) fn show_in_folder(&mut self, item: &ItemRef, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(ManuscriptDoc::Corkboard(board)) = self.manuscript().cloned() else { return };
+        let structure = &self.project.structure;
+        let section = match item {
+            ItemRef::Scene(id) => structure.section_of(id),
+            ItemRef::Section(id) => structure.section(id),
+        };
+        let Some(section) = section else { return };
+        let parent = section.parent.clone();
+        self.scope_manuscript(parent, window, cx);
+        board.update(cx, |board, cx| {
+            board.use_contents(cx);
+            board.reveal_item(item.clone(), cx);
+        });
+        self.pane.story_selection = self.view_selection(cx);
+        self.inspector_dirty = true;
+        self.select_open_in_binder(cx);
+    }
+
     /// Navigate the open Outline or Corkboard up to a parent container (`None`
     /// = Project root) or down into a specific container section.
     pub(super) fn scope_manuscript(&mut self, section: Option<Slug>, window: &mut Window, cx: &mut Context<Self>) {
@@ -169,6 +193,9 @@ impl Workspace {
         };
         if self.pane.target() == Some(&target) {
             return self.focus_open(window, cx);
+        }
+        if let ManuscriptDoc::Corkboard(board) = doc {
+            board.update(cx, |board, cx| board.finish(cx));
         }
         self.leave_place(cx);
         if let Some(open) = &mut self.pane.open {

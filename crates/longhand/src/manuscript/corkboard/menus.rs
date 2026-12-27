@@ -23,6 +23,7 @@ pub(super) struct SceneMenuData {
     all_threads: Vec<ThreadMark>,
     chapters: Vec<(Slug, String)>,
     section_pos: Option<usize>,
+    show_in_folder: bool,
 }
 
 impl Corkboard {
@@ -38,6 +39,7 @@ impl Corkboard {
             all_threads: self.manuscript.all_threads.clone(),
             chapters: self.manuscript.chapter_targets.clone(),
             section_pos,
+            show_in_folder: self.can_show_in_folder(&ItemRef::Scene(id.clone())),
         }
     }
 
@@ -51,7 +53,7 @@ impl Corkboard {
         board: WeakEntity<Self>,
     ) -> PopupMenu {
         let id = scene.id().clone();
-        let SceneMenuData { targets, pov_choices, all_threads, chapters, section_pos } = data;
+        let SceneMenuData { targets, pov_choices, all_threads, chapters, section_pos, show_in_folder } = data;
         let multi = targets.len() > 1;
         let current_status = scene.meta.status;
         let current_pov = scene.meta.pov.clone();
@@ -75,6 +77,9 @@ impl Corkboard {
                     b.update(cx, |_, cx| cx.emit(StoryEvent::OpenToSide(BinderRef::Scene(side_id.clone())))).ok();
                 }),
             );
+            if show_in_folder {
+                menu = menu.item(folder_action(board.clone(), ItemRef::Scene(id.clone())));
+            }
             menu = menu.separator();
             let b = board.clone();
             let t_id = id.clone();
@@ -240,6 +245,10 @@ impl Corkboard {
                 b.update(cx, |_, cx| cx.emit(StoryEvent::OpenToSide(BinderRef::Section(s_id.clone())))).ok();
             }),
         );
+        let item = ItemRef::Section(id.clone());
+        if self.can_show_in_folder(&item) {
+            menu = menu.item(folder_action(board.clone(), item));
+        }
         menu = menu.separator();
 
         if foldable {
@@ -297,6 +306,12 @@ impl Corkboard {
             }),
         )
     }
+}
+
+fn folder_action(board: WeakEntity<Corkboard>, item: ItemRef) -> PopupMenuItem {
+    PopupMenuItem::new("Show in folder").icon(IconName::Folder).on_click(move |_, _, cx| {
+        board.update(cx, |this, cx| this.show_in_folder(&item, cx)).ok(); // closed board
+    })
 }
 
 pub(super) fn build_status_menu(

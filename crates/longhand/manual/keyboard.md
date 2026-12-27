@@ -401,6 +401,7 @@ In a Codex entry, **Edit or view entry** ({entity_sheet::ToggleEditMode}) switch
 | Command | Key |
 |---|---|
 | **Open scene from Corkboard, Outline or Continuous draft** | {manuscript_view::OpenSelected} |
+| **Show in folder** | {manuscript_view::ShowInFolder} |
 | **Corkboard, outline: edit the synopsis or the cell** | {manuscript_view::EditSelected} |
 | **Corkboard: edit the selected card's title** | {manuscript_view::EditTitle} |
 | **Filter scenes on the corkboard and outline** | {manuscript_view::FilterScenes} |

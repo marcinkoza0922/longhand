@@ -148,6 +148,7 @@ impl Corkboard {
                         )
                     })
                     .child(title_el)
+                    .when(scene.excluded, |row| row.child(super::scope::excluded(cx)))
                     .when(self.show_metadata, |r| r.children(render_signals(&id, scene.signals, cx)))
                     .child(div().flex_none().invisible().group_hover(group_name.clone(), |s| s.visible()).child(del_el)),
             )
@@ -238,7 +239,7 @@ impl Corkboard {
     fn render_synopsis(&self, scene: &SceneRow, cx: &mut Context<Self>) -> AnyElement {
         let id = scene.id().clone();
         let target = ItemRef::Scene(id.clone());
-        let content = self.overview.scene(&self.manuscript, scene);
+        let content = if self.showing_contents() { self.overview.contents_body() } else { self.overview.scene(&self.manuscript, scene) };
         if !matches!(content, crate::manuscript::overview::Body::Synopsis) {
             return content.render(&id, cx);
         }

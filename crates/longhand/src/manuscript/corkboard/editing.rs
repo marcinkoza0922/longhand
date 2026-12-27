@@ -200,7 +200,7 @@ impl Corkboard {
         self.focus.focus(window, cx);
     }
 
-    pub(super) fn finish(&mut self, cx: &mut Context<Self>) {
+    pub fn finish(&mut self, cx: &mut Context<Self>) {
         if let Some(editing) = &self.editing
             && editing.is_title()
         {

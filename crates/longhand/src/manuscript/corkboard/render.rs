@@ -182,6 +182,11 @@ impl Corkboard {
         .on_action(cx.listener(|this, _: &PrevSection, _, cx| this.step_section(false, cx)))
         .on_action(cx.listener(|this, _: &NextSection, _, cx| this.step_section(true, cx)))
         .on_action(cx.listener(|this, _: &OpenSelected, _, cx| this.open(cx)))
+        .on_action(cx.listener(|this, _: &crate::manuscript::ShowInFolder, _, cx| {
+            if let Some(item) = this.selected.clone() {
+                this.show_in_folder(&item, cx);
+            }
+        }))
         .on_action(cx.listener(|this, _: &EditSelected, window, cx| this.edit_synopsis(window, cx)))
         .on_action(cx.listener(|this, _: &EditTitle, window, cx| this.edit_title(window, cx)))
         .on_action(cx.listener(|this, _: &StopEditing, window, cx| this.cancel_editing(window, cx)))

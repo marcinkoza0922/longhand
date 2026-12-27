@@ -110,6 +110,7 @@ pub enum StoryEvent {
     /// Navigate Outline or Corkboard up to a parent container (`None` = Project)
     /// or drill down into a specific container section (`Some(id)`).
     ScopeSection(Option<Slug>),
+    ShowInFolder(crate::manuscript::ItemRef),
     /// A section's synopsis was edited in Outline or Corkboard.
     SectionSynopsis { section: Slug, synopsis: String },
     /// A section's title was edited inline in Outline.

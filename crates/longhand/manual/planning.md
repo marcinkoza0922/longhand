@@ -23,10 +23,14 @@ They are in the **View** menu too. If you plan before you write, Longhand can op
 ## See the whole story
 <!-- keywords: level, synopsis, titles only, planning fields, length, overview, payoff -->
 
-Choose **Parts**, **Chapters** or **Scenes** at the top of either planning view.
-The names come from your project. If you’ve written section synopses, Longhand
-starts with the highest level that has one. Otherwise it starts with scenes.
-Switch between the outline and the corkboard to keep your place.
+The corkboard opens in **Contents**. It shows the folders and documents
+directly inside the current folder, in binder order. Choose **Scenes** at
+the top to see all scenes in that folder. To see the whole manuscript,
+go up to **Project** and choose **Scenes**.
+
+In Outline, Longhand starts with the highest level that has a synopsis,
+or with scenes if there are none. Both views offer overviews such as
+**Parts** and **Chapters**. Switch views to keep your place.
 
 Open **Synopses** ({manuscript_view::ChooseContent}) and choose **Titles only**
 to scan the sequence. For built-in [scene and folder metadata](structure.md#scene-and-folder-metadata)
@@ -37,7 +41,8 @@ jump to a top-level section in the current view.
 
 Double-click a section or press `Enter` to work inside it. Press
 {manuscript_view::GoToParent} to return. Filters show matching scenes.
-Clear the filters to return to the level you chose.
+Clear the filters to return to the level you chose. On the corkboard,
+return to **Structure** and **Rows** to see **Contents** again.
 
 ## Filtering scenes
 <!-- keywords: POV, point of view, thread, subplot, gaps, distance, status, missing synopsis, legend, colors, planning -->
@@ -57,7 +62,9 @@ built-in [scene and folder metadata](structure.md#scene-and-folder-metadata)
 ## The corkboard
 <!-- keywords: index cards, storyboard, plan, synopsis, rearrange scenes, scrivener, plotter, beat sheet, kanban, columns -->
 
-Each card shows a title, the full synopsis and a word count. Cards in the same row grow to fit the longest text. Changing the size changes how many cards fit across the page. A scene with a blank synopsis can show its opening words in italics. Unwritten scenes have a dashed border. Look for scenes outside the structure under **Unplaced** at the end of **Scenes**.
+Folder cards show their own synopsis, the number of items inside and the
+draft word count. Click **Add a synopsis…** to write one. In **Contents**,
+**Titles only** hides synopses on both folders and documents. Cards in the same row grow to fit the longest text. Changing the size changes how many cards fit across the page. A scene with a blank synopsis can show its opening words in italics. Unwritten scenes have a dashed border. Look for scenes outside the structure under **Unplaced** at the end of **Scenes**.
 
 Click **▾** on a heading or press {manuscript_view::ToggleSectionCollapse} to fold it. Click a title in the folded preview to go there. Use **Collapse** and **Expand all** for the whole board. Click **+** on the heading to add a child item.
 
@@ -79,7 +86,8 @@ their rows.
 - **Right-click** any card or section for a menu to open, open to the side, edit, set status, POV or threads, insert a scene before or after, move to another chapter, duplicate or delete.
 - **Open or drill down** with a double-click or `Enter` (opens a scene, or zooms into a section), step up with {manuscript_view::GoToParent}, or open beside the corkboard with {workspace::OpenToSide}.
 - **Move it** by dragging scene cards or collapsed section cards: a bar shows where it will go, and a chapter or lane lights up when dropping into it. In Status, POV or Thread grouped/column views, dragging a card across lanes updates that field. Or use {workspace::MoveItemUp} and {workspace::MoveItemDown} to move it earlier and later.
-- **Add items** with **+** at the top, on a section heading or on a section card.
+- **Find a card’s parent** by right-clicking it and choosing **Show in folder**. Longhand selects the card inside its folder and keeps your filters.
+- **Add items** with **+** at the top, on a section heading or on a folder card. Choose **New document…** or **New folder…**. Adding inside a card opens that folder and selects the new item.
 - **Delete items** from the card's hover or right-click menu, or with {workspace::DeleteItem}. Completely blank entries delete straight away (with **Undo** in the status bar); anything with content or children asks first.
 
 Everything else you can do to a scene or section works on the selected item: rename it, delete it, or [merge a scene with the next](#splitting-and-merging-scenes).
