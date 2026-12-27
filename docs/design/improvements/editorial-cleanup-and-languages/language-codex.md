@@ -106,7 +106,7 @@ Update every exhaustive `match FieldKind` site (no wildcards):
 - `crates/longhand-core/src/search/corpus.rs`:
   - In `sheet_fields()`, index `(FieldKind::Lexicon, Some(val))` by parsing with `parse_lexicon(val)` and pushing `(Field::Value(def.key.clone()), lexicon_summary_text(&entries))` when non-empty. This lets Find/Replace and MCP `search` find conlang words, alternate forms and English meanings inside Language entries.
 - `crates/longhand-mcp/src/read/codex.rs`:
-  - Handle `FieldKind::Lexicon` wherever `AppearanceTable` is handled; `read_entity` already emits the TOML/YAML block of `meta`, so agents immediately see the full lexicon table.
+  - Handle `FieldKind::Lexicon` wherever `AppearanceTable` is handled; `read_entry` already emits the TOML/YAML block of `meta`, so agents immediately see the full lexicon table.
 - `crates/longhand-core/src/defaults/agents.md`:
   - Add `lexicon` to the `[[field]]` kind list and briefly document that Language entries store words, inflections and idioms in `lexicon` (automatically recognized by the spell checker).
 
@@ -271,7 +271,7 @@ Before marking the work complete, verify all of the following:
    - `Checker` accepts lexicon `term`, `forms`, capitalized sentence-start forms and `'s` possessives; suppresses false grammar lints on runs of invented words; does **not** suppress English grammar checks when an idiom contains normal English words (e.g. `"by the Ash"`).
    - Lexicon terms do **not** create `Mentions` / auto-links in prose, while the Language entity's own `name` and `aliases` still do.
    - Codex search (`Scope::Codex` / `Scope::Everything`) finds matches in lexicon `term`, `forms` and `meaning`.
-   - MCP `upsert_entity` / `read_entity` validates and round-trips `lexicon`.
+   - MCP `upsert_entry` / `read_entry` validates and round-trips `lexicon`.
 2. **App tests (`cargo nextest run --profile agent`):**
    - `menus::tests` verifies **Story › Agent**.
    - `wording` tests pass with zero banned words in any new UI label or command.

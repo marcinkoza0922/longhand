@@ -31,7 +31,7 @@ fn protocol_errors() {
     assert_eq!(code(&h.request("resources/list", json!({}))), -32601);
     assert_eq!(code(&h.request("tools/call", json!({ "arguments": {} }))), -32602);
     assert_eq!(code(&h.request("tools/call", json!({ "name": "rewrite_scene" }))), -32602);
-    assert_eq!(code(&h.request("tools/call", json!({ "name": "read_scene", "arguments": [] }))), -32602);
+    assert_eq!(code(&h.request("tools/call", json!({ "name": "read_document", "arguments": [] }))), -32602);
 
     let parse = serde_json::from_str::<Value>(&h.server.handle_line("{not json").unwrap()).unwrap();
     assert_eq!((code(&parse), &parse["id"]), (-32700, &Value::Null));
@@ -55,10 +55,10 @@ fn lists_the_tools() {
     assert_eq!(
         names,
         [
-            "project_info", "list_structure", "read_scene", "list_entity_types", "list_entities", "read_entity",
+            "project_info", "list_structure", "read_document", "list_types", "list_entries", "read_entry",
             "search", "list_mentions", "list_annotations", "get_timeline", "get_knowledge", "get_threads",
             "list_stale", "get_world_travel", "estimate_travel", "audit_travel", "upsert_route", "upsert_unit",
-            "upsert_travel_mode", "upsert_coordinate_frame", "upsert_entity", "upsert_entity_type", "upsert_event", "upsert_fact", "upsert_thread",
+            "upsert_travel_mode", "upsert_coordinate_frame", "upsert_entry", "upsert_type", "upsert_event", "upsert_fact", "upsert_thread",
             "list_issues", "add_issue", "update_issue", "reply_to_issue",
             "add_annotation", "resolve_annotation", "suggest_entry_change", "list_suggestions", "begin_task", "end_task",
             "list_datasets", "describe_dataset", "query_dataset",
@@ -78,12 +78,12 @@ fn lists_the_tools() {
 #[test]
 fn checks_arguments() {
     let mut h = Harness::new();
-    assert!(h.err("read_scene", json!({})).contains("needs `scene`"));
-    assert!(h.err("read_scene", json!({ "scene": "dockside", "page": 2 })).contains("no argument `page`"));
+    assert!(h.err("read_document", json!({})).contains("needs `scene`"));
+    assert!(h.err("read_document", json!({ "scene": "dockside", "page": 2 })).contains("no argument `page`"));
     assert!(h.err("project_info", json!({ "x": 1 })).contains("takes no arguments"));
-    assert!(h.err("read_scene", json!({ "scene": 3 })).contains("must be a string"));
-    assert!(h.err("read_scene", json!({ "scene": "Not A Slug" })).contains("invalid id"));
-    assert!(h.err("read_scene", json!({ "scene": "dockside", "numbered": "yes" })).contains("true or false"));
+    assert!(h.err("read_document", json!({ "scene": 3 })).contains("must be a string"));
+    assert!(h.err("read_document", json!({ "scene": "Not A Slug" })).contains("invalid id"));
+    assert!(h.err("read_document", json!({ "scene": "dockside", "numbered": "yes" })).contains("true or false"));
 }
 
 #[test]

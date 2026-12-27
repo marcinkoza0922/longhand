@@ -71,10 +71,20 @@ impl OutlineView {
         Some((self.item_on(last)?, after))
     }
 
+    fn drag_parent(&self, target: &ItemRef) -> Option<Option<&Slug>> {
+        if !self.manual_order() || self.editing.is_some() {
+            return None;
+        }
+        self.manuscript.placement(target).map(|(_, parent)| parent)
+    }
+
+    pub(super) fn grip(&self, target: &ItemRef, cx: &App) -> Option<Div> {
+        self.drag_parent(target).map(|_| crate::manuscript::controls::drag_grip(cx))
+    }
+
     pub(super) fn drag_row(&self, ix: usize, row: AnyElement, cx: &mut Context<Self>) -> AnyElement {
         let Some(target) = self.rows.get(ix).and_then(|line| self.item_on(line)) else { return row };
-        if !self.manual_order() || self.editing.is_some() { return row }
-        let Some((_, parent)) = self.manuscript.placement(&target) else { return row };
+        let Some(parent) = self.drag_parent(&target) else { return row };
         let title = match &target {
             ItemRef::Scene(id) => self.manuscript.scene(id).map(|scene| scene.label.clone()),
             ItemRef::Section(id) => self.manuscript.section(id).map(|folder| folder.title.clone()),

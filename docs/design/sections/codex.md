@@ -121,8 +121,8 @@ type: character-main
 - **Defaults.** A new novel's Character type comes with three default subtypes:
   Main (`character-main`), Supporting (`character-supporting`) and Minor
   (`character-minor`), each inheriting Character's fields.
-- **Agents**: `upsert_entity` takes any type or subtype id; `list_entities`
-  with `type` includes subtypes; `upsert_entity_type` creates subtypes only
+- **Agents**: `upsert_entry` takes any type or subtype id; `list_entries`
+  with `type` includes subtypes; `upsert_type` creates subtypes only
   (requiring `parent`) and accepts `hidden_fields` and `shown_fields`.
 
 ## Existing novels

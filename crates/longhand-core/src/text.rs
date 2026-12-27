@@ -95,7 +95,7 @@ fn find_unescaped_close_bracket(s: &str) -> Option<usize> {
 
 /// The paragraphs of `prose`: maximal runs of non-blank lines, as byte ranges
 /// without the trailing newline. Agents number paragraphs from 1 in this
-/// order (`read_scene`, `add_annotation`; `docs/design/agents/milestone-5.md`).
+/// order (`read_document`, `add_annotation`; `docs/design/agents/milestone-5.md`).
 pub fn paragraphs(prose: &str) -> Vec<std::ops::Range<usize>> {
     let mut out = Vec::new();
     let mut start: Option<usize> = None;

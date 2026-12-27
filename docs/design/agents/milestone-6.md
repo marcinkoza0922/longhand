@@ -2,7 +2,7 @@
 
 - **Tools:** `get_timeline`, `get_knowledge`, `get_threads`,
   `upsert_event`, `upsert_fact`, `upsert_thread`, `list_stale`; and
-  `sources` on `upsert_entity`.
+  `sources` on `upsert_entry`.
 - `get_timeline` lists events and dated scenes in story order (or
   `order: "reading"`), each with its date as displayed and as stored, id,
   title, participants, threads, `depicted_in`, provenance and whether it
@@ -19,7 +19,7 @@
 - `upsert_event` (`id`, `title`, `time`, `summary`, `participants`,
   `location`, `threads`, `depicted_in`, `leads_to`), `upsert_thread`
   (`id`, `title`, `kind`, `color`, `summary`, `events`) and `upsert_fact`
-  (`id`, `statement`, `truth`, `states`) merge like `upsert_entity`: a key
+  (`id`, `statement`, `truth`, `states`) merge like `upsert_entry`: a key
   given replaces that value, `null` removes it, others stay; `id` is made
   from the title (statement) when creating, with the same duplicate
   check. `states` maps `who` to that character's complete list of
@@ -31,7 +31,7 @@
   was deleted), so an agent can re-read each scene once and pass it as a
   source when updating the records.
 - `project_info` counts events, facts, threads and stale records;
-  `read_entity` and `list_entities` say which are stale. `AGENTS.md`
+  `read_entry` and `list_entries` say which are stale. `AGENTS.md`
   explains the story records, times and the staleness loop.
 - Settled while building it:
   - **Dates in results** show as the default calendar formats them; a
@@ -45,7 +45,7 @@
     belong to it. In reading order each event follows the first scene
     that depicts it; events no placed scene depicts and unplaced scenes
     are listed after, apart. `id` is for events only (a scene's id is
-    refused, pointing to `read_scene`).
+    refused, pointing to `read_document`).
   - `get_knowledge` without `at_scene` marks changes that can't be
     placed in reading order; `at_scene` needs a placed scene. A false
     fact is shown as such.

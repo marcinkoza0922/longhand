@@ -147,6 +147,7 @@ impl OutlineView {
                 .border_l_2()
                 .border_color(if selected && focused { primary } else { transparent_black() })
                 .map(|d| if selected { d.bg(active.opacity(0.68)) } else { d.hover(move |s| s.bg(hover)) })
+                .children(self.grip(&target, cx))
                 .child(
                     div()
                         .flex_none()

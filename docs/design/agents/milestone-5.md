@@ -20,16 +20,16 @@ The [unified review contract](../improvements/unified-review/agents.md) supersed
   annotations and proposals. Agent commits are authored by
   `<name> (agent)` with the email `<name>@agents.longhand.invalid`, and
   committed by the writer.
-- **Tools in milestone 5:** `project_info`, `list_structure`, `read_scene`,
-  `list_entity_types`, `list_entities`, `read_entity`, `search`,
-  `list_mentions`, `list_annotations`; `upsert_entity`,
-  `upsert_entity_type`, `add_annotation`, `resolve_annotation`,
+- **Tools in milestone 5:** `project_info`, `list_structure`, `read_document`,
+  `list_types`, `list_entries`, `read_entry`, `search`,
+  `list_mentions`, `list_annotations`; `upsert_entry`,
+  `upsert_type`, `add_annotation`, `resolve_annotation`,
   `list_proposals`; `begin_task`, `end_task`. The timeline, knowledge and
   thread tools and `list_stale` come with milestone 6, which defines those
   files and staleness.
-- `read_scene` can number paragraphs (`[3] …`); a paragraph is a run of
+- `read_document` can number paragraphs (`[3] …`); a paragraph is a run of
   non-blank lines (`longhand_core::text::paragraphs`).
-- **Entity writes.** `upsert_entity` takes `type`, `id` (optional when
+- **Entity writes.** `upsert_entry` takes `type`, `id` (optional when
   creating: made from the name), `name`, `fields` and `prose`. Fields are
   merged: a key given replaces that field, `null` removes it, and keys not
   given stay; `prose` replaces the body only if given. Fields are checked
@@ -37,7 +37,7 @@ The [unified review contract](../improvements/unified-review/agents.md) supersed
   to missing entities (or of the wrong type), non-numbers and non-lists are
   refused, listing what's allowed. A new entity, or an `agent` one, is
   written (as `agent`); a `human` or `confirmed` one becomes a proposal.
-  `upsert_entity_type` creates a type, or proposes a change to one.
+  `upsert_type` creates a type, or proposes a change to one.
   - Creating without an id is refused when the type already has an entity
     of that name (case aside): the message gives its id, so agents don't
     make duplicates.
@@ -88,7 +88,7 @@ The [unified review contract](../improvements/unified-review/agents.md) supersed
   any order, then words spelled approximately (edit distance up to a
   quarter of the word); it ignores case, Markdown emphasis and curly versus
   straight quotes. Milestone 11 adds an exact mode with Find in Project's
-  options ([Find and replace](../editor/find-replace.md#replace)). `upsert_entity_type` takes the complete field list;
+  options ([Find and replace](../editor/find-replace.md#replace)). `upsert_type` takes the complete field list;
   `name`, `plural` and `icon` default to the existing type's (`plural` to
   the id made plural for a new one). Mistakes in a tool's arguments
   (unknown keys, wrong types, missing values) are tool errors, so the

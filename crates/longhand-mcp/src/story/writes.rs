@@ -1,5 +1,5 @@
 //! The story upserts (upsert_event, upsert_fact, upsert_thread) and the
-//! source bookkeeping they share with upsert_entity.
+//! source bookkeeping they share with upsert_entry.
 
 use std::fmt::Write as _;
 

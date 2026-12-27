@@ -1,4 +1,4 @@
-//! The Codex: list_entity_types, list_entities, read_entity, and
+//! The Codex: list_types, list_entries, read_entry, and
 //! list_mentions (where an entity is mentioned in the manuscript).
 
 use std::fmt::Write as _;
@@ -15,7 +15,7 @@ use crate::server::{Server, plural};
 use crate::story::stale_text;
 use crate::tools::{Args, ToolResult};
 
-pub fn list_entity_types(server: &mut Server) -> ToolResult {
+pub fn list_types(server: &mut Server) -> ToolResult {
     let project = &server.project;
     let mut out = String::from("# Entity types\n");
     for (id, ty) in project.entity_types() {
@@ -31,12 +31,12 @@ pub fn list_entity_types(server: &mut Server) -> ToolResult {
         ).ok();
     }
     if project.entity_types().next().is_none() {
-        out.push_str("\nNo entity types. Create one with upsert_entity_type.\n");
+        out.push_str("\nNo entity types. Create one with upsert_type.\n");
     }
     Ok(out)
 }
 
-pub fn list_entities(server: &mut Server, args: &Args) -> ToolResult {
+pub fn list_entries(server: &mut Server, args: &Args) -> ToolResult {
     let only = args.slug("type")?;
     let point = story_point_arg(&server.project, args)?;
     let project = &server.project;
@@ -91,13 +91,13 @@ pub fn list_entities(server: &mut Server, args: &Args) -> ToolResult {
         let _ = ty;
     }
     let header = match total {
-        0 => "No entities yet. Create them with upsert_entity.\n".to_owned(),
+        0 => "No entities yet. Create them with upsert_entry.\n".to_owned(),
         n => format!("{n} entit{}. Provenance `agent` is yours to overwrite; `human` and `confirmed` only get suggestions.\n\n", if n == 1 { "y" } else { "ies" }),
     };
     Ok(format!("# Entities\n\n{header}{}", out.trim_end()))
 }
 
-pub fn read_entity(server: &mut Server, args: &Args) -> ToolResult {
+pub fn read_entry(server: &mut Server, args: &Args) -> ToolResult {
     let id = args.required_slug("id")?;
     let point = story_point_arg(&server.project, args)?;
     let project = &server.project;

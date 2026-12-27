@@ -110,7 +110,7 @@ pub(super) const READ: &[Tool] = &[
         title: "List stale records",
         description: "Records (entities, events, facts, threads) that are stale: a scene they were based on (their \
             `sources`) has changed since, or was deleted. Grouped by scene, so you can re-read each scene once \
-            (read_scene), check every record listed under it, and update each with that scene in `sources`: \
+            (read_document), check every record listed under it, and update each with that scene in `sources`: \
             with whatever the scene now says changed, or with only `id` and `sources` if the record is still \
             right, which marks it up to date (written directly, even on the writer's records).",
         read_only: true,
@@ -134,7 +134,7 @@ pub(super) const WRITE: &[Tool] = &[
             the page; a scene with no time of its own is dated by the events it depicts); `leads_to` (ids of \
             the events it causes, in any thread). ",
             merge_doc!(),
-            " References must exist (get_timeline, list_entities, list_structure, get_threads list them). ",
+            " References must exist (get_timeline, list_entries, list_structure, get_threads list them). ",
             time_doc!(),
             " ",
             provenance_doc!()

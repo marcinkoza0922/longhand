@@ -23,44 +23,44 @@ pub(super) const TOOLS: &[Tool] = &[
         name: "list_structure",
         title: "List the manuscript's structure",
         description: "The manuscript in reading order, with the project default and each book's effective stage: its parts and chapters (or whatever the writer calls the \
-            novel's levels), one inside the other, and their scenes, with each scene's id, title, status, \
-            word count, POV and synopsis, and scenes not placed anywhere. Use scene ids with read_scene.",
+            novel's levels), one inside the other, with folder synopses and their scenes, with each scene's id, title, status, \
+            word count, POV and synopsis, and scenes not placed anywhere. Pass the document ID as scene to read_document.",
         read_only: true,
         properties: || json!({}),
         required: &[],
         run: |s, _| read::list_structure(s),
     },
     Tool {
-        name: "read_scene",
-        title: "Read a scene",
-        description: "A scene's metadata (TOML), where it sits in the manuscript, the entities it mentions, and its \
+        name: "read_document",
+        title: "Read a document",
+        description: "A document’s metadata (TOML), where it sits in the manuscript, the entities it mentions, and its \
             prose (Markdown). With `numbered`, each paragraph (a run of non-blank lines) is prefixed `[n]`, \
             numbered from 1: use these numbers as `paragraph` in add_annotation. The prose is read-only: to \
             comment on it or propose different wording, use add_annotation.",
         read_only: true,
         properties: || {
             json!({
-                "scene": { "type": "string", "description": "The scene's id, e.g. `dockside` (from list_structure)." },
+                "scene": { "type": "string", "description": "The document ID, e.g. `dockside` (from list_structure)." },
                 "numbered": { "type": "boolean", "description": "Prefix each paragraph with `[n]`. Default false." },
             })
         },
         required: &["scene"],
-        run: read::read_scene,
+        run: read::read_document,
     },
     Tool {
-        name: "list_entity_types",
-        title: "List entity types",
-        description: "The Codex's entity types (character, location, …) as TOML: name, `plural` (the folder \
+        name: "list_types",
+        title: "List Codex types",
+        description: "The Codex's Codex types (character, location, …) as TOML: name, `plural` (the folder \
             under codex/ for its sheets) and the fields each type's sheets have, with their kinds (text, longtext, \
             number, enum with `options`, list, ref with `to` and `multiple`, date), plus how many sheets each has.",
         read_only: true,
         properties: || json!({}),
         required: &[],
-        run: |s, _| read::list_entity_types(s),
+        run: |s, _| read::list_types(s),
     },
     Tool {
-        name: "list_entities",
-        title: "List entities",
+        name: "list_entries",
+        title: "List Codex entries",
         description: "Entities in the Codex, grouped by type: id, name, aliases, provenance, summary, and \
             whether it is stale (a scene it was based on changed since; see list_stale). Passing a parent \
             type includes its subtypes. Provenance `agent` means unreviewed agent work you may overwrite; \
@@ -76,14 +76,14 @@ pub(super) const TOOLS: &[Tool] = &[
             })
         },
         required: &[],
-        run: read::list_entities,
+        run: read::list_entries,
     },
     Tool {
-        name: "read_entity",
-        title: "Read an entity sheet",
-        description: "An entity sheet: its frontmatter fields (TOML), time-spanned `changes`, its prose, its provenance \
+        name: "read_entry",
+        title: "Read a Codex entry",
+        description: "A Codex entry: its frontmatter fields (TOML), time-spanned `changes`, its prose, its provenance \
             and what you may do with it, whether it is stale (and which scenes changed), open suggestions for it, and \
-            the field definitions of its type (the keys and values upsert_entity accepts). Optionally pass `at_scene`, \
+            the field definitions of its type (the keys and values upsert_entry accepts). Optionally pass `at_scene`, \
             `at_event`, or `at_date` to see the entity's resolved values at that point in the story.",
         read_only: true,
         properties: || {
@@ -96,12 +96,12 @@ pub(super) const TOOLS: &[Tool] = &[
             })
         },
         required: &["id"],
-        run: read::read_entity,
+        run: read::read_entry,
     },
     Tool {
         name: "search",
         title: "Search the project",
-        description: "Case-insensitive full-text search of scenes (title, synopsis, prose) and entity sheets (name, \
+        description: "Case-insensitive full-text search of scenes (title, synopsis, prose) and Codex entries (name, \
             aliases, fields, prose). Returns where each match is (scene or entity, paragraph number or field) \
             with a snippet. Matches the phrase first, then all its words in any order, then words spelled \
             approximately. Curly and straight quotes match each other; Markdown emphasis is ignored. With any of \
@@ -129,7 +129,7 @@ pub(super) const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "list_mentions",
-        title: "List entity mentions",
+        title: "List entry mentions",
         description: "Where entities are mentioned in the manuscript, by name or alias (and manual links). Give \
             `scene` for the entities a scene mentions, with counts, or `entity` for the scenes that mention it, \
             in reading order. Mentions rely on names and aliases, so add every name the text uses to `aliases`.",

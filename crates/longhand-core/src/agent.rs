@@ -37,7 +37,7 @@ impl Agent {
     }
 }
 
-/// `upsert_entity`'s input.
+/// `upsert_entry`'s input.
 #[derive(Debug, Clone, PartialEq)]
 pub struct EntityInput {
     /// The entity type.

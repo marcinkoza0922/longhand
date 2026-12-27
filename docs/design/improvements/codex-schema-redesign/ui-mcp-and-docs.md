@@ -186,7 +186,7 @@ documentation updates.
 
 ## MCP server (`crates/longhand-mcp`)
 
-1. **`upsert_entity_type`** (`crates/longhand-mcp/src/tools/writing.rs`,
+1. **`upsert_type`** (`crates/longhand-mcp/src/tools/writing.rs`,
    `crates/longhand-mcp/src/write.rs`, `crates/longhand-core/src/agent.rs`):
    - When creating a new type (`existing.is_none()`): require non-empty
      `parent` pointing to an existing type; reject attempts to create a
@@ -202,7 +202,7 @@ documentation updates.
        kind returns a clear error).
      - Never delete built-in fields; direct the agent to use `hidden_fields` to
        hide them.
-2. **`read_scene` & `list_structure`** (`crates/longhand-mcp/src/read/`):
+2. **`read_document` & `list_structure`** (`crates/longhand-mcp/src/read/`):
    - Include `location` and `author` (plus `effective_author` when inherited)
      in scene/section read output.
    - Remove `manuscript.fields` schema listing and retire manuscript

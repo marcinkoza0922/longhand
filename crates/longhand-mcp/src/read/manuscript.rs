@@ -1,5 +1,5 @@
 //! The manuscript: list_structure (its levels and scenes in reading order)
-//! and read_scene.
+//! and read_document.
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -71,6 +71,9 @@ pub fn list_structure(server: &mut Server) -> ToolResult {
         if !flags.is_empty() {
             writeln!(out, "{kind}, {}", flags.join(", ")).ok();
         }
+        if !section.synopsis.trim().is_empty() {
+            writeln!(out, "Synopsis: {}", one_line(&section.synopsis)).ok();
+        }
         if let Some(author) = section.author.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
             writeln!(out, "author = {author}").ok();
         }
@@ -134,7 +137,7 @@ fn scene_line(out: &mut String, project: &Project, bullet: &str, id: &Slug) {
     out.push('\n');
 }
 
-pub fn read_scene(server: &mut Server, args: &Args) -> ToolResult {
+pub fn read_document(server: &mut Server, args: &Args) -> ToolResult {
     let id = args.required_slug("scene")?;
     let numbered = args.bool("numbered")?;
     let project = &server.project;

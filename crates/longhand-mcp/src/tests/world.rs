@@ -10,14 +10,14 @@ fn world_units_routes_estimate_and_audit_travel() {
     let mut h = Harness::new();
 
     // Create a second location and a polity
-    let ash = h.ok("upsert_entity", json!({
+    let ash = h.ok("upsert_entry", json!({
         "type": "location",
         "name": "Ashwatch",
         "fields": { "kind": "mountain-fortress", "climate": "alpine" },
     }));
     assert!(ash.contains("ashwatch"), "{ash}");
 
-    let calder = h.ok("upsert_entity", json!({
+    let calder = h.ok("upsert_entry", json!({
         "type": "polity",
         "name": "Kingdom of Calder",
         "fields": { "kind": "kingdom", "sovereignty": "sovereign" },
@@ -83,7 +83,7 @@ fn world_units_routes_estimate_and_audit_travel() {
     let overview = h.ok("get_world_travel", json!({}));
     assert!(overview.contains("league") && overview.contains("kings-road"), "{overview}");
 
-    // read_entity for Port Calder surfaces its connected routes
-    let port = h.ok("read_entity", json!({ "id": "port-calder" }));
+    // read_entry for Port Calder surfaces its connected routes
+    let port = h.ok("read_entry", json!({ "id": "port-calder" }));
     assert!(port.contains("Geography, politics & distances") && port.contains("kings-road"), "{port}");
 }

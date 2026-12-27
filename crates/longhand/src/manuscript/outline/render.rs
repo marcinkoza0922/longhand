@@ -245,6 +245,7 @@ impl OutlineView {
                     .min_w_0()
                     .pl(indent)
                     .items_center()
+                    .children(self.grip(&ItemRef::Scene(scene.id().clone()), cx))
                     .child(Icon::new(IconName::FileText).xsmall().text_color(muted))
                     .gap_1()
                     .child(

@@ -138,6 +138,7 @@ impl Corkboard {
                     .w_full()
                     .items_center()
                     .gap_1p5()
+                    .child(controls::drag_grip(cx))
                     .child(Icon::new(IconName::FileText).small().text_color(muted))
                     .when(self.show_numbers, |row| {
                         row.child(

@@ -169,6 +169,7 @@ impl OutlineView {
                     .pl(indent)
                     .items_center()
                     .gap_1()
+                    .children(self.grip(&ItemRef::Section(section.id.clone()), cx))
                     .child(self.disclosure(section, cx))
                     .child(Icon::new(IconName::Folder).xsmall().text_color(muted))
                     .child(

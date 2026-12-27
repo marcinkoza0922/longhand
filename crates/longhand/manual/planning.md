@@ -109,7 +109,7 @@ references use names. Blank cells come last in either direction.
 Sorting changes the order within each folder. Restore manuscript order before moving items.
 Choose **Restore manuscript order** above the table to stop sorting.
 
-- **Reorder** by dragging a row before or after a sibling, or use {workspace::MoveItemUp} and {workspace::MoveItemDown}. Dropping after an expanded folder places the item after all its children.
+- **Reorder** by dragging a row before or after a sibling, or use {workspace::MoveItemUp} and {workspace::MoveItemDown}. The six dots mark rows you can drag in manuscript order. Dropping after an expanded folder places the item after all its children.
 - **Move** from cell to cell with the arrow keys, or click one.
 - **Change a cell** with {manuscript_view::EditSelected}. On documents you can edit title, synopsis, goal, [time](story.md#times), status, POV and threads; on folders you can edit title and synopsis inline. `Enter` or **Save** accepts it, `Tab` accepts and moves one column, and `Escape` cancels. Leaving a cell applies a valid value. If there’s an error, `Enter` keeps the cell open to fix it and clicking away keeps the old value. The word count updates from the prose.
 - **Open or drill down** with `Enter`, or a double-click on a title (opens a document, or opens a folder).

@@ -214,21 +214,21 @@ pub fn mcp() -> Seeds {
 {"jsonrpc":"2.0","id":2,"method":"tools/list"}
 project_info {}
 list_structure {}
-read_scene {"scene":"untitled-scene"}"#,
-        r#"list_entities {"type":"character"}
-read_entity {"id":"mara-voss"}
+read_document {"scene":"untitled-scene"}"#,
+        r#"list_entries {"type":"character"}
+read_entry {"id":"mara-voss"}
 search {"query":"letter"}
 list_mentions {"entity":"mara-voss"}
 get_timeline {}
 get_knowledge {"fact":"tobin-owes-the-guild"}"#,
         r#"begin_task {"title":"Tidy"}
-upsert_entity {"type":"character","name":"Nell","fields":{"aliases":["N"],"role":"cook"},"prose":"Tall."}
+upsert_entry {"type":"character","name":"Nell","fields":{"aliases":["N"],"role":"cook"},"prose":"Tall."}
 add_annotation {"scene":"untitled-scene","kind":"comment","paragraph":1,"body":"Nice."}
 upsert_event {"title":"Nell arrives","time":{"at":"1182-03-14"},"participants":["mara-voss"]}
 end_task {"summary":"Done"}"#,
         r#"upsert_fact {"statement":"Nell lies","states":[{"who":"mara-voss","changes":[{"state":"knows","at_scene":"the-letter"}]}]}
 upsert_thread {"title":"Nell's lie","kind":"subplot","events":["mara-arrives"]}
-upsert_entity_type {"name":"Ship","plural":"ships","fields":[{"key":"captain","kind":"text"}]}
+upsert_type {"name":"Ship","plural":"ships","fields":[{"key":"captain","kind":"text"}]}
 get_threads {}
 list_stale {}
 list_suggestions {}"#,
@@ -285,9 +285,9 @@ pub const DOCX: &[&str] = &[
 ];
 
 pub const MCP: &[&str] = &[
-    "project_info", "list_structure", "read_scene", "list_entity_types", "list_entities", "read_entity", "search", "list_mentions",
+    "project_info", "list_structure", "read_document", "list_types", "list_entries", "read_entry", "search", "list_mentions",
     "list_annotations", "get_timeline", "get_knowledge", "get_threads", "list_stale", "upsert_event", "upsert_fact", "upsert_thread",
-    "upsert_entity", "upsert_entity_type", "add_annotation", "resolve_annotation", "list_suggestions", "begin_task", "end_task",
+    "upsert_entry", "upsert_type", "add_annotation", "resolve_annotation", "list_suggestions", "begin_task", "end_task",
     "list_issues", "add_issue", "update_issue", "\"locations\":", "\"summary\":", "\"plot-hole\"", "\"the-red-ink\"",
     "\"id\":", "\"scene\":", "\"paragraph\":", "\"quote\":", "\"fields\":", "\"time\":", "\"at\":", "\"after\":", "\"offset\":", "\"calendar\":",
     "\"states\":", "\"changes\":", "\"who\":", "\"aliases\":", "\"prose\":", "null", "[]", "{}", "-1", "1e99", "\"../x\"", "\"mara-voss\"",

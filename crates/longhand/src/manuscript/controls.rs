@@ -17,6 +17,24 @@ use crate::inspector::STATUSES;
 use crate::story::StoryEvent;
 use crate::story::colors::thread_color;
 
+/// The parent handles dragging across the whole card or row.
+pub(super) fn drag_grip(cx: &App) -> Div {
+    let foreground = cx.theme().foreground;
+    h_flex()
+        .flex_none()
+        .h_4()
+        .justify_center()
+        .gap(px(2.))
+        .cursor_grab()
+        .opacity(0.65)
+        .hover(|grip| grip.opacity(1.))
+        .children((0..2).map(|_| {
+            div().flex().flex_col().gap(px(2.)).children((0..3).map(|_| {
+                div().size(px(3.)).rounded_full().bg(foreground)
+            }))
+        }))
+}
+
 fn scene_count(n: usize) -> String {
     if n == 1 { "1 scene".to_owned() } else { format!("{n} scenes") }
 }

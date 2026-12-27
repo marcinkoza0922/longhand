@@ -8,11 +8,11 @@ use super::{Harness, git_log, head_file};
 #[test]
 fn refuses_bad_writes_before_writing() {
     let mut h = Harness::new();
-    let unknown = h.err("upsert_entity", json!({ "type": "ship", "name": "The Gull" }));
-    assert!(unknown.contains("no entity type `ship`") && unknown.contains("upsert_entity_type"), "{unknown}");
-    assert!(h.err("upsert_entity", json!({ "type": "character" })).contains("give its `name`"));
-    assert!(h.err("upsert_entity", json!({ "type": "character", "id": "nobody" })).contains("no entity `nobody`"));
-    assert!(h.err("upsert_entity", json!({ "type": "character", "name": "X", "fields": [] })).contains("object"));
+    let unknown = h.err("upsert_entry", json!({ "type": "ship", "name": "The Gull" }));
+    assert!(unknown.contains("no entity type `ship`") && unknown.contains("upsert_type"), "{unknown}");
+    assert!(h.err("upsert_entry", json!({ "type": "character" })).contains("give its `name`"));
+    assert!(h.err("upsert_entry", json!({ "type": "character", "id": "nobody" })).contains("no entity `nobody`"));
+    assert!(h.err("upsert_entry", json!({ "type": "character", "name": "X", "fields": [] })).contains("object"));
 
     assert!(h.err("add_annotation", json!({ "scene": "dockside", "kind": "edit", "quote": "tide" })).contains("`kind`"));
     assert!(h.err("add_annotation", json!({ "scene": "dockside", "kind": "comment", "body": "Hm" })).contains("`quote` is required"));
@@ -23,7 +23,7 @@ fn refuses_bad_writes_before_writing() {
     assert!(h.err("add_annotation", json!({ "scene": "nowhere", "kind": "comment", "quote": "x", "body": "y" })).contains("no scene"));
     assert!(h.err("add_annotation", json!({ "scene": "dockside", "kind": "comment", "quote": "tide", "body": "y", "reply_to": "abcd" })).contains("without `quote`"));
 
-    let top_level = h.err("upsert_entity_type", json!({ "id": "ship", "name": "Ship", "fields": [] }));
+    let top_level = h.err("upsert_type", json!({ "id": "ship", "name": "Ship", "fields": [] }));
     assert!(
         top_level.contains("top-level Codex types are built in")
             && top_level.contains("character")
@@ -33,14 +33,14 @@ fn refuses_bad_writes_before_writing() {
             && top_level.contains("plant"),
         "{top_level}"
     );
-    let missing_parent = h.err("upsert_entity_type", json!({ "id": "ship", "parent": "nonexistent", "name": "Ship", "fields": [] }));
+    let missing_parent = h.err("upsert_type", json!({ "id": "ship", "parent": "nonexistent", "name": "Ship", "fields": [] }));
     assert!(missing_parent.contains("does not exist"), "{missing_parent}");
-    assert!(h.err("upsert_entity_type", json!({ "id": "vehicle-ship", "parent": "vehicle", "fields": [] })).contains("give its `name`"));
-    let kind = h.err("upsert_entity_type", json!({ "id": "vehicle-ship", "parent": "vehicle", "name": "Ship", "fields": [{ "key": "tonnage", "kind": "weight" }] }));
+    assert!(h.err("upsert_type", json!({ "id": "vehicle-ship", "parent": "vehicle", "fields": [] })).contains("give its `name`"));
+    let kind = h.err("upsert_type", json!({ "id": "vehicle-ship", "parent": "vehicle", "name": "Ship", "fields": [{ "key": "tonnage", "kind": "weight" }] }));
     assert!(kind.contains("field 1 isn't valid") && kind.contains("unknown variant"), "{kind}");
-    let key = h.err("upsert_entity_type", json!({ "id": "vehicle-ship", "parent": "vehicle", "name": "Ship", "fields": [{ "key": "x", "kind": "text", "colour": "red" }] }));
+    let key = h.err("upsert_type", json!({ "id": "vehicle-ship", "parent": "vehicle", "name": "Ship", "fields": [{ "key": "x", "kind": "text", "colour": "red" }] }));
     assert!(key.contains("unknown key `colour`"), "{key}");
-    let bad_builtin = h.err("upsert_entity_type", json!({ "id": "character", "fields": [{ "key": "first_name", "kind": "number" }] }));
+    let bad_builtin = h.err("upsert_type", json!({ "id": "character", "fields": [{ "key": "first_name", "kind": "number" }] }));
     assert!(bad_builtin.contains("built-in field `first_name`") && bad_builtin.contains("hidden_fields"), "{bad_builtin}");
 
     assert!(h.err("resolve_annotation", json!({ "scene": "dockside", "id": "zzzz" })).contains("no annotation `zzzz`"));
@@ -52,33 +52,33 @@ fn refuses_bad_writes_before_writing() {
 #[test]
 fn upserts_entities_and_proposes_changes_to_the_writers() {
     let mut h = Harness::new();
-    let created = h.ok("upsert_entity", json!({
+    let created = h.ok("upsert_entry", json!({
         "type": "character", "name": "Captain Reyes",
         "fields": { "aliases": ["Reyes", "the captain"], "role": "ally" },
         "prose": "Commands the *Gull*.",
     }));
     assert!(created.contains("Created character `captain-reyes`"), "{created}");
-    let reyes = h.ok("read_entity", json!({ "id": "captain-reyes" }));
+    let reyes = h.ok("read_entry", json!({ "id": "captain-reyes" }));
     assert!(reyes.contains("Provenance: `agent`") && reyes.contains("\"Reyes\",") && reyes.contains("\"the captain\","), "{reyes}");
 
-    let updated = h.ok("upsert_entity", json!({ "type": "character", "id": "tobin", "fields": { "role": "rival" } }));
+    let updated = h.ok("upsert_entry", json!({ "type": "character", "id": "tobin", "fields": { "role": "rival" } }));
     assert!(updated.contains("Updated character `tobin`"), "{updated}");
-    let same = h.ok("upsert_entity", json!({ "type": "character", "id": "tobin", "fields": { "role": "rival" } }));
+    let same = h.ok("upsert_entry", json!({ "type": "character", "id": "tobin", "fields": { "role": "rival" } }));
     assert!(same.contains("No change"), "{same}");
 
-    let proposed = h.ok("upsert_entity", json!({
+    let proposed = h.ok("upsert_entry", json!({
         "type": "character", "id": "mara-voss", "fields": { "role": "antagonist" }, "note": "Scene 9.",
     }));
     assert!(proposed.contains("suggestion `p-"), "{proposed}");
-    let mara = h.ok("read_entity", json!({ "id": "mara-voss" }));
+    let mara = h.ok("read_entry", json!({ "id": "mara-voss" }));
     assert!(mara.contains("role = \"protagonist\""), "the writer's record is unchanged: {mara}");
 
-    let refused = h.err("upsert_entity", json!({ "type": "character", "id": "tobin", "fields": { "role": "villain" } }));
+    let refused = h.err("upsert_entry", json!({ "type": "character", "id": "tobin", "fields": { "role": "villain" } }));
     assert!(refused.contains("protagonist") && refused.contains("Nothing was written"), "{refused}");
 
     let ended = {
         h.ok("begin_task", json!({ "title": "Characters" }));
-        h.ok("upsert_entity", json!({ "type": "location", "name": "The Quay" }));
+        h.ok("upsert_entry", json!({ "type": "location", "name": "The Quay" }));
         h.ok("end_task", json!({}))
     };
     assert!(ended.contains("Created location the-quay"), "{ended}");
@@ -89,21 +89,21 @@ fn upserts_entities_and_proposes_changes_to_the_writers() {
 #[test]
 fn creates_types_and_proposes_type_changes() {
     let mut h = Harness::new();
-    let created = h.ok("upsert_entity_type", json!({
+    let created = h.ok("upsert_type", json!({
         "id": "vehicle-ship", "name": "Ship", "parent": "vehicle",
         "fields": [{ "key": "home_port", "kind": "ref", "to": "location" }, { "key": "rig", "kind": "enum", "options": ["brig", "sloop"] }],
     }));
     assert!(created.contains("Created entity type `vehicle-ship`"), "{created}");
-    assert!(h.ok("list_entity_types", json!({})).contains("codex/vehicle-ships/"));
-    h.ok("upsert_entity", json!({ "type": "vehicle-ship", "name": "The Gull", "fields": { "home_port": "port-calder", "rig": "sloop" } }));
+    assert!(h.ok("list_types", json!({})).contains("codex/vehicle-ships/"));
+    h.ok("upsert_entry", json!({ "type": "vehicle-ship", "name": "The Gull", "fields": { "home_port": "port-calder", "rig": "sloop" } }));
 
-    let proposed = h.ok("upsert_entity_type", json!({ "id": "character", "fields": [{ "key": "nickname", "kind": "text" }], "note": "Useful." }));
+    let proposed = h.ok("upsert_type", json!({ "id": "character", "fields": [{ "key": "nickname", "kind": "text" }], "note": "Useful." }));
     assert!(proposed.contains("suggestion `p-"), "{proposed}");
     assert!(h.ok("list_suggestions", json!({})).contains("entity type `character`"));
 
     // Updating a built-in type ignores matching built-in field keys, locks name/plural/parent,
     // and supports hidden_fields.
-    let hidden = h.ok("upsert_entity_type", json!({
+    let hidden = h.ok("upsert_type", json!({
         "id": "character",
         "name": "Ignored Name",
         "plural": "ignored-plural",
@@ -119,7 +119,7 @@ fn creates_types_and_proposes_type_changes() {
     assert!(!char_prop.proposed.contains("ignored-plural"), "{}", char_prop.proposed);
 
     // Subtypes support shown_fields to re-show an ancestor-hidden field.
-    let shown = h.ok("upsert_entity_type", json!({
+    let shown = h.ok("upsert_type", json!({
         "id": "vehicle-ship-shown",
         "name": "Shown Ship",
         "parent": "vehicle-ship",
@@ -127,7 +127,7 @@ fn creates_types_and_proposes_type_changes() {
         "fields": [],
     }));
     assert!(shown.contains("Created entity type `vehicle-ship-shown`"), "{shown}");
-    assert!(h.ok("list_entity_types", json!({})).contains("shown_fields = [\"rig\"]"));
+    assert!(h.ok("list_types", json!({})).contains("shown_fields = [\"rig\"]"));
 }
 
 #[test]
@@ -163,7 +163,7 @@ fn annotates_and_resolves() {
 #[test]
 fn upserts_and_resolves_timed_entity_changes() {
     let mut h = Harness::new();
-    let created = h.ok("upsert_entity", json!({
+    let created = h.ok("upsert_entry", json!({
         "type": "character",
         "name": "Elena Vance",
         "changes": [
@@ -177,18 +177,18 @@ fn upserts_and_resolves_timed_entity_changes() {
     }));
     assert!(created.contains("Created character `elena-vance`"), "{created}");
 
-    let before = h.ok("read_entity", json!({ "id": "elena-vance", "at_date": "1182-01-01" }));
+    let before = h.ok("read_entry", json!({ "id": "elena-vance", "at_date": "1182-01-01" }));
     assert!(before.contains("Display name: Elena Vance"), "{before}");
 
-    let after = h.ok("read_entity", json!({ "id": "elena-vance", "at_date": "1182-09-01" }));
+    let after = h.ok("read_entry", json!({ "id": "elena-vance", "at_date": "1182-09-01" }));
     assert!(after.contains("Display name: **Elena Mercer** (base: Elena Vance)"), "{after}");
     assert!(after.contains("Married mid-story"), "{after}");
 
-    let listed = h.ok("list_entities", json!({ "type": "character", "at_date": "1182-09-01" }));
+    let listed = h.ok("list_entries", json!({ "type": "character", "at_date": "1182-09-01" }));
     assert!(listed.contains("`elena-vance`: Elena Mercer (base: Elena Vance)"), "{listed}");
 
     // Rejects invalid change field / anchor before writing.
-    let bad = h.err("upsert_entity", json!({
+    let bad = h.err("upsert_entry", json!({
         "type": "character",
         "id": "elena-vance",
         "changes": [{ "field": "last_name", "from": { "event": "no-such-event" }, "value": "X" }],
@@ -199,7 +199,7 @@ fn upserts_and_resolves_timed_entity_changes() {
 #[test]
 fn round_trips_language_lexicon() {
     let mut h = Harness::new();
-    let created = h.ok("upsert_entity", json!({
+    let created = h.ok("upsert_entry", json!({
         "type": "language",
         "name": "Aelish",
         "fields": {
@@ -219,14 +219,14 @@ fn round_trips_language_lexicon() {
     }));
     assert!(created.contains("Created language `aelish`"), "{created}");
 
-    let read = h.ok("read_entity", json!({ "id": "aelish" }));
+    let read = h.ok("read_entry", json!({ "id": "aelish" }));
     assert!(read.contains("term = \"darin\""), "{read}");
     assert!(read.contains("\"darini\""), "{read}");
     assert!(read.contains("meaning = \"hearth-guard\""), "{read}");
     assert!(read.contains("term = \"qareth\""), "{read}");
     assert!(read.contains("`lexicon` (lexicon:"), "{read}");
 
-    let bad = h.err("upsert_entity", json!({
+    let bad = h.err("upsert_entry", json!({
         "type": "language",
         "id": "aelish",
         "fields": { "lexicon": "not-a-list" }

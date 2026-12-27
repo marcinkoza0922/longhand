@@ -116,13 +116,13 @@ fn kinds(text: &str) -> Result<Vec<IssueKind>, String> {
 fn find_problems(project: &Project, scenes: Option<&[Slug]>, kinds: &[IssueKind]) -> String {
     let title = project.title();
     let reading = match scenes {
-        None => "Read every scene in reading order (`list_structure` gives it, then `read_scene` each with \
+        None => "Read every scene in reading order (`list_structure` gives it, then `read_document` each with \
                  `numbered`)."
             .to_owned(),
         Some(scenes) => {
             let ids: Vec<String> = scenes.iter().map(|id| format!("`{id}`")).collect();
             format!(
-                "Look for problems in these scenes, in this order: {}. `read_scene` each with `numbered`; read \
+                "Look for problems in these scenes, in this order: {}. `read_document` each with `numbered`; read \
                  others where you need them to judge one, and quote from them too if they are involved.",
                 ids.join(", ")
             )
@@ -143,7 +143,7 @@ the writer dismissed; read their reasons, which tell you what they consider inte
 2. Call `begin_task` with a short title such as \"Find problems in the story\".
 3. {reading} Keep `get_timeline`, `get_knowledge`, `get_threads`, and `audit_travel` beside them: when things happen, who knows \
 what and from when, which threads are still open, whether any character travels between locations faster than the travel-time floor allows (verify with `estimate_travel` when needed), and any time-spanned Codex `changes` (such as married names, \
-changing titles, climates, borders, polities, roles, or item ownership; `read_entity` with `at_scene` shows resolved values). The manuscript is right where a record disagrees only \
+changing titles, climates, borders, polities, roles, or item ownership; `read_entry` with `at_scene` shows resolved values). The manuscript is right where a record disagrees only \
 because it is stale.
 4. For each problem, call `add_issue` with its kind, a summary of what is wrong (at most 400 characters) and \
 a locations array. Give scene and exact quote for every passage, or entry and slot for Codex evidence. Include key for a field. Explain what each contributes in note. Name the records involved. \

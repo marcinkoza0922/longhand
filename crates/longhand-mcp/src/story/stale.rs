@@ -32,7 +32,7 @@ pub fn list_stale(server: &mut Server) -> ToolResult {
 
     let mut out = format!(
         "# Stale records\n\n{} record{} based on {} scene{} that changed since (or were deleted). For each scene \
-         below: read it once (read_scene), check each record listed under it against what it says now, and \
+         below: read it once (read_document), check each record listed under it against what it says now, and \
          update the record with that scene in `sources`. If the record is still right, a write with only `id` and \
          `sources` marks it up to date (written directly, even on the writer's records); any other change to a \
          `human` or `confirmed` record becomes a suggestion. A record listed under several scenes needs all of \
@@ -63,7 +63,7 @@ pub fn list_stale(server: &mut Server) -> ToolResult {
     Ok(out)
 }
 
-/// "entity `mara-voss`, "Mara Voss" (character; provenance `human`): upsert_entity with type `character`".
+/// "entity `mara-voss`, "Mara Voss" (character; provenance `human`): upsert_entry with type `character`".
 fn stale_record_line(project: &Project, record: &RecordRef) -> String {
     fn story<R: Stored>(project: &Project, id: &Slug, tool: &str) -> String {
         match project.record::<R>(id) {
@@ -82,7 +82,7 @@ fn stale_record_line(project: &Project, record: &RecordRef) -> String {
             Some(e) => {
                 let meta = e.meta();
                 format!(
-                    "entity `{id}`, \"{}\" ({}; provenance `{}`): upsert_entity with type `{}`",
+                    "entity `{id}`, \"{}\" ({}; provenance `{}`): upsert_entry with type `{}`",
                     meta.name,
                     meta.kind,
                     provenance_key(meta.provenance),

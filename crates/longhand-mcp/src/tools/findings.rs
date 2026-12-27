@@ -112,7 +112,7 @@ fn locations_schema(description: &str) -> Value {
                 "entry": {"type":"string"},
                 "slot": {"type":"string","enum":["entry","notes","field"]},
                 "key": {"type":"string","description":"Required for field. A quote is optional on text fields and required for notes."},
-                "quote": { "type": "string", "description": "Exact text from the scene's prose, as read_scene shows it." },
+                "quote": { "type": "string", "description": "Exact text from the scene's prose, as read_document shows it." },
                 "paragraph": { "type": "integer", "minimum": 1, "description": "The paragraph the quote is in (1-based)." },
                 "occurrence": { "type": "integer", "minimum": 1, "description": "Which occurrence of the quote (within `paragraph`, if given), 1-based." },
                 "note": { "type": "string", "description": "What this passage contributes to the problem, not a fix." },

@@ -33,23 +33,25 @@ fn project_info_and_structure() {
 }
 
 #[test]
-fn built_in_scene_and_section_authors_appear_in_structure() {
+fn folder_synopsis_and_built_in_authors_appear_in_structure() {
     let mut h = Harness::new();
     let mut project = Project::open(&h.root).unwrap();
     project.set_section_author(&slug("chapter-1"), Some("Chapter Author".into())).unwrap();
+    project.set_section_synopsis(&slug("chapter-1"), "Mara arrives.\nNobody meets her.").unwrap();
     let mut meta = project.scene(&slug("dockside")).unwrap().meta().clone();
     meta.author = Some("Scene Author".into());
     project.set_scene_meta(meta).unwrap();
     h.server.project = Project::open(&h.root).unwrap();
     let structure = h.ok("list_structure", json!({}));
     assert!(structure.contains("author = Chapter Author"), "{structure}");
+    assert!(structure.contains("Synopsis: Mara arrives. Nobody meets her."), "{structure}");
     assert!(structure.contains("author Scene Author"), "{structure}");
-    // Clearing scene author inherits the chapter author in read_scene.
+    // Clearing scene author inherits the chapter author in read_document.
     let mut meta = project.scene(&slug("dockside")).unwrap().meta().clone();
     meta.author = None;
     project.set_scene_meta(meta).unwrap();
     h.server.project = Project::open(&h.root).unwrap();
-    let scene = h.ok("read_scene", json!({ "scene": "dockside" }));
+    let scene = h.ok("read_document", json!({ "scene": "dockside" }));
     assert!(scene.contains("Effective author: Chapter Author (inherited)."), "{scene}");
 }
 
@@ -93,7 +95,7 @@ fn levels_are_nested_and_named() {
     assert!(structure.contains("## Act 2: The Sea (`two`), 0 words\n\nEmpty.\n"), "{structure}");
 
     assert!(h.ok("project_info", json!({})).contains("- Manuscript: 2 acts, 2 sequences, 2 scenes, 32 words"));
-    let scene = h.ok("read_scene", json!({ "scene": "dockside" }));
+    let scene = h.ok("read_document", json!({ "scene": "dockside" }));
     assert!(scene.contains("Scene 1 of 1 in sequence 2, Arrival (`arrival`), in The Harbour; 32 words"), "{scene}");
 
     // A whole act can be looked through.
@@ -140,38 +142,38 @@ fn project_info_reports_goals_and_writing() {
 #[test]
 fn reads_scenes() {
     let mut h = Harness::new();
-    let plain = h.ok("read_scene", json!({ "scene": "dockside" }));
+    let plain = h.ok("read_document", json!({ "scene": "dockside" }));
     assert!(plain.starts_with("# Scene `dockside`: Dockside\n"), "{plain}");
     assert!(plain.contains("Scene 2 of 2 in chapter 1, Chapter 1 (`chapter-1`); 32 words; 2 open"), "{plain}");
     assert!(plain.contains("Mentions: Mara Voss (`mara-voss`) ×2."), "{plain}");
     assert!(plain.contains("```toml\nid = \"dockside\"\ntitle = \"Dockside\"\npov = \"mara-voss\""), "{plain}");
     assert!(plain.contains(PROSE.trim_end()), "{plain}");
 
-    let numbered = h.ok("read_scene", json!({ "scene": "dockside", "numbered": true }));
+    let numbered = h.ok("read_document", json!({ "scene": "dockside", "numbered": true }));
     assert!(numbered.contains("[1] The ship came in"), "{numbered}");
     assert!(numbered.contains("\n[2] Mara Voss stood on the quay."), "{numbered}");
     assert!(numbered.contains("\n[3] Mara’s trunk"), "{numbered}");
 
-    let missing = h.err("read_scene", json!({ "scene": "docksid" }));
+    let missing = h.err("read_document", json!({ "scene": "docksid" }));
     assert!(missing.contains("no scene `docksid`") && missing.contains("Did you mean `dockside`?"), "{missing}");
 }
 
 #[test]
 fn reads_the_codex() {
     let mut h = Harness::new();
-    let types = h.ok("list_entity_types", json!({}));
+    let types = h.ok("list_types", json!({}));
     assert!(types.contains("## Character (`character`): 2 sheets in codex/characters/"), "{types}");
     assert!(types.contains("key = \"role\"\nkind = \"enum\""), "{types}");
 
-    let all = h.ok("list_entities", json!({}));
+    let all = h.ok("list_entries", json!({}));
     assert!(all.contains("- `mara-voss`: Mara Voss (aliases: Mara); provenance `human`; A young woman"), "{all}");
     assert!(all.contains("- `tobin`: Tobin; provenance `agent`"), "{all}");
     assert!(all.contains("`port-calder`"), "{all}");
-    let places = h.ok("list_entities", json!({ "type": "location" }));
+    let places = h.ok("list_entries", json!({ "type": "location" }));
     assert!(places.contains("port-calder") && !places.contains("mara-voss"), "{places}");
-    assert!(h.err("list_entities", json!({ "type": "ship" })).contains("`character`"));
+    assert!(h.err("list_entries", json!({ "type": "ship" })).contains("`character`"));
 
-    let mara = h.ok("read_entity", json!({ "id": "mara-voss" }));
+    let mara = h.ok("read_entry", json!({ "id": "mara-voss" }));
     assert!(mara.starts_with("# Mara Voss (`mara-voss`), a character\n"), "{mara}");
     assert!(mara.contains("File: codex/characters/mara-voss.md"), "{mara}");
     assert!(mara.contains("Provenance: `human`: written or edited by the writer; your changes become suggestions"), "{mara}");
@@ -180,19 +182,19 @@ fn reads_the_codex() {
     assert!(mara.contains("role = \"protagonist\""), "{mara}");
     assert!(mara.contains("Grey eyes, a sailor's walk."), "{mara}");
     assert!(mara.contains("- `role` (enum: one of protagonist, antagonist, ally, rival, mentor, other)"), "{mara}");
-    assert!(h.err("read_entity", json!({ "id": "mara" })).contains("Did you mean `mara-voss`?"));
+    assert!(h.err("read_entry", json!({ "id": "mara" })).contains("Did you mean `mara-voss`?"));
 }
 
 #[test]
 fn subtypes_are_read_and_written() {
     let mut h = Harness::new();
-    h.ok("upsert_entity", json!({ "type": "character-minor", "name": "Reyes", "fields": { "role": "ally" } }));
-    let minor = h.ok("list_entities", json!({ "type": "character-minor" }));
+    h.ok("upsert_entry", json!({ "type": "character-minor", "name": "Reyes", "fields": { "role": "ally" } }));
+    let minor = h.ok("list_entries", json!({ "type": "character-minor" }));
     assert!(minor.contains("- `reyes`: Reyes") && !minor.contains("mara-voss"), "{minor}");
     // Listing the parent type includes subtypes.
-    let chars = h.ok("list_entities", json!({ "type": "character" }));
+    let chars = h.ok("list_entries", json!({ "type": "character" }));
     assert!(chars.contains("`reyes`: Reyes") && chars.contains("`mara-voss`: Mara Voss"), "{chars}");
-    let read = h.ok("read_entity", json!({ "id": "reyes" }));
+    let read = h.ok("read_entry", json!({ "id": "reyes" }));
     assert!(read.contains("Subtype of `character`.") && read.contains("`role`"), "{read}");
 
     // Subtypes keep their parent and hidden_fields when omitted in an update.
@@ -202,7 +204,7 @@ fn subtypes_are_read_and_written() {
         "parent": "vehicle",
         "fields": [{ "key": "hull", "kind": "text" }]
     });
-    h.ok("upsert_entity_type", ship);
+    h.ok("upsert_type", ship);
     let navy = json!({
         "id": "vehicle-ship-navy",
         "name": "Navy",
@@ -210,11 +212,11 @@ fn subtypes_are_read_and_written() {
         "hidden_fields": ["hull"],
         "fields": [],
     });
-    h.ok("upsert_entity_type", navy);
-    let types = h.ok("list_entity_types", json!({}));
+    h.ok("upsert_type", navy);
+    let types = h.ok("list_types", json!({}));
     assert!(types.contains("parent = \"vehicle-ship\"") && types.contains("hidden_fields = [\"hull\"]"), "{types}");
     let rig = json!({ "id": "vehicle-ship-navy", "fields": [{ "key": "rig", "kind": "text" }] });
-    h.ok("upsert_entity_type", rig);
+    h.ok("upsert_type", rig);
     let proposals = h.server.project.proposals().0;
     let navy_prop = proposals.iter().find(|p| p.path == "codex/types/vehicle-ship-navy.toml").unwrap();
     assert!(

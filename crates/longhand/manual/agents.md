@@ -105,13 +105,14 @@ Through `longhand mcp`, an agent can:
 
 - **Read** the project: an overview (title, word count, how much of the
   Codex exists, what's stale, open comments, suggestions and issues), the parts, chapters
-  and scenes in order, a scene with its paragraphs numbered, the Codex's
+  and documents in order with their folder and document synopses, a document
+  with its paragraphs numbered, the Codex's
   types and entries, which entries each scene mentions, comments and
   suggestions, the timeline, the knowledge tracker, the threads, the
   issues, and full-text search.
 - **Write the Codex**: create and change entries (including time-spanned
-  `changes` over dates, events, or scenes) and types. `read_entity` and
-  `list_entities` can also resolve entries at a specific `at_scene`,
+  `changes` over dates, events, or scenes) and types. `read_entry` and
+  `list_entries` can also resolve entries at a specific `at_scene`,
   `at_event`, or `at_date`.
 - **Write the story**: events, facts (who knows what) and threads.
 - **Comment and suggest** on scenes, Codex entries, fields and entry

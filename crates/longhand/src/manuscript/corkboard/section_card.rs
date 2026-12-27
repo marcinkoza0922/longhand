@@ -149,6 +149,7 @@ impl Corkboard {
                     .w_full()
                     .items_center()
                     .gap_1p5()
+                    .child(controls::drag_grip(cx))
                     .child(component::Icon::new(IconName::Folder).small().text_color(muted))
                     .child(title_el)
                     .when(section.excluded, |row| row.child(super::scope::excluded(cx)))

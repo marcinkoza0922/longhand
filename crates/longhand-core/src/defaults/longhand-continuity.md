@@ -11,7 +11,7 @@ Use find_problems for the requested scope if prompts are available.
 Otherwise follow these steps.
 
 1. Confirm the book and scenes with list_structure. Read the scenes in
-   order using read_scene. Compare exact passages with get_timeline,
+   order using read_document. Compare exact passages with get_timeline,
    get_knowledge, get_threads and, when relevant, audit_travel.
 2. Check list_issues with status "all". Respect dismissals. Separate
    uncertainty from contradictions. Never treat notes as evidence.
