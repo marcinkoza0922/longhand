@@ -16,6 +16,11 @@ do their work.
   pane goes there. Moving through the binder with the arrows doesn't: what is
   in sight already stays where it is, until Enter.
 - Every pane has a header with its title and the three manuscript views.
+  Show the enclosing sections, folders or Codex types before the title,
+  omitting the binder root. In Continuous draft, use the active inline
+  scene or the first scene at the top of the page. Shorten the path when
+  it exceeds 24 rem or the available space. Drop it before truncating the
+  title and keep the full path in the tooltip.
   The active pane has Back and Forward. With one pane, **Split pane** opens
   a menu. With two, each has a close button and the inactive title is muted.
   Unsaved work is marked in its pane.

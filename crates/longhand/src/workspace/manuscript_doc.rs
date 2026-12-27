@@ -223,6 +223,7 @@ impl Workspace {
             ManuscriptView::Reading => {
                 let section = scope.cloned();
                 let v = cx.new(|cx| ReadingView::new(&self.project, section, cx));
+                cx.observe(&v, |_, _, cx| cx.notify()).detach();
                 let s = events(&v, window, cx);
                 self.mount_reading_editors(&v, window, cx);
                 (ManuscriptDoc::Reading(v), s)

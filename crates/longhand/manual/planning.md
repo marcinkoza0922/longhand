@@ -138,6 +138,8 @@ Click a chapter or part in the binder to edit its scenes together on one page. C
 
 After editing a scene in the whole novel, click **Manuscript** in the binder to return to scrolling the draft with the keyboard.
 
+The pane header shows the current scene and its enclosing chapters, parts or books. As you scroll, it follows the scene at the top of the page. When you edit inline, it follows the scene you’re editing. Hover over the title to see the full path when space is tight.
+
 The live word count appears beside the title. It covers the whole Continuous draft in a folder and just the open scene when you open it on its own.
 
 Click a paragraph to edit it. Each scene keeps its own file, comments and undo history, and saves automatically. Move up from the first line or down from the last line to step into the adjacent scene. Double-click a scene title to open it on its own. Choose **New scene** in a chapter header (or press {workspace::NewScene}) to add a scene with the chapter’s title. If the header shows **New scene…**, choose a template first. In a narrow pane, click **+**.

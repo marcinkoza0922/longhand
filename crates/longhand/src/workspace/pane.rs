@@ -21,6 +21,7 @@ use crate::ui_state::UiState;
 
 mod prose;
 mod render;
+mod title;
 
 actions!(
     workspace,
