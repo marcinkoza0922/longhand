@@ -355,6 +355,33 @@ fn document_scroll_buttons_keep_the_selection_and_focus(cx: &mut TestAppContext)
 }
 
 #[gpui::test]
+fn typewriter_paging_stays_at_the_last_line_until_typing(cx: &mut TestAppContext) {
+    let (_dir, _, workspace, cx) = setup(cx);
+    cx.update(|_, cx| cx.global_mut::<crate::config::Config>().editor.typewriter = true);
+    cx.write_to_clipboard(gpui::ClipboardItem::new_string("A line.\n\n".repeat(100)));
+    keys(cx, "ctrl-v");
+    select(&workspace, 2..5, cx);
+    draw(cx);
+    click(cx, "nav-bottom");
+    cx.run_until_parked();
+    draw(cx);
+    let bottom = workspace.read_with(cx, |ws, cx| {
+        let editor = ws.scene_editor().unwrap().read(cx);
+        assert_eq!(editor.selection(cx), 2..5);
+        editor.screen(cx)
+    });
+    assert!(bottom.top > 0. && (bottom.top - bottom.end).abs() < 1.);
+    cx.simulate_input("X");
+    cx.run_until_parked();
+    draw(cx);
+    workspace.read_with(cx, |ws, cx| {
+        let editor = ws.scene_editor().unwrap().read(cx);
+        assert!(editor.text(cx).starts_with("A Xe."));
+        assert_eq!(editor.screen(cx).top, 0.);
+    });
+}
+
+#[gpui::test]
 fn navigation_visibility_is_saved_and_focus_mode_hides_it_temporarily(cx: &mut TestAppContext) {
     use crate::workspace::{ToggleNavigationControls, focus::ToggleFocusMode};
     let (dir, _, workspace, cx) = setup(cx);

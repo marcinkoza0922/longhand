@@ -47,7 +47,8 @@ The commands are in the menu you get by right-clicking a row of Notes, and in th
 **Previous document** and **Next document** open notes at the top in
 binder order, including notes inside collapsed folders. Open a note from
 the binder to resume where you left off. On a note with fields, use the
-buttons in the header to scroll the whole note.
+buttons in the header to scroll the whole note, even while editing a field.
+In a narrow pane, open **Document navigation** in the header.
 
 A note opens in the same editor as a scene, with [spelling and grammar](annotations.md#spelling-and-grammar), find and history. Names of Codex entries are linked, so you can open them from the note. That doesn't count as a mention: an entry's "Mentioned in" lists only scenes.
 

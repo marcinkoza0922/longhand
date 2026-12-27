@@ -327,6 +327,8 @@ Longhand uses timed changes across the app:
 
 Use **Previous document** and **Next document** in the pane header to
 open entries of the same type at the top, across groups in binder order.
+Hover over either button to see the destination. Open an entry from the
+binder to resume where you left off.
 In a narrow pane, open **Document navigation** in the header. The four
 scroll buttons move the whole entry, even when a field has focus.
 

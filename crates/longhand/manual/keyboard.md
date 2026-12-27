@@ -52,9 +52,9 @@ Use Tab and Shift+Tab to reach the document navigation buttons. Press
 Enter or Space to activate one. In **Go** and the command palette, look
 for **Go to Top**, **Page Up**, **Page Down** and **Go to Bottom**.
 These scroll the view and keep your selection. You can assign keys in
-**Settings › Key bindings**. The existing movement keys keep their usual
-actions. These four commands also work when **View › Navigation Controls**
-is off.
+**Settings › Key bindings**. Search for “viewport” to find the scroll
+commands. Page Up and Page Down still move the caret in the editor.
+The scroll commands also work when **View › Navigation Controls** is off.
 
 | Motion | Helix | Vim |
 |---|---|---|

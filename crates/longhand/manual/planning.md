@@ -131,10 +131,12 @@ Click a chapter or part in the binder to edit its scenes together on one page. C
 Use the **Previous scene** and **Next scene** buttons to show the start
 of a neighbouring scene on the combined page. The buttons stop at the
 ends of the current manuscript. **Page down** and **Page up** move through
-the whole page, keeping two lines in view when there’s room.
-When editing with excerpts above or below
-the scene, **Previous document** and **Next document** open the adjacent
-scene at its beginning and keep **Return to continuous draft** available.
+the whole page, keeping two lines in view when there’s room. **Go to top**
+and **Go to bottom** take you to the ends of the combined page.
+
+When editing with excerpts above or below the scene, **Previous document**
+and **Next document** open the adjacent scene at its beginning and keep
+**Return to continuous draft** available.
 
 After editing a scene in the whole novel, click **Manuscript** in the binder to return to scrolling the draft with the keyboard.
 
