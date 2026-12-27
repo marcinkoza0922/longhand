@@ -59,7 +59,6 @@ impl Workspace {
 
     /// After a finding was made, changed or deleted in the app.
     pub(super) fn findings_changed(&mut self, cx: &mut Context<Self>) {
-        self.refresh_review_mode_marks(None, cx);
         self.story_changed(cx);
         self.schedule_commit(cx);
     }
@@ -333,9 +332,6 @@ impl Workspace {
 
     pub(super) fn on_new_finding(&mut self, _: &NewFinding, window: &mut Window, cx: &mut Context<Self>) {
         if self.entry_feedback(crate::sheet::FeedbackAction::Report,None,window,cx){return;}
-        if self.in_review_mode() {
-            return self.review_mode_feedback(crate::sheet::FeedbackAction::Report,window, cx);
-        }
         if self.annotated_editor(cx).is_none() {
             return self.pick_source(None,window,cx);
         }
@@ -367,9 +363,6 @@ impl Workspace {
     /// "Add selection to issue…": pick an open one; the first is made.
     pub(super) fn on_add_to_finding(&mut self, _: &AddToFinding, window: &mut Window, cx: &mut Context<Self>) {
         if self.entry_feedback(crate::sheet::FeedbackAction::Add,None,window,cx){return;}
-        if self.in_review_mode() {
-            return self.review_mode_feedback(crate::sheet::FeedbackAction::Add,window, cx);
-        }
         let Some((scene, range, quote)) = self.selected_passage("Select the text to add to an issue.", cx) else {
             return;
         };

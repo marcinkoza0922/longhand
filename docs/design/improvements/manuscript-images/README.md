@@ -18,8 +18,8 @@ phase by phase without ambiguity.
   loading, `#box(clip: true)` spine slicing, two-pass verso-floating
   pagination, EPUB 3, DOCX/ODT, Standard Manuscript Format placeholders and
   Markdown export.
-- [Editor, Review mode and Book layout](editor-and-book-layout.md): inline
-  tokens and preview cards in the prose editor, the image popover, Review mode,
+- [Editor, Reading mode and Book layout](editor-and-book-layout.md): inline
+  tokens and preview cards in the prose editor, the image popover, Reading mode,
   print-edition `bleed`/spine/matter controls, flush spread previews, preflight
   warnings and verification.
 
@@ -40,7 +40,7 @@ phase by phase without ambiguity.
 4. **Industry-standard SMF behavior.** Standard Manuscript Format (DOCX, ODT,
    Manuscript PDF) defaults to centered bracketed art placeholders
    (`[Two-page spread: …]`), with an **Embed images** export checkbox (off by
-   default). Draft DOCX/ODT, EPUB 3, Book PDF and Review mode embed images by
+   default). Draft DOCX/ODT, EPUB 3, Book PDF and Reading mode embed images by
    default.
 5. **Zero new third-party crates.** `longhand-core` already depends on `image`,
    `webp`, `resvg`, `roxmltree`, `pulldown-cmark`, `zip` and vendored
@@ -55,7 +55,7 @@ Execute in four self-contained phases. Keep `cargo nextest run --profile agent`,
 |---|---|---|---|
 | **1. Core & formats** | `media/` store & probing, format 12 upgrade-on-write, `Inline::Image` & `Block::Image`, Markdown/HTML round-trip, `Book::assets`, `CollationHint::Plate`, word counts, fuzz target updates | `longhand-core`, `longhand-fuzz` | Round-trip tests, malformed HTML rejection, word-count exclusion, DPI & missing-file diagnostics |
 | **2. Exporters & spreads** | `LonghandWorld` virtual files, Typst inline/figure/plate/spread markup, 2-pass floating verso placement, EPUB 3, Draft & SMF DOCX/ODT, Markdown | `longhand-core`, `longhand-pdf` | Golden Typst/XHTML/DOCX/ODT tests, parity & 2-pass float tests, `--run-ignored only external_checks` |
-| **3. Editor & Review mode** | `InsertImage`, drag-and-drop, inline image tokens, block/spread overlay cards, image popover, Review mode & Continuous draft | `longhand` | Editor & workspace tests, undo/redo/motion tests, headless `cargo xtask shot` checks |
+| **3. Editor & Reading mode** | `InsertImage`, drag-and-drop, inline image tokens, block/spread overlay cards, image popover, Reading mode & Continuous draft | `longhand` | Editor & workspace tests, undo/redo/motion tests, headless `cargo xtask shot` checks |
 | **4. Book layout & manual** | `Edition` `bleed`/`spread_spine`/`Matter` plates & spreads, flush facing preview with guides, preflight panel, manual chapters | `longhand-core`, `longhand-pdf`, `longhand` | Edition save/load/validation tests, DPI/overflow/blank-recto warning tests, manual & `cargo xtask lint` |
 
 ## Agent guardrails

@@ -17,8 +17,7 @@ still reads “ran quickly” until the writer accepts.
   switch back. Disable the toggle with an explanation on unsupported surfaces.
 - Support editable scene prose, the active inline scene of Continuous draft
   and the Notes body of an entry. Structured fields and other text controls
-  use explicit **Suggest change…**. Review mode stays readonly and uses
-  explicit suggestions. Never intercept title, search, inspector or dialog
+  use explicit **Suggest change…**. Reading mode has no feedback commands. Never intercept title, search, inspector or dialog
   input. End Suggesting on document close or replacement.
 - Turning it off leaves all saved suggestions pending. Stage changes, opening
   Issues, marking a scene reviewed and pressing Save cannot accept anything.

@@ -1,7 +1,7 @@
-# Editor, Review mode and Book layout
+# Editor, Reading mode and Book layout
 
 This part covers **Phases 3 and 4**: authoring and viewing images in the prose
-editor and Review mode, print-edition controls and spread previews in Book
+editor and Reading mode, print-edition controls and spread previews in Book
 layout, manual updates and end-to-end verification.
 
 ## 1. Prose editor (`crates/longhand/src/editor/`)
@@ -97,9 +97,9 @@ Anchored to the clicked/focused image card or inline token, keyboard-navigable
 - **Remove** button (removes the image reference from the scene; never deletes
   the file from `media/`).
 
-## 2. Review mode and Continuous draft
+## 2. Reading mode and Continuous draft
 
-- **Review mode (`crates/longhand/src/workspace/review_mode/`):**
+- **Reading mode (`crates/longhand/src/workspace/reading_mode/`):**
   - Render `Inline::Image` inline inside text paragraphs.
   - Render `Block::Image(Figure::Block)` centered/aligned at `width_pct` with
     caption.
@@ -210,7 +210,7 @@ Update `crates/longhand/manual/` in the same milestone:
      (validating with `epubcheck`, LibreOffice, `pdfcraft` when installed).
 3. **UI & workspace tests (`longhand`):**
    - `InsertImage`, popover role switching, undo/redo atomicity, `SceneEditor`
-     inline token and card height calculations, Review mode rendering,
+     inline token and card height calculations, Reading mode rendering,
      `Edition` bleed/spine/matter round-trip and preflight warning generation.
    - Headless screenshots via `cargo xtask shot` inspecting the prose editor
      (inline image + figure + panoramic spread card) and Book layout facing

@@ -19,9 +19,8 @@ each independently.
 ## One current decision per scene
 
 Use **Mark scene reviewed**, **Reopen scene review** and **Next scene to
-review** in Story, the palette and the scene’s Review inspector. The
-compiled surface acts on the selected scene or the scene at the reading
-position, showing its name. The active scene in Continuous draft works too.
+review** in Story, the palette and the scene’s Review inspector. In
+Continuous draft these commands use the active scene.
 An entry’s existing **Approve agent item** confirms provenance. Keep these
 actions scoped and distinguish them in palette results.
 

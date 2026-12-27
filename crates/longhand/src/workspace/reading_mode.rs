@@ -1,5 +1,4 @@
-//! Review mode: a read-only, compiled view of the book inside the center pane.
-//! Sidebars, menu bar, bottom panel and status bar stay live and toggleable.
+//! Reading mode displays the compiled book and remembers a place per book.
 
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -17,27 +16,21 @@ use book::{Content, Point as Place};
 use pages::Pages;
 
 mod book;
-mod highlights;
 mod images;
 mod context_menu;
 mod controls;
-mod marks;
 mod navigation;
 mod pages;
 mod render;
 #[cfg(test)]
 mod tests;
 
-actions!(workspace, [ReviewMode]);
+#[derive(Clone, PartialEq, Default, Debug, Action)]
+#[action(namespace = workspace, deprecated_aliases = ["workspace::ReviewMode"])]
+pub struct ReadingMode;
 
 pub(super) const SIZES: &[u8] = &[14, 16, 18, 20, 22, 24, 28, 32, 36, 40];
 pub(super) const MARGINS: &[(&str, f32)] = &[("Narrow", 28.), ("Medium", 36.), ("Wide", 46.)];
-
-#[derive(Default)]
-pub(super) struct State {
-    open: Option<ReviewSession>,
-    back: Option<(BinderRef, Option<Slug>)>,
-}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
@@ -50,7 +43,6 @@ struct Settings {
     /// Independent reading theme name; `None` follows the app theme.
     theme: Option<String>,
     continuous: bool,
-    show_marks: bool,
     place: Option<(Slug, Anchor)>,
 }
 
@@ -62,14 +54,13 @@ impl Default for Settings {
             margins: 1,
             theme: None,
             continuous: false,
-            show_marks: false,
             place: None,
         }
     }
 }
 
 #[derive(Clone, Copy)]
-struct ReviewColors {
+struct ReadingColors {
     surface: Hsla,
     ink: Hsla,
     muted: Hsla,
@@ -77,7 +68,7 @@ struct ReviewColors {
     selection: Hsla,
 }
 
-impl ReviewColors {
+impl ReadingColors {
     fn resolve(theme_name: Option<&str>, cx: &App) -> Self {
         if let Some(name) = theme_name
             && let Some(theme) = crate::theme::find(name, cx)
@@ -101,27 +92,24 @@ impl ReviewColors {
     }
 }
 
-struct ReviewSession {
+pub(super) struct ReadingSession {
     book: Option<Slug>,
-    sample: Sample,
     content: Content,
     settings: Settings,
     pages: Pages,
     pending: Option<Place>,
     selection: Option<(Place, Place)>,
     returns: Vec<Place>,
-    highlighter: bool,
-    painting: bool,
-    highlights: highlights::History,
     focus: FocusHandle,
     previous: Option<FocusHandle>,
 }
 
 fn state_key(book: Option<&Slug>) -> String {
+    // Keep the original UI state keys so saved positions survive the rename.
     book.map_or_else(|| "review_mode".into(), |id| format!("review_mode:{id}"))
 }
 
-impl ReviewSession {
+impl ReadingSession {
     fn range(&self) -> Option<Range<Place>> {
         let (start, end) = self.selection?;
         (start != end).then_some(start.min(end)..start.max(end))
@@ -130,16 +118,6 @@ impl ReviewSession {
     fn jump(&mut self, point: Place) {
         self.selection = None;
         self.pending = Some(point);
-    }
-
-    fn active_scene(&self) -> Option<&Slug> {
-        if let Some((start, _)) = self.selection
-            && let Some(id) = self.content.scene_at_row(start.row)
-        {
-            return Some(id);
-        }
-        let top = self.pages.top().row;
-        self.content.scene_at_row(top)
     }
 
     fn progress(&self) -> f32 {
@@ -200,90 +178,67 @@ impl ReviewSession {
 }
 
 impl Workspace {
-    pub(crate) fn in_review_mode(&self) -> bool {
-        self.review_mode.open.is_some()
+    pub(crate) fn in_reading_mode(&self) -> bool {
+        self.reading_mode.is_some()
     }
 
-    pub(super) fn review_target(&self,cx:&App)->Result<(Slug,Range<usize>),String>{
-        let session=self.review_mode.open.as_ref().ok_or("Review mode is closed.")?;
-        let (id,range)=session.selected_target()?;
-        self.verify_review_target(&id,&range,cx)?;
-        Ok((id,range))
-    }
-
-    pub(super) fn review_mode_active_scene(&self) -> Option<Slug> {
-        self.review_mode.open.as_ref()?.active_scene().cloned()
-    }
-
-    pub(super) fn save_review_mode_place(&self, states: &mut BTreeMap<String, toml::Table>) {
-        if let Some(session) = &self.review_mode.open
+    pub(super) fn save_reading_mode_place(&self, states: &mut BTreeMap<String, toml::Table>) {
+        if let Some(session) = &self.reading_mode
             && let Ok(table) = toml::Table::try_from(session.current_settings())
         {
             states.insert(state_key(session.book.as_ref()), table);
         }
     }
 
-    /// Recompile in place when files change on disk while Review mode is open.
-    pub(super) fn review_mode_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Recompile in place when files change on disk while Reading mode is open.
+    pub(super) fn reading_mode_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((book, settings)) = self
-            .review_mode
-            .open
+            .reading_mode
             .as_ref()
             .map(|s| (s.book.clone(), s.current_settings()))
         else {
             return;
         };
-        match self.compile_review_mode(book, settings, true, false, window, cx) {
+        match self.compile_reading_mode(book, settings, true, window, cx) {
             Ok(()) => {
-                self.report_info("Review mode updated from changed files.".into(), None, cx);
+                self.report_info("Reading mode updated from changed files.".into(), None, cx);
             }
             Err(error) => {
-                self.report(format!("Couldn’t update Review mode. {error}").into(), cx);
+                self.report(format!("Couldn’t update Reading mode. {error}").into(), cx);
             }
         }
     }
 
-    pub(super) fn refresh_review_mode_marks(&mut self, scene: Option<&Slug>, cx: &mut Context<Self>) {
-        let Some(session) = &mut self.review_mode.open else { return };
-        if let Some(id) = scene {
-            session.content.refresh_marks(&self.project, id);
-        } else {
-            let ids: Vec<Slug> = session.content.sources.keys().cloned().collect();
-            for id in ids {
-                session.content.refresh_marks(&self.project, &id);
-            }
+    pub(super) fn on_reading_mode(&mut self, _: &ReadingMode, window: &mut Window, cx: &mut Context<Self>) {
+        if self.in_reading_mode() {
+            return self.leave_reading_mode(window, cx);
         }
-        cx.notify();
-    }
-
-    pub(super) fn on_review_mode(&mut self, _: &ReviewMode, window: &mut Window, cx: &mut Context<Self>) {
         self.with_destination(window, cx, |this, book, window, cx| {
-            this.start_review_mode(book, false, window, cx)
+            this.start_reading_mode(book, window, cx)
         });
     }
 
-    fn start_review_mode(&mut self, book: Option<Slug>, resume: bool, window: &mut Window, cx: &mut Context<Self>) {
+    fn start_reading_mode(&mut self, book: Option<Slug>, window: &mut Window, cx: &mut Context<Self>) {
         let settings = self
             .view_states
             .get(&state_key(book.as_ref()))
             .cloned()
             .and_then(|table| table.try_into::<Settings>().ok())
             .unwrap_or_default();
-        if let Err(message) = self.compile_review_mode(book, settings, resume, true, window, cx) {
-            self.report(format!("Couldn’t open Review mode. {message}").into(), cx);
+        if let Err(message) = self.compile_reading_mode(book, settings, false, window, cx) {
+            self.report(format!("Couldn’t open Reading mode. {message}").into(), cx);
         }
     }
 
-    fn compile_review_mode(
+    fn compile_reading_mode(
         &mut self,
         book: Option<Slug>,
         mut settings: Settings,
         resume: bool,
-        sync_disk: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Result<(), String> {
-        if sync_disk {
+        if !resume {
             self.save_both(cx)?;
             self.refresh_from_disk(window, cx);
         }
@@ -291,13 +246,12 @@ impl Workspace {
         settings.margins = settings.margins.min(2);
         let sample = Sample::new(&self.project, book.as_ref(), &Selection::default()).map_err(|e| e.to_string())?;
         let content = Content::compile(&self.project, &sample);
-        let previous = match &self.review_mode.open {
+        let previous = match &self.reading_mode {
             Some(session) => session.previous.clone(),
             None => window.focused(cx),
         };
-        let mut session = ReviewSession {
+        let mut session = ReadingSession {
             book,
-            sample,
             content,
             settings,
             focus: cx.focus_handle(),
@@ -306,9 +260,6 @@ impl Workspace {
             pending: None,
             pages: Pages::default(),
             returns: Vec::new(),
-            highlighter: false,
-            painting: false,
-            highlights: highlights::History::default(),
         };
         session.resume();
         let mut notice = None;
@@ -329,7 +280,7 @@ impl Workspace {
                 notice = Some(if self.project.structure.section_of(id).is_none() {
                     "This scene is unplaced. Place it in the book to include it."
                 } else if self.project.scene(id).is_some_and(|s| s.prose().trim().is_empty()) {
-                    "This scene is empty. Review mode shows written scenes."
+                    "This scene is empty. Reading mode shows written scenes."
                 } else {
                     "This scene is excluded from collation."
                 });
@@ -344,8 +295,7 @@ impl Workspace {
             notice = Some("No written, included scenes here. Check collation exclusions or place a scene in the book.");
         }
         session.focus.focus(window, cx);
-        self.review_mode.open = Some(session);
-        self.review_mode.back = None;
+        self.reading_mode = Some(session);
         self.inspector_dirty = true;
         if let Some(text) = notice {
             self.report_info(text.into(), None, cx);
@@ -354,61 +304,8 @@ impl Workspace {
         Ok(())
     }
 
-    /// Jump inside Review mode if `item` is an included scene or section.
-    /// Returns `true` if handled without leaving Review mode.
-    pub(super) fn review_mode_navigate(
-        &mut self,
-        item: &BinderRef,
-        focus: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        let Some(session) = &mut self.review_mode.open else { return false };
-        let target_row = match item {
-            BinderRef::Scene(id) => session.content.scene_start_row(id),
-            BinderRef::Section(id) => session
-                .content
-                .jump_targets
-                .iter()
-                .find(|t| t.id.as_ref() == Some(id))
-                .map(|t| t.row)
-                .or_else(|| {
-                    self.project
-                        .structure
-                        .scenes_in(id)
-                        .find_map(|s| session.content.scene_start_row(s))
-                }),
-            BinderRef::Group(_)
-            | BinderRef::EntityType(_)
-            | BinderRef::Entity(_)
-            | BinderRef::View(_)
-            | BinderRef::Manuscript(_)
-            | BinderRef::Calendar(_)
-            | BinderRef::Event(_)
-            | BinderRef::Fact(_)
-            | BinderRef::Thread(_)
-            | BinderRef::Finding(_)
-            | BinderRef::Manual
-            | BinderRef::Settings
-            | BinderRef::History
-            | BinderRef::Import
-            | BinderRef::Note(_)
-            | BinderRef::NoteFolder(_)
-            | BinderRef::Research(_)
-            | BinderRef::ResearchFolder(_) => None,
-        };
-        let Some(row) = target_row else { return false };
-        session.jump(Place { row, byte: 0 });
-        if focus {
-            session.focus.focus(window, cx);
-        }
-        self.inspector_dirty = true;
-        cx.notify();
-        true
-    }
-
-    fn leave_review_mode(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(session) = self.review_mode.open.take() else { return };
+    fn leave_reading_mode(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(session) = self.reading_mode.take() else { return };
         if let Ok(table) = toml::Table::try_from(session.current_settings()) {
             self.view_states.insert(state_key(session.book.as_ref()), table);
         }
@@ -422,36 +319,12 @@ impl Workspace {
         cx.refresh_windows();
     }
 
-    pub(super) fn leave_review_mode_for(&mut self, item: BinderRef, window: &mut Window, cx: &mut Context<Self>) {
-        let book = self.review_mode.open.as_ref().and_then(|s| s.book.clone());
-        self.leave_review_mode(window, cx);
-        self.review_mode.back = Some((item, book));
-    }
-
-    pub(super) fn can_resume_review_mode(&self) -> bool {
-        self.review_mode
-            .back
-            .as_ref()
-            .is_some_and(|(item, _)| Some(item) == self.pane.target())
-    }
-
-    pub(super) fn back_to_review_mode(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if !self.can_resume_review_mode() {
-            return false;
-        }
-        let Some((_, book)) = self.review_mode.back.clone() else {
-            return false;
-        };
-        self.start_review_mode(book, true, window, cx);
-        true
-    }
-
-    fn review_message(&mut self, text: impl Into<String>, cx: &mut Context<Self>) {
+    fn reading_message(&mut self, text: impl Into<String>, cx: &mut Context<Self>) {
         self.report_info(text.into().into(), None, cx);
     }
 
-    fn persist_review_settings(&mut self, cx: &mut Context<Self>) {
-        if let Some(session) = &self.review_mode.open
+    fn persist_reading_settings(&mut self, cx: &mut Context<Self>) {
+        if let Some(session) = &self.reading_mode
             && let Ok(table) = toml::Table::try_from(session.current_settings())
         {
             self.view_states.insert(state_key(session.book.as_ref()), table);

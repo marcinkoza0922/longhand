@@ -75,6 +75,15 @@ impl OpenDoc {
         }
     }
 
+    /// A scene can be open on its own or mounted inside Continuous draft.
+    pub(super) fn editor_for_scene(&self, id: &Slug, cx: &App) -> Option<Entity<SceneEditor>> {
+        if let Doc::Manuscript(ManuscriptDoc::Reading(view)) = &self.doc {
+            return view.read(cx).mounted_editor(id);
+        }
+        self.scene_id().filter(|scene| *scene == id)?;
+        self.prose(cx)
+    }
+
     pub(super) fn note_path(&self) -> Option<&NotePath> {
         if let BinderRef::Note(path) = &self.target { Some(path) } else { None }
     }

@@ -1,5 +1,5 @@
 //! Rendering manuscript figures, full-page plates, panoramic spreads, and
-//! paired spreads inside Review mode.
+//! paired spreads inside Reading mode.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -10,7 +10,7 @@ use gpui_kit::*;
 use longhand_core::manuscript::{Block, Figure, FitMode, ImageAlign, Inline, PlateImage, SpreadSide};
 use longhand_core::media::{self, MediaKind, Target};
 
-use super::ReviewColors;
+use super::ReadingColors;
 
 /// Decode loaded `BookAsset` entries into GPUI images keyed by `media/...` path.
 pub(super) fn decode_assets(
@@ -47,7 +47,7 @@ fn image_box(
     path: &str,
     alt: &str,
     fit: FitMode,
-    colors: ReviewColors,
+    colors: ReadingColors,
 ) -> AnyElement {
     if let Some(image) = assets.get(path) {
         img(image.clone())
@@ -115,7 +115,7 @@ fn collect_inline_text(inlines: &[Inline], out: &mut String) {
 fn paired_side(
     assets: &BTreeMap<String, Arc<Image>>,
     side: &SpreadSide,
-    colors: ReviewColors,
+    colors: ReadingColors,
     wide: bool,
 ) -> AnyElement {
     match side {
@@ -137,12 +137,12 @@ fn paired_side(
     }
 }
 
-/// Render a `Figure` inside Review mode's column.
+/// Render a `Figure` inside Reading mode's column.
 pub(super) fn render_figure(
     figure: &Figure,
     assets: &BTreeMap<String, Arc<Image>>,
     width: Pixels,
-    colors: ReviewColors,
+    colors: ReadingColors,
 ) -> AnyElement {
     let wide = width >= px(520.);
     match figure {

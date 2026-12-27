@@ -88,7 +88,7 @@ command palette.
 - **Live preview & actions**: displays the assembled table of contents,
   total words and rendered Continuous draft / Reader preview. From here the
   writer can launch **Export…** (Markdown, DOCX, ODT, EPUB, PDF),
-  **Book layout…**, or **Review mode** using the exact collated `Book` on
+  **Book layout…**, or **Reading mode** using the exact collated `Book` on
   screen.
 - **Reset overrides** snaps back to binder exclusions + hints + auto-detection.
   Closing Collate discards ephemeral per-item overrides; only explicit edits

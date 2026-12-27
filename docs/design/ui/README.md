@@ -111,7 +111,7 @@ The app, its messages and the manual say (milestone 19):
 | Customize project… | New project… |
 
 - **Continuous draft** lets the writer edit consecutive scenes on one page.
-  **Review mode** shows the collated book with review tools and sidebars.
+  **Reading mode** shows the collated book on its own, free of editorial marks.
 - **Review** follows the selected scene or entry. **Issues** gathers
   feedback, stale records and spelling and grammar in the selected scope.
 - **Style sheet** is the writer's [editorial document](../improvements/editorial-guidelines.md) for spellings and conventions. An item in the Codex is still an entry.

@@ -68,15 +68,12 @@ pub struct ReadingView {
     highlighter: Entity<bool>,
     /// The section read; the whole manuscript if none.
     section: Option<Slug>,
-    title: SharedString,
     words: usize,
     scenes: Vec<Scene>,
     /// Heading rows that precede no scene (e.g. an empty parent section).
     trailing_headings: Vec<(SharedString, usize, Option<longhand_core::draft::Properties>)>,
-    /// Direct child level to offer creating when this parent section is empty.
-    empty_child: Option<(Slug, String)>,
-    /// Direct child to offer in the header when this folder has prose.
-    header_child: Option<(Slug, String)>,
+    /// Direct child offered in the header or empty view.
+    new_child: Option<(Slug, String)>,
     /// Currently focused / active child scene ID.
     active: Option<Slug>,
     styles: longhand_core::draft::Styles,
@@ -97,12 +94,10 @@ impl ReadingView {
             highlighter: Self::new_highlighter(cx),
             focus: cx.focus_handle(),
             section,
-            title: SharedString::default(),
             words: 0,
             scenes: Vec::new(),
             trailing_headings: Vec::new(),
-            empty_child: None,
-            header_child: None,
+            new_child: None,
             active: None,
             styles: Default::default(),
             rows: Vec::new(),
@@ -226,11 +221,6 @@ impl ReadingView {
         let read: Vec<_> =
             structure.sections.iter().zip(structure.depths()).skip(range.start).take(range.len()).collect();
         let outermost = read.first().map_or(0, |(_, depth)| *depth);
-        self.title = match (&self.section, read.first()) {
-            (Some(_), Some((section, _))) => section.title.clone().into(),
-            (None, _) if project.manuscripts().next().is_some() => format!("Project · {}", project.title()).into(),
-            (Some(_), None) | (None, _) => project.title().to_owned().into(),
-        };
         // A folder outside all manuscripts is a place to start another
         // work. A loose scene there would be excluded from every export.
         use longhand_core::structure::SectionRole;
@@ -249,8 +239,7 @@ impl ReadingView {
             }
             (level, name)
         });
-        self.empty_child.clone_from(&child);
-        self.header_child = self.section.as_ref().and(child);
+        self.new_child = child;
         let mut pending_headings = Vec::new();
         let mut written = false;
         let mut active = self.section.as_ref().and_then(|id| structure.ancestors(id)
@@ -453,8 +442,17 @@ impl ReadingView {
             .on_action(cx.listener(|this, _: &OpenSelected, _, cx| this.open_top(cx)))
     }
 
+    pub(crate) fn words(&self) -> usize {
+        self.words
+    }
+
+    pub(crate) fn header_child(&self) -> Option<(Slug, String)> {
+        self.section.as_ref()?;
+        self.new_child.clone()
+    }
+
     /// How far through it the page is, from 0 to 1; none if it is all in view.
-    fn progress(&self) -> Option<f32> {
+    pub(crate) fn progress(&self) -> Option<f32> {
         let (max, at) = (self.list.max_offset_for_scrollbar().y, -self.list.scroll_px_offset_for_scrollbar().y);
         (max > px(0.)).then(|| (at / max).clamp(0., 1.))
     }

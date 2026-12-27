@@ -24,7 +24,7 @@ Keep the current document’s language count separate.
 Remove **Project Review** from the bottom panel. Retain Search and Highlights,
 including their focus, shortcuts and visibility behavior. Remove the separate
 Findings document, its inspector duplication and menus after equivalent
-actions work on Issues. Keep **View › Review Mode** and **View › Marks**.
+actions work on Issues. Keep **View › Reading Mode** and **View › Marks**.
 
 ## Reading and deciding
 
@@ -143,7 +143,7 @@ empty search. Indicate automatic checks still running as described in
   one change. Keep “finding”, “proposal” and “project review” as search words.
 - The **Review** inspector tab shows feedback, unplaced items and checks
   for the current document independently of page filters. Include the
-  scene followed by Continuous draft and Review mode. Clicking a mark
+  active scene in Continuous draft. Clicking a mark
   selects its detail. **Show in Issues** reveals the same key, adjusting
   filters explicitly. Keep the editor selection when borrowing focus.
 

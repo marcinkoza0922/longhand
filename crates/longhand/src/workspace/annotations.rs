@@ -45,8 +45,8 @@ impl Passage {
 impl Workspace {
     /// A title field, search box or other pane can have its own selection.
     pub(super) fn prose_selection(&self, window: &Window, cx: &App) -> ProseSelection {
-        if self.in_review_mode() {
-            return ProseSelection { scene:self.review_target(cx).is_ok(), highlight: self.review_highlight_enabled(window, cx), ..Default::default() };
+        if self.in_reading_mode() {
+            return ProseSelection::default();
         }
         if matches!(self.pane.open.as_ref().map(|o|&o.doc),Some(Doc::Entity(_))){
             return ProseSelection{entry:true,..Default::default()};
@@ -130,21 +130,12 @@ impl Workspace {
 
     /// The open scene's annotations for the inspector, live from its editor.
     pub(super) fn annotation_list(&self, cx: &App) -> Option<AnnotationList> {
-        if self.in_review_mode() {
-            let scene = self.review_mode_active_scene()?;
-            let file = self.project.scene(&scene)?;
-            let notes = self.project.annotations(&scene);
-            return Some(AnnotationList::new(&notes, file.prose()));
-        }
         let editor = self.annotated_editor(cx)?.read(cx);
         Some(AnnotationList::new(editor.annotations(), &editor.text(cx)))
     }
 
     pub(super) fn on_add_comment(&mut self, _: &AddComment, window: &mut Window, cx: &mut Context<Self>) {
         if self.entry_feedback(crate::sheet::FeedbackAction::Comment,None,window,cx){return;}
-        if self.in_review_mode() {
-            return self.review_mode_feedback(crate::sheet::FeedbackAction::Comment,window, cx);
-        }
         let Some(passage) = self.passage(window, cx) else {
             return self.report("Select text in the scene to comment on it.".into(), cx);
         };
@@ -162,9 +153,6 @@ impl Workspace {
 
     pub(super) fn on_add_suggestion(&mut self, _: &AddSuggestion, window: &mut Window, cx: &mut Context<Self>) {
         if self.entry_feedback(crate::sheet::FeedbackAction::Suggest,None,window,cx){return;}
-        if self.in_review_mode() {
-            return self.review_mode_feedback(crate::sheet::FeedbackAction::Suggest,window, cx);
-        }
         let Some((_,editor))=self.annotated_scene(cx) else{return};
         if !editor.read(cx).text_focused(window,cx) && !self.inspector.read(cx).contains_focus(window,cx){return;}
         let range=editor.read(cx).passage_range(cx);

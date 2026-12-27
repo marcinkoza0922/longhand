@@ -390,7 +390,7 @@ impl Workspace {
         if let Some((view, _)) = &self.settings {
             states.insert(settings::VIEW_KEY.to_owned(), settings::view_state(view.read(cx).page()));
         }
-        self.save_review_mode_place(&mut states);
+        self.save_reading_mode_place(&mut states);
         for open in self.panes().filter_map(|pane| pane.open.as_ref()) {
             let (key, state) = match &open.doc {
                 Doc::Timeline(v) => (StoryView::Timeline.key(), v.read(cx).view_state()),

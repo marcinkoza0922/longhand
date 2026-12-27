@@ -65,7 +65,7 @@ font files into projects or exports.
   character style, then direct overrides. An edited style updates all its
   uses. Preview the count before changing or replacing an in-use style.
   A project may set Body once for the whole draft.
-- Keep [private highlights](review-mode.md#shared-highlights) in annotations.
+- Keep [private highlights](../file-formats/annotations.md#highlights) in annotations.
   The existing `highlight` style property is **Text background** and keeps
   its opt-in export behavior. In dark and high-contrast themes give the writer
   a way to use theme colors on screen without changing the saved colors.

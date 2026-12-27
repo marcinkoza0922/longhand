@@ -14,7 +14,7 @@ but no annotations.
 <!-- keywords: highlighter, color, marker, private, highlight color -->
 
 Click **Highlighter** on the editorial toolbar in a scene or Continuous
-draft, or in the bottom bar in [Review mode](planning.md#review-mode).
+draft.
 The pointer becomes a marker over the text. Drag across the words you
 want to mark and release to save the highlight. Drag again to mark
 another passage. Right-click, press `Escape` or click **Highlighter** again to stop.
@@ -40,9 +40,8 @@ draft, you can also right-click inside a highlight and choose
 **Highlight color…** or **Remove highlight**. **Clear formatting** leaves
 highlights alone.
 
-In Review mode, press `M` to find them by passage or color. Highlights stay visible
-when you hide other marks or use theme colors. They travel with the
-project and stay out of manuscript exports and agent annotation lists.
+Highlights travel with the project. Reading mode, manuscript exports and
+agent annotation lists omit them.
 
 ## Comments and suggestions
 <!-- keywords: notes, margin notes, track changes, tracked changes, edits -->

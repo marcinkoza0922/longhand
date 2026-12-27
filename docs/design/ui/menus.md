@@ -80,7 +80,7 @@ Clear formatting, Use Theme Colors on Screen · Quote (`Ctrl+Alt+Q`), Scene Brea
 (`Ctrl+Alt+V G`), Continuous Draft (`Ctrl+Alt+V R`) · Timeline
 (`Ctrl+Alt+V T`), Knowledge Matrix (`Ctrl+Alt+V K`), Progress (`Ctrl+Alt+V P`), History (`Ctrl+Shift+H`) · Focus
 Mode (`Ctrl+Alt+Z`),
-Review Mode, Typewriter Scrolling (panels, modes and typewriter scrolling
+Reading Mode, Typewriter Scrolling (panels, modes and typewriter scrolling
 are checked while active), Marks ▸ Hide All Marks (`Ctrl+Alt+H`),
 Entry Links, Comments, Suggestions, Issues, Previous Edits, Spelling and
 Grammar, Zoom ▸ Zoom In (`Ctrl+=`), Zoom Out (`Ctrl+-`), Reset Zoom

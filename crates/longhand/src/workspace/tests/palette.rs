@@ -36,7 +36,7 @@ fn familiar_searches_find_the_renamed_views(cx: &mut TestAppContext) {
     for (query, expected) in [
         ("read", "Continuous draft"),
         ("Read the manuscript", "Continuous draft"),
-        ("review mode", "Review mode"),
+        ("reading mode", "Reading mode"),
         ("review", "Open issues"),
         ("review proposals", "Open issues"),
     ] {

@@ -381,7 +381,7 @@ fn view_toggles_show_checkmarks_and_update(cx: &mut TestAppContext) {
     assert!(checked(&items, "Binder"), "binder starts open: {items:?}");
     assert!(!checked(&items, "Typewriter Scrolling"), "typewriter starts off: {items:?}");
     assert!(!checked(&items, "Focus Mode"), "focus mode starts off: {items:?}");
-    assert!(!checked(&items, "Review Mode"), "review mode starts off: {items:?}");
+    assert!(!checked(&items, "Reading Mode"), "reading mode starts off: {items:?}");
     cx.simulate_keystrokes("escape");
 
     cx.dispatch_action(crate::workspace::ToggleBinder);

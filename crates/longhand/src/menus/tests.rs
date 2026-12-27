@@ -173,7 +173,7 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
         assert!(view.contains(&"Open Item in Other Pane".to_owned()));
         assert!(!view.contains(&"Open Selection in Other Pane".to_owned()));
         assert!(view.contains(&"Continuous Draft".to_owned()));
-        assert!(view.contains(&"Review Mode".to_owned()));
+        assert!(view.contains(&"Reading Mode".to_owned()));
         assert!(view.contains(&"History".to_owned()));
         let close_pane_disabled = |menu: &Menu| {
             menu.items.iter().find_map(|item| match item {
@@ -320,14 +320,14 @@ fn view_toggles_reflect_menu_toggles_and_typewriter(cx: &mut TestAppContext) {
             inspector: false,
             bottom_panel: true,
             focus_mode: false,
-            review_mode: true,
+            reading_mode: true,
             suggesting: false,
             can_suggest: false,
             typewriter: false,
             has_cuts: false,
             two_panes: false,
         });
-        assert_eq!(checked(cx), ["Binder *", "Bottom Panel *", "Review Mode *"]);
+        assert_eq!(checked(cx), ["Binder *", "Bottom Panel *", "Reading Mode *"]);
 
         cx.global_mut::<Config>().editor.typewriter = true;
         cx.set_global(MenuToggles {
@@ -336,7 +336,7 @@ fn view_toggles_reflect_menu_toggles_and_typewriter(cx: &mut TestAppContext) {
             inspector: true,
             bottom_panel: false,
             focus_mode: true,
-            review_mode: false,
+            reading_mode: false,
             suggesting: false,
             can_suggest: false,
             typewriter: true,

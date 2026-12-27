@@ -5,7 +5,7 @@ use longhand_core::review::Target as Location;
 use serde_json::json;
 
 #[gpui::test]
-fn compiled_issue_with_agent_reply_and_a_sibling_pane_edit(cx: &mut TestAppContext) {
+fn scene_issue_with_agent_reply_and_a_sibling_pane_edit(cx: &mut TestAppContext) {
     let (_dir, root, ws, cx) = setup(cx);
     let entry = slug("mara-voss");
     let issue = slug("mara-changes-roles");
@@ -14,13 +14,9 @@ fn compiled_issue_with_agent_reply_and_a_sibling_pane_edit(cx: &mut TestAppConte
     let second = slug("harbour");
     let before = Project::open(&root).unwrap().review(None).0;
     let open = before.iter().filter(|row| row.outcome == Outcome::Open).count();
-    cx.update(|window, cx| {
-        let action = cx.build_action("workspace::ReviewMode", None).unwrap();
-        window.dispatch_action(action, cx);
-    });
-    cx.run_until_parked();
-    run(cx, "home shift-right shift-right shift-right shift-right");
+    select(&ws, 0..4, cx);
     cx.dispatch_action(crate::workspace::NewFinding);
+    run(cx, "enter");
     cx.run_until_parked();
     cx.simulate_input("Mara changes roles");
     run(cx, "ctrl-enter");

@@ -134,9 +134,11 @@ Sort by **Status** to see what is still an idea, by **Words** for the longest sc
 ## Continuous draft
 <!-- keywords: read the manuscript, reading a chapter or the whole novel, continue reading, read through, continuous, full manuscript, combined view -->
 
-Click a chapter or part in the binder to edit its scenes together on one page. Choose **View › Continuous Draft** ({workspace::OpenReading}) for the whole novel. To review the compiled book with comments, suggestions and issues, choose [Review mode](#review-mode).
+Click a chapter or part in the binder to edit its scenes together on one page. Choose **View › Continuous Draft** ({workspace::OpenReading}) for the whole novel. To read the compiled book, choose [Reading mode](#reading-mode).
 
-Click a paragraph to edit it. Each scene keeps its own file, comments and undo history, and saves automatically. Move up from the first line or down from the last line to step into the adjacent scene. Double-click a scene title to open it on its own. Choose **New scene** in a chapter header (or press {workspace::NewScene}) to add a scene with the chapter’s title. If the header shows **New scene…**, choose a template first.
+The pane header shows the live word count and a bar for your scroll position. In a folder, they cover the whole Continuous draft. Open an individual scene to see its own count and position.
+
+Click a paragraph to edit it. Each scene keeps its own file, comments and undo history, and saves automatically. Move up from the first line or down from the last line to step into the adjacent scene. Double-click a scene title to open it on its own. Choose **New scene** in a chapter header (or press {workspace::NewScene}) to add a scene with the chapter’s title. If the header shows **New scene…**, choose a template first. In a narrow pane, click **+**.
 
 | To | Press |
 |---|---|
@@ -147,37 +149,21 @@ Click a paragraph to edit it. Each scene keeps its own file, comments and undo h
 
 When you open a single scene from Continuous draft, the end of the previous scene and the start of the next stay visible where available. Click either excerpt to edit that scene, or use **Edit previous scene in Continuous draft** ({workspace::EditPreviousScene}) and **Edit next scene in Continuous draft** ({workspace::EditNextScene}). Choose **Return to continuous draft** ({workspace::ContinueReading}) to return to the combined page at the paragraph you edited. If the scene is already open in another pane, Longhand takes you there and leaves Continuous draft open alongside it.
 
-## Review mode
-<!-- keywords: compiled book, read through, reader mode, ebook, proof, highlight, footnote, suggest, finding -->
+## Reading mode
+<!-- keywords: compiled book, read through, reader mode, ebook, footnote, pages -->
 
-Choose **Review mode** at the top of Continuous draft, in **View** or in the command palette. Longhand saves both panes and shows the collated book in the center pane, keeping the menu bar, binder, inspector, bottom panel and status bar available. Hide or show sidebars as usual while reviewing.
+Choose **View › Reading Mode**, click the glasses icon in a scene or Continuous draft header, or run **Reading mode** from the command palette. Longhand saves both panes and opens the book for reading. Use **Close** or `Escape` to return to your previous layout and annotate in the editor.
 
-Review mode respects your collation exclusions and includes written, placed scenes with visible scene delimiters between them. Your place, font, size, margins, reading theme and marks toggle are kept per book on this device, independent of the app theme and export settings. Clicking an included scene or section in the binder jumps to it inside Review mode; clicking an excluded scene, Codex entry or note exits Review mode (with **Back** to return).
+Reading mode includes written, placed scenes and respects collation exclusions. Longhand remembers your place, font, size, margins, theme and scrolling preference for each book on this device. If files change on disk, Longhand reloads the book at your reading position.
 
-| To | Press (when Review mode has focus) |
+| To | Press |
 |---|---|
 | Turn a page | `Space` or `Right` for the next, `Shift+Space` or `Left` for the previous |
 | Switch between pages and continuous scrolling | `S`, then scroll with the wheel, arrows or `J` and `K` |
 | Jump to a division, chapter or scene | `T`, or `[` and `]` between chapters |
 | Read a footnote and return | Click its number or press `N`, then `Backspace` |
-| Show or hide editorial marks | **Marks** in the top bar |
 | Choose font, size, margins or theme | `F`, `Z` (`−`/`+` adjust), `W`, `P` |
-| Turn the highlighter on or off | **Highlighter** in the bottom bar or `H` with no selection |
-| Highlight a selection, comment, suggest or note an issue | `H`, `C`, `G`, `D` (or right-click) |
-| Choose a highlight color | Click the swatch beside **Highlighter** or press `Shift+H` to choose a swatch |
-| Undo or redo a highlight change | `Ctrl+Z` or `Ctrl+Y` |
-| Open the selection in the scene editor | `E` or `Enter` |
-| Return to your previous view | **Close** or `Escape` with the highlighter off |
-
-Turn on **Highlighter** and drag over a passage to paint it. Release to save each stroke. Right-click or press `Escape` to stop highlighting and stay in Review mode.
-
-With the highlighter off, drag over a passage to select it, or extend a selection with `Shift+Left` and `Shift+Right`. Selections stay within a single scene and never cross scene delimiters or footnotes.
-
-- Right-click (or press `Menu` / `Shift+F10`) for **Copy**, **Add comment…**, **Suggest change…**, **Highlight** (or **Remove highlight**), **Highlight color…**, **Report issue…**, **Add to issue…** and **Edit passage**.
-- [Highlights](annotations.md#highlights) also appear in the draft. Paint over the same words in a new color to recolor them. To remove a highlight, turn off the tool, select those words and press `H`. You can undo highlight changes across scenes until you leave Review mode or the book reloads.
-- Press `M` (**Highlights**) to list or jump to them. To place an unplaced highlight, select the new words in its scene, choose it from **Highlights** and confirm.
-- Turn on **Marks** to show open comments, suggestions, issues, TODO, provisional and previous edits on the prose. Click a mark to inspect it in **Review**.
-- When files change on disk while Review mode is open, it updates in place automatically.
+| Copy a passage | Drag to select text or use `Shift+Left` and `Shift+Right`, then right-click and choose **Copy** |
 
 ## Splitting and merging scenes
 <!-- keywords: divide a scene, cut in two, join scenes, combine scenes, break up a long scene -->

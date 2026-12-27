@@ -5,14 +5,14 @@
 ## Leave feedback in context
 
 Use the same three commands in the menu, palette, Review inspector,
-Review mode and eligible editor controls. Capture the target when invoking
+and eligible editor controls. Capture the target when invoking
 the command. Include a short target label or excerpt in the form. Moving
 focus into a menu or input must not change the target. Revalidate when
 submitting. Keep the form and input if the source changes.
 
 | Target | Add comment… | Suggest change… | Report issue… or Add to issue… |
 |---|---|---|---|
-| Selected text in one scene, including Continuous draft and Review mode | Thread on passage | Replacement or deletion | Link passage |
+| Selected text in one scene, including Continuous draft | Thread on passage | Replacement or deletion | Link passage |
 | Caret in editable prose | Select text first | Insert at caret | Select text first |
 | Entry header | Entire entry | Review changes to one or more fields or the Notes body | Link entry |
 | Field label or structured control | Entire field | Edit a copy with the field’s normal control | Link field |
@@ -29,11 +29,8 @@ then the entry. Make the chosen target explicit in the form. A hidden
 field remains discoverable through Review. Do not change schema visibility.
 
 In scene drafting keep the compact editorial toolbar and **More** for
-secondary feedback commands. Keep the drafting context menu focused as in
-[Review mode](../review-mode.md). In the compiled book rename the Issue
-actions in the selection toolbar and context menu. Continue to require a
-single-scene selection. Use the existing mappings for rendered text and
-footnotes. Never synthesize a valid range by concatenating scenes.
+secondary feedback commands. Require a single-scene selection
+for feedback on a passage. Reading mode supports copying selected text.
 
 ### Forms
 

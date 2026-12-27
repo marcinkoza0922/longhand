@@ -137,7 +137,7 @@ choice takes effect immediately and undoes in one step.
   Theme Colors on Screen** hides both colors until you choose it again.
 - To mark a passage for yourself, click **Highlighter** on the editorial
   toolbar and drag over the words. Press `Escape` to stop. [Highlights](annotations.md#highlights)
-  follow the passage into Review mode.
+  appear in scenes and Continuous draft.
 - The spacing dropdown beside alignment offers common line spacings.
   Choose **Indents…** for left, right and first-line indents, or
   **Paragraph spacing…** for space above and below. These are in points.
@@ -196,7 +196,7 @@ Right-click in the text, or press the `Menu` key or {scene_editor::ShowContextMe
 
 - the fixes for a [spelling or grammar issue](annotations.md#fixing-a-problem) under the cursor, and **Add “word” to dictionary** for a misspelling;
 - **Add comment…** on the selection or the word;
-- In the Codex section, **Add “name” to Codex…** and **Another name for…** on the selection or a word that isn't linked (see [From a name in your prose](codex.md#from-a-name-in-your-prose)), **Link to entry…**, **Don't link here**, **Go to entry** and **Open entry to the side** on a name (see [Link overrides](annotations.md#link-overrides)). Feedback commands (**Suggest change…**, **Report issue…**, **Add to issue…**) are in **More** on the editorial toolbar, [Review mode](planning.md#review-mode) and the **Story** menu;
+- In the Codex section, **Add “name” to Codex…** and **Another name for…** on the selection or a word that isn't linked (see [From a name in your prose](codex.md#from-a-name-in-your-prose)), **Link to entry…**, **Don't link here**, **Go to entry** and **Open entry to the side** on a name (see [Link overrides](annotations.md#link-overrides)). Feedback commands (**Suggest change…**, **Report issue…**, **Add to issue…**) are in **More** on the editorial toolbar and in the **Story** menu.
 - **Cut** and **Copy** when there is a selection, and **Paste**;
 - [**Split scene here**](planning.md#splitting-and-merging-scenes), with text before and after the cursor.
 

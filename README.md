@@ -35,7 +35,7 @@ Keep a character's notes beside your scene, trace a subplot across chapters, che
 
 - **Distraction-free writing:** Write directly on a formatted page with optional Markdown shortcuts (`*italic*`, `**bold**`, block quotes, scene breaks, headings, footnotes), reusable draft styles, typographic autocorrect, and inline images.
 - **Room to focus:** Toggle **Hide all marks** for a clean page, step into **Focus mode** or **Typewriter scrolling**, customize your prose typography, and pick from **Longhand Light**, **Longhand Dark**, or bundled and imported themes.
-- **Flexible reading and editing:** Edit one scene at a time, scroll and edit consecutive scenes together in **Continuous draft**, switch to **Review mode**, or open any two documents side by side.
+- **Flexible reading and editing:** Edit one scene at a time, scroll and edit consecutive scenes together in **Continuous draft**, switch to **Reading mode**, or open any two documents side by side.
 - **Offline language tools:** Built-in spelling and grammar checking powered by [Harper](https://writewithharper.com/), plus your own local editorial rules and prose statistics.
 
 ### Plan a novel—or a whole series
@@ -137,7 +137,7 @@ You can also read the manual chapters directly here on GitHub:
 - [Structure and the binder](crates/longhand/manual/structure.md) — chapters, templates, planning fields, and series
 - [The Codex](crates/longhand/manual/codex.md) — entries, types, auto-linking, and renaming across a project
 - [Events, facts, threads and views](crates/longhand/manual/story.md) — calendars, Timeline, Knowledge Matrix, Threads, and Findings
-- [Planning and reading](crates/longhand/manual/planning.md) — Corkboard, Outline, Continuous draft, and Review mode
+- [Planning and reading](crates/longhand/manual/planning.md) — Corkboard, Outline, Continuous draft, and Reading mode
 - [Revision](crates/longhand/manual/revision.md) — Scene cuts and revision passes
 - [Import and export](crates/longhand/manual/export.md) — DOCX, ODT, EPUB, PDF book layout, submissions, and returned drafts
 - [Agents](crates/longhand/manual/agents.md) — connecting AI tools, editorial guidelines, and proposals

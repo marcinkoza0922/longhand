@@ -178,7 +178,6 @@ impl Workspace {
 
     pub(super) fn feedback_saved(&mut self, cx: &mut Context<Self>) {
         self.refresh_open_doc(cx);
-        self.refresh_review_mode_marks(None, cx);
         self.review_changed(cx);
         self.inspector_dirty = true;
         self.schedule_commit(cx);

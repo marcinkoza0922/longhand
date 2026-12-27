@@ -10,7 +10,7 @@ actions!(workspace, [Suggesting]);
 
 impl Workspace {
     pub(super) fn suggesting_source(&self, cx: &App) -> Option<(Document, Entity<SceneEditor>)> {
-        if self.in_review_mode() { return None; }
+        if self.in_reading_mode() { return None; }
         if let Some(Doc::Entity(sheet)) = self.pane.open.as_ref().map(|open| &open.doc) {
             let sheet = sheet.read(cx);
             return Some((Document::Entry(sheet.id().clone()), sheet.body().clone()));

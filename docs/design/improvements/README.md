@@ -7,7 +7,6 @@
 - [Editorial cleanup and Language Codex category](editorial-cleanup-and-languages/README.md) removes redundant Style Sheet, Editorial Checks and Local Rules/Prose Statistics screens, simplifies Story › Editorial into Story › Agent, and adds a Language Codex type with a Lexicon field wired into Harper spell checking.
 - [Manuscript images and two-page spreads](manuscript-images/README.md) adds inline images, block figures, full-page plates, panoramic and paired two-page spreads, `media/` storage, two-pass verso-floating Typst pagination and print preflight checks.
 - [Manuscript settings, agent guidelines and tense checking](manuscript-settings.md) refocuses Project settings into Manuscript settings with a clear manuscript vs. project split, moves Startup view to app settings, generates token-efficient `AGENTS.md` guidance from structured style settings and author instructions, and adds local tense checking to Harper.
-- [Review mode and context menu cleanup](review-mode.md) moves editorial-pass commands out of the drafting context menu and evolves Reader mode into an integrated Review mode with sidebars, scene delimiters, mark visibility and refreshed reading controls.
 - [Working in the manuscript](workspace-review/README.md) records the baseline review, proposed changes and reproducible checks for the binder, panes, planning and Editorial.
 
 ## Order of work
@@ -19,7 +18,7 @@ and explore tables without an agent.
 
 | # | Milestone | What the writer can do |
 |---|---|---|
-| 42 | [Reader mode](reader-mode.md) | Read the compiled book, mark a passage and return to its source. |
+| 42 | [Reading mode](reading-mode.md) | Read the compiled book and resume at the saved passage. |
 | 43 | [Custom manuscript fields](manuscript-fields.md) | Define typed fields for scenes and each level of the outline. |
 | 44 | [Planning with custom fields](planning-fields.md) | Edit columns, filter scenes and choose details for cards. |
 | 45 | [Editorial guidelines](editorial-guidelines.md) | Maintain a style sheet and standing instructions, including the project's `AGENTS.md`. |

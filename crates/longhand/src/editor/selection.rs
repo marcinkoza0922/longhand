@@ -27,7 +27,7 @@ impl ProseSelection {
     pub fn lacks(self, command: &str) -> Option<&'static str> {
         match command {
             "scene_editor::ToggleHighlight" | "scene_editor::ChooseHighlightColor" if !self.highlight => {
-                Some("in a scene or Review mode")
+                Some("in a scene")
             }
             "scene_editor::AddComment" if !self.scene && !self.entry => {
                 Some("with text selected in a scene")

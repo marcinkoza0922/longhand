@@ -33,7 +33,7 @@ Kinds:
   placing an overlapping mark of the opposite kind replaces the existing
   one. Clearing the mark from the hover card, context menu or inspector
   removes the annotation and leaves the prose intact.
-- `reader-highlight` is a [shared highlight](../improvements/review-mode.md#shared-highlights)
+- `reader-highlight` is a [private highlight](#highlights)
   owned by the writer, anchored like a comment. The optional
   `highlight_color` stores a six-digit RGB value (`#RRGGBB`) for preset
   and custom colors. Theme colors use `gold` for **Automatic**. Continue
@@ -134,3 +134,17 @@ Kinds:
   `Ctrl+Alt+…` chords (`M` comment, `Shift+M` suggest, `.`/`,` next and
   previous) and `Ctrl+Shift+O` opens the picker.
 - [Issues](../improvements/unified-review/issues-page.md) opens in the editor and lists feedback and checks across the selected scope.
+
+## Highlights
+
+The scene editor and Continuous draft share each highlight. **Highlighter**
+paints a stroke on release, recolors overlapping highlights and joins
+touching highlights of the resulting color. A click alone leaves no mark.
+Shift+click erases the shortest highlight under the pointer. Each change
+is one undo step. Right-click, Escape or a second click on **Highlighter**
+ends the tool.
+
+**Story › Highlight** toggles a highlight for the selection or switches
+the tool on or off at a cursor. **View › Marks › Highlights** controls
+visibility independently of Clean page. The bottom panel lists highlights
+by scene or project and offers color changes and removal.
