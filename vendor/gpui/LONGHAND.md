@@ -1,5 +1,11 @@
 # Longhand changes to 0.3.0
 
+The corkboard and outline use paint-only scaling to keep pointer targets
+and layout stable. GPUI adds `paint_scale` around a window point and a
+reversible `hover_scale` around the element center. The scene scales
+drawing primitives and clips before batching, and paths before tiling.
+Native surfaces keep their own geometry.
+
 Longhand needs to suggest the starting folder for Open project. The upstream
 picker only accepts a starting folder for saving files.
 

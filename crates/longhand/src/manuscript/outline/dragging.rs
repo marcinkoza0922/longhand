@@ -23,9 +23,10 @@ struct DragPreview {
 }
 
 impl Render for DragPreview {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        div().max_w(px(240.)).truncate().px_2().py_1().rounded_sm().bg(cx.theme().popover)
-            .text_color(cx.theme().popover_foreground).text_sm().child(self.title.clone())
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let preview = div().max_w(px(240.)).truncate().px_2().py_1().rounded_sm().bg(cx.theme().popover)
+            .text_color(cx.theme().popover_foreground).text_sm().child(self.title.clone());
+        crate::manuscript::feedback::preview(preview, window)
     }
 }
 

@@ -51,6 +51,8 @@ struct Layer {
 #[derive(Default)]
 #[expect(missing_docs)]
 pub struct Scene {
+    // longhand: scale drawing without moving hitboxes or changing layout.
+    pub(crate) paint_scale: Option<PaintScale>,
     pub(crate) paint_operations: Vec<PaintOperation>,
     primitive_bounds: BoundsTree,
     layer_stack: Vec<usize>,
@@ -218,7 +220,11 @@ impl Scene {
     }
 
     pub fn insert_primitive(&mut self, primitive: impl Into<Primitive>) {
-        self.try_insert_primitive(primitive.into());
+        let mut primitive = primitive.into();
+        if let Some(scale) = self.paint_scale {
+            scale.apply(&mut primitive);
+        }
+        self.try_insert_primitive(primitive);
     }
 
     /// Returns whether the primitive was kept, rather than clipped away.
@@ -294,7 +300,8 @@ impl Scene {
                     {
                         self.insert_animated_sprite(*sprite, *animation);
                     } else {
-                        self.insert_primitive(primitive.clone());
+                        // Replayed primitives already include their paint transform.
+                        self.try_insert_primitive(primitive.clone());
                     }
                 }
                 PaintOperation::StartLayer => self.push_layer(),
@@ -500,6 +507,73 @@ pub enum Primitive {
     PolychromeSprite(PolychromeSprite),
     Surface(PaintSurface),
     NativeView(PaintNativeView),
+}
+
+// longhand: keep the parent's clip fixed while scaling nested clips.
+#[derive(Clone, Copy)]
+pub(crate) struct PaintScale {
+    pub factor: f32,
+    pub origin: Point<ScaledPixels>,
+    pub clip: Bounds<ScaledPixels>,
+}
+
+impl PaintScale {
+    fn bounds(self, bounds: Bounds<ScaledPixels>) -> Bounds<ScaledPixels> {
+        Bounds {
+            origin: self.origin + bounds.origin * self.factor,
+            size: bounds.size.map(|v| v * self.factor),
+        }
+    }
+
+    pub(crate) fn mask(self, mask: ContentMask<ScaledPixels>) -> ContentMask<ScaledPixels> {
+        ContentMask { bounds: self.bounds(mask.bounds).intersect(&self.clip) }
+    }
+
+    fn apply(self, primitive: &mut Primitive) {
+        let (bounds, mask) = match primitive {
+            Primitive::Quad(q) => {
+                q.corner_radii = q.corner_radii.map(|v| *v * self.factor);
+                q.border_widths = q.border_widths.map(|v| *v * self.factor);
+                (&mut q.bounds, &mut q.content_mask)
+            }
+            Primitive::Shadow(s) => {
+                s.shape_bounds = self.bounds(s.shape_bounds);
+                s.blur_radius *= self.factor;
+                s.corner_radii = s.corner_radii.map(|v| *v * self.factor);
+                s.shape_corner_radii = s.shape_corner_radii.map(|v| *v * self.factor);
+                (&mut s.bounds, &mut s.content_mask)
+            }
+            Primitive::Underline(u) => {
+                u.thickness *= self.factor;
+                (&mut u.bounds, &mut u.content_mask)
+            }
+            Primitive::MonochromeSprite(s) => {
+                s.transformation = self.matrix().compose(s.transformation);
+                s.content_mask = self.mask(s.content_mask);
+                return;
+            }
+            Primitive::SubpixelSprite(s) => {
+                s.transformation = self.matrix().compose(s.transformation);
+                s.content_mask = self.mask(s.content_mask);
+                return;
+            }
+            Primitive::PolychromeSprite(s) => {
+                s.corner_radii = s.corner_radii.map(|v| *v * self.factor);
+                (&mut s.bounds, &mut s.content_mask)
+            }
+            // Paths are transformed before tiling. Native surfaces own their geometry.
+            Primitive::Path(_) | Primitive::Surface(_) | Primitive::NativeView(_) => return,
+        };
+        *bounds = self.bounds(*bounds);
+        *mask = self.mask(*mask);
+    }
+
+    fn matrix(self) -> TransformationMatrix {
+        TransformationMatrix::unit().translate(self.origin).scale(Size {
+            width: self.factor,
+            height: self.factor,
+        })
+    }
 }
 
 #[expect(missing_docs)]

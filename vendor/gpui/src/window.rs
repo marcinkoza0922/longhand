@@ -5352,6 +5352,22 @@ impl Window {
         result
     }
 
+    // longhand: compose a paint-only scale around a logical point.
+    pub(crate) fn with_paint_scale(&mut self, center: Point<Pixels>, factor: f32, paint: impl FnOnce(&mut Self)) {
+        let previous = self.next_frame.scene.paint_scale;
+        let mut origin = center.scale(self.scale_factor()) * (1.0 - factor);
+        let mut clip = self.snapped_content_mask();
+        let mut factor = factor;
+        if let Some(parent) = previous {
+            origin = parent.origin + origin * parent.factor;
+            clip = parent.mask(clip);
+            factor *= parent.factor;
+        }
+        self.next_frame.scene.paint_scale = Some(crate::scene::PaintScale { origin, factor, clip: clip.bounds });
+        paint(self);
+        self.next_frame.scene.paint_scale = previous;
+    }
+
     /// Paint the drop (non-inset) shadows from `shadows` into the scene at the current
     /// z-index. Inset shadows are skipped; paint those with [`Self::paint_inset_shadows`]
     /// after the element's background so they layer on top of the fill.
@@ -5609,6 +5625,15 @@ impl Window {
         let content_mask = self.content_mask();
         let opacity = self.element_opacity();
         let color: Background = color.into();
+        // longhand: transform curves before binning into device tiles.
+        if let Some(scale) = self.next_frame.scene.paint_scale {
+            let path = path.scaled(scale.factor, scale.origin, scale_factor);
+            let mask = scale.mask(content_mask.scale(scale_factor));
+            self.next_frame.scene.insert_primitive(PaintedPath::new(
+                path, scale_factor, ContentMask { bounds: mask.bounds.map(|v| px(v.0 / scale_factor)) }, color.opacity(opacity),
+            ));
+            return;
+        }
         self.next_frame.scene.insert_primitive(PaintedPath::new(
             path,
             scale_factor,

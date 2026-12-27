@@ -45,6 +45,11 @@ Corkboard, Outline and **Threads** in **Scenes** mode share these filters, even 
 ## The corkboard
 <!-- keywords: index cards, storyboard, plan, synopsis, rearrange scenes, scrivener, plotter, beat sheet, kanban, columns -->
 
+Cards grow slightly and glow as you point to them. Outline rows glow in
+place. In both views, the preview shrinks slightly under the pointer as
+you drag. With reduced motion, the glow still shows and the preview
+changes size immediately.
+
 Folder cards show their own synopsis, the number of items inside and the
 draft word count. Click **Add a synopsis…** to write one. **Titles only** hides synopses on both folders and documents. Cards in the same row grow to fit the longest text. Changing the size changes how many cards fit across the page. A scene with a blank synopsis can show its opening words in italics. Unwritten scenes have a dashed border.
 

@@ -48,10 +48,10 @@ impl DraggedCard {
 }
 
 impl Render for DraggedCard {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let count = self.count();
-        v_flex()
+        let preview = v_flex()
             .w(px(210.))
             .p_2p5()
             .gap_1()
@@ -109,7 +109,8 @@ impl Render for DraggedCard {
                         .text_color(theme.muted_foreground)
                         .child(self.meta.clone()),
                 )
-            })
+            });
+        crate::manuscript::feedback::preview(preview, window)
     }
 }
 

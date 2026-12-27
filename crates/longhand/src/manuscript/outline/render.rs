@@ -154,7 +154,7 @@ impl OutlineView {
             .text_sm()
             .when(self.manuscript.planning.highlighted.contains(scene.id()), |row| row.bg(ring.opacity(0.14)))
             .when(selected, |this| this.bg(active))
-            .when(!selected, |this| this.hover(|s| s.bg(hover)))
+            .when(!cx.has_active_drag(), |row| crate::manuscript::feedback::row(row, ring, (!selected).then_some(hover)))
             .child(self.cells(divider, |column| {
                 let id = scene.id().clone();
                 let target = ItemRef::Scene(id.clone());
