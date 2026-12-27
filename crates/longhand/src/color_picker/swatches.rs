@@ -62,29 +62,24 @@ pub(super) fn build(
     }
     rows
 }
+pub(super) fn chip(color: Color, checked: bool, cx: &App) -> Div {
+    let mark = if color.is_dark() { Color::WHITE } else { Color::BLACK };
+    div()
+        .rounded_sm()
+        .border_1()
+        .border_color(cx.theme().border)
+        .bg(crate::theme::hsla(color))
+        .text_color(crate::theme::hsla(mark))
+        .text_center()
+        .children(checked.then_some("✓"))
+}
+
 impl Picker {
     pub(super) fn swatch_rows(&self, w: &Window, cx: &mut Context<Self>) -> Div {
-        let selected = match self.state.candidate {
-            Choice::Automatic => "Automatic".into(),
-            Choice::Mixed => "Mixed".into(),
-            Choice::Inherit => "Inherit".into(),
-            Choice::Rgb(c) => self
-                .swatches
-                .iter()
-                .find(|s| s.color.to_hex() == c.to_hex())
-                .map_or_else(|| c.to_hex().to_uppercase(), |s| s.label.clone()),
-        };
-        let focused = self
-            .swatches
-            .iter()
-            .find(|s| s.focus.is_focused(w))
-            .map(|s| s.label.clone());
-        let mut rows = v_flex().gap_1().child(
-            div()
-                .h_5()
-                .truncate()
-                .child(self.hovered.clone().or(focused).unwrap_or(selected)),
-        );
+        let label = self.hovered.clone().or_else(|| {
+            (self.state.candidate == Choice::Mixed).then(|| "Mixed".to_owned())
+        });
+        let mut rows = v_flex().gap_1().child(div().h_5().truncate().children(label));
         let title = if self.project {
             "Project colors"
         } else {
@@ -99,7 +94,6 @@ impl Picker {
                 let label = s.label.clone();
                 let selector = format!("swatch-{}", s.label.split(" · ").next().unwrap_or_default());
                 let checked = matches!(self.state.candidate,Choice::Rgb(rgb) if rgb.to_hex()==c.to_hex());
-                let mark = if c.is_dark() { Color::WHITE } else { Color::BLACK };
                 grid = grid.child(
                     div()
                         .id(SharedString::from(format!("swatch-{}", s.id)))
@@ -116,17 +110,7 @@ impl Picker {
                                 .h_10()
                                 .accessibility_label(s.label.clone())
                                 .tooltip(s.label.clone())
-                                .child(
-                                    div()
-                                        .size_6()
-                                        .rounded_sm()
-                                        .border_1()
-                                        .border_color(cx.theme().border)
-                                        .bg(crate::theme::hsla(c))
-                                        .text_color(crate::theme::hsla(mark))
-                                        .text_center()
-                                        .children(checked.then_some("✓")),
-                                )
+                                .child(chip(c, checked, cx).size_6())
                                 .on_click(cx.listener(move |p, _, w, cx| {
                                     p.state.choose(Choice::Rgb(c), c);
                                     p.sync(w, cx);

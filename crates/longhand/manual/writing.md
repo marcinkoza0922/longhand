@@ -132,7 +132,9 @@ choice takes effect immediately and undoes in one step.
   point size (6 to 144) directly into the font size box and press Enter,
   or use the arrow beside it to pick a preset or choose **Custom size…**.
 - Open **Text color** (the **A** above a color bar) to pick a color, enter
-  a custom color such as `#244989` or choose **Automatic**. The swatch and
+  a custom color such as `#244989` or choose **Automatic**. Hover over a
+  swatch to see its name and hex value. A checkmark shows the selected
+  swatch or **Automatic**. The swatch and
   hex value beside **Automatic** show the current theme’s color. When you
   switch themes, automatic text and background colors change with the theme.
   A dashed bar

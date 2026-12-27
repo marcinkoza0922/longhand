@@ -39,9 +39,10 @@ In a quick palette, show the following in order.
 
 Keep swatches large enough for a standard button target. Use a thin
 boundary, a contrasting check for selection and a separate focus ring.
-Show the name and hex value on focus and hover, including in the accessible
-name. Keep a visible line for the current or focused value. Use hex for
-unnamed colors. Show **Mixed** with no check for a mixed selection.
+Show the name and hex value in the reserved line only while hovering over
+a swatch. Use hex for unnamed colors. Keep the label in the accessible
+name. Check the theme chip when **Automatic** is selected. Show **Mixed**
+in the resting line with no check for a mixed selection.
 Arrow keys move through the grid, Tab moves between groups and Enter or
 Space activates. A quick choice closes the palette immediately.
 

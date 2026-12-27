@@ -31,7 +31,7 @@ mod state;
 mod swatches;
 use crate::editor::draft::Screen;
 use gpui_kit::component::{
-    ActiveTheme as _, WindowExt as _,
+    ActiveTheme as _, Selectable as _, WindowExt as _,
     button::{Button, ButtonVariants as _},
     h_flex,
     input::{Input, InputEvent, InputState},
@@ -261,20 +261,20 @@ impl Render for Picker {
             Target::Highlight => Color::parse(crate::editor::draft::GOLD).expect("Gold is RGB"),
         };
         let hex = color.to_hex().to_uppercase();
+        let selected = self.state.candidate == Choice::Automatic;
         let automatic = Button::new("automatic")
             .when(highlight, |button| button.label("Gold"))
             .when(!highlight, |button| {
                 button
+                    .selected(selected)
+                    .toggled(selected)
                     .accessibility_label(format!("Automatic, {hex}, follows theme"))
                     .tooltip("This color changes when you switch themes.")
                     .child("Automatic")
                     .child(
-                        div()
+                        swatches::chip(color, selected, cx)
                             .size_4()
-                            .rounded_sm()
-                            .border_1()
-                            .border_color(cx.theme().border)
-                            .bg(crate::theme::hsla(color)),
+                            .line_height(px(14.)),
                     )
                     .child(hex)
             })
