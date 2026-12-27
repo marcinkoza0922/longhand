@@ -159,6 +159,13 @@ impl ReadingView {
         }
     }
 
+    pub(crate) fn clear_active_scene(&mut self, cx: &mut Context<Self>) {
+        if self.active.take().is_some() {
+            cx.emit(StoryEvent::Selected(None));
+            cx.notify();
+        }
+    }
+
     pub(crate) fn activate_scene(&mut self, scene_id: &Slug, cx: &mut Context<Self>) {
         if self.active.as_ref() != Some(scene_id) {
             self.active = Some(scene_id.clone());

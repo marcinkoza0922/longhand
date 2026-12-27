@@ -136,6 +136,8 @@ Sort by **Status** to see what is still an idea, by **Words** for the longest sc
 
 Click a chapter or part in the binder to edit its scenes together on one page. Choose **View › Continuous Draft** ({workspace::OpenReading}) for the whole novel. To read the compiled book, choose [Reading mode](#reading-mode).
 
+After editing a scene in the whole novel, click **Manuscript** in the binder to return to scrolling the draft with the keyboard.
+
 The live word count appears beside the title. It covers the whole Continuous draft in a folder and just the open scene when you open it on its own.
 
 Click a paragraph to edit it. Each scene keeps its own file, comments and undo history, and saves automatically. Move up from the first line or down from the last line to step into the adjacent scene. Double-click a scene title to open it on its own. Choose **New scene** in a chapter header (or press {workspace::NewScene}) to add a scene with the chapter’s title. If the header shows **New scene…**, choose a template first. In a narrow pane, click **+**.

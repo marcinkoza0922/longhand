@@ -177,12 +177,12 @@ POV, Synopsis, Goal, Words, Time and Threads.
 ## Reading
 
 **Continuous draft** shows a section or the whole novel on one editable page.
-Each file has a quiet title, or a heading for levels printed in the book.
+Printed levels show headings. Other files have quiet titles.
 [Chapter and scene templates](../../improvements/chapter-and-scene-templates.md)
-control the heading and the marker before each subsequent written scene.
-Continuous draft keeps empty child text files available for editing.
+control headings and scene breaks. Empty files stay editable.
 
-- Edit in place. Views of up to 20 children mount all editors on open.
+- Click **Manuscript** to clear scene selection and focus the whole draft.
+- Views of up to 20 children mount all editors on open.
   Larger views mount them on click. Each child keeps its own file, undo
   history, annotations and inspector details. `Up` on the first line or
   `Down` on the last steps into the neighbouring child.

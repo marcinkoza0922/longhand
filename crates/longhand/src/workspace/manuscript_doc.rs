@@ -428,7 +428,13 @@ impl Workspace {
         };
         let beside = self.beside.as_ref().and_then(|pane| shown(pane.target()));
         let view = shown(self.pane.target()).or(beside).unwrap_or(self.manuscript_doc.last);
-        self.open_manuscript(view, true, window, cx);
+        self.open_manuscript(view, false, window, cx);
+        if self.is_open(&BinderRef::Manuscript(view))
+            && let Some(ManuscriptDoc::Reading(draft)) = self.manuscript().cloned()
+        {
+            draft.update(cx, |draft, cx| draft.clear_active_scene(cx));
+        }
+        self.focus_open(window, cx);
         if matches!(self.pane.target(), Some(BinderRef::Manuscript(_))) {
             self.select_in_current_tab(&crate::binder::MANUSCRIPT, cx);
         }
