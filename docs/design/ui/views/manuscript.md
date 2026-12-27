@@ -188,8 +188,8 @@ Continuous draft keeps empty child text files available for editing.
   `Down` on the last steps into the neighbouring child.
 - Double-clicking a scene title opens it standalone; `Enter` opens the top
   scene. Arrows and `Space` scroll; `[` and `]` go from scene to scene. The
-  pane header shows the live word count and scroll position for the
-  open scene or Continuous draft. Narrow panes collapse the view switcher
+  pane header shows the live word count beside the title in scenes and
+  Continuous draft. Writers can hide it in Settings › Editor. Narrow panes collapse the view switcher
   and show **New scene** as **+**.
 - A parent folder's page is a document of its own, so two can be [side by
   side](../side-by-side.md), and it is in Go to recent….

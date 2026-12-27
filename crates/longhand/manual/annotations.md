@@ -61,10 +61,15 @@ gutter to the left of the line.
 
 ### Suggesting while typing
 
-Choose **Story › Suggesting** or switch **Editing** to **Suggesting** in
+Choose **Story › Suggesting** or click the **Editing** switch in
 the editorial toolbar. The choice belongs to the current editor. You can
 use it in a scene, the active scene in Continuous draft or an entry’s
 editable **Notes**. Each new editor opens in **Editing**.
+
+In **Suggesting**, the editorial toolbar shows **Suggest change…**,
+**Report issue…** and **Add to issue…** directly. Click **Suggesting**
+to return to **Editing** and see the formatting toolbar, **TODO…** and
+**Provisional…** again.
 
 Select **ran quickly** and type **sprinted**. The proposed text opens
 beside the passage. Type at the cursor to suggest an insertion. Use

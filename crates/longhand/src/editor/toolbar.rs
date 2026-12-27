@@ -134,7 +134,7 @@ impl SceneEditor {
                 }));
             }
         }, |_, (), _, _| ()).absolute().size_full())
-            .when(!settings.hide_formatting, |bars| {
+            .when(!settings.hide_formatting && !self.suggesting(), |bars| {
                 bars.child(self.formatting_toolbar(available, window, cx))
             })
             .when(!settings.hide_editorial, |bars| {

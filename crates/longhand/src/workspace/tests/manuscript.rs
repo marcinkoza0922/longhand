@@ -379,7 +379,8 @@ fn reads_a_chapter_and_opens_a_scene_where_it_was_clicked(cx: &mut TestAppContex
 
     let check_header = |cx: &mut VisualTestContext, folder| {
         let header = cx.debug_bounds("pane-header-single").unwrap();
-        for name in ["pane-words-single", "pane-progress-single", "open-reading-mode"] {
+        assert!(cx.debug_bounds("pane-progress-single").is_none());
+        for name in ["pane-words-single", "open-reading-mode"] {
             let control = cx.debug_bounds(name).unwrap();
             assert!(header.contains(&control.center()), "{name} belongs in the pane header");
         }
@@ -390,6 +391,14 @@ fn reads_a_chapter_and_opens_a_scene_where_it_was_clicked(cx: &mut TestAppContex
         }
     };
     check_header(novel.cx, true);
+    novel.workspace.update(novel.cx, |_, cx| {
+        cx.global_mut::<crate::config::Config>().editor.pane_word_count = false;
+        cx.notify();
+    });
+    novel.cx.run_until_parked();
+    assert!(novel.cx.debug_bounds("pane-words-single").is_none());
+    assert!(novel.cx.debug_bounds("reading-header-new").is_some());
+    novel.cx.update(|_, cx| cx.global_mut::<crate::config::Config>().editor.pane_word_count = true);
     // Double-clicking a scene's title opens it standalone; Back returns to the parent page.
     novel.double_click("reading-scene-harbour");
     check_header(novel.cx, false);

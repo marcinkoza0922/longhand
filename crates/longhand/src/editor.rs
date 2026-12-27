@@ -436,14 +436,6 @@ impl SceneEditor {
         self.state.read(cx).scroll_y_f64()
     }
 
-    pub(crate) fn scroll_progress(&self, cx: &App) -> Option<f32> {
-        use longhand_core::num::LossyFrom as _;
-        let state = self.state.read(cx);
-        let height = f64::from(f32::from(state.text_bounds()?.size.height));
-        let max = state.content_height_f64() - height;
-        (max > 0.).then(|| f32::lossy_from((-state.scroll_y_f64() / max).clamp(0., 1.)))
-    }
-
     /// Restore a saved vertical scroll offset (`<= 0.0`).
     pub fn set_scroll_y(&self, y: f64, cx: &mut Context<Self>) {
         if y.is_finite() && y <= 0. {

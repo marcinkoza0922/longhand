@@ -171,6 +171,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Div {
         let prose = self.prose_header(pane, side, width, cx);
+        let prose_header = prose.is_some();
         let theme = cx.theme();
         let (color, line, danger, bg) = (
             if leads {
@@ -219,13 +220,15 @@ impl Workspace {
             .child(
                 div()
                     .id("pane-title")
-                    .flex_1()
+                    .when(!prose_header, |title| title.flex_1())
                     .min_w_0()
                     .truncate()
                     .pl_1()
                     .tooltip(crate::keys::tip(title.clone()))
                     .child(title),
             )
+            .children(prose)
+            .when(prose_header, |row| row.child(div().flex_1()))
             .when(!pane.is_saved(), |this| {
                 this.child(
                     div()
@@ -237,7 +240,6 @@ impl Workspace {
                         .child(if icons_only { "●" } else { "● Not saved" }),
                 )
             })
-            .children(prose)
             .when_some(view, |this, current| {
                 this.child(self.planning_buttons(pane, current, compact, icons_only, cx))
             });

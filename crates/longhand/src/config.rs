@@ -149,6 +149,8 @@ impl Default for ProseConfig {
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct EditorConfig {
+    /// Show the live word count beside the title in prose panes.
+    pub pane_word_count: bool,
     /// Keep the cursor's row in the middle of the editor.
     pub typewriter: bool,
     /// Curly quotes, dashes and ellipses as you type.
@@ -159,7 +161,7 @@ pub struct EditorConfig {
 
 impl Default for EditorConfig {
     fn default() -> Self {
-        Self { typewriter: false, autocorrect: true, caret_blink: CaretBlink::Blink }
+        Self { pane_word_count: true, typewriter: false, autocorrect: true, caret_blink: CaretBlink::Blink }
     }
 }
 

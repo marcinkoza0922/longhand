@@ -205,6 +205,8 @@ Only what applies is listed: a Codex entry's prose takes no comments, and a word
 ## Word counts
 <!-- keywords: statistics, stats, length, how long, character count -->
 
+The pane header shows the live word count beside the title in scenes and Continuous draft. To hide it, turn off **Word count in pane header** under **Settings › Editor**.
+
 The status bar counts the words in the selection (when there is one), the open scene, its chapter and the whole manuscript, and the binder shows the count beside every scene, chapter and part. A word is any run of characters between spaces that contains a letter or a digit, so formatting marks, scene breaks and dashes standing alone don't count, and "well—maybe" counts once.
 
 The inspector shows the scene's words against its goal, under **Goal**. For goals across the whole book and daily writing, see [Goals and progress](goals.md).

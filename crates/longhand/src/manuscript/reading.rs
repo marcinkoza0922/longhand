@@ -450,12 +450,6 @@ impl ReadingView {
         self.section.as_ref()?;
         self.new_child.clone()
     }
-
-    /// How far through it the page is, from 0 to 1; none if it is all in view.
-    pub(crate) fn progress(&self) -> Option<f32> {
-        let (max, at) = (self.list.max_offset_for_scrollbar().y, -self.list.scroll_px_offset_for_scrollbar().y);
-        (max > px(0.)).then(|| (at / max).clamp(0., 1.))
-    }
 }
 
 impl Focusable for ReadingView {

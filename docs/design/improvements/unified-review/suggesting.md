@@ -9,12 +9,16 @@ still reads “ran quickly” until the writer accepts.
 
 ## Toggle and scope
 
-- Offer **Editing** / **Suggesting** in the editorial toolbar and the
+- Offer an **Editing** / **Suggesting** switch in the editorial toolbar and the
   checked **Story › Suggesting** command. Default to Editing on every new
   editor session. Keep the choice local to the active editor. Neither
   persist it as a project setting nor share it between panes. Show
   **Suggesting** even if the editorial toolbar is hidden, with a way to
   switch back. Disable the toggle with an explanation on unsupported surfaces.
+- In Suggesting, hide the formatting toolbar and the TODO and Provisional
+  controls. Show **Suggest change…**, **Report issue…** and **Add to issue…**
+  directly in the editorial toolbar. Restore the writer’s toolbar choices
+  on return to Editing.
 - Support editable scene prose, the active inline scene of Continuous draft
   and the Notes body of an entry. Structured fields and other text controls
   use explicit **Suggest change…**. Reading mode has no feedback commands. Never intercept title, search, inspector or dialog
