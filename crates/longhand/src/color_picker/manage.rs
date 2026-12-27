@@ -79,13 +79,15 @@ impl Picker {
     pub(super) fn manage_button(&self, cx: &mut Context<Self>) -> Div {
         control(
             "manage-palette",
-            button("manage-palette", "Manage palette…").on_click(cx.listener(|p, _, w, cx| {
-                if p.quick {
-                    cx.emit(Custom::Manage);
-                } else {
-                    p.manage(w, cx);
-                }
-            })),
+            button("manage-palette", "Manage palette…")
+                .when(self.quick && !self.row, |button| button.w_full())
+                .on_click(cx.listener(|p, _, w, cx| {
+                    if p.quick {
+                        cx.emit(Custom::Manage);
+                    } else {
+                        p.manage(w, cx);
+                    }
+                })),
         )
     }
 

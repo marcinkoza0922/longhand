@@ -308,27 +308,26 @@ impl Render for Picker {
         if self.quick && !self.row {
             return v_flex()
                 .id("quick-colors")
-                .w(px(360.))
                 .max_h(px(340.))
                 .overflow_y_scrollbar()
                 .gap_2()
                 .p_2()
                 .text_sm()
-                .child(
+                .children((!highlight || self.inherit).then(|| {
                     h_flex()
                         .gap_2()
-                        .flex_wrap()
                         .children((!highlight).then_some(automatic))
                         .children((!highlight).then(|| {
                             div().text_color(cx.theme().muted_foreground).child("Follows theme")
                         }))
-                        .children(self.inherit.then_some(inherit)),
-                )
+                        .children(self.inherit.then_some(inherit))
+                }))
                 .child(self.swatch_rows(w, cx))
                 .child(self.manage_button(cx))
                 .child(
                     div().debug_selector(|| "custom-color".into()).child(
                         Button::new("custom-color")
+                            .w_full()
                             .label("Custom color…")
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(Custom::Pick))),
                     ),
