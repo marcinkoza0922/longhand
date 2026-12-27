@@ -5,13 +5,11 @@ or edit consecutive scenes in **Continuous draft**.
 
 ## Ways in
 
-- **Pane header.** The switcher highlights the active view. Narrow panes
-  group all four choices under **Views** or the current view's name.
-  [Split pane](../side-by-side.md) keeps the original document open alongside.
+- **Pane header.** Narrow panes group views under **Views** or the current
+  view's name. [Split pane](../side-by-side.md) keeps the original open.
 - **Binder.** **Manuscript** returns to the last view (initially Corkboard).
-  With named manuscripts, click the selected **Manuscript** tab for the
-  combined view. A manuscript, part or chapter opens in Continuous draft. Its chevron toggles children.
-  Filter by view name, “cards” for Corkboard or “read” for Continuous draft.
+  Click the selected **Manuscript** tab for the combined view. Folders open
+  in Continuous draft. Filter by view name, “cards” or “read”.
 - **Keys**. Press `Ctrl+Alt+V` (`leader v` in Helix and Vim), then `C`,
   `O`, `G` or `R`. Also available from View, the palette and Go to anything….
 - **Startup**: `corkboard` and `outline` are among [what opens with a
@@ -26,14 +24,10 @@ or edit consecutive scenes in **Continuous draft**.
 - **Selection** follows the binder, inspector and commands such as rename,
   delete, move and merge.
   Sections carry their own editable **synopsis** alongside custom fields.
-  Deleting a completely blank entry removes it immediately (with Undo in the
-  status bar); anything with content or children asks for confirmation first.
-- **Completed edits** go to the workspace (`StoryEvent::SceneMeta`) and
-  are written after the same pause as inspector edits. A card synopsis
-  updates as the writer types. Outline cells keep a local draft.
-- A view that is left keeps its scroll, selection and sorting; the sorting
-  is in the UI state too.
-- Scenes in no section are at the end, under **Unplaced**.
+  Blank entries delete immediately with Undo. Other deletions require confirmation.
+- Card synopses update while typing. Outline cells keep a local draft.
+  The workspace saves edits after the same pause as inspector edits.
+- Views retain scroll, selection and sorting. UI state stores sorting.
 
 ## Filtering scenes
 
@@ -72,13 +66,12 @@ The layout choices below and each view’s legend are kept in UI state
 
 ## Reading the plan
 
-Both planning views read one level at a time. The level switch uses the
-project's plural names. Start at the highest level with a synopsis, or scenes
-if there are no section synopses. Remember a level per scope. Opening a
-section from its row or card steps down to its children. The parent link
-returns to the enclosing selection. Changing layout carries the selection,
-scope and reading choices across. Both planning views share an inspector
-preference that starts closed, independent of the editor.
+Outline starts at the highest level with a synopsis, or scenes
+if there are no section synopses. It remembers a level per scope.
+The corkboard starts in **Contents** on entry or scope change. Overviews use
+the project's plural names. Open a section to see its children. The parent
+link selects that section again. Both views share selection, scope, text
+preferences and an inspector that starts closed independently of the editor.
 
 **Synopses** (`V`) offers **Titles only**, fields for this level and a
 searchable list of levels and top-level sections. Remember the field independently for each level.
@@ -89,13 +82,20 @@ the writer's earlier choice. Grouped boards and columns also show scenes.
 
 ## The corkboard
 
-Each row on the desk takes the height of its tallest card. Size changes
-the minimum width and spacing. A card contains the title, chosen text and
-word count. Sections also show their child count. Blank scene synopses
+In **Structure** and **Rows**, **Contents** shows the current folder’s direct
+children in binder order. Folder cards show their own synopsis, child count
+and draft words. **Synopses** and **Titles only** apply to both kinds of card.
+Choose **Scenes** to see all scenes, including **Unplaced** at the root.
+**Show in folder** opens a card’s actual parent and selects it. Filters,
+grouping and columns temporarily show scenes. Clearing the last override
+restores the chosen overview. Folding applies to overview headings.
+
+Each row takes the height of its tallest card. Size changes minimum width
+and spacing. Cards show title, chosen text and word count. Blank scene synopses
 can show the opening in italics. **Show scene metadata** adds health cues,
 clickable POV, status and threads, and goal progress. Each heading has a
-fold toggle, counts, drill-down, reading, add and delete actions. An empty
-chapter remains a drop target.
+fold toggle, counts, drill-down, reading, add and delete actions. Empty
+folders retain the parent link and **+** for creating a document or folder.
 
 - **Fold and unfold**: click a heading's chevron (`▸` / `▾`), press `Z` (or
   `Left` / `Right` on a selected heading), or use **Collapse** (`Shift+Z`)
@@ -103,7 +103,7 @@ chapter remains a drop target.
   show a single-row preview of hidden scenes or child sections (status dots,
   finding cues, `+N more`); click to expand, or click a chip to expand and
   select that item.
-- **Card level, sizes and Display**: pick **Parts**, **Chapters** or
+- **Card level, sizes and Display**: pick **Contents**, **Parts**, **Chapters** or
   **Scenes** in the toolbar (or **Display**), press `C` for **Compact**, `=`
   and `-` to step **Compact / Medium / Large**, and open **Display** for
   card size, **Color cards by** (`S`: None, Status, POV, Thread — a 3 px left
@@ -119,15 +119,16 @@ chapter remains a drop target.
 - **Multi-select**: `Shift+Click`, `Ctrl+Click` or `Ctrl+A` selects multiple
   scene cards and shows a batch bar (Status, POV, Move to chapter); dragging
   moves them together and `Escape` clears multi-selection first.
-- **Dragging and keys**: drag scenes or collapsed sections to reorder; in
-  grouped/Columns views, dragging into another Status, POV or Thread lane
+- **Dragging and keys**: drag a card to the left or right half
+  of a sibling to insert it before or after. Open the parent
+  to reorder deeper items. Keyboard moves use full sibling order even
+  under a filter. In grouped/Columns views, dragging into another Status, POV or Thread lane
   updates it. Arrows move across cards, `[` / `]` jump between section
   headings, `Backspace` steps up, and `Alt+Up`/`Alt+Down` or
   `Ctrl+Shift+Left`/`Right` reorder.
 
-**Display › Card details…** (`D`) shows checked fields, their order and move
-controls for the current card size. **More** holds collapse/new controls when
-a pane is narrow. Point for the full value and click to edit. The outline table shows all section fields below their rows.
+**Display › Card details…** (`D`) orders fields by card size. Point for the
+full value and click to edit. Narrow panes put folding under **More**.
 
 ## The outline
 
@@ -137,8 +138,7 @@ peer. **Titles only** drops the paragraph and bar. Left and right select the
 title or synopsis. **Table** in the content menu restores the columns.
 Column controls and sort shortcuts also enter the table.
 
-The table has selectable, editable container rows (acts, parts,
-chapters) and indented scene rows underneath, with the columns Scene, Status,
+The table shows editable folders and indented scenes with Scene, Status,
 POV, Synopsis, Goal, Words, Time and Threads.
 
 - **Navigation** uses the same chevrons, breadcrumbs and drill-down actions
@@ -177,12 +177,12 @@ POV, Synopsis, Goal, Words, Time and Threads.
 ## Reading
 
 **Continuous draft** shows a section or the whole novel on one editable page.
-Each file has a quiet title, or a heading for levels printed in the book.
+Printed levels show headings. Other files have quiet titles.
 [Chapter and scene templates](../../improvements/chapter-and-scene-templates.md)
-control the heading and the marker before each subsequent written scene.
-Continuous draft keeps empty child text files available for editing.
+control headings and scene breaks. Empty files stay editable.
 
-- Edit in place. Views of up to 20 children mount all editors on open.
+- Click **Manuscript** to clear scene selection and focus the whole draft.
+- Views of up to 20 children mount all editors on open.
   Larger views mount them on click. Each child keeps its own file, undo
   history, annotations and inspector details. `Up` on the first line or
   `Down` on the last steps into the neighbouring child.

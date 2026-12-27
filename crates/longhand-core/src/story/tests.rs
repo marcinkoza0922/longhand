@@ -107,7 +107,7 @@ fn the_sample_story_order() {
     assert_eq!(
         names(&s.timeline.story),
         [
-            // The flashback: first in story order, third in reading order.
+            // The flashback: first in story order, fifth in reading order.
             "s:the-summer-house",
             "e:the-affair",
             "e:mara-is-born",
@@ -116,15 +116,18 @@ fn the_sample_story_order() {
             "e:mara-arrives",
             "s:the-lantern",
             "e:supper-at-the-lantern",
+            "s:the-passenger-list",
+            "s:the-crossing",
             "s:the-audience",
             "e:the-audience-held",
+            "s:the-counterfoil",
             "s:the-letter",
             "e:mara-reads-the-letter",
             // Undated, depicted nowhere.
             "e:the-run-to-the-teeth",
         ]
     );
-    assert_eq!(s.timeline.story[0].reading, Some(2));
+    assert_eq!(s.timeline.story[0].reading, Some(4));
     assert_eq!(
         names(s.timeline.reading_order()),
         [
@@ -132,10 +135,13 @@ fn the_sample_story_order() {
             "e:mara-arrives",
             "s:the-lantern",
             "e:supper-at-the-lantern",
+            "s:the-passenger-list",
+            "s:the-crossing",
             "s:the-summer-house",
             "e:the-affair",
             "s:the-audience",
             "e:the-audience-held",
+            "s:the-counterfoil",
             "s:the-letter",
             "e:mara-reads-the-letter",
         ]
@@ -185,7 +191,7 @@ fn the_sample_knowledge() {
     let event = |id: &str| Step::Event(slug(id));
 
     let reading = Knowledge::build(Order::Reading, &s.timeline, &s.facts, &s.events, &s.reading, &s.calendars);
-    assert_eq!(reading.steps.len(), 6);
+    assert_eq!(reading.steps.len(), 9);
     use KnowledgeState::*;
     assert_eq!(state(&reading, father, "mara-voss", &scene("the-summer-house")), Unaware);
     assert_eq!(state(&reading, father, "mara-voss", &scene("the-audience")), Suspects);
@@ -200,7 +206,7 @@ fn the_sample_knowledge() {
     assert_eq!(state(&reading, debt, "mara-voss", &scene("the-lantern")), Suspects);
 
     let story = Knowledge::build(Order::Story, &s.timeline, &s.facts, &s.events, &s.reading, &s.calendars);
-    assert_eq!(story.steps.len(), 13);
+    assert_eq!(story.steps.len(), 16);
     // The reader learns it in the flashback, the first step in story order.
     assert_eq!(story.step_of(&scene("the-summer-house")), Some(1));
     assert_eq!(state(&story, father, "@reader", &scene("the-summer-house")), Knows);

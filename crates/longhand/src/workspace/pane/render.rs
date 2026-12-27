@@ -193,11 +193,7 @@ impl Workspace {
             };
             Some(doc.view())
         });
-        let title = if matches!(pane.target(), Some(BinderRef::Manuscript(_))) {
-            "Manuscript".to_owned()
-        } else {
-            self.pane_title(pane)
-        };
+        let title = self.header_title(pane, prose_header, cx);
         let compact = width < if prose.is_some() { px(850.) } else { px(560.) };
         let icons_only = prose.is_some() && width < px(575.);
         let divider_color = theme.border;
@@ -217,16 +213,7 @@ impl Workspace {
                 this.child(self.travel_button(true, cx))
                     .child(self.travel_button(false, cx))
             })
-            .child(
-                div()
-                    .id("pane-title")
-                    .when(!prose_header, |title| title.flex_1())
-                    .min_w_0()
-                    .truncate()
-                    .pl_1()
-                    .tooltip(crate::keys::tip(title.clone()))
-                    .child(title),
-            )
+            .child(title)
             .children(prose)
             .when(prose_header, |row| row.child(div().flex_1()))
             .when(!pane.is_saved(), |this| {

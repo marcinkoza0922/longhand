@@ -52,7 +52,7 @@ impl Header {
             content,
         } = self;
         let narrow = width < px(if has_columns { 360. } else { 460. });
-        let small = width < px(320.);
+        let small = width < px(320.) && view_options.is_none();
         let mut attach = |button: AnyElement, kinds: &[Kind]| {
             let menu = popup.take_if(|(k, _)| kinds.contains(k));
             div().relative().flex_none().child(button).children(menu.map(|(_, menu)| menu)).into_any_element()

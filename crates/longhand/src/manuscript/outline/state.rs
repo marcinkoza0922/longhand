@@ -96,6 +96,7 @@ impl OutlineView {
 
     pub(super) fn controls(&self) -> Controls<'_> {
         Controls {
+            contents: false,
             overview: &self.overview,
             book: &self.manuscript,
             level: self.overview.level(&self.manuscript),
@@ -147,6 +148,7 @@ impl PlanningView for OutlineView {
         self.table = matches!(choice, Choice::Table);
         let mut map_selection = was_table && !self.table;
         match choice {
+            Choice::Contents => return,
             Choice::Jump(id) => {
                 self.reveal_section(&id, cx);
                 return;

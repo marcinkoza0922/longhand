@@ -1,7 +1,7 @@
 //! Check knowledge in the live inspector, preview a move, then review a
 //! changed scene without letting an old comparison acknowledge newer text.
 
-use gpui::{Modifiers, MouseButton, TestAppContext, point, px};
+use gpui::TestAppContext;
 use longhand_core::story::continuity::Answer;
 use longhand_core::story::records::{Anchor, Change, CharacterStates, Fact, KnowledgeState, READER, RecordRef};
 
@@ -69,7 +69,10 @@ fn follows_the_selection_and_opens_evidence_and_fact(cx: &mut TestAppContext) {
 fn preview_cancels_then_confirms_one_undoable_move(cx: &mut TestAppContext) {
     let mut book = novel(cx);
     let old = book.order();
-    book.keys("ctrl-alt-v c ctrl-alt-i right alt-up");
+    book.keys("ctrl-alt-v c");
+    book.keys("ctrl-alt-i");
+    book.click("drill-chapter-1");
+    book.keys("home right alt-up");
     assert!(book.drawn("continuity-preview"));
     assert_eq!(book.order(), old);
     book.keys("escape");
@@ -92,18 +95,22 @@ fn a_drop_and_move_to_check_the_same_reveal(cx: &mut TestAppContext) {
     let mut book = novel(cx);
     let old = book.order();
     book.keys("ctrl-alt-v c");
-    let from = book.cx.debug_bounds("card-untitled-scene").unwrap().center();
-    let over = book.cx.debug_bounds("card-storm").unwrap();
-    let to = point(over.right() - px(20.), over.center().y);
-    book.cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
-    book.cx.simulate_mouse_move(from + point(px(6.), px(0.)), MouseButton::Left, Modifiers::none());
-    book.cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::none());
-    book.cx.run_until_parked();
-    book.cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
-    book.cx.run_until_parked();
-    assert!(book.drawn("continuity-preview"));
+    let move_chapter = |book: &mut Novel<'_>| {
+        super::reorder::drag(book, "card-section-chapter-1", "card-section-chapter-2", true, false);
+        assert!(book.drawn("continuity-preview"));
+        assert_eq!(book.order(), old);
+    };
+    move_chapter(&mut book);
+    book.keys("escape");
+    assert!(!book.drawn("undo-binder"));
+    move_chapter(&mut book);
+    book.keys("enter");
+    assert_eq!(book.order(), ["storm", "untitled-scene", "harbour"]);
+    assert_eq!(book.selected(), Some(BinderRef::Section(slug("chapter-1"))));
+    book.click("undo-binder");
     assert_eq!(book.order(), old);
-    book.keys("escape home");
+    assert!(!book.drawn("undo-binder"));
+    book.keys("home enter home");
     book.cx.dispatch_action(crate::workspace::MoveTo);
     book.cx.run_until_parked();
     book.type_text("Chapter 2");
@@ -153,7 +160,9 @@ fn track_review_and_confirm_only_the_text_seen(cx: &mut TestAppContext) {
 fn a_different_statement_invalidates_the_move_preview(cx: &mut TestAppContext) {
     let mut book = novel(cx);
     let old = book.order();
-    book.keys("ctrl-alt-v c right alt-up");
+    book.keys("ctrl-alt-v c");
+    book.click("drill-chapter-1");
+    book.keys("home right alt-up");
     assert!(book.drawn("continuity-preview"));
     book.workspace.update(book.cx, |ws, cx| {
         let mut fact = ws.project.record::<Fact>(&slug("the-secret")).unwrap().clone();

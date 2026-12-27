@@ -166,13 +166,13 @@ words = 12345
     assert_eq!(p.effective_stage(p.manuscript_of(&chapter).map(|s| &s.id)), crate::levels::Stage::Editing);
     let mut p = Project::open(dir.path()).unwrap();
     assert_eq!(export(&p, Some(&new)).chapters.len(), 2);
-    assert_eq!(export(&p, Some(&first)).chapters.len(), 1);
+    assert_eq!(export(&p, Some(&first)).chapters.len(), 3);
     assert_eq!(a.word_count() + b.word_count(), p.manuscript_word_count());
     p.change_levels(&LevelChange::Manuscript { level: slug("manuscript"), on: false }).unwrap();
     let p = Project::open(dir.path()).unwrap();
     assert_eq!(p.manifest.format, crate::manifest::REVIEW_FORMAT);
     assert!(p.manifest.manuscript.books.is_empty());
-    assert_eq!(export(&p, None).chapters.len(), 3);
+    assert_eq!(export(&p, None).chapters.len(), 5);
 }
 
 fn check_packages(first: &Book, sequel: &Book) {

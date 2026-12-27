@@ -9,6 +9,9 @@ use gpui::{Modifiers, MouseButton, ScrollDelta, ScrollEvent, TestAppContext, Vis
 use longhand_core::{Project, Slug};
 
 use super::{editor_text, init, open, select, setup};
+use super::toolbar::click;
+use gpui::Focusable as _;
+use crate::binder::ManuscriptView;
 use crate::binder::BinderRef;
 use crate::config::{CaretBlink, Config, EditorConfig};
 use crate::editor::arrival::ARRIVAL_DURATION;
@@ -21,6 +24,29 @@ fn draw(cx: &mut VisualTestContext) {
     cx.update(|window, cx| window.draw(cx).clear(cx));
     cx.run_until_parked();
     cx.update(|window, cx| window.draw(cx).clear(cx));
+}
+
+#[gpui::test]
+fn manuscript_row_returns_focus_to_the_whole_draft(cx: &mut TestAppContext) {
+    let (_dir, _, workspace, cx) = setup(cx);
+    cx.update(|window, _| window.activate_window());
+    cx.simulate_resize(size(px(1100.), px(700.)));
+    workspace.update(cx, |ws, _| ws.manuscript_doc.last = ManuscriptView::Reading);
+    click("binder-group:manuscript", cx);
+    click("reading-editor-untitled-scene", cx);
+    assert!(workspace.read_with(cx, |ws, _| ws.pane.story_selection.is_some()));
+
+    click("binder-group:manuscript", cx);
+    workspace.update_in(cx, |ws, window, cx| {
+        let Some(crate::manuscript::ManuscriptDoc::Reading(view)) = ws.manuscript() else {
+            panic!("expected Continuous draft");
+        };
+        assert!(view.read(cx).focus_handle(cx).is_focused(window));
+        assert!(ws.pane.story_selection.is_none());
+        assert_eq!(ws.binder.read(cx).selected_item().unwrap().id, crate::binder::MANUSCRIPT.id());
+    });
+    click("reading-editor-untitled-scene", cx);
+    assert!(workspace.read_with(cx, |ws, _| ws.pane.story_selection.is_some()));
 }
 
 #[gpui::test]

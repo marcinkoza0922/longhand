@@ -9,7 +9,6 @@ use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::num::LossyFrom;
 
-use super::dragging::DraggedCard;
 use super::options::{card_stripe, status_color};
 use super::{Corkboard, PADDING};
 use crate::manuscript::ItemRef;
@@ -269,8 +268,7 @@ impl Corkboard {
             }
         });
 
-        let (click_id, drop_id, tray_sel, more_sel) = (
-            parent_id.clone(),
+        let (click_id, tray_sel, more_sel) = (
             parent_id.clone(),
             format!("board-folded-hint-{parent_id}"),
             format!("board-folded-hint-more-{parent_id}"),
@@ -315,12 +313,7 @@ impl Corkboard {
                     this.focus.focus(window, cx);
                     this.toggle_collapsed(&click_id, cx);
                 }))
-                .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedCard>, _, cx| {
-                    if event.bounds.contains(&event.event.position) {
-                        let drag = event.drag(cx).kind.clone();
-                        this.drag_over_chapter(&drag, &drop_id, cx);
-                    }
-                }))
+
                 .into_any_element(),
         )
     }

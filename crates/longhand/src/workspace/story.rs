@@ -116,6 +116,7 @@ impl Workspace {
             | StoryEvent::MountEditor { .. }
             | StoryEvent::NewChildSection { .. }
             | StoryEvent::ScopeSection(_)
+            | StoryEvent::ShowInFolder(_)
             | StoryEvent::SectionSynopsis { .. }
             | StoryEvent::RenameSection { .. }
             | StoryEvent::AddItem { .. }
@@ -131,8 +132,7 @@ impl Workspace {
             | StoryEvent::BatchSceneMeta(_)
             | StoryEvent::PlaceScene { .. }
             | StoryEvent::PlaceScenes { .. }
-            | StoryEvent::MoveSectionBeside { .. }
-            | StoryEvent::MoveSectionInto { .. }
+            | StoryEvent::ReorderCards(_)
             | StoryEvent::InsertScene { .. }
             | StoryEvent::DuplicateScene(_)
             | StoryEvent::PickForScene(_)
@@ -161,6 +161,7 @@ impl Workspace {
             StoryEvent::ScopeSection(section) => {
                 self.scope_manuscript(section.clone(), window, cx);
             }
+            StoryEvent::ShowInFolder(item) => self.show_in_folder(item, window, cx),
             StoryEvent::SectionSynopsis { section, synopsis } => {
                 self.section_synopsis_edited(section, synopsis, cx);
             }
@@ -248,14 +249,7 @@ impl Workspace {
             StoryEvent::PlaceScenes { scenes, section, at } => {
                 self.place_scenes(scenes, section, *at, window, cx);
             }
-            StoryEvent::MoveSectionBeside { section, beside, after } => {
-                let landing = Landing::Beside { section: beside.clone(), after: *after };
-                self.land(&BinderRef::Section(section.clone()), landing, window, cx);
-            }
-            StoryEvent::MoveSectionInto { section, parent } => {
-                let landing = Landing::Into(parent.clone());
-                self.land(&BinderRef::Section(section.clone()), landing, window, cx);
-            }
+            StoryEvent::ReorderCards(movement) => self.reorder_cards(movement, window, cx),
             StoryEvent::InsertScene { section, at } => {
                 self.insert_scene_at(section, *at, window, cx);
             }

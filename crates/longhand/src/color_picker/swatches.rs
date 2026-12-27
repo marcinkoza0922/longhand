@@ -1,6 +1,9 @@
 //! Named choices and distinct recent colors, with retained keyboard focus.
 use super::*;
-use longhand_core::color_palette::ColorPalette;
+use longhand_core::color_palette::{ColorPalette, SWATCHES};
+
+const SIDE: Rems = rems(2.5);
+const GAP: Rems = rems(0.25);
 
 pub(super) struct Swatch {
     id: String,
@@ -62,36 +65,38 @@ pub(super) fn build(
     }
     rows
 }
+pub(super) fn chip(color: Color, checked: bool, cx: &App) -> Div {
+    let mark = if color.is_dark() { Color::WHITE } else { Color::BLACK };
+    div()
+        .rounded_sm()
+        .border_1()
+        .border_color(cx.theme().border)
+        .bg(crate::theme::hsla(color))
+        .text_color(crate::theme::hsla(mark))
+        .text_center()
+        .children(checked.then_some("✓"))
+}
+
 impl Picker {
     pub(super) fn swatch_rows(&self, w: &Window, cx: &mut Context<Self>) -> Div {
-        let selected = match self.state.candidate {
-            Choice::Automatic => "Automatic".into(),
-            Choice::Mixed => "Mixed".into(),
-            Choice::Inherit => "Inherit".into(),
-            Choice::Rgb(c) => self
-                .swatches
-                .iter()
-                .find(|s| s.color.to_hex() == c.to_hex())
-                .map_or_else(|| c.to_hex().to_uppercase(), |s| s.label.clone()),
-        };
-        let focused = self
-            .swatches
-            .iter()
-            .find(|s| s.focus.is_focused(w))
-            .map(|s| s.label.clone());
-        let mut rows = v_flex().gap_1().child(
-            div()
-                .h_5()
-                .truncate()
-                .child(self.hovered.clone().or(focused).unwrap_or(selected)),
-        );
+        let label = self.hovered.clone().or_else(|| {
+            (self.state.candidate == Choice::Mixed).then(|| "Mixed".to_owned())
+        });
+        let quick = self.quick && !self.row;
+        let mut rows = v_flex().gap_1();
+        if !quick {
+            rows = rows.child(div().h_5().truncate().children(label.clone()));
+        }
         let title = if self.project {
             "Project colors"
         } else {
             "Longhand colors"
         };
         for (recent, title) in [(false, title), (true, "Recent")] {
-            let mut grid = h_flex().gap_1().flex_wrap();
+            let mut grid = h_flex().gap(GAP).flex_wrap().when(quick, |grid| {
+                let columns = u16::try_from(SWATCHES.len()).expect("built-in palette fits in u16");
+                grid.max_w((SIDE + GAP) * f32::from(columns) - GAP)
+            });
             let mut any = false;
             for (index, s) in self.swatches.iter().enumerate().filter(|(_, s)| s.recent == recent) {
                 any = true;
@@ -99,10 +104,10 @@ impl Picker {
                 let label = s.label.clone();
                 let selector = format!("swatch-{}", s.label.split(" · ").next().unwrap_or_default());
                 let checked = matches!(self.state.candidate,Choice::Rgb(rgb) if rgb.to_hex()==c.to_hex());
-                let mark = if c.is_dark() { Color::WHITE } else { Color::BLACK };
                 grid = grid.child(
                     div()
                         .id(SharedString::from(format!("swatch-{}", s.id)))
+                        .flex_none()
                         .debug_selector(move || selector.clone())
                         .on_hover(cx.listener(move |p, hover: &bool, _, cx| {
                             p.hovered = hover.then(|| label.clone());
@@ -112,21 +117,10 @@ impl Picker {
                             Button::new(SharedString::from(s.id.clone()))
                                 .track_focus(&s.focus)
                                 .compact()
-                                .w_10()
-                                .h_10()
+                                .size(SIDE)
                                 .accessibility_label(s.label.clone())
                                 .tooltip(s.label.clone())
-                                .child(
-                                    div()
-                                        .size_6()
-                                        .rounded_sm()
-                                        .border_1()
-                                        .border_color(cx.theme().border)
-                                        .bg(crate::theme::hsla(c))
-                                        .text_color(crate::theme::hsla(mark))
-                                        .text_center()
-                                        .children(checked.then_some("✓")),
-                                )
+                                .child(chip(c, checked, cx).size_6())
                                 .on_click(cx.listener(move |p, _, w, cx| {
                                     p.state.choose(Choice::Rgb(c), c);
                                     p.sync(w, cx);
@@ -161,7 +155,11 @@ impl Picker {
                 }
             }
             if any {
-                rows = rows.child(div().text_xs().child(title)).child(grid);
+                let heading = h_flex().gap_2().text_xs().child(title)
+                    .when(quick && !recent, |heading| {
+                        heading.child(div().flex_1().min_w_0().truncate().children(label.clone()))
+                    });
+                rows = rows.child(heading).child(grid);
             }
         }
         rows

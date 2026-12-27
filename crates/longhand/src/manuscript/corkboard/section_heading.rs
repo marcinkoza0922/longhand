@@ -26,7 +26,6 @@ impl Corkboard {
         let target = ItemRef::Section(id.clone());
         let selected = self.selected.as_ref() == Some(&target);
         let folded = !self.manuscript.planning.filters.active() && self.collapsed.contains(&id);
-        let marked = self.dragging.drop.as_ref().is_some_and(|d| d.mark == Mark::Into(id.clone()));
         let top = section.depth == 0 && !section.holds_scenes;
         let group_name = SharedString::from(format!("board-sec-{id}"));
         let (toggle_id, select_target, drill_id, read_id) = (id.clone(), target.clone(), id.clone(), id.clone());
@@ -35,7 +34,6 @@ impl Corkboard {
         let syn_input = editing.and_then(|e| e.render_synopsis(Some(px(64.)), cx));
         let board = cx.entity().downgrade();
         let sec_for_menu = section.clone();
-        let drop_id = id.clone();
 
         let title_el = match title_input {
             Some(input) => input,
@@ -72,8 +70,7 @@ impl Corkboard {
             .gap_2()
             .items_center()
             .rounded_sm()
-            .when(marked, |row| row.bg(cx.theme().drop_target))
-            .when(selected && !marked, |this| this.bg(list_active.opacity(0.38)))
+            .when(selected, |this| this.bg(list_active.opacity(0.38)))
             .child(
                 div()
                     .id(SharedString::from(format!("board-toggle-{toggle_id}")))
@@ -159,12 +156,7 @@ impl Corkboard {
                         cx,
                     )),
             )
-            .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedCard>, _, cx| {
-                if event.bounds.contains(&event.event.position) {
-                    let drag = event.drag(cx).kind.clone();
-                    this.drag_over_chapter(&drag, &drop_id, cx);
-                }
-            }))
+
             .context_menu(move |menu, _, cx| {
                 if let Some(b) = board.upgrade() {
                     b.read(cx).section_context_menu(&sec_for_menu, menu, board.clone())

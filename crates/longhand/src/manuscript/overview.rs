@@ -30,6 +30,28 @@ fn key(level: Option<&Slug>) -> String {
 }
 
 impl Overview {
+    pub fn follow_text(&mut self, other: Self) {
+        self.contents.extend(other.contents);
+        self.returning = other.returning;
+    }
+
+    pub fn choose_contents_text(&mut self, field: String) {
+        self.returning = None;
+        self.contents.insert("/contents".into(), field);
+    }
+
+    fn contents_text(&self) -> (String, String) {
+        if self.contents.get("/contents").is_some_and(|s| s == "titles") {
+            ("titles".into(), "Titles only".into())
+        } else {
+            ("synopsis".into(), "Synopses".into())
+        }
+    }
+
+    pub fn contents_body(&self) -> Body {
+        if self.contents_text().0 == "titles" { Body::Titles } else { Body::Synopsis }
+    }
+
     pub fn load(state: &toml::Table) -> Self {
         let map = |name: &str| {
             state
@@ -187,6 +209,7 @@ impl Manuscript {
 
 #[derive(Clone)]
 pub enum Choice {
+    Contents,
     Level(Option<Slug>),
     Text(String),
     Table,
@@ -200,6 +223,7 @@ pub trait PlanningView: Host + EventEmitter<StoryEvent> {
 }
 
 pub struct Controls<'a> {
+    pub contents: bool,
     pub overview: &'a Overview,
     pub book: &'a Manuscript,
     pub level: Option<&'a Slug>,
@@ -208,14 +232,19 @@ pub struct Controls<'a> {
 }
 
 impl Controls<'_> {
+    fn text(&self) -> (String, String) {
+        if self.contents { self.overview.contents_text() } else { self.overview.content(self.book, self.level) }
+    }
+
     pub fn label(&self) -> String {
-        if self.table { "Table".into() } else { self.overview.content(self.book, self.level).1 }
+        if self.table { "Table".into() } else { self.text().1 }
     }
 
     pub fn menu<V: PlanningView>(&self, menu: &Dropdown, cx: &mut Context<V>) -> AnyElement {
-        let current = self.overview.content(self.book, self.level).0;
+        let current = self.text().0;
         let mut rows: Vec<_> = Overview::choices(self.book, self.level)
             .into_iter()
+            .filter(|(key, _)| !self.contents || matches!(key.as_str(), "synopsis" | "titles"))
             .map(|(key, name)| {
                 let selected = !self.table && current == key;
                 Row::new(name, Choice::Text(key)).checked(selected)
@@ -224,11 +253,16 @@ impl Controls<'_> {
         if V::OUTLINE {
             rows.push(Row::new("Table", Choice::Table).checked(self.table));
         }
-        if self.can_choose_level() {
+        if self.can_choose_level::<V>() {
+            if !V::OUTLINE {
+                let mut row = Row::new("Show Contents", Choice::Contents).checked(self.contents);
+                row.separator = true;
+                rows.push(row);
+            }
             for (i, b) in self.book.board_levels.iter().enumerate() {
                 let mut row = Row::new(format!("Show {}", b.plural), Choice::Level(b.level.clone()))
-                    .checked(!self.table && self.level == b.level.as_ref());
-                row.separator = i == 0;
+                    .checked(!self.table && !self.contents && self.level == b.level.as_ref());
+                row.separator = V::OUTLINE && i == 0;
                 rows.push(row);
             }
         }
@@ -251,12 +285,12 @@ impl Controls<'_> {
         )
     }
 
-    fn can_choose_level(&self) -> bool {
-        !self.grouped && !self.book.planning.filters.active() && self.book.board_levels.len() > 1
+    fn can_choose_level<V: PlanningView>(&self) -> bool {
+        !self.grouped && !self.book.planning.filters.active() && (!V::OUTLINE || self.book.board_levels.len() > 1)
     }
 
     pub fn switcher<V: PlanningView>(&self, cx: &mut Context<V>) -> Option<AnyElement> {
-        if self.table || !self.can_choose_level() {
+        if self.table || !self.can_choose_level::<V>() {
             return None;
         }
         let theme = cx.theme();
@@ -274,22 +308,23 @@ impl Controls<'_> {
                 .gap(px(1.))
                 .rounded(theme.radius)
                 .bg(theme.muted.opacity(0.5))
-                .children(self.book.board_levels.iter().map(|entry| {
-                    let active = self.level == entry.level.as_ref();
-                    let key = entry.level.as_ref().map_or("scenes", Slug::as_str);
+                .children((!V::OUTLINE).then_some(("contents", "Contents", Choice::Contents, self.contents))
+                    .into_iter().chain(self.book.board_levels.iter().map(|entry| {
+                        let key = entry.level.as_ref().map_or("scenes", Slug::as_str);
+                        (key, entry.plural.as_str(), Choice::Level(entry.level.clone()), !self.contents && self.level == entry.level.as_ref())
+                    })).map(|(key, label, choice, active)| {
                     let selector = format!("{name}-level-{key}");
-                    let level = entry.level.clone();
                     let btn = Button::new(SharedString::from(selector.clone()))
                         .xsmall()
                         .compact()
                         .ghost()
-                        .label(entry.plural.clone())
+                        .label(label.to_owned())
                         .selected(active)
                         .when(active, |b| b.bg(theme.list_active).text_color(theme.foreground).font_semibold())
                         .when(!active, |b| b.text_color(theme.muted_foreground))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.focus_handle(cx).focus(window, cx);
-                            this.choose(Choice::Level(level.clone()), cx);
+                            this.choose(choice.clone(), cx);
                         }));
                     div().debug_selector(move || selector.clone()).flex_none().child(btn)
                 }))

@@ -86,10 +86,8 @@ pub enum StoryEvent {
     PlaceScene { scene: Slug, section: Slug, at: usize },
     /// Multiple selected cards were dropped together into a section at `at`.
     PlaceScenes { scenes: Vec<Slug>, section: Slug, at: usize },
-    /// A collapsed section card was dragged before or after another section.
-    MoveSectionBeside { section: Slug, beside: Slug, after: bool },
-    /// A collapsed section card was dragged into a parent container section.
-    MoveSectionInto { section: Slug, parent: Slug },
+    /// A structural drop, resolved again against the current binder.
+    ReorderCards(crate::manuscript::corkboard::reorder::CardMove),
     /// Insert a new scene directly in `section` at `at` (e.g. ghost card or context menu).
     InsertScene { section: Slug, at: usize },
     /// Duplicate a scene (prose and metadata) right after it in its section.
@@ -110,6 +108,7 @@ pub enum StoryEvent {
     /// Navigate Outline or Corkboard up to a parent container (`None` = Project)
     /// or drill down into a specific container section (`Some(id)`).
     ScopeSection(Option<Slug>),
+    ShowInFolder(crate::manuscript::ItemRef),
     /// A section's synopsis was edited in Outline or Corkboard.
     SectionSynopsis { section: Slug, synopsis: String },
     /// A section's title was edited inline in Outline.

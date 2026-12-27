@@ -95,6 +95,14 @@ fn custom_pen_paints_multiple_strokes_and_merges_overlaps(cx: &mut TestAppContex
     let (_dir, _root, ws, cx) = setup_with_root(cx);
     cx.simulate_input("Dear Mara");
     click("highlight-color", cx);
+    let first = cx.debug_bounds("swatch-Ink").unwrap();
+    let last = cx.debug_bounds("swatch-Rose").unwrap();
+    assert_eq!(first.top(), last.top());
+    for id in ["manage-palette", "custom-color"] {
+        let action = cx.debug_bounds(id).unwrap();
+        assert_eq!(action.left(), first.left());
+        assert_eq!(action.right(), last.right());
+    }
     click("custom-color", cx);
     cx.simulate_input("#123456");
     click("apply-color", cx);
@@ -119,6 +127,11 @@ fn project_palette_and_recent_colors_follow_successful_choices(cx: &mut TestAppC
         let row = colors.first_mut().unwrap();
         row.name = "Revision".into();
         row.hex = "#123456".into();
+        let mut extra = row.clone();
+        extra.name = "Extra".into();
+        extra.id = ColorPalette::default().new_id(&extra.name);
+        extra.hex = "#ABCDEF".into();
+        colors.push(extra);
         ws.project
             .set_color_palette(
                 &ColorPalette::default(),
@@ -132,6 +145,12 @@ fn project_palette_and_recent_colors_follow_successful_choices(cx: &mut TestAppC
         ws.refresh_palette(cx);
     });
     click("fmt-color", cx);
+    let first = cx.debug_bounds("swatch-Revision").unwrap();
+    let last = cx.debug_bounds("swatch-Rose").unwrap();
+    let extra = cx.debug_bounds("swatch-Extra").unwrap();
+    assert_eq!(first.top(), last.top());
+    assert_eq!(first.left(), extra.left());
+    assert!(extra.top() > first.top());
     click("swatch-Revision", cx);
     assert_eq!(editor_text(&ws, cx), "Dear [Mara]{.run color=#123456}");
     cx.simulate_keystrokes("ctrl-z");

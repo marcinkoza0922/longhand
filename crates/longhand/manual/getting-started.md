@@ -45,7 +45,7 @@ When you return to a novel, Longhand opens the item you had open, with the curso
 ## The sample novel
 <!-- keywords: example, demo, tutorial, tour, try out, Harbour, reset sample -->
 
-To see what a novel looks like in Longhand before you have one of your own, choose **Open the sample novel** on the welcome screen or in the **Help** menu. It opens "Harbour": five scenes with their characters and places, a timeline in a calendar of its own, threads, facts and issues, comments and suggestions, and some weeks of writing sessions.
+To see what a novel looks like in Longhand before you have one of your own, choose **Open the sample novel** on the welcome screen or in the **Help** menu. It opens "Harbour" with eight scenes in four chapters, characters and places, a timeline in a calendar of its own, threads, facts and issues, comments and suggestions, and some weeks of writing sessions.
 
 Try commands and edit the sample freely. Longhand keeps your changes between visits. To start over, run **Reset sample novel…** from the [command palette](keyboard.md#the-command-palette). Resetting permanently deletes your changes and the sample’s history. Your other projects are unaffected.
 
@@ -77,6 +77,11 @@ Longhand remembers which panels were shown, and their sizes, the next time you o
 <!-- keywords: split view, splits, two panes, second pane, beside, tabs, look up a character while writing -->
 
 Choose **Split pane** above your first scene. Pick **Corkboard** or **Outline** to open it on the right, with the scene still on the left. **Choose document…** searches by name. You can also use **View › Split Pane…**.
+
+On the corkboard, double-click a chapter to see its documents. Press
+`Backspace` to return to the chapter card. Drag it to the left or right
+half of another chapter card to place it before or after that chapter.
+Choose **Project** in the breadcrumbs, then **Scenes** to see every scene.
 
 You can open a particular item directly in the other pane.
 

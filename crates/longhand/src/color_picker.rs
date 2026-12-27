@@ -31,7 +31,7 @@ mod state;
 mod swatches;
 use crate::editor::draft::Screen;
 use gpui_kit::component::{
-    ActiveTheme as _, WindowExt as _,
+    ActiveTheme as _, Selectable as _, WindowExt as _,
     button::{Button, ButtonVariants as _},
     h_flex,
     input::{Input, InputEvent, InputState},
@@ -254,15 +254,31 @@ impl Render for Picker {
             return self.management(w, cx).into_any_element();
         }
         let highlight = matches!(self.sample.target, Target::Highlight);
+        let theme = longhand_theme::derive::Resolved::new(crate::theme::active(cx));
+        let color = match self.sample.target {
+            Target::Text => theme.foreground,
+            Target::Background => theme.page,
+            Target::Highlight => Color::parse(crate::editor::draft::GOLD).expect("Gold is RGB"),
+        };
+        let hex = color.to_hex().to_uppercase();
+        let selected = self.state.candidate == Choice::Automatic;
         let automatic = Button::new("automatic")
-            .label(if highlight { "Gold" } else { "Automatic" })
-            .on_click(cx.listener(|p, _, w, cx| {
-                let theme = longhand_theme::derive::Resolved::new(crate::theme::active(cx));
-                let color = match p.sample.target {
-                    Target::Text => theme.foreground,
-                    Target::Background => theme.page,
-                    Target::Highlight => Color::parse(crate::editor::draft::GOLD).expect("Gold is RGB"),
-                };
+            .when(highlight, |button| button.label("Gold"))
+            .when(!highlight, |button| {
+                button
+                    .selected(selected)
+                    .toggled(selected)
+                    .accessibility_label(format!("Automatic, {hex}, follows theme"))
+                    .tooltip("This color changes when you switch themes.")
+                    .child("Automatic")
+                    .child(
+                        swatches::chip(color, selected, cx)
+                            .size_4()
+                            .line_height(px(14.)),
+                    )
+                    .child(hex)
+            })
+            .on_click(cx.listener(move |p, _, w, cx| {
                 let choice = if matches!(p.sample.target, Target::Highlight) {
                     Choice::Rgb(color)
                 } else {
@@ -292,23 +308,26 @@ impl Render for Picker {
         if self.quick && !self.row {
             return v_flex()
                 .id("quick-colors")
-                .w(px(360.))
                 .max_h(px(340.))
                 .overflow_y_scrollbar()
                 .gap_2()
                 .p_2()
                 .text_sm()
-                .child(
+                .children((!highlight || self.inherit).then(|| {
                     h_flex()
                         .gap_2()
                         .children((!highlight).then_some(automatic))
-                        .children(self.inherit.then_some(inherit)),
-                )
+                        .children((!highlight).then(|| {
+                            div().text_color(cx.theme().muted_foreground).child("Follows theme")
+                        }))
+                        .children(self.inherit.then_some(inherit))
+                }))
                 .child(self.swatch_rows(w, cx))
                 .child(self.manage_button(cx))
                 .child(
                     div().debug_selector(|| "custom-color".into()).child(
                         Button::new("custom-color")
+                            .w_full()
                             .label("Custom color…")
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(Custom::Pick))),
                     ),
@@ -381,6 +400,7 @@ impl Render for Picker {
             .child(
                 h_flex()
                     .gap_2()
+                    .flex_wrap()
                     .justify_end()
                     .children((!self.row).then_some(automatic))
                     .children((!self.row && self.inherit).then_some(inherit))

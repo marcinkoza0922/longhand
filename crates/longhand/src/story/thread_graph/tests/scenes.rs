@@ -19,11 +19,15 @@ fn fit_and_word_spacing_include_filtered_scenes_and_resize(cx: &mut TestAppConte
         let pacing = &v.model.pacing[&slug("the-inheritance")];
         assert_eq!(
             pacing.longest,
-            Some((0, 2, Gap { scenes: 1, words: project.scene_word_count(&slug("the-lantern")) }))
+            Some((0, 4, Gap {
+                scenes: 3,
+                words: ["the-lantern", "the-passenger-list", "the-crossing"]
+                    .iter().map(|id| project.scene_word_count(&slug(id))).sum(),
+            }))
         );
         let subplot = &v.model.pacing[&slug("smuggling-ring")];
-        assert_eq!(subplot.last, Some(1));
-        assert_eq!(subplot.since.scenes, 3);
+        assert_eq!(subplot.last, Some(6));
+        assert_eq!(subplot.since.scenes, 1);
         assert_eq!(subplot.missing, ["The Admiralty"]);
         let tip = &v.model.events[&slug("untitled-scene")].tooltip;
         assert!(tip.contains("Inherited from event “Mara arrives"));
@@ -49,7 +53,7 @@ fn fit_and_word_spacing_include_filtered_scenes_and_resize(cx: &mut TestAppConte
     view.read_with(cx, |v, _| {
         assert!(!v.model.columns[1].matches);
         assert!((v.model.columns[2].left - before).abs() < 0.1);
-        assert_eq!(v.model.pacing[&slug("smuggling-ring")].last, Some(1));
+        assert_eq!(v.model.pacing[&slug("smuggling-ring")].last, Some(6));
     });
     press(cx, "+ +");
     assert!(view.read_with(cx, |v, _| v.has_map()));
@@ -145,10 +149,13 @@ fn unplaced_scenes_are_visible_but_have_no_pacing_distance() {
     );
     let id = slug("smuggling-ring");
     let report = &model.pacing[&id];
-    assert_eq!(report.count, 2);
-    assert_eq!(report.last, Some(0));
-    assert_eq!(report.since.scenes, 3);
-    assert!(report.longest.is_none());
+    assert_eq!(report.count, 5);
+    assert_eq!(report.last, Some(5));
+    assert_eq!(report.since.scenes, 1);
+    assert_eq!(report.longest, Some((2, 5, Gap {
+        scenes: 2,
+        words: project.scene_word_count(&slug("the-summer-house")) + project.scene_word_count(&slug("the-audience")),
+    })));
     let node = model.graph.find(&loose, Some(&id)).unwrap();
     assert!(!model.graph.edges.iter().any(|edge| edge.kind == EdgeKind::Thread && edge.to == node));
 }

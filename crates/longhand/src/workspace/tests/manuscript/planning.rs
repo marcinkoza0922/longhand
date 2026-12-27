@@ -37,7 +37,7 @@ fn novel(cx: &mut TestAppContext) -> Novel<'_> {
 }
 
 impl Novel<'_> {
-    fn pick(&mut self, key: &str, label: &str) {
+    pub(super) fn pick(&mut self, key: &str, label: &str) {
         self.keys(key);
         self.type_text(label);
         assert!(self.drawn("planning-dropdown"), "{key} opens a dropdown for {label}");
@@ -53,6 +53,7 @@ fn filters_combine_follow_the_view_and_leave_read_and_the_book_alone(cx: &mut Te
     let mut book = novel(cx);
     let order = book.order();
     book.keys("ctrl-alt-v c");
+    book.click("board-level-scenes");
     book.pick("f", "Mara");
     assert!(book.drawn("planning-matches-2"));
     assert!(book.drawn("planning-gap-1-3"));
@@ -82,6 +83,8 @@ fn filters_combine_follow_the_view_and_leave_read_and_the_book_alone(cx: &mut Te
     book.keys("home end right enter");
     assert_eq!(book.at().0, Some(BinderRef::Manuscript(ManuscriptView::Corkboard)));
     book.click("clear-filters");
+    assert!(book.drawn("card-section-chapter-1"));
+    book.click("board-level-scenes");
     assert_eq!(book.selected(), Some(scene("untitled-scene")));
     assert!(book.drawn("card-harbour"));
     book.pick("f", "Mara");
@@ -166,7 +169,9 @@ fn the_selection_stays_in_sight_in_a_long_book(cx: &mut TestAppContext) {
         assert!(viewport.contains(&bounds.center()), "{item} at {bounds:?}, viewport {viewport:?}");
         assert_eq!(book.selected(), Some(scene("scene-120")));
     };
-    book.keys("ctrl-alt-v c end");
+    book.keys("ctrl-alt-v c");
+    book.click("board-level-scenes");
+    book.keys("end");
     visible(&mut book, "corkboard", "card-scene-120");
     book.pick("f", "Revised");
     visible(&mut book, "corkboard", "card-scene-120");
@@ -174,6 +179,8 @@ fn the_selection_stays_in_sight_in_a_long_book(cx: &mut TestAppContext) {
     visible(&mut book, "outline", "outline-scene-120");
     book.pick("f", "Revised");
     book.keys("ctrl-alt-v c shift-f c");
+    book.click("board-level-scenes");
+    book.keys("end");
     visible(&mut book, "corkboard", "card-scene-120");
 }
 
@@ -181,6 +188,7 @@ fn the_selection_stays_in_sight_in_a_long_book(cx: &mut TestAppContext) {
 fn the_legend_toggles_a_thread_in_both_panes_and_new_reveals_its_card(cx: &mut TestAppContext) {
     let mut book = novel(cx);
     book.keys("ctrl-alt-v c");
+    book.click("board-level-scenes");
     book.workspace.update_in(book.cx, |ws, window, cx| {
         ws.open_to_side(BinderRef::Manuscript(ManuscriptView::Outline), window, cx);
     });
@@ -204,8 +212,13 @@ fn the_legend_toggles_a_thread_in_both_panes_and_new_reveals_its_card(cx: &mut T
 #[gpui::test]
 fn a_gap_is_not_a_drop_target(cx: &mut TestAppContext) {
     let mut book = novel(cx);
+    book.workspace.update(book.cx, |ws, cx| {
+        ws.project.place_scene(&slug("storm"), Some((&slug("chapter-1"), 2))).unwrap();
+        ws.structure_changed(cx);
+    });
+    book.cx.run_until_parked();
     let before = book.order();
-    book.keys("ctrl-alt-v c");
+    book.keys("ctrl-alt-v c enter");
     book.pick("f", "Mara");
     let from = book.cx.debug_bounds("card-storm").unwrap().center();
     let over = book.cx.debug_bounds("card-untitled-scene").unwrap();
@@ -231,16 +244,19 @@ fn dragging_uses_the_real_position_among_hidden_scenes(cx: &mut TestAppContext) 
         let mut meta = ws.project.scene(&slug("untitled-scene")).unwrap().meta().clone();
         meta.pov = None;
         ws.project.set_scene_meta(meta).unwrap();
+        let mut meta = ws.project.scene(&slug("harbour")).unwrap().meta().clone();
+        meta.pov = Some(slug("mara"));
+        ws.project.set_scene_meta(meta).unwrap();
         let last = ws.project.create_scene(&chapter, "Last").unwrap();
         let mut meta = ws.project.scene(&last).unwrap().meta().clone();
         meta.pov = Some(slug("mara"));
         ws.project.set_scene_meta(meta).unwrap();
         ws.structure_changed(cx);
     });
-    book.keys("ctrl-alt-v c");
+    book.keys("ctrl-alt-v c enter");
     book.pick("f", "Mara");
-    let from = book.cx.debug_bounds("card-storm").unwrap().center();
-    let over = book.cx.debug_bounds("card-last").unwrap();
+    let from = book.cx.debug_bounds("card-last").unwrap().center();
+    let over = book.cx.debug_bounds("card-harbour").unwrap();
     let to = point(over.left() + px(10.), over.center().y);
     book.cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
     book.cx.simulate_mouse_move(from + point(px(6.), px(0.)), MouseButton::Left, Modifiers::none());
@@ -248,8 +264,8 @@ fn dragging_uses_the_real_position_among_hidden_scenes(cx: &mut TestAppContext) 
     book.cx.run_until_parked();
     book.cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
     book.cx.run_until_parked();
-    assert_eq!(book.order(), ["untitled-scene", "harbour", "storm", "last"]);
-    assert_eq!(book.selected(), Some(scene("storm")));
+    assert_eq!(book.order(), ["untitled-scene", "last", "harbour", "storm"]);
+    assert_eq!(book.selected(), Some(scene("last")));
     book.click("undo-binder");
     assert_eq!(book.order(), ["untitled-scene", "harbour", "last", "storm"]);
 }
@@ -265,6 +281,7 @@ fn layout_survives_reopening_but_filters_start_clear(cx: &mut TestAppContext) {
         let (workspace, cx) = open(cx, &root, store.clone());
         let mut book = Novel { _dir: dir, workspace, cx };
         book.keys("ctrl-alt-v c");
+        book.click("board-level-scenes");
         let full = book.cx.debug_bounds("card-untitled-scene").unwrap().size.height;
         book.click("corkboard-display");
         book.click("planning-choice-Compact cards");
@@ -296,6 +313,7 @@ fn layout_survives_reopening_but_filters_start_clear(cx: &mut TestAppContext) {
     book.pick("c", "Show all columns");
     assert!(book.drawn("outline-sort-synopsis"));
     book.keys("ctrl-alt-v c");
+    book.click("board-level-scenes");
     assert_eq!(book.cx.debug_bounds("card-untitled-scene").unwrap().size.height, compact_height);
 }
 

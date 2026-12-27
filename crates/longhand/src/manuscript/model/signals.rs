@@ -241,6 +241,9 @@ impl<'a> Reader<'a> {
             .map(|id| self.project.entity(id).map_or_else(|| id.to_string(), |e| e.meta().name.clone()));
         let author = self.project.effective_author_for_scene(id, Some(&meta));
         Some(SceneRow {
+            document: None,
+            parent: None,
+            excluded: false,
             label: crate::scene_title::display(&meta.title, scene.prose()),
             opening: opening_excerpt(scene.prose()),
             words: self.project.scene_word_count(id),

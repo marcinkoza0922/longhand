@@ -288,7 +288,7 @@ impl Workspace {
         if matches!(item, NewItem::Document | NewItem::Folder(SectionRole::Plain)) {
             let initial_hint = hint_prompt::smart_hint(self, parent.as_ref(), file);
             let title_label = if file { "Title (optional)" } else { "Title *" };
-            let heading = if file { "New file".to_owned() } else { "New folder".to_owned() };
+            let heading = if file { "New document".to_owned() } else { "New folder".to_owned() };
             return self.prompt_with_hint(
                 heading,
                 title_label,
@@ -321,10 +321,7 @@ impl Workspace {
                             .new_folder(title, parent, index, hint)
                             .map_err(|e| e.to_string())?;
                         ws.structure_changed(cx);
-                        if let Some(doc) = ws.manuscript().filter(|doc| doc.has_scenes()).cloned() {
-                            doc.reveal_section(&id, cx);
-                        }
-                        ws.select_in_binder(&BinderRef::Section(id), cx);
+                        ws.reveal_new_folder(id, parent, window, cx);
                     }
                     Ok(())
                 },
@@ -369,10 +366,7 @@ impl Workspace {
                             .new_folder(title, parent, index, hint)
                             .map_err(|e| e.to_string())?;
                         ws.structure_changed(cx);
-                        if let Some(doc) = ws.manuscript().filter(|doc| doc.has_scenes()).cloned() {
-                            doc.reveal_section(&id, cx);
-                        }
-                        ws.select_in_binder(&BinderRef::Section(id), cx);
+                        ws.reveal_new_folder(id, parent, window, cx);
                         return Ok(());
                     }
                 };

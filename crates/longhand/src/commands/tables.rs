@@ -217,6 +217,7 @@ pub(super) const TITLES: &[(&str, &str)] = &[
     ("issues_view::FilterKind", "Issues: filter by type…"),
     ("issues_view::ToggleInScene", "Issues: toggle the current document"),
     ("manuscript_view::OpenSelected", "Open scene from Corkboard, Outline or Continuous draft"),
+    ("manuscript_view::ShowInFolder", "Show in folder"),
     ("manuscript_view::NextScene", "Next scene in Continuous draft"),
     ("manuscript_view::PreviousScene", "Previous scene in Continuous draft"),
     ("manuscript_view::EditSelected", "Corkboard, outline: edit the synopsis or the cell"),

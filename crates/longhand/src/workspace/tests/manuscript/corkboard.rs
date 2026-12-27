@@ -17,7 +17,9 @@ fn board_novel(cx: &mut TestAppContext) -> Novel<'_> {
 #[gpui::test]
 fn inline_title_editing_tabs_into_synopsis_and_saves(cx: &mut TestAppContext) {
     let mut novel = board_novel(cx);
-    novel.keys("ctrl-alt-v c right e");
+    novel.keys("ctrl-alt-v c");
+    novel.click("board-level-scenes");
+    novel.keys("right e");
     assert!(novel.drawn("card-edit-title-harbour"));
     novel.type_text("The Quay");
     novel.keys("tab");
@@ -31,6 +33,7 @@ fn inline_title_editing_tabs_into_synopsis_and_saves(cx: &mut TestAppContext) {
 fn chapter_button_inserts_scene_and_multi_select_bar_handles_escape(cx: &mut TestAppContext) {
     let mut novel = board_novel(cx);
     novel.keys("ctrl-alt-v c");
+    novel.click("board-level-scenes");
     let ch1 = novel.workspace.read_with(novel.cx, |ws, _| ws.project.structure.sections[0].id.clone());
     let selector: &'static str = format!("add-in-{ch1}").leak();
     assert!(novel.drawn(selector), "expanded chapter offers to add a scene");
@@ -52,6 +55,7 @@ fn chapter_button_inserts_scene_and_multi_select_bar_handles_escape(cx: &mut Tes
 fn display_options_cycle_size_color_columns_and_kanban_status_drag(cx: &mut TestAppContext) {
     let mut novel = board_novel(cx);
     novel.keys("ctrl-alt-v c");
+    novel.click("board-level-scenes");
     let medium_h = novel.cx.debug_bounds("card-harbour").unwrap().size.height;
     novel.keys("=");
     let large_h = novel.cx.debug_bounds("card-harbour").unwrap().size.height;
@@ -86,6 +90,7 @@ fn display_options_cycle_size_color_columns_and_kanban_status_drag(cx: &mut Test
 fn section_heading_folding_and_chapter_card_level_drag(cx: &mut TestAppContext) {
     let mut novel = board_novel(cx);
     novel.keys("ctrl-alt-v c");
+    novel.click("board-level-scenes");
     // `]` steps to the next expanded section heading (Chapter 2).
     novel.keys("]");
     let ch1 = novel.workspace.read_with(novel.cx, |ws, _| ws.project.chapters().next().unwrap().id.clone());
@@ -161,6 +166,7 @@ fn scroll_board(novel: &mut Novel<'_>, dy: f32) {
 fn collapsing_and_expanding_sections_keeps_viewport_anchored(cx: &mut TestAppContext) {
     let mut novel = long_board_novel(cx);
     novel.keys("ctrl-alt-v c");
+    novel.click("board-level-scenes");
 
     // 1. Default selection is the first scene inside Chapter 1.
     // Collapsing Chapter 1 moves selection onto Chapter 1's heading, and expanding
@@ -261,6 +267,7 @@ fn collapsed_sections_show_hint_of_hidden_items_and_click_to_reveal(cx: &mut Tes
     cx.run_until_parked();
     let mut novel = Novel { _dir: dir, workspace, cx };
     novel.keys("ctrl-alt-v c");
+    novel.click("board-level-scenes");
 
     // 1. Folding a chapter with many scenes shows a preview strip aligned with
     // the expanded cards and local collapse toggle, capped cleanly with "+N more".
@@ -325,6 +332,7 @@ fn collapsed_sections_show_hint_of_hidden_items_and_click_to_reveal(cx: &mut Tes
 fn display_and_columns_menus_host_thread_legend_and_card_details(cx: &mut TestAppContext) {
     let mut novel = board_novel(cx);
     novel.keys("ctrl-alt-v c");
+    novel.click("board-level-scenes");
     assert!(!novel.drawn("thread-legend"));
     novel.click("corkboard-display");
     novel.type_text("legend");

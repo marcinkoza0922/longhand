@@ -108,6 +108,12 @@ impl ReadingView {
             typewriter_pad: None,
         };
         this.load(project);
+        let view = cx.entity().downgrade();
+        this.list.set_scroll_handler(move |_, _, cx| {
+            if let Some(view) = view.upgrade() {
+                view.update(cx, |_, cx| cx.notify());
+            }
+        });
         this
     }
 
