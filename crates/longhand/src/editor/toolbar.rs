@@ -269,14 +269,25 @@ impl SceneEditor {
                 "fmt-size",
                 self.render_size_input(focus.clone(), |menu, editor, cx| choices(menu, "size", editor, cx), cx),
             ));
-        let palette = |id, key, icon, title: &'static str| {
-            let v = current.value(key);
-            let tip = if v.is_empty() { title.to_owned() } else { format!("{title} · {v}") };
-            menu(id, key, Button::new(id).small().ghost().icon(icon).accessibility_label(title).tooltip(tip))
-                .when_some(color(v), |d, c| d.child(indicator(c)))
-        };
+        let ink = value("color", "Auto");
+        let text_color = Button::new("fmt-color")
+            .small()
+            .ghost()
+            .accessibility_label("Text color")
+            .tooltip(format!("Text color · {ink}"))
+            .when(ink == "Mixed", |button| button.icon(IconName::Palette))
+            .when(ink != "Mixed", |button| {
+                button.child(
+                    div()
+                        .size(px(14.))
+                        .rounded_sm()
+                        .border_1()
+                        .border_color(cx.theme().border)
+                        .bg(color(ink).unwrap_or(cx.theme().foreground)),
+                )
+            });
         let colors = group(cx)
-            .child(palette("fmt-color", "color", IconName::Baseline, "Text color"))
+            .child(menu("fmt-color", "color", text_color))
             .child(control(
                 "fmt-clear",
                 button("fmt-clear", IconName::RemoveFormatting, "Clear formatting", &ClearFormatting, &focus, cx),

@@ -242,16 +242,18 @@ impl Workspace {
             })
             .when_some(view, |this, current| {
                 this.child(self.planning_buttons(pane, current, compact, icons_only, cx))
-            });
+            })
+            .when(prose_header && view.is_some(), |row| row.child(self.reading_button(cx)));
         if self.beside.is_none() {
             return header.when(pane.open.is_some(), |this| {
                 this.when(view.is_some(), |this| {
                     this.child(div().flex_none().w(px(1.)).h(px(16.)).bg(divider_color))
                 })
                 .child(self.split_button(cx))
+                .when(prose_header && view.is_none(), |row| row.child(self.reading_button(cx)))
             });
         }
-        header.child(
+        header.when(prose_header && view.is_none(), |row| row.child(self.reading_button(cx))).child(
             div()
                 .debug_selector(move || format!("close-pane-{side}"))
                 .flex_none()

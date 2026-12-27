@@ -78,17 +78,18 @@ impl Workspace {
                             })),
                     )
                 })
-                .child(
-                    Button::new("reading-mode")
-                        .debug_selector(|| "open-reading-mode".into())
-                        .xsmall()
-                        .ghost()
-                        .icon(IconName::Glasses)
-                        .tooltip(crate::keys::tooltip("Reading mode", &ReadingMode, cx))
-                        .on_click(cx.listener(|ws, _, window, cx| {
-                            ws.on_reading_mode(&ReadingMode, window, cx)
-                        })),
-                ),
         )
+    }
+
+    pub(super) fn reading_button(&self, cx: &mut Context<Self>) -> Button {
+        Button::new("reading-mode")
+            .debug_selector(|| "open-reading-mode".into())
+            .xsmall()
+            .ghost()
+            .icon(IconName::Glasses)
+            .tooltip(crate::keys::tooltip("Reading mode", &ReadingMode, cx))
+            .on_click(cx.listener(|ws, _, window, cx| {
+                ws.on_reading_mode(&ReadingMode, window, cx)
+            }))
     }
 }

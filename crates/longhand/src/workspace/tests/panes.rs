@@ -233,6 +233,9 @@ fn planning_buttons_and_split_menu_keep_the_original_scene(cx: &mut TestAppConte
     assert!(novel.cx.debug_bounds("pane-view-outline").is_some(), "switcher appears on manuscript views");
     novel.keys("alt-left");
     novel.type_text(" Now.");
+    let split = novel.cx.debug_bounds("pane-split").unwrap();
+    let glasses = novel.cx.debug_bounds("open-reading-mode").unwrap();
+    assert!(glasses.center().x > split.center().x);
     novel.click("pane-split");
     novel.keys("down enter");
     assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(board), true));
