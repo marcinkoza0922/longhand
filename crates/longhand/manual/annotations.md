@@ -4,8 +4,7 @@
 Annotations are notes attached to passages of a scene: **comments** in the
 margin, **suggestions** of a replacement, and **link overrides** that correct
 the automatic links to the Codex. You write them, agents write them,
-and the spelling and grammar checker can write suggestions too. None of them
-changes your prose until you say so.
+and you decide which changes to apply.
 
 Annotations belong to scenes. Codex entries get spelling and grammar checks
 but no annotations.
@@ -296,7 +295,8 @@ at the cursor, or the word under it.
 Click **Spelling and grammar** in the status bar or press
 {workspace::ShowDiagnostics} to open **Issues** for the current scene or
 entry. Select a result to see the passage, rule and available fixes.
-Choose a fix to open the source and apply it. Undo it in the editor.
+In **Issues** or **Review**, choose a named fix to edit the text directly,
+even in Suggesting mode. Use **Undo** to reverse the edit.
 Use Back to return to your list.
 
 ### Checking the project
@@ -314,15 +314,9 @@ there. If a check fails, use **Retry**. Closing the last view that needs
 the results stops the scan. Longhand reuses current results when you
 return. Checks stay in memory for this session.
 
-### Reviewing them as suggestions
-<!-- keywords: fix all, batch fix -->
+### Saved suggestions from Harper
 
-In **Issues** or **Review**, choose **Suggest this change** beside a fix.
-**Turn into suggestions** uses the first fix for each result with a fix
-in that document. The count shows how many results are eligible. In a
-scene you can also run **Turn spelling and grammar issues into suggestions**.
-
-Harper’s suggestions stay with the project. When an open suggestion
+Earlier versions could save Harper’s fixes as suggestions. When an open suggestion
 already proposes the same change, the combined list shows it once.
 Filter by **Spelling** or **Grammar** and choose **Review suggestion**
 to see the proposed change. Rejecting it leaves the check available

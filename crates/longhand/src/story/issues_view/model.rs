@@ -200,7 +200,6 @@ pub struct Row {
     pub diagnostic: Option<Diagnostic>,
     pub linked: Option<Rc<Row>>,
     pub has_languages: bool,
-    pub fixable: usize,
     pub stale: Option<StaleItem>,
     pub discussion: Vec<(String, String)>,
     pub evidence: Vec<String>,

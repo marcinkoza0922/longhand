@@ -9,12 +9,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use gpui::{AppContext as _, Entity, Modifiers, TestAppContext, VisualTestContext};
-use longhand_core::annotation::{AUTHOR_HARPER, Kind};
 use longhand_core::language::{Diagnostic, DiagnosticKind, Fix};
 
 use super::super::marks::{Mark, MarkKind};
 use super::super::{SceneEditor, SceneEditorEvent, ProseKind};
-use super::{CHECK_DELAY, Lint, TurnDiagnosticsIntoSuggestions};
+use super::{CHECK_DELAY, Lint};
 use crate::config::{Config, KeymapConfig, Preset};
 use crate::editor::links::Target;
 
@@ -386,34 +385,17 @@ fn ignore_diagnostic_from_the_card_menu_and_command(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn diagnostics_turn_into_suggestions_once(cx: &mut TestAppContext) {
+fn direct_fixes_leave_annotations_empty_and_conversion_is_absent_from_palette(cx: &mut TestAppContext) {
     let mut s = setup(cx, Preset::Standard, "teh cat could of hmm.");
-    let events = s.events();
-    s.cx.dispatch_action(TurnDiagnosticsIntoSuggestions);
-    s.cx.run_until_parked();
-    assert_eq!(*events.borrow(), vec!["annotations"]);
-    let suggestions = |s: &mut Setup| {
-        s.editor.read_with(s.cx, |e, _| {
-            (e.annotations().iter())
-                .map(|(a, range)| {
-                    assert_eq!(a.kind, Kind::Suggestion);
-                    assert_eq!(a.author, AUTHOR_HARPER);
-                    (range.cloned(), a.replacement.clone().unwrap(), a.body.clone())
-                })
-                .collect::<Vec<_>>()
-        })
-    };
-    assert_eq!(
-        suggestions(&mut s),
-        vec![(Some(0..3), "the".into(), "“teh”?".into()), (Some(8..16), "could have".into(), "“could of”?".into())],
-        "the first fix of each diagnostic that has one"
-    );
-
-    // Again: nothing new, and nothing to save.
-    s.cx.dispatch_action(TurnDiagnosticsIntoSuggestions);
-    s.cx.run_until_parked();
-    assert_eq!(suggestions(&mut s).len(), 2);
-    assert_eq!(events.borrow().len(), 1);
+    s.cx.update(|_, cx| {
+        let commands = crate::commands::all(cx);
+        assert!(commands.iter().any(|cmd| cmd.name == "scene_editor::FixDiagnostic"));
+        assert!(!commands.iter().any(|cmd| cmd.name == "scene_editor::TurnDiagnosticsIntoSuggestions"));
+    });
+    s.set_cursor(1);
+    s.keys("shift-f10 down enter");
+    assert_eq!(s.text(), "the cat could of hmm.");
+    assert!(s.editor.read_with(s.cx, |e, _| e.annotations().iter().next().is_none()));
 }
 
 /// The context menu's labels, by group.

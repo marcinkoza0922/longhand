@@ -132,7 +132,6 @@ pub(super) const TITLES: &[(&str, &str)] = &[
     ("scene_editor::AddWordToDictionary", "Add word to dictionary"),
     ("scene_editor::AddWordToLanguageLexicon", "Add word to language lexicon…"),
     ("scene_editor::IgnoreDiagnostic", "Ignore grammar or style issue"),
-    ("scene_editor::TurnDiagnosticsIntoSuggestions", "Turn spelling and grammar issues into suggestions"),
     ("entity_sheet::ToggleEditMode", "Edit or view entry"),
     ("entity_sheet::FocusFields", "Go to the fields"),
     ("entity_sheet::FocusProse", "Go to the prose"),

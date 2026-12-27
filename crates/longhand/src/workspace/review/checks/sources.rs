@@ -107,7 +107,6 @@ impl Workspace {
         let mut errors = Vec::new();
         let mut total = 0;
         let mut documents = HashSet::new();
-        let mut counts = HashMap::new();
         let has_languages = !self.language_entries().is_empty();
         let mut slots = std::mem::take(&mut self.checks.slots);
         for (key, slot) in &mut slots {
@@ -128,11 +127,6 @@ impl Workspace {
                             finish(&mut slot.rows, row);
                         }
                     }
-                    *counts.entry(doc).or_insert(0) += slot
-                        .rows
-                        .iter()
-                        .filter(|r| r.linked.is_none() && r.diagnostic.as_ref().is_some_and(|d| !d.fixes.is_empty()))
-                        .count();
                 }
                 Some(Err(error)) if scoped => {
                     incomplete.insert(doc.clone());
@@ -149,14 +143,8 @@ impl Workspace {
                 Some(Err(_)) | None => {}
             }
         }
-        for ((doc, _), slot) in &mut slots {
-            let Some(&count) = counts.get(doc) else { continue };
-            for row in &mut slot.rows {
-                if row.fixable != count {
-                    Rc::make_mut(row).fixable = count;
-                }
-                model.rows.push(row.clone());
-            }
+        for slot in slots.values() {
+            model.rows.extend(slot.rows.iter().cloned());
         }
         self.checks.slots = slots;
         for index in self.checks.base.rows.len()..model.rows.len() {

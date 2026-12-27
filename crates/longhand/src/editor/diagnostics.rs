@@ -14,8 +14,7 @@
 //! ([`MarkLayer::Diagnostics`]) for the gutter and the overview ruler.
 //!
 //! Commands: next and previous diagnostic, fix the one at the cursor (a
-//! picker of its fixes), add the word at the cursor to the dictionary, and
-//! turn every fixable diagnostic into a `suggestion` annotation.
+//! picker of its fixes), dictionary and lexicon additions, and ignoring a rule.
 
 use std::ops::Range;
 use std::sync::Arc;
@@ -50,8 +49,6 @@ actions!(
         AddWordToLanguageLexicon,
         /// Ignore the grammar or style issue at the cursor in this project.
         IgnoreDiagnostic,
-        /// Add a suggestion annotation for every issue that has a fix.
-        TurnDiagnosticsIntoSuggestions,
     ]
 );
 
