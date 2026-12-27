@@ -76,7 +76,7 @@ impl Corkboard {
         };
         let (this_drag, board_menu) = (cx.entity().downgrade(), cx.entity().downgrade());
         let scene_for_menu = scene.clone();
-        let (clicked_id, over, title_id) = (id.clone(), id.clone(), id.clone());
+        let (clicked_id, over, title_id) = (id.clone(), target.clone(), id.clone());
         let group_name = SharedString::from(format!("scene-card-grp-{id}"));
         let progress = scene.progress().filter(|_| self.show_metadata);
         let over_goal = scene.meta.goal_words.is_some_and(|g| usize::try_from(g).is_ok_and(|g| g > 0 && scene.words >= g));
@@ -161,8 +161,8 @@ impl Corkboard {
             .relative()
             .map(|d| if self.layout == super::options::LayoutMode::Grid { d.flex_1() } else { d.flex_none().w_full() })
             .min_w_0()
-            .when(mark == Some(&Mark::Before(id.clone())), |d| d.child(drop_bar().left(px(-GAP / 2. - 1.5))))
-            .when(mark == Some(&Mark::After(id.clone())), |d| d.child(drop_bar().right(px(-GAP / 2. - 1.5))))
+            .when(mark == Some(&Mark::Before(target.clone())), |d| d.child(drop_bar().left(px(-GAP / 2. - 1.5))))
+            .when(mark == Some(&Mark::After(target.clone())), |d| d.child(drop_bar().right(px(-GAP / 2. - 1.5))))
             .child(
                 v_flex()
                     .id(SharedString::from(format!("card-{id}")))
@@ -229,7 +229,7 @@ impl Corkboard {
                 let pointer = event.event.position;
                 if event.bounds.contains(&pointer) {
                     let drag = event.drag(cx).kind.clone();
-                    this.drag_over_card(&drag, &over, pointer.x < event.bounds.center().x, cx);
+                    this.drag_over_card(&drag, over.clone(), pointer.x < event.bounds.center().x, cx);
                 }
             }))
             .into_any_element()

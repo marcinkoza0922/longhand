@@ -9,7 +9,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
 
-use super::dragging::{DraggedCard, Mark};
+use super::dragging::DraggedCard;
 use super::options::{CardSize, ColorBy, GroupBy, LayoutMode};
 use super::section_heading::render_unplaced;
 use super::{CONTEXT, CardItem, Corkboard, GAP, PADDING, PAGE, Row};
@@ -35,13 +35,7 @@ impl Corkboard {
                 self.render_lane_heading(&title, count, words, accent, target, cx)
             }
             Some(Row::Unplaced(heading)) => render_unplaced(&heading, cx),
-            Some(Row::Gap(gap)) => controls::gap(gap, cx)
-                .on_drag_move(cx.listener(|this, event: &DragMoveEvent<DraggedCard>, _, cx| {
-                    if event.bounds.contains(&event.event.position) && this.dragging.drop.take().is_some() {
-                        cx.notify();
-                    }
-                }))
-                .into_any_element(),
+            Some(Row::Gap(gap)) => controls::gap(gap, cx).into_any_element(),
             Some(Row::Cards(cards)) => {
                 let focused = self.focus.is_focused(window);
                 // Let short chapters use the full row. Keep the grid aligned
@@ -53,7 +47,20 @@ impl Corkboard {
                         .is_some_and(|r| matches!(r, Row::SectionHeading { .. }))
                     && !matches!(self.rows.get(ix + 1), Some(Row::Cards(_)));
                 let blank = if short_chapter { 0 } else { self.columns.saturating_sub(cards.len()) };
+                let track = self.dragging.scrolling.is_some() && self.group_by == GroupBy::Structure;
                 h_flex()
+                    .when(track, |row| {
+                        let hit = self.dragging.hit.clone();
+                        let pointer = self.dragging.pointer;
+                        let targets: Vec<_> = cards.iter().filter_map(|card| self.card_ref(card)).collect();
+                        row.on_children_prepainted(move |bounds, _, _| {
+                            for (card, bounds) in targets.iter().zip(bounds) {
+                                if bounds.contains(&pointer) {
+                                    hit.set(Some((card.clone(), pointer.x < bounds.center().x)));
+                                }
+                            }
+                        })
+                    })
                     .w_full()
                     .px(px(PADDING))
                     .pb(px(GAP))
@@ -79,8 +86,7 @@ impl Corkboard {
 
     fn render_empty(&self, section: &Slug, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
-        let marked = self.dragging.drop.as_ref().is_some_and(|d| d.mark == Mark::Into(section.clone()));
-        let into = section.clone();
+
         let leaf = self.manuscript.section(section).and_then(|s| s.child_levels.iter().find(|c| c.is_leaf).cloned());
         div()
             .w_full()
@@ -97,8 +103,8 @@ impl Corkboard {
                     .rounded(theme.radius)
                     .border_1()
                     .border_dashed()
-                    .border_color(if marked { theme.primary } else { theme.border.opacity(0.75) })
-                    .bg(if marked { theme.drop_target } else { theme.background.opacity(0.45) })
+                    .border_color(theme.border.opacity(0.75))
+                    .bg(theme.background.opacity(0.45))
                     .text_sm()
                     .text_color(theme.muted_foreground)
                     .child("No scenes yet")
@@ -114,12 +120,7 @@ impl Corkboard {
                                 cx.emit(StoryEvent::AddItem { parent: parent.clone(), level: level.clone() });
                             }))
                     }))
-                    .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedCard>, _, cx| {
-                        if event.bounds.contains(&event.event.position) {
-                            let drag = event.drag(cx).kind.clone();
-                            this.drag_over_chapter(&drag, &into, cx);
-                        }
-                    })),
+,
             )
             .into_any_element()
     }
@@ -250,6 +251,7 @@ impl Render for Corkboard {
         );
         let focused = self.focus.is_focused(window);
         let desk = crate::theme::page_colors(cx).desk;
+        self.dragging.hit.take();
         let board_body = match self.layout {
             LayoutMode::Grid => div()
                 .size_full()

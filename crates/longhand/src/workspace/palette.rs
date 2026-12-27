@@ -158,7 +158,8 @@ impl Workspace {
                 (target().is_some_and(|item| has_id(&item)), "on an item with an ID")
             }
             "workspace::MoveItemUp" | "workspace::MoveItemDown" => {
-                let moves = matches!(target(), Some(BinderRef::Scene(_) | BinderRef::Section(_)));
+                let moves = self.can_step_board(name == "workspace::MoveItemUp", window, cx)
+                    .unwrap_or_else(|| matches!(target(), Some(BinderRef::Scene(_) | BinderRef::Section(_))));
                 (moves, "on a scene or a section of the manuscript")
             }
             "workspace::MoveTo" => {

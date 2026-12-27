@@ -132,7 +132,7 @@ impl Corkboard {
 
     /// A section with the same reading width and text treatment as a scene.
     pub(super) fn render_section_card(&self, section: &SectionRow, focused: bool, cx: &mut Context<Self>) -> AnyElement {
-        let (muted, radius, primary, border_col, drag_border, drop_target, bg, list_active) = {
+        let (muted, radius, primary, border_col, drag_border, bg, list_active) = {
             let theme = cx.theme();
             (
                 theme.muted_foreground,
@@ -140,7 +140,6 @@ impl Corkboard {
                 theme.primary,
                 theme.border,
                 theme.drag_border,
-                theme.drop_target,
                 theme.background,
                 theme.list_active,
             )
@@ -151,15 +150,14 @@ impl Corkboard {
         let editing = self.editing.as_ref().filter(|e| e.target == target);
         let dragged_self = self.is_dragged_section(&id);
         let mark = self.dragging.drop.as_ref().map(|d| &d.mark);
-        let marked_into = mark == Some(&Mark::Into(id.clone()));
-        let border = match (marked_into, selected, focused || editing.is_some()) {
-            (true, _, _) | (_, true, true) => primary,
-            (_, true, false) => muted,
+        let border = match (selected, focused || editing.is_some()) {
+            (true, true) => primary,
+            (true, false) => muted,
             _ => border_col,
         };
         let group_name = SharedString::from(format!("sec-card-grp-{id}"));
         let (clicked_target, drill_id, syn_target, over_id) =
-            (target.clone(), id.clone(), target.clone(), id.clone());
+            (target.clone(), id.clone(), target.clone(), target.clone());
         let title_target = target.clone();
         let empty = section.synopsis.is_empty();
         let syn_text = if empty { "Add a synopsis…".to_owned() } else { section.synopsis.clone() };
@@ -234,9 +232,7 @@ impl Corkboard {
             .rounded(radius)
             .border_1()
             .border_color(border)
-            .bg(if marked_into {
-                drop_target
-            } else if selected {
+            .bg(if selected {
                 bg.blend(list_active.opacity(0.32))
             } else {
                 bg
@@ -326,14 +322,14 @@ impl Corkboard {
             .relative()
             .flex_1()
             .min_w_0()
-            .when(mark == Some(&Mark::BeforeSection(section.id.clone())), |d| d.child(drop_bar().left(px(-GAP / 2. - 1.5))))
-            .when(mark == Some(&Mark::AfterSection(section.id.clone())), |d| d.child(drop_bar().right(px(-GAP / 2. - 1.5))))
+            .when(mark == Some(&Mark::Before(target.clone())), |d| d.child(drop_bar().left(px(-GAP / 2. - 1.5))))
+            .when(mark == Some(&Mark::After(target.clone())), |d| d.child(drop_bar().right(px(-GAP / 2. - 1.5))))
             .child(card)
             .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedCard>, _, cx| {
                 let pointer = event.event.position;
                 if event.bounds.contains(&pointer) {
                     let drag = event.drag(cx).kind.clone();
-                    this.drag_over_section_card(&drag, &over_id, pointer.x < event.bounds.center().x, cx);
+                    this.drag_over_card(&drag, over_id.clone(), pointer.x < event.bounds.center().x, cx);
                 }
             }))
             .into_any_element()

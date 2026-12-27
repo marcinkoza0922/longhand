@@ -11,7 +11,9 @@ use longhand_core::story::RecordKind;
 
 use super::{ChangeItemId, DeleteItem, Doc, MoveItemDown, MoveItemUp, NewScene, RenameItem, Workspace};
 use crate::binder::BinderRef;
-use crate::manuscript::ManuscriptDoc;
+use crate::manuscript::{ItemRef, ManuscriptDoc};
+use crate::manuscript::corkboard::{Corkboard, reorder::{CardMove, Siblings}};
+use super::binder_panel::Landing;
 
 impl Workspace {
     /// If the writer is currently in the chapter text editor (`ReadingView`),
@@ -140,6 +142,19 @@ impl Workspace {
     }
 
     fn step(&mut self, up: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(board) = self.focused_board(window, cx) {
+            let Some((item, siblings)) = self.board_selection(board) else { return };
+            let Some(target) = siblings.neighbor(up) else { return };
+            if let [id] = siblings.moving.as_slice() {
+                let mut order = self.project.structure.clone();
+                if order.step_section(id, up, self.project.levels()) {
+                    self.preview_move(&item, Ok(order), window, cx);
+                }
+            } else {
+                self.move_block(&item, &siblings, target, !up, window, cx);
+            }
+            return;
+        }
         let Some(item) = self.target(cx) else { return };
         let mut order = self.project.structure.clone();
         let moved = if let BinderRef::Scene(id) = &item {
@@ -271,5 +286,69 @@ impl Workspace {
         self.refresh_open_view(cx);
         self.refresh_progress(cx);
         self.schedule_commit(cx);
+    }
+}
+
+impl Workspace {
+    fn focused_board<'a>(&'a self, window: &Window, cx: &'a App) -> Option<&'a Corkboard> {
+        let ManuscriptDoc::Corkboard(board) = self.manuscript()? else { return None };
+        let board = board.read(cx);
+        (self.context_row.is_none() && board.focus_handle(cx).is_focused(window)).then_some(board)
+    }
+
+    fn card_section(&self, item: &ItemRef) -> Option<Slug> {
+        let order = &self.project.structure;
+        match item {
+            ItemRef::Scene(id) => Some(order.section_of(id)?.id.clone()),
+            ItemRef::Section(id) => Some(order.section(id)?.id.clone()),
+        }
+    }
+
+    fn siblings(&self, scope: Option<&Slug>, sources: &[ItemRef]) -> Option<Siblings> {
+        let order = &self.project.structure;
+        let children = order.direct_children(scope).into_iter()
+            .filter_map(|ix| order.sections.get(ix).map(|section| section.id.clone())).collect();
+        let sources = sources.iter().map(|item| self.card_section(item)).collect::<Option<Vec<_>>>()?;
+        Siblings::new(children, &sources)
+    }
+
+    fn board_selection(&self, board: &Corkboard) -> Option<(BinderRef, Siblings)> {
+        let sources = board.move_sources()?;
+        let siblings = self.siblings(board.scope().as_ref(), &sources)?;
+        Some((board.selected_item()?, siblings))
+    }
+
+    pub(super) fn can_step_board(&self, up: bool, window: &Window, cx: &App) -> Option<bool> {
+        let board = self.focused_board(window, cx)?;
+        Some(self.board_selection(board).is_some_and(|(_, siblings)| siblings.neighbor(up).is_some()))
+    }
+
+    pub(super) fn reorder_cards(&mut self, movement: &CardMove, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(ManuscriptDoc::Corkboard(board)) = self.manuscript() else { return };
+        let board = board.read(cx);
+        if board.scope() != movement.scope { return }
+        let Some(siblings) = self.siblings(movement.scope.as_ref(), &movement.sources) else { return };
+        let Some(target) = self.card_section(&movement.target) else { return };
+        if !siblings.changes(&target, movement.after) { return }
+        let Some(source) = movement.sources.first() else { return };
+        let item = board.selected_item().filter(|item| movement.sources.iter().any(|s| s.to_binder() == *item))
+            .unwrap_or_else(|| source.to_binder());
+        if siblings.moving.len() == 1 {
+            self.land(&item, Landing::Beside { section: target, after: movement.after }, window, cx);
+        } else {
+            self.move_block(&item, &siblings, &target, movement.after, window, cx);
+        }
+    }
+
+    fn move_block(&mut self, item: &BinderRef, siblings: &Siblings, target: &Slug, after: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let mut order = self.project.structure.clone();
+        let mut moving = siblings.moving.iter();
+        let proposed = (|| {
+            while let Some(id) = if after { moving.next_back() } else { moving.next() } {
+                order.move_section_beside(id, target, after, self.project.levels())?;
+            }
+            Ok(order)
+        })();
+        self.preview_move(item, proposed, window, cx);
     }
 }

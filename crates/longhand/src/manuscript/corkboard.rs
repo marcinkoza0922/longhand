@@ -7,6 +7,7 @@ mod card_parts;
 mod columns;
 mod details;
 mod dragging;
+pub(crate) mod reorder;
 mod editing;
 mod folded_hint;
 mod menus;

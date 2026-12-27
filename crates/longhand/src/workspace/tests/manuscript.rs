@@ -6,6 +6,7 @@ mod corkboard;
 mod outlining;
 mod overview;
 mod planning;
+mod reorder;
 mod threads;
 
 use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px, size};
@@ -198,23 +199,13 @@ fn writes_a_synopsis_on_its_card(cx: &mut TestAppContext) {
 fn moves_a_card_with_the_keyboard_and_the_mouse(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     novel.keys("ctrl-alt-v c");
-    novel.click("board-level-scenes");
-    novel.keys("right alt-up");
+    novel.click("drill-chapter-1");
+    novel.keys("home right alt-up");
     assert_eq!(novel.order(), ["harbour", "untitled-scene", "storm"]);
     assert_eq!(novel.selected(), Some(scene("harbour")));
-    // Onto the right half of the last card: after it, in its chapter.
-    let from = novel.cx.debug_bounds("card-harbour").unwrap().center();
-    let over = novel.cx.debug_bounds("card-storm").unwrap();
-    let to = point(over.right() - px(20.), over.center().y);
-    novel.cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
-    novel.cx.simulate_mouse_move(from + point(px(6.), px(0.)), MouseButton::Left, Modifiers::none());
-    novel.cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::none());
-    novel.cx.run_until_parked();
-    assert!(novel.cx.debug_bounds("board-drop-line").is_some(), "a mark shows where it goes");
-    novel.cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
-    novel.cx.run_until_parked();
-    assert_eq!(novel.order(), ["untitled-scene", "storm", "harbour"]);
-    assert_eq!(novel.at().0, Some(BinderRef::Manuscript(ManuscriptView::Corkboard)));
+    reorder::drag(&mut novel, "card-harbour", "card-untitled-scene", true, false);
+    assert_eq!(novel.order(), ["untitled-scene", "harbour", "storm"]);
+    assert_eq!(novel.at().0, Some(BinderRef::Section(slug("chapter-1"))));
 }
 
 #[gpui::test]

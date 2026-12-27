@@ -68,11 +68,8 @@ fn scoped_manuscript_sets_breadcrumbs_and_rebases_depth() {
     assert_eq!(in_ch.scenes[0].depth, 0);
 }
 
-#[test]
-fn contents_follow_direct_binder_children_across_reopen() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("novel");
-    let mut project = Project::create(&path, "Novel").unwrap();
+pub(crate) fn mixed_tree(path: &std::path::Path) -> Project {
+    let mut project = Project::create(path, "Novel").unwrap();
     let initial = project.structure.sections[0].id.clone();
     let unplaced = Manuscript::of(&project, &Pending::new()).scenes[0].id().clone();
     project.place_scene(&unplaced, None).unwrap();
@@ -80,7 +77,7 @@ fn contents_follow_direct_binder_children_across_reopen() {
     let a = project.new_folder("A", None, None, None).unwrap();
     let b = project.new_folder("B", Some(&a), None, None).unwrap();
     let c = project.new_folder("C", None, None, None).unwrap();
-    let e = project.new_folder("E", None, None, None).unwrap();
+    let _e = project.new_folder("E", None, None, None).unwrap();
     for (title, parent, index) in [
         ("p", None, Some(0)),
         ("a", Some(&a), Some(0)),
@@ -97,6 +94,18 @@ fn contents_follow_direct_binder_children_across_reopen() {
     project.set_section_excluded(&b, true).unwrap();
     let q = project.structure.section_of(&slug("q")).unwrap().id.clone();
     project.change_section_id(&q, &slug("document-q")).unwrap();
+    project
+}
+
+#[test]
+fn contents_follow_direct_binder_children_across_reopen() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("novel");
+    let mut project = mixed_tree(&path);
+    let a = slug("a");
+    let b = slug("b");
+    let e = slug("e");
+    let unplaced = (*project.unplaced_scenes().first().unwrap()).clone();
     for pass in 0..2 {
         let board = |scope| Manuscript::in_section(&project, &Pending::new(), scope);
         let root = board(None);

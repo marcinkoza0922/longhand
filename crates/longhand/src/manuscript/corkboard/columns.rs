@@ -245,11 +245,7 @@ impl Corkboard {
             .items_start()
             .overflow_x_scrollbar()
             .children(lanes.into_iter().map(|lane| {
-                let marked = match (&lane.section, &lane.target) {
-                    (Some(sec), _) => self.dragging.drop.as_ref().is_some_and(|d| d.mark == Mark::Into(sec.clone())),
-                    (None, Some(t)) => self.dragging.drop.as_ref().is_some_and(|d| d.mark == Mark::Lane(t.clone())),
-                    (None, None) => false,
-                };
+                let marked = lane.target.as_ref().is_some_and(|t| self.dragging.drop.as_ref().is_some_and(|d| d.mark == Mark::Lane(t.clone())));
                 let count_label = if lane.scenes.len() == 1 {
                     "1 scene".to_owned()
                 } else {
@@ -262,7 +258,6 @@ impl Corkboard {
                     .map(|scene| h_flex().w_full().flex_none().child(self.render_card(&scene, focused, cx)).into_any_element())
                     .collect();
                 let section_for_add = lane.section.clone();
-                let section_for_drop = lane.section.clone();
                 let lane_for_drop = lane.target.clone();
                 let lane_key = lane.key.clone();
                 let scene_count = lane.scenes.len();
@@ -278,14 +273,6 @@ impl Corkboard {
                     .border_1()
                     .border_color(if marked { primary } else { border })
                     .bg(if marked { drop_target } else { desk.blend(bg.opacity(0.35)) })
-                    .when_some(section_for_drop, |col, sec_id| {
-                        col.on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedCard>, _, cx| {
-                            if event.bounds.contains(&event.event.position) {
-                                let drag = event.drag(cx).kind.clone();
-                                this.drag_over_chapter(&drag, &sec_id, cx);
-                            }
-                        }))
-                    })
                     .when_some(lane_for_drop, |col, target| {
                         col.on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedCard>, _, cx| {
                             if event.bounds.contains(&event.event.position) {

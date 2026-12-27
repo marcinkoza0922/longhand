@@ -122,7 +122,10 @@ chapter remains a drop target.
 - **Multi-select**: `Shift+Click`, `Ctrl+Click` or `Ctrl+A` selects multiple
   scene cards and shows a batch bar (Status, POV, Move to chapter); dragging
   moves them together and `Escape` clears multi-selection first.
-- **Dragging and keys**: drag scenes or collapsed sections to reorder; in
+- **Dragging and keys**: drag a card to the left or right half
+  of a sibling to insert it before or after. Open the parent
+  to reorder deeper items. Keyboard moves use full sibling order even
+  under a filter. In
   grouped/Columns views, dragging into another Status, POV or Thread lane
   updates it. Arrows move across cards, `[` / `]` jump between section
   headings, `Backspace` steps up, and `Alt+Up`/`Alt+Down` or

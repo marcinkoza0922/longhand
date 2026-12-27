@@ -37,7 +37,7 @@ fn novel(cx: &mut TestAppContext) -> Novel<'_> {
 }
 
 impl Novel<'_> {
-    fn pick(&mut self, key: &str, label: &str) {
+    pub(super) fn pick(&mut self, key: &str, label: &str) {
         self.keys(key);
         self.type_text(label);
         assert!(self.drawn("planning-dropdown"), "{key} opens a dropdown for {label}");
@@ -212,8 +212,13 @@ fn the_legend_toggles_a_thread_in_both_panes_and_new_reveals_its_card(cx: &mut T
 #[gpui::test]
 fn a_gap_is_not_a_drop_target(cx: &mut TestAppContext) {
     let mut book = novel(cx);
+    book.workspace.update(book.cx, |ws, cx| {
+        ws.project.place_scene(&slug("storm"), Some((&slug("chapter-1"), 2))).unwrap();
+        ws.structure_changed(cx);
+    });
+    book.cx.run_until_parked();
     let before = book.order();
-    book.keys("ctrl-alt-v c");
+    book.keys("ctrl-alt-v c enter");
     book.pick("f", "Mara");
     let from = book.cx.debug_bounds("card-storm").unwrap().center();
     let over = book.cx.debug_bounds("card-untitled-scene").unwrap();
@@ -239,16 +244,19 @@ fn dragging_uses_the_real_position_among_hidden_scenes(cx: &mut TestAppContext) 
         let mut meta = ws.project.scene(&slug("untitled-scene")).unwrap().meta().clone();
         meta.pov = None;
         ws.project.set_scene_meta(meta).unwrap();
+        let mut meta = ws.project.scene(&slug("harbour")).unwrap().meta().clone();
+        meta.pov = Some(slug("mara"));
+        ws.project.set_scene_meta(meta).unwrap();
         let last = ws.project.create_scene(&chapter, "Last").unwrap();
         let mut meta = ws.project.scene(&last).unwrap().meta().clone();
         meta.pov = Some(slug("mara"));
         ws.project.set_scene_meta(meta).unwrap();
         ws.structure_changed(cx);
     });
-    book.keys("ctrl-alt-v c");
+    book.keys("ctrl-alt-v c enter");
     book.pick("f", "Mara");
-    let from = book.cx.debug_bounds("card-storm").unwrap().center();
-    let over = book.cx.debug_bounds("card-last").unwrap();
+    let from = book.cx.debug_bounds("card-last").unwrap().center();
+    let over = book.cx.debug_bounds("card-harbour").unwrap();
     let to = point(over.left() + px(10.), over.center().y);
     book.cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
     book.cx.simulate_mouse_move(from + point(px(6.), px(0.)), MouseButton::Left, Modifiers::none());
@@ -256,8 +264,8 @@ fn dragging_uses_the_real_position_among_hidden_scenes(cx: &mut TestAppContext) 
     book.cx.run_until_parked();
     book.cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
     book.cx.run_until_parked();
-    assert_eq!(book.order(), ["untitled-scene", "harbour", "storm", "last"]);
-    assert_eq!(book.selected(), Some(scene("storm")));
+    assert_eq!(book.order(), ["untitled-scene", "last", "harbour", "storm"]);
+    assert_eq!(book.selected(), Some(scene("last")));
     book.click("undo-binder");
     assert_eq!(book.order(), ["untitled-scene", "harbour", "last", "storm"]);
 }

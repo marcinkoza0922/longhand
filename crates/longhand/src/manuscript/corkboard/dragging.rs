@@ -1,7 +1,7 @@
-//! Dragging cards on the corkboard: single or multi-selected scenes,
-//! collapsed container sections, and drops into chapters, between cards, or
-//! onto Kanban group lanes (Status / POV / Thread).
+//! Corkboard drops between siblings and onto field lanes.
 
+use std::cell::Cell;
+use std::rc::Rc;
 use std::time::Duration;
 
 use gpui_kit::component::{ActiveTheme as _, StyledExt as _, h_flex, v_flex};
@@ -10,8 +10,9 @@ use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::scene::SceneStatus;
 
-use super::Corkboard;
 use super::options::GroupBy;
+use super::reorder::CardMove;
+use super::{Corkboard, ItemRef};
 use crate::story::StoryEvent;
 
 /// The board scrolls with the pointer this near its top or bottom…
@@ -67,7 +68,15 @@ impl Render for DraggedCard {
                     .w_full()
                     .items_center()
                     .gap_1p5()
-                    .child(div().flex_1().min_w_0().truncate().text_sm().font_semibold().child(self.title.clone()))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_sm()
+                            .font_semibold()
+                            .child(self.title.clone()),
+                    )
                     .when(count > 1, |row| {
                         row.child(
                             div()
@@ -94,7 +103,12 @@ impl Render for DraggedCard {
                 )
             })
             .when(!self.meta.is_empty(), |card| {
-                card.child(div().text_xs().text_color(theme.muted_foreground).child(self.meta.clone()))
+                card.child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(self.meta.clone()),
+                )
             })
     }
 }
@@ -110,20 +124,15 @@ pub(super) enum LaneTarget {
 /// Visual marker showing where the dragged item would land.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Mark {
-    Before(Slug),
-    After(Slug),
-    BeforeSection(Slug),
-    AfterSection(Slug),
-    Into(Slug),
+    Before(ItemRef),
+    After(ItemRef),
     Lane(LaneTarget),
 }
 
 /// Resolved drop action.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum DropAction {
-    PlaceScenes { section: Slug, at: usize },
-    MoveSectionBeside { beside: Slug, after: bool },
-    MoveSectionInto { parent: Slug },
+    Reorder(CardMove),
     AssignLane(LaneTarget),
 }
 
@@ -137,8 +146,11 @@ pub(super) struct Drop {
 pub(super) struct Dragging {
     pub(super) active: Option<DragKind>,
     pub(super) drop: Option<Drop>,
-    pointer: Point<Pixels>,
-    scrolling: Option<Task<()>>,
+    scope: Option<Slug>,
+    pub(super) pointer: Point<Pixels>,
+    pub(super) scrolling: Option<Task<()>>,
+    /// Card under the stationary pointer after the list scrolls.
+    pub(super) hit: Rc<Cell<Option<(ItemRef, bool)>>>,
     /// Takes Escape before anything else does.
     _escape: Option<Subscription>,
 }
@@ -166,14 +178,19 @@ impl Corkboard {
                 if ids.len() == 1
                     && let Some(first) = ids.first()
                 {
-                    self.select(Some(crate::manuscript::ItemRef::Scene(first.clone())), cx);
+                    self.select(Some(ItemRef::Scene(first.clone())), cx);
                 }
             }
             DragKind::Section(sec) => {
-                self.select(Some(crate::manuscript::ItemRef::Section(sec.clone())), cx);
+                self.select(Some(ItemRef::Section(sec.clone())), cx);
             }
         }
-        self.dragging = Dragging { active: Some(kind), _escape: Some(escape), ..Default::default() };
+        self.dragging = Dragging {
+            scope: self.scope(),
+            active: Some(kind),
+            _escape: Some(escape),
+            ..Default::default()
+        };
         cx.notify();
     }
 
@@ -182,135 +199,69 @@ impl Corkboard {
         cx.notify();
     }
 
-    /// Pointer over a scene card (left half = before, right half = after).
-    pub(super) fn drag_over_card(&mut self, drag: &DragKind, over: &Slug, before: bool, cx: &mut Context<Self>) {
-        let DragKind::Scenes(moving) = drag else { return };
-        if self.group_by != GroupBy::Structure || moving.contains(over) {
+    pub(super) fn drag_over_card(&mut self, drag: &DragKind, target: ItemRef, before: bool, cx: &mut Context<Self>) {
+        if self.group_by != GroupBy::Structure {
             return;
         }
-        let place = self.manuscript.scene(over).and_then(|scene| scene.section.clone()).and_then(|section| {
-            let ix = self.scenes_of(&section).filter(|id| !moving.contains(id)).position(|id| id == over)?;
-            let mark = if before { Mark::Before(over.clone()) } else { Mark::After(over.clone()) };
-            let at = if before { ix } else { ix + 1 };
-            Some(Drop { action: DropAction::PlaceScenes { section, at }, mark })
-        });
-        self.set_drop(drag, place, cx);
-    }
-
-    /// Pointer over a chapter heading, empty drop zone, or collapsed chapter card.
-    pub(super) fn drag_over_chapter(&mut self, drag: &DragKind, section: &Slug, cx: &mut Context<Self>) {
-        match drag {
-            DragKind::Scenes(moving) => {
-                if self.group_by != GroupBy::Structure {
-                    return;
-                }
-                let at = self.scenes_of(section).filter(|id| !moving.contains(id)).count();
-                let drop = Drop {
-                    action: DropAction::PlaceScenes { section: section.clone(), at },
-                    mark: Mark::Into(section.clone()),
-                };
-                self.set_drop(drag, Some(drop), cx);
-            }
-            DragKind::Section(moving) => {
-                if moving == section {
-                    return;
-                }
-                let drop = Drop {
-                    action: DropAction::MoveSectionInto { parent: section.clone() },
-                    mark: Mark::Into(section.clone()),
-                };
-                self.set_drop(drag, Some(drop), cx);
-            }
-        }
-    }
-
-    /// Pointer over a collapsed section card while dragging another section card.
-    pub(super) fn drag_over_section_card(
-        &mut self,
-        drag: &DragKind,
-        over: &Slug,
-        before: bool,
-        cx: &mut Context<Self>,
-    ) {
-        match drag {
-            DragKind::Section(moving) => {
-                if moving == over {
-                    return;
-                }
-                let mark = if before { Mark::BeforeSection(over.clone()) } else { Mark::AfterSection(over.clone()) };
-                let drop = Drop {
-                    action: DropAction::MoveSectionBeside { beside: over.clone(), after: !before },
-                    mark,
-                };
-                self.set_drop(drag, Some(drop), cx);
-            }
-            DragKind::Scenes(_) => {
-                if self.manuscript.section(over).is_some_and(|s| s.holds_scenes) {
-                    self.drag_over_chapter(drag, over, cx);
-                }
-            }
-        }
-    }
-
-    /// Pointer over a Status / POV / Thread group lane in Kanban or grouped view.
-    pub(super) fn drag_over_lane(&mut self, drag: &DragKind, target: LaneTarget, cx: &mut Context<Self>) {
-        let DragKind::Scenes(_) = drag else { return };
-        let drop = Drop { action: DropAction::AssignLane(target.clone()), mark: Mark::Lane(target) };
-        self.set_drop(drag, Some(drop), cx);
-    }
-
-    pub(super) fn scenes_of<'a>(&'a self, section: &'a Slug) -> impl Iterator<Item = &'a Slug> {
-        let scenes = self.manuscript.scenes.iter();
-        scenes.filter(move |scene| scene.section.as_ref() == Some(section)).map(|scene| scene.id())
-    }
-
-    /// Suppress drop indicators when nothing would change.
-    fn set_drop(&mut self, drag: &DragKind, drop: Option<Drop>, cx: &mut Context<Self>) {
-        let drop = drop.filter(|drop| match (&drop.action, drag) {
-            (DropAction::PlaceScenes { section, at }, DragKind::Scenes(moving)) => {
-                if let [single] = moving.as_slice() {
-                    let stays = self.scenes_of(section).position(|id| id == single);
-                    stays != Some(*at)
-                } else {
-                    true
-                }
-            }
-            (DropAction::AssignLane(target), DragKind::Scenes(moving)) => moving.iter().any(|id| {
-                self.manuscript.scene(id).is_some_and(|scene| match target {
-                    LaneTarget::Status(s) => scene.meta.status != *s,
-                    LaneTarget::Pov(p) => &scene.meta.pov != p,
-                    LaneTarget::Thread(Some(t)) => !scene.meta.threads.contains(t),
-                    LaneTarget::Thread(None) => !scene.meta.threads.is_empty(),
-                })
-            }),
-            (DropAction::MoveSectionBeside { .. } | DropAction::MoveSectionInto { .. }, DragKind::Section(_))
-            | (DropAction::PlaceScenes { .. } | DropAction::AssignLane(_), DragKind::Section(_))
-            | (DropAction::MoveSectionBeside { .. } | DropAction::MoveSectionInto { .. }, DragKind::Scenes(_)) => true,
-        });
-        if self.dragging.drop != drop {
-            self.dragging.drop = drop;
+        let sources = match drag {
+            DragKind::Scenes(ids) => ids.iter().cloned().map(ItemRef::Scene).collect(),
+            DragKind::Section(id) => vec![ItemRef::Section(id.clone())],
+        };
+        let movement = CardMove {
+            scope: self.dragging.scope.clone(),
+            sources,
+            target,
+            after: !before,
+        };
+        if self.can_drop(&movement) {
+            let mark = if before {
+                Mark::Before(movement.target.clone())
+            } else {
+                Mark::After(movement.target.clone())
+            };
+            self.dragging.drop = Some(Drop {
+                action: DropAction::Reorder(movement),
+                mark,
+            });
             cx.notify();
         }
     }
 
+    pub(super) fn drag_over_lane(&mut self, drag: &DragKind, target: LaneTarget, cx: &mut Context<Self>) {
+        let DragKind::Scenes(moving) = drag else { return };
+        let changes = moving.iter().any(|id| {
+            self.manuscript.scene(id).is_some_and(|scene| match &target {
+                LaneTarget::Status(s) => scene.meta.status != *s,
+                LaneTarget::Pov(p) => &scene.meta.pov != p,
+                LaneTarget::Thread(Some(t)) => !scene.meta.threads.contains(t),
+                LaneTarget::Thread(None) => !scene.meta.threads.is_empty(),
+            })
+        });
+        if changes {
+            self.dragging.drop = Some(Drop {
+                action: DropAction::AssignLane(target.clone()),
+                mark: Mark::Lane(target),
+            });
+            cx.notify();
+        }
+    }
+
+    pub(super) fn scenes_of<'a>(&'a self, section: &'a Slug) -> impl Iterator<Item = &'a Slug> {
+        let scenes = self.manuscript.scenes.iter();
+        scenes
+            .filter(move |scene| scene.section.as_ref() == Some(section))
+            .map(|scene| scene.id())
+    }
+
     pub(super) fn drop_card(&mut self, card: &DraggedCard, cx: &mut Context<Self>) {
+        if self.dragging.scrolling.is_some() {
+            self.update_scrolled_target(cx);
+        }
         let drop = self.dragging.drop.take();
         self.end_drag(cx);
         let Some(Drop { action, .. }) = drop else { return };
         match (action, &card.kind) {
-            (DropAction::PlaceScenes { section, at }, DragKind::Scenes(scenes)) => {
-                if let [single] = scenes.as_slice() {
-                    cx.emit(StoryEvent::PlaceScene { scene: single.clone(), section, at });
-                } else {
-                    cx.emit(StoryEvent::PlaceScenes { scenes: scenes.clone(), section, at });
-                }
-            }
-            (DropAction::MoveSectionBeside { beside, after }, DragKind::Section(section)) => {
-                cx.emit(StoryEvent::MoveSectionBeside { section: section.clone(), beside, after });
-            }
-            (DropAction::MoveSectionInto { parent }, DragKind::Section(section)) => {
-                cx.emit(StoryEvent::MoveSectionInto { section: section.clone(), parent });
-            }
+            (DropAction::Reorder(movement), _) => cx.emit(StoryEvent::ReorderCards(movement)),
             (DropAction::AssignLane(target), DragKind::Scenes(scenes)) => match target {
                 LaneTarget::Status(status) => self.apply_status(scenes, status, cx),
                 LaneTarget::Pov(pov) => self.apply_pov(scenes, pov, cx),
@@ -327,29 +278,37 @@ impl Corkboard {
                     }
                 }
             },
-            (DropAction::PlaceScenes { .. } | DropAction::AssignLane(_), DragKind::Section(_))
-            | (DropAction::MoveSectionBeside { .. } | DropAction::MoveSectionInto { .. }, DragKind::Scenes(_)) => {}
+            (DropAction::AssignLane(_), DragKind::Section(_)) => {}
         }
     }
 
     /// Pointer moved during a drag, anywhere in the board.
     pub(super) fn follow_drag(&mut self, event: &DragMoveEvent<DraggedCard>, cx: &mut Context<Self>) {
         self.dragging.pointer = event.event.position;
+        self.dragging.hit.take();
+        // The board receives the move before its children. Only a hit card or lane sets a new mark.
+        if self.dragging.drop.take().is_some() {
+            cx.notify();
+        }
         if !event.bounds.contains(&event.event.position) {
             self.dragging.scrolling = None;
-            if self.dragging.drop.take().is_some() {
-                cx.notify();
-            }
             return;
         }
-        if self.scroll_by().is_none() || self.dragging.scrolling.is_some() {
+        if self.layout != super::LayoutMode::Grid || self.scroll_by().is_none() {
+            self.dragging.scrolling = None;
+            return;
+        }
+        if self.dragging.scrolling.is_some() {
             return;
         }
         self.dragging.scrolling = Some(cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor().timer(SCROLL_EVERY).await;
                 let goes_on = this.update(cx, |this, cx| {
-                    let Some(step) = this.scroll_by().filter(|_| cx.has_active_drag()) else { return false };
+                    let Some(step) = this.scroll_by().filter(|_| cx.has_active_drag()) else {
+                        return false;
+                    };
+                    this.update_scrolled_target(cx);
                     this.list.scroll_by(step);
                     cx.notify();
                     true
@@ -360,6 +319,18 @@ impl Corkboard {
             }
             this.update(cx, |this, _| this.dragging.scrolling = None).ok(); // gone with its window
         }));
+    }
+
+    fn update_scrolled_target(&mut self, cx: &mut Context<Self>) {
+        if self.group_by != GroupBy::Structure || self.layout != super::LayoutMode::Grid {
+            return;
+        }
+        self.dragging.drop = None;
+        if let Some((target, before)) = self.dragging.hit.take()
+            && let Some(drag) = self.dragging.active.clone()
+        {
+            self.drag_over_card(&drag, target, before, cx);
+        }
     }
 
     fn scroll_by(&self) -> Option<Pixels> {
