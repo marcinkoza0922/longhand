@@ -152,7 +152,11 @@ When you open a single scene from Continuous draft, the end of the previous scen
 ## Reading mode
 <!-- keywords: compiled book, read through, reader mode, ebook, footnote, pages -->
 
-Choose **View › Reading Mode**, click the glasses icon to the right of **Split pane** in a scene or the view switcher in Continuous draft, or run **Reading mode** from the command palette. Longhand saves both panes and opens the book for reading. Use **Close** or `Escape` to return to your previous layout and annotate in the editor.
+Click the glasses icon in the pane header. In Continuous draft, it sits just
+left of the view switcher. In a scene, it sits beside **Split pane**.
+You can also choose **View › Reading Mode** or run **Reading mode** from
+the command palette. Longhand saves both panes and opens the book for reading.
+Use **Close** or `Escape` to return to your previous layout and annotate in the editor.
 
 Reading mode includes written, placed scenes and respects collation exclusions. Longhand remembers your place, font, size, margins, theme and scrolling preference for each book on this device. If files change on disk, Longhand reloads the book at your reading position.
 

@@ -240,10 +240,10 @@ impl Workspace {
                         .child(if icons_only { "●" } else { "● Not saved" }),
                 )
             })
+            .when(prose_header && view.is_some(), |row| row.child(self.reading_button(cx)))
             .when_some(view, |this, current| {
                 this.child(self.planning_buttons(pane, current, compact, icons_only, cx))
-            })
-            .when(prose_header && view.is_some(), |row| row.child(self.reading_button(cx)));
+            });
         if self.beside.is_none() {
             return header.when(pane.open.is_some(), |this| {
                 this.when(view.is_some(), |this| {

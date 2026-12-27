@@ -208,7 +208,8 @@ returns to the same page, bringing the edited paragraph into view if
 needed. Back still works.
 
 **[Reading mode](../../improvements/reading-mode.md)** opens from the glasses
-icon in the pane header, View or the palette. It displays the compiled book
+icon just left of the Continuous draft view switcher, View or the palette.
+It displays the compiled book
 on its own. Escape returns to the previous layout.
 
 ## How it works

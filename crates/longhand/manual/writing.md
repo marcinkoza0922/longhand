@@ -131,8 +131,9 @@ choice takes effect immediately and undoes in one step.
   font and its replacement. The draft keeps the requested name. Type a
   point size (6 to 144) directly into the font size box and press Enter,
   or use the arrow beside it to pick a preset or choose **Custom size…**.
-- Open **Text color** (the swatch with a dropdown arrow) to pick a color, enter a custom color such as
-  `#244989` or choose **Automatic**. For a background that belongs to the
+- Open **Text color** (the **A** above a color bar) to pick a color, enter
+  a custom color such as `#244989` or choose **Automatic**. A dashed bar
+  means the selection contains several colors. For a background that belongs to the
   text, choose **Format › Characters › Text Background…**. **Format › Use
   Theme Colors on Screen** hides both colors until you choose it again.
 - To mark a passage for yourself, click **Highlighter** on the editorial

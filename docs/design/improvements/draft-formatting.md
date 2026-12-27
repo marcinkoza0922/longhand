@@ -51,7 +51,9 @@ still require a selection.
 
 Give writers a short list of recent fonts and colors, searchable font
 names, color swatches with readable labels, custom colors and **Automatic**
-for the theme’s text color. Show missing fonts and the fallback actually
+for the theme’s text color. On the formatting toolbar, show an **A** above
+a bar in the current text color. Dash the bar for mixed colors.
+Show missing fonts and the fallback actually
 used. Preserve the requested face on disk. Never silently copy installed
 font files into projects or exports.
 

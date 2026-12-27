@@ -11,7 +11,7 @@ pub(crate) use size::ToolbarFontSize;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::draft::{Properties, edit::Change};
@@ -57,6 +57,37 @@ fn button(
 
 fn indicator(color: Hsla) -> Div {
     div().absolute().bottom_0().left_1().right_1().h(px(3.)).rounded_sm().bg(color)
+}
+
+fn text_color_button(ink: &str, cx: &App) -> Button {
+    let theme = cx.theme();
+    let name = match ink {
+        "" | "auto" => "Automatic",
+        _ => SWATCHES.iter().find(|(_, hex)| hex.eq_ignore_ascii_case(ink)).map_or(ink, |(name, _)| *name),
+    };
+    let bar = h_flex().debug_selector(|| "fmt-color-bar".into()).w_full().h_1().rounded_sm();
+    let bar = if ink == "Mixed" {
+        bar.gap_0p5().children((0..3).map(|_| div().flex_1().h_full().bg(theme.foreground)))
+    } else {
+        bar.bg(color(ink).unwrap_or(theme.foreground))
+            .border_1()
+            .border_color(theme.foreground.opacity(0.25))
+    };
+    Button::new("fmt-color")
+        .small()
+        .ghost()
+        .w_10()
+        .px_0p5()
+        .accessibility_label("Text color")
+        .tooltip(format!("Text color · {name}"))
+        .child(
+            v_flex()
+                .flex_none()
+                .w_4()
+                .items_center()
+                .child(div().text_sm().font_semibold().line_height(rems(0.875)).child("A"))
+                .child(bar),
+        )
 }
 
 impl SceneEditor {
@@ -225,7 +256,7 @@ impl SceneEditor {
             control(
                 id,
                 trigger
-                    .when(matches!(key, "line" | "color" | "align" | "insert"), |b| b.w_9())
+                    .when(matches!(key, "line" | "align" | "insert"), |b| b.w_9())
                     .dropdown_caret(true)
                     .dropdown_menu(move |menu, _, cx| {
                         let Some(editor) = editor.upgrade() else { return menu };
@@ -235,10 +266,6 @@ impl SceneEditor {
                         choices(menu, key, &editor, cx)
                     }),
             )
-        };
-        let value = |key, fallback| match current.value(key) {
-            "" => fallback,
-            v => v,
         };
         let styles = menu(
             "fmt-style",
@@ -269,30 +296,16 @@ impl SceneEditor {
                 "fmt-size",
                 self.render_size_input(focus.clone(), |menu, editor, cx| choices(menu, "size", editor, cx), cx),
             ));
-        let ink = value("color", "Auto");
-        let text_color = Button::new("fmt-color")
-            .small()
-            .ghost()
-            .accessibility_label("Text color")
-            .tooltip(format!("Text color · {ink}"))
-            .when(ink == "Mixed", |button| button.icon(IconName::Palette))
-            .when(ink != "Mixed", |button| {
-                button.child(
-                    div()
-                        .size(px(14.))
-                        .rounded_sm()
-                        .border_1()
-                        .border_color(cx.theme().border)
-                        .bg(color(ink).unwrap_or(cx.theme().foreground)),
-                )
-            });
         let colors = group(cx)
-            .child(menu("fmt-color", "color", text_color))
+            .child(menu("fmt-color", "color", text_color_button(current.value("color"), cx)))
             .child(control(
                 "fmt-clear",
                 button("fmt-clear", IconName::RemoveFormatting, "Clear formatting", &ClearFormatting, &focus, cx),
             ));
-        let align = value("align", "left");
+        let align = match current.value("align") {
+            "" => "left",
+            value => value,
+        };
         let paragraphs = group(cx)
             .when(compact, |row| {
                 let icon = match align {

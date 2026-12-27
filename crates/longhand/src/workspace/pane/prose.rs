@@ -87,6 +87,7 @@ impl Workspace {
             .xsmall()
             .ghost()
             .icon(IconName::Glasses)
+            .accessibility_label("Reading mode")
             .tooltip(crate::keys::tooltip("Reading mode", &ReadingMode, cx))
             .on_click(cx.listener(|ws, _, window, cx| {
                 ws.on_reading_mode(&ReadingMode, window, cx)

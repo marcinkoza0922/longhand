@@ -34,6 +34,14 @@ fn toolbar_applies_to_the_selection_and_returns_to_typing(cx: &mut TestAppContex
     cx.simulate_keystrokes("ctrl-z");
     cx.run_until_parked();
     assert_eq!(editor_text(&workspace, cx), "Dear Mara");
+    let bar = cx.debug_bounds("fmt-color-bar").unwrap();
+    assert!(bar.size.width >= bar.size.height * 3., "color bar must not collapse beside the arrow");
+    select(&workspace, 5..9, cx);
+    click("fmt-color", cx);
+    click("swatch-Ink", cx);
+    assert_eq!(editor_text(&workspace, cx), "Dear [Mara]{.run color=#244989}");
+    cx.simulate_keystrokes("ctrl-z");
+    cx.run_until_parked();
     click("fmt-color", cx);
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();

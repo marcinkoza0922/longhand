@@ -388,6 +388,9 @@ fn reads_a_chapter_and_opens_a_scene_where_it_was_clicked(cx: &mut TestAppContex
         assert_eq!(add.is_some(), folder);
         if let Some(add) = add {
             assert!(header.contains(&add.center()));
+            let glasses = cx.debug_bounds("open-reading-mode").unwrap();
+            let corkboard = cx.debug_bounds("pane-view-corkboard").unwrap();
+            assert!(glasses.right() <= corkboard.left());
         }
     };
     check_header(novel.cx, true);
