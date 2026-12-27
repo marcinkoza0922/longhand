@@ -46,7 +46,10 @@ pub struct Manifest {
     pub author: String,
     #[serde(default, skip_serializing_if = "crate::draft::Styles::is_empty")]
     pub styles: crate::draft::Styles,
-    #[serde(default, skip_serializing_if = "crate::templates::Templates::is_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "crate::templates::Templates::is_default"
+    )]
     pub templates: crate::templates::Templates,
     /// The levels above the scene (`[[manuscript.level]]`).
     #[serde(default, skip_serializing_if = "ManuscriptSettings::is_default")]
@@ -63,6 +66,12 @@ pub struct Manifest {
     /// Word goals (`[goals]`).
     #[serde(default, skip_serializing_if = "Goals::is_default")]
     pub goals: Goals,
+    /// Project-specific color choices.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::color_palette::ColorPalette::is_default"
+    )]
+    pub color_palette: crate::color_palette::ColorPalette,
     /// Export settings (`[export]`).
     #[serde(default, skip_serializing_if = "ExportSettings::is_default")]
     pub export: ExportSettings,
@@ -77,25 +86,39 @@ pub struct Manifest {
 
 impl Manifest {
     pub fn check_format(&self) -> crate::Result<()> {
+        self.color_palette.validate()?;
         self.templates.validate()?;
-        if self.format < TEMPLATE_FORMAT && (!self.templates.is_default()
-            || self.manuscript.books.values().any(|book| !book.templates.is_empty())) {
+        if self.format < TEMPLATE_FORMAT
+            && (!self.templates.is_default()
+                || self
+                    .manuscript
+                    .books
+                    .values()
+                    .any(|book| !book.templates.is_empty()))
+        {
             return Err(crate::Error::Invalid("templates require format 7".into()));
         }
-        if !crate::draft::validate(&self.styles) || (!self.styles.is_empty() && self.format < DRAFT_FORMAT) {
-            return Err(crate::Error::Invalid("invalid draft styles or missing format 6".into()));
+        if !crate::draft::validate(&self.styles)
+            || (!self.styles.is_empty() && self.format < DRAFT_FORMAT)
+        {
+            return Err(crate::Error::Invalid(
+                "invalid draft styles or missing format 6".into(),
+            ));
         }
         let series = self.manuscript.levels.has_manuscripts();
         let message = match self.format {
             SINGLE_FORMAT if !series => return Ok(()),
-            DRAFT_FORMAT | TEMPLATE_FORMAT | FIELDS_FORMAT | 9 | ITEM_FORMAT | COLLATION_FORMAT | IMAGE_FORMAT | REVIEW_FORMAT => return Ok(()),
+            DRAFT_FORMAT | TEMPLATE_FORMAT | FIELDS_FORMAT | 9 | ITEM_FORMAT | COLLATION_FORMAT
+            | IMAGE_FORMAT | REVIEW_FORMAT => return Ok(()),
             SERIES_FORMAT if series => return Ok(()),
             SINGLE_FORMAT => "a manuscript role requires project format 5".to_owned(),
             SERIES_FORMAT => "format 5 needs at least one manuscript level".to_owned(),
             n if n > FORMAT_VERSION => format!(
                 "this project uses format {n}, but this version of Longhand only understands formats 4 through {FORMAT_VERSION}, please update Longhand"
             ),
-            n => format!("this project was made by an older version of Longhand (format {n}). Longhand opens formats 4 through {FORMAT_VERSION}"),
+            n => format!(
+                "this project was made by an older version of Longhand (format {n}). Longhand opens formats 4 through {FORMAT_VERSION}"
+            ),
         };
         Err(crate::Error::Invalid(message))
     }
@@ -113,6 +136,7 @@ impl Manifest {
             language: LanguageSettings::default(),
             timeline: TimelineSettings::default(),
             goals: Goals::default(),
+            color_palette: Default::default(),
             export: ExportSettings::default(),
             images: ImageOverrides::default(),
             extra: toml::Table::new(),
@@ -238,7 +262,12 @@ pub struct Versioning {
 
 impl Default for Versioning {
     fn default() -> Self {
-        Self { max_file_mb: 10., max_binaries_mb: 200., allow_large: Vec::new(), auto_push: false }
+        Self {
+            max_file_mb: 10.,
+            max_binaries_mb: 200.,
+            allow_large: Vec::new(),
+            auto_push: false,
+        }
     }
 }
 
@@ -301,7 +330,10 @@ fn default_true() -> bool {
     true
 }
 
-#[expect(clippy::trivially_copy_pass_by_ref, reason = "skip_serializing_if's signature")]
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "skip_serializing_if's signature"
+)]
 fn is_true(value: &bool) -> bool {
     *value
 }

@@ -18,26 +18,27 @@
 )]
 
 pub mod agent;
-pub mod autocorrect;
 pub mod annotation;
+pub mod autocorrect;
 pub mod collation;
+pub mod color_palette;
 pub mod dataset;
 pub mod diff;
 pub mod document;
 pub mod draft;
 pub mod entity;
+pub mod error;
 pub mod export;
 pub mod fields;
-pub mod issue;
-pub mod format;
-pub mod error;
 pub mod filename;
 pub mod folder_icon;
+pub mod format;
 pub mod frontmatter;
 mod fsutil;
 pub mod generated;
 pub mod id;
 pub mod import;
+pub mod issue;
 pub mod language;
 pub mod levels;
 pub mod manifest;

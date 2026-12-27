@@ -129,3 +129,56 @@ fn goals_are_saved_in_the_manifest() {
     assert!(text.contains("sprint = 15"), "keys it doesn't know are kept: {text}");
     assert!(!text.contains("session ="), "unset goals aren't written: {text}");
 }
+
+#[test]
+fn color_palette_roundtrip_conflicts_and_preserves_rows() {
+    use crate::color_palette::ColorPalette;
+    let (_dir, mut project) = temp_project();
+    let path = project.root().join(MANIFEST_FILE);
+    let original = fs::read_to_string(&path).unwrap();
+    assert!(!original.contains("[color_palette]"));
+    let format = project.manifest.format;
+    let sample = r##"
+[color_palette]
+use_project = true
+future = "keep"
+[[color_palette.colors]] # first row
+id = "revision"
+name = "Revision" # name
+hex = "#FFE082"
+extra = "keep"
+[[color_palette.colors]] # second row
+id = "continuity"
+name = "Continuity"
+hex = "#90CAF9"
+"##;
+    fs::write(&path, format!("{original}\n{sample}")).unwrap();
+    project = Project::open(project.root()).unwrap();
+    let snapshot = project.manifest.color_palette.clone();
+    let mut reordered = snapshot.clone();
+    reordered.colors.reverse();
+    fs::write(&path, format!("{}\n# unrelated edit\n", fs::read_to_string(&path).unwrap())).unwrap();
+    project.set_color_palette(&snapshot, reordered.clone()).unwrap();
+    let text = fs::read_to_string(&path).unwrap();
+    for kept in ["# first row", "# second row", "# name", "extra = \"keep\"", "future = \"keep\"", "# unrelated edit"] {
+        assert!(text.contains(kept), "missing {kept}: {text}");
+    }
+    assert!(text.find("continuity").unwrap() < text.find("revision").unwrap());
+    let mut restored = reordered.clone();
+    restored.use_project = false;
+    project.set_color_palette(&reordered, restored.clone()).unwrap();
+    project = Project::open(project.root()).unwrap();
+    assert_eq!(project.manifest.color_palette, restored);
+    project.set_color_palette(&restored, reordered.clone()).unwrap();
+    assert_eq!(Project::open(project.root()).unwrap().manifest.color_palette, reordered);
+    assert_eq!(project.manifest.format, format);
+    let text = fs::read_to_string(&path).unwrap().replace("#90CAF9", "#90CAFA");
+    fs::write(&path, &text).unwrap();
+    assert!(project.set_color_palette(&reordered, restored).is_err());
+    assert_eq!(fs::read_to_string(&path).unwrap(), text);
+    let mut invalid = ColorPalette { use_project: true, ..Default::default() };
+    assert!(project.set_color_palette(&reordered, invalid.clone()).is_err());
+    invalid.colors = ColorPalette::defaults();
+    invalid.colors.push(invalid.colors.first().unwrap().clone());
+    assert!(invalid.validate().is_err());
+}
