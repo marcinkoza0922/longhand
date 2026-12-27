@@ -27,7 +27,6 @@ use std::rc::Rc;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{EditorState, RangeDecorationCollection};
 use gpui_kit::component::theme::Theme;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -257,6 +256,7 @@ impl SceneEditor {
     /// click on a gutter icon or a ruler tick does.
     pub fn go_to_mark(&mut self, offset: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.clear_mark_hover(cx);
+        self.hide_card(cx);
         self.set_cursor(offset, window, cx);
         self.focus(window, cx);
     }
@@ -364,7 +364,7 @@ impl Element for MarkGutter {
         let mut elements = Vec::with_capacity(rows.len());
         window.with_content_mask(Some(ContentMask { bounds }), |window| {
             for row in rows {
-                let mut element = self.icon(&row, cx);
+                let (mut element, jump) = self.icon(&row, cx);
                 let size = element.layout_as_root(AvailableSpace::min_size(), window, cx);
                 // Room on the right for the count badge.
                 let origin = point(
@@ -372,7 +372,7 @@ impl Element for MarkGutter {
                     row.bounds.top() + (row.bounds.size.height - size.height) / 2.,
                 );
                 element.prepaint_at(origin, window, cx);
-                painted.push((Bounds::new(origin, size), row.offset));
+                painted.push((Bounds::new(origin, size), jump));
                 elements.push(element);
             }
         });
@@ -423,7 +423,7 @@ impl MarkGutter {
         rows
     }
 
-    fn icon(&self, row: &Row, cx: &App) -> AnyElement {
+    fn icon(&self, row: &Row, cx: &App) -> (AnyElement, usize) {
         let theme = cx.theme();
         let marks = self.marks.get(row.group.clone()).expect("row was grouped from these marks");
         let kind = leading_mark(marks.iter())
@@ -432,11 +432,17 @@ impl MarkGutter {
         let total = marks.len();
         let offset = row.offset;
         let editor = self.editor.clone();
-        let target = Hover::Gutter(row.group.clone());
+        let mut matching = marks.iter().enumerate().filter(|(_, mark)| mark.kind == kind);
+        let single = matching.next().filter(|_| matching.next().is_none());
+        let highlighted = single.map_or_else(|| row.group.clone(), |(index, _)| {
+            let start = row.group.start + index;
+            start..start + 1
+        });
+        let jump = single.map_or(offset, |(_, mark)| mark.range.start);
+        let target = Hover::Gutter(highlighted);
         let preview_editor = editor.clone();
-        let tooltip: SharedString = format!("{}. Click to go there.", summary(marks)).into();
         let active = self.hovered.as_ref().is_some_and(|h| h.overlaps(&row.group));
-        div()
+        let icon = div()
             .id(("mark", offset))
             .debug_selector(move || format!("mark-{offset}"))
             .relative()
@@ -470,17 +476,14 @@ impl MarkGutter {
                         .child(if total > 9 { "9+".to_string() } else { total.to_string() }),
                 )
             })
-            .tooltip(move |window, cx| {
-                if kind == MarkKind::Comment {
-                    target.tooltip(&preview_editor, window, cx)
-                } else {
-                    Tooltip::new(tooltip.clone()).build(window, cx)
-                }
+            .when(single.is_none() || kind == MarkKind::Closed, |this| {
+                this.tooltip(move |window, cx| target.tooltip(&preview_editor, window, cx))
             })
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
             .on_click(move |_, window, cx| {
-                editor.update(cx, |editor, cx| editor.go_to_mark(offset, window, cx)).ok();
+                editor.update(cx, |editor, cx| editor.go_to_mark(jump, window, cx)).ok();
             })
-            .into_any_element()
+            .into_any_element();
+        (icon, jump)
     }
 }

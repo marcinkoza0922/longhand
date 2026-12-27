@@ -302,7 +302,7 @@ impl SceneEditor {
     }
 
     pub(super) fn on_pointer_move(&mut self, event: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
-        if self.highlighting(cx) || event.pressed_button.is_some() {
+        if self.highlighting(cx) || event.pressed_button.is_some() || self.marks.over_gutter() {
             return;
         }
         let target = self.target_at_point(event.position, cx);
@@ -353,7 +353,7 @@ impl SceneEditor {
         }
     }
 
-    fn pointer_moved(&mut self, target: Option<Target>, cx: &mut Context<Self>) {
+    pub(super) fn pointer_moved(&mut self, target: Option<Target>, cx: &mut Context<Self>) {
         if target == self.hover.pointer {
             return;
         }

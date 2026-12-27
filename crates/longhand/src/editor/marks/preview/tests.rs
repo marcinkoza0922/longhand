@@ -56,7 +56,13 @@ fn overlapping_marks_share_a_preview_and_jump_to_the_quoted_passage(cx: &mut Tes
     draw(cx);
     assert!(cx.debug_bounds("ruler-tick-1").is_none());
     hover(cx, "mark-0");
-    editor.read_with(cx, |scene, _| {
+    cx.executor().advance_clock(Duration::from_secs(1));
+    cx.run_until_parked();
+    draw(cx);
+    assert!(cx.debug_bounds("annotation-card").is_some());
+    editor.read_with(cx, |scene, cx| {
+        assert_eq!(scene.marks.highlight.get_ranges(cx), vec![5..17]);
+        assert_eq!(scene.cursor(cx), 0);
         let target = scene.marks.hovered.as_ref().unwrap();
         assert_eq!(scene.preview(target).unwrap().detail, "Where is the harbourmaster?");
     });
@@ -83,6 +89,31 @@ fn overlapping_marks_share_a_preview_and_jump_to_the_quoted_passage(cx: &mut Tes
     cx.simulate_click(at, Modifiers::none());
     cx.run_until_parked();
     editor.read_with(cx, |scene, cx| assert_eq!(scene.cursor(cx), 5));
+}
+
+#[gpui::test]
+fn grouped_comments_jump_to_the_first_passage(cx: &mut TestAppContext) {
+    let text = "The ship sailed.";
+    let (editor, cx) = editor(cx, text);
+    let mut notes = SceneAnnotations::default();
+    for range in [9..15, 4..8] {
+        notes.add(Annotation::new(Kind::Comment, AUTHOR_HUMAN), Some(range), text);
+    }
+    editor.update(cx, |e, cx| e.set_annotations(notes, cx));
+    draw(cx);
+    hover(cx, "mark-4");
+    cx.executor().advance_clock(Duration::from_secs(1));
+    cx.run_until_parked();
+    draw(cx);
+    assert!(cx.debug_bounds("gutter-list").is_some());
+    editor.read_with(cx, |e, cx| {
+        assert_eq!(e.marks.highlight.get_ranges(cx), vec![4..8, 9..15]);
+        assert_eq!(e.cursor(cx), 0);
+    });
+    let point = cx.debug_bounds("mark-4").unwrap().center();
+    cx.simulate_click(point, Modifiers::none());
+    cx.run_until_parked();
+    editor.read_with(cx, |e, cx| assert_eq!(e.cursor(cx), 4));
 }
 
 #[gpui::test]

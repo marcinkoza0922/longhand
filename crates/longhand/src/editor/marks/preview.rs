@@ -11,10 +11,17 @@ use gpui_kit::*;
 
 use super::{Mark, MarkKind, SceneEditor, capitalize, summary};
 use crate::editor::annotations::{AnnotationLayer, excerpt};
+use crate::editor::links::Target;
 use crate::editor::{diagnostics, revision};
 
 #[cfg(test)]
 mod tests;
+
+impl super::Marks {
+    pub(in crate::editor) fn over_gutter(&self) -> bool {
+        matches!(self.hovered, Some(Hover::Gutter(_)))
+    }
+}
 
 /// Indices in the current ordered marks. A gutter row and a tick can each
 /// contain several marks, and the two ways of grouping them can differ.
@@ -25,7 +32,7 @@ pub(super) enum Hover {
 }
 
 impl Hover {
-    /// The ruler singles out the previewed passage, the gutter a visual row.
+    /// A gutter group highlights the listed passages together.
     fn highlighted(&self) -> Range<usize> {
         match self {
             Self::Gutter(group) => group.clone(),
@@ -44,6 +51,12 @@ impl Hover {
         Tooltip::element(move |_, cx| {
             let Some(handle) = editor.upgrade() else { return div() };
             let editor = handle.read(cx);
+            if let Hover::Gutter(group) = &target
+                && group.len() > 1
+                && let Some(marks) = editor.marks.ordered.get(group.clone())
+            {
+                return editor.gutter_list(marks, cx);
+            }
             let Some(preview) = editor.preview(&target) else {
                 return div();
             };
@@ -69,7 +82,55 @@ pub(super) fn hover_listener(editor: WeakEntity<SceneEditor>, target: Hover) -> 
 }
 
 impl SceneEditor {
+    fn gutter_list(&self, marks: &[Mark], cx: &App) -> Div {
+        let theme = cx.theme();
+        v_flex()
+            .debug_selector(|| "gutter-list".into())
+            .w_64()
+            .gap_1()
+            .children(marks.iter().take(6).map(|mark| {
+                let mut title = capitalize(mark.kind.noun(1));
+                let detail = self.preview_detail(mark, &mut title).unwrap_or_default();
+                let passage = self.quote(mark.range.clone()).unwrap_or_default();
+                let text = if passage.is_empty() { &detail } else { &passage };
+                h_flex()
+                    .gap_2()
+                    .child(Icon::new(mark.kind.icon()).small().text_color(mark.kind.color(theme)))
+                    .child(div().font_semibold().child(title))
+                    .child(div().child(excerpt(text, 40)))
+            }))
+            .when(marks.len() > 6, |list| list.child(format!("{} more", marks.len() - 6)))
+            .child(div().text_xs().text_color(theme.muted_foreground).child("Click to jump to the first mark"))
+    }
+
+    fn gutter_card(&self, mark: &Mark) -> Option<Target> {
+        match mark.kind {
+            MarkKind::Grammar | MarkKind::Spelling => self.diagnostic_target_at(mark.range.start),
+            MarkKind::Finding(..) => self.finding_target_at(mark.range.start),
+            MarkKind::Closed => None,
+            MarkKind::Comment | MarkKind::Suggestion | MarkKind::Reminder | MarkKind::Todo
+            | MarkKind::Provisional | MarkKind::Revision(_) => {
+                let note = self.mark_annotation(mark)?;
+                Some(Target::Annotation { range: mark.range.clone(), id: note.id.clone() })
+            }
+        }
+    }
+
+    fn mark_annotation(&self, mark: &Mark) -> Option<&longhand_core::annotation::Annotation> {
+        self.annotations.annotations.iter().find_map(|(a, r)| {
+            (r == Some(&mark.range)
+                && !a.is_reply()
+                && self.visibility.annotation(&a.kind)
+                && ((matches!(mark.kind, MarkKind::Revision(_)) && a.is_revision())
+                    || AnnotationLayer::note_kind(a) == Some(mark.kind)))
+                .then_some(a)
+        })
+    }
+
     pub(in crate::editor) fn clear_mark_hover(&mut self, cx: &mut Context<Self>) {
+        if self.marks.over_gutter() {
+            self.pointer_moved(None, cx);
+        }
         if self.marks.hovered.take().is_some() {
             self.marks.highlight.clear(cx);
             cx.notify();
@@ -89,6 +150,13 @@ impl SceneEditor {
                     .with_color(m.kind.color(cx.theme()).opacity(0.24))
             })
             .collect();
+        if matches!(target, Hover::Gutter(_)) {
+            let card = match marks {
+                [mark] => self.gutter_card(mark),
+                _ => None,
+            };
+            self.pointer_moved(card, cx);
+        }
         self.marks.highlight.set(highlights, cx);
         self.marks.hovered = Some(target);
         cx.notify();
@@ -128,13 +196,7 @@ impl SceneEditor {
             | MarkKind::Suggestion
             | MarkKind::Closed
             | MarkKind::Revision(_) => {
-                let (note, _) = self.annotations.annotations.iter().find(|(a, r)| {
-                    *r == Some(range)
-                        && !a.is_reply()
-                        && self.visibility.annotation(&a.kind)
-                        && ((matches!(mark.kind, MarkKind::Revision(_)) && a.is_revision())
-                            || AnnotationLayer::note_kind(a) == Some(mark.kind))
-                })?;
+                let note = self.mark_annotation(mark)?;
                 if note.is_revision() {
                     return Some(capitalize(&revision::mark_summary(note, self.text.get(range.clone())?, 100)));
                 }

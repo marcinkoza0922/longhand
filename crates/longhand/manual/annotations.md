@@ -144,9 +144,11 @@ it: it is kept in the file and listed under **Closed** in the inspector.
 ### Finding annotations
 <!-- keywords: jump to comment, next comment, list comments, scrollbar, ticks, pips, marks -->
 
-- **The gutter**: each line with annotations has an icon; several on one
-  line share an icon with a count, and its tooltip lists them. Click an
-  icon to put the cursor there.
+- **The gutter** shows one icon per line with marks. Hover over the icon
+  to see the annotation and highlight its passage. If several marks of
+  the icon's kind start on that line, the tooltip lists marks in text order
+  and Longhand highlights all the marks on the line. Click to put the
+  cursor at the start of the first highlighted passage.
 - **The overview ruler** is the thin line on the scrollbar. Its ticks
   show where marks fall in the whole scene. Comments, suggestions, issues
   and previous edits sit on the left, spelling and grammar issues on the right.
