@@ -11,7 +11,7 @@ use super::{SceneEditor, button, control, group};
 use crate::editor::annotations::{AddComment, AddProvisionalText, AddTodoText, MarkAsProvisional, MarkAsTodo};
 use crate::editor::annotations::AddSuggestion;
 use crate::workspace::{NewFinding,AddToFinding};
-use crate::editor::{highlight, marks::MarkKind};
+use crate::editor::marks::MarkKind;
 
 impl SceneEditor {
     pub(in crate::editor) fn suggesting_button(&self, cx: &Context<Self>) -> Button {
@@ -63,9 +63,7 @@ impl SceneEditor {
         } else {
             self.editing_controls(bar, &focus, enabled, selected, compact, cx)
         };
-        bar.child(group(cx).child(highlight::controls(
-            focus, enabled, self.highlighting(cx), Some(cx.weak_entity()), self.highlight_target(cx).1, compact, cx,
-        )))
+        bar.child(group(cx).child(self.highlight_controls(focus, enabled, compact, cx)))
     }
 
     fn editing_controls(&self, bar: Div, focus: &FocusHandle, enabled: bool, selected: bool, compact: bool, cx: &Context<Self>) -> Div {

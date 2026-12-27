@@ -12,6 +12,7 @@ pub(super) struct Swatch {
 
 pub(super) fn build(
     palette: &ColorPalette,
+    target: &Target,
     cx: &mut Context<Picker>,
     w: &mut Window,
     subs: &mut Vec<Subscription>,
@@ -33,7 +34,13 @@ pub(super) fn build(
         });
     };
     let mut seen = std::collections::HashSet::new();
-    for row in palette.active() {
+    let active = palette.active();
+    let gold = crate::editor::draft::GOLD;
+    if matches!(target, Target::Highlight) && !active.iter().any(|r| r.hex.eq_ignore_ascii_case(gold)) {
+        seen.insert(gold.to_owned());
+        add(gold.into(), format!("Gold · {gold}"), Color::parse(gold).expect("Gold is RGB"), false);
+    }
+    for row in active {
         seen.insert(row.hex.to_uppercase());
         if let Some(color) = Color::parse(&row.hex) {
             add(row.id.to_string(), format!("{} · {}", row.name, row.hex), color, false);

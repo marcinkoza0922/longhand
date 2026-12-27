@@ -39,6 +39,10 @@ impl SceneEditor {
     /// Snapshot the visible selection for a formatting preview.
     pub(crate) fn formatting_sample(&self, cx: &App) -> String {
         let range = self.state.read(cx).selected_range();
+        self.sample_range(range)
+    }
+
+    pub(super) fn sample_range(&self, range: std::ops::Range<usize>) -> String {
         if range.is_empty() {
             return String::new();
         }

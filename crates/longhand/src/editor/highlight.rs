@@ -3,12 +3,12 @@
 mod cursor;
 mod palette;
 
-pub(crate) use palette::{SetHighlightColor, choose, label, remember};
+use crate::color_picker::Picker;
+pub(crate) use palette::{chosen, dialog, label, picker, recent};
 
 pub(crate) use cursor::marker;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::menu::DropdownMenu as _;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, Theme, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -42,74 +42,86 @@ pub(crate) fn ink(color: HighlightColor, theme: &Theme) -> Hsla {
     }
 }
 
-pub(crate) fn controls(
-    focus: FocusHandle,
-    enabled: bool,
-    active: bool,
-    editor: Option<WeakEntity<SceneEditor>>,
-    current: Option<HighlightColor>,
-    compact: bool,
-    cx: &App,
-) -> Div {
-    let color = current.filter(|_| !active).unwrap_or_else(|| pen(cx));
-    let review = editor.is_none();
-    let name = label(color);
-    let title = if active { "Stop highlighting" } else { "Highlighter" };
-    let tip = if active {
-        "Stop highlighting · Esc"
-    } else {
-        "Highlighter · Drag over text to highlight"
-    };
-    let target = focus.clone();
-    h_flex()
-        .flex_none()
-        .child(
-            div().debug_selector(|| "highlight".into()).child(
-                Button::new("highlight")
-                    .small()
-                    .ghost()
-                    .tab_stop(false)
-                    .disabled(!enabled)
-                    .selected(active)
-                    .toggled(active)
-                    .accessibility_label(title)
-                    .icon(IconName::Highlighter)
-                    .when(!compact, |b| b.label("Highlighter"))
-                    .tooltip(tip)
-                    .on_click(move |_, w, cx| {
-                        target.focus(w, cx);
-                        target.dispatch_action(&ToggleHighlighter, w, cx);
-                    }),
-            ),
-        )
-        .child(
-            div().debug_selector(|| "highlight-color".into()).child(
-                Button::new("highlight-color")
-                    .small()
-                    .ghost()
-                    .tab_stop(false)
-                    .disabled(!enabled)
-                    .accessibility_label(format!("Highlight color · {name}"))
-                    .tooltip(format!("Highlight color · {name}"))
-                    .child(div().size_3().rounded_sm().bg(ink(color, cx.theme())))
-                    .dropdown_caret(true)
-                    .dropdown_menu_with_anchor(
-                        if review { Anchor::BottomLeft } else { Anchor::TopLeft },
-                        move |menu, _, cx| {
-                            if let Some(editor) = editor.as_ref().and_then(WeakEntity::upgrade) {
-                                let handle = menu.focus_handle(cx);
-                                editor.update(cx, |e, cx| e.keep_selection_with(Some(handle), cx));
+impl SceneEditor {
+    pub(super) fn highlight_controls(
+        &self,
+        focus: FocusHandle,
+        enabled: bool,
+        compact: bool,
+        cx: &Context<Self>,
+    ) -> Div {
+        let active = self.highlighting(cx);
+        let current = self.highlight_target(cx).1;
+        let color = current.filter(|_| !active).unwrap_or_else(|| pen(cx));
+        let editor = cx.weak_entity();
+        let name = self
+            .palette
+            .as_ref()
+            .map_or_else(|| color.name(), |p| label(color, p.read(cx)));
+        let title = if active { "Stop highlighting" } else { "Highlighter" };
+        let tip = if active {
+            "Stop highlighting · Esc"
+        } else {
+            "Highlighter · Drag over text to highlight"
+        };
+        let target = focus.clone();
+        h_flex()
+            .flex_none()
+            .child(
+                div().debug_selector(|| "highlight".into()).child(
+                    Button::new("highlight")
+                        .small()
+                        .ghost()
+                        .tab_stop(false)
+                        .disabled(!enabled)
+                        .selected(active)
+                        .toggled(active)
+                        .accessibility_label(title)
+                        .icon(IconName::Highlighter)
+                        .when(!compact, |b| b.label("Highlighter"))
+                        .tooltip(tip)
+                        .on_click(move |_, w, cx| {
+                            target.focus(w, cx);
+                            target.dispatch_action(&ToggleHighlighter, w, cx);
+                        }),
+                ),
+            )
+            .child(
+                div().debug_selector(|| "highlight-color".into()).child(
+                    Picker::popover(
+                        "private-highlight",
+                        Button::new("highlight-color")
+                            .small()
+                            .ghost()
+                            .tab_stop(false)
+                            .disabled(!enabled)
+                            .accessibility_label(format!("Highlight color · {name}"))
+                            .tooltip(format!("Highlight color · {name}"))
+                            .child(div().size_3().rounded_sm().bg(ink(color, cx.theme())))
+                            .dropdown_caret(true),
+                        self.highlighter.quick.clone(),
+                        move |open, w, cx| {
+                            if let Some(editor) = editor.upgrade() {
+                                editor.update(cx, |e, cx| {
+                                    if *open {
+                                        e.open_highlight_picker(true, w, cx);
+                                    } else {
+                                        e.close_highlight_picker(w, cx);
+                                    }
+                                });
                             }
-                            palette::menu(menu.action_context(focus.clone()), color, cx)
                         },
-                    ),
-            ),
-        )
+                    )
+                    .anchor(Anchor::TopLeft),
+                ),
+            )
+    }
 }
 
 /// The mounted scenes of one Continuous draft share the switch. Each
 /// stroke belongs to the editor where the press landed.
 pub(super) struct Tool {
+    quick: Option<Entity<Picker>>,
     active: Entity<bool>,
     start: Option<Point<Pixels>>,
 }
@@ -117,6 +129,7 @@ pub(super) struct Tool {
 impl Tool {
     pub(super) fn new(cx: &mut App) -> Self {
         Self {
+            quick: None,
             active: cx.new(|_| false),
             start: None,
         }
@@ -151,12 +164,6 @@ impl SceneEditor {
         div.on_action(cx.listener(|e, _: &ToggleHighlighter, _, cx| {
             if e.can_highlight() {
                 e.set_highlighter(!e.highlighting(cx), cx);
-            }
-        }))
-        .on_action(cx.listener(|e, action: &SetHighlightColor, _, cx| {
-            if e.can_highlight() {
-                let paint = e.highlighting(cx) || !e.highlight_target(cx).0;
-                e.apply_highlight_color(action.0, paint, cx);
             }
         }))
         .when(self.highlighting(cx), |div| {
@@ -243,34 +250,17 @@ impl SceneEditor {
     }
 
     pub(super) fn on_highlight_color(&mut self, _: &ChooseHighlightColor, w: &mut Window, cx: &mut Context<Self>) {
-        let (enabled, current) = self.highlight_target(cx);
-        if !self.can_highlight() {
-            return;
-        }
-        let range = self.passage_range(cx);
-        let text = self.text.clone();
-        let editor = cx.weak_entity();
-        let paint = self.highlighting(cx) || !enabled;
-        let current = if paint { Some(pen(cx)) } else { current };
-        choose(current, w, cx, move |color, cx| {
-            if let Some(editor) = editor.upgrade() {
-                editor.update(cx, |e, cx| {
-                    if e.can_highlight() && (paint || (e.text == text && e.passage_range(cx) == range)) {
-                        e.apply_highlight_color(color, paint, cx);
-                    }
-                });
-            }
-        });
+        self.open_highlight_picker(false, w, cx);
     }
 
     fn apply_highlight_color(&mut self, color: HighlightColor, paint: bool, cx: &mut Context<Self>) {
-        remember(color, cx);
         if paint {
             self.set_highlighter(true, cx);
-        } else {
-            self.change_highlight(self.passage_range(cx), Some(color), cx);
-            cx.notify();
+        } else if !self.change_highlight(self.passage_range(cx), Some(color), cx) {
+            return;
         }
+        cx.set_global(Pen(color));
+        recent(color, cx);
     }
 
     fn change_highlight(
@@ -278,15 +268,16 @@ impl SceneEditor {
         range: std::ops::Range<usize>,
         choice: Option<HighlightColor>,
         cx: &mut Context<Self>,
-    ) {
+    ) -> bool {
         let Some(change) = self
             .annotations
             .annotations
             .highlight(range, &self.text, pen(cx), choice)
         else {
-            return;
+            return false;
         };
         self.record_highlight(change, cx);
+        true
     }
 
     pub(crate) fn edit_highlight(&mut self, id: &str, color: Option<HighlightColor>, cx: &mut Context<Self>) {
@@ -294,6 +285,9 @@ impl SceneEditor {
             && let Some(change) = self.annotations.annotations.edit_highlight(id, color)
         {
             self.record_highlight(change, cx);
+            if let Some(color) = color {
+                recent(color, cx);
+            }
         }
     }
 

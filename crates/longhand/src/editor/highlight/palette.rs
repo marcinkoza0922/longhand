@@ -1,68 +1,202 @@
-//! The toolbar color menu and the swatch dialog used by both views.
+//! Private highlight choices, with a shared preview for the editor and Highlights.
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::menu::PopupMenu;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, WindowExt as _, h_flex};
-use gpui_base::Selectable as _;
-use gpui_kit::*;
-use longhand_core::annotation::HighlightColor;
+use super::*;
+use crate::color_picker::{Choice, Custom, Picker, Sample, Target};
+use crate::editor::draft::{GOLD, Screen};
+use gpui_kit::component::WindowExt as _;
+use longhand_core::color_palette::ColorPalette;
+use longhand_theme::Color;
 
-use super::{Pen, ink, pen};
-use crate::editor::draft::{SWATCHES};
-use crate::editor::toolbar::swatch_item;
-
-#[derive(Clone, PartialEq, Action)]
-#[action(namespace = scene_editor, no_json, no_register)]
-pub(crate) struct SetHighlightColor(pub HighlightColor);
-
-pub(crate) fn label(color: HighlightColor) -> String {
-    let value = color.name();
-    SWATCHES
-        .iter()
-        .find(|(_, hex)| *hex == value)
-        .map_or(value, |(label, _)| (*label).into())
+fn value(color: HighlightColor) -> String {
+    if color == HighlightColor::Gold {
+        GOLD.to_owned()
+    } else {
+        color.name()
+    }
 }
 
-pub(crate) fn remember(color: HighlightColor, cx: &mut App) {
-    cx.set_global(Pen(color));
+pub(crate) fn label(color: HighlightColor, palette: &ColorPalette) -> String {
+    palette.label(&value(color)).to_owned()
 }
 
-fn colors() -> impl Iterator<Item = HighlightColor> {
-    std::iter::once(HighlightColor::Gold).chain(
-        SWATCHES.iter().filter(|(name, _)| *name != "Gold").filter_map(|(_, hex)| HighlightColor::from_hex(hex))
-    )
+pub(crate) fn recent(color: HighlightColor, cx: &mut App) {
+    if matches!(color, HighlightColor::Gold | HighlightColor::Rgb(_)) {
+        Screen::remember_highlight(&value(color), cx);
+    }
 }
 
-pub(super) fn menu(menu: PopupMenu, current: HighlightColor, cx: &App) -> PopupMenu {
-    colors().fold(menu.scrollable(true).max_h(px(340.)), |menu, color| {
-        menu.item(swatch_item(&label(color), ink(color, cx.theme()))
-            .checked(color == current)
-            .action(Box::new(SetHighlightColor(color))))
-    })
+pub(crate) fn chosen(choice: Choice, original: HighlightColor, unchanged: bool) -> HighlightColor {
+    if unchanged {
+        return original;
+    }
+    let Choice::Rgb(color) = choice else { return original };
+    let hex = color.to_hex();
+    if hex.eq_ignore_ascii_case(GOLD) {
+        HighlightColor::Gold
+    } else {
+        HighlightColor::from_hex(&hex).expect("picker emits six RGB digits")
+    }
 }
 
-pub(crate) fn choose(
-    current: Option<HighlightColor>,
-    window: &mut Window,
-    cx: &mut App,
-    apply: impl Fn(HighlightColor, &mut App) + 'static,
-) {
-    let current = current.unwrap_or_else(|| pen(cx));
-    let apply = std::rc::Rc::new(apply);
-    window.open_dialog(cx, move |dialog, _, cx| {
-        dialog.title("Highlight color").w(px(430.)).child(
-            h_flex().flex_wrap().gap_1().children(colors().map(|color| {
-                let apply = apply.clone();
-                Button::new(SharedString::from(color.name()))
-                    .small().ghost().selected(current == color)
-                    .debug_selector(move || format!("picker-{}", label(color)))
-                    .label(label(color))
-                    .child(div().size_3().rounded_sm().bg(ink(color, cx.theme())))
-                    .on_click(move |_, window, cx| {
-                        window.close_dialog(cx);
-                        apply(color, cx);
-                    })
-            }))
-        )
+pub(crate) fn picker(
+    current: HighlightColor,
+    words: String,
+    colors: (Option<Color>, Option<Color>),
+    palette: &Entity<ColorPalette>,
+    w: &mut Window,
+    cx: &mut Context<Picker>,
+) -> Picker {
+    let theme = longhand_theme::derive::Resolved::new(crate::theme::active(cx));
+    let tint = ink(current, cx.theme()).to_rgb();
+    let seed = Color {
+        r: tint.r,
+        g: tint.g,
+        b: tint.b,
+        a: 1.,
+    };
+    let sample = Sample {
+        words,
+        ink: colors.0.unwrap_or(theme.foreground),
+        paper: colors.1.unwrap_or(theme.page),
+        target: Target::Highlight,
+    };
+    Picker::new(Choice::Rgb(seed), seed, sample, palette, w, cx)
+}
+
+pub(crate) fn dialog(picker: Entity<Picker>, w: &mut Window, cx: &mut App) {
+    let first = std::cell::Cell::new(true);
+    w.open_dialog(cx, move |dialog, w, cx| {
+        if first.replace(false) {
+            picker.update(cx, |p, cx| p.focus(w, cx));
+        }
+        let content = picker.clone();
+        dialog
+            .title("Highlight color")
+            .w(px(520.))
+            .child(picker.clone())
+            .on_ok(move |_, w, cx| {
+                content.update(cx, |p, cx| p.apply(w, cx));
+                false
+            })
     });
+}
+
+#[derive(Clone)]
+struct Passage {
+    range: std::ops::Range<usize>,
+    text: SharedString,
+    mark: Option<String>,
+    paint: bool,
+    current: HighlightColor,
+}
+
+impl SceneEditor {
+    pub(super) fn open_highlight_picker(&mut self, quick: bool, w: &mut Window, cx: &mut Context<Self>) {
+        if !self.can_highlight() {
+            return;
+        }
+        let Some(palette) = self.palette.clone() else { return };
+        let (enabled, current) = self.highlight_target(cx);
+        let paint = self.highlighting(cx) || !enabled;
+        let range = self.passage_range(cx);
+        let mark = self
+            .annotations()
+            .highlight_at(&range)
+            .map(|(a, r)| (a.id.clone(), r.clone()));
+        let words = if paint {
+            String::new()
+        } else {
+            let sample = mark.as_ref().map_or_else(|| range.clone(), |(_, r)| r.clone());
+            self.sample_range(sample)
+        };
+        let target = Passage {
+            range,
+            text: self.text.clone(),
+            mark: mark.map(|(id, _)| id),
+            paint,
+            current: current.filter(|_| !paint).unwrap_or_else(|| pen(cx)),
+        };
+        self.show_highlight_picker(target, words, palette, quick, w, cx);
+    }
+
+    fn show_highlight_picker(
+        &mut self,
+        target: Passage,
+        words: String,
+        palette: Entity<ColorPalette>,
+        quick: bool,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let colors = if Screen::current(cx).theme {
+            (None, None)
+        } else {
+            self.first_colors(cx)
+        };
+        let picker = cx.new(|cx| {
+            let picker = picker(target.current, words.clone(), colors, &palette, w, cx)
+                .apply_seed(!target.paint && target.mark.is_none());
+            if quick { picker.quick() } else { picker }
+        });
+        if quick {
+            if let Some(focus) = picker.read(cx).first_focus() {
+                self.keep_selection_with(Some(focus.clone()), cx);
+                focus.focus(w, cx);
+            }
+            self.highlighter.quick = Some(picker.clone());
+            let snapshot = target.clone();
+            cx.subscribe_in(&picker, w, move |editor, _, _: &Custom, w, cx| {
+                editor.close_highlight_picker(w, cx);
+                editor.show_highlight_picker(snapshot.clone(), words.clone(), palette.clone(), false, w, cx);
+            })
+            .detach();
+            cx.notify();
+        } else {
+            dialog(picker.clone(), w, cx);
+        }
+        cx.subscribe_in(&picker, w, move |editor, picker, choice: &Choice, w, cx| {
+            if quick {
+                editor.close_highlight_picker(w, cx);
+            } else {
+                w.close_dialog(cx);
+                editor.focus(w, cx);
+            }
+            if !editor.can_highlight() {
+                return;
+            }
+            if !target.paint {
+                let mark = editor.annotations().highlight_at(&target.range).map(|(a, _)| &a.id);
+                if editor.text != target.text
+                    || editor.passage_range(cx) != target.range
+                    || mark != target.mark.as_ref()
+                {
+                    return;
+                }
+            }
+            let color = chosen(*choice, target.current, picker.read(cx).unchanged());
+            editor.apply_highlight_color(color, target.paint, cx);
+        })
+        .detach();
+    }
+
+    pub(super) fn close_highlight_picker(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        self.highlighter.quick = None;
+        self.keep_selection_with(None, cx);
+        self.focus(w, cx);
+        cx.notify();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Choice, Color, GOLD, HighlightColor, chosen};
+
+    #[test]
+    fn gold_and_legacy_colors_keep_their_identity_on_unchanged_submission() {
+        let gold = Choice::Rgb(Color::parse(GOLD).unwrap());
+        let stored = HighlightColor::Rgb(0xffdf75);
+        assert_eq!(chosen(gold, stored, true), stored);
+        assert_eq!(chosen(gold, HighlightColor::Blue, true), HighlightColor::Blue);
+        assert_eq!(chosen(gold, HighlightColor::Blue, false), HighlightColor::Gold);
+    }
 }

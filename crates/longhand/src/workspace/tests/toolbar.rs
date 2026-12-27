@@ -158,7 +158,9 @@ fn highlights_panel_recolors_and_removes_a_mark_with_undo(cx: &mut TestAppContex
         editor.annotations().highlight_at(&(5..9)).map(|(mark, _)| mark.highlight_color())
     });
     menu(cx, "menu-item-Change highlight color…");
-    click("picker-Sky", cx);
+    click("swatch-Sky", cx);
+    assert_eq!(color(cx), Some(HighlightColor::Gold));
+    click("apply-color", cx);
     assert_eq!(color(cx), Some(HighlightColor::Rgb(0x93CEFF)));
     menu(cx, "menu-item-Remove highlight");
     assert_eq!(color(cx), None);

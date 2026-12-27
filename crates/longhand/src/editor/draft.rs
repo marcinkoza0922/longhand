@@ -1,7 +1,7 @@
 //! Scene-only formatting commands, typography and personal display choices.
 
 mod screen;
-pub use screen::{GOLD, Screen, SWATCHES};
+pub use screen::{GOLD, Screen};
 
 use super::{SceneEditor, ProseKind, prose_font, prose_size};
 use gpui_base::input::{LineHeight, ParagraphLayout, RichRun};

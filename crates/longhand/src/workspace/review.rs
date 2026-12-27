@@ -161,6 +161,9 @@ impl Workspace {
         if let Err(error) = self.project.set_annotations(scene, notes) {
             return self.report(format!("Couldn’t update highlight. {error}").into(), cx);
         }
+        if let Some(color) = color {
+            crate::editor::highlight::recent(color, cx);
+        }
         self.inspector_dirty = true;
         self.review_dirty = true;
         self.schedule_commit(cx);

@@ -28,6 +28,12 @@ impl Screen {
         recent.truncate(if key == "font" { 5 } else { 8 });
     }
 
+    pub fn remember_highlight(value: &str, cx: &mut App) {
+        let mut screen = Self::current(cx);
+        screen.add_recent("highlight", value);
+        cx.set_global(screen);
+    }
+
     pub fn remember(p: &Properties, cx: &mut App) {
         let mut screen = Self::current(cx);
         for key in ["font", "color", "highlight"] {
@@ -43,4 +49,3 @@ impl Screen {
 }
 
 pub const GOLD: &str = "#FFDF75";
-pub use longhand_core::color_palette::SWATCHES;

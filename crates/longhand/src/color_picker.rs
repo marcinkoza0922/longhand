@@ -69,6 +69,7 @@ impl Sample {
 
 pub struct Picker {
     quick: bool,
+    apply_seed: bool,
     form: bool,
     inherit: bool,
     upgrade: bool,
@@ -117,14 +118,15 @@ impl Picker {
             p.project = palette.use_project;
             p.hovered = None;
             p.swatch_subscriptions.clear();
-            p.swatches = swatches::build(&palette, cx, w, &mut p.swatch_subscriptions);
+            p.swatches = swatches::build(&palette, &p.sample.target, cx, w, &mut p.swatch_subscriptions);
             cx.notify();
         }));
         let palette = palette.read(cx).clone();
         let mut swatch_subscriptions = Vec::new();
-        let swatches = swatches::build(&palette, cx, w, &mut swatch_subscriptions);
+        let swatches = swatches::build(&palette, &sample.target, cx, w, &mut swatch_subscriptions);
         Self {
             quick: false,
+            apply_seed: false,
             form: false,
             inherit: false,
             upgrade: false,
@@ -143,6 +145,10 @@ impl Picker {
     }
     pub fn quick(mut self) -> Self {
         self.quick = true;
+        self
+    }
+    pub fn apply_seed(mut self, enabled: bool) -> Self {
+        self.apply_seed = enabled;
         self
     }
     pub fn in_form(mut self, inherit: bool) -> Self {
@@ -178,7 +184,7 @@ impl Picker {
     pub fn apply(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         self.drag = None;
         if let Some(choice) = self.state.submit() {
-            if self.state.touched && !self.unchanged() {
+            if self.apply_seed || self.state.touched && !self.unchanged() {
                 cx.emit(choice);
             } else if self.quick || self.form {
                 cx.emit(self.state.original);
@@ -228,8 +234,9 @@ impl Picker {
 
 impl Render for Picker {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let highlight = matches!(self.sample.target, Target::Highlight);
         let automatic = Button::new("automatic")
-            .label("Automatic")
+            .label(if highlight { "Gold" } else { "Automatic" })
             .on_click(cx.listener(|p, _, w, cx| {
                 let theme = longhand_theme::derive::Resolved::new(crate::theme::active(cx));
                 let color = match p.sample.target {
@@ -237,7 +244,12 @@ impl Render for Picker {
                     Target::Background => theme.page,
                     Target::Highlight => Color::parse(crate::editor::draft::GOLD).expect("Gold is RGB"),
                 };
-                p.state.choose(Choice::Automatic, color);
+                let choice = if matches!(p.sample.target, Target::Highlight) {
+                    Choice::Rgb(color)
+                } else {
+                    Choice::Automatic
+                };
+                p.state.choose(choice, color);
                 p.sync(w, cx);
                 if p.quick {
                     p.apply(w, cx);
@@ -270,7 +282,7 @@ impl Render for Picker {
                 .child(
                     h_flex()
                         .gap_2()
-                        .child(automatic)
+                        .children((!highlight).then_some(automatic))
                         .children(self.inherit.then_some(inherit)),
                 )
                 .child(self.swatch_rows(w, cx))

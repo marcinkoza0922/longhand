@@ -20,7 +20,11 @@ want to mark and release to save the highlight. Drag again to mark
 another passage. Right-click, press `Escape` or click **Highlighter** again to stop.
 
 Click the swatch beside **Highlighter** to choose a color. Gold is selected
-by default. Drag across any part of a highlight to change its color.
+by default. Choose **Custom color…** to drag in the color square and hue
+strip or enter six hex digits, then click **Apply**. With the pen off,
+choose a color to highlight the selection or recolor the highlight under
+the caret. With no passage selected, choosing a color activates the pen.
+Drag across any part of a highlight to change its color.
 Painting within a highlight of the same color leaves it alone. Paint the
 gap between two highlights of the same color to join them.
 
@@ -31,7 +35,7 @@ Undo and redo work one stroke or erasure at a time.
 Open **Highlights** in the bottom panel to browse passages by color. Choose
 **Current scene** or **Project**. Click a passage or select it and press
 `Enter` to jump to it. Right-click a passage and choose **Change highlight color…**
-or **Remove highlight**. Use **View › Marks › Highlights** to show or hide
+and click **Apply**, or choose **Remove highlight**. Use **View › Marks › Highlights** to show or hide
 highlights in the text.
 
 With text selected, **Story › Highlight** ({scene_editor::ToggleHighlight})
