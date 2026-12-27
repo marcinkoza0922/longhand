@@ -205,16 +205,24 @@ impl Workspace {
             return self.report(format!("Couldn't undo the binder change. {e}").into(), cx);
         }
         self.refresh_from_disk(window, cx);
-        if let BinderRef::Scene(scene) = &change.item
+        let mut selection = change.item;
+        if let BinderRef::Scene(scene) = &selection
             && self.manuscript().is_some_and(|doc| doc.has_scenes())
         {
             self.reveal_created_scene(scene, cx);
             self.pane.story_selection = self.view_selection(cx);
+            // After stepping up, the restored scene can be represented by its
+            // folder. Selecting the hidden scene would open prose and steal focus.
+            if matches!(self.manuscript(), Some(crate::manuscript::ManuscriptDoc::Corkboard(_)))
+                && let Some(visible) = &self.pane.story_selection
+            {
+                selection = visible.clone();
+            }
         }
-        self.select_in_binder(&change.item, cx);
+        self.select_in_binder(&selection, cx);
         self.binder_reveal = (self.binder.read(cx).selected_item().is_none()
             && !self.binder_filter.read(cx).value().is_empty())
-            .then_some(change.item);
+            .then_some(selection);
         let message = format!("Undid: {}", change.message);
         let commit = match &change.undo {
             Undo::NoteMove { from, to, .. } => longhand_core::vcs::history::move_message(&message, &to.to_project(), &from.to_project()),

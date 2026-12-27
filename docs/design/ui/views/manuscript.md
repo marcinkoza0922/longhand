@@ -68,12 +68,10 @@ The layout choices below and each view’s legend are kept in UI state
 
 Outline starts at the highest level with a synopsis, or scenes
 if there are no section synopses. It remembers a level per scope.
-The corkboard opens in **Contents** at each scope. The level switch uses the
-project's plural names for explicit overviews. Opening a
-section from its row or card steps down to its children. The parent link
-returns to the enclosing selection. Changing layout carries the selection,
-scope and reading choices across. Both planning views share an inspector
-preference that starts closed, independent of the editor.
+The corkboard starts in **Contents** on entry or scope change. Overviews use
+the project's plural names. Open a section to see its children. The parent
+link selects that section again. Both views share selection, scope, text
+preferences and an inspector that starts closed independently of the editor.
 
 **Synopses** (`V`) offers **Titles only**, fields for this level and a
 searchable list of levels and top-level sections. Remember the field independently for each level.
@@ -92,13 +90,12 @@ Choose **Scenes** to see all scenes, including **Unplaced** at the root.
 grouping and columns temporarily show scenes. Clearing the last override
 restores the chosen overview. Folding applies to overview headings.
 
-Each row on the desk takes the height of its tallest card. Size changes
-the minimum width and spacing. A card contains the title, chosen text and
-word count. Sections also show their child count. Blank scene synopses
+Each row takes the height of its tallest card. Size changes minimum width
+and spacing. Cards show title, chosen text and word count. Blank scene synopses
 can show the opening in italics. **Show scene metadata** adds health cues,
 clickable POV, status and threads, and goal progress. Each heading has a
-fold toggle, counts, drill-down, reading, add and delete actions. An empty
-chapter remains a drop target.
+fold toggle, counts, drill-down, reading, add and delete actions. Empty
+folders retain the parent link and **+** for creating a document or folder.
 
 - **Fold and unfold**: click a heading's chevron (`▸` / `▾`), press `Z` (or
   `Left` / `Right` on a selected heading), or use **Collapse** (`Shift+Z`)
@@ -106,7 +103,7 @@ chapter remains a drop target.
   show a single-row preview of hidden scenes or child sections (status dots,
   finding cues, `+N more`); click to expand, or click a chip to expand and
   select that item.
-- **Card level, sizes and Display**: pick **Parts**, **Chapters** or
+- **Card level, sizes and Display**: pick **Contents**, **Parts**, **Chapters** or
   **Scenes** in the toolbar (or **Display**), press `C` for **Compact**, `=`
   and `-` to step **Compact / Medium / Large**, and open **Display** for
   card size, **Color cards by** (`S`: None, Status, POV, Thread — a 3 px left
@@ -125,8 +122,7 @@ chapter remains a drop target.
 - **Dragging and keys**: drag a card to the left or right half
   of a sibling to insert it before or after. Open the parent
   to reorder deeper items. Keyboard moves use full sibling order even
-  under a filter. In
-  grouped/Columns views, dragging into another Status, POV or Thread lane
+  under a filter. In grouped/Columns views, dragging into another Status, POV or Thread lane
   updates it. Arrows move across cards, `[` / `]` jump between section
   headings, `Backspace` steps up, and `Alt+Up`/`Alt+Down` or
   `Ctrl+Shift+Left`/`Right` reorder.

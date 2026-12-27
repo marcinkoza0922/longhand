@@ -400,7 +400,7 @@ In a Codex entry, **Edit or view entry** ({entity_sheet::ToggleEditMode}) switch
 
 | Command | Key |
 |---|---|
-| **Open scene from Corkboard, Outline or Continuous draft** | {manuscript_view::OpenSelected} |
+| **Open the selected card or row** | {manuscript_view::OpenSelected} |
 | **Show in folder** | {manuscript_view::ShowInFolder} |
 | **Corkboard, outline: edit the synopsis or the cell** | {manuscript_view::EditSelected} |
 | **Corkboard: edit the selected card's title** | {manuscript_view::EditTitle} |
@@ -416,10 +416,10 @@ In a Codex entry, **Edit or view entry** ({entity_sheet::ToggleEditMode}) switch
 | **Corkboard: collapse or expand current section** | {manuscript_view::ToggleSectionCollapse} |
 | **Collapse all lower levels** | {manuscript_view::CollapseAll} |
 | **Expand all lower levels** | {manuscript_view::ExpandAll} |
-| **Step up to parent level** | {manuscript_view::GoToParent} |
+| **Return to the parent folder** | {manuscript_view::GoToParent} |
 | **Corkboard: previous section heading** | {manuscript_view::PrevSection} |
 | **Corkboard: next section heading** | {manuscript_view::NextSection} |
-| **Choose what to show…** | {manuscript_view::ChooseContent} |
+| **Choose what to show…** (including **Scenes** and **Contents** on the corkboard) | {manuscript_view::ChooseContent} |
 | **Choose card details** | {manuscript_view::ChooseCardDetails} |
 | **Outline columns…** | {manuscript_view::ChooseColumns} |
 | **Column settings…** | {manuscript_view::ColumnOptions} |

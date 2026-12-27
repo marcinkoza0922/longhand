@@ -1,5 +1,8 @@
 # Rearranging folders on the corkboard — implementation spec
 
+**Status** — All five steps implemented and verified, including the
+pointer and keyboard round trips on temporary Harbour copies.
+
 Implement all five steps in Longhand. Follow `AGENTS.md`, the
 [design index](../README.md), [style guide](../ui/style-guide.md) and
 [audit](../ui/style-audit.md). Preserve project formats, binder behavior,

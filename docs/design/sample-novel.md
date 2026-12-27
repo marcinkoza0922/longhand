@@ -6,6 +6,11 @@ comments, revision marks and six
 weeks of writing sessions. A new writer can look around in it before they
 have anything of their own (milestone 20).
 
+On the corkboard, open **Part One** and drag **The Night Boat** to the
+left half of **Port Calder**. Open the moved chapter and put **The Crossing**
+before **The Passenger List**. Press `Backspace` to return to the chapter
+cards. Undo twice to restore the original order.
+
 - **Open the sample novel** (`longhand::OpenSampleNovel`) is on the welcome
   screen, in the Help menu and in the palette. The first time it makes the
   writer's copy; later it opens that copy as they left it.

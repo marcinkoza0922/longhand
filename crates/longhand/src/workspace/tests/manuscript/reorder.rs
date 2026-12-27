@@ -18,7 +18,7 @@ fn mixed(cx: &mut TestAppContext) -> Novel<'_> {
 }
 
 pub(super) fn drag(book: &mut Novel<'_>, source: &'static str, target: &'static str, after: bool, cancel: bool) {
-    let from = book.cx.debug_bounds(source).unwrap().center();
+    let from = book.cx.debug_bounds(source).unwrap_or_else(|| panic!("missing {source}")).center();
     let over = book.cx.debug_bounds(target).unwrap();
     let to = point(
         if after {
@@ -45,6 +45,87 @@ fn persisted(book: &mut Novel<'_>) -> Project {
         .workspace
         .read_with(book.cx, |ws, _| ws.project.root().to_path_buf());
     Project::open(&path).unwrap()
+}
+
+#[gpui::test]
+fn narrow_contents_with_larger_text(cx: &mut TestAppContext) {
+    let mut book = mixed(cx);
+    book.cx.simulate_resize(size(px(900.), px(680.)));
+    book.cx.update(|_, cx| gpui_kit::component::Theme::update(cx, |theme| theme.font_size = px(22.)));
+    book.cx.run_until_parked();
+    book.keys("home right");
+    let board = book.cx.debug_bounds("corkboard").unwrap();
+    let folder = book.cx.debug_bounds("card-section-a").unwrap();
+    let arrow = book.cx.debug_bounds("drill-a").unwrap();
+    assert!(board.contains(&arrow.center()));
+    assert!(folder.contains(&arrow.center()));
+    book.click("drill-a");
+    assert_eq!(book.selected(), Some(scene("a")));
+    book.keys("backspace");
+    assert_eq!(book.selected(), Some(BinderRef::Section(slug("a"))));
+}
+
+#[gpui::test]
+fn harbour_pointer_round_trip(cx: &mut TestAppContext) {
+    harbour_round_trip(cx, true);
+}
+
+#[gpui::test]
+fn harbour_keyboard_round_trip(cx: &mut TestAppContext) {
+    harbour_round_trip(cx, false);
+}
+
+fn harbour_round_trip(cx: &mut TestAppContext, pointer: bool) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let project = longhand_core::sample::create(&dir.path().join("Harbour")).unwrap();
+    let (workspace, cx) = open(cx, project.root(), UiStateStore::none());
+    cx.simulate_resize(size(px(1450.), px(900.)));
+    let mut book = Novel { _dir: dir, workspace, cx };
+    book.keys("ctrl-alt-v c home enter");
+    let original = persisted(&mut book).structure;
+    let chapter = Some(BinderRef::Section(slug("the-night-boat")));
+    if pointer {
+        drag(&mut book, "card-section-the-night-boat", "card-section-chapter-1", false, false);
+    } else {
+        book.keys("home right alt-up");
+    }
+    if book.drawn("continuity-preview") {
+        book.keys("enter");
+    }
+    assert_eq!(book.selected(), chapter);
+    let moved = persisted(&mut book).structure;
+    let children: Vec<_> = moved.direct_children(Some(&slug("part-one"))).into_iter()
+        .map(|ix| &moved.sections[ix].id).collect();
+    assert_eq!(children, [&slug("the-night-boat"), &slug("chapter-1")]);
+    assert_binder_order(&mut book, "binder-section:the-night-boat", "binder-section:chapter-1");
+    if pointer {
+        book.click("drill-the-night-boat");
+        drag(&mut book, "card-the-crossing", "card-the-passenger-list", false, false);
+    } else {
+        book.keys("enter home right alt-up");
+    }
+    if book.drawn("continuity-preview") {
+        book.keys("enter");
+    }
+    assert_eq!(book.selected(), Some(scene("the-crossing")));
+    assert_binder_order(&mut book, "binder-scene:the-crossing", "binder-scene:the-passenger-list");
+    book.keys("backspace");
+    assert_eq!(book.selected(), chapter);
+    book.keys("ctrl-z");
+    assert_eq!(persisted(&mut book).structure, moved);
+    assert_eq!(book.selected(), chapter);
+    assert_binder_order(&mut book, "binder-scene:the-passenger-list", "binder-scene:the-crossing");
+    book.keys("ctrl-z");
+    assert_eq!(persisted(&mut book).structure, original);
+    assert_eq!(book.selected(), chapter);
+    assert_binder_order(&mut book, "binder-section:chapter-1", "binder-section:the-night-boat");
+    assert!(book.workspace.read_with(book.cx, |ws, _| ws.binder_undo.is_empty()));
+}
+
+fn assert_binder_order(book: &mut Novel<'_>, first: &'static str, second: &'static str) {
+    let mut top = |name| book.cx.debug_bounds(name).unwrap_or_else(|| panic!("missing {name}")).top();
+    assert!(top(first) < top(second), "{first} should precede {second}");
 }
 
 fn titles(project: &Project) -> String {

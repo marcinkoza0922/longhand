@@ -79,8 +79,9 @@ Longhand remembers which panels were shown, and their sizes, the next time you o
 Choose **Split pane** above your first scene. Pick **Corkboard** or **Outline** to open it on the right, with the scene still on the left. **Choose document…** searches by name. You can also use **View › Split Pane…**.
 
 On the corkboard, double-click a chapter to see its documents. Press
-`Backspace` to return to the chapter card. Choose **Scenes** to see
-all the scenes in the current folder.
+`Backspace` to return to the chapter card. Drag it to the left or right
+half of another chapter card to place it before or after that chapter.
+Choose **Project** in the breadcrumbs, then **Scenes** to see every scene.
 
 You can open a particular item directly in the other pane.
 
