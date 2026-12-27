@@ -377,8 +377,34 @@ fn reads_a_chapter_and_opens_a_scene_where_it_was_clicked(cx: &mut TestAppContex
     assert!(novel.cx.debug_bounds("reading-editor-harbour").is_some(), "inline editor mounted for each child");
     assert!(novel.cx.debug_bounds("reading-scene-storm").is_none(), "and no other chapter's");
 
+    let check_header = |cx: &mut VisualTestContext, folder| {
+        let header = cx.debug_bounds("pane-header-single").unwrap();
+        assert!(cx.debug_bounds("pane-progress-single").is_none());
+        for name in ["pane-words-single", "open-reading-mode"] {
+            let control = cx.debug_bounds(name).unwrap();
+            assert!(header.contains(&control.center()), "{name} belongs in the pane header");
+        }
+        let add = cx.debug_bounds("reading-header-new");
+        assert_eq!(add.is_some(), folder);
+        if let Some(add) = add {
+            assert!(header.contains(&add.center()));
+            let glasses = cx.debug_bounds("open-reading-mode").unwrap();
+            let corkboard = cx.debug_bounds("pane-view-corkboard").unwrap();
+            assert!(glasses.right() <= corkboard.left());
+        }
+    };
+    check_header(novel.cx, true);
+    novel.workspace.update(novel.cx, |_, cx| {
+        cx.global_mut::<crate::config::Config>().editor.pane_word_count = false;
+        cx.notify();
+    });
+    novel.cx.run_until_parked();
+    assert!(novel.cx.debug_bounds("pane-words-single").is_none());
+    assert!(novel.cx.debug_bounds("reading-header-new").is_some());
+    novel.cx.update(|_, cx| cx.global_mut::<crate::config::Config>().editor.pane_word_count = true);
     // Double-clicking a scene's title opens it standalone; Back returns to the parent page.
     novel.double_click("reading-scene-harbour");
+    check_header(novel.cx, false);
     assert_eq!(novel.at().0, Some(scene("harbour")));
     novel.keys("alt-left");
     assert_eq!(novel.at().0, Some(BinderRef::Section(chapter)), "Back to the page");

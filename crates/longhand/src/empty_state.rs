@@ -154,7 +154,7 @@ impl Empty {
                 manual: "codex.md#links-in-the-manuscript",
             },
             Self::Comments => Content {
-                text: "No open comments or suggestions. Select text in the scene to add one.",
+                text: "No open comments or suggestions. Place the cursor on a word or select text to add a comment.",
                 buttons: &[("Add comment…", "scene_editor::AddComment")],
                 manual: "annotations.md#comments-and-suggestions",
             },
@@ -169,7 +169,7 @@ impl Empty {
             let action = cx.build_action(name, None).ok()?;
             let disabled = crate::editor::ProseSelection::shown(cx).lacks(name).is_some();
             let tooltip = if disabled {
-                "Select text in the scene to comment on it.".into()
+                "Place the cursor on a word or select text in the scene.".into()
             } else {
                 crate::keys::tooltip(label.trim_end_matches('…'), action.as_ref(), cx)
             };

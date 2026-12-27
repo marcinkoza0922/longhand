@@ -68,6 +68,12 @@ first-class Codex Markdown sheets) and `codex/facts/`, adds Codex `Facts`,
 `Knowledge`, `Time`, and `Thread` field kinds plus `metadata` field flags, and
 adds section-level `threads` in `structure.toml`. Format 10 added per-item roles. Format 11 replaces roles and the manuscript schema with plain folders and documents, subtree `excluded` flags, non-enforcing [collation hints](sections/manuscript-levels.md) and a dedicated [Collation](sections/collation.md) step. Format 12 adds manuscript images. Format 13 stores issues and record suggestions in the new folders and saves the original suggestion anchor. Longhand opens formats 4 through 13. See the [development conversion](improvements/unified-review/transition.md) for projects with earlier feedback. The first write of a style, formatted prose, exclusion or hint upgrades the manifest before saving data that older readers cannot understand. Opening a project leaves its format alone.
 
+The optional [project palette](improvements/custom-colors/README.md)
+in `longhand.toml` stores ordered `[[color_palette.colors]]` rows with
+stable IDs, names and RGB values. The `use_project` flag selects this list
+or the built-in colors. Restoring defaults retains the list. Recent choices
+live in personal UI state.
+
 [Print editions](improvements/book-layout.md) live in `longhand.toml`
 under `editions.<id>` or `manuscript.books.<book>.editions.<id>`. Each
 edition carries its own version. Builds without PDF preserve these tables.

@@ -12,8 +12,8 @@ use longhand_core::Slug;
 use longhand_core::levels::{Levels, ManuscriptSettings};
 use longhand_core::manifest::{
     AgentSettings, ExportSettings, Goals, IgnoredDiagnostic, LanguageSettings, Manifest,
-    NarrationStyle, NarrativeTense, QuoteStyle, SINGLE_FORMAT,
-    StyleSettings, ThoughtStyle, TimelineSettings, Versioning, WorldType,
+    NarrationStyle, NarrativeTense, QuoteStyle, SINGLE_FORMAT, StyleSettings, ThoughtStyle,
+    TimelineSettings, Versioning, WorldType,
 };
 use longhand_core::research::{Convert, Downscale, ImageOverrides};
 use longhand_core::scene::SceneStatus;
@@ -36,16 +36,25 @@ fn levels() -> Levels {
 fn full_manifest() -> Manifest {
     let slug = |s: &str| Slug::new(s).unwrap();
     Manifest {
+        color_palette: Default::default(),
         styles: Default::default(),
         templates: longhand_core::templates::Templates {
-            offer: longhand_core::templates::Offers { chapters: vec![slug("default")], scenes: vec![slug("default")] },
+            offer: longhand_core::templates::Offers {
+                chapters: vec![slug("default")],
+                scenes: vec![slug("default")],
+            },
             ..Default::default()
         },
         format: SINGLE_FORMAT,
         id: uuid::Uuid::nil(),
         title: "Harbour".into(),
         author: "Mara Voss".into(),
-        versioning: Versioning { max_file_mb: 5., max_binaries_mb: 50., allow_large: vec!["a.png".into()], auto_push: true },
+        versioning: Versioning {
+            max_file_mb: 5.,
+            max_binaries_mb: 50.,
+            allow_large: vec!["a.png".into()],
+            auto_push: true,
+        },
         manuscript: ManuscriptSettings {
             levels: levels(),
             stage: Some(longhand_core::levels::Stage::Plan),
@@ -71,10 +80,16 @@ fn full_manifest() -> Manifest {
             dictionary: vec!["Calder".into()],
             disabled_rules: vec!["Dashes".into()],
             enabled_rules: vec!["AvoidCurses".into()],
-            ignored: vec![IgnoredDiagnostic { rule: "AnA".into(), text: "a apple".into() }],
+            ignored: vec![IgnoredDiagnostic {
+                rule: "AnA".into(),
+                text: "a apple".into(),
+            }],
             check_tense: false,
         },
-        timeline: TimelineSettings { calendar: Some(slug("reckoning")), extra: toml::Table::new() },
+        timeline: TimelineSettings {
+            calendar: Some(slug("reckoning")),
+            extra: toml::Table::new(),
+        },
         goals: Goals {
             words: Some(90_000),
             deadline: Some("2027-06-30".into()),
@@ -102,7 +117,11 @@ fn full_manifest() -> Manifest {
 /// The dotted keys of every value in `table` that isn't a table.
 fn leaf_keys(table: &toml::Table, prefix: &str, out: &mut Vec<String>) {
     for (key, value) in table {
-        let path = if prefix.is_empty() { key.clone() } else { format!("{prefix}.{key}") };
+        let path = if prefix.is_empty() {
+            key.clone()
+        } else {
+            format!("{prefix}.{key}")
+        };
         match value {
             toml::Value::Table(inner) => leaf_keys(inner, &path, out),
             toml::Value::String(_)
@@ -118,7 +137,10 @@ fn leaf_keys(table: &toml::Table, prefix: &str, out: &mut Vec<String>) {
 /// A new manifest's table, as `longhand.toml` starts.
 fn minimal() -> toml::Table {
     // The same id every time, so two tables compare by their settings.
-    let manifest = Manifest { id: uuid::Uuid::nil(), ..Manifest::new("Harbour") };
+    let manifest = Manifest {
+        id: uuid::Uuid::nil(),
+        ..Manifest::new("Harbour")
+    };
     match toml::Value::try_from(manifest) {
         Ok(toml::Value::Table(table)) => table,
         other => panic!("{other:?}"),
@@ -129,7 +151,9 @@ fn minimal() -> toml::Table {
 fn with_value(key: &str, value: Option<toml::Value>) -> Result<Manifest, String> {
     let mut table = minimal();
     file::set(&mut table, key, value);
-    toml::Value::Table(table).try_into().map_err(|e: toml::de::Error| e.to_string())
+    toml::Value::Table(table)
+        .try_into()
+        .map_err(|e: toml::de::Error| e.to_string())
 }
 
 #[test]
@@ -141,8 +165,14 @@ fn the_registry_names_every_key_longhand_toml_accepts() {
     let mut accepted = Vec::new();
     leaf_keys(&full, "", &mut accepted);
     // The sections without unknown keys read the same through their types.
-    for key in keys_under::<Versioning>("versioning").into_iter().chain(keys_under::<LanguageSettings>("language")) {
-        assert!(accepted.contains(&key), "{key} isn't set in full_manifest()");
+    for key in keys_under::<Versioning>("versioning")
+        .into_iter()
+        .chain(keys_under::<LanguageSettings>("language"))
+    {
+        assert!(
+            accepted.contains(&key),
+            "{key} isn't set in full_manifest()"
+        );
     }
     accepted.retain(|k| !NOT_SETTINGS.contains(&k.as_str()));
 
@@ -153,24 +183,38 @@ fn the_registry_names_every_key_longhand_toml_accepts() {
         .filter(|k| *k != GIT_REMOTE && *k != "world.travel" && *k != "manuscript.field")
         .collect();
     for key in &accepted {
-        assert!(registered.contains(&key.as_str()), "longhand.toml takes `{key}`, which has no entry in the settings registry");
+        assert!(
+            registered.contains(&key.as_str()),
+            "longhand.toml takes `{key}`, which has no entry in the settings registry"
+        );
     }
     for key in &registered {
-        assert!(accepted.iter().any(|a| a == key), "the settings registry has `{key}`, which longhand.toml doesn't take");
+        assert!(
+            accepted.iter().any(|a| a == key),
+            "the settings registry has `{key}`, which longhand.toml doesn't take"
+        );
     }
     let mut unique = registered.clone();
     unique.sort_unstable();
     unique.dedup();
-    assert_eq!(unique.len(), registered.len(), "a key is in the registry twice");
+    assert_eq!(
+        unique.len(),
+        registered.len(),
+        "a key is in the registry twice"
+    );
     assert!(settings.iter().all(|s| s.scope == Scope::Novel));
 }
 
 #[test]
 fn defaults_choices_and_bounds_are_what_longhand_toml_takes() {
-    for s in registry::settings(Scope::Novel).iter().filter(|s| s.key != GIT_REMOTE && s.key != "world.travel") {
+    for s in registry::settings(Scope::Novel)
+        .iter()
+        .filter(|s| s.key != GIT_REMOTE && s.key != "world.travel")
+    {
         // Writing the default is the same as leaving the key out.
         if let Some(default) = s.default.to_value() {
-            let written = with_value(s.key, Some(default)).unwrap_or_else(|e| panic!("{}: the default isn't taken: {e}", s.key));
+            let written = with_value(s.key, Some(default))
+                .unwrap_or_else(|e| panic!("{}: the default isn't taken: {e}", s.key));
             let left_out = with_value(s.key, None).unwrap_or_else(|e| panic!("{}: {e}", s.key));
             assert_eq!(
                 toml::Value::try_from(&written).ok(),
@@ -189,16 +233,30 @@ fn defaults_choices_and_bounds_are_what_longhand_toml_takes() {
             }
             Control::Number(range) => {
                 for n in [range.min, range.max] {
-                    let value = if range.integer { toml::Value::Integer(n.round().to_string().parse().unwrap()) } else { toml::Value::Float(n) };
+                    let value = if range.integer {
+                        toml::Value::Integer(n.round().to_string().parse().unwrap())
+                    } else {
+                        toml::Value::Float(n)
+                    };
                     if let Err(e) = with_value(s.key, Some(value)) {
                         panic!("{}: {n} isn't taken: {e}", s.key);
                     }
                 }
             }
             Control::Rules { .. } | Control::Lines { .. } | Control::Guidelines => {
-                assert!(with_value(s.key, Some(toml::Value::Array(vec!["x".into()]))).is_ok(), "{}", s.key);
+                assert!(
+                    with_value(s.key, Some(toml::Value::Array(vec!["x".into()]))).is_ok(),
+                    "{}",
+                    s.key
+                );
             }
-            Control::Folder | Control::Cover | Control::Text { .. } | Control::Line { .. } | Control::Multiline { .. } | Control::Date | Control::Options { .. } => {
+            Control::Folder
+            | Control::Cover
+            | Control::Text { .. }
+            | Control::Line { .. }
+            | Control::Multiline { .. }
+            | Control::Date
+            | Control::Options { .. } => {
                 assert!(with_value(s.key, Some("x".into())).is_ok(), "{}", s.key);
             }
             Control::Switch => assert!(with_value(s.key, Some(true.into())).is_ok(), "{}", s.key),
@@ -211,12 +269,20 @@ fn defaults_choices_and_bounds_are_what_longhand_toml_takes() {
             Control::World => {}
             Control::Levels => {
                 let value = toml::Value::try_from(levels()).unwrap();
-                assert_eq!(with_value(s.key, Some(value)).unwrap().manuscript.levels, levels());
+                assert_eq!(
+                    with_value(s.key, Some(value)).unwrap().manuscript.levels,
+                    levels()
+                );
             }
-            Control::Key | Control::Theme { .. } | Control::Font { .. } => panic!("{}: not a novel's kind of setting", s.key),
+            Control::Key | Control::Theme { .. } | Control::Font { .. } => {
+                panic!("{}: not a novel's kind of setting", s.key)
+            }
         }
     }
-    assert_eq!(registry::find(Scope::Novel, "title").map(|s| s.default), Some(Lit::Required));
+    assert_eq!(
+        registry::find(Scope::Novel, "title").map(|s| s.default),
+        Some(Lit::Required)
+    );
 }
 
 #[test]

@@ -301,3 +301,25 @@ fn a_burst_before_the_next_frame_reaches_the_same_input(cx: &mut TestAppContext)
     assert_eq!(notes.iter().next().unwrap().0.replacement.as_deref(), Some("sprinted"));
     assert_eq!(fs::read(root.join(SCENE)).unwrap(), before);
 }
+
+#[gpui::test]
+fn switch_works_before_editor_focus(cx: &mut TestAppContext) {
+    let (_dir, _, workspace, cx) = setup(cx);
+    cx.run_until_parked();
+    let chapter = workspace.read_with(cx, |ws, _| ws.project.chapters().next().unwrap().id.clone());
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.open_item(crate::binder::BinderRef::Section(chapter), true, window, cx);
+    });
+    cx.simulate_resize(gpui::size(gpui::px(1280.), gpui::px(960.)));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let bounds = cx.debug_bounds("suggesting").unwrap();
+    cx.simulate_click(bounds.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    workspace.read_with(cx, |ws, cx| {
+        let (_, editor) = ws.suggesting_source(cx).unwrap();
+        assert!(editor.read(cx).suggesting(), "switch at {bounds:?}, notice {:?}", ws.notice);
+        assert_eq!(ws.annotated_editor(cx), Some(editor));
+    });
+}

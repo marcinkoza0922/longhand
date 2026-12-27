@@ -274,6 +274,7 @@ fn every_menu_fits_the_window_the_app_opens_with(cx: &mut TestAppContext) {
     let root = novel(dir.path());
     let (app, cx) = open(Preset::Standard, Some(&root), cx);
     assert_eq!(cut_off(&app, 820., cx), Vec::<&str>::new());
+    assert!(!cut_off(&app, 640., cx).contains(&"&Story"));
     assert!(cut_off(&app, 400., cx).contains(&"&File"), "a short window's scrolls");
 }
 
@@ -380,7 +381,7 @@ fn view_toggles_show_checkmarks_and_update(cx: &mut TestAppContext) {
     assert!(checked(&items, "Binder"), "binder starts open: {items:?}");
     assert!(!checked(&items, "Typewriter Scrolling"), "typewriter starts off: {items:?}");
     assert!(!checked(&items, "Focus Mode"), "focus mode starts off: {items:?}");
-    assert!(!checked(&items, "Review Mode"), "review mode starts off: {items:?}");
+    assert!(!checked(&items, "Reading Mode"), "reading mode starts off: {items:?}");
     cx.simulate_keystrokes("escape");
 
     cx.dispatch_action(crate::workspace::ToggleBinder);

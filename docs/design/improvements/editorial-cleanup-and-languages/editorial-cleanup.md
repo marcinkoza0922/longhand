@@ -14,7 +14,7 @@ Do **not** remove or break any of the following:
   (`MANUSCRIPT_GUIDELINES_DIR`, `sync_manuscript_guidelines`).
 - **Manuscript settings › Agent instructions** and **Manuscript settings ›
   Manuscript (Style and voice)** (`[manuscript.style]`, `[manuscript.agent]`).
-- **`Findings`**, **`Project Review`**, **`Review Mode`**, and **`find_problems`**:
+- **`Findings`**, **`Project Review`**, **`Reading Mode`**, and **`find_problems`**:
   including `Finding::evidence: Vec<String>` and `Finding::uncertain: bool`
   (both remain useful for general story and factual-accuracy findings).
 - **Backwards compatibility for existing projects on disk:**
@@ -141,7 +141,7 @@ Clean up every match arm and field across `crates/longhand/src/`:
 
 - `binder/refs.rs`: delete `enum Editorial` and `BinderRef::Editorial(Editorial)` (and `"editorial"` parse arm). Keep `StoryView::Findings` (update its `path()` from `"Editorial › Findings"` to `"Story › Findings"` if appropriate, or keep consistent with binder group label — check `story_doc.rs` and tests).
 - `workspace.rs`: remove `local_rules: rules::Live` field and `editorial_actions` hookup (register `OpenAgentInstructions` with agent actions).
-- `workspace/doc.rs`, `workspace/open.rs`, `workspace/save.rs`, `workspace/kept.rs`, `workspace/pane.rs`, `workspace/pane/render.rs`, `workspace/panels.rs`, `workspace/palette.rs`, `workspace/pickers.rs`, `workspace/history.rs`, `workspace/external.rs`, `workspace/search.rs`, `workspace/replace.rs`, `workspace/story.rs`, `workspace/story_doc.rs`, `workspace/story_info.rs`, `workspace/structure.rs`, `workspace/findings.rs`, `workspace/annotations.rs`, `workspace/import.rs`, `workspace/review_mode.rs`, `workspace/zoom.rs`, `workspace/datasets.rs`, `workspace/status_bar.rs`, `workspace/binder_panel.rs` and `workspace/binder_panel/{labels,landing,menu,renaming}.rs`:
+- `workspace/doc.rs`, `workspace/open.rs`, `workspace/save.rs`, `workspace/kept.rs`, `workspace/pane.rs`, `workspace/pane/render.rs`, `workspace/panels.rs`, `workspace/palette.rs`, `workspace/pickers.rs`, `workspace/history.rs`, `workspace/external.rs`, `workspace/search.rs`, `workspace/replace.rs`, `workspace/story.rs`, `workspace/story_doc.rs`, `workspace/story_info.rs`, `workspace/structure.rs`, `workspace/findings.rs`, `workspace/annotations.rs`, `workspace/import.rs`, `workspace/reading_mode.rs`, `workspace/zoom.rs`, `workspace/datasets.rs`, `workspace/status_bar.rs`, `workspace/binder_panel.rs` and `workspace/binder_panel/{labels,landing,menu,renaming}.rs`:
   - Remove `Doc::Editorial(_)`, `BinderRef::Editorial(_)`, `Source::LocalChecks`, `DocRef::Guide(_)`, `schedule_rules`, `refresh_rules`, `rule_status`.
 - `search_panel.rs` and `search_panel/render.rs`:
   - Remove `Scope::Editorial` and `DocRef::Guide(_)` handling.

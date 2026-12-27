@@ -57,7 +57,7 @@ impl Workspace {
     }
 
     pub(in crate::workspace) fn review_scene(&self, cx: &App) -> Option<longhand_core::Slug> {
-        self.review_mode_active_scene().or_else(|| self.annotated_scene(cx).map(|(id, _)| id))
+        self.annotated_scene(cx).map(|(id, _)| id)
     }
 
     pub(in crate::workspace) fn decide_review(&mut self, finish: bool, cx: &mut Context<Self>) {
@@ -65,9 +65,6 @@ impl Workspace {
             return self.report("Open the scene you want to review.".into(), cx);
         };
         self.save_now(cx);
-        if self.in_review_mode() && let Err(message) = self.verify_review_target(&scene, &(0..0), cx) {
-            return self.report(message.into(), cx);
-        }
         if !matches!(self.pane.save_state, SaveState::Saved) {
             return self.report("Save this scene before recording its review.".into(), cx);
         }

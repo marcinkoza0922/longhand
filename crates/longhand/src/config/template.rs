@@ -34,6 +34,8 @@ pub const DEFAULT_CONFIG: &str = r#"# Longhand user configuration (~/.config/lon
 # paragraph_spacing = 0.5
 
 # [editor]
+# Show the word count beside the title in scenes and Continuous draft.
+# pane_word_count = true
 # Replace straight quotes, -- and ... with curly quotes, dashes and ellipses.
 # autocorrect = true
 # Keep the cursor's line in the middle of the editor.

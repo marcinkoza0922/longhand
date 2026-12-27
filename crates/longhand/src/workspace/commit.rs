@@ -17,7 +17,7 @@ pub(super) enum CommitState {
 
 impl Workspace {
     /// Commit after [`IDLE_COMMIT_DELAY`] without further edits.
-    pub(super) fn schedule_commit(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn schedule_commit(&mut self, cx: &mut Context<Self>) {
         if self.vcs.is_none() {
             return;
         }

@@ -50,7 +50,7 @@ impl ReadingView {
     /// The inline editor whose formatting toolbar should be shown above the
     /// continuous draft: the active editor if one has been focused, otherwise
     /// the top visible mounted editor (or the first mounted editor).
-    pub(super) fn toolbar_editor(&self) -> Option<Entity<SceneEditor>> {
+    pub(crate) fn toolbar_editor(&self) -> Option<Entity<SceneEditor>> {
         if let Some(editor) = self.active_editor() {
             return Some(editor);
         }
@@ -159,6 +159,14 @@ impl ReadingView {
         }
     }
 
+    pub(crate) fn activate_scene(&mut self, scene_id: &Slug, cx: &mut Context<Self>) {
+        if self.active.as_ref() != Some(scene_id) {
+            self.active = Some(scene_id.clone());
+            cx.emit(StoryEvent::Selected(Some(BinderRef::Scene(scene_id.clone()))));
+            cx.notify();
+        }
+    }
+
     fn on_child_editor_event(
         &mut self,
         scene_id: &Slug,
@@ -179,11 +187,7 @@ impl ReadingView {
                 cx.notify();
             }
             SceneEditorEvent::Focused => {
-                let changed = self.active.as_ref() != Some(scene_id);
-                self.active = Some(scene_id.clone());
-                if changed {
-                    cx.emit(StoryEvent::Selected(Some(BinderRef::Scene(scene_id.clone()))));
-                }
+                self.activate_scene(scene_id, cx);
                 self.schedule_typewriter_center(window, cx);
                 cx.notify();
             }

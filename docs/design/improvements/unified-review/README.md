@@ -71,8 +71,7 @@ grammar and stale records come from checks. They require no human filing.
 
 1. **Stage** describes the work’s current priorities. It belongs to the
    project, with an optional manuscript override.
-2. **Review mode** is the existing compiled reading surface. The writer can
-   annotate and jump to editing from it at any stage.
+2. **Reading mode** displays the compiled book for uninterrupted reading at any stage.
 3. **Suggesting** lets a person type a proposed edit in an editable prose
    surface. Ordinary editing is the default. Reviewing or changing stage
    never enables it.
@@ -102,7 +101,7 @@ completion, the Writing and Reviewing layouts, Codex provenance and
 ## Reference points
 
 Read [UI vocabulary](../../ui/README.md), the [style guide](../../ui/style-guide.md)
-and [audit](../../ui/style-audit.md). The current [Review mode](../review-mode.md),
+and [audit](../../ui/style-audit.md). The current [Reading mode](../reading-mode.md),
 [annotations](../../file-formats/annotations.md), [findings](../../ui/views/findings.md),
 [proposals](../../agents/proposals.md), [revision tools](../../revision-tools.md)
 and [revision progress](../revision-progress.md) explain what exists today.

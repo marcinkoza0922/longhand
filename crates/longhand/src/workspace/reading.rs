@@ -22,7 +22,7 @@ actions!(workspace, [ContinueReading, EditPreviousScene, EditNextScene]);
 impl Workspace {
     pub(super) fn reading_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         root.on_action(cx.listener(Self::on_continue_reading))
-            .on_action(cx.listener(Self::on_review_mode))
+            .on_action(cx.listener(Self::on_reading_mode))
             .on_action(cx.listener(|this, _: &EditPreviousScene, window, cx| this.edit_adjacent(false, window, cx)))
             .on_action(cx.listener(|this, _: &EditNextScene, window, cx| this.edit_adjacent(true, window, cx)))
     }
@@ -69,6 +69,7 @@ impl Workspace {
             SceneEditor::new_with(scene.prose(), ProseKind::Formatted, window, cx, |editor, window, cx| {
                 editor.set_inline(true);
                 editor.set_placeholder("Write…", window, cx);
+                editor.share_palette(self.palette.clone(), cx);
                 editor.set_styles(&styles, cx);
                 editor.set_project_root(Some(self.project.root().to_owned()), cx);
                 editor.set_links(Some(links), cx);

@@ -1,12 +1,12 @@
-//! Keyboard and pointer controls for Review mode, scoped to Review pane focus.
+//! Keyboard and pointer controls for Reading mode, scoped to reading pane focus.
 
 use gpui_kit::*;
 
 use super::book::JumpKind;
-use super::{Place, ReviewSession, Workspace};
+use super::{Place, ReadingSession, Workspace};
 use crate::picker::{Picker, PickerItem};
 
-impl ReviewSession {
+impl ReadingSession {
     pub(super) fn follow(&mut self, n: usize) {
         if let Some(&row) = self.content.notes.get(&n) {
             self.returns.push(self.pages.top());
@@ -73,10 +73,10 @@ impl ReviewSession {
 }
 
 impl Workspace {
-    pub(super) fn review_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn reading_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let key = &event.keystroke;
-        if (key.modifiers.control || key.modifiers.platform) && !key.modifiers.alt && matches!(key.key.as_str(), "z" | "y") {
-            self.replay_highlight(key.key == "z" && !key.modifiers.shift, cx);
+        if (key.modifiers.control || key.modifiers.platform) && !key.modifiers.alt && key.key == "c" {
+            self.copy_reading_selection(cx);
             cx.stop_propagation();
             return;
         }
@@ -84,7 +84,6 @@ impl Workspace {
             return;
         }
         let value = match key.key.as_str() {
-            "h" if key.modifiers.shift => "highlight-color",
             "left" if key.modifiers.shift => "extend-left",
             "right" if key.modifiers.shift => "extend-right",
             "space" if key.modifiers.shift => "pageup",
@@ -92,93 +91,74 @@ impl Workspace {
             "contextmenu" | "menu" => "context-menu",
             other => other,
         };
-        if self.review_action(value, window, cx) {
+        if self.reading_action(value, window, cx) {
             cx.stop_propagation();
         }
     }
 
-    pub(super) fn review_action(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(session) = &mut self.review_mode.open else {
+    pub(super) fn reading_action(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(session) = &mut self.reading_mode else {
             return false;
         };
         match key {
-            "escape" if session.highlighter => self.toggle_review_highlighter(cx),
-            "escape" | "close" => self.leave_review_mode(window, cx),
+            "escape" | "close" => self.leave_reading_mode(window, cx),
             "left" | "pageup" | "right" | "pagedown" | "space" => {
                 session.pages.turn(matches!(key, "right" | "pagedown" | "space"));
                 session.selection = None;
-                self.inspector_dirty = true;
             }
             "down" | "j" | "up" | "k" => {
                 let amount = if matches!(key, "down" | "j") { 1. } else { -1. };
                 session.scroll(session.pages.height * amount);
                 session.selection = None;
-                self.inspector_dirty = true;
             }
             "extend-right" | "extend-left" => {
                 session.extend(key == "extend-right");
-                self.inspector_dirty = true;
             }
             "home" => {
                 session.jump(Place::default());
-                self.inspector_dirty = true;
             }
             "end" => {
                 session.pages.first = session.pages.lines.len().saturating_sub(session.pages.count);
                 session.pages.offset = px(0.);
                 session.selection = None;
-                self.inspector_dirty = true;
             }
             "]" | "[" => {
                 session.chapter(key == "]");
-                self.inspector_dirty = true;
             }
             "s" => {
                 session.settings.continuous = !session.settings.continuous;
-                self.persist_review_settings(cx);
-            }
-            "marks" => {
-                session.settings.show_marks = !session.settings.show_marks;
-                self.persist_review_settings(cx);
+                self.persist_reading_settings(cx);
             }
             "-" => {
                 session.settings.size = session.settings.size.saturating_sub(2).max(14);
-                self.persist_review_settings(cx);
+                self.persist_reading_settings(cx);
             }
             "+" | "=" => {
                 session.settings.size = (session.settings.size + 2).min(40);
-                self.persist_review_settings(cx);
+                self.persist_reading_settings(cx);
             }
-            "f" => self.review_pick_font(window, cx),
-            "z" => self.review_pick_size(window, cx),
-            "w" => self.review_pick_margins(window, cx),
-            "p" => self.review_pick_theme(window, cx),
+            "f" => self.reading_pick_font(window, cx),
+            "z" => self.reading_pick_size(window, cx),
+            "w" => self.reading_pick_margins(window, cx),
+            "p" => self.reading_pick_theme(window, cx),
             "backspace" => {
                 if let Some(p) = session.returns.pop() {
                     session.jump(p);
-                    self.inspector_dirty = true;
                 }
             }
-            "h" => self.review_mode_highlight(None, cx),
-            "highlight-color" => self.review_highlight_color(window, cx),
-            "c" => self.review_mode_feedback(crate::sheet::FeedbackAction::Comment,window, cx),
-            "g" => self.review_mode_feedback(crate::sheet::FeedbackAction::Suggest,window, cx),
-            "d" => self.review_mode_feedback(crate::sheet::FeedbackAction::Report,window, cx),
-            "enter" | "e" => self.edit_passage(None, window, cx),
-            "m" => self.review_mode_highlights(window, cx),
-            "t" => self.review_jump_to(window, cx),
-            "n" => self.review_notes_picker(window, cx),
-            "context-menu" => self.show_review_context_menu(window.mouse_position(), window, cx),
+            "t" => self.reading_jump_to(window, cx),
+            "n" => self.reading_notes_picker(window, cx),
+            "context-menu" => self.show_reading_context_menu(window.mouse_position(), window, cx),
             _ => return false,
         }
         cx.notify();
         true
     }
 
-    fn review_jump_to(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(session) = &self.review_mode.open else { return };
+    fn reading_jump_to(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(session) = &self.reading_mode else { return };
         if session.content.jump_targets.is_empty() {
-            return self.review_message("Nothing included in the manuscript yet.", cx);
+            return self.reading_message("Nothing included in the manuscript yet.", cx);
         }
         let items: Vec<PickerItem> = session
             .content
@@ -200,12 +180,11 @@ impl Workspace {
             items,
             move |index, window, cx| {
                 this.update(cx, |ws, cx| {
-                    if let Some(session) = &mut ws.review_mode.open
+                    if let Some(session) = &mut ws.reading_mode
                         && let Some(&row) = rows.get(index)
                     {
                         session.jump(Place { row, byte: 0 });
                         session.focus.focus(window, cx);
-                        ws.inspector_dirty = true;
                         cx.notify();
                     }
                 })
@@ -216,10 +195,10 @@ impl Workspace {
         );
     }
 
-    fn review_notes_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(session) = &self.review_mode.open else { return };
+    fn reading_notes_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(session) = &self.reading_mode else { return };
         if session.content.notes.is_empty() {
-            return self.review_message("No footnotes in this manuscript.", cx);
+            return self.reading_message("No footnotes in this manuscript.", cx);
         }
         let items: Vec<PickerItem> = session
             .content
@@ -234,7 +213,7 @@ impl Workspace {
             items,
             move |index, window, cx| {
                 this.update(cx, |ws, cx| {
-                    if let Some(session) = &mut ws.review_mode.open
+                    if let Some(session) = &mut ws.reading_mode
                         && let Some(&n) = numbers.get(index)
                     {
                         session.follow(n);

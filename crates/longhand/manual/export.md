@@ -387,7 +387,7 @@ Press `Enter` in the preview or {import_view::Import} from any field to confirm 
 How manuscript images export depends on the format:
 
 - **Standard Manuscript Format (DOCX, ODT, Manuscript PDF):** Defaults to centered bracketed placeholders such as `[Two-page spread: Harbour map]`. Turn on **Embed images** in Export to include the image files instead.
-- **Draft DOCX/ODT, EPUB 3, Book PDF and Review mode:** Embed images by default. EPUB 3 keeps panoramic spreads unsplit on their own page so readers can zoom cleanly.
+- **Draft DOCX/ODT, EPUB 3, Book PDF and Reading mode:** Embed images by default. EPUB 3 keeps panoramic spreads unsplit on their own page so readers can zoom cleanly.
 - **Markdown:** Copies referenced `media/` files into a sibling `media/` folder beside the exported `.md` file.
 
 In a print edition (**Book PDF** › **New print edition…** or open a saved edition):

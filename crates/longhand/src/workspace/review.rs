@@ -141,6 +141,34 @@ impl Workspace {
         }
     }
 
+    fn edit_listed_highlight(
+        &mut self,
+        scene: &Slug,
+        id: &str,
+        color: Option<longhand_core::annotation::HighlightColor>,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(editor) = self.panes().filter_map(|pane| pane.open.as_ref())
+            .find_map(|open| open.editor_for_scene(scene, cx))
+        {
+            editor.update(cx, |editor, cx| editor.edit_highlight(id, color, cx));
+            return;
+        }
+        let mut notes = self.project.annotations(scene);
+        if notes.edit_highlight(id, color).is_none() {
+            return;
+        }
+        if let Err(error) = self.project.set_annotations(scene, notes) {
+            return self.report(format!("Couldn’t update highlight. {error}").into(), cx);
+        }
+        if let Some(color) = color {
+            crate::editor::highlight::recent(color, cx);
+        }
+        self.inspector_dirty = true;
+        self.review_dirty = true;
+        self.schedule_commit(cx);
+    }
+
     /// Accept a proposal. Unsaved edits to its record are saved first (and
     /// if they can't be, nothing happens). Check the reviewed version again.
     fn accept_proposal(&mut self, proposal: &RecordSuggestion, window: &mut Window, cx: &mut Context<Self>) {

@@ -19,6 +19,7 @@ use super::{OpenDoc, SaveState, Workspace};
 use crate::binder::BinderRef;
 use crate::ui_state::UiState;
 
+mod prose;
 mod render;
 
 actions!(

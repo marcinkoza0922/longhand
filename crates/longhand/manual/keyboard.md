@@ -281,7 +281,7 @@ Every command, with its key in your keymap.
 | **New chapter…** | {workspace::NewSection} |
 | **New section…** | {workspace::NewSectionOfLevel} |
 | **New entry…** | {workspace::NewEntity} |
-| **Mark reviewed** | {workspace::MarkConfirmed} |
+| **Approve agent item** | {workspace::MarkConfirmed} |
 | **Rename…** | {workspace::RenameItem} |
 | **Change ID…** | {workspace::ChangeItemId} |
 | **Move to…** | {workspace::MoveTo} |
@@ -315,7 +315,7 @@ Every command, with its key in your keymap.
 | **Open the corkboard** | {workspace::OpenCorkboard} |
 | **Open the outline** | {workspace::OpenOutline} |
 | **Continuous draft** | {workspace::OpenReading} |
-| **Review mode** | {workspace::ReviewMode} |
+| **Reading mode** | {workspace::ReadingMode} |
 | **Open the timeline** | {workspace::OpenTimeline} |
 | **Open the knowledge matrix** | {workspace::OpenKnowledge} |
 | **Open the thread graph** | {workspace::OpenThreads} |

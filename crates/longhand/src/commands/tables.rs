@@ -79,7 +79,7 @@ pub(super) const TITLES: &[(&str, &str)] = &[
     ("workspace::EditEntityType", "Edit type"),
     ("workspace::ToggleEmptyTypes", "Show or hide empty types"),
     ("workspace::MoveToGroup", "Change entry type…"),
-    ("workspace::MarkConfirmed", "Mark reviewed"),
+    ("workspace::MarkConfirmed", "Approve agent item"),
     ("workspace::OpenTimeline", "Open the timeline"),
     ("workspace::OpenKnowledge", "Open the knowledge matrix"),
     ("workspace::OpenThreads", "Open the thread graph"),
@@ -91,7 +91,7 @@ pub(super) const TITLES: &[(&str, &str)] = &[
     ("workspace::OpenCorkboard", "Open the corkboard"),
     ("workspace::OpenOutline", "Open the outline"),
     ("workspace::OpenReading", "Continuous draft"),
-    ("workspace::ReviewMode", "Review mode"),
+    ("workspace::ReadingMode", "Reading mode"),
     ("workspace::NewFinding", "Report issue…"),
     ("workspace::AddToFinding", "Add to issue…"),
     ("workspace::DismissFinding", "Dismiss issue…"),
@@ -284,6 +284,7 @@ pub(super) const TITLES: &[(&str, &str)] = &[
 
 /// Commands that aren't listed: ones that only make sense from a key.
 pub(super) const HIDDEN: &[&str] = &[
+    "workspace::ReviewMode", // Legacy keymap alias for ReadingMode.
     "picker::PickToSide",
     "picker::PromptCreate",
     "timeline_view::SelectNext",
@@ -435,7 +436,7 @@ pub(super) const KEYWORDS: &[(&str, &[&str])] = &[
     ("workspace::EditStructure", &["levels", "hierarchy", "parts", "chapters"]),
     ("workspace::ManageSchemas", &["project settings", "fields", "types", "codex", "schemas"]),
     ("workspace::ToggleEmptyTypes", &["codex", "hidden types", "items", "factions", "concepts"]),
-    ("workspace::MarkConfirmed", &["mark confirmed", "approve", "provenance"]),
+    ("workspace::MarkConfirmed", &["mark confirmed", "mark reviewed", "approve", "provenance"]),
     ("workspace::MarkUpToDate", &["mark record up to date", "stale", "restamp"]),
     ("workspace::NewManuscript", &["sequel", "series", "volume", "book"]),
     ("workspace::NewTopLevelFolder", &["series", "manuscripts", "root"]),
@@ -479,7 +480,7 @@ pub(super) const KEYWORDS: &[(&str, &[&str])] = &[
     ("manuscript_view::OpenSelected", &["Corkboard, outline, reading: open the scene"]),
     ("manuscript_view::NextScene", &["Reading: next scene"]),
     ("manuscript_view::PreviousScene", &["Reading: previous scene"]),
-    ("workspace::ReviewMode", &["review", "read", "proof", "book", "highlight", "comment", "suggest"]),
+    ("workspace::ReadingMode", &["read", "reader", "book", "pages"]),
     ("workspace::AcceptSuggestion", &["apply suggestion", "accept proposal"]),
     ("workspace::RejectSuggestion", &["reject proposal"]),
     ("workspace::NewFinding", &["plot hole", "contradiction", "inconsistency", "problem", "issue"]),

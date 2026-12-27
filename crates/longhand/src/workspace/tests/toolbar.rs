@@ -3,10 +3,12 @@
 use super::{editor_text, select, setup_with_root};
 use gpui::{Modifiers, TestAppContext, VisualTestContext, px, size};
 
-fn click(selector: &'static str, cx: &mut VisualTestContext) {
+mod colors;
+
+pub(super) fn click(selector: &'static str, cx: &mut VisualTestContext) {
     cx.run_until_parked();
     cx.update(|w, cx| w.draw(cx).clear(cx));
-    let rect = cx.debug_bounds(selector).expect("toolbar control");
+    let rect = cx.debug_bounds(selector).unwrap_or_else(|| panic!("missing control {selector}"));
     cx.simulate_click(rect.center(), Modifiers::none());
     cx.run_until_parked();
     cx.update(|w, cx| w.draw(cx).clear(cx));
@@ -34,6 +36,14 @@ fn toolbar_applies_to_the_selection_and_returns_to_typing(cx: &mut TestAppContex
     cx.simulate_keystrokes("ctrl-z");
     cx.run_until_parked();
     assert_eq!(editor_text(&workspace, cx), "Dear Mara");
+    let bar = cx.debug_bounds("fmt-color-bar").unwrap();
+    assert!(bar.size.width >= bar.size.height * 3., "color bar must not collapse beside the arrow");
+    select(&workspace, 5..9, cx);
+    click("fmt-color", cx);
+    click("swatch-Ink", cx);
+    assert_eq!(editor_text(&workspace, cx), "Dear [Mara]{.run color=#244989}");
+    cx.simulate_keystrokes("ctrl-z");
+    cx.run_until_parked();
     click("fmt-color", cx);
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
@@ -148,7 +158,9 @@ fn highlights_panel_recolors_and_removes_a_mark_with_undo(cx: &mut TestAppContex
         editor.annotations().highlight_at(&(5..9)).map(|(mark, _)| mark.highlight_color())
     });
     menu(cx, "menu-item-Change highlight color…");
-    click("picker-Sky", cx);
+    click("swatch-Sky", cx);
+    assert_eq!(color(cx), Some(HighlightColor::Gold));
+    click("apply-color", cx);
     assert_eq!(color(cx), Some(HighlightColor::Rgb(0x93CEFF)));
     menu(cx, "menu-item-Remove highlight");
     assert_eq!(color(cx), None);
@@ -353,6 +365,9 @@ fn continuous_draft_shows_full_formatting_toolbar_and_applies_formatting(cx: &mu
     assert_eq!(active_text(&workspace, cx), "Dear [Mara]{.run underline=yes}");
     click("fmt-center", cx);
     assert_eq!(active_text(&workspace, cx), "[]{.para align=center}Dear [Mara]{.run underline=yes}");
+    click("fmt-color", cx);
+    click("swatch-Ink", cx);
+    assert!(active_text(&workspace, cx).contains("color=#244989"));
 
     // Focus mode hides the toolbar in continuous draft too.
     cx.dispatch_action(ToggleFocusMode);
@@ -399,8 +414,6 @@ fn editorial_buttons_use_the_selection_or_insert_at_the_caret(cx: &mut TestAppCo
     cx.run_until_parked();
     cx.simulate_input("Dear Mara");
     click("editorial-comment", cx);
-    assert!(!cx.update(gpui_kit::component::WindowExt::has_active_dialog));
-    select(&workspace, 5..9, cx);
     click("editorial-comment", cx);
     cx.simulate_input("Check name");
     cx.simulate_keystrokes("ctrl-enter");

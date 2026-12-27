@@ -104,8 +104,11 @@ closed annotation, spelling, grammar).
 - Hovering a tick highlights the previewed passage. Its tooltip shows
   the icon, kind, excerpt and detail of the highest priority mark, with
   ties broken in text order and counts for a group. Clicking jumps to
-  that passage. Hovering a gutter icon highlights the row's marks and
-  their ticks. Clicking it goes to the first mark on the row. Both jumps
+  that passage. When only one mark of the icon's kind starts on the row,
+  hovering the icon shows its usual card and highlights its passage and tick.
+  When several of that kind start there, hovering highlights the row's marks
+  and lists them in text order. Clicking goes to the start of the first highlighted
+  passage in text order. Both jumps
   focus the editor. Hovering leaves the cursor and scroll position alone.
 - **Spacing**: a scene break always has a
   row of space above and below it: the blank lines beside it stay full

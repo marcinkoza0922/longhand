@@ -73,7 +73,7 @@ impl Workspace {
             inspector: self.inspector_shown(),
             bottom_panel: self.show_bottom_panel,
             focus_mode: self.in_focus_mode(),
-            review_mode: self.in_review_mode(),
+            reading_mode: self.in_reading_mode(),
             suggesting: self.suggesting_source(cx).is_some_and(|(_, editor)| editor.read(cx).suggesting()),
             can_suggest: self.suggesting_source(cx).is_some_and(|(_, editor)| editor.read(cx).can_suggest()),
             typewriter: cx.try_global::<crate::config::Config>().is_some_and(|c| c.editor.typewriter),
@@ -121,6 +121,20 @@ impl Workspace {
 
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Only reading commands belong on the focus path while the draft is hidden.
+        if self.in_reading_mode() {
+            self.sync_menu_toggles(cx);
+            self.sync_selection(window, cx);
+            let size = window.viewport_size();
+            return v_flex()
+                .id("workspace")
+                .size_full()
+                .key_context(CONTEXT)
+                .track_focus(&self.focus)
+                .on_action(cx.listener(Self::on_reading_mode))
+                .on_action(cx.listener(Self::on_commands))
+                .child(self.render_reading_mode(size.width, size.height, window, cx));
+        }
         self.sync_panes(window, cx);
         // A missing synopsis has just been filled in. Keep the selection
         // through autosaves, until the keyboard leaves the actual field.

@@ -1,4 +1,4 @@
-//! Writer-owned highlights shared by drafting and Review mode.
+//! Writer-owned highlights shared by scenes and Continuous draft.
 
 use std::ops::Range;
 

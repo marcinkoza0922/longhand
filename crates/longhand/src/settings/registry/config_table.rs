@@ -131,6 +131,18 @@ pub(super) const SETTINGS: &[Setting] = &[
     },
     Setting {
         scope: Scope::Config,
+        key: "editor.pane_word_count",
+        page: EDITOR,
+        group: "Writing",
+        name: "Word count in pane header",
+        description: "Show the word count beside the title in scenes and Continuous draft.",
+        keywords: &["words", "title", "scene", "draft"],
+        control: Control::Switch,
+        default: Lit::Bool(true),
+        manual: "writing.md#word-counts",
+    },
+    Setting {
+        scope: Scope::Config,
         key: "editor.typewriter",
         page: EDITOR,
         group: "Writing",

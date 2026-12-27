@@ -170,6 +170,8 @@ impl Workspace {
         leads: bool,
         cx: &mut Context<Self>,
     ) -> Div {
+        let prose = self.prose_header(pane, side, width, cx);
+        let prose_header = prose.is_some();
         let theme = cx.theme();
         let (color, line, danger, bg) = (
             if leads {
@@ -196,8 +198,8 @@ impl Workspace {
         } else {
             self.pane_title(pane)
         };
-        // Leave room for the title next to all four view names.
-        let compact = width < px(560.);
+        let compact = width < if prose.is_some() { px(850.) } else { px(560.) };
+        let icons_only = prose.is_some() && width < px(575.);
         let divider_color = theme.border;
         let header = h_flex()
             .debug_selector(move || format!("pane-header-{side}"))
@@ -218,24 +220,29 @@ impl Workspace {
             .child(
                 div()
                     .id("pane-title")
-                    .flex_1()
+                    .when(!prose_header, |title| title.flex_1())
                     .min_w_0()
                     .truncate()
                     .pl_1()
                     .tooltip(crate::keys::tip(title.clone()))
                     .child(title),
             )
+            .children(prose)
+            .when(prose_header, |row| row.child(div().flex_1()))
             .when(!pane.is_saved(), |this| {
                 this.child(
                     div()
                         .flex_none()
                         .text_xs()
                         .text_color(danger)
-                        .child("● Not saved"),
+                        .id("pane-save-state")
+                        .tooltip(crate::keys::tip("Not saved"))
+                        .child(if icons_only { "●" } else { "● Not saved" }),
                 )
             })
+            .when(prose_header && view.is_some(), |row| row.child(self.reading_button(cx)))
             .when_some(view, |this, current| {
-                this.child(self.planning_buttons(pane, current, compact, cx))
+                this.child(self.planning_buttons(pane, current, compact, icons_only, cx))
             });
         if self.beside.is_none() {
             return header.when(pane.open.is_some(), |this| {
@@ -243,9 +250,10 @@ impl Workspace {
                     this.child(div().flex_none().w(px(1.)).h(px(16.)).bg(divider_color))
                 })
                 .child(self.split_button(cx))
+                .when(prose_header && view.is_none(), |row| row.child(self.reading_button(cx)))
             });
         }
-        header.child(
+        header.when(prose_header && view.is_none(), |row| row.child(self.reading_button(cx))).child(
             div()
                 .debug_selector(move || format!("close-pane-{side}"))
                 .flex_none()
@@ -288,6 +296,7 @@ impl Workspace {
         pane: &Pane,
         current: ManuscriptView,
         compact: bool,
+        icons_only: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         if compact {
@@ -296,7 +305,9 @@ impl Workspace {
                 .outline()
                 .small()
                 .icon(current.icon())
-                .label(current.label())
+                .tooltip(current.label())
+                .when(icons_only, |button| button.w(px(40.)))
+                .when(!icons_only, |button| button.label(current.label()))
                 .dropdown_caret(true)
                 .dropdown_menu(move |menu, _, _| {
                     ManuscriptView::ALL.into_iter().fold(

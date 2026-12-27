@@ -135,9 +135,6 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        if self.in_review_mode() {
-            return false;
-        }
         let Some(Doc::Entity(sheet)) = self.pane.open.as_ref().map(|o| &o.doc) else {
             return false;
         };
@@ -214,7 +211,12 @@ impl Workspace {
     }
     fn sync_source(&mut self, target: &Target, cx: &mut Context<Self>) {
         if let Target::Scene(id, _) = target {
-            self.sync_review_scene(id, cx);
+            for open in self.panes().filter_map(|pane| pane.open.as_ref()) {
+                if let Some(editor) = open.editor_for_scene(id, cx) {
+                    let notes = self.project.annotations(id);
+                    editor.update(cx, |editor, cx| editor.set_annotations(notes, cx));
+                }
+            }
         }
         self.feedback_saved(cx);
     }

@@ -73,6 +73,7 @@ See [Prose typography](appearance.md#prose-typography).
 
 | Key | Default | Meaning | In Settings |
 |---|---|---|---|
+| `pane_word_count` | `true` | Show the live word count beside the title in scenes and Continuous draft. | Settings › Editor › Word count in pane header |
 | `typewriter` | `false` | Typewriter scrolling: keep the cursor's line in the middle of the editor. **Toggle typewriter scrolling** sets it. | Settings › Editor › Typewriter scrolling |
 | `autocorrect` | `true` | Typographic autocorrect: curly quotes, `—` for `--`, `…` for `...` as you type. | Settings › Editor › Autocorrect |
 | `caret_blink` | `"blink"` | How the text cursor blinks: `"blink"`, `"slow"` or `"steady"`. | Settings › Editor › Caret blink |
@@ -224,6 +225,14 @@ author = "Mara Voss"
 | `author` | Your name. Commits use it if git has no name configured. | Manuscript settings › Manuscript › Author |
 | `id` | The project's identity. Your place in the project (open item, cursor) is remembered by it. Don't change it. | |
 | `format` | The file format version. Don't change it. | |
+
+### [color_palette]
+
+**Manage palette…** saves the ordered project colors in `longhand.toml`.
+Set `use_project = false` to show Longhand’s colors while retaining your
+list. Each `[[color_palette.colors]]` row has a stable `id`, a unique
+single-line `name` and a unique six-digit `hex` value including `#`.
+Keep at least one row when `use_project = true`.
 
 ### [styles]
 <!-- keywords: named styles, body, character, paragraph -->

@@ -380,7 +380,7 @@ impl Workspace {
             _ => {}
         }
         let Some(id) = self.target_entity(cx) else {
-            return self.report("Select an entry, event, fact or thread to mark as reviewed.".into(), cx);
+            return self.report("Select an agent-created entry, event, fact or thread to approve.".into(), cx);
         };
         let Some(current) = self.project.entity(&id).map(|e| e.meta().provenance) else { return };
         if current != Provenance::Agent {

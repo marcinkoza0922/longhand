@@ -10,10 +10,16 @@ actions!(workspace, [Suggesting]);
 
 impl Workspace {
     pub(super) fn suggesting_source(&self, cx: &App) -> Option<(Document, Entity<SceneEditor>)> {
-        if self.in_review_mode() { return None; }
+        if self.in_reading_mode() { return None; }
         if let Some(Doc::Entity(sheet)) = self.pane.open.as_ref().map(|open| &open.doc) {
             let sheet = sheet.read(cx);
             return Some((Document::Entry(sheet.id().clone()), sheet.body().clone()));
+        }
+        if let Some(Doc::Manuscript(ManuscriptDoc::Reading(view))) = self.pane.open.as_ref().map(|open| &open.doc) {
+            let view = view.read(cx);
+            let editor = view.toolbar_editor()?;
+            let (id, _) = view.mounted_editors().find(|(_, mounted)| *mounted == &editor)?;
+            return Some((Document::Scene(id.clone()), editor));
         }
         self.annotated_scene(cx).map(|(id, editor)| (Document::Scene(id), editor))
     }
@@ -26,6 +32,11 @@ impl Workspace {
         if !editor.read(cx).suggesting() && matches!(doc, Document::Scene(_)) && !self.pane.is_saved() {
             self.save_now(cx);
             if !self.pane.is_saved() { return; }
+        }
+        if let Document::Scene(id) = &doc
+            && let Some(Doc::Manuscript(ManuscriptDoc::Reading(view))) = self.pane.open.as_ref().map(|open| &open.doc)
+        {
+            view.update(cx, |view, cx| view.activate_scene(id, cx));
         }
         let session = (!editor.read(cx).suggesting()).then(|| (doc, cx.weak_entity()));
         editor.update(cx, |editor, cx| {

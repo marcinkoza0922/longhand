@@ -469,7 +469,7 @@ fn the_context_menu_offers_what_applies_at_the_cursor(cx: &mut TestAppContext) {
         groups.get(index).map(|g| g.iter().map(|(label, _)| label.to_string()).collect::<Vec<_>>()).unwrap_or_default()
     };
     set_cursor(&editor, cx, 2);
-    let on_text = ["Add TODO text…", "Add provisional text…"];
+    let on_text = ["Add comment…", "Add TODO text…", "Add provisional text…"];
     assert_eq!(labels(&editor, cx, 1), on_text);
     assert_eq!(labels(&editor, cx, 2), ["Link to entry…", "Don't link here", "Go to entry", "Open entry to the side"]);
     set_cursor(&editor, cx, 15);

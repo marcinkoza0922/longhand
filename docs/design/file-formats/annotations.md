@@ -33,10 +33,10 @@ Kinds:
   placing an overlapping mark of the opposite kind replaces the existing
   one. Clearing the mark from the hover card, context menu or inspector
   removes the annotation and leaves the prose intact.
-- `reader-highlight` is a [shared highlight](../improvements/review-mode.md#shared-highlights)
+- `reader-highlight` is a [private highlight](#highlights)
   owned by the writer, anchored like a comment. The optional
   `highlight_color` stores a six-digit RGB value (`#RRGGBB`) for preset
-  and custom colors. Theme colors use `gold` for **Automatic**. Continue
+  and custom colors. New Gold choices (`#FFDF75`) use `gold`. Continue
   to read `green`, `blue`, `pink` and `red` from existing highlights.
   Missing or unknown values display as gold. Keep it outside draft
   formatting, manuscript exports and agent annotation lists.
@@ -101,11 +101,11 @@ Kinds:
     instead.
   - Saving new prose re-attaches the scene's annotations in memory the
     same way; the editor then saves them with their exact ranges.
-- Scene comments and explicit replacements use the selected prose. Suggesting can also start at a cursor.
+- Scene comments use the selected prose or the word at the cursor. Suggesting can also start at a cursor.
   The prompt quotes the passage as displayed, while the anchor and the
   replacement field keep the source text. Replies still work at the cursor.
 - In the editor, a comment's range gets a faint background and a gutter
-  icon; a suggestion shows its replacement struck-through-and-inserted on
+  icon that previews the comment on hover. A suggestion shows its replacement struck-through-and-inserted on
   hover, with **Accept** and **Reject**. Annotations for the open scene are
   listed in the inspector (with the orphans, each with **Place at
   selection**) and in the annotation picker. Comments and suggestions
@@ -134,3 +134,20 @@ Kinds:
   `Ctrl+Alt+…` chords (`M` comment, `Shift+M` suggest, `.`/`,` next and
   previous) and `Ctrl+Shift+O` opens the picker.
 - [Issues](../improvements/unified-review/issues-page.md) opens in the editor and lists feedback and checks across the selected scope.
+
+## Highlights
+
+The scene editor and Continuous draft share each highlight. **Highlighter**
+paints a stroke on release, recolors overlapping highlights and joins
+touching highlights of the resulting color. A click alone leaves no mark.
+Shift+click erases the shortest highlight under the pointer. Each change
+is one undo step. Right-click, Escape or a second click on **Highlighter**
+ends the tool.
+
+**Story › Highlight** toggles a highlight for the selection or switches
+the tool on or off at a cursor. **View › Marks › Highlights** controls
+visibility independently of Clean page. The bottom panel lists highlights
+by scene or project and offers color changes and removal.
+The [project palette](../improvements/custom-colors/README.md) supplies
+display names. Group marks by stored color identity and preserve existing
+RGB Gold and legacy names when accepting an unchanged choice.

@@ -66,6 +66,6 @@ Settled while building it (record sheets, calendar editor, commands):
   `change_calendar_id`) and reopens what's open; **Delete…** says how
   many references are left (`story_references_to`), commits first, and
   for the default calendar says the default falls back to Gregorian;
-  **Mark reviewed** (the palette's name for `MarkConfirmed`, for entities
+  **Approve agent item** (the palette's name for `MarkConfirmed`, for entities
   too) confirms an `agent` record. The binder's context menu has them on
   each story record and group.

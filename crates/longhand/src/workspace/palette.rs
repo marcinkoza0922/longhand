@@ -115,7 +115,7 @@ impl Workspace {
             }
             "workspace::AddToFinding" => {
                 let open = self.project.findings().into_iter().any(|f| f.finding().status.is_open());
-                (open && (self.has_passage(cx) || self.prose_selection(window,cx).entry || self.review_target(cx).is_ok()), "on some text in a scene, once an issue is open")
+                (open && (self.has_passage(cx) || self.prose_selection(window,cx).entry), "on some text in a scene, once an issue is open")
             }
             "workspace::Suggesting" => (
                 self.suggesting_source(cx).is_some_and(|(_, e)| e.read(cx).can_suggest()),
@@ -282,7 +282,7 @@ impl Workspace {
         }
     }
 
-    /// Whether Mark reviewed has something an agent made to mark.
+    /// Whether Approve agent item has something an agent made to mark.
     fn target_is_agents(&self, cx: &App) -> bool {
         use longhand_core::story::{Event, Fact, StoryRecord as _, Thread};
         let provenance = match self.target(cx) {

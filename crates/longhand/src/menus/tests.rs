@@ -157,17 +157,23 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
         assert_eq!(unlink_entry_disabled(find(&menus_on_entry, "Story")), Some(false));
         cx.set_global(crate::editor::ProseSelection::default());
         let story = find(&menus, "Story");
-        let story_labels = labels(story);
-        assert!(story_labels.contains(&"Issues".to_owned()));
-        assert_eq!(story_labels.first().map(String::as_str), Some("New Codex Entry…"));
-        assert!(!story_labels.iter().any(|l| l.starts_with("New ") && l != "New Codex Entry…"), "{story_labels:?}");
-        assert!(story_labels.contains(&"Unlink Entry".to_owned()));
-        assert!(!story_labels.contains(&"Don't Link Here".to_owned()));
+        assert_eq!(
+            labels(story),
+            ["New Codex Entry…", "Link to Entry…", "Unlink Entry", "Mark Up to Date", "-", "Highlight",
+              "Highlight Color…", "Add Comment…", "Suggesting", "Suggest Change…", "-",
+             "Issues", "Report Issue…", "Add to Issue…", "Scene Review >", "-", "Manuscript >", "Agent >"]
+        );
+        assert_eq!(labels(submenu(story, "Scene Review")), ["Mark Scene Reviewed", "Reopen Scene Review", "Next Scene to Review"]);
+        assert_eq!(
+            labels(submenu(story, "Manuscript")),
+            ["Exclude / Include in Draft", "Collation Hint…", "Convert to Folder", "-", "Explore Manuscript Datasets…"]
+        );
+        assert_eq!(crate::keys::keys_for_name("workspace::ShowDiagnostics", cx).as_deref(), Some("Ctrl+Shift+D"));
         let view = labels(find(&menus, "View"));
         assert!(view.contains(&"Open Item in Other Pane".to_owned()));
         assert!(!view.contains(&"Open Selection in Other Pane".to_owned()));
         assert!(view.contains(&"Continuous Draft".to_owned()));
-        assert!(view.contains(&"Review Mode".to_owned()));
+        assert!(view.contains(&"Reading Mode".to_owned()));
         assert!(view.contains(&"History".to_owned()));
         let close_pane_disabled = |menu: &Menu| {
             menu.items.iter().find_map(|item| match item {
@@ -180,14 +186,9 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
         let menus_two_panes = build(Options { project: true, mnemonics: false }, cx);
         assert_eq!(close_pane_disabled(find(&menus_two_panes, "View")), Some(false));
         cx.set_global(super::MenuToggles::default());
-        for action in ["Mark Scene Reviewed", "Reopen Scene Review", "Next Scene to Review"] {
-            assert!(labels(story).iter().any(|label| label == action));
-        }
-        assert!(labels(story).iter().any(|label| label == "Report Issue…"));
-        assert!(labels(story).iter().any(|label| label == "Accept Suggestion"));
         assert_eq!(
             labels(submenu(story, "Agent")),
-            ["Undo Agent Task…", "Open Agent", "Choose Agent…", "-", "Agent Instructions…"]
+            ["Approve Agent Item", "Undo Agent Task…", "Open Agent", "Choose Agent…", "-", "Agent Instructions…"]
         );
         let help = labels(find(&menus, "Help"));
         assert_eq!(help, ["Manual", "Search Manual", "Keyboard Reference", "-", "Open the Sample Novel", "-", "About Longhand…"]);
@@ -319,14 +320,14 @@ fn view_toggles_reflect_menu_toggles_and_typewriter(cx: &mut TestAppContext) {
             inspector: false,
             bottom_panel: true,
             focus_mode: false,
-            review_mode: true,
+            reading_mode: true,
             suggesting: false,
             can_suggest: false,
             typewriter: false,
             has_cuts: false,
             two_panes: false,
         });
-        assert_eq!(checked(cx), ["Binder *", "Bottom Panel *", "Review Mode *"]);
+        assert_eq!(checked(cx), ["Binder *", "Bottom Panel *", "Reading Mode *"]);
 
         cx.global_mut::<Config>().editor.typewriter = true;
         cx.set_global(MenuToggles {
@@ -335,7 +336,7 @@ fn view_toggles_reflect_menu_toggles_and_typewriter(cx: &mut TestAppContext) {
             inspector: true,
             bottom_panel: false,
             focus_mode: true,
-            review_mode: false,
+            reading_mode: false,
             suggesting: false,
             can_suggest: false,
             typewriter: true,

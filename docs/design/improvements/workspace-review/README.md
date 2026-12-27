@@ -95,12 +95,12 @@ Keep the name and arrow behavior in the binder. Include the three views
 in filtered results, with “cards” as an alias. Carry the selected scene
 and [book scope](../../ui/views/manuscript.md#ways-in) through a switch.
 Back returns to the sentence. Use **Read** consistently for the editable
-sequence and **Reader mode** for the compiled book.
+sequence and **Reading mode** for the compiled book.
 
 In a narrow pane, fold the three choices into **Views ▾** labelled with the
 current view when applicable. Keep Split accessible. Reuse this space for
 the existing pane title and close control when split. Avoid a second copy
-of the manuscript view switcher. Hide the row in focus and Reader modes.
+of the manuscript view switcher. Hide the row in focus and Reading modes.
 
 ### 5. A second pane should work on the first page
 

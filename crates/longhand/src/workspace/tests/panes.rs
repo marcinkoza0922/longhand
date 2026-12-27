@@ -104,6 +104,23 @@ fn setup(cx: &mut TestAppContext) -> Novel<'_> {
 }
 
 #[gpui::test]
+fn text_color_in_focus_mode_targets_the_second_pane(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.type_text("First.");
+    novel.beside(scene("harbour"));
+    novel.type_text("Second.");
+    select(&novel.workspace, 0..6, novel.cx);
+    novel.cx.dispatch_action(crate::workspace::focus::ToggleFocusMode);
+    novel.cx.run_until_parked();
+    novel.cx.dispatch_action(crate::editor::draft::TextColor);
+    novel.cx.run_until_parked();
+    novel.type_text("123456");
+    novel.keys("enter");
+    assert_eq!(novel.text_beside(), "First.");
+    assert_eq!(super::editor_text(&novel.workspace, novel.cx), "[Second]{.run color=#123456}.");
+}
+
+#[gpui::test]
 fn selected_prose_in_the_other_pane_cannot_supply_a_passage(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     novel.type_text("First.");
@@ -112,7 +129,7 @@ fn selected_prose_in_the_other_pane_cannot_supply_a_passage(cx: &mut TestAppCont
     novel.type_text("Second.");
     novel.keys("ctrl-alt-m");
     assert!(novel.cx.debug_bounds("prompt-hint").is_none());
-    novel.workspace.read_with(novel.cx, |ws, _| assert!(ws.notice.as_deref().unwrap().contains("Select")));
+    novel.workspace.read_with(novel.cx, |ws, _| assert!(ws.notice.as_deref().unwrap().contains("select text")));
     novel.keys("ctrl-shift-p");
     let rows = crate::picker::testing::rows(novel.cx);
     assert!(rows.contains(&"Suggest change…".into()));
@@ -233,6 +250,9 @@ fn planning_buttons_and_split_menu_keep_the_original_scene(cx: &mut TestAppConte
     assert!(novel.cx.debug_bounds("pane-view-outline").is_some(), "switcher appears on manuscript views");
     novel.keys("alt-left");
     novel.type_text(" Now.");
+    let split = novel.cx.debug_bounds("pane-split").unwrap();
+    let glasses = novel.cx.debug_bounds("open-reading-mode").unwrap();
+    assert!(glasses.center().x > split.center().x);
     novel.click("pane-split");
     novel.keys("down enter");
     assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(board), true));

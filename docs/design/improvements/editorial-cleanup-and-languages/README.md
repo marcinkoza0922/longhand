@@ -13,7 +13,7 @@ phase by phase without ambiguity.
   **Checks and Review Brief**, and **Rules and Prose Statistics** across
   `longhand-core`, `longhand-mcp` and `longhand`; collapsing **Story ›
   Editorial** into **Story › Agent**; preserving `editorial/manuscripts/`,
-  **Findings**, **Project Review**, **Review Mode** and `find_problems`.
+  **Findings**, **Project Review**, **Reading Mode** and `find_problems`.
 - [Language Codex category](language-codex.md): adding the default `language`
   Codex type, `FieldKind::Lexicon` (`LexiconEntry`), Harper spell-checker
   integration, entity-sheet summary & modal editor, editor context-menu
@@ -34,7 +34,7 @@ phase by phase without ambiguity.
      engine, prose frequency/echo/sentence statistics, live-pause status bar
      button, `Source::LocalChecks` dataset).
 2. **Preserve Findings and multi-book generated guidelines.** **Findings**
-   (including `evidence` and `uncertain`), **Project Review**, **Review Mode**
+   (including `evidence` and `uncertain`), **Project Review**, **Reading Mode**
    and `find_problems` stay intact. `editorial/manuscripts/<book-id>.md`
    generation in `generated.rs` stays intact. Existing `findings/*.toml` files
    with legacy `[check]` tables still deserialize cleanly via `#[serde(flatten)] extra`.

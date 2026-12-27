@@ -175,7 +175,7 @@ Their forms show it in the header, and what an agent wrote that you haven't
 reviewed is marked.
 
 - **Editing** something that is `agent` yourself makes it `human`.
-- **Mark reviewed** ({workspace::MarkConfirmed}) makes it `confirmed`: it's
+- **Approve agent item** ({workspace::MarkConfirmed}) makes it `confirmed`: it's
   right as it is, and agents should now ask before changing it. It applies
   to what is selected in the binder, or open. It is also in the binder's
   context menu.

@@ -690,7 +690,7 @@ make anything stale; only its prose counts.
 <!-- keywords: ai, unreviewed, mark confirmed -->
 
 Events, facts and threads an agent wrote are marked "Generated, not
-reviewed" until you check them. **Mark reviewed**
+reviewed" until you check them. **Approve agent item**
 ({workspace::MarkConfirmed}) on the selected event, fact or thread marks it
 as reviewed; editing it marks it as yours. After that, agents can only
 propose changes to it. See [Provenance](agents.md#provenance).

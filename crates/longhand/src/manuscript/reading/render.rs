@@ -10,8 +10,6 @@ use gpui_kit::*;
 use super::blocks::{Block, BlockKind};
 use super::{CONTEXT, ReadingView, Row};
 use crate::editor::{paragraph_spacing, prose_column_width, prose_font, prose_size, style_for};
-use crate::manuscript::cards::words;
-use crate::story::toolbar::header;
 
 /// As wide as the editor's, each side of the text.
 const PADDING: f32 = crate::editor::TEXT_PADDING;
@@ -216,7 +214,7 @@ impl Render for ReadingView {
             .line_height(relative(line_height))
             .child(list(self.list.clone(), cx.processor(Self::render_row)).relative().size_full())
             .when(empty, |this| {
-                let action = self.empty_child.clone().map(|(level, name)| {
+                let action = self.new_child.clone().map(|(level, name)| {
                     Button::new("reading-empty-new")
                         .debug_selector(|| "reading-empty-new".into())
                         .small()
@@ -242,32 +240,10 @@ impl Render for ReadingView {
             .flatten()
             .map(|editor| editor.update(cx, |ed, cx| ed.toolbar(window, cx)));
         let theme = cx.theme();
-        let read = self.progress().map(|read| format!("{:.0} %", read * 100.));
-        let add_child = (!empty).then(|| self.header_child.clone()).flatten().map(|(level, name)| {
-            Button::new("reading-header-new")
-                .debug_selector(|| "reading-header-new".into())
-                .xsmall()
-                .outline()
-                .label(format!("New {name}"))
-                .on_click(cx.listener(move |_, _, _, cx| {
-                    cx.emit(crate::story::StoryEvent::NewChildSection { level: level.clone() });
-                }))
-        });
         v_flex()
             .size_full()
             .bg(theme.background)
             .text_color(theme.foreground)
-            .child(
-                header(cx)
-                    .items_center()
-                    .child(Button::new("review-mode").small().label("Review mode")
-                        .on_click(|_, window, cx| window.dispatch_action(crate::workspace::review_mode::ReviewMode.boxed_clone(), cx)))
-                    .child(div().min_w_0().truncate().text_sm().child(self.title.clone()))
-                    .child(div().flex_none().text_xs().text_color(muted).child(words(self.words)))
-                    .children(add_child)
-                    .child(div().flex_1())
-                    .children(read.map(|read| div().flex_none().text_xs().text_color(muted).child(read))),
-            )
             .children(toolbar)
             .child(Self::actions(page, cx))
     }

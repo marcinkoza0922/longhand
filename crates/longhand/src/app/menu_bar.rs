@@ -97,12 +97,12 @@ impl LonghandApp {
         self.lone_alt = false;
     }
 
-    /// The menu bar, as drawn above the screen. Hidden in Focus mode unless
+    /// The menu bar, as drawn above the screen. Hidden in Focus and Reading modes unless
     /// a menu is actively open (F10 / Alt).
     pub(super) fn render_menu_bar(&self, cx: &App) -> Option<impl IntoElement + use<>> {
         if let Screen::Workspace(ws) = &self.screen {
             let ws = ws.read(cx);
-            if ws.in_focus_mode() && !self.menu_bar.read(cx).is_open() {
+            if (ws.in_focus_mode() || ws.in_reading_mode()) && !self.menu_bar.read(cx).is_open() {
                 return None;
             }
         }

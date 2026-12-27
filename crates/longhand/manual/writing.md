@@ -131,13 +131,36 @@ choice takes effect immediately and undoes in one step.
   font and its replacement. The draft keeps the requested name. Type a
   point size (6 to 144) directly into the font size box and press Enter,
   or use the arrow beside it to pick a preset or choose **Custom size…**.
-- Open **Text color** to pick a swatch, enter a custom color such as
-  `#244989` or choose **Automatic**. For a background that belongs to the
+- Open **Text color** (the **A** above a color bar) to pick a color, enter
+  a custom color such as `#244989` or choose **Automatic**. A dashed bar
+  means the selection contains several colors. For a background that belongs to the
   text, choose **Format › Characters › Text Background…**. **Format › Use
   Theme Colors on Screen** hides both colors until you choose it again.
+
+  For a custom shade, choose **Text Color…** or **Text Background…**
+  under **Format › Characters**. Drag the strip to choose a hue, then
+  drag across the square for saturation and up for brightness. You can
+  also paste six digits into **Hex**. Check the sample and choose **Apply**.
+  A low contrast warning means the words may be hard to read on this page.
+  The palette shows the novel’s colors and up to eight recent colors on
+  this device. In **Character formatting**, open **Colors** to choose
+  text and background together. **Use color** returns to the form.
+  Choose **Apply** to commit both. When editing a style, **Inherit**
+  removes the style’s own choice and **Automatic** uses the theme.
+
+  Choose **Manage palette…** to edit the colors shared by all manuscripts
+  in this project. Use **Add color…** or **Edit…**, enter a unique name
+  and choose a shade. Click **Done**, then **Save**. To keep the shade
+  already in the picker, choose **Add to palette…**. Saving the palette
+  leaves the passage pending until you choose **Apply**.
+
+  **Restore default palette** brings back Longhand’s eight colors.
+  **Use project palette** brings back your saved list. Click **Save**
+  to keep the switch. Existing formatting, highlights and recent colors
+  keep their values.
 - To mark a passage for yourself, click **Highlighter** on the editorial
   toolbar and drag over the words. Press `Escape` to stop. [Highlights](annotations.md#highlights)
-  follow the passage into Review mode.
+  appear in scenes and Continuous draft.
 - The spacing dropdown beside alignment offers common line spacings.
   Choose **Indents…** for left, right and first-line indents, or
   **Paragraph spacing…** for space above and below. These are in points.
@@ -146,7 +169,8 @@ choice takes effect immediately and undoes in one step.
 
 The **Format** menu and command palette also offer these commands.
 Use **Character formatting…** to preview several changes together
-before choosing **Apply**.
+before choosing **Apply**. The preview uses the selected words, up to
+two lines, or an example when nothing is selected.
 
 To reuse a look, select the passage and choose **Create from selection…**
 in the style dropdown. Name it and choose **Save character style** or
@@ -196,7 +220,7 @@ Right-click in the text, or press the `Menu` key or {scene_editor::ShowContextMe
 
 - the fixes for a [spelling or grammar issue](annotations.md#fixing-a-problem) under the cursor, and **Add “word” to dictionary** for a misspelling;
 - **Add comment…** on the selection or the word;
-- In the Codex section, **Add “name” to Codex…** and **Another name for…** on the selection or a word that isn't linked (see [From a name in your prose](codex.md#from-a-name-in-your-prose)), **Link to entry…**, **Don't link here**, **Go to entry** and **Open entry to the side** on a name (see [Link overrides](annotations.md#link-overrides)). Feedback commands (**Suggest change…**, **Report issue…**, **Add to issue…**) are in **More** on the editorial toolbar, [Review mode](planning.md#review-mode) and the **Story** menu;
+- In the Codex section, **Add “name” to Codex…** and **Another name for…** on the selection or a word that isn't linked (see [From a name in your prose](codex.md#from-a-name-in-your-prose)), **Link to entry…**, **Don't link here**, **Go to entry** and **Open entry to the side** on a name (see [Link overrides](annotations.md#link-overrides)). Feedback commands (**Suggest change…**, **Report issue…**, **Add to issue…**) are in **More** on the editorial toolbar and in the **Story** menu.
 - **Cut** and **Copy** when there is a selection, and **Paste**;
 - [**Split scene here**](planning.md#splitting-and-merging-scenes), with text before and after the cursor.
 
@@ -204,6 +228,8 @@ Only what applies is listed: a Codex entry's prose takes no comments, and a word
 
 ## Word counts
 <!-- keywords: statistics, stats, length, how long, character count -->
+
+The pane header shows the live word count beside the title in scenes and Continuous draft. To hide it, turn off **Word count in pane header** under **Settings › Editor**.
 
 The status bar counts the words in the selection (when there is one), the open scene, its chapter and the whole manuscript, and the binder shows the count beside every scene, chapter and part. A word is any run of characters between spaces that contains a letter or a digit, so formatting marks, scene breaks and dashes standing alone don't count, and "well—maybe" counts once.
 

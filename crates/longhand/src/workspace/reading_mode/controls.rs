@@ -1,4 +1,4 @@
-//! Appearance pickers for Review mode: Font (with live typeface preview),
+//! Appearance pickers for Reading mode: Font (with live typeface preview),
 //! Size, Margins, and independent reading Theme.
 
 use gpui_kit::*;
@@ -7,8 +7,8 @@ use super::{MARGINS, SIZES, Workspace};
 use crate::picker::{Picker, PickerItem};
 
 impl Workspace {
-    pub(super) fn review_pick_font(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(session) = &self.review_mode.open else { return };
+    pub(super) fn reading_pick_font(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(session) = &self.reading_mode else { return };
         let current = session.settings.font.clone();
         let bundled = crate::assets::BOOK_FONT;
         let mut choices: Vec<(Option<String>, PickerItem)> = vec![(
@@ -51,12 +51,12 @@ impl Workspace {
             items,
             move |index, window, cx| {
                 this.update(cx, |ws, cx| {
-                    if let Some(session) = &mut ws.review_mode.open
+                    if let Some(session) = &mut ws.reading_mode
                         && let Some(font) = values.get(index)
                     {
                         session.settings.font = font.clone();
                         session.focus.focus(window, cx);
-                        ws.persist_review_settings(cx);
+                        ws.persist_reading_settings(cx);
                         cx.notify();
                     }
                 })
@@ -67,8 +67,8 @@ impl Workspace {
         );
     }
 
-    pub(super) fn review_pick_size(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(session) = &self.review_mode.open else { return };
+    pub(super) fn reading_pick_size(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(session) = &self.reading_mode else { return };
         let current = session.settings.size;
         let items: Vec<PickerItem> = SIZES
             .iter()
@@ -86,12 +86,12 @@ impl Workspace {
             items,
             move |index, window, cx| {
                 this.update(cx, |ws, cx| {
-                    if let Some(session) = &mut ws.review_mode.open
+                    if let Some(session) = &mut ws.reading_mode
                         && let Some(&size) = SIZES.get(index)
                     {
                         session.settings.size = size;
                         session.focus.focus(window, cx);
-                        ws.persist_review_settings(cx);
+                        ws.persist_reading_settings(cx);
                         cx.notify();
                     }
                 })
@@ -102,8 +102,8 @@ impl Workspace {
         );
     }
 
-    pub(super) fn review_pick_margins(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(session) = &self.review_mode.open else { return };
+    pub(super) fn reading_pick_margins(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(session) = &self.reading_mode else { return };
         let current = usize::from(session.settings.margins);
         let items: Vec<PickerItem> = MARGINS
             .iter()
@@ -123,13 +123,13 @@ impl Workspace {
             items,
             move |index, window, cx| {
                 this.update(cx, |ws, cx| {
-                    if let Some(session) = &mut ws.review_mode.open
+                    if let Some(session) = &mut ws.reading_mode
                         && let Ok(idx) = u8::try_from(index)
                         && index < MARGINS.len()
                     {
                         session.settings.margins = idx;
                         session.focus.focus(window, cx);
-                        ws.persist_review_settings(cx);
+                        ws.persist_reading_settings(cx);
                         cx.notify();
                     }
                 })
@@ -140,8 +140,8 @@ impl Workspace {
         );
     }
 
-    pub(super) fn review_pick_theme(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(session) = &self.review_mode.open else { return };
+    pub(super) fn reading_pick_theme(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(session) = &self.reading_mode else { return };
         let current = session.settings.theme.clone();
         let mut choices: Vec<(Option<String>, PickerItem)> = vec![(
             None,
@@ -167,12 +167,12 @@ impl Workspace {
             items,
             move |index, window, cx| {
                 this.update(cx, |ws, cx| {
-                    if let Some(session) = &mut ws.review_mode.open
+                    if let Some(session) = &mut ws.reading_mode
                         && let Some(theme) = values.get(index)
                     {
                         session.settings.theme = theme.clone();
                         session.focus.focus(window, cx);
-                        ws.persist_review_settings(cx);
+                        ws.persist_reading_settings(cx);
                         cx.notify();
                     }
                 })

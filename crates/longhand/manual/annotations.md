@@ -14,13 +14,19 @@ but no annotations.
 <!-- keywords: highlighter, color, marker, private, highlight color -->
 
 Click **Highlighter** on the editorial toolbar in a scene or Continuous
-draft, or in the bottom bar in [Review mode](planning.md#review-mode).
+draft.
 The pointer becomes a marker over the text. Drag across the words you
 want to mark and release to save the highlight. Drag again to mark
 another passage. Right-click, press `Escape` or click **Highlighter** again to stop.
 
 Click the swatch beside **Highlighter** to choose a color. Gold is selected
-by default. Drag across any part of a highlight to change its color.
+by default. Choose **Custom color…** to drag in the color square and hue
+strip or enter six hex digits, then click **Apply**. With the pen off,
+choose a color to highlight the selection or recolor the highlight under
+the caret. With no passage selected, choosing a color activates the pen.
+**Manage palette…** edits the same project colors as **Text color**.
+Gold stays available for highlights even if you remove it from the list.
+Drag across any part of a highlight to change its color.
 Painting within a highlight of the same color leaves it alone. Paint the
 gap between two highlights of the same color to join them.
 
@@ -31,7 +37,7 @@ Undo and redo work one stroke or erasure at a time.
 Open **Highlights** in the bottom panel to browse passages by color. Choose
 **Current scene** or **Project**. Click a passage or select it and press
 `Enter` to jump to it. Right-click a passage and choose **Change highlight color…**
-or **Remove highlight**. Use **View › Marks › Highlights** to show or hide
+and click **Apply**, or choose **Remove highlight**. Use **View › Marks › Highlights** to show or hide
 highlights in the text.
 
 With text selected, **Story › Highlight** ({scene_editor::ToggleHighlight})
@@ -40,9 +46,8 @@ draft, you can also right-click inside a highlight and choose
 **Highlight color…** or **Remove highlight**. **Clear formatting** leaves
 highlights alone.
 
-In Review mode, press `M` to find them by passage or color. Highlights stay visible
-when you hide other marks or use theme colors. They travel with the
-project and stay out of manuscript exports and agent annotation lists.
+Highlights travel with the project. Reading mode, manuscript exports and
+agent annotation lists omit them.
 
 ## Comments and suggestions
 <!-- keywords: notes, margin notes, track changes, tracked changes, edits -->
@@ -50,7 +55,7 @@ project and stay out of manuscript exports and agent annotation lists.
 ### Adding a comment
 <!-- keywords: note, annotate, remark, margin note -->
 
-Select a passage in the active scene, then click **Comment…** on the
+Select a passage or place the cursor on a word in the active scene, then click **Comment…** on the
 editorial toolbar or choose **Story › Add Comment…**
 ({scene_editor::AddComment}) or **Add comment…** in the inspector.
 Type the comment and press
@@ -58,14 +63,19 @@ Ctrl+Enter, or click **Comment**. In this box Enter starts a new line, so a
 comment can run to several paragraphs; Escape cancels.
 
 The commented text gets a faint background, and an icon appears in the
-gutter to the left of the line.
+gutter to the left of the line. Hover over the icon to preview the comment.
 
 ### Suggesting while typing
 
-Choose **Story › Suggesting** or switch **Editing** to **Suggesting** in
+Choose **Story › Suggesting** or click the **Editing** switch in
 the editorial toolbar. The choice belongs to the current editor. You can
 use it in a scene, the active scene in Continuous draft or an entry’s
 editable **Notes**. Each new editor opens in **Editing**.
+
+In **Suggesting**, the editorial toolbar shows **Suggest change…**,
+**Report issue…** and **Add to issue…** directly. Click **Suggesting**
+to return to **Editing** and see the formatting toolbar, **TODO…** and
+**Provisional…** again.
 
 Select **ran quickly** and type **sprinted**. The proposed text opens
 beside the passage. Type at the cursor to suggest an insertion. Use
@@ -140,9 +150,11 @@ it: it is kept in the file and listed under **Closed** in the inspector.
 ### Finding annotations
 <!-- keywords: jump to comment, next comment, list comments, scrollbar, ticks, pips, marks -->
 
-- **The gutter**: each line with annotations has an icon; several on one
-  line share an icon with a count, and its tooltip lists them. Click an
-  icon to put the cursor there.
+- **The gutter** shows one icon per line with marks. Hover over the icon
+  to see the annotation and highlight its passage. If several marks of
+  the icon's kind start on that line, the tooltip lists marks in text order
+  and Longhand highlights all the marks on the line. Click to put the
+  cursor at the start of the first highlighted passage.
 - **The overview ruler** is the thin line on the scrollbar. Its ticks
   show where marks fall in the whole scene. Comments, suggestions, issues
   and previous edits sit on the left, spelling and grammar issues on the right.
@@ -289,7 +301,7 @@ Use Back to return to your list.
 
 ### Checking the project
 
-Open **Issues** and choose a scope. Longhand checks scenes, including
+Choose **Story › Issues**, then choose a scope. Longhand checks scenes, including
 unplaced scenes in **Whole project**, and Codex **Notes**, summaries and
 long text fields. Each scene uses its manuscript’s style. Entries use the
 project defaults. **Spelling** lists misspellings. **Grammar** includes

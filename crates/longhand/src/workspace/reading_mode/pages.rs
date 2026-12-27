@@ -5,9 +5,9 @@
 use gpui_kit::*;
 use longhand_core::num::LossyFrom;
 
-use super::{MARGINS, Place, ReviewSession};
+use super::{MARGINS, Place, ReadingSession};
 
-/// Chrome inside Review mode: top bar (36) + progress (3) + bottom bar (36) + vertical padding (32).
+/// Chrome inside Reading mode: top bar (36) + progress (3) + bottom bar (36) + vertical padding (32).
 const CHROME_HEIGHT: Pixels = px(107.);
 const HORIZONTAL_PADDING: Pixels = px(48.);
 
@@ -64,7 +64,7 @@ impl Pages {
     }
 }
 
-impl ReviewSession {
+impl ReadingSession {
     pub(super) fn layout(&mut self, pane_width: Pixels, pane_height: Pixels, window: &Window) {
         let font: SharedString = self
             .settings

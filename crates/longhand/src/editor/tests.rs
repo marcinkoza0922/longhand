@@ -87,7 +87,7 @@ fn marks_on_one_row_collapse_into_one_icon(cx: &mut TestAppContext) {
     draw(cx);
     let painted = editor.read_with(cx, |e, _| e.painted_marks());
     assert_eq!(painted.len(), 1, "{painted:?}");
-    assert_eq!(painted[0].1, 9, "a click goes to the first mark on the row");
+    assert_eq!(painted[0].1, 14, "a click goes to the highlighted grammar issue");
     assert_eq!(editor.read_with(cx, |e, _| e.marks().len()), 3);
     // Setting a layer again replaces it.
     editor.update(cx, |e, cx| e.set_marks(MarkLayer::Diagnostics, Vec::new(), cx));

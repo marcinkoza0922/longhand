@@ -138,11 +138,10 @@ impl Workspace {
             let found = linker.find_ambiguous_with(scene.prose(), &overrides);
             push_ambiguous(linker.ambiguous(), &found);
         }
-        let show_title = self.in_review_mode()
-            || !matches!(
-                self.pane.open.as_ref().map(|open| (&open.target, &open.doc)),
-                Some((BinderRef::Scene(open), Doc::Scene(_))) if open == id
-            );
+        let show_title = !matches!(
+            self.pane.open.as_ref().map(|open| (&open.target, &open.doc)),
+            Some((BinderRef::Scene(open), Doc::Scene(_))) if open == id
+        );
         let inherited_author = self.project.inherited_author_for_scene(id);
         let location_slug = Slug::new("location").ok();
         let mut locations: Vec<(Slug, String)> = self

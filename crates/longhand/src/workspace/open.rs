@@ -31,14 +31,6 @@ impl Workspace {
 
     /// Open a document, show a type's schema, or select a group in the binder.
     pub(super) fn open_item(&mut self, item: BinderRef, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
-        if self.in_review_mode() {
-            if self.review_mode_navigate(&item, focus, window, cx) {
-                return;
-            }
-            if !matches!(item, BinderRef::Group(_) | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_)) {
-                self.leave_review_mode_for(item.clone(), window, cx);
-            }
-        }
         match item {
             BinderRef::Scene(id) => self.open_scene(id, focus, window, cx),
             BinderRef::Entity(id) => self.open_entity(id, focus, window, cx),
@@ -135,6 +127,7 @@ impl Workspace {
         let has_languages = !self.language_entries().is_empty();
         let editor = cx.new(|cx| {
             SceneEditor::new_with(scene.prose(), crate::editor::ProseKind::Formatted, window, cx, |editor, window, cx| {
+                editor.share_palette(self.palette.clone(), cx);
                 editor.set_styles(&styles, cx);
                 editor.set_project_root(Some(self.project.root().to_owned()), cx);
                 editor.set_links(Some(links), cx);

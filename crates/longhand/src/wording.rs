@@ -1,7 +1,7 @@
 //! Tests that what the writer reads uses one word per thing
 //! (`docs/design/ui/README.md#one-word-per-thing`): entry, not entity or
 //! sheet; type, not entity type; event, fact and thread by name, not
-//! record; Mark reviewed, not Mark confirmed; spelling and grammar, not
+//! record; Approve agent item, not Mark confirmed; spelling and grammar, not
 //! diagnostics. The old words stay where they are looked up rather than
 //! read: search keywords, command names, files on disk, agents' tools.
 

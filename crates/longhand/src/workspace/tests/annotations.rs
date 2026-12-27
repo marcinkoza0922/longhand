@@ -377,8 +377,8 @@ fn annotates_a_scene_directly_in_continuous_draft(cx: &mut TestAppContext) {
     cx.simulate_click(bounds.center(), gpui::Modifiers::default());
     cx.run_until_parked();
 
-    // Select "harbour" in the second scene and add a comment.
-    select(&workspace, 4..11, cx);
+    // Comment on "harbour" at the caret in the second scene.
+    select(&workspace, 6..6, cx);
     cx.dispatch_action(AddComment);
     cx.run_until_parked();
     cx.simulate_input("Check the lighting.");

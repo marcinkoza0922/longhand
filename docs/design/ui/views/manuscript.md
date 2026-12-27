@@ -188,7 +188,9 @@ Continuous draft keeps empty child text files available for editing.
   `Down` on the last steps into the neighbouring child.
 - Double-clicking a scene title opens it standalone; `Enter` opens the top
   scene. Arrows and `Space` scroll; `[` and `]` go from scene to scene. The
-  header has the live word count of what is on the page.
+  pane header shows the live word count beside the title in scenes and
+  Continuous draft. Writers can hide it in Settings › Editor. Narrow panes collapse the view switcher
+  and show **New scene** as **+**.
 - A parent folder's page is a document of its own, so two can be [side by
   side](../side-by-side.md), and it is in Go to recent….
 - An empty parent folder offers a button to create its first direct child item,
@@ -205,11 +207,10 @@ scene, as do `Ctrl+K [` and `Ctrl+K ]`. **Return to continuous draft** (`Ctrl+K 
 returns to the same page, bringing the edited paragraph into view if
 needed. Back still works.
 
-**[Review mode](../../improvements/review-mode.md)** opens from the Continuous draft
-header, View and the palette. The collated book renders in the center pane
-with the workspace sidebars, menu bar and status bar live. Escape returns
-to the previous view. Its font, size, margins, reading theme, marks toggle
-and place are device settings stored per book.
+**[Reading mode](../../improvements/reading-mode.md)** opens from the glasses
+icon just left of the Continuous draft view switcher, View or the palette.
+It displays the compiled book
+on its own. Escape returns to the previous layout.
 
 ## How it works
 

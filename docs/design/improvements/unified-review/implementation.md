@@ -98,11 +98,10 @@ field editors. The inspector and Issues share the decision handler. The
 source tests cover ownership, independent field edits and an issue linking
 two scenes and a field. The next phase is 5, automatic checks.
 
-- Wire `workspace/{annotations,findings,finding_info,review_mode}.rs`,
-  `workspace/review_mode/{controls,context_menu,marks}.rs`,
+- Wire `workspace/{annotations,findings,finding_info}.rs`,
   `editor/{annotations,findings,marks,toolbar/editorial}.rs` and
   `inspector/{annotations,finding}.rs`. Share selection checks with
-  Continuous draft and use the compiled scene mapping for Review mode.
+  Continuous draft.
 - Extend `sheet.rs`, `sheet/{render,fields,edits,events,view,controls}.rs`
   and `workspace/codex.rs`. The Notes body is already a `SceneEditor`.
   It currently drops finding events and treats annotation edits as sheet
@@ -181,7 +180,7 @@ The three presets share `workspace::AcceptSuggestion` and
 `workspace::RejectSuggestion`. The Issues dataset includes scene and
 entry references. Custom Views reports obsolete queries by name and
 keeps their source until the writer saves. The workflow tests cover
-export at Draft and Complete, a compiled issue with an MCP reply and
+export at Draft and Complete, a scene issue with an MCP reply and
 a split-pane edit, and a returned edit accepted, undone and rejected.
 
 Check `menus/table.rs`, `commands/{tables,suggested}.rs`, `keys.rs`,
@@ -212,7 +211,7 @@ tests. Each part above contains specific tests. Also run this sequence.
 
 1. Create and export a novel without touching Stage or feedback. Then
    complete the same tasks in Complete. Check scene Status never changed.
-2. From Review mode flag a contradiction. Add another scene and a Codex
+2. From the scene editor flag a contradiction. Add another scene and a Codex
    field. Have an agent reply and suggest a field correction. Change an
    unrelated field in the other pane. Accept, verify all unrelated work
    survived, resolve the issue and reopen the project. Check counts and links.

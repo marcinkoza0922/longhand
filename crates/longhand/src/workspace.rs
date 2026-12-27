@@ -51,7 +51,8 @@ pub(super) struct StoryCache {
     pub(super) continuity: std::cell::OnceCell<longhand_core::story::continuity::Continuity>,
 }
 pub struct Workspace {
-    project: Project,
+    pub(crate) project: Project,
+    palette: Entity<crate::color_picker::Palette>,
     binder: Entity<TreeState>,
     binder_rows: std::cell::OnceCell<Rc<binder_panel::RowData>>,
     binder_filter: Entity<InputState>,
@@ -150,9 +151,9 @@ pub struct Workspace {
     focus: FocusHandle,
     /// Follows changes to the project folder made outside the app.
     folder_watcher: Option<external::FolderWatcher>,
-    /// What Review mode remembers (font, size, margins, theme, marks, place);
+    /// What Reading mode remembers (font, size, margins, theme, place);
     /// kept in UI state.
-    review_mode: review_mode::State,
+    reading_mode: Option<reading_mode::ReadingSession>,
     view_states: BTreeMap<String, toml::Table>,
     /// The Story document: the dropdown between its views, and the views kept.
     story_doc: story_doc::StoryDoc,
@@ -224,7 +225,8 @@ impl Workspace {
             .and_then(history_view::HistoryScope::from_key)
             .unwrap_or(history_view::HistoryScope::Document);
         let root = project.root().to_path_buf();
-        let bottom_panel = cx.new(|cx| BottomPanel::new(tab, cx));
+        let palette = Self::project_palette(&project, cx);
+        let bottom_panel = cx.new(|cx| BottomPanel::new(tab, palette.clone(), cx));
         let history_view = cx.new(|cx| HistoryView::new(&root, scope, cx));
         let subscriptions = vec![
             cx.observe_in(&binder, window, Self::on_binder_changed),
@@ -270,6 +272,7 @@ impl Workspace {
             inspector,
             inspector_dirty: true,
             bottom_panel,
+            palette,
             history_view,
             show_bottom_panel: restored.show_bottom_panel,
             panels: panels::Panels::new(&restored, cx),
@@ -310,7 +313,7 @@ impl Workspace {
             recent_items: restored.recent.clone(),
             focus: cx.focus_handle(),
             folder_watcher: None,
-            review_mode: Default::default(),
+            reading_mode: Default::default(),
             view_states: restored.views.clone(),
             story_doc,
             manuscript_doc: views::Views::new(restored.manuscript_view.as_deref()),
@@ -420,7 +423,7 @@ mod focus;
 mod groups;
 mod cuts;
 mod reading;
-pub(crate) mod review_mode;
+pub(crate) mod reading_mode;
 mod reminders;
 mod history;
 mod import;

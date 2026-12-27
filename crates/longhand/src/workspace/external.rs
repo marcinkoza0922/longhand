@@ -217,7 +217,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         if changes.manifest || changes.structure || !changes.scenes.is_empty() || !changes.entities.is_empty() {
-            self.review_mode_changed(window, cx);
+            self.reading_mode_changed(window, cx);
         }
         self.follow_open_document(changes, base, window, cx);
         self.in_other_pane(cx, |this, cx| this.follow_open_document(changes, None, window, cx));
@@ -236,6 +236,7 @@ impl Workspace {
             self.review_changed(cx);
         }
         if changes.manifest {
+            self.refresh_palette(cx);
             self.refresh_styles(cx);
             self.review_changed(cx);
         }

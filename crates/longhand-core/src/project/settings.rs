@@ -20,7 +20,9 @@ impl Project {
         let mut terms = Vec::new();
         for entity in self.entities.values() {
             let meta = entity.meta();
-            let Some(ty) = self.resolved_entity_type(&meta.kind) else { continue };
+            let Some(ty) = self.resolved_entity_type(&meta.kind) else {
+                continue;
+            };
             for def in &ty.fields {
                 if def.kind != crate::entity::FieldKind::Lexicon {
                     continue;
@@ -38,7 +40,9 @@ impl Project {
     /// Like [`Self::language_checker`], but returns the work of building it,
     /// to run on another thread: the first checker in a process takes a few
     /// hundred milliseconds while Harper loads its dictionary.
-    pub fn language_checker_builder(&self) -> impl FnOnce() -> crate::language::Checker + Send + 'static {
+    pub fn language_checker_builder(
+        &self,
+    ) -> impl FnOnce() -> crate::language::Checker + Send + 'static {
         self.language_profile().builder(self.effective_style(None))
     }
 
@@ -47,17 +51,25 @@ impl Project {
         &self,
         scene: &crate::Slug,
     ) -> impl FnOnce() -> crate::language::Checker + Send + 'static {
-        self.language_profile().builder(self.manuscript_style_for_scene(scene))
+        self.language_profile()
+            .builder(self.manuscript_style_for_scene(scene))
     }
 
     pub fn language_profile(&self) -> crate::language::Profile {
-        let mut names: Vec<_> = self.entities.values()
+        let mut names: Vec<_> = self
+            .entities
+            .values()
             .flat_map(|e| std::iter::once(&e.meta().name).chain(&e.meta().aliases))
-            .cloned().collect();
+            .cloned()
+            .collect();
         let mut lexicon = self.lexicon_terms();
         names.sort();
         lexicon.sort();
-        crate::language::Profile { settings: self.manifest.language.clone(), names, lexicon }
+        crate::language::Profile {
+            settings: self.manifest.language.clone(),
+            names,
+            lexicon,
+        }
     }
 
     /// Accept `word` as correctly spelled in this project: add it to
@@ -79,7 +91,10 @@ impl Project {
         if rule.is_empty() || text.is_empty() {
             return Ok(());
         }
-        let entry = crate::manifest::IgnoredDiagnostic { rule: rule.to_owned(), text: text.to_owned() };
+        let entry = crate::manifest::IgnoredDiagnostic {
+            rule: rule.to_owned(),
+            text: text.to_owned(),
+        };
         if self.manifest.language.ignored.contains(&entry) {
             return Ok(());
         }
@@ -93,6 +108,19 @@ impl Project {
     /// if they changed.
     pub fn set_goals(&mut self, goals: crate::manifest::Goals) -> Result<()> {
         self.change_section("goals", |m| &m.goals, &goals)
+    }
+
+    /// Save a palette if it has not changed since the editor opened.
+    pub fn set_color_palette(
+        &mut self,
+        snapshot: &crate::color_palette::ColorPalette,
+        palette: crate::color_palette::ColorPalette,
+    ) -> Result<()> {
+        palette.validate()?;
+        if &self.manifest.color_palette != snapshot {
+            return Err(Error::ChangedOnDisk(self.root.join(MANIFEST_FILE)));
+        }
+        self.change_section_checked("color_palette", |m| &m.color_palette, &palette, true)
     }
 
     /// Replace `[versioning]` in `longhand.toml`
@@ -110,12 +138,28 @@ impl Project {
         section: fn(&Manifest) -> &T,
         updated: &T,
     ) -> Result<()> {
+        self.change_section_checked(name, section, updated, false)
+    }
+
+    fn change_section_checked<T: serde::Serialize + PartialEq>(
+        &mut self,
+        name: &str,
+        section: fn(&Manifest) -> &T,
+        updated: &T,
+        require_unchanged_section: bool,
+    ) -> Result<()> {
         let current = section(&self.manifest);
-        if current == updated {
+        if current == updated && !require_unchanged_section {
             return Ok(());
         }
         let (text, disk) = self.read_current_manifest()?;
         let path = self.root.join(MANIFEST_FILE);
+        if require_unchanged_section && section(&disk) != current {
+            return Err(Error::ChangedOnDisk(path));
+        }
+        if current == updated {
+            return Ok(());
+        }
         let table = |t: &T| toml::Table::try_from(t).map_err(|e| Error::serialize("settings", e));
         let (before, after, latest) = (table(current)?, table(updated)?, table(section(&disk))?);
         for key in before.keys().chain(after.keys()) {
@@ -123,7 +167,8 @@ impl Project {
                 return Err(Error::ChangedOnDisk(path));
             }
         }
-        let edited = edit::section(&text, name, &before, &after).map_err(|e| Error::parse(&path, e))?;
+        let edited =
+            edit::section(&text, name, &before, &after).map_err(|e| Error::parse(&path, e))?;
         check_file_unchanged(&path, &text)?;
         self.write_manifest_text(&edited)
     }
@@ -154,8 +199,8 @@ impl Project {
         }
         let (text, _) = self.read_current_manifest()?;
         let path = self.root.join(MANIFEST_FILE);
-        let edited =
-            edit::set_key(&text, "format", Some(&i64::from(version).into())).map_err(|e| Error::parse(&path, e))?;
+        let edited = edit::set_key(&text, "format", Some(&i64::from(version).into()))
+            .map_err(|e| Error::parse(&path, e))?;
         check_file_unchanged(&path, &text)?;
         self.write_manifest_text(&edited)
     }
@@ -179,8 +224,18 @@ impl Project {
     }
 
     pub fn style_uses(&self, id: &str) -> usize {
-        let prose: usize = self.scenes().map(|(_, scene)| crate::draft::uses(scene.prose(), id)).sum();
-        prose + self.manifest.templates.chapters.iter().filter(|t| t.style.as_deref() == Some(id)).count()
+        let prose: usize = self
+            .scenes()
+            .map(|(_, scene)| crate::draft::uses(scene.prose(), id))
+            .sum();
+        prose
+            + self
+                .manifest
+                .templates
+                .chapters
+                .iter()
+                .filter(|t| t.style.as_deref() == Some(id))
+                .count()
     }
 
     /// Replace `longhand.toml` with `text` (Novel settings change one key
@@ -192,11 +247,18 @@ impl Project {
         let manifest: Manifest = toml::from_str(text).map_err(|e| Error::parse(&path, e))?;
         manifest.check_format()?;
         super::review_format::check_version(&self.root, manifest.format)?;
-        if self.manifest.format >= crate::manifest::DRAFT_FORMAT && manifest.format < self.manifest.format {
-            return Err(Error::Invalid("Cannot downgrade a draft with styles or templates".into()));
+        if self.manifest.format >= crate::manifest::DRAFT_FORMAT
+            && manifest.format < self.manifest.format
+        {
+            return Err(Error::Invalid(
+                "Cannot downgrade a draft with styles or templates".into(),
+            ));
         }
         if manifest.id != self.manifest.id {
-            return Err(Error::Invalid(format!("{}: the project's id can't change", path.display())));
+            return Err(Error::Invalid(format!(
+                "{}: the project's id can't change",
+                path.display()
+            )));
         }
         write_atomic(&path, text.as_bytes())?;
         let calendar = manifest.timeline.calendar != self.manifest.timeline.calendar;
