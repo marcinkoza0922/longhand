@@ -399,8 +399,6 @@ fn editorial_buttons_use_the_selection_or_insert_at_the_caret(cx: &mut TestAppCo
     cx.run_until_parked();
     cx.simulate_input("Dear Mara");
     click("editorial-comment", cx);
-    assert!(!cx.update(gpui_kit::component::WindowExt::has_active_dialog));
-    select(&workspace, 5..9, cx);
     click("editorial-comment", cx);
     cx.simulate_input("Check name");
     cx.simulate_keystrokes("ctrl-enter");

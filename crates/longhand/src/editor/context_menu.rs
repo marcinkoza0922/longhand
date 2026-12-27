@@ -99,8 +99,10 @@ impl SceneEditor {
             notes.push((label.into(), Box::new(super::highlight::ToggleHighlight)));
             notes.push(("Highlight color…".into(), Box::new(super::highlight::ChooseHighlightColor)));
         }
-        if prose.scene {
+        if prose.comment {
             notes.push(("Add comment…".into(), Box::new(AddComment)));
+        }
+        if prose.scene {
             if !has_draft_mark {
                 notes.push(("Mark as TODO…".into(), Box::new(MarkAsTodo)));
                 notes.push(("Mark as provisional…".into(), Box::new(MarkAsProvisional)));

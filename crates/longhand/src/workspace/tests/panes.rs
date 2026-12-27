@@ -112,7 +112,7 @@ fn selected_prose_in_the_other_pane_cannot_supply_a_passage(cx: &mut TestAppCont
     novel.type_text("Second.");
     novel.keys("ctrl-alt-m");
     assert!(novel.cx.debug_bounds("prompt-hint").is_none());
-    novel.workspace.read_with(novel.cx, |ws, _| assert!(ws.notice.as_deref().unwrap().contains("Select")));
+    novel.workspace.read_with(novel.cx, |ws, _| assert!(ws.notice.as_deref().unwrap().contains("select text")));
     novel.keys("ctrl-shift-p");
     let rows = crate::picker::testing::rows(novel.cx);
     assert!(rows.contains(&"Suggest change…".into()));

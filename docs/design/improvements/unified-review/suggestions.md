@@ -13,7 +13,7 @@ submitting. Keep the form and input if the source changes.
 | Target | Add comment… | Suggest change… | Report issue… or Add to issue… |
 |---|---|---|---|
 | Selected text in one scene, including Continuous draft | Thread on passage | Replacement or deletion | Link passage |
-| Caret in editable prose | Select text first | Insert at caret | Select text first |
+| Caret in editable prose | Thread on the word at the caret in a scene | Insert at caret | Select text first |
 | Entry header | Entire entry | Review changes to one or more fields or the Notes body | Link entry |
 | Field label or structured control | Entire field | Edit a copy with the field’s normal control | Link field |
 | Selected text in entry Notes or text field | Thread on passage | Replacement or deletion | Link passage within slot |

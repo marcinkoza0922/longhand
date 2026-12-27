@@ -18,7 +18,7 @@ impl SceneEditor {
         let focus = self.state.read(cx).focus_handle(cx);
         let active = self.suggesting();
         let switch = if active { "icons/toggle-right.svg" } else { "icons/toggle-left.svg" };
-        Button::new("suggesting").small().outline().tab_stop(false)
+        Button::new("suggesting").debug_selector(|| "suggesting".into()).small().outline().tab_stop(false)
             .child(Icon::empty().path(switch).small())
             .toggled(active)
             .label(if active { "Suggesting" } else { "Editing" })
@@ -27,17 +27,18 @@ impl SceneEditor {
             .tooltip(if active { "Switch to Editing" } else { "Switch to Suggesting" })
             .on_click(move |_, window, cx| {
                 focus.focus(window, cx);
-                focus.dispatch_action(&crate::workspace::suggesting::Suggesting, window, cx);
+                window.dispatch_action(Box::new(crate::workspace::suggesting::Suggesting), cx);
             })
     }
 
     pub(super) fn editorial_toolbar(&self, compact: bool, cx: &Context<Self>) -> Div {
         let focus = self.state.read(cx).focus_handle(cx);
         let enabled = self.annotations.enabled() && !self.read_only;
-        let selected = self.selected_prose(cx).scene;
+        let prose = self.selected_prose(cx);
+        let selected = prose.scene;
         let comment = button("editorial-comment", MarkKind::Comment.icon(), "Add comment…", &AddComment, &focus, cx)
-            .disabled(!enabled || !selected)
-            .when(!selected, |b| b.tooltip("Select text to add a comment"))
+            .disabled(!enabled || !prose.comment)
+            .when(!prose.comment, |b| b.tooltip("Place the cursor on a word or select text"))
             .when(!compact, |b| b.label("Comment…"));
         let bar = h_flex()
             .debug_selector(|| "editorial-toolbar".into())

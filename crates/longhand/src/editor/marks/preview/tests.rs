@@ -55,6 +55,11 @@ fn overlapping_marks_share_a_preview_and_jump_to_the_quoted_passage(cx: &mut Tes
     });
     draw(cx);
     assert!(cx.debug_bounds("ruler-tick-1").is_none());
+    hover(cx, "mark-0");
+    editor.read_with(cx, |scene, _| {
+        let target = scene.marks.hovered.as_ref().unwrap();
+        assert_eq!(scene.preview(target).unwrap().detail, "Where is the harbourmaster?");
+    });
     hover(cx, "ruler-tick-0");
     editor.read_with(cx, |scene, cx| {
         let target = scene.marks.hovered.as_ref().expect("pointer hit the ruler");

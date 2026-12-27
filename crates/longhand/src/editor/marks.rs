@@ -432,6 +432,8 @@ impl MarkGutter {
         let total = marks.len();
         let offset = row.offset;
         let editor = self.editor.clone();
+        let target = Hover::Gutter(row.group.clone());
+        let preview_editor = editor.clone();
         let tooltip: SharedString = format!("{}. Click to go there.", summary(marks)).into();
         let active = self.hovered.as_ref().is_some_and(|h| h.overlaps(&row.group));
         div()
@@ -445,7 +447,7 @@ impl MarkGutter {
             .rounded(px(3.))
             .cursor_pointer()
             .when(active, |s| s.bg(kind.color(theme).opacity(0.22)))
-            .on_hover(hover_listener(editor.clone(), Hover::Gutter(row.group.clone())))
+            .on_hover(hover_listener(editor.clone(), target.clone()))
             .child(Icon::new(kind.icon()).size(px(ICON_SIZE)).text_color(kind.color(theme)))
             .when(total > 1, |this| {
                 this.child(
@@ -468,7 +470,13 @@ impl MarkGutter {
                         .child(if total > 9 { "9+".to_string() } else { total.to_string() }),
                 )
             })
-            .tooltip(move |window, cx| Tooltip::new(tooltip.clone()).build(window, cx))
+            .tooltip(move |window, cx| {
+                if kind == MarkKind::Comment {
+                    target.tooltip(&preview_editor, window, cx)
+                } else {
+                    Tooltip::new(tooltip.clone()).build(window, cx)
+                }
+            })
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
             .on_click(move |_, window, cx| {
                 editor.update(cx, |editor, cx| editor.go_to_mark(offset, window, cx)).ok();

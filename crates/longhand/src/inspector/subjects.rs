@@ -94,6 +94,7 @@ impl Inspector {
             let key = self.review_field.clone();
             let enabled = matches!(self.subject, super::Subject::Entity(_))
                 || selection.scene
+                || matches!(action, FeedbackAction::Comment) && selection.comment
                 || matches!(action, FeedbackAction::Suggest) && selection.insertion;
             actions = actions.child(
                 Button::new(action.label())
@@ -109,6 +110,8 @@ impl Inspector {
                     .disabled(!enabled)
                     .tooltip(if enabled {
                         action.label()
+                    } else if matches!(action, FeedbackAction::Comment) {
+                        "Place the cursor on a word or select text"
                     } else {
                         "Select text in the scene first"
                     })

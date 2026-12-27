@@ -31,8 +31,13 @@ struct Passage {
 impl Passage {
     fn attach(&self, note: Annotation, ws: &Workspace, cx: &mut App) -> Result<(), String> {
         let editor = self.editor.read(cx);
+        let current = if note.kind == Kind::Comment {
+            editor.comment_range(cx)
+        } else {
+            Some(editor.passage_range(cx))
+        };
         if ws.annotated_editor(cx).as_ref() != Some(&self.editor)
-            || editor.passage_range(cx) != self.range
+            || current.as_ref() != Some(&self.range)
             || editor.text(cx).get(self.range.clone()) != Some(self.source.as_str())
         {
             return Err("The passage changed. Select the text again.".into());
@@ -60,7 +65,10 @@ impl Workspace {
     /// Leave the menu's state alone while it has borrowed the keyboard.
     pub(super) fn sync_selection(&self, window: &Window, cx: &mut Context<Self>) {
         if self.focus.contains_focused(window, cx) {
-            let selection = self.prose_selection(window, cx);
+            let mut selection = self.prose_selection(window, cx);
+            if self.inspector.read(cx).contains_focus(window, cx) && let Some(editor) = self.annotated_editor(cx) {
+                selection.comment = editor.read(cx).comment_range(cx).is_some();
+            }
             if selection != ProseSelection::shown(cx) {
                 cx.set_global(selection);
                 App::notify(cx, self.inspector.entity_id());
@@ -68,12 +76,14 @@ impl Workspace {
         }
     }
 
-    fn passage(&self, window: &Window, cx: &App) -> Option<Passage> {
-        if !self.prose_selection(window, cx).scene && !self.inspector.read(cx).contains_focus(window,cx) {
+    fn passage(&self, comment: bool, window: &Window, cx: &App) -> Option<Passage> {
+        let selection = self.prose_selection(window, cx);
+        let enabled = if comment { selection.comment } else { selection.scene };
+        if !enabled && !self.inspector.read(cx).contains_focus(window,cx) {
             return None;
         }
         let editor = self.annotated_editor(cx)?;
-        let range = editor.read(cx).passage_range(cx);
+        let range = if comment { editor.read(cx).comment_range(cx)? } else { editor.read(cx).passage_range(cx) };
         let source = editor.read(cx).text(cx).get(range.clone())?.to_owned();
         if source.trim().is_empty(){return None;}
         let quote = editor.read(cx).quote(range.clone())?;
@@ -136,8 +146,8 @@ impl Workspace {
 
     pub(super) fn on_add_comment(&mut self, _: &AddComment, window: &mut Window, cx: &mut Context<Self>) {
         if self.entry_feedback(crate::sheet::FeedbackAction::Comment,None,window,cx){return;}
-        let Some(passage) = self.passage(window, cx) else {
-            return self.report("Select text in the scene to comment on it.".into(), cx);
+        let Some(passage) = self.passage(true, window, cx) else {
+            return self.report("Place the cursor on a word or select text in the scene.".into(), cx);
         };
         let detail = format!("On “{}”", passage.quote);
         self.ask_feedback("Add comment",format!("{detail}\nComment*"), String::new(), "Comment", std::rc::Rc::new(|_|div().into_any_element()), std::rc::Rc::new(move |this, body, _, cx| {
@@ -178,7 +188,7 @@ impl Workspace {
     }
 
     fn mark_draft_passage(&mut self, kind: Kind, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(passage) = self.passage(window, cx) else {
+        let Some(passage) = self.passage(false, window, cx) else {
             self.add_draft_text(kind, window, cx);
             return;
         };

@@ -37,7 +37,7 @@ fn check_menus(app: &Entity<LonghandApp>, active: bool, insertion: bool, cx: &mu
     ] {
         cx.simulate_keystrokes(key);
         let items = open_menu(app, cx).unwrap();
-        assert_eq!(enabled(&items, label), active, "{label}");
+        assert_eq!(enabled(&items, label), if key == "alt-s" { insertion } else { active }, "{label}");
         if key == "alt-s" {
             assert_eq!(enabled(&items, "Suggest Change…"), insertion);
         }
@@ -47,7 +47,7 @@ fn check_menus(app: &Entity<LonghandApp>, active: bool, insertion: bool, cx: &mu
 }
 
 #[gpui::test]
-fn only_highlighted_scene_prose_enables_the_menu_and_inspector(cx: &mut TestAppContext) {
+fn word_at_caret_enables_comments_and_selection_enables_cutting(cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().unwrap();
     let (app, cx) = open(Preset::Standard, Some(&novel(dir.path())), cx);
     cx.simulate_resize(size(px(1280.), px(960.)));
@@ -59,7 +59,9 @@ fn only_highlighted_scene_prose_enables_the_menu_and_inspector(cx: &mut TestAppC
     check_menus(&app, false, true, cx);
     click("inspector-tab-review", cx);
     click("review-add-comment", cx);
-    assert!(!dialog(cx));
+    assert!(dialog(cx));
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
     cx.simulate_keystrokes("ctrl-2");
     select(&editor, 2..3, cx);
     check_menus(&app, true, true, cx);
@@ -129,8 +131,9 @@ fn shortcuts(preset: Preset, comment: &str, suggestion: &str, cx: &mut TestAppCo
     for keys in [comment, suggestion] {
         select(&editor, 4..4, cx);
         cx.simulate_keystrokes(keys);
-        assert_eq!(dialog(cx),keys==suggestion, "{keys} at the cursor");
-        if keys==suggestion { cx.simulate_keystrokes("escape");cx.run_until_parked(); }
+        assert!(dialog(cx), "{keys} at the cursor");
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
         for (range, text) in [(3..4, "r"), (0..9, "A red s")] {
             if modal {
                 select(&editor, range.start..range.start, cx);

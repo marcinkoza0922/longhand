@@ -49,7 +49,7 @@ agent annotation lists omit them.
 ### Adding a comment
 <!-- keywords: note, annotate, remark, margin note -->
 
-Select a passage in the active scene, then click **Comment…** on the
+Select a passage or place the cursor on a word in the active scene, then click **Comment…** on the
 editorial toolbar or choose **Story › Add Comment…**
 ({scene_editor::AddComment}) or **Add comment…** in the inspector.
 Type the comment and press
@@ -57,7 +57,7 @@ Ctrl+Enter, or click **Comment**. In this box Enter starts a new line, so a
 comment can run to several paragraphs; Escape cancels.
 
 The commented text gets a faint background, and an icon appears in the
-gutter to the left of the line.
+gutter to the left of the line. Hover over the icon to preview the comment.
 
 ### Suggesting while typing
 

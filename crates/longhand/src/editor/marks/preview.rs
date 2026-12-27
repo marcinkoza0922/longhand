@@ -95,11 +95,15 @@ impl SceneEditor {
     }
 
     fn preview(&self, target: &Hover) -> Option<Preview> {
-        let Hover::Ruler { group, primary } = target else {
-            return None;
+        let (marks, mark) = match target {
+            Hover::Gutter(group) => {
+                let marks = self.marks.ordered.get(group.clone())?;
+                (marks, super::leading_mark(marks.iter())?)
+            }
+            Hover::Ruler { group, primary } => {
+                (self.marks.ordered.get(group.clone())?, self.marks.ordered.get(*primary)?)
+            }
         };
-        let marks = self.marks.ordered.get(group.clone())?;
-        let mark = self.marks.ordered.get(*primary)?;
         let quote = excerpt(&self.quote(mark.range.clone())?, 84);
         let mut title = capitalize(mark.kind.noun(1));
         let detail = self.preview_detail(mark, &mut title).unwrap_or_default();
