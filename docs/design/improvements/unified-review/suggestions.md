@@ -4,7 +4,7 @@
 
 ## Leave feedback in context
 
-Use the same three commands in the menu, palette, Review inspector,
+Use the same feedback commands in the menu, palette, toolbar,
 and eligible editor controls. Capture the target when invoking
 the command. Include a short target label or excerpt in the form. Moving
 focus into a menu or input must not change the target. Revalidate when
@@ -19,10 +19,10 @@ submitting. Keep the form and input if the source changes.
 | Selected text in entry Notes or text field | Thread on passage | Replacement or deletion | Link passage within slot |
 
 In the Codex sheet add **Review** to the header with a count when nonzero.
-It opens the inspector tab with **Add comment…**, **Suggest change…**,
-**Report issue…** and **Add to issue…** for the entry. Provide the same
-choices on a field’s context menu and through **Review** for the focused
-field. Show a small labeled count by a field with open feedback. Activating
+It opens the inspector for existing feedback. Create feedback through
+the Story menu or field context menu as described in the
+[Review inspector plan](../review-inspector.md). Show a small labeled
+count by a field with open feedback. Activating
 it reveals that field’s feedback. A field location also counts toward the
 entry, once per item. Give selected prose priority over a focused field,
 then the entry. Make the chosen target explicit in the form. A hidden
