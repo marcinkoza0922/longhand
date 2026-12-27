@@ -21,7 +21,7 @@ fn reads_the_timeline() {
     let mut h = story_harness();
     let story = h.ok("get_timeline", json!({}));
     assert!(story.starts_with("# Timeline in story order\n"), "{story}");
-    assert!(story.contains("8 events, 5 scenes; 1 stale event (list_stale)"), "{story}");
+    assert!(story.contains("8 events, 8 scenes; 1 stale event (list_stale)"), "{story}");
     // Dated items by start; a label shown with the dates it stands for.
     let order: Vec<&str> =
         story.lines().filter(|l| l.starts_with("- **")).map(|l| l.split('`').nth(1).unwrap()).collect();
@@ -36,8 +36,11 @@ fn reads_the_timeline() {
             "mara-arrives",
             "the-lantern",
             "supper-at-the-lantern",
+            "the-passenger-list",
+            "the-crossing",
             "the-audience",
             "the-audience-held",
+            "the-counterfoil",
             "the-letter",
             "mara-reads-the-letter",
             "the-run-to-the-teeth",
@@ -125,7 +128,7 @@ fn reads_knowledge() {
 
     let then = h.ok("get_knowledge", json!({ "at_scene": "the-lantern" }));
     assert!(
-        then.starts_with("# Knowledge as of scene `the-lantern` (The Lantern), scene 2 of 5 in reading order"),
+        then.starts_with("# Knowledge as of scene `the-lantern` (The Lantern), scene 2 of 8 in reading order"),
         "{then}"
     );
     assert!(then.contains("- `mara-voss` (Mara Voss): **unaware**, from the start"), "{then}");

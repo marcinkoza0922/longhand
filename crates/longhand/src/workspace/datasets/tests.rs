@@ -34,7 +34,7 @@ fn saved_table_has_group_controls_and_opens_the_linked_words(cx: &mut TestAppCon
     cx.run_until_parked();
     dialog.read_with(cx, |d, _| {
         let table = d.result.as_ref().unwrap().as_ref().unwrap();
-        assert_eq!(table.total_rows, 2);
+        assert_eq!(table.total_rows, 4);
         assert_eq!(table.rows[0].source_count, 2);
     });
     press("dataset-open-0", cx);

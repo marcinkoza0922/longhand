@@ -31,12 +31,33 @@ fn every_file_is_listed() {
     assert_eq!(listed, found);
 }
 
+fn check_manuscript(project: &Project) {
+    let tree = &project.structure;
+    let folders: Vec<_> = tree.sections.iter().filter(|s| !s.is_file(project.levels())).collect();
+    assert_eq!(folders.len(), 6);
+    assert!(folders.iter().all(|s| !s.synopsis.trim().is_empty()));
+    let children = |parent: Option<&Slug>| {
+        tree.direct_children(parent).into_iter().map(|ix| tree.sections[ix].id.as_str()).collect::<Vec<_>>()
+    };
+    assert_eq!(children(None), ["part-one", "part-two"]);
+    assert_eq!(children(Some(&Slug::new("part-one").unwrap())), ["chapter-1", "the-night-boat"]);
+    assert_eq!(children(Some(&Slug::new("part-two").unwrap())), ["the-admiralty", "the-return"]);
+    assert_eq!(tree.scenes().map(Slug::as_str).collect::<Vec<_>>(), [
+        "untitled-scene", "the-lantern", "the-passenger-list", "the-crossing",
+        "the-summer-house", "the-audience", "the-counterfoil", "the-letter",
+    ]);
+    assert_eq!(project.records::<crate::story::Event>().len(), 8);
+    let timeline = project.timeline();
+    assert!(timeline.unresolved.is_empty(), "{:?}", timeline.unresolved);
+}
+
 /// What a writer opens has nothing to clear up first.
 #[test]
 fn the_writers_copy_has_no_problems() {
     let dir = tempfile::tempdir().unwrap();
     let root = create(&dir.path().join("Harbour")).unwrap().root().to_path_buf();
     let project = Project::open(&root).unwrap();
+    check_manuscript(&project);
     assert!(project.problems.is_empty(), "{:?}", project.problems);
     assert!(project.stale_records().is_empty(), "{:?}", project.stale_records());
     for scene in project.structure.scenes() {
@@ -51,6 +72,7 @@ fn the_tools_copy_opens_cleanly() {
     let dir = tempfile::tempdir().unwrap();
     let root = create_with_problems(&dir.path().join("Harbour")).unwrap().root().to_path_buf();
     let project = Project::open(&root).unwrap();
+    check_manuscript(&project);
     assert!(project.problems.is_empty(), "{:?}", project.problems);
     let mara = Slug::new("mara-voss").unwrap();
     assert!(project.entity(&mara).is_some());
@@ -85,13 +107,10 @@ fn the_tools_copy_opens_cleanly() {
     assert_eq!(changed, ["the-red-ink"]);
     // Story records: all loaded, in the sample's calendar, and only the
     // two whose hashes are deliberately wrong are stale.
-    use crate::story::{Event, Fact, RecordRef, Thread};
-    assert_eq!(project.records::<Event>().len(), 8);
+    use crate::story::{Fact, RecordRef, Thread};
     assert_eq!(project.records::<Fact>().len(), 2);
     assert_eq!(project.records::<Thread>().len(), 2);
     assert_eq!(project.calendars().default_id().as_str(), "calder");
-    let timeline = project.timeline();
-    assert!(timeline.unresolved.is_empty(), "{:?}", timeline.unresolved);
     let stale: Vec<RecordRef> = project.stale_records().into_iter().map(|s| s.record).collect();
     let slug = |s: &str| Slug::new(s).unwrap();
     assert_eq!(stale, [RecordRef::Entity(slug("mara-arrives")), RecordRef::Fact(slug("tobin-owes-the-guild"))]);

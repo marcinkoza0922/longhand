@@ -1,4 +1,4 @@
-//! The sample novel, "Harbour": five scenes of a novel under way, with a
+//! The sample novel, "Harbour": eight scenes of a novel under way, with a
 //! Codex, a timeline in a calendar of its own, threads, facts, findings,
 //! comments and writing sessions, for a new writer to look around in and for
 //! the development tools to shoot (`docs/design/sample-novel.md`).
@@ -50,8 +50,11 @@ const FILES: &[(&str, &str)] = &[
     sample!("codex/facts/admiral-is-maras-father.toml"),
     sample!("codex/facts/tobin-owes-the-guild.toml"),
     sample!("manuscript/scenes/the-audience.html"),
+    sample!("manuscript/scenes/the-counterfoil.html"),
+    sample!("manuscript/scenes/the-crossing.html"),
     sample!("manuscript/scenes/the-lantern.html"),
     sample!("manuscript/scenes/the-letter.html"),
+    sample!("manuscript/scenes/the-passenger-list.html"),
     sample!("manuscript/scenes/the-summer-house.html"),
     sample!("manuscript/scenes/untitled-scene.html"),
     sample!("manuscript/structure.toml"),
