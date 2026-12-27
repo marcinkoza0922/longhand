@@ -1,7 +1,7 @@
 //! Scene-only formatting commands, typography and personal display choices.
 
 mod screen;
-pub use screen::{GOLD, Screen, SWATCHES, palette_colors};
+pub use screen::{GOLD, Screen, SWATCHES};
 
 use super::{SceneEditor, ProseKind, prose_font, prose_size};
 use gpui_base::input::{LineHeight, ParagraphLayout, RichRun};
@@ -111,6 +111,13 @@ impl SceneEditor {
         self.style_history.insert(step, edit);
     }
 
+    pub(crate) fn share_palette(&mut self, palette: Entity<longhand_core::color_palette::ColorPalette>, cx: &mut Context<Self>) {
+        if self.palette.as_ref() != Some(&palette) {
+            cx.observe(&palette, |_, _, cx| cx.notify()).detach();
+            self.palette = Some(palette);
+        }
+    }
+
     pub fn set_styles(&mut self, styles: &Styles, cx: &mut Context<Self>) {
         if self.styles == *styles {
             return;
@@ -172,6 +179,7 @@ impl SceneEditor {
             slot => *slot = Some((selection.start, add.clone())),
         }
         self.toolbar_state = None;
+        Screen::remember(add, cx);
         cx.notify();
         true
     }
@@ -278,6 +286,9 @@ impl SceneEditor {
             state.set_selected_range(plan.selection, cx);
         });
         self.text_changed(cx);
+        if let Change::Character(p) | Change::Both(p, _) = change {
+            Screen::remember(p, cx);
+        }
     }
 
     fn draft_action(&mut self, key: &'static str, window: &mut Window, cx: &mut Context<Self>) {

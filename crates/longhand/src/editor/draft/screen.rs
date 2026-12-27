@@ -25,7 +25,7 @@ impl Screen {
         };
         recent.retain(|other| !other.eq_ignore_ascii_case(value));
         recent.insert(0, value.into());
-        recent.truncate(5);
+        recent.truncate(if key == "font" { 5 } else { 8 });
     }
 
     pub fn remember(p: &Properties, cx: &mut App) {
@@ -34,7 +34,9 @@ impl Screen {
             let Some(v) = p.get(key).filter(|v| *v != "auto") else {
                 continue;
             };
-            screen.add_recent(key, v);
+            if key == "font" || crate::color_picker::parse_hex(v).is_some() {
+                screen.add_recent(key, v);
+            }
         }
         cx.set_global(screen);
     }
@@ -42,17 +44,3 @@ impl Screen {
 
 pub const GOLD: &str = "#FFDF75";
 pub use longhand_core::color_palette::SWATCHES;
-
-/// The formatting palettes offer the same named swatches and recent colors.
-pub fn palette_colors(cx: &App) -> Vec<(String, String)> {
-    let mut colors = SWATCHES
-        .iter()
-        .map(|&(name, hex)| (name.to_owned(), hex.to_owned()))
-        .collect::<Vec<_>>();
-    for hex in Screen::current(cx).colors {
-        if !colors.iter().any(|(_, v)| v.eq_ignore_ascii_case(&hex)) {
-            colors.push((hex.clone(), hex));
-        }
-    }
-    colors
-}

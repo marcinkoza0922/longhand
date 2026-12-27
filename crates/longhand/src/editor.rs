@@ -157,6 +157,8 @@ pub struct SceneEditor {
     /// Color-coded box frames drawn around TODO and provisional passages.
     frames: component::input::RangeDecorationCollection,
     styles: longhand_core::draft::Styles,
+    palette: Option<Entity<longhand_core::color_palette::ColorPalette>>,
+    quick_color: Option<Entity<crate::color_picker::Picker>>,
     style_history: std::collections::BTreeMap<u64, draft::StyleEdit>,
     resolved_runs: std::cell::OnceCell<Vec<longhand_core::draft::edit::Run>>,
     toolbar_state: Option<draft::Current>,
@@ -314,6 +316,8 @@ impl SceneEditor {
             decorations,
             frames,
             styles: Default::default(),
+            palette: None,
+            quick_color: None,
             style_history: Default::default(),
             resolved_runs: Default::default(),
             toolbar_state: None,

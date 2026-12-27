@@ -1,5 +1,5 @@
 //! A searchable list of live samples and a compact formatting form.
-use gpui_kit::component::popover::Popover;
+
 use gpui_kit::component::scroll::ScrollableElement as _;
 
 use super::*;
@@ -86,29 +86,6 @@ impl Panel {
         )))
     }
 
-    fn colors(&self, key: &'static str, label: &'static str, cx: &mut Context<Self>) -> Div {
-        let panel = cx.entity().downgrade();
-        let colors = draft::palette_colors(cx);
-        let palette = Popover::new(SharedString::from(format!("colors-{key}")))
-            .trigger(Button::new(key).label("Colors"))
-            .content(move |_,_,cx| {
-                let popup = cx.entity().downgrade();
-                h_flex().w_80().flex_wrap().gap_1().children(colors.iter().map(|(name,hex)| {
-                    let panel = panel.clone();
-                    let popup = popup.clone();
-                    let value = hex.clone();
-                    Button::new(SharedString::from(hex.clone())).label(name.clone())
-                        .tooltip(format!("{name} · {hex}"))
-                        .child(div().size_3().rounded_sm().bg(draft::color(hex).unwrap_or(cx.theme().background)))
-                        .on_click(move |_,w,cx|{
-                            popup.update(cx,|p,cx|p.dismiss(w,cx)).ok();
-                            panel.update(cx,|p,cx|p.put(key,&value,w,cx)).ok();
-                        })
-                }))
-            });
-        h_flex().items_end().gap_2().child(self.field(key,label)).child(palette)
-            .child(self.choice(key,"auto","Automatic",cx))
-    }
 
     fn fonts(&self, cx: &mut Context<Self>) -> Div {
         let query = self.value("font", cx).to_lowercase();
@@ -166,7 +143,7 @@ impl Panel {
                 continue;
             }
             tabs = tabs.child(
-                Button::new(tab).small().ghost().label(tab).when(self.tab == tab, |b| b.primary()).on_click(
+                div().debug_selector(move || tab.into()).child(Button::new(tab).small().ghost().label(tab).when(self.tab == tab, |b| b.primary()).on_click(
                     cx.listener(move |this, _, w, cx| {
                         this.tab = tab;
                         this.focus(
@@ -180,12 +157,12 @@ impl Panel {
                         );
                         cx.notify();
                     }),
-                ),
+                )),
             );
         }
         let rows = v_flex().gap_3().child(tabs);
         match self.tab {
-            "Colors" => rows.child(self.colors("color", "Text", cx)).child(self.colors("highlight", "Text background", cx)),
+            "Colors" => rows.child(self.colors("color", "Text color", cx)).child(self.colors("highlight", "Text background", cx)),
             "Paragraph" => rows.child(self.paragraph(cx)),
             _ => rows.child(self.fonts(cx)).child(h_flex().gap_2().child(self.field("size", "Size (pt)"))).child(
                 h_flex().flex_wrap().gap_1().children(
@@ -216,8 +193,6 @@ impl Panel {
             "character" | "edit" => rows.child(self.tabs(cx)),
             "font" => rows.child(self.fonts(cx)),
             "size" => rows.child(h_flex().child(self.field("size", "Points (6–144)"))),
-            "color" => rows.child(self.colors("color", "Text", cx)),
-            "highlight" => rows.child(self.colors("highlight", "Text background", cx)),
             _ => rows.child(self.paragraph(cx)),
         };
         if let Ok((mut p, para)) = self.read(false, cx) {
@@ -243,11 +218,11 @@ impl Panel {
             }
         } else {
             footer = footer.child(
-                Button::new("apply-format")
+                div().debug_selector(|| "apply-format".into()).child(Button::new("apply-format")
                     .primary()
                     .small()
                     .label(if self.editing.is_some() { "Save changes" } else { "Apply" })
-                    .on_click(cx.listener(|this, _, w, cx| this.submit(w, cx))),
+                    .on_click(cx.listener(|this, _, w, cx| this.submit(w, cx)))),
             );
         }
         rows.child(footer)
@@ -256,6 +231,7 @@ impl Panel {
 
 impl Render for Panel {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some((_, picker)) = &self.picking { return div().child(picker.clone()).into_any_element(); }
         let mut root = v_flex()
             .gap_3()
             .text_sm()
@@ -271,15 +247,18 @@ impl Render for Panel {
         if !self.error.is_empty() {
             root = root.child(div().text_color(cx.theme().warning).child(self.error.clone()));
         }
-        root.child(
+        let pending = self.editing.is_some() || self.mode == "name" || self.read(true, cx)
+            .is_ok_and(|(run, para)| !run.is_empty() || !para.is_empty());
+        root.children((self.upgrade && pending).then(||
             div()
                 .text_xs()
                 .text_color(cx.theme().muted_foreground)
-                .child("Draft formatting requires project format 6. Older Longhand versions cannot open it."),
-        )
+                .child("Saving draft formatting upgrades this project to format 6.")
+        ))
         .max_h((w.viewport_size().height - px(180.)).max(px(140.)))
         .pr_3()
         .overflow_y_scrollbar()
         .id("draft-format")
+        .into_any_element()
     }
 }

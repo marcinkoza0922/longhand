@@ -13,12 +13,24 @@ use longhand_core::Slug;
 use longhand_core::draft::{PARAGRAPH, Properties, Style, Styles, edit::Change};
 
 use super::Workspace;
+use crate::color_picker::{Choice, Picker, Sample, Target};
 use crate::editor::{
     SceneEditor,
     draft::{self, Screen},
 };
 
 impl Workspace {
+    pub(super) fn refresh_palette(&mut self, cx: &mut Context<Self>) {
+        let palette = &self.project.manifest.color_palette;
+        if self.palette.read(cx) != palette {
+            self.palette.update(cx, |current, cx| {
+                *current = palette.clone();
+                cx.notify();
+            });
+            self.review_changed(cx);
+        }
+    }
+
     pub(super) fn refresh_styles(&mut self, cx: &mut Context<Self>) {
         let styles = longhand_core::draft::effective_styles(&self.project.manifest.styles);
         for pane in self.panes() {
@@ -75,7 +87,9 @@ impl Workspace {
             })
             .collect();
         let owner = cx.entity().downgrade();
+        let upgrade = self.project.manifest.format < longhand_core::manifest::DRAFT_FORMAT;
         let panel = cx.new(|cx: &mut Context<Panel>| {
+            cx.observe(&self.palette, |_, _, cx| cx.notify()).detach();
             let fields = initial
                 .iter()
                 .map(|(&k, v)| (k, v.as_str()))
@@ -92,6 +106,11 @@ impl Workspace {
                 })
                 .collect();
             Panel {
+                palette: self.palette.clone(),
+                color_focus: ["color", "highlight"].map(|key| (key, cx.focus_handle().tab_stop(true))).into(),
+                quick: None,
+                picking: None,
+                upgrade,
                 owner,
                 editor,
                 styles,
@@ -128,11 +147,12 @@ impl Workspace {
                 "character" => ("Character formatting", 520.),
                 "font" => ("Font family", 430.),
                 "size" => ("Font size", 350.),
-                "color" => ("Text color", 430.),
-                "highlight" => ("Text background", 430.),
                 _ => ("Paragraph", 500.),
             };
-            dialog.title(title).w(px(width)).child(panel.clone()).on_ok(move |_, w, cx| {
+            let cancel = panel.clone();
+            dialog.title(title).w(px(width)).child(panel.clone()).on_cancel(move |_, w, cx| {
+                cancel.update(cx, |p, cx| !p.return_from_color(w, cx))
+            }).on_ok(move |_, w, cx| {
                 content.update(cx, |p, cx| p.submit(w, cx));
                 false
             })
@@ -141,6 +161,11 @@ impl Workspace {
 }
 
 struct Panel {
+    color_focus: BTreeMap<&'static str, FocusHandle>,
+    palette: Entity<longhand_core::color_palette::ColorPalette>,
+    quick: Option<(&'static str, Entity<Picker>)>,
+    picking: Option<(&'static str, Entity<Picker>)>,
+    upgrade: bool,
     owner: WeakEntity<Workspace>,
     editor: Entity<SceneEditor>,
     styles: Styles,
@@ -161,6 +186,10 @@ impl Panel {
     }
 
     fn focus(&self, key: &str, w: &mut Window, cx: &mut App) {
+        if let Some(focus) = self.color_focus.get(key) {
+            focus.focus(w, cx);
+            return;
+        }
         if let Some(i) = self.fields.get(key) {
             i.update(cx, |i, cx| {
                 i.focus(w, cx);
@@ -199,6 +228,10 @@ impl Panel {
     }
 
     fn submit(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        if let Some((_, picker)) = &self.picking {
+            picker.update(cx, |p, cx| p.apply(w, cx));
+            return;
+        }
         if let Some(id) = self.editing.clone() {
             let paragraph = self.styles.get(&id).is_some_and(|s| s.paragraph);
             self.save(paragraph, w, cx);
@@ -221,7 +254,10 @@ impl Panel {
                 cx.notify();
             }
             Ok((run, para)) => {
-                Screen::remember(&run, cx);
+                if run.is_empty() && para.is_empty() {
+                    w.close_dialog(cx);
+                    return;
+                }
                 let change = if run.is_empty() {
                     Change::Paragraph(para)
                 } else if para.is_empty() {
@@ -274,7 +310,12 @@ impl Panel {
                 return;
             }
         };
-        Screen::remember(&properties, cx);
+        let mut chosen = properties.clone();
+        if let Some(old) = self.editing.as_ref().and_then(|id| self.styles.get(id)) {
+            for key in ["font", "color", "highlight"] {
+                if old.properties.get(key) == chosen.get(key) { chosen.remove(key); }
+            }
+        }
         if paragraph {
             properties.overlay(&para);
         }
@@ -282,6 +323,7 @@ impl Panel {
         let result = self.owner.update(cx, |owner, cx| {
             let before = owner.project.manifest.styles.get(&id).cloned();
             owner.project.set_style(&id, style.clone())?;
+            Screen::remember(&chosen, cx);
             if self.editing.is_some() && before.as_ref() != Some(&style) {
                 self.editor.update(cx, |e, cx| {
                     e.record_style_edit(draft::StyleEdit { id: id.clone(), before, after: Some(style.clone()) }, cx)
@@ -335,6 +377,7 @@ impl Panel {
 }
 
 mod render;
+mod colors;
 
 impl Workspace {
     fn pick_color(
@@ -346,43 +389,33 @@ impl Workspace {
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        use crate::color_picker::{Choice, Picker, Sample, Target};
         let theme = longhand_theme::derive::Resolved::new(crate::theme::active(cx));
         let (ink, paper) = editor.read(cx).first_colors(cx);
         let text = key == "color";
-        let color = if text { ink } else { paper };
-        let seed = color.unwrap_or(if text { theme.foreground } else { theme.page });
-        let original = match initial.get(key).map(String::as_str) {
-            Some("Mixed") => Choice::Mixed,
-            _ => color.map_or(Choice::Automatic, Choice::Rgb),
-        };
         let sample = Sample {
             words,
             ink: ink.unwrap_or(theme.foreground),
             paper: paper.unwrap_or(theme.page),
             target: if text { Target::Text } else { Target::Background },
         };
-        let picker = cx.new(|cx| Picker::new(original, seed, sample, w, cx));
+        let palette = self.palette.clone();
+        let value = initial.get(key).map_or("", String::as_str);
+        let upgrade = self.project.manifest.format < longhand_core::manifest::DRAFT_FORMAT;
+        let picker = cx.new(|cx| Picker::draft(key, value, sample, &palette, w, cx).upgrade(upgrade));
         let before = editor.read(cx).text(cx);
         let range = editor.read(cx).selection(cx);
         cx.subscribe_in(&picker, w, move |owner, _, choice: &Choice, w, cx| {
             w.close_dialog(cx);
-            if editor.read(cx).text(cx) != before || editor.read(cx).selection(cx) != range {
+            if !owner.has_color_target(&editor, cx) || editor.read(cx).text(cx) != before || editor.read(cx).selection(cx) != range {
                 owner.report("The passage changed. Choose the color again.".into(), cx);
                 return;
             }
             let mut properties = Properties::default();
-            let value = match choice {
-                Choice::Rgb(c) => c.to_hex().to_uppercase(),
-                Choice::Automatic => "auto".into(),
-                Choice::Mixed | Choice::Inherit => return,
-            };
-            if properties.set(key, &value) {
+            if let Some(value) = choice.property() && properties.set(key, &value) {
                 editor.update(cx, |e, cx| {
                     e.format_draft(&Change::Character(properties.clone()), w, cx);
                     e.focus(w, cx);
                 });
-                Screen::remember(&properties, cx);
             }
         })
         .detach();
@@ -401,5 +434,14 @@ impl Workspace {
                     false
                 })
         });
+    }
+
+    fn has_color_target(&self, editor: &Entity<SceneEditor>, cx: &App) -> bool {
+        self.panes().any(|pane| match pane.open.as_ref().map(|open| &open.doc) {
+            Some(super::Doc::Scene(scene)) => scene == editor,
+            Some(super::Doc::Manuscript(crate::manuscript::ManuscriptDoc::Reading(view))) =>
+                view.read(cx).mounted_editors().any(|(_, scene)| scene == editor),
+            _ => false,
+        })
     }
 }

@@ -65,6 +65,7 @@ impl Tab {
 pub struct BottomPanel {
     tab: Tab,
     highlights: highlights::List,
+    palette: Entity<longhand_core::color_palette::ColorPalette>,
     /// The Search tab, once the workspace has made it.
     search: Option<Entity<crate::search_panel::SearchPanel>>,
     focus: FocusHandle,
@@ -80,8 +81,9 @@ impl Focusable for BottomPanel {
 }
 
 impl BottomPanel {
-    pub fn new(tab: Tab, cx: &mut Context<Self>) -> Self {
+    pub fn new(tab: Tab, palette: Entity<longhand_core::color_palette::ColorPalette>, cx: &mut Context<Self>) -> Self {
         Self {
+            palette,
             tab,
             highlights: Default::default(),
             search: None,

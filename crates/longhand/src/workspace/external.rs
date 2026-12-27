@@ -236,6 +236,7 @@ impl Workspace {
             self.review_changed(cx);
         }
         if changes.manifest {
+            self.refresh_palette(cx);
             self.refresh_styles(cx);
             self.review_changed(cx);
         }

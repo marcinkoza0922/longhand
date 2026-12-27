@@ -142,6 +142,11 @@ choice takes effect immediately and undoes in one step.
   drag across the square for saturation and up for brightness. You can
   also paste six digits into **Hex**. Check the sample and choose **Apply**.
   A low contrast warning means the words may be hard to read on this page.
+  The palette shows the novel’s colors and up to eight recent colors on
+  this device. In **Character formatting**, open **Colors** to choose
+  text and background together. **Use color** returns to the form.
+  Choose **Apply** to commit both. When editing a style, **Inherit**
+  removes the style’s own choice and **Automatic** uses the theme.
 - To mark a passage for yourself, click **Highlighter** on the editorial
   toolbar and drag over the words. Press `Escape` to stop. [Highlights](annotations.md#highlights)
   appear in scenes and Continuous draft.

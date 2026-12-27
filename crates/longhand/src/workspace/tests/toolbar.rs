@@ -3,6 +3,8 @@
 use super::{editor_text, select, setup_with_root};
 use gpui::{Modifiers, TestAppContext, VisualTestContext, px, size};
 
+mod colors;
+
 fn click(selector: &'static str, cx: &mut VisualTestContext) {
     cx.run_until_parked();
     cx.update(|w, cx| w.draw(cx).clear(cx));
@@ -361,6 +363,9 @@ fn continuous_draft_shows_full_formatting_toolbar_and_applies_formatting(cx: &mu
     assert_eq!(active_text(&workspace, cx), "Dear [Mara]{.run underline=yes}");
     click("fmt-center", cx);
     assert_eq!(active_text(&workspace, cx), "[]{.para align=center}Dear [Mara]{.run underline=yes}");
+    click("fmt-color", cx);
+    click("swatch-Ink", cx);
+    assert!(active_text(&workspace, cx).contains("color=#244989"));
 
     // Focus mode hides the toolbar in continuous draft too.
     cx.dispatch_action(ToggleFocusMode);

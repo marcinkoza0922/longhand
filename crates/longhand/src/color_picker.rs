@@ -24,6 +24,7 @@ mod tests {
     }
 }
 
+mod draft;
 mod gradient;
 mod state;
 mod swatches;
@@ -37,6 +38,7 @@ use gpui_kit::component::{
     v_flex,
 };
 use gpui_kit::*;
+use longhand_core::color_palette::ColorPalette;
 use longhand_theme::Color;
 pub use state::Choice;
 use state::{Axis, Hsv, State};
@@ -66,6 +68,11 @@ impl Sample {
 }
 
 pub struct Picker {
+    quick: bool,
+    form: bool,
+    inherit: bool,
+    upgrade: bool,
+    project: bool,
     state: State,
     sample: Sample,
     input: Entity<InputState>,
@@ -73,13 +80,23 @@ pub struct Picker {
     hue: FocusHandle,
     drag: Option<(Axis, Bounds<Pixels>)>,
     swatches: Vec<swatches::Swatch>,
+    swatch_subscriptions: Vec<Subscription>,
     hovered: Option<String>,
     _subscriptions: Vec<Subscription>,
 }
 impl EventEmitter<Choice> for Picker {}
+pub struct Custom;
+impl EventEmitter<Custom> for Picker {}
 
 impl Picker {
-    pub fn new(original: Choice, seed: Color, sample: Sample, w: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        original: Choice,
+        seed: Color,
+        sample: Sample,
+        palette: &Entity<ColorPalette>,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let state = State::new(original, seed);
         let input = cx.new(|cx| InputState::new(w, cx).default_value(state.raw.clone()));
         let mut subscriptions = vec![
@@ -95,8 +112,23 @@ impl Picker {
                 InputEvent::Focus | InputEvent::Blur => {}
             }),
         ];
-        let swatches = swatches::build(cx, w, &mut subscriptions);
+        subscriptions.push(cx.observe_in(palette, w, |p, palette, w, cx| {
+            let palette = palette.read(cx).clone();
+            p.project = palette.use_project;
+            p.hovered = None;
+            p.swatch_subscriptions.clear();
+            p.swatches = swatches::build(&palette, cx, w, &mut p.swatch_subscriptions);
+            cx.notify();
+        }));
+        let palette = palette.read(cx).clone();
+        let mut swatch_subscriptions = Vec::new();
+        let swatches = swatches::build(&palette, cx, w, &mut swatch_subscriptions);
         Self {
+            quick: false,
+            form: false,
+            inherit: false,
+            upgrade: false,
+            project: palette.use_project,
             state,
             sample,
             input,
@@ -104,9 +136,26 @@ impl Picker {
             hue: cx.focus_handle().tab_stop(true),
             drag: None,
             swatches,
+            swatch_subscriptions,
             hovered: None,
             _subscriptions: subscriptions,
         }
+    }
+    pub fn quick(mut self) -> Self {
+        self.quick = true;
+        self
+    }
+    pub fn in_form(mut self, inherit: bool) -> Self {
+        self.form = true;
+        self.inherit = inherit;
+        self
+    }
+    pub fn upgrade(mut self, upgrade: bool) -> Self {
+        self.upgrade = upgrade;
+        self
+    }
+    pub fn first_focus(&self) -> Option<FocusHandle> {
+        self.swatches.first().map(|row| row.focus.clone())
     }
     pub fn focus(&self, w: &mut Window, cx: &mut App) {
         self.input.update(cx, |i, cx| {
@@ -129,8 +178,10 @@ impl Picker {
     pub fn apply(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         self.drag = None;
         if let Some(choice) = self.state.submit() {
-            if self.state.touched && choice != self.state.original {
+            if self.state.touched && !self.unchanged() {
                 cx.emit(choice);
+            } else if self.quick || self.form {
+                cx.emit(self.state.original);
             } else {
                 w.close_dialog(cx);
             }
@@ -177,6 +228,61 @@ impl Picker {
 
 impl Render for Picker {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let automatic = Button::new("automatic")
+            .label("Automatic")
+            .on_click(cx.listener(|p, _, w, cx| {
+                let theme = longhand_theme::derive::Resolved::new(crate::theme::active(cx));
+                let color = match p.sample.target {
+                    Target::Text => theme.foreground,
+                    Target::Background => theme.page,
+                    Target::Highlight => Color::parse(crate::editor::draft::GOLD).expect("Gold is RGB"),
+                };
+                p.state.choose(Choice::Automatic, color);
+                p.sync(w, cx);
+                if p.quick {
+                    p.apply(w, cx);
+                }
+            }));
+        let inherit = Button::new("inherit")
+            .label("Inherit")
+            .on_click(cx.listener(|p, _, w, cx| {
+                let theme = longhand_theme::derive::Resolved::new(crate::theme::active(cx));
+                let seed = if matches!(p.sample.target, Target::Text) {
+                    theme.foreground
+                } else {
+                    theme.page
+                };
+                p.state.choose(Choice::Inherit, seed);
+                p.sync(w, cx);
+                if p.quick {
+                    p.apply(w, cx);
+                }
+            }));
+        if self.quick {
+            return v_flex()
+                .id("quick-colors")
+                .w(px(360.))
+                .max_h(px(340.))
+                .overflow_y_scrollbar()
+                .gap_2()
+                .p_2()
+                .text_sm()
+                .child(
+                    h_flex()
+                        .gap_2()
+                        .child(automatic)
+                        .children(self.inherit.then_some(inherit)),
+                )
+                .child(self.swatch_rows(w, cx))
+                .child(
+                    div().debug_selector(|| "custom-color".into()).child(
+                        Button::new("custom-color")
+                            .label("Custom color…")
+                            .on_click(cx.listener(|_, _, _, cx| cx.emit(Custom))),
+                    ),
+                )
+                .into_any_element();
+        }
         let border = cx.theme().border;
         let chip = |name, color: Color| {
             v_flex().gap_1().child(name).child(
@@ -218,36 +324,45 @@ impl Render for Picker {
                     .children(self.state.error.then_some("Enter six hex digits, such as #244989.")),
             )
             .child(self.swatch_rows(w, cx))
-            .child(self.preview(cx));
-        let automatic = Button::new("automatic")
-            .label("Automatic")
-            .on_click(cx.listener(|p, _, w, cx| {
-                let theme = longhand_theme::derive::Resolved::new(crate::theme::active(cx));
-                let color = match p.sample.target {
-                    Target::Text => theme.foreground,
-                    Target::Background => theme.page,
-                    Target::Highlight => Color::parse(crate::editor::draft::GOLD).expect("Gold is RGB"),
-                };
-                p.state.choose(Choice::Automatic, color);
-                p.sync(w, cx);
-            }));
-        v_flex().gap_2().text_sm().child(body).child(
-            h_flex()
-                .gap_2()
-                .justify_end()
-                .child(automatic)
-                .child(
-                    Button::new("cancel-color")
-                        .label("Cancel")
-                        .on_click(|_, w, cx| w.close_dialog(cx)),
-                )
-                .child(
-                    Button::new("apply-color")
-                        .primary()
-                        .label("Apply")
-                        .on_click(cx.listener(|p, _, w, cx| p.apply(w, cx))),
-                ),
-        )
+            .child(self.preview(cx))
+            .children(
+                (self.upgrade
+                    && self.state.touched
+                    && !self.state.error
+                    && self.state.candidate != self.state.original)
+                    .then_some("Saving draft formatting upgrades this project to format 6."),
+            );
+        v_flex()
+            .gap_2()
+            .text_sm()
+            .child(body)
+            .child(
+                h_flex()
+                    .gap_2()
+                    .justify_end()
+                    .child(automatic)
+                    .children(self.inherit.then_some(inherit))
+                    .child(
+                        Button::new("cancel-color")
+                            .label("Cancel")
+                            .on_click(cx.listener(|p, _, w, cx| {
+                                if p.form {
+                                    cx.emit(p.state.original);
+                                } else {
+                                    w.close_dialog(cx);
+                                }
+                            })),
+                    )
+                    .child(
+                        div().debug_selector(|| "apply-color".into()).child(
+                            Button::new("apply-color")
+                                .primary()
+                                .label(if self.form { "Use color" } else { "Apply" })
+                                .on_click(cx.listener(|p, _, w, cx| p.apply(w, cx))),
+                        ),
+                    ),
+            )
+            .into_any_element()
     }
 }
 

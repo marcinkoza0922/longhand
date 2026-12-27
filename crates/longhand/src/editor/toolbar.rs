@@ -1,6 +1,7 @@
 //! Formatting and editorial tools. Each control targets its own pane's prose,
 //! even when the title or another pane had keyboard focus.
 
+mod color;
 mod editorial;
 mod font;
 mod size;
@@ -59,12 +60,8 @@ fn indicator(color: Hsla) -> Div {
     div().absolute().bottom_0().left_1().right_1().h(px(3.)).rounded_sm().bg(color)
 }
 
-fn text_color_button(ink: &str, cx: &App) -> Button {
+fn text_color_button(ink: &str, name: &str, cx: &App) -> Button {
     let theme = cx.theme();
-    let name = match ink {
-        "" | "auto" => "Automatic",
-        _ => SWATCHES.iter().find(|(_, hex)| hex.eq_ignore_ascii_case(ink)).map_or(ink, |(name, _)| *name),
-    };
     let bar = h_flex().debug_selector(|| "fmt-color-bar".into()).w_full().h_1().rounded_sm();
     let bar = if ink == "Mixed" {
         bar.gap_0p5().children((0..3).map(|_| div().flex_1().h_full().bg(theme.foreground)))
@@ -297,7 +294,7 @@ impl SceneEditor {
                 self.render_size_input(focus.clone(), |menu, editor, cx| choices(menu, "size", editor, cx), cx),
             ));
         let colors = group(cx)
-            .child(menu("fmt-color", "color", text_color_button(current.value("color"), cx)))
+            .child(control("fmt-color", self.color_menu(current.value("color"), cx)))
             .child(control(
                 "fmt-clear",
                 button("fmt-clear", IconName::RemoveFormatting, "Clear formatting", &ClearFormatting, &focus, cx),
@@ -366,9 +363,6 @@ fn apply(item: PopupMenuItem, editor: &Entity<SceneEditor>, change: Change) -> P
     item.on_click(move |_, w, cx| {
         let Some(editor) = editor.upgrade() else { return };
         editor.update(cx, |e, cx| {
-            if let Change::Character(p) = &change {
-                Screen::remember(p, cx);
-            }
             e.format_draft(&change, w, cx);
             e.focus(w, cx);
         });
@@ -454,11 +448,7 @@ fn choices(mut menu: PopupMenu, key: &str, editor: &Entity<SceneEditor>, cx: &Ap
                 .menu("Paragraph spacing…", Box::new(ParagraphSpacing))
         }
         _ => {
-            menu = option(menu, "Automatic", "auto");
-            for (label, hex) in palette_colors(cx) {
-                menu = option(menu, &label, &hex);
-            }
-            menu.separator().menu("Custom color…", Box::new(TextColor))
+            menu
         }
     }
 }

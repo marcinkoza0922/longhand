@@ -85,7 +85,6 @@ impl SceneEditor {
                 if !p.set("font", font) {
                     return;
                 }
-                Screen::remember(&p, cx);
                 this.format_draft(&Change::Character(p), window, cx);
                 this.focus(window, cx);
             });

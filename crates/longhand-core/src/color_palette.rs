@@ -37,6 +37,17 @@ pub struct ColorPalette {
 }
 
 impl ColorPalette {
+    pub fn active(&self) -> Vec<PaletteColor> {
+        if self.use_project { self.colors.clone() } else { Self::defaults() }
+    }
+
+    pub fn label<'a>(&'a self, hex: &'a str) -> &'a str {
+        if self.use_project && let Some(row) = self.colors.iter().find(|r| r.hex.eq_ignore_ascii_case(hex)) {
+            return &row.name;
+        }
+        SWATCHES.iter().find(|(_, value)| value.eq_ignore_ascii_case(hex)).map_or(hex, |(name, _)| *name)
+    }
+
     pub fn is_default(&self) -> bool {
         self == &Self::default()
     }

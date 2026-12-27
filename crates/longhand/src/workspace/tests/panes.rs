@@ -104,6 +104,23 @@ fn setup(cx: &mut TestAppContext) -> Novel<'_> {
 }
 
 #[gpui::test]
+fn text_color_in_focus_mode_targets_the_second_pane(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.type_text("First.");
+    novel.beside(scene("harbour"));
+    novel.type_text("Second.");
+    select(&novel.workspace, 0..6, novel.cx);
+    novel.cx.dispatch_action(crate::workspace::focus::ToggleFocusMode);
+    novel.cx.run_until_parked();
+    novel.cx.dispatch_action(crate::editor::draft::TextColor);
+    novel.cx.run_until_parked();
+    novel.type_text("123456");
+    novel.keys("enter");
+    assert_eq!(novel.text_beside(), "First.");
+    assert_eq!(super::editor_text(&novel.workspace, novel.cx), "[Second]{.run color=#123456}.");
+}
+
+#[gpui::test]
 fn selected_prose_in_the_other_pane_cannot_supply_a_passage(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     novel.type_text("First.");

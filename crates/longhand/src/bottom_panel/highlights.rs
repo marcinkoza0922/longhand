@@ -62,12 +62,16 @@ impl BottomPanel {
     }
 
     pub(crate) fn set_highlights(&mut self, mut rows: Vec<Highlight>, cx: &mut Context<Self>) {
-        rows.sort_by_cached_key(|row| highlight::label(row.color));
+        rows.sort_by_cached_key(|row| (self.color_label(row.color, cx), row.color.name()));
         let list = &mut self.highlights;
         let selected = list.visible().nth(list.selected).map(|r| (r.scene.clone(), r.id.clone()));
         list.rows = rows;
         list.selected = selected.and_then(|(scene,id)| list.visible().position(|r| r.scene == scene && r.id == id)).unwrap_or_default();
         cx.notify();
+    }
+
+    fn color_label(&self, color: HighlightColor, cx: &App) -> String {
+        self.palette.read(cx).label(&color.name()).to_owned()
     }
 
     pub(super) fn render_highlights(&self, focused: bool, c: Colors, cx: &mut Context<Self>) -> AnyElement {
@@ -92,7 +96,7 @@ impl BottomPanel {
             let color = row.color;
             let detail = if row.placed { row.title.clone() } else { format!("{} · Unplaced", row.title) };
             v_flex()
-                .when(header, |d| d.child(group_header(highlight::label(row.color), c)))
+                .when(header, |d| d.child(group_header(self.color_label(row.color, cx), c)))
                 .child(list_row(SharedString::from(format!("{}-{}", row.scene, row.id)), index == list.selected, focused, c)
                     .debug_selector(move || format!("highlight-row-{index}"))
                     .child(h_flex().gap_2().text_sm()
