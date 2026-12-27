@@ -5,10 +5,10 @@ use gpui::{Modifiers, TestAppContext, VisualTestContext, px, size};
 
 mod colors;
 
-fn click(selector: &'static str, cx: &mut VisualTestContext) {
+pub(super) fn click(selector: &'static str, cx: &mut VisualTestContext) {
     cx.run_until_parked();
     cx.update(|w, cx| w.draw(cx).clear(cx));
-    let rect = cx.debug_bounds(selector).expect("toolbar control");
+    let rect = cx.debug_bounds(selector).unwrap_or_else(|| panic!("missing control {selector}"));
     cx.simulate_click(rect.center(), Modifiers::none());
     cx.run_until_parked();
     cx.update(|w, cx| w.draw(cx).clear(cx));

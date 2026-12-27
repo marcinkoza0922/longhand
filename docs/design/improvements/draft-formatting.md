@@ -53,6 +53,9 @@ Give writers a short list of recent fonts and colors, searchable font
 names, color swatches with readable labels, custom colors and **Automatic**
 for the theme’s text color. On the formatting toolbar, show an **A** above
 a bar in the current text color. Dash the bar for mixed colors.
+The [project palette](custom-colors/README.md) supplies names and choices
+for draft formatting and private highlights. Runs and styles store RGB
+values independently of palette edits. Keep eight recent colors locally.
 Show missing fonts and the fallback actually
 used. Preserve the requested face on disk. Never silently copy installed
 font files into projects or exports.

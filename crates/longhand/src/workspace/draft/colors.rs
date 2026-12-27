@@ -86,13 +86,16 @@ impl Panel {
         })
         .detach();
         if quick {
-            cx.subscribe_in(&picker, w, move |panel, _, _: &Custom, w, cx| {
+            cx.subscribe_in(&picker, w, move |panel, picker, action: &Custom, w, cx| {
                 panel.quick = None;
-                panel.open_color(key, false, w, cx);
+                match action {
+                    Custom::Pick => panel.open_color(key, false, w, cx),
+                    Custom::Manage => Picker::manage_dialog(picker.clone(), w, cx),
+                }
             })
             .detach();
             if let Some(focus) = picker.read(cx).first_focus() {
-                focus.focus(w, cx);
+                w.defer(cx, move |w, cx| focus.focus(w, cx));
             }
             self.quick = Some((key, picker));
         } else {
@@ -103,6 +106,11 @@ impl Panel {
     }
 
     pub(super) fn return_from_color(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
+        if let Some((_, picker)) = &self.picking
+            && picker.update(cx, |p, cx| p.back(w, cx))
+        {
+            return true;
+        }
         let Some((key, _)) = self.picking.take().or_else(|| self.quick.take()) else {
             return false;
         };

@@ -26,6 +26,7 @@ mod tests {
 
 mod draft;
 mod gradient;
+mod manage;
 mod state;
 mod swatches;
 use crate::editor::draft::Screen;
@@ -37,6 +38,7 @@ use gpui_kit::component::{
     scroll::ScrollableElement as _,
     v_flex,
 };
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::color_palette::ColorPalette;
 use longhand_theme::Color;
@@ -68,6 +70,9 @@ impl Sample {
 }
 
 pub struct Picker {
+    palette: Entity<Palette>,
+    manager: Option<manage::Manager>,
+    row: bool,
     quick: bool,
     apply_seed: bool,
     form: bool,
@@ -86,7 +91,10 @@ pub struct Picker {
     _subscriptions: Vec<Subscription>,
 }
 impl EventEmitter<Choice> for Picker {}
-pub struct Custom;
+pub enum Custom {
+    Pick,
+    Manage,
+}
 impl EventEmitter<Custom> for Picker {}
 
 impl Picker {
@@ -94,7 +102,7 @@ impl Picker {
         original: Choice,
         seed: Color,
         sample: Sample,
-        palette: &Entity<ColorPalette>,
+        palette: &Entity<Palette>,
         w: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -114,17 +122,21 @@ impl Picker {
             }),
         ];
         subscriptions.push(cx.observe_in(palette, w, |p, palette, w, cx| {
-            let palette = palette.read(cx).clone();
+            let palette = palette.read(cx).colors.clone();
             p.project = palette.use_project;
             p.hovered = None;
             p.swatch_subscriptions.clear();
             p.swatches = swatches::build(&palette, &p.sample.target, cx, w, &mut p.swatch_subscriptions);
             cx.notify();
         }));
-        let palette = palette.read(cx).clone();
+        let shared = palette.clone();
+        let palette = palette.read(cx).colors.clone();
         let mut swatch_subscriptions = Vec::new();
         let swatches = swatches::build(&palette, &sample.target, cx, w, &mut swatch_subscriptions);
         Self {
+            palette: shared,
+            manager: None,
+            row: false,
             quick: false,
             apply_seed: false,
             form: false,
@@ -183,6 +195,10 @@ impl Picker {
     }
     pub fn apply(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         self.drag = None;
+        if self.manager.is_some() {
+            self.save_palette(w, cx);
+            return;
+        }
         if let Some(choice) = self.state.submit() {
             if self.apply_seed || self.state.touched && !self.unchanged() {
                 cx.emit(choice);
@@ -234,6 +250,9 @@ impl Picker {
 
 impl Render for Picker {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.manager.is_some() && !self.row {
+            return self.management(w, cx).into_any_element();
+        }
         let highlight = matches!(self.sample.target, Target::Highlight);
         let automatic = Button::new("automatic")
             .label(if highlight { "Gold" } else { "Automatic" })
@@ -251,7 +270,7 @@ impl Render for Picker {
                 };
                 p.state.choose(choice, color);
                 p.sync(w, cx);
-                if p.quick {
+                if p.quick && !p.row {
                     p.apply(w, cx);
                 }
             }));
@@ -266,11 +285,11 @@ impl Render for Picker {
                 };
                 p.state.choose(Choice::Inherit, seed);
                 p.sync(w, cx);
-                if p.quick {
+                if p.quick && !p.row {
                     p.apply(w, cx);
                 }
             }));
-        if self.quick {
+        if self.quick && !self.row {
             return v_flex()
                 .id("quick-colors")
                 .w(px(360.))
@@ -286,11 +305,12 @@ impl Render for Picker {
                         .children(self.inherit.then_some(inherit)),
                 )
                 .child(self.swatch_rows(w, cx))
+                .child(self.manage_button(cx))
                 .child(
                     div().debug_selector(|| "custom-color".into()).child(
                         Button::new("custom-color")
                             .label("Custom color…")
-                            .on_click(cx.listener(|_, _, _, cx| cx.emit(Custom))),
+                            .on_click(cx.listener(|_, _, _, cx| cx.emit(Custom::Pick))),
                     ),
                 )
                 .into_any_element();
@@ -311,6 +331,7 @@ impl Render for Picker {
             .gap_2()
             .p_2()
             .pr_4()
+            .children(self.name_field(cx))
             .max_h((w.viewport_size().height - px(200.)).max(px(140.)))
             .overflow_y_scrollbar()
             .child(
@@ -327,7 +348,14 @@ impl Render for Picker {
                     .items_end()
                     .child(chip("Current", self.state.current))
                     .child(chip("New", self.state.last))
-                    .child(v_flex().gap_1().flex_1().child("Hex").child(Input::new(&self.input))),
+                    .child(
+                        v_flex().gap_1().flex_1().child("Hex").child(
+                            div()
+                                .debug_selector(|| "color-hex".into())
+                                .child(Input::new(&self.input)),
+                        ),
+                    )
+                    .when(!self.row, |body| body.child(self.add_button(cx))),
             )
             .child(
                 div()
@@ -335,7 +363,9 @@ impl Render for Picker {
                     .text_color(cx.theme().danger)
                     .children(self.state.error.then_some("Enter six hex digits, such as #244989.")),
             )
+            .when(!self.row && self.swatches.len() > 16, |body| body.child(self.manage_button(cx)))
             .child(self.swatch_rows(w, cx))
+            .when(!self.row && self.swatches.len() <= 16, |body| body.child(self.manage_button(cx)))
             .child(self.preview(cx))
             .children(
                 (self.upgrade
@@ -352,13 +382,15 @@ impl Render for Picker {
                 h_flex()
                     .gap_2()
                     .justify_end()
-                    .child(automatic)
-                    .children(self.inherit.then_some(inherit))
+                    .children((!self.row).then_some(automatic))
+                    .children((!self.row && self.inherit).then_some(inherit))
                     .child(
                         Button::new("cancel-color")
                             .label("Cancel")
                             .on_click(cx.listener(|p, _, w, cx| {
-                                if p.form {
+                                if p.row {
+                                    p.back(w, cx);
+                                } else if p.form {
                                     cx.emit(p.state.original);
                                 } else {
                                     w.close_dialog(cx);
@@ -369,7 +401,13 @@ impl Render for Picker {
                         div().debug_selector(|| "apply-color".into()).child(
                             Button::new("apply-color")
                                 .primary()
-                                .label(if self.form { "Use color" } else { "Apply" })
+                                .label(if self.row {
+                                    "Done"
+                                } else if self.form {
+                                    "Use color"
+                                } else {
+                                    "Apply"
+                                })
                                 .on_click(cx.listener(|p, _, w, cx| p.apply(w, cx))),
                         ),
                     ),
@@ -400,5 +438,18 @@ mod preview_tests {
         assert!(low(&sample, Color::BLACK));
         sample.target = Target::Highlight;
         assert!(!low(&sample, Color::BLACK));
+    }
+}
+
+/// Read-only palette shared by the workspace's editors and Highlights.
+pub struct Palette {
+    pub(crate) colors: ColorPalette,
+    pub(crate) workspace: WeakEntity<crate::workspace::Workspace>,
+}
+
+impl std::ops::Deref for Palette {
+    type Target = ColorPalette;
+    fn deref(&self) -> &Self::Target {
+        &self.colors
     }
 }

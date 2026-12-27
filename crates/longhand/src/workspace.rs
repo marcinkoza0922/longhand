@@ -51,8 +51,8 @@ pub(super) struct StoryCache {
     pub(super) continuity: std::cell::OnceCell<longhand_core::story::continuity::Continuity>,
 }
 pub struct Workspace {
-    project: Project,
-    palette: Entity<longhand_core::color_palette::ColorPalette>,
+    pub(crate) project: Project,
+    palette: Entity<crate::color_picker::Palette>,
     binder: Entity<TreeState>,
     binder_rows: std::cell::OnceCell<Rc<binder_panel::RowData>>,
     binder_filter: Entity<InputState>,
@@ -225,7 +225,7 @@ impl Workspace {
             .and_then(history_view::HistoryScope::from_key)
             .unwrap_or(history_view::HistoryScope::Document);
         let root = project.root().to_path_buf();
-        let palette = cx.new(|_| project.manifest.color_palette.clone());
+        let palette = Self::project_palette(&project, cx);
         let bottom_panel = cx.new(|cx| BottomPanel::new(tab, palette.clone(), cx));
         let history_view = cx.new(|cx| HistoryView::new(&root, scope, cx));
         let subscriptions = vec![

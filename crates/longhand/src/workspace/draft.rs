@@ -20,11 +20,19 @@ use crate::editor::{
 };
 
 impl Workspace {
-    pub(super) fn refresh_palette(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn project_palette(project: &longhand_core::Project, cx: &mut Context<Self>) -> Entity<crate::color_picker::Palette> {
+        let owner = cx.weak_entity();
+        cx.new(|_| crate::color_picker::Palette {
+            colors: project.manifest.color_palette.clone(),
+            workspace: owner,
+        })
+    }
+
+    pub(crate) fn refresh_palette(&mut self, cx: &mut Context<Self>) {
         let palette = &self.project.manifest.color_palette;
-        if self.palette.read(cx) != palette {
+        if &self.palette.read(cx).colors != palette {
             self.palette.update(cx, |current, cx| {
-                *current = palette.clone();
+                current.colors = palette.clone();
                 cx.notify();
             });
             self.review_changed(cx);
@@ -162,7 +170,7 @@ impl Workspace {
 
 struct Panel {
     color_focus: BTreeMap<&'static str, FocusHandle>,
-    palette: Entity<longhand_core::color_palette::ColorPalette>,
+    palette: Entity<crate::color_picker::Palette>,
     quick: Option<(&'static str, Entity<Picker>)>,
     picking: Option<(&'static str, Entity<Picker>)>,
     upgrade: bool,
@@ -425,10 +433,12 @@ impl Workspace {
                 picker.update(cx, |p, cx| p.focus(w, cx));
             }
             let content = picker.clone();
+            let cancel = picker.clone();
             dialog
                 .title(if text { "Text color" } else { "Text background" })
                 .w(px(520.))
                 .child(picker.clone())
+                .on_cancel(move |_, w, cx| !cancel.update(cx, |p, cx| p.back(w, cx)))
                 .on_ok(move |_, w, cx| {
                     content.update(cx, |p, cx| p.apply(w, cx));
                     false

@@ -226,6 +226,14 @@ author = "Mara Voss"
 | `id` | The project's identity. Your place in the project (open item, cursor) is remembered by it. Don't change it. | |
 | `format` | The file format version. Don't change it. | |
 
+### [color_palette]
+
+**Manage palette…** saves the ordered project colors in `longhand.toml`.
+Set `use_project = false` to show Longhand’s colors while retaining your
+list. Each `[[color_palette.colors]]` row has a stable `id`, a unique
+single-line `name` and a unique six-digit `hex` value including `#`.
+Keep at least one row when `use_project = true`.
+
 ### [styles]
 <!-- keywords: named styles, body, character, paragraph -->
 

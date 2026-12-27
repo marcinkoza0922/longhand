@@ -47,7 +47,7 @@ impl SceneEditor {
         let picker = cx.new(|cx| Picker::draft("color", current.value("color"), sample, &palette, w, cx).quick());
         if let Some(focus) = picker.read(cx).first_focus() {
             self.keep_selection_with(Some(focus.clone()), cx);
-            focus.focus(w, cx);
+            w.defer(cx, move |w, cx| focus.focus(w, cx));
         }
         let text = self.text.clone();
         let range = self.selection(cx);
@@ -64,9 +64,12 @@ impl SceneEditor {
             }
         })
         .detach();
-        cx.subscribe_in(&picker, w, |editor, _, _: &Custom, w, cx| {
+        cx.subscribe_in(&picker, w, |editor, picker, action: &Custom, w, cx| {
             editor.close_colors(w, cx);
-            cx.emit(Request("color"));
+            match action {
+                Custom::Pick => cx.emit(Request("color")),
+                Custom::Manage => Picker::manage_dialog(picker.clone(), w, cx),
+            }
         })
         .detach();
         self.quick_color = Some(picker);

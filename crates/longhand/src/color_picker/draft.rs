@@ -19,7 +19,7 @@ impl Picker {
         key: &str,
         value: &str,
         sample: Sample,
-        palette: &Entity<ColorPalette>,
+        palette: &Entity<Palette>,
         w: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {

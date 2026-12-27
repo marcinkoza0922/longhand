@@ -111,7 +111,7 @@ impl SceneEditor {
         self.style_history.insert(step, edit);
     }
 
-    pub(crate) fn share_palette(&mut self, palette: Entity<longhand_core::color_palette::ColorPalette>, cx: &mut Context<Self>) {
+    pub(crate) fn share_palette(&mut self, palette: Entity<crate::color_picker::Palette>, cx: &mut Context<Self>) {
         if self.palette.as_ref() != Some(&palette) {
             cx.observe(&palette, |_, _, cx| cx.notify()).detach();
             self.palette = Some(palette);

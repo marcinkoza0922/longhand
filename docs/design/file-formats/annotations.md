@@ -36,7 +36,7 @@ Kinds:
 - `reader-highlight` is a [private highlight](#highlights)
   owned by the writer, anchored like a comment. The optional
   `highlight_color` stores a six-digit RGB value (`#RRGGBB`) for preset
-  and custom colors. Theme colors use `gold` for **Automatic**. Continue
+  and custom colors. New Gold choices (`#FFDF75`) use `gold`. Continue
   to read `green`, `blue`, `pink` and `red` from existing highlights.
   Missing or unknown values display as gold. Keep it outside draft
   formatting, manuscript exports and agent annotation lists.
@@ -148,3 +148,6 @@ ends the tool.
 the tool on or off at a cursor. **View › Marks › Highlights** controls
 visibility independently of Clean page. The bottom panel lists highlights
 by scene or project and offers color changes and removal.
+The [project palette](../improvements/custom-colors/README.md) supplies
+display names. Group marks by stored color identity and preserve existing
+RGB Gold and legacy names when accepting an unchanged choice.

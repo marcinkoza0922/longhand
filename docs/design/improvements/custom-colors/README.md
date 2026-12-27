@@ -1,6 +1,6 @@
 # Custom colors and palettes
 
-**Planned.** A writer can pick a shade by eye, judge it on their own
+**Implemented.** A writer can pick a shade by eye, judge it on their own
 words and reuse it for the rest of the novel. They can always bring back
 Longhand’s original colors without losing their own.
 

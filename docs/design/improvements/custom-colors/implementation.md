@@ -1,5 +1,10 @@
 # Implementation plan for custom colors
 
+**Complete.** The release checks cover palette editing, restoration,
+reopening, project isolation, failed saves and keyboard interaction
+under Standard, Helix and Vim. The picker was inspected at 1280 × 820
+and 900 × 640 in light, dark and custom high-contrast themes.
+
 Read the [interaction spec](README.md) first. Follow the repository’s
 `AGENTS.md`. Implement the steps in order. Each step ends with checks
 that can run before the next one. Paths below start at `crates/`.

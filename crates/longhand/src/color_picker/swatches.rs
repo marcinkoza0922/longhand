@@ -38,7 +38,12 @@ pub(super) fn build(
     let gold = crate::editor::draft::GOLD;
     if matches!(target, Target::Highlight) && !active.iter().any(|r| r.hex.eq_ignore_ascii_case(gold)) {
         seen.insert(gold.to_owned());
-        add(gold.into(), format!("Gold · {gold}"), Color::parse(gold).expect("Gold is RGB"), false);
+        add(
+            gold.into(),
+            format!("Gold · {gold}"),
+            Color::parse(gold).expect("Gold is RGB"),
+            false,
+        );
     }
     for row in active {
         seen.insert(row.hex.to_uppercase());
@@ -74,9 +79,12 @@ impl Picker {
             .iter()
             .find(|s| s.focus.is_focused(w))
             .map(|s| s.label.clone());
-        let mut rows = v_flex()
-            .gap_1()
-            .child(div().h_5().child(self.hovered.clone().or(focused).unwrap_or(selected)));
+        let mut rows = v_flex().gap_1().child(
+            div()
+                .h_5()
+                .truncate()
+                .child(self.hovered.clone().or(focused).unwrap_or(selected)),
+        );
         let title = if self.project {
             "Project colors"
         } else {
@@ -122,7 +130,7 @@ impl Picker {
                                 .on_click(cx.listener(move |p, _, w, cx| {
                                     p.state.choose(Choice::Rgb(c), c);
                                     p.sync(w, cx);
-                                    if p.quick {
+                                    if p.quick && !p.row {
                                         p.apply(w, cx);
                                     }
                                 })),
@@ -131,12 +139,22 @@ impl Picker {
                 if s.focus.is_focused(w) {
                     grid = grid.on_key_down(cx.listener(move |p, e: &KeyDownEvent, w, cx| {
                         let next = match e.keystroke.key.as_str() {
+                            "enter" | "space" => {
+                                p.state.choose(Choice::Rgb(c), c);
+                                p.sync(w, cx);
+                                if p.quick && !p.row {
+                                    p.apply(w, cx);
+                                }
+                                cx.stop_propagation();
+                                return;
+                            }
                             "left" | "up" => index.checked_sub(1),
                             "right" | "down" => Some(index + 1),
                             _ => return,
                         };
                         if let Some(s) = next.and_then(|i| p.swatches.get(i)).filter(|s| s.recent == recent) {
                             s.focus.focus(w, cx);
+                            cx.notify();
                         }
                         cx.stop_propagation();
                     }));

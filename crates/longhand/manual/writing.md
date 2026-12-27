@@ -147,6 +147,17 @@ choice takes effect immediately and undoes in one step.
   text and background together. **Use color** returns to the form.
   Choose **Apply** to commit both. When editing a style, **Inherit**
   removes the style’s own choice and **Automatic** uses the theme.
+
+  Choose **Manage palette…** to edit the colors shared by all manuscripts
+  in this project. Use **Add color…** or **Edit…**, enter a unique name
+  and choose a shade. Click **Done**, then **Save**. To keep the shade
+  already in the picker, choose **Add to palette…**. Saving the palette
+  leaves the passage pending until you choose **Apply**.
+
+  **Restore default palette** brings back Longhand’s eight colors.
+  **Use project palette** brings back your saved list. Click **Save**
+  to keep the switch. Existing formatting, highlights and recent colors
+  keep their values.
 - To mark a passage for yourself, click **Highlighter** on the editorial
   toolbar and drag over the words. Press `Escape` to stop. [Highlights](annotations.md#highlights)
   appear in scenes and Continuous draft.

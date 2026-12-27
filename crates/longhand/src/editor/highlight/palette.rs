@@ -4,7 +4,6 @@ use super::*;
 use crate::color_picker::{Choice, Custom, Picker, Sample, Target};
 use crate::editor::draft::{GOLD, Screen};
 use gpui_kit::component::WindowExt as _;
-use longhand_core::color_palette::ColorPalette;
 use longhand_theme::Color;
 
 fn value(color: HighlightColor) -> String {
@@ -15,7 +14,7 @@ fn value(color: HighlightColor) -> String {
     }
 }
 
-pub(crate) fn label(color: HighlightColor, palette: &ColorPalette) -> String {
+pub(crate) fn label(color: HighlightColor, palette: &longhand_core::color_palette::ColorPalette) -> String {
     palette.label(&value(color)).to_owned()
 }
 
@@ -42,7 +41,7 @@ pub(crate) fn picker(
     current: HighlightColor,
     words: String,
     colors: (Option<Color>, Option<Color>),
-    palette: &Entity<ColorPalette>,
+    palette: &Entity<crate::color_picker::Palette>,
     w: &mut Window,
     cx: &mut Context<Picker>,
 ) -> Picker {
@@ -70,10 +69,12 @@ pub(crate) fn dialog(picker: Entity<Picker>, w: &mut Window, cx: &mut App) {
             picker.update(cx, |p, cx| p.focus(w, cx));
         }
         let content = picker.clone();
+        let cancel = picker.clone();
         dialog
             .title("Highlight color")
             .w(px(520.))
             .child(picker.clone())
+            .on_cancel(move |_, w, cx| !cancel.update(cx, |p, cx| p.back(w, cx)))
             .on_ok(move |_, w, cx| {
                 content.update(cx, |p, cx| p.apply(w, cx));
                 false
@@ -123,7 +124,7 @@ impl SceneEditor {
         &mut self,
         target: Passage,
         words: String,
-        palette: Entity<ColorPalette>,
+        palette: Entity<crate::color_picker::Palette>,
         quick: bool,
         w: &mut Window,
         cx: &mut Context<Self>,
@@ -141,13 +142,18 @@ impl SceneEditor {
         if quick {
             if let Some(focus) = picker.read(cx).first_focus() {
                 self.keep_selection_with(Some(focus.clone()), cx);
-                focus.focus(w, cx);
+                w.defer(cx, move |w, cx| focus.focus(w, cx));
             }
             self.highlighter.quick = Some(picker.clone());
             let snapshot = target.clone();
-            cx.subscribe_in(&picker, w, move |editor, _, _: &Custom, w, cx| {
+            cx.subscribe_in(&picker, w, move |editor, picker, action: &Custom, w, cx| {
                 editor.close_highlight_picker(w, cx);
-                editor.show_highlight_picker(snapshot.clone(), words.clone(), palette.clone(), false, w, cx);
+                match action {
+                    Custom::Pick => {
+                        editor.show_highlight_picker(snapshot.clone(), words.clone(), palette.clone(), false, w, cx)
+                    }
+                    Custom::Manage => Picker::manage_dialog(picker.clone(), w, cx),
+                }
             })
             .detach();
             cx.notify();
