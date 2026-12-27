@@ -347,3 +347,4 @@ mod fields;
 mod collate;
 mod leaf_and_combined;
 mod toolbar;
+mod custom_colors;

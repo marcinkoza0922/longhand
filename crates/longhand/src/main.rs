@@ -18,6 +18,7 @@ mod app;
 mod assets;
 mod choice_button;
 mod choice_select;
+pub mod color_picker;
 mod codex;
 mod collation;
 mod bottom_panel;

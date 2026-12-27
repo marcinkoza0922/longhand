@@ -75,7 +75,7 @@ pub fn face(p: &Properties, cx: &App) -> (SharedString, bool) {
 }
 
 pub fn color(v: &str) -> Option<Hsla> {
-    u32::from_str_radix(v.strip_prefix('#')?, 16).ok().map(|v| rgb(v).into())
+    crate::color_picker::parse_hex(v).map(|value| rgb(value).into())
 }
 
 pub fn highlight(p: &Properties, cx: &App) -> HighlightStyle {
@@ -429,6 +429,12 @@ impl Current {
 }
 
 impl SceneEditor {
+    pub(crate) fn first_colors(&self, cx: &App) -> (Option<longhand_theme::Color>, Option<longhand_theme::Color>) {
+        let samples = self.samples(cx);
+        let color = |key| samples.first()?.effective.ink(key).and_then(longhand_theme::Color::parse);
+        (color("color"), color("highlight"))
+    }
+
     pub fn current_format(&self, cx: &App) -> Current {
         use longhand_core::draft::{CHARACTER, PARAGRAPH};
         let samples = self.samples(cx);

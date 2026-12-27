@@ -18,6 +18,9 @@ use super::SceneEditor;
 
 actions!(scene_editor, [ToggleHighlighter, ToggleHighlight, ChooseHighlightColor]);
 
+/// Opacity of private highlights on the writing page and in color previews.
+pub(crate) const OPACITY: f32 = 0.32;
+
 struct Pen(HighlightColor);
 impl Global for Pen {}
 

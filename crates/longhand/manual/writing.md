@@ -136,6 +136,12 @@ choice takes effect immediately and undoes in one step.
   means the selection contains several colors. For a background that belongs to the
   text, choose **Format › Characters › Text Background…**. **Format › Use
   Theme Colors on Screen** hides both colors until you choose it again.
+
+  For a custom shade, choose **Text Color…** or **Text Background…**
+  under **Format › Characters**. Drag the strip to choose a hue, then
+  drag across the square for saturation and up for brightness. You can
+  also paste six digits into **Hex**. Check the sample and choose **Apply**.
+  A low contrast warning means the words may be hard to read on this page.
 - To mark a passage for yourself, click **Highlighter** on the editorial
   toolbar and drag over the words. Press `Escape` to stop. [Highlights](annotations.md#highlights)
   appear in scenes and Continuous draft.
@@ -147,7 +153,8 @@ choice takes effect immediately and undoes in one step.
 
 The **Format** menu and command palette also offer these commands.
 Use **Character formatting…** to preview several changes together
-before choosing **Apply**.
+before choosing **Apply**. The preview uses the selected words, up to
+two lines, or an example when nothing is selected.
 
 To reuse a look, select the passage and choose **Create from selection…**
 in the style dropdown. Name it and choose **Save character style** or

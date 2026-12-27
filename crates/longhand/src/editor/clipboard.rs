@@ -10,32 +10,53 @@ use super::SceneEditor;
 
 const INTERNAL: &str = "longhand/markdown:";
 
+/// Extract the displayed words without reading or changing the clipboard.
+/// Only complete formatting markers inside the selection are hidden.
+pub(super) fn visible_text(text: &str, range: std::ops::Range<usize>, concealed: &[longhand_core::markdown::Concealed]) -> String {
+    let mut plain = String::new();
+    let mut start = range.start;
+    for marker in concealed {
+        let r = &marker.range;
+        if r.start >= range.end {
+            break;
+        }
+        if r.start >= start && r.end <= range.end
+            && matches!(marker.kind, longhand_core::markdown::ConcealKind::Marker)
+        {
+            plain.push_str(text.get(start..r.start).unwrap_or_default());
+            start = r.end;
+        }
+    }
+    plain.push_str(text.get(start..range.end).unwrap_or_default());
+    plain
+}
+
 pub(crate) fn copied(text: String) -> ClipboardItem {
     ClipboardItem::new_string_with_metadata(text, INTERNAL.into())
 }
 
 impl SceneEditor {
+    /// Snapshot the visible selection for a formatting preview.
+    pub(crate) fn formatting_sample(&self, cx: &App) -> String {
+        let range = self.state.read(cx).selected_range();
+        if range.is_empty() {
+            return String::new();
+        }
+        let text = if self.formatted_scene() {
+            visible_text(&self.text, range, &self.concealed)
+        } else {
+            self.text.get(range).unwrap_or_default().to_owned()
+        };
+        text.lines().take(2).collect::<Vec<_>>().join("\n").chars().take(160).collect()
+    }
+
     /// Use the scene's parsed markers, since a selection can end just
     /// after a hard break or partway through an emphasized phrase.
     pub(super) fn copied_selection(&self, range: std::ops::Range<usize>, source: String) -> ClipboardItem {
         if !self.formatted_scene() {
             return copied(source);
         }
-        let mut plain = String::new();
-        let mut start = range.start;
-        for marker in &self.concealed {
-            let r = &marker.range;
-            if r.start >= range.end {
-                break;
-            }
-            if r.start >= start && r.end <= range.end
-                && matches!(marker.kind, longhand_core::markdown::ConcealKind::Marker)
-            {
-                plain.push_str(self.text.get(start..r.start).unwrap_or_default());
-                start = r.end;
-            }
-        }
-        plain.push_str(self.text.get(start..range.end).unwrap_or_default());
+        let plain = visible_text(&self.text, range, &self.concealed);
         if plain == source {
             return copied(source);
         }
@@ -139,5 +160,19 @@ impl SceneEditor {
                 }
             }).ok();
         }).detach();
+    }
+}
+
+#[cfg(test)]
+mod visible_text_tests {
+    use super::visible_text;
+
+    #[test]
+    fn removes_only_complete_markers_in_the_selection() {
+        let text = "Dear **Mara**, welcome.";
+        let markers = longhand_core::markdown::concealed(text);
+        assert_eq!(visible_text(text, 0..text.len(), &markers), "Dear Mara, welcome.");
+        assert_eq!(visible_text(text, 7..11, &markers), "Mara");
+        assert_eq!(visible_text(text, 6..11, &markers), "*Mara");
     }
 }

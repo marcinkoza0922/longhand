@@ -129,7 +129,8 @@ impl AnnotationLayer {
             };
             let palette = match a.kind {
                 Kind::ReaderHighlight => {
-                    let fill = super::super::highlight::ink(a.highlight_color(), theme).opacity(0.32);
+                    let fill = super::super::highlight::ink(a.highlight_color(), theme)
+                        .opacity(super::super::highlight::OPACITY);
                     out.push(RangeDecoration::new(range.clone()).with_style(RangeDecorationStyle::Overlay).with_color(fill));
                     continue;
                 }

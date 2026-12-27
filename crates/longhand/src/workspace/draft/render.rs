@@ -1,4 +1,5 @@
 //! A searchable list of live samples and a compact formatting form.
+use gpui_kit::component::popover::Popover;
 use gpui_kit::component::scroll::ScrollableElement as _;
 
 use super::*;
@@ -86,28 +87,27 @@ impl Panel {
     }
 
     fn colors(&self, key: &'static str, label: &'static str, cx: &mut Context<Self>) -> Div {
-        let mut swatches = h_flex().flex_wrap().gap_1();
-        for &(name, hex) in draft::SWATCHES {
-            swatches = swatches.child(
-                self.choice(key, hex, name, cx)
-                    .child(div().size(px(12.)).rounded_sm().bg(draft::color(hex).expect("swatch"))),
-            );
-        }
-        let mut rows = v_flex()
-            .gap_1()
-            .child(h_flex().items_end().gap_2().child(self.field(key, label)).child(self.choice(key, "auto", "Automatic", cx)))
-            .child(swatches);
-        let recent = Screen::current(cx).colors;
-        if !recent.is_empty() {
-            rows = rows.child(
-                h_flex()
-                    .flex_wrap()
-                    .gap_1()
-                    .child(div().text_xs().child("Recent"))
-                    .children(recent.iter().map(|v| self.choice(key, v, v, cx))),
-            );
-        }
-        rows
+        let panel = cx.entity().downgrade();
+        let colors = draft::palette_colors(cx);
+        let palette = Popover::new(SharedString::from(format!("colors-{key}")))
+            .trigger(Button::new(key).label("Colors"))
+            .content(move |_,_,cx| {
+                let popup = cx.entity().downgrade();
+                h_flex().w_80().flex_wrap().gap_1().children(colors.iter().map(|(name,hex)| {
+                    let panel = panel.clone();
+                    let popup = popup.clone();
+                    let value = hex.clone();
+                    Button::new(SharedString::from(hex.clone())).label(name.clone())
+                        .tooltip(format!("{name} · {hex}"))
+                        .child(div().size_3().rounded_sm().bg(draft::color(hex).unwrap_or(cx.theme().background)))
+                        .on_click(move |_,w,cx|{
+                            popup.update(cx,|p,cx|p.dismiss(w,cx)).ok();
+                            panel.update(cx,|p,cx|p.put(key,&value,w,cx)).ok();
+                        })
+                }))
+            });
+        h_flex().items_end().gap_2().child(self.field(key,label)).child(palette)
+            .child(self.choice(key,"auto","Automatic",cx))
     }
 
     fn fonts(&self, cx: &mut Context<Self>) -> Div {
@@ -224,7 +224,7 @@ impl Panel {
             p.overlay(&para);
             rows = rows.child(div().bg(cx.theme().background).rounded_md().p_2().child(self.preview(
                 &p,
-                "Dear Mara, the ship came in on the evening tide.",
+                if self.sample.is_empty() { "Dear Mara, the ship came in on the evening tide." } else { &self.sample },
                 cx,
             )));
         }

@@ -49,6 +49,11 @@ impl Workspace {
             return;
         }
         let draft::Current { values: initial, style: current, .. } = editor.read(cx).current_format(cx);
+        let sample = editor.read(cx).formatting_sample(cx);
+        if matches!(key,"color"|"highlight") {
+            self.pick_color(editor,key,&initial,sample,window,cx);
+            return;
+        }
         let styles = longhand_core::draft::effective_styles(&self.project.manifest.styles);
         // Include unsaved work in the affected counts for both panes.
         let counts = styles
@@ -94,6 +99,7 @@ impl Workspace {
                 fields,
                 initial,
                 current,
+                sample,
                 editing: None,
                 error: String::new(),
                 tab: "Font",
@@ -142,6 +148,7 @@ struct Panel {
     fields: BTreeMap<&'static str, Entity<InputState>>,
     initial: BTreeMap<&'static str, String>,
     current: String,
+    sample: String,
     editing: Option<String>,
     error: String,
     tab: &'static str,
@@ -328,3 +335,71 @@ impl Panel {
 }
 
 mod render;
+
+impl Workspace {
+    fn pick_color(
+        &self,
+        editor: Entity<SceneEditor>,
+        key: &'static str,
+        initial: &BTreeMap<&'static str, String>,
+        words: String,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        use crate::color_picker::{Choice, Picker, Sample, Target};
+        let theme = longhand_theme::derive::Resolved::new(crate::theme::active(cx));
+        let (ink, paper) = editor.read(cx).first_colors(cx);
+        let text = key == "color";
+        let color = if text { ink } else { paper };
+        let seed = color.unwrap_or(if text { theme.foreground } else { theme.page });
+        let original = match initial.get(key).map(String::as_str) {
+            Some("Mixed") => Choice::Mixed,
+            _ => color.map_or(Choice::Automatic, Choice::Rgb),
+        };
+        let sample = Sample {
+            words,
+            ink: ink.unwrap_or(theme.foreground),
+            paper: paper.unwrap_or(theme.page),
+            target: if text { Target::Text } else { Target::Background },
+        };
+        let picker = cx.new(|cx| Picker::new(original, seed, sample, w, cx));
+        let before = editor.read(cx).text(cx);
+        let range = editor.read(cx).selection(cx);
+        cx.subscribe_in(&picker, w, move |owner, _, choice: &Choice, w, cx| {
+            w.close_dialog(cx);
+            if editor.read(cx).text(cx) != before || editor.read(cx).selection(cx) != range {
+                owner.report("The passage changed. Choose the color again.".into(), cx);
+                return;
+            }
+            let mut properties = Properties::default();
+            let value = match choice {
+                Choice::Rgb(c) => c.to_hex().to_uppercase(),
+                Choice::Automatic => "auto".into(),
+                Choice::Mixed | Choice::Inherit => return,
+            };
+            if properties.set(key, &value) {
+                editor.update(cx, |e, cx| {
+                    e.format_draft(&Change::Character(properties.clone()), w, cx);
+                    e.focus(w, cx);
+                });
+                Screen::remember(&properties, cx);
+            }
+        })
+        .detach();
+        let first = Cell::new(true);
+        w.open_dialog(cx, move |dialog, w, cx| {
+            if first.replace(false) {
+                picker.update(cx, |p, cx| p.focus(w, cx));
+            }
+            let content = picker.clone();
+            dialog
+                .title(if text { "Text color" } else { "Text background" })
+                .w(px(520.))
+                .child(picker.clone())
+                .on_ok(move |_, w, cx| {
+                    content.update(cx, |p, cx| p.apply(w, cx));
+                    false
+                })
+        });
+    }
+}
