@@ -23,7 +23,9 @@ icon, quote and inserts under **+**, and draft marks under **Mark**.
 Keep the active highlighter visible.
 The [navigation controls](../improvements/document-navigation.md) scroll
 the viewport independently of the caret. Paging uses the actual wrapped
-rows and the end excludes the space reserved for typewriter scrolling.
+rows, including paragraphs outside inline editors in Continuous draft.
+The end excludes the space reserved for typewriter scrolling. Typing
+reveals the editing position again.
 
 **View › Toolbars** toggles each row independently for both panes. Both
 start visible and their settings persist per project.

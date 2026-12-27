@@ -22,7 +22,6 @@ impl ReadingView {
         let measure = |k| px(first.number(k).unwrap_or_default() * pt);
         let indent = measure("first");
         let mut root = h_flex()
-            .id(("reading-text", row))
             .debug_selector(move || format!("reading-text-{row}"))
             .w_full()
             .flex_wrap()
@@ -82,7 +81,10 @@ impl ReadingView {
             start = end;
         }
         let shown = block.clone();
-        root.on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+        let measure = self.text_rows.clone();
+        root.on_children_prepainted(move |bounds, _, _| measure.words(row, bounds))
+        .id(("reading-text", row))
+        .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
             let at = layouts
                 .iter()
                 .find_map(|(start, layout)| layout.index_for_position(event.position()).ok().map(|i| start + i))

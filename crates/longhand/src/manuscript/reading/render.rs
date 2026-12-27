@@ -126,14 +126,21 @@ impl ReadingView {
         }
         let text = block.styled(cx);
         let layout = text.layout().clone();
+        let measure = self.text_rows.clone();
+        let metrics = layout.clone();
         let shown = block.clone();
         div()
-            .id(("reading-text", row))
             .debug_selector(move || format!("reading-text-{row}"))
             .w_full()
             .pt(gap)
             .when(block.kind == BlockKind::Quote, |this| this.pl_4().border_l_3().border_color(theme.border))
             .child(text)
+            .on_children_prepainted(move |bounds, _, _| {
+                if let Some(text) = bounds.first() {
+                    measure.paragraph(row, *text, metrics.line_height());
+                }
+            })
+            .id(("reading-text", row))
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 let at = layout.index_for_position(event.position()).unwrap_or_else(|nearest| nearest);
                 if event.click_count() >= 2 {
@@ -175,6 +182,7 @@ fn combine(styles: Vec<(std::ops::Range<usize>, HighlightStyle)>) -> Vec<(std::o
 
 impl Render for ReadingView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.text_rows.clear();
         let typewriter_on = crate::editor::typewriter::enabled(cx);
         let became_typewriter = typewriter_on && self.typewriter_pad.is_none();
         let next_pad = typewriter_on.then(|| px((self.list.viewport_bounds().size.height.as_f32() * 0.5).max(0.)));

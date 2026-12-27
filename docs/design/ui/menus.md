@@ -95,6 +95,10 @@ Grammar, Zoom ▸ Zoom In (`Ctrl+=`), Zoom Out (`Ctrl+-`), Reset Zoom
 linked name), Next and Previous Review Item (`F7`, `Shift+F7`) · Focus Binder,
 Editor, Other Pane (`F6`), Inspector, Bottom Panel (`Ctrl+1`–`Ctrl+4`).
 
+**Navigation Controls** is checked by default and applies to both panes.
+Focus mode hides the buttons temporarily. The four scroll commands in **Go**
+remain available in document panes when the buttons are hidden.
+
 **Story.** New Codex Entry… (`Ctrl+Alt+E`), Link to Entry…
 (`Ctrl+Alt+K`), Unlink Entry (`Ctrl+Alt+Shift+K`, enabled when the cursor is
 on a linked name) · Mark Up to Date ·

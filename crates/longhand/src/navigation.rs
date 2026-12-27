@@ -38,7 +38,8 @@ impl Screen {
         }
         let bottom = self.top + self.height;
         let mut overlap = 0.;
-        let visible = rows.filter(|row| row.start >= self.top - 0.01 && row.end <= bottom + 0.01);
+        let mut visible = rows.filter(|row| row.start >= self.top - 0.01 && row.end <= bottom + 0.01).peekable();
+        let has_rows = visible.peek().is_some();
         for row in visible.take(2) {
             let distance = if down { bottom - row.start } else { row.end - self.top };
             if distance >= self.height - 0.5 {
@@ -46,7 +47,7 @@ impl Screen {
             }
             overlap = distance;
         }
-        if overlap == 0. && self.line > 0. {
+        if !has_rows && self.line > 0. {
             overlap = (2. * self.line).min(self.height / 2.);
         }
         let step = self.height - overlap;
@@ -92,7 +93,11 @@ mod tests {
         assert_eq!(screen.destination(Scroll::Down, [80. ..99., 51. ..78.].into_iter()), 51.);
         assert_eq!(screen.destination(Scroll::Down, [0. ..300.].into_iter()), 80.);
         screen.height = 10.;
-        assert_eq!(screen.destination(Scroll::Down, [0. ..10.].into_iter()), 5.);
+        assert_eq!(screen.destination(Scroll::Down, [0. ..10.].into_iter()), 10.);
+        assert_eq!(screen.destination(Scroll::Down, [5. ..10., 0. ..5.].into_iter()), 5.);
+        screen.top = 10.;
+        assert_eq!(screen.destination(Scroll::Up, [10. ..20.].into_iter()), 0.);
+        screen.top = 0.;
         screen.height = 6.;
         assert_eq!(screen.destination(Scroll::Down, std::iter::empty()), 3.);
     }

@@ -81,8 +81,11 @@ impl Workspace {
         let measured = pane.navigation.layout.get();
         let unit = window.rem_size();
         let column = crate::editor::prose_column_width(false, window, cx);
+        // The page is centred. Leave room for the small button, its inset
+        // and the scrollbar or resize handle at the edge of the desk.
+        let margin = (measured.width - column) / 2.;
         let desk = open.sheet().is_none()
-            && measured.width - column >= unit * 5.5
+            && margin >= unit * 2.75
             && measured.height >= unit * 11.;
         let prose = open.scene_id().is_some() || open.reading_view().is_some();
         let compact = width < unit * if prose { 36. } else { 24. };
@@ -149,7 +152,7 @@ impl Workspace {
             let Some(pane) = ws.read(cx).panes().find(|pane| pane.focus == handle) else { return };
             let Some(screen) = pane.open.as_ref().and_then(|open| open.screen(cx)) else { return };
             let next = Layout {
-                width: bounds.size.width, height: bounds.size.height,
+                width: bounds.size.width, height: crate::navigation::offset(screen.height),
                 above: screen.available(Scroll::Up), below: screen.available(Scroll::Down),
             };
             if measurements.replace(next) != next {

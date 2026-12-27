@@ -49,11 +49,13 @@ a Codex entry, look in the pane header. If space is tight, open **Document navig
 
 - **Go to top** and **Go to bottom** show the first or last content.
   **Page up** and **Page down** keep two lines in view when there’s room.
-  Your selection stays in place. Typing brings it back into view.
+  Your selection stays in place. Typing brings it back into view, even
+  with **Typewriter Scrolling** on.
 - **Previous document** and **Next document** open the neighbouring scene
   at its beginning, across chapters and parts in the same manuscript.
   Hover to see where you’ll go. The binder and the **Previous scene**
-  and **Next scene** commands resume where you left off.
+  and **Next scene** commands resume where you left off. Once you’ve
+  opened a scene at the beginning, Longhand remembers your new position.
 
 Use **View › Navigation Controls** to show or hide the buttons in both
 panes. Longhand remembers your choice for this project. Focus mode hides

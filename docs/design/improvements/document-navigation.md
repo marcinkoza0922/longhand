@@ -1,6 +1,6 @@
 # Document navigation controls
 
-**Implementation · document navigation.** Give writers six visible buttons to
+**Document navigation (done).** Give writers six visible buttons to
 read through a draft while keeping the full writing area. Implement the
 behaviour, controls, tests and manual changes together. Follow the repository
 AGENTS.md, [style guide](../ui/style-guide.md) and [audit](../ui/style-audit.md).
@@ -141,7 +141,7 @@ and nearby tests before editing.
    `step_open_scene`. Share order lookup where applicable. Check book
    boundaries explicitly. Consult `workspace/reading.rs` and
    `manuscript/reading.rs` for the two Continuous draft contexts.
-2. **Carry the opening intent with the request.** Default existing callers
+2. **Carry the opening intent with the request (done).** Default existing callers
    to normal restoration. Pass the button's start intent through
    `workspace/open.rs`, `workspace/notes.rs`, `workspace/codex.rs` and any
    save retry. Cover `show_open`, `resume` and fresh construction with
@@ -152,12 +152,12 @@ and nearby tests before editing.
    A failed or cancelled switch must leave the source intact. Never use a
    workspace-wide “next open” flag. Guard deferred positioning by pane,
    destination and visit so stale layout work cannot reset a later visit.
-3. **Implement scroll-only movement.** Inspect `editor/render.rs` and
+3. **Implement scroll-only movement (done).** Inspect `editor/render.rs` and
    `editor/typewriter.rs`. The vendored GPUI Base input's `page_down` in
    `input/base/movement.rs` calls `move_vertical` and moves the caret.
    Reuse measurements and the wheel scroll path. Avoid dispatching cursor
    movement. Use each surface's own layout and scroll state.
-4. **Wire the UI.** Start at `workspace/pane/render.rs` and
+4. **Wire the UI (done).** Start at `workspace/pane/render.rs` and
    `workspace/pane/prose.rs`. Share the action definitions between layouts.
    Use existing menu, palette, keymap and preference registration patterns.
    Keep render work independent of total draft length.

@@ -4,6 +4,101 @@ use super::{entity, scene, select, setup};
 use gpui::TestAppContext;
 
 #[gpui::test]
+fn continuous_draft_pages_through_unmounted_paragraphs_and_reaches_the_last_scene(cx: &mut TestAppContext) {
+    use crate::manuscript::ManuscriptDoc;
+    let mut novel = setup(cx);
+    let last = novel.workspace.update(novel.cx, |ws, _| {
+        let chapter = ws.project.structure.sections[0].id.clone();
+        let mut last = None;
+        for n in 1..=20 {
+            let id = ws.project.create_scene(&chapter, &format!("Scene {n}")).unwrap();
+            ws.project.save_scene_prose(&id, &"A paragraph.\n\n".repeat(40)).unwrap();
+            last = Some(id);
+        }
+        last.unwrap()
+    });
+    novel.cx.dispatch_action(crate::workspace::OpenReading);
+    let click = super::super::toolbar::click;
+    click("nav-next", novel.cx);
+    let screen = |novel: &mut super::Novel<'_>| novel.workspace.read_with(novel.cx, |ws, cx| {
+        let Some(ManuscriptDoc::Reading(view)) = ws.manuscript() else { panic!("expected Continuous draft") };
+        let view = view.read(cx);
+        (view.screen(cx), view.top_scene().cloned())
+    });
+    let (before, _) = screen(&mut novel);
+    click("nav-down", novel.cx);
+    let (after, _) = screen(&mut novel);
+    assert!(after.top > before.top && after.top < before.top + before.height);
+    click("nav-bottom", novel.cx);
+    let (bottom, scene) = screen(&mut novel);
+    assert_eq!(scene, Some(last));
+    assert!((bottom.top - bottom.end).abs() < 1.);
+    click("nav-top", novel.cx);
+    assert_eq!(screen(&mut novel).0.top, 0.);
+}
+
+#[gpui::test]
+fn resizing_remeasures_the_page_and_keeps_the_editing_position(cx: &mut TestAppContext) {
+    use gpui::{px, size};
+    let mut novel = setup(cx);
+    novel.cx.write_to_clipboard(gpui::ClipboardItem::new_string("A line.\n\n".repeat(100)));
+    novel.keys("ctrl-v");
+    select(&novel.workspace, 2..5, novel.cx);
+    let screen = |novel: &mut super::Novel<'_>| novel.workspace.read_with(novel.cx, |ws, cx| {
+        let editor = ws.scene_editor().unwrap().read(cx);
+        assert_eq!(editor.selection(cx), 2..5);
+        editor.screen(cx)
+    });
+    let click = super::super::toolbar::click;
+    click("nav-top", novel.cx);
+    click("nav-down", novel.cx);
+    let first = screen(&mut novel);
+    assert!(first.top > 0.);
+    novel.cx.simulate_resize(size(px(1600.), px(560.)));
+    click("nav-top", novel.cx);
+    click("nav-down", novel.cx);
+    let shorter = screen(&mut novel);
+    assert!(shorter.height < first.height && shorter.top < first.top);
+    click("nav-bottom", novel.cx);
+    let bottom = screen(&mut novel);
+    assert!((bottom.top - bottom.end).abs() < 1.);
+    novel.type_text("X");
+    assert!(novel.workspace.read_with(novel.cx, |ws, cx| {
+        let editor = ws.scene_editor().unwrap().read(cx);
+        editor.text(cx).starts_with("A Xe.") && editor.screen(cx).top < bottom.top
+    }));
+}
+
+#[gpui::test]
+fn document_buttons_reset_scroll_but_an_ordinary_open_resumes_it(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    let first = scene("untitled-scene");
+    let second = scene("harbour");
+    novel.go(second.clone());
+    novel.cx.write_to_clipboard(gpui::ClipboardItem::new_string("A line.\n\n".repeat(100)));
+    novel.keys("ctrl-v");
+    let click = super::super::toolbar::click;
+    let position = |novel: &mut super::Novel<'_>| novel.workspace.read_with(novel.cx, |ws, cx| {
+        let editor = ws.scene_editor().unwrap().read(cx);
+        (editor.scroll_y(cx), editor.selection(cx))
+    });
+    click("nav-bottom", novel.cx);
+    novel.go(first.clone());
+    click("nav-next", novel.cx);
+    assert_eq!(position(&mut novel), (0., 0..0));
+    click("nav-down", novel.cx);
+    let saved = position(&mut novel);
+    assert!(saved.0 < 0.);
+    novel.go(first);
+    novel.go(second);
+    novel.cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(position(&mut novel), saved);
+    click("nav-previous", novel.cx);
+    click("nav-next", novel.cx);
+    assert_eq!(position(&mut novel), (0., 0..0));
+}
+
+#[gpui::test]
 fn document_navigation_to_the_other_pane_preserves_the_source(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     novel.type_text("First.");

@@ -32,11 +32,11 @@ impl OpenDoc {
         self.prose(cx).map(|body| body.read(cx).screen(cx))
     }
 
-    fn scroll(&self, action: Scroll, cx: &mut App) {
+    fn scroll(&self, action: Scroll, window: &mut Window, cx: &mut App) {
         if let Some(sheet) = self.sheet() {
             sheet.update(cx, |sheet, cx| sheet.scroll_screen(action, cx));
         } else if let Some(view) = self.reading_view() {
-            view.update(cx, |view, cx| view.scroll_screen(action, cx));
+            view.update(cx, |view, cx| view.scroll_screen(action, window, cx));
         } else if let Some(body) = self.prose(cx) {
             body.update(cx, |body, cx| body.scroll_screen(action, cx));
         }
@@ -54,19 +54,19 @@ impl Workspace {
             ws.persist_ui_state(cx);
             window.refresh();
         }))
-        .on_action(cx.listener(|ws, _: &ScrollToTop, _, cx| ws.scroll_document(Scroll::Top, cx)))
-        .on_action(cx.listener(|ws, _: &ScrollPageUp, _, cx| ws.scroll_document(Scroll::Up, cx)))
-        .on_action(cx.listener(|ws, _: &ScrollPageDown, _, cx| ws.scroll_document(Scroll::Down, cx)))
-        .on_action(cx.listener(|ws, _: &ScrollToBottom, _, cx| ws.scroll_document(Scroll::Bottom, cx)))
+        .on_action(cx.listener(|ws, _: &ScrollToTop, window, cx| ws.scroll_document(Scroll::Top, window, cx)))
+        .on_action(cx.listener(|ws, _: &ScrollPageUp, window, cx| ws.scroll_document(Scroll::Up, window, cx)))
+        .on_action(cx.listener(|ws, _: &ScrollPageDown, window, cx| ws.scroll_document(Scroll::Down, window, cx)))
+        .on_action(cx.listener(|ws, _: &ScrollToBottom, window, cx| ws.scroll_document(Scroll::Bottom, window, cx)))
     }
 
     pub(in crate::workspace) fn can_scroll(&self, cx: &App) -> bool {
         self.pane.open.as_ref().and_then(|open| open.screen(cx)).is_some()
     }
 
-    fn scroll_document(&self, action: Scroll, cx: &mut Context<Self>) {
+    fn scroll_document(&self, action: Scroll, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(open) = &self.pane.open {
-            open.scroll(action, cx);
+            open.scroll(action, window, cx);
             cx.notify();
         }
     }
@@ -97,7 +97,7 @@ impl Workspace {
             return;
         }
         match action {
-            Action::Scroll(scroll) => self.scroll_document(scroll, cx),
+            Action::Scroll(scroll) => self.scroll_document(scroll, window, cx),
             Action::Step(forward) => {
                 if let Some(view) = open.reading_view() {
                     view.update(cx, |view, cx| {
