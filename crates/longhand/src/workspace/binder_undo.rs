@@ -178,6 +178,10 @@ impl Workspace {
         self.push_change(Change { item, message, undo }, cx);
     }
 
+    pub(super) fn record_combination(&mut self, item: BinderRef, message: String, edit: Edit, cx: &mut Context<Self>) {
+        self.push_change(Change { item, message: message.into(), undo: Undo::Files(edit) }, cx);
+    }
+
     fn push_change(&mut self, change: Change, cx: &mut Context<Self>) {
         self.report_info(change.message.clone(), None, cx);
         self.binder_undo.push(change);

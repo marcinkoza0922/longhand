@@ -66,6 +66,7 @@ pub(super) enum Mark {
     Above { depth: usize },
     Below { depth: usize },
     Into,
+    Combine,
 }
 
 /// A drag in the binder. There is at most one.
@@ -103,6 +104,15 @@ impl DragMarks {
             .when(matches!(mark, Some(Mark::Into)), |this| {
                 this.rounded(cx.theme().radius).bg(cx.theme().drop_target).debug_selector(|| "binder-drop-into".into())
             })
+            .when(matches!(mark, Some(Mark::Combine)), |this| {
+                let color = cx.theme().drag_border;
+                this.rounded(cx.theme().radius).bg(cx.theme().drop_target)
+                    .debug_selector(|| "binder-drop-combine".into())
+                    .child(div().absolute().inset_0().rounded(cx.theme().radius).border_1()
+                        .with_animation("combine-target", Animation::new(Duration::from_millis(180)), move |edge, t| {
+                            edge.border_color(color.opacity(0.25 + 0.55 * t))
+                        }))
+            })
             .map(|this| {
                 // Between this row and the next, whichever of them draws it.
                 let at = |depth: usize| {
@@ -113,7 +123,7 @@ impl DragMarks {
                 match mark {
                     Some(Mark::Above { depth }) => this.child(at(depth).top(px(-3.))),
                     Some(Mark::Below { depth }) => this.child(at(depth).bottom(px(-3.))),
-                    Some(Mark::Into) | None => this,
+                    Some(Mark::Into | Mark::Combine) | None => this,
                 }
             })
             .when_some(item, |row, item| {

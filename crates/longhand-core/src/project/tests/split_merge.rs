@@ -160,6 +160,44 @@ fn passages_follow_their_text_there_and_back() {
 }
 
 #[test]
+fn combinations_check_every_fragment_before_writing() {
+    for field in ["POV", "location", "timeline placement"] {
+        let (_dir, mut project) = novel();
+        let middle = split_at(&mut project, "tide");
+        let ids = [slug("arrival"), middle, slug("lantern")];
+        for (id, value) in [(slug("arrival"), "one"), (slug("lantern"), "two")] {
+            let mut meta = project.scene(&id).unwrap().meta().clone();
+            match field {
+                "POV" => meta.pov = Some(slug(value)),
+                "location" => meta.location = Some(slug(value)),
+                "timeline placement" => meta.time = Some(TimeSpec::at(if value == "one" { "1182" } else { "1183" })),
+                _ => unreachable!(),
+            }
+            project.set_scene_meta(meta).unwrap();
+        }
+        let error = project.combine_documents(&ids, None, false, SceneStatus::Draft).unwrap_err();
+        assert!(error.to_string().contains(field));
+        assert!(ids.iter().all(|id| project.scene_path(id).exists()));
+        assert!(project.merge_scenes(&ids[0], &ids[2], false).is_err());
+    }
+}
+
+#[test]
+fn prepending_keeps_the_target_and_moves_comments_with_their_text() {
+    let (_dir, mut project) = novel();
+    comment(&mut project, "arrival", "tide", "which?");
+    comment(&mut project, "lantern", "fire", "warm");
+    let ids = [slug("arrival"), slug("lantern")];
+    project.combine_documents(&ids, None, true, SceneStatus::Final).unwrap();
+    let text = prose(&project, "arrival");
+    assert!(text.find("fire") < text.find("tide"));
+    assert_eq!(project.scene(&slug("arrival")).unwrap().meta().status, SceneStatus::Final);
+    let comments = notes(&project, "arrival");
+    assert!(comments.contains(&note("warm", Some("fire"))));
+    assert!(comments.contains(&note("which?", Some("tide"))));
+}
+
+#[test]
 fn a_merge_joins_details_and_comments_and_deletes_the_second() {
     let (_dir, mut project) = novel();
     let edit = |project: &mut Project, id: &str, edit: fn(&mut SceneMeta)| {
@@ -174,7 +212,7 @@ fn a_merge_joins_details_and_comments_and_deletes_the_second() {
     edit(&mut project, "lantern", |m| {
         (m.synopsis, m.pov, m.goal_words) = ("She eats.".into(), Some(slug("mara")), Some(300));
         m.threads = vec![slug("guild"), slug("letter")];
-        m.time = Some(after("arrival"));
+        m.time = Some(TimeSpec::at("1182"));
     });
     let first = comment(&mut project, "arrival", "tide", "which?");
     let second = comment(&mut project, "lantern", "fire", "warm");
@@ -191,7 +229,7 @@ fn a_merge_joins_details_and_comments_and_deletes_the_second() {
     assert_eq!(meta.synopsis, "She lands. She eats.");
     assert_eq!((meta.status, meta.goal_words), (SceneStatus::Draft, Some(800)), "some of it is still a draft");
     assert_eq!((&meta.pov, &meta.threads), (&Some(slug("mara")), &vec![slug("letter"), slug("guild")]));
-    assert_eq!(meta.time, None, "not relative to itself");
+    assert_eq!(meta.time, Some(TimeSpec::at("1182")));
     assert_eq!(notes(&project, "arrival"), [note("which?", Some("tide")), note("warm", Some("fire"))]);
     let ids: Vec<String> = project.annotations(&slug("arrival")).iter().map(|(a, _)| a.id.clone()).collect();
     assert_ne!(ids[0], ids[1]);

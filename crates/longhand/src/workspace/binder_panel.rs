@@ -19,6 +19,7 @@ use crate::binder::{self, BinderRef, Section};
 use crate::ui_state::BinderTab;
 
 mod adding;
+mod combine;
 mod dragging;
 mod labels;
 mod landing;

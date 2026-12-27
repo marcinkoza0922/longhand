@@ -14,6 +14,7 @@ use crate::{Error, Result};
 pub struct Edit {
     files: Vec<File>,
     folders: Vec<String>,
+    created_folder: Option<String>,
 }
 
 #[derive(Debug)]
@@ -34,7 +35,7 @@ impl Edit {
     /// A move will rewrite one file, e.g. the manuscript order.
     pub fn rewriting(root: &Path, path: String) -> Result<Self> {
         let before = Original::Bytes(read(root, &path)?);
-        Ok(Self { files: vec![File { path, before, after: None }], folders: Vec::new() })
+        Ok(Self { files: vec![File { path, before, after: None }], folders: Vec::new(), created_folder: None })
     }
 
     /// Check that the commit really contains everything about to go away.
@@ -53,7 +54,30 @@ impl Edit {
             }
             files.push(File { path, before: Original::Snapshot(id), after: None });
         }
-        Ok(Self { files, folders })
+        Ok(Self { files, folders, created_folder: None })
+    }
+
+    /// Capture all files touched by one combination, including indirect
+    /// changes to story records, annotations and findings.
+    pub fn combination(root: &Path, before: &str, removed: Option<String>, created_folder: Option<String>) -> Result<Self> {
+        let repo = gix::open(root).map_err(vcs)?;
+        let id = super::history::resolve(&repo, before)?;
+        let head = repo.head_id().map_err(vcs)?.detach();
+        if super::history::first_parent(&repo, head)? != Some(id) {
+            return Err(Error::Vcs("Couldn't identify the combination in History.".into()));
+        }
+        let mut files = Vec::new();
+        for change in super::history::changes(root, &head.to_string())? {
+            use super::history::ChangeKind;
+            let path = change.path;
+            let before = match change.kind {
+                ChangeKind::Added => Original::Absent,
+                ChangeKind::Deleted | ChangeKind::Modified => Original::Snapshot(id),
+            };
+            let after = blob_at(&repo, head, &path)?.map(|bytes| blake3::hash(&bytes));
+            files.push(File { path, before, after });
+        }
+        Ok(Self { files, folders: removed.into_iter().collect(), created_folder })
     }
 
     /// Record what the move left in place. Forget a no-op.
@@ -86,6 +110,16 @@ impl Edit {
     pub fn restore(&self, root: &Path) -> Result<()> {
         let repo = gix::open(root).map_err(vcs)?;
         let mut steps = Vec::new();
+        if let Some(folder) = &self.created_folder {
+            check_path(root, folder)?;
+            let dir = root.join(folder);
+            for entry in fs::read_dir(&dir).map_err(|e| Error::io(&dir, e))? {
+                let path = entry.map_err(|e| Error::io(&dir, e))?.path();
+                if !self.files.iter().any(|file| root.join(&file.path) == path) {
+                    return Err(Error::ChangedOnDisk(path));
+                }
+            }
+        }
         for folder in &self.folders {
             check_free(root, folder)?;
         }
@@ -114,6 +148,10 @@ impl Edit {
             fs::create_dir_all(&dir).map_err(|e| Error::io(dir, e))?;
         }
         apply_steps(root, steps.iter())?;
+        if let Some(folder) = &self.created_folder {
+            let dir = root.join(folder);
+            fs::remove_dir(&dir).map_err(|e| Error::io(&dir, e))?;
+        }
         Ok(())
     }
 }

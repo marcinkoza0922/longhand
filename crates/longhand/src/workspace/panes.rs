@@ -200,6 +200,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_set_hint))
             .on_action(cx.listener(Self::on_open_collate))
             .on_action(cx.listener(Self::on_make_folder))
+            .on_action(cx.listener(Self::on_consolidate_folder))
             .on_action(cx.listener(Self::on_new_section_of))
             .on_action(cx.listener(Self::on_new_section_of_level))
             .on_action(cx.listener(Self::on_save))

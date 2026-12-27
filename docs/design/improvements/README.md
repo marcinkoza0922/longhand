@@ -2,6 +2,7 @@
 
 ## Workspace usability
 
+- [Document navigation controls](document-navigation.md) specifies viewport paging, pane placement and when adjacent documents open at the beginning.
 - [Binder hierarchy in Corkboard and Outline](planning-hierarchy.md) (done) covers sibling cards, expandable rows and filters independent of item kind.
 - [Rearranging folders on the corkboard](corkboard-folders.md) (done) covers direct child cards, chapter moves and the expanded *Harbour*.
 - [Custom colors and palettes](custom-colors/README.md) specifies a visual picker for formatting and private highlights, editable project colors and a reversible return to Longhand’s original eight swatches.

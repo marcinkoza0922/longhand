@@ -90,7 +90,7 @@ impl Project {
         self.move_to(path, original.clone()).map(|_| ())
     }
 
-    fn move_to(&mut self, path: &NotePath, new: NotePath) -> Result<NotePath> {
+    pub(super) fn move_to(&mut self, path: &NotePath, new: NotePath) -> Result<NotePath> {
         if path == &new {
             return Ok(new);
         }

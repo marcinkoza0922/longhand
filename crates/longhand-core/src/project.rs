@@ -482,6 +482,7 @@ pub(crate) mod sections;
 pub use sections::ChapterPlace;
 mod settings;
 mod split_merge;
+mod combine;
 pub(crate) mod story;
 pub use story::{Stored, StoryReference, StoryStore, StoryTarget};
 pub(crate) mod world;

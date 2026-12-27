@@ -172,6 +172,8 @@ Reading mode includes written, placed scenes and respects collation exclusions. 
 
 **Merge with next scene…** ({workspace::MergeWithNextScene}) does the opposite: it adds the next scene of the chapter to the end of this one, and asks whether to put a scene break between them. It is in the **Edit** menu and the right-click menu of a scene in the binder. The scene keeps its own title and details, and takes from the other what it lacks: the synopses are joined, their goals added up, and it is in the threads of both.
 
+The same [metadata rules](structure.md#combining-documents) apply to merging with the next scene. Resolve conflicting points of view, locations or times first. If the statuses differ, choose one for the combined scene.
+
 Nothing that belongs to the text is lost:
 
 - comments, suggestions, previous edits and issues stay with their words, in whichever scene those are;
@@ -179,4 +181,4 @@ Nothing that belongs to the text is lost:
 - after a split, what named the scene still names its first half. If an event is now shown in the second, change it on [the event's form](story.md#event-fact-and-thread-forms);
 - footnotes go with the text that refers to them.
 
-Moving text between scenes doesn't count as [words written](goals.md#writing-sessions). `Undo` doesn't reach back past a split or a merge, but Longhand commits the novel as it was first, so you can get it back from the [history](files.md#history).
+Moving text between scenes doesn't count as [words written](goals.md#writing-sessions). Use **Edit → Undo Binder Change** to undo a merge. To reverse a split, restore the earlier revision from [History](files.md#history).

@@ -23,8 +23,12 @@ the [corkboard or in the outline](../ui/views/manuscript.md), and stays
 there.
 
 - The first scene's details stay. The second's fill in what it lacks;
-  synopses are joined, goals added up, threads united, and the status is the
-  earlier of the two, since the whole is only as finished as that.
+  synopses are joined in reading order, goals added up and threads united.
+  The writer chooses one status when they differ.
+- **One scene.** Across all fragments, each nonblank POV, location and
+  saved timeline placement must agree. A time relative to a fragment in
+  the selection needs resolving first. The same rules apply to [binder
+  combinations](../ui/binder.md#dragging). Grouping keeps separate metadata.
 - **Only within a section.** The next scene over a chapter's boundary would
   move text between chapters, which is better done by moving the scene first.
 
@@ -52,8 +56,8 @@ References in other scenes and sections follow the remaining scene.
 - What is unsaved is saved first and committed, then each split or merge is
   one commit of its own ("Split “Arrival”: the rest is “Arrival 2”"), so
   either can be taken back from History.
-- **Undo doesn't reach back past one**: the editor's undo history is one
-  buffer's, and half of the change is in another file.
+- **Undo Binder Change** reverses a merge as a unit. Editor undo stays
+  within one buffer. A split can be reversed from History.
 - Words that moved between scenes count as neither written nor removed in the
   [session](writing-aids.md).
 

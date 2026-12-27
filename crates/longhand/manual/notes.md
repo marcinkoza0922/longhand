@@ -36,6 +36,8 @@ If the passage disappears, save the reminder again at the right place. For disca
 
 A new note or folder goes in the folder selected in the binder, or beside the selected note; with anything else selected, it goes at the top of Notes. Folders are listed first, then notes, both by name.
 
+Drop a note on the middle of another note to preview **Prepend** and **Append**, or choose **Create folder** to keep both notes separate. Right-click a folder containing only notes and choose **Consolidate folder…** to combine them in binder order into one Markdown note. Longhand includes the full text of each note, including any fields. Press **Ctrl+Z** in the binder to undo the entire change.
+
 The commands are in the menu you get by right-clicking a row of Notes, and in the [command palette](keyboard.md#the-command-palette).
 
 **Deleting** asks first and commits a snapshot, so you can get the note back from the [history](files.md#history). Deleting a folder deletes everything in it; the question says how much that is, files the binder doesn't list included. If the folder holds files that aren't in version control, because they are too large or ignored, Longhand names them and doesn't delete the folder: the history couldn't bring them back.

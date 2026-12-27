@@ -23,6 +23,7 @@ pub(super) struct Over {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(in crate::workspace) enum Landing {
+    Combine(BinderRef),
     /// A scene, at this place in a section once it is out of where it was.
     Scene { section: Slug, at: usize },
     /// A section, before or after another and what is in it.
@@ -55,6 +56,11 @@ impl Workspace {
         // The order isn't all in view, so nothing lands between rows.
         let filtered = !self.binder_filter.read(cx).value().trim().is_empty();
         let at = BinderRef::parse(&over.row);
+        if let Some(target) = &at && target != item && (0.25..0.75).contains(&over.down)
+            && matches!((item, target), (BinderRef::Scene(_), BinderRef::Scene(_)) | (BinderRef::Note(_), BinderRef::Note(_)))
+        {
+            return Some((Landing::Combine(target.clone()), over.row.clone(), Mark::Combine));
+        }
         let landing = if let BinderRef::Scene(scene) = item {
             self.scene_landing(scene, at?, over, cx)
         } else if let BinderRef::Section(section) = item {
@@ -258,6 +264,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         match (item, &landing) {
+            (_, Landing::Combine(target)) => return self.combine_drop(target, item, window, cx),
             (BinderRef::Entity(entity), Landing::EntityType(kind)) => {
                 return self.move_to_type(entity, kind.clone(), window, cx);
             }

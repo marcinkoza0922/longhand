@@ -4,7 +4,7 @@
 //! a commit of its own, after one of the project as it was.
 
 use gpui_kit::*;
-use longhand_core::fields::Values;
+use longhand_core::scene::SceneStatus;
 use longhand_core::{Slug, scene::can_split};
 
 use super::Workspace;
@@ -88,6 +88,9 @@ impl Workspace {
         let Some((first, second)) = self.merge_pair(cx) else {
             return self.report(format!("Merge with next scene works {MERGE_NEEDS}.").into(), cx);
         };
+        if let Err(error) = self.project.combined_meta(&[first.clone(), second.clone()]) {
+            return self.report_error(error, cx);
+        }
         let title = format!("Merge “{}” with “{}”", self.scene_title(&first), self.scene_title(&second));
         let items = vec![
             PickerItem::new("With a scene break between them"),
@@ -117,18 +120,30 @@ impl Workspace {
         if let Err(e) = self.save_both(cx) {
             return self.report(e.into(), cx);
         }
-        self.merge_fields(first, second, scene_break, Values::new(), window, cx);
+        let Some(a) = self.project.scene(first).map(|scene| scene.meta().status) else { return };
+        let Some(b) = self.project.scene(second).map(|scene| scene.meta().status) else { return };
+        if a == b {
+            return self.merge_fields(first, second, scene_break, a, window, cx);
+        }
+        let this = cx.entity().downgrade();
+        let (first, second) = (first.clone(), second.clone());
+        Picker::open("Status for the combined document", vec![PickerItem::new(a.label()), PickerItem::new(b.label())],
+            move |ix, window, cx| {
+                this.update(cx, |ws, cx| ws.merge_fields(&first, &second, scene_break, if ix == 0 { a } else { b }, window, cx))
+                    .ok(); // gone with its window
+            }, window, cx);
     }
 
     fn merge_fields(
-        &mut self, first: &Slug, second: &Slug, scene_break: bool, _keep: Values,
+        &mut self, first: &Slug, second: &Slug, scene_break: bool, status: SceneStatus,
         window: &mut Window, cx: &mut Context<Self>,
     ) {
         let (name, other) = (self.scene_title(first), self.scene_title(second));
         if !self.commit_before_rearranging(&[first, second], &format!("“{name}” wasn't merged"), cx) {
             return;
         }
-        let merged = self.project.merge_scenes(first, second, scene_break);
+        let before = longhand_core::vcs::history::head_id(self.project.root());
+        let merged = self.project.merge_into(first, second, scene_break, false, Some(status));
         // Editors have the text as it was, which mustn't be saved again.
         if self.open_scene_id().is_some_and(|id| id == first || id == second) {
             self.close_open(cx);
@@ -155,7 +170,13 @@ impl Workspace {
         if !self.manuscript().is_some_and(|doc| doc.has_scenes()) {
             self.open_scene_at(first, at, window, cx);
         }
-        self.commit(Some(format!("Merge “{other}” into “{name}”")), cx);
+        let message = format!("Merge “{other}” into “{name}”");
+        if self.commit_blocking(Some(message.clone()), cx) && let Some(before) = before {
+            match longhand_core::vcs::binder::Edit::combination(self.project.root(), &before, None, None) {
+                Ok(edit) => self.record_combination(BinderRef::Scene(first.clone()), message, edit, cx),
+                Err(error) => return self.report_error(error, cx),
+            }
+        }
         self.report(format!("“{other}” is part of “{name}” now.").into(), cx);
     }
 

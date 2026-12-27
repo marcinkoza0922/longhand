@@ -356,9 +356,25 @@ impl Project {
     /// Convert a single document into a folder keeping its ID, hint and
     /// exclusion state, placing its original prose as the first child document.
     pub fn make_folder(&mut self, scene: &Slug) -> Result<Slug> {
+        self.group_documents(scene, None)
+    }
+
+    /// Convert and place the second document in a single structure write.
+    pub fn group_documents(&mut self, scene: &Slug, other: Option<&Slug>) -> Result<Slug> {
         let levels = self.levels();
         let mut next = self.structure.clone();
-        let item = self.structure.section_of(scene).ok_or_else(|| no_scene(scene))?;
+        let item = self.structure.section_of(scene);
+        if let Some(other) = other && !item.is_some_and(|item| item.is_file(levels) && item.scenes.len() == 1) {
+            let title = &self.scene(scene).ok_or_else(|| no_scene(scene))?.meta().title;
+            let parent = item.map(|section| &section.id);
+            let id = next.append_plain_folder(title, parent, None);
+            for (index, doc) in [scene, other].into_iter().enumerate() {
+                self.place_one_scene(&mut next, doc, &id, index, Some(&Slug::new("document").expect("valid slug")))?;
+            }
+            self.apply_move(&self.structure.clone(), next)?;
+            return Ok(id);
+        }
+        let item = item.ok_or_else(|| no_scene(scene))?;
         if !item.is_file(levels) || item.scenes.len() != 1 {
             return Err(Error::Invalid("Choose a single document.".into()));
         }
@@ -370,6 +386,9 @@ impl Project {
         folder.level = Slug::new("folder").expect("valid slug");
         next.insert_plain_document(&item.title, Some(&item.id), None, None, scene.clone());
         let id = item.id.clone();
+        if let Some(other) = other {
+            self.place_one_scene(&mut next, other, &id, 1, Some(&Slug::new("document").expect("valid slug")))?;
+        }
         self.apply_move(&self.structure.clone(), next)?;
         Ok(id)
     }
