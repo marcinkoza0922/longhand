@@ -6,11 +6,13 @@ use std::collections::{BTreeMap, HashMap};
 
 use longhand_core::scene::SceneMeta;
 use longhand_core::story::{Calendars, Span};
+use longhand_core::structure::CollationHint;
 use longhand_core::{Project, Slug};
 
 mod filtering;
 mod signals;
-pub use filtering::{Filters, Gap, Planning};
+mod tree;
+pub use filtering::{Filters, Gap, HintFilter, Planning};
 use signals::Reader;
 pub use signals::SceneSignals;
 
@@ -56,25 +58,10 @@ pub struct Crumb {
     pub title: String,
 }
 
-/// A direct child level that can be added inside a container: `(id, name, is_leaf)`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ChildLevel {
-    pub id: Slug,
-    pub name: String,
-    pub is_leaf: bool,
-}
-
-/// One card-level choice on the corkboard (`Some(level)` for a container level
-/// like Parts or Chapters; `None` for the leaf Scene level).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BoardLevel {
-    pub level: Option<Slug>,
-    pub plural: String,
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub struct SceneRow {
     pub meta: SceneMeta,
+    pub hint: Option<CollationHint>,
     /// Binder identity, distinct from the scene and its display section.
     pub document: Option<Slug>,
     pub parent: Option<Slug>,
@@ -121,6 +108,7 @@ impl SceneRow {
 /// or card in Outline and Corkboard.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SectionRow {
+    pub hint: Option<CollationHint>,
     pub number: usize,
     pub id: Slug,
     pub level: Slug,
@@ -142,8 +130,6 @@ pub struct SectionRow {
     pub child_summary: String,
     /// Whether scenes can be placed directly in it.
     pub holds_scenes: bool,
-    /// Direct child levels allowed inside this section.
-    pub child_levels: Vec<ChildLevel>,
     /// Threads tagged directly on this section (inherited by child scenes).
     pub threads: Vec<ThreadMark>,
 }
@@ -175,9 +161,6 @@ pub struct Manuscript {
     pub scope_id: Option<Slug>,
     pub summary: String,
     pub breadcrumbs: Vec<Crumb>,
-    pub scope_child_levels: Vec<ChildLevel>,
-    /// Available corkboard card levels in this scope, from highest container down to scenes.
-    pub board_levels: Vec<BoardLevel>,
     pub lines: Vec<Line>,
     /// Direct binder children in mixed order, before the unplaced divider.
     pub contents: Vec<Line>,
@@ -214,21 +197,12 @@ impl Manuscript {
                 breadcrumbs.push(Crumb { section: Some(sec.id.clone()), title: sec.title.clone() });
             }
         }
-        use longhand_core::structure::SectionRole;
-        let child_levels_of = |outer: SectionRole| -> Vec<ChildLevel> {
-            outer.additions().map(|(role, is_leaf, name)| ChildLevel {
-                id: role.field_id(is_leaf), name: name.to_owned(), is_leaf,
-            }).collect()
-        };
-        let root = project.root_role();
-        let scope_child_levels = child_levels_of(project.parent_role(section));
         let pov_choices = signals::pov_choices(project);
         let all_threads = signals::all_threads(project);
         let chapter_targets = signals::chapter_targets(project);
         let mut this = Self {
             scope_id: section.cloned(),
             breadcrumbs,
-            scope_child_levels,
             calendars: project.calendars().clone(),
             pov_choices: pov_choices.clone(),
             all_threads,
@@ -248,15 +222,10 @@ impl Manuscript {
         let n_secs = structure.sections.len();
         let mut depths: Vec<usize> = Vec::with_capacity(parents.len());
         let mut children_of: Vec<Vec<usize>> = vec![Vec::new(); n_secs];
-        let mut boundaries = Vec::with_capacity(n_secs);
         let mut section_threads: Vec<Vec<Slug>> = Vec::with_capacity(n_secs);
         for (ix, (&parent, sec)) in parents.iter().zip(&structure.sections).enumerate() {
             let depth = parent.and_then(|p| depths.get(p)).map_or(0, |d| d + 1);
             depths.push(depth);
-            let role = sec.role(levels);
-            boundaries.push(if role == SectionRole::Plain {
-                parent.and_then(|p| boundaries.get(p).copied()).unwrap_or(root)
-            } else { role });
             if let Some(p) = parent
                 && let Some(list) = children_of.get_mut(p)
             {
@@ -304,6 +273,7 @@ impl Manuscript {
         {
             let is_excluded = excluded.get(abs_ix).copied().unwrap_or_default();
             let placed = |mut row: SceneRow| {
+                row.hint = sec.hint;
                 row.document = Some(sec.id.clone());
                 row.parent = parents.get(abs_ix).copied().flatten()
                     .and_then(|ix| structure.sections.get(ix)).map(|parent| parent.id.clone());
@@ -346,12 +316,12 @@ impl Manuscript {
                 .sum::<usize>()
                 + sec.scenes.len();
             let child_count = direct_containers + direct_scenes;
-            let child_levels = child_levels_of(boundaries.get(abs_ix).copied().unwrap_or(SectionRole::Plain));
-            let child_summary = signals::summarize_children(project, direct, direct_containers, direct_scenes);
+            let child_summary = signals::summarize_children(direct_containers, direct_scenes);
             let sec_ix = this.sections.len();
             let number = numbers.entry(&sec.level).or_insert(0);
             *number += 1;
             this.sections.push(SectionRow {
+                hint: sec.hint,
                 number: *number,
                 id: sec.id.clone(),
                 level: sec.level.clone(),
@@ -367,7 +337,6 @@ impl Manuscript {
                 child_count,
                 child_summary,
                 holds_scenes: direct_scenes > 0 || direct_containers == 0,
-                child_levels,
                 threads: reader.thread_marks(&sec.threads),
             });
             this.lines.push(Line::Section(sec_ix));
@@ -391,27 +360,9 @@ impl Manuscript {
                 }
             }
         }
-        let mut board_levels: Vec<BoardLevel> = levels
-            .field_types()
-            .filter(|l| this.sections.iter().any(|s| s.level == l.id))
-            .map(|l| BoardLevel { level: Some(l.id.clone()), plural: longhand_core::levels::plural(&l.name) })
-            .collect();
-        // Show the outer folders first, including roles absent from legacy presets.
-        board_levels.sort_by_key(|choice| {
-            this.sections.iter().filter(|s| Some(&s.level) == choice.level.as_ref()).map(|s| s.depth).min()
-        });
-        board_levels.push(BoardLevel { level: None, plural: longhand_core::levels::plural(&levels.lowest().name) });
-        let mut counts = levels
-            .field_types()
-            .filter_map(|l| {
-                let count = this.sections.iter().filter(|s| s.level == l.id).count();
-                (count > 0).then(|| l.count(count))
-            })
-            .collect::<Vec<_>>();
-        counts.push(levels.lowest().count(this.scenes.len()));
-        this.summary = counts.join(" · ");
-        this.board_levels = board_levels;
-        this.contents = this.direct_lines().cloned().collect();
+        this.contents = this.outline_lines(&Default::default());
+        let folders = this.contents.iter().filter(|line| matches!(line, Line::Section(_))).count();
+        this.summary = signals::summarize_children(folders, this.contents.len() - folders);
         this
     }
 
@@ -420,14 +371,6 @@ impl Manuscript {
             self.lines.push(Line::Scene(self.scenes.len()));
             self.scenes.push(scene);
         }
-    }
-
-    fn direct_lines(&self) -> impl Iterator<Item = &Line> {
-        self.lines.iter().take_while(|line| !matches!(line, Line::Unplaced(_))).filter(|line| match line {
-            Line::Section(ix) => self.sections.get(*ix).is_some_and(|row| row.depth == 0),
-            Line::Scene(ix) => self.scenes.get(*ix).is_some_and(|row| row.depth == 0),
-            Line::Gap(_) | Line::Unplaced(_) => false,
-        })
     }
 
     pub fn scene(&self, id: &Slug) -> Option<&SceneRow> {
@@ -455,7 +398,7 @@ impl Manuscript {
     /// collapsed sections when revealing a newly created item).
     pub fn ancestors_of(&self, item: &super::ItemRef) -> Vec<Slug> {
         let mut parent = match item {
-            super::ItemRef::Scene(id) => self.scene(id).and_then(|s| s.section.clone()),
+            super::ItemRef::Scene(id) => self.scene(id).and_then(|s| s.parent.clone()),
             super::ItemRef::Section(id) => self.section(id).and_then(|s| s.parent.clone()),
         };
         let mut out = Vec::new();

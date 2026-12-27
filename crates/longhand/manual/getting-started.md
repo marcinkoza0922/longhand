@@ -81,7 +81,8 @@ Choose **Split pane** above your first scene. Pick **Corkboard** or **Outline** 
 On the corkboard, double-click a chapter to see its documents. Press
 `Backspace` to return to the chapter card. Drag it to the left or right
 half of another chapter card to place it before or after that chapter.
-Choose **Project** in the breadcrumbs, then **Scenes** to see every scene.
+Choose **Project** in the breadcrumbs, then switch to Outline and choose
+**Expand all** to see the whole tree.
 
 You can open a particular item directly in the other pane.
 

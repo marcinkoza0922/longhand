@@ -33,8 +33,11 @@ fn three_level_novel(cx: &mut TestAppContext) -> Novel<'_> {
 #[gpui::test]
 fn outline_drills_down_steps_up_expands_and_edits_section_synopsis(cx: &mut TestAppContext) {
     let mut novel = three_level_novel(cx);
-    novel.keys("ctrl-alt-v o");
+    novel.keys("ctrl-alt-v o backspace backspace");
     assert!(novel.drawn("outline-section-act-i"));
+    assert!(!novel.drawn("outline-section-chapter-1"));
+    assert!(!novel.drawn("outline-the-storm"));
+    novel.keys("alt-z");
     assert!(novel.drawn("outline-section-chapter-1"));
     assert!(novel.drawn("outline-the-storm"));
 
@@ -82,24 +85,9 @@ fn outline_drills_down_steps_up_expands_and_edits_section_synopsis(cx: &mut Test
 }
 
 #[gpui::test]
-fn corkboard_folds_in_place_switches_card_levels_drills_down_and_edits_synopses(cx: &mut TestAppContext) {
+fn corkboard_drills_down_and_edits_folder_synopses(cx: &mut TestAppContext) {
     let mut novel = three_level_novel(cx);
-    novel.keys("ctrl-alt-v c");
-    novel.click("board-level-scenes");
-    assert!(novel.drawn("board-heading-Act I"));
-    assert!(novel.drawn("card-the-storm"));
-
-    // Collapse folds headings in place without morphing them into cards.
-    novel.click("collapse-all");
-    assert!(novel.drawn("board-heading-Act I"));
-    assert!(novel.drawn("board-heading-Act II"));
-    assert!(!novel.drawn("card-section-act-i"));
-    assert!(!novel.drawn("card-the-storm"));
-    novel.click("expand-all");
-    assert!(novel.drawn("card-the-storm"));
-
-    // Switching card level to Acts displays Acts as section cards.
-    novel.click("board-level-act");
+    novel.keys("ctrl-alt-v c backspace backspace");
     assert!(novel.drawn("card-section-act-i"));
     assert!(novel.drawn("card-section-act-ii"));
     assert!(!novel.drawn("card-the-storm"));
@@ -112,51 +100,54 @@ fn corkboard_folds_in_place_switches_card_levels_drills_down_and_edits_synopses(
         assert_eq!(ws.project.structure.section(&slug("act-i")).unwrap().synopsis, "The setup.");
     });
 
-    // Drill down into Act I steps cleanly to Chapter cards, then switch to Scenes.
+    // Each scope shows just its direct children.
     novel.click("drill-act-i");
     assert!(novel.drawn("planning-up-parent"));
     assert!(novel.drawn("card-section-chapter-1"));
     assert!(novel.drawn("card-section-chapter-2"));
-    novel.click("board-level-scenes");
+    assert!(!novel.drawn("card-the-storm"));
+    novel.click("drill-chapter-2");
     assert!(novel.drawn("card-the-storm"));
 
-    // Step back up to Project and switch back to Acts.
+    novel.keys("backspace");
+    assert_eq!(novel.selected(), Some(BinderRef::Section(slug("chapter-2"))));
     novel.click("planning-up-parent");
     assert_eq!(novel.at().0, Some(BinderRef::Manuscript(ManuscriptView::Corkboard)));
-    novel.click("board-level-act");
     assert!(novel.drawn("card-section-act-i"));
 }
 
 #[gpui::test]
-fn adding_from_board_follows_numbering_patterns_and_smart_delete_handles_blank_items(cx: &mut TestAppContext) {
+fn adding_from_outline_and_smart_delete_handles_blank_items(cx: &mut TestAppContext) {
     let mut novel = three_level_novel(cx);
-    novel.keys("ctrl-alt-v o");
+    novel.keys("ctrl-alt-v o backspace backspace");
 
-    // Adding an Act at Project root detects Roman pattern "Act I", "Act II" -> suggests "Act III".
+    // Add an empty folder at the project root.
     novel.click("planning-add");
-    novel.click("menu-item-New act…");
+    novel.click("menu-item-New folder…");
     assert!(novel.cx.update(|w, cx| w.has_active_dialog(cx)));
+    novel.type_text("Act III");
     novel.keys("enter");
     novel.workspace.read_with(novel.cx, |ws, _| {
         assert_eq!(ws.project.structure.section(&slug("act-iii")).unwrap().title, "Act III");
     });
 
-    // Deleting blank "Act III" directly from the board skips confirmation, and Undo restores it.
-    novel.click("outline-section-act-iii");
-    novel.click("delete-section-act-iii");
+    // The default title on the empty Act II lets the writer delete it immediately.
+    novel.click("outline-section-act-ii");
+    novel.click("delete-section-act-ii");
     assert!(!novel.cx.update(|w, cx| w.has_active_dialog(cx)), "blank section deletes without modal");
     novel.workspace.read_with(novel.cx, |ws, _| {
-        assert!(ws.project.structure.section(&slug("act-iii")).is_none());
+        assert!(ws.project.structure.section(&slug("act-ii")).is_none());
     });
     novel.click("undo-binder");
     novel.workspace.read_with(novel.cx, |ws, _| {
-        assert!(ws.project.structure.section(&slug("act-iii")).is_some());
+        assert!(ws.project.structure.section(&slug("act-ii")).is_some());
     });
 
     // Adding a scene inside Chapter 2 via its inline '+' prompts for a title.
+    novel.keys("alt-z");
     novel.click("outline-section-chapter-2");
     novel.click("add-in-chapter-2");
-    novel.click("menu-item-New scene…");
+    novel.click("menu-item-New document…");
     assert!(novel.cx.update(|w, cx| w.has_active_dialog(cx)));
     novel.type_text("Aftermath");
     novel.keys("enter");
@@ -174,6 +165,7 @@ fn adding_from_board_follows_numbering_patterns_and_smart_delete_handles_blank_i
     });
 
     // Deleting a blank scene ("untitled-scene") skips confirmation and supports Undo.
+    novel.keys("backspace home enter alt-z");
     novel.click("outline-untitled-scene");
     novel.click("delete-scene-untitled-scene");
     assert!(!novel.cx.update(|w, cx| w.has_active_dialog(cx)), "blank scene deletes immediately");
@@ -231,7 +223,7 @@ fn outline_vertical_and_horizontal_scrolling_keep_columns_anchored(cx: &mut Test
         }
         ws.structure_changed(cx);
     });
-    novel.keys("ctrl-alt-v o c escape");
+    novel.keys("ctrl-alt-v o backspace backspace alt-z c escape");
 
     let wheel = |novel: &mut Novel<'_>, delta: ScrollDelta| {
         let pos = novel.cx.debug_bounds("outline").unwrap().center();

@@ -103,7 +103,10 @@ fn project_and_book_planning_keep_different_scopes(cx: &mut TestAppContext) {
         cx.simulate_keystrokes(key);
         cx.run_until_parked();
         if key == "ctrl-alt-v c" {
-            click(cx, "board-level-scenes");
+            cx.simulate_keystrokes("f");
+            cx.simulate_input("Missing synopsis");
+            cx.simulate_keystrokes("enter escape");
+            cx.run_until_parked();
         }
         ws.read_with(cx, |ws, cx| {
             assert_eq!(ws.pane.target(), Some(&book));
@@ -115,7 +118,6 @@ fn project_and_book_planning_keep_different_scopes(cx: &mut TestAppContext) {
     }
     ws.update_in(cx, |ws, w, cx| ws.open_manuscript(ManuscriptView::Corkboard, true, w, cx));
     cx.run_until_parked();
-    click(cx, "board-level-scenes");
     ws.read_with(cx, |ws, cx| {
         let view = ws.manuscript().unwrap();
         assert!(view.shows(&slug("departure"), cx) && view.shows(&slug("untitled-scene"), cx));

@@ -1,5 +1,5 @@
 //! Drawing the corkboard shell: the desk surface, display options trigger,
-//! row dispatcher, empty chapter drop zone, action handlers, and layout switcher.
+//! row dispatcher, action handlers, and layout switcher.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
@@ -7,46 +7,31 @@ use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use longhand_core::Slug;
 
 use super::dragging::DraggedCard;
 use super::options::{CardSize, ColorBy, GroupBy, LayoutMode};
-use super::section_heading::render_unplaced;
 use super::{CONTEXT, CardItem, Corkboard, GAP, PADDING, PAGE, Row};
 use crate::manuscript::controls;
 use crate::manuscript::dropdown::{Host, Kind};
 use crate::manuscript::model::Filters;
 use crate::manuscript::{
-    CardSizeDown, CardSizeUp, ChooseCardDetails, ClearFilters, CollapseAll, CycleColorBy, EditSelected, EditTitle,
-    ExpandAll, FilterScenes, GoToParent, ItemRef, MoveDown, MoveFirst, MoveLast, MoveLeft, MovePageDown, MovePageUp,
-    MoveRight, MoveUp, NextSection, OpenSelected, PrevSection, SelectAllCards, StopEditing, ToggleColumnsMode,
-    ToggleCompactCards, ToggleSectionCollapse, ToggleThreadLegend,
+    CardSizeDown, CardSizeUp, ChooseCardDetails, ClearFilters, CycleColorBy, EditSelected, EditTitle,
+    FilterScenes, GoToParent, ItemRef, MoveDown, MoveFirst, MoveLast, MoveLeft, MovePageDown, MovePageUp,
+    MoveRight, MoveUp, OpenSelected, SelectAllCards, StopEditing, ToggleColumnsMode,
+    ToggleCompactCards, ToggleThreadLegend,
 };
 use crate::story::StoryEvent;
 
 impl Corkboard {
     fn render_row(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         match self.rows.get(ix).cloned() {
-            Some(Row::SectionHeading { ix: sec_ix, .. }) => match self.manuscript.sections.get(sec_ix).cloned() {
-                Some(section) => self.render_section_heading(sec_ix, &section, cx),
-                None => div().into_any_element(),
-            },
             Some(Row::LaneHeading { title, count, words, accent, target }) => {
                 self.render_lane_heading(&title, count, words, accent, target, cx)
             }
-            Some(Row::Unplaced(heading)) => render_unplaced(&heading, cx),
             Some(Row::Gap(gap)) => controls::gap(gap, cx).into_any_element(),
             Some(Row::Cards(cards)) => {
                 let focused = self.focus.is_focused(window);
-                // Let short chapters use the full row. Keep the grid aligned
-                // for the last row of a chapter that occupies several rows.
-                let short_chapter = matches!(cards.first(), Some(CardItem::Scene(_)))
-                    && ix
-                        .checked_sub(1)
-                        .and_then(|i| self.rows.get(i))
-                        .is_some_and(|r| matches!(r, Row::SectionHeading { .. }))
-                    && !matches!(self.rows.get(ix + 1), Some(Row::Cards(_)));
-                let blank = if short_chapter { 0 } else { self.columns.saturating_sub(cards.len()) };
+                let blank = self.columns.saturating_sub(cards.len());
                 let track = self.dragging.scrolling.is_some() && self.group_by == GroupBy::Structure;
                 h_flex()
                     .when(track, |row| {
@@ -79,50 +64,8 @@ impl Corkboard {
                     .children((0..blank).map(|_| div().flex_1()))
                     .into_any_element()
             }
-            Some(Row::Empty(section)) => self.render_empty(&section, cx),
             None => div().into_any_element(),
         }
-    }
-
-    fn render_empty(&self, section: &Slug, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme();
-
-        let leaf = self.manuscript.section(section).and_then(|s| s.child_levels.iter().find(|c| c.is_leaf).cloned());
-        div()
-            .w_full()
-            .px(px(PADDING))
-            .pb(px(GAP))
-            .child(
-                h_flex()
-                    .debug_selector(|| format!("board-empty-{section}"))
-                    .w_full()
-                    .py_3()
-                    .gap_2()
-                    .justify_center()
-                    .items_center()
-                    .rounded(theme.radius)
-                    .border_1()
-                    .border_dashed()
-                    .border_color(theme.border.opacity(0.75))
-                    .bg(theme.background.opacity(0.45))
-                    .text_sm()
-                    .text_color(theme.muted_foreground)
-                    .child("No scenes yet")
-                    .children(leaf.map(|child| {
-                        let parent = Some(section.clone());
-                        let level = child.id.clone();
-                        Button::new(SharedString::from(format!("empty-add-{section}")))
-                            .xsmall()
-                            .outline()
-                            .icon(IconName::Plus)
-                            .label(format!("New {}…", child.name.to_lowercase()))
-                            .on_click(cx.listener(move |_, _, _, cx| {
-                                cx.emit(StoryEvent::AddItem { parent: parent.clone(), level: level.clone() });
-                            }))
-                    }))
-,
-            )
-            .into_any_element()
     }
 
     fn view_options_button(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -180,8 +123,6 @@ impl Corkboard {
         .on_action(cx.listener(|this, _: &MovePageDown, _, cx| this.step_row(PAGE, cx)))
         .on_action(cx.listener(|this, _: &MoveFirst, _, cx| this.step(isize::MIN, cx)))
         .on_action(cx.listener(|this, _: &MoveLast, _, cx| this.step(isize::MAX, cx)))
-        .on_action(cx.listener(|this, _: &PrevSection, _, cx| this.step_section(false, cx)))
-        .on_action(cx.listener(|this, _: &NextSection, _, cx| this.step_section(true, cx)))
         .on_action(cx.listener(|this, _: &OpenSelected, _, cx| this.open(cx)))
         .on_action(cx.listener(|this, _: &crate::manuscript::ShowInFolder, _, cx| {
             if let Some(item) = this.selected.clone() {
@@ -192,13 +133,11 @@ impl Corkboard {
         .on_action(cx.listener(|this, _: &EditTitle, window, cx| this.edit_title(window, cx)))
         .on_action(cx.listener(|this, _: &StopEditing, window, cx| this.cancel_editing(window, cx)))
         .on_action(cx.listener(|this, _: &GoToParent, _, cx| this.go_to_parent(cx)))
-        .on_action(cx.listener(|this, _: &ExpandAll, _, cx| this.expand_all(cx)))
-        .on_action(cx.listener(|this, _: &CollapseAll, _, cx| this.collapse_all(cx)))
-        .on_action(cx.listener(|this, _: &ToggleSectionCollapse, _, cx| this.toggle_current_section_collapse(cx)))
         .on_action(
             cx.listener(|this, _: &crate::manuscript::ChooseContent, window, cx| this.show(Kind::Content, window, cx)),
         )
         .on_action(cx.listener(|this, _: &FilterScenes, window, cx| this.show(Kind::Filters, window, cx)))
+        .on_action(cx.listener(|this, _: &crate::manuscript::ToggleUnplaced, _, cx| this.toggle_unplaced(cx)))
         .on_action(cx.listener(|this, _: &ChooseCardDetails, window, cx| this.show(Kind::Details, window, cx)))
         .on_action(cx.listener(|_, _: &ClearFilters, _, cx| cx.emit(StoryEvent::FilterScenes(Filters::default()))))
         .on_action(cx.listener(|this, _: &SelectAllCards, _, cx| this.select_all_visible(cx)))
@@ -276,26 +215,22 @@ impl Render for Corkboard {
             .child(board_body);
         let popup = self.dropdown.as_ref().and_then(|menu| match menu.kind {
             Kind::Content => Some((menu.kind, self.controls().menu(menu, cx))),
-            Kind::Filters => Some((menu.kind, self.manuscript.filter_menu(menu, cx))),
+            Kind::Filters => Some((menu.kind, self.manuscript.filter_menu(controls::FilterScope::planning(self.unplaced), menu, cx))),
             Kind::Details => Some((menu.kind, self.details_menu(menu, cx))),
             Kind::Options => Some((menu.kind, self.options_menu(menu, cx))),
             Kind::Heading(_) | Kind::Columns => None,
         });
-        let foldable = self.foldable_section_ids();
-        let has_sections = !self.manuscript.planning.filters.active() && !foldable.is_empty();
-        let any_collapsed = has_sections && foldable.iter().any(|id| self.collapsed.contains(id));
-        let any_expanded = has_sections && foldable.iter().any(|id| !self.collapsed.contains(id));
         let header = controls::Header {
+            unplaced: self.unplaced,
             width: self.width.get(),
             has_columns: false,
             legend: self.legend,
-            has_sections,
-            any_collapsed,
-            any_expanded,
+            has_sections: false,
+            any_collapsed: false,
+            any_expanded: false,
             popup,
             view_options: Some(self.view_options_button(cx)),
             content: self.controls().label(),
-            level_switcher: self.controls().switcher(cx),
         };
         let theme = cx.theme();
         v_flex()

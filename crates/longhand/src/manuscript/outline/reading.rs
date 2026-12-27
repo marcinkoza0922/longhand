@@ -1,5 +1,4 @@
-//! The reading outline. A heading locates the rows below it. Only rows at
-//! the chosen level show text and a length relative to their peers.
+//! The reading outline, with a disclosure for each nonempty folder.
 
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -14,19 +13,17 @@ use crate::manuscript::overview::Body;
 impl OutlineView {
     pub(super) fn reading_row(&self, ix: usize, focused: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
         let book = &self.manuscript;
-        let (target, title, number, synopsis, content, count, section, heading) = match self.rows.get(ix)? {
+        let (target, title, synopsis, content, count, section, depth) = match self.rows.get(ix)? {
             Line::Section(index) => {
                 let s = book.sections.get(*index)?;
-                let heading = self.overview.level(book) != Some(&s.level);
                 (
                     ItemRef::Section(s.id.clone()),
                     &s.title,
-                    s.number,
                     &s.synopsis,
                     self.overview.section(book, s),
-                    s.words,
+                    s.draft_words,
                     Some(s),
-                    heading,
+                    s.depth,
                 )
             }
             Line::Scene(index) => {
@@ -34,12 +31,11 @@ impl OutlineView {
                 (
                     ItemRef::Scene(s.id().clone()),
                     &s.label,
-                    s.index_in_section,
                     &s.meta.synopsis,
                     self.overview.scene(book, s),
                     s.words,
                     None,
-                    false,
+                    s.depth,
                 )
             }
             Line::Unplaced(_) | Line::Gap(_) => return None,
@@ -56,23 +52,9 @@ impl OutlineView {
         let theme = cx.theme();
         let (muted, hover, active, border, primary, tint) =
             (theme.muted_foreground, theme.list_hover, theme.list_active, theme.border, theme.primary, theme.muted);
-        let marker = if heading && !book.planning.filters.active() {
-            let folded = self.is_collapsed(id);
-            let id = id.clone();
-            div()
-                .id(SharedString::from(format!("outline-toggle-{id}")))
-                .debug_selector(|| format!("outline-toggle-{id}"))
-                .cursor_pointer()
-                .child(Icon::new(if folded { IconName::ChevronRight } else { IconName::ChevronDown }).xsmall())
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    cx.stop_propagation();
-                    this.focus.focus(window, cx);
-                    this.toggle_collapsed(&id, cx);
-                }))
-                .into_any_element()
-        } else {
-            div().child(number.to_string()).into_any_element()
-        };
+        let marker = h_flex().flex_none().gap_1()
+            .child(section.map_or_else(|| div().w(px(18.)).into_any_element(), |s| self.disclosure(s, cx)))
+            .child(Icon::new(if section.is_some() { IconName::Folder } else { IconName::FileText }).xsmall());
         let title_el = if let Some(e) = editing.filter(|e| e.column == Column::Title) {
             e.render("Title", cx)
         } else {
@@ -86,7 +68,7 @@ impl OutlineView {
         };
         let text = if let Some(e) = editing.filter(|e| e.column == Column::Synopsis) {
             Some(e.render("Synopsis", cx))
-        } else if heading || compact {
+        } else if compact {
             None
         } else if matches!(content, Body::Synopsis) {
             let empty = synopsis.is_empty();
@@ -118,7 +100,7 @@ impl OutlineView {
             .text_xs()
             .text_color(muted)
             .child(words(count))
-            .when(!heading && !compact && self.longest > 0, |d| {
+            .when(!compact && self.longest > 0, |d| {
                 d.child(
                     div()
                         .w_20()
@@ -128,7 +110,7 @@ impl OutlineView {
                         .child(div().h_full().rounded_full().w(relative(ratio)).bg(primary.opacity(0.52))),
                 )
             })
-            .when(!compact && !heading, |d| d.children(summary));
+            .when(!compact, |d| d.children(summary));
         let delete_id = match &target {
             ItemRef::Section(_) => key.clone(),
             ItemRef::Scene(_) => format!("scene-{key}"),
@@ -138,7 +120,7 @@ impl OutlineView {
             .gap_0p5()
             .when(!selected, |r| r.invisible().group_hover(group.clone(), |s| s.visible()))
             .when_some(section, |r, s| {
-                r.children(controls::section_add_button(&s.id, &s.child_levels, cx))
+                r.child(controls::section_add_button(&s.id, cx))
                     .child(controls::drill_button(&s.id, &s.title, cx))
             })
             .child(controls::delete_button(&delete_id, format!("Delete {title}"), target.to_binder(), cx));
@@ -152,8 +134,9 @@ impl OutlineView {
                 .text_sm()
                 .gap_3()
                 .pr_4()
+                .pl(px(f32::lossy_from(depth) * 16.).min(self.viewport / 4.))
                 .map(|d| {
-                    if heading {
+                    if section.is_some() {
                         d.bg(tint.opacity(0.42)).py_1p5()
                     } else if compact {
                         d.py_1()

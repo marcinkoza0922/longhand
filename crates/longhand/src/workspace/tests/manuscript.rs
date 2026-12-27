@@ -3,6 +3,7 @@
 
 mod continuity;
 mod corkboard;
+mod hierarchy;
 mod outlining;
 mod overview;
 mod planning;
@@ -146,26 +147,24 @@ fn card_details_leads_to_settings_before_the_first_field(cx: &mut TestAppContext
 fn moves_between_cards_and_opens_one(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     novel.keys("ctrl-alt-v c");
-    novel.click("board-level-scenes");
     novel.keys("right");
     assert_eq!(novel.selected(), Some(scene("harbour")));
-    novel.keys("down");
-    assert_eq!(novel.selected(), Some(scene("storm")), "a shorter row: its last card");
-    novel.keys("up home");
+    novel.keys("backspace right enter");
+    assert_eq!(novel.selected(), Some(scene("storm")));
+    novel.keys("backspace left enter");
+    novel.keys("home");
     assert_eq!(novel.selected(), Some(scene("untitled-scene")));
-    novel.keys("right");
-    novel.keys("enter");
+    novel.keys("right enter");
     assert_eq!(novel.at().0, Some(scene("harbour")));
     novel.keys("alt-left");
-    assert_eq!(novel.at().0, Some(BinderRef::Manuscript(ManuscriptView::Corkboard)), "Back to the board");
-    assert_eq!(novel.selected(), Some(BinderRef::Section(slug("chapter-1"))));
+    assert_eq!(novel.at().0, Some(BinderRef::Section(slug("chapter-1"))), "Back to the board");
+    assert_eq!(novel.selected(), Some(scene("harbour")));
 }
 
 #[gpui::test]
 fn a_scene_selected_on_the_board_opens_from_the_binder(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     novel.keys("ctrl-alt-v c");
-    novel.click("board-level-scenes");
     novel.keys("right");
     novel.click("binder-scene:harbour");
     assert_eq!(novel.at().0, Some(scene("harbour")));
@@ -175,7 +174,6 @@ fn a_scene_selected_on_the_board_opens_from_the_binder(cx: &mut TestAppContext) 
 fn writes_a_synopsis_on_its_card(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     novel.keys("ctrl-alt-v c");
-    novel.click("board-level-scenes");
     novel.keys("right space");
     // Letters, spaces and the like are text there, not the board's keys.
     novel.type_text("The ship is late.");
@@ -183,23 +181,25 @@ fn writes_a_synopsis_on_its_card(cx: &mut TestAppContext) {
     assert_eq!(novel.meta("harbour").synopsis, "The ship is late.");
     novel.keys("left");
     assert_eq!(novel.selected(), Some(scene("untitled-scene")), "the keyboard is back on the board");
+    novel.keys("backspace right enter");
     novel.click("card-synopsis-storm");
     novel.type_text("Rain.");
     // One that has a synopsis is selected first, then edited.
+    novel.keys("escape backspace left enter");
+    novel.keys("home");
     novel.click("card-synopsis-harbour");
-    novel.keys("right left");
+    assert_eq!(novel.selected(), Some(scene("harbour")));
     novel.click("card-synopsis-harbour");
     novel.type_text(" And early.");
     assert_eq!(novel.meta("harbour").synopsis, "The ship is late. And early.");
     assert_eq!(novel.meta("storm").synopsis, "Rain.");
-    assert_eq!(novel.at().0, Some(BinderRef::Manuscript(ManuscriptView::Corkboard)), "saving doesn't leave the board");
+    assert_eq!(novel.at().0, Some(BinderRef::Section(slug("chapter-1"))), "saving doesn't leave the board");
 }
 
 #[gpui::test]
 fn moves_a_card_with_the_keyboard_and_the_mouse(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     novel.keys("ctrl-alt-v c");
-    novel.click("drill-chapter-1");
     novel.keys("home right alt-up");
     assert_eq!(novel.order(), ["harbour", "untitled-scene", "storm"]);
     assert_eq!(novel.selected(), Some(scene("harbour")));
@@ -212,7 +212,6 @@ fn moves_a_card_with_the_keyboard_and_the_mouse(cx: &mut TestAppContext) {
 fn a_new_scene_is_described_where_it_was_made(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     novel.keys("ctrl-alt-v c");
-    novel.click("board-level-scenes");
     novel.keys("ctrl-n enter");
     novel.type_text("A letter comes.");
     assert_eq!(novel.order(), ["untitled-scene", "untitled-scene-2", "harbour", "storm"]);
@@ -289,19 +288,19 @@ fn explicit_save_commits_an_outline_cell(cx: &mut TestAppContext) {
     novel.keys("ctrl-s");
     assert!(!novel.drawn("outline-edit-harbour-Title"));
     assert_eq!(novel.meta("harbour").title, "A new title");
-    assert_eq!(novel.at().0, Some(BinderRef::Manuscript(ManuscriptView::Outline)));
+    assert_eq!(novel.at().0, Some(BinderRef::Section(slug("chapter-1"))));
 }
 
 #[gpui::test]
 fn sorting_the_outline_leaves_the_manuscript_alone(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     let before = novel.order();
-    novel.keys("ctrl-alt-v o s home");
+    novel.keys("ctrl-alt-v o backspace z s home down");
     assert_eq!(novel.selected(), Some(scene("harbour")));
     novel.click("outline-sort-title");
-    novel.keys("home");
+    novel.keys("home down down");
     assert_eq!(novel.selected(), Some(scene("untitled-scene")), "the other way");
-    novel.keys("s home down down down down");
+    novel.keys("s home down down down z down");
     assert_eq!(novel.selected(), Some(scene("storm")), "the manuscript's order again");
     assert_eq!(novel.order(), before);
 }
@@ -310,7 +309,6 @@ fn sorting_the_outline_leaves_the_manuscript_alone(cx: &mut TestAppContext) {
 fn the_inspector_and_the_views_show_the_same(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     novel.keys("ctrl-alt-v c");
-    novel.click("board-level-scenes");
     novel.keys("right f2");
     novel.type_text("Quay");
     novel.keys("enter");
@@ -324,12 +322,11 @@ fn the_inspector_and_the_views_show_the_same(cx: &mut TestAppContext) {
 fn deleting_a_card_selects_the_next(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     novel.keys("ctrl-alt-v c");
-    novel.click("board-level-scenes");
     novel.keys("right delete");
     assert_eq!(novel.order(), ["untitled-scene", "harbour", "storm"]);
     novel.keys("enter");
     assert_eq!(novel.order(), ["untitled-scene", "storm"]);
-    assert_eq!(novel.selected(), Some(scene("storm")));
+    assert_eq!(novel.selected(), Some(scene("untitled-scene")));
     novel.click("undo-binder");
     assert_eq!(novel.order(), ["untitled-scene", "harbour", "storm"]);
     assert_eq!(novel.selected(), Some(scene("harbour")));
@@ -342,8 +339,7 @@ fn planning_views_confirm_and_undo_with_the_keyboard(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     let original = novel.order();
     novel.keys("ctrl-alt-v c");
-    novel.click("board-level-scenes");
-    for keys in ["right", "ctrl-alt-v o home down down"] {
+    for keys in ["right", "ctrl-alt-v o home down"] {
         novel.keys(keys);
         assert_eq!(novel.selected(), Some(scene("harbour")));
         novel.keys("delete");
@@ -457,7 +453,7 @@ fn reads_the_whole_novel(cx: &mut TestAppContext) {
     assert!(cursor > 0, "at the paragraph at the top of the page");
     // The other views show the scene read, and reading starts at the one selected.
     novel.keys("ctrl-alt-v c");
-    novel.click("board-level-scenes");
+    novel.keys("backspace end enter");
     novel.keys("end ctrl-alt-v r");
     assert_eq!(top(&mut novel).as_deref(), Some("storm"));
 }

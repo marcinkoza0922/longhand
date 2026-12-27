@@ -501,7 +501,7 @@ Between appearances, the line shows how many scenes and words the reader
 passes over when the count fits. Select the thread title for the longest gap
 by words, the last scene and the sections the thread skips. These figures
 cover the whole manuscript or the section you opened. Unplaced scenes
-appear at the end and don’t count toward distances. The [filters](planning.md#filtering-scenes)
+appear at the end and don’t count toward distances. The [filters](planning.md#filtering-items)
 you use here also apply on the corkboard and outline. Filtered scenes
 keep their space. Choose **Clear** to see them again.
 

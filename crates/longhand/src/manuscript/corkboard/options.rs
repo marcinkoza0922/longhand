@@ -5,7 +5,7 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 use longhand_core::scene::SceneStatus;
 
-use super::{BoardChoice, Corkboard};
+use super::Corkboard;
 use crate::manuscript::dropdown::{Dropdown, Host as _, Kind, Row};
 use crate::manuscript::model::SceneRow;
 use crate::story::StoryEvent;
@@ -219,8 +219,6 @@ pub(super) fn card_stripe(scene: &SceneRow, mode: ColorBy, cx: &App) -> Option<H
 
 #[derive(Clone)]
 pub(super) enum OptionAction {
-    Contents,
-    Level(Option<longhand_core::Slug>),
     Size(CardSize),
     Color(ColorBy),
     Group(GroupBy),
@@ -238,23 +236,9 @@ impl Corkboard {
     /// and card details.
     pub(super) fn options_menu(&self, menu: &Dropdown, cx: &mut Context<Self>) -> AnyElement {
         let mut rows = Vec::new();
-        if self.structured_rows() {
-            let mut row = Row::new("Show Contents", OptionAction::Contents).checked(self.showing_contents());
-            row.detail = "Cards".into();
-            rows.push(row);
-            let active_level = self.active_card_level().cloned();
-            for entry in &self.manuscript.board_levels {
-                let mut row = Row::new(format!("Show {}", entry.plural), OptionAction::Level(entry.level.clone()))
-                    .checked(!self.showing_contents() && active_level == entry.level);
-                row.detail = "Cards".into();
-                rows.push(row);
-            }
-        }
-        let had_levels = !rows.is_empty();
-        for (ix, size) in [CardSize::Compact, CardSize::Medium, CardSize::Large].into_iter().enumerate() {
+        for size in [CardSize::Compact, CardSize::Medium, CardSize::Large] {
             let mut row = Row::new(format!("{} cards", size.label()), OptionAction::Size(size)).checked(self.size == size);
             row.detail = "Size".into();
-            row.separator = had_levels && ix == 0;
             rows.push(row);
         }
         for (ix, layout) in [LayoutMode::Grid, LayoutMode::Columns].into_iter().enumerate() {
@@ -294,8 +278,6 @@ impl Corkboard {
             rows,
             |this, action, window, cx| {
                 match action {
-                    OptionAction::Contents => this.set_card_level(BoardChoice::Contents, cx),
-                    OptionAction::Level(level) => this.set_card_level(BoardChoice::Level(level), cx),
                     OptionAction::Size(size) => this.set_card_size(size, cx),
                     OptionAction::Color(color) => {
                         this.color_by = color;

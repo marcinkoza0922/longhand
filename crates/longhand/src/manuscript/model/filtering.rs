@@ -1,25 +1,49 @@
-//! The corkboard and outline look through the same filter and respect collapsed
-//! sections. Keep indices in the full manuscript so moving a card still
-//! accounts for hidden ones.
+//! Shared criteria and projections for the planning views and thread graph.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 
+use longhand_core::structure::CollationHint;
 use longhand_core::Slug;
+
+use super::super::ItemRef;
 use longhand_core::scene::SceneStatus;
 
-use super::{Line, Manuscript, SceneRow, ThreadMark};
+use super::{Line, Manuscript, SceneRow, SectionRow, ThreadMark};
 
 /// Shared for as long as this project is open.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Planning {
     pub filters: Filters,
     pub highlighted: std::collections::BTreeSet<Slug>,
-    /// Keep the scene until the writer leaves the inspector's synopsis field.
-    pub editing_synopsis: Option<Slug>,
+    /// Keep the item until the writer leaves the inspector's synopsis field.
+    pub editing_synopsis: Option<ItemRef>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HintFilter {
+    Unassigned,
+    Assigned(CollationHint),
+}
+
+impl HintFilter {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Unassigned => "No hint",
+            Self::Assigned(hint) => hint.name(),
+        }
+    }
+
+    fn matches(self, hint: Option<CollationHint>) -> bool {
+        match self {
+            Self::Unassigned => hint.is_none(),
+            Self::Assigned(assigned) => hint == Some(assigned),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Filters {
+    pub hint: Option<HintFilter>,
     pub pov: Option<Slug>,
     pub thread: Option<Slug>,
     pub status: Option<SceneStatus>,
@@ -32,10 +56,17 @@ impl Filters {
     }
 
     pub fn matches(&self, scene: &SceneRow) -> bool {
-        self.pov.as_ref().is_none_or(|id| Some(id) == scene.meta.pov.as_ref())
+        self.hint.is_none_or(|hint| hint.matches(scene.hint))
+            && self.pov.as_ref().is_none_or(|id| Some(id) == scene.meta.pov.as_ref())
             && self.thread.as_ref().is_none_or(|id| scene.threads.iter().any(|t| t.id == *id))
             && self.status.is_none_or(|status| scene.meta.status == status)
             && (!self.missing_synopsis || scene.meta.synopsis.trim().is_empty())
+    }
+
+    pub(in crate::manuscript) fn matches_folder(&self, folder: &SectionRow) -> bool {
+        self.pov.is_none() && self.thread.is_none() && self.status.is_none()
+            && self.hint.is_none_or(|hint| hint.matches(folder.hint))
+            && (!self.missing_synopsis || folder.synopsis.trim().is_empty())
     }
 
     pub fn toggle_thread(&mut self, id: &Slug) {
@@ -63,78 +94,87 @@ impl Manuscript {
     /// writer while typing, even across autosaves.
     pub fn visible(&self, scene: &SceneRow, editing: Option<&Slug>) -> bool {
         Some(scene.id()) == editing
-            || Some(scene.id()) == self.planning.editing_synopsis.as_ref()
+            || matches!(&self.planning.editing_synopsis, Some(ItemRef::Scene(id)) if id == scene.id())
             || self.planning.filters.matches(scene)
     }
 
-    /// In manuscript order, hiding descendants of `collapsed` sections when
-    /// unfiltered, or showing just the sections leading to matching scenes
-    /// when a filter is active.
-    pub fn visible_lines(&self, editing: Option<&Slug>, collapsed: &HashSet<Slug>) -> Vec<Line> {
-        if !self.planning.filters.active() {
-            if collapsed.is_empty() {
-                return self.lines.clone();
-            }
-            let mut out = Vec::with_capacity(self.lines.len());
-            let mut hidden_below: Option<usize> = None;
-            for line in &self.lines {
-                match line {
-                    Line::Section(ix) => {
-                        let Some(sec) = self.sections.get(*ix) else { continue };
-                        if hidden_below.is_some_and(|d| sec.depth > d) {
-                            continue;
-                        }
-                        hidden_below = collapsed.contains(&sec.id).then_some(sec.depth);
-                        out.push(Line::Section(*ix));
-                    }
-                    Line::Scene(ix) => {
-                        let Some(scene) = self.scenes.get(*ix) else { continue };
-                        if hidden_below.is_some_and(|d| scene.depth > d) {
-                            continue;
-                        }
-                        out.push(Line::Scene(*ix));
-                    }
-                    Line::Unplaced(heading) => {
-                        hidden_below = None;
-                        out.push(Line::Unplaced(heading.clone()));
-                    }
-                    Line::Gap(_) => {}
-                }
-            }
-            return out;
-        }
+    pub fn has_unplaced(&self) -> bool {
+        self.lines.iter().any(|line| matches!(line, Line::Unplaced(_)))
+    }
+
+    pub fn is_unplaced(&self, item: &ItemRef) -> bool {
+        matches!(item, ItemRef::Scene(id) if self.scene(id).is_some_and(|scene| scene.document.is_none()))
+    }
+
+    pub fn unplaced_lines(&self, editing: Option<&ItemRef>) -> Vec<Line> {
+        let editing_scene = match editing {
+            Some(ItemRef::Scene(id)) => Some(id),
+            Some(ItemRef::Section(_)) | None => None,
+        };
+        self.scenes.iter().enumerate()
+            .filter(|(_, scene)| scene.document.is_none() && self.visible(scene, editing_scene))
+            .map(|(ix, _)| Line::Scene(ix))
+            .collect()
+    }
+
+    pub fn match_count(&self, filters: &Filters) -> usize {
+        self.sections.iter().filter(|folder| filters.matches_folder(folder)).count()
+            + self.scenes.iter().filter(|scene| scene.document.is_some() && filters.matches(scene)).count()
+    }
+
+    pub fn filtered_outline(&self, editing: Option<&ItemRef>) -> Vec<Line> {
+        self.filtered_lines(editing, true)
+    }
+
+    pub fn filtered_cards(&self, editing: Option<&ItemRef>) -> Vec<Line> {
+        self.filtered_lines(editing, false)
+    }
+
+    /// Defer ancestor rows until a match needs them. Emit a matching folder
+    /// once, even when its children also match. Gaps count prose only.
+    fn filtered_lines(&self, editing: Option<&ItemRef>, context: bool) -> Vec<Line> {
         let mut lines = Vec::new();
-        let mut pending_headings: Vec<(usize, Line)> = Vec::new();
+        let mut pending = Vec::new();
         let mut gap = Gap::default();
+        let mut seen_document = false;
         for line in &self.lines {
             match line {
                 Line::Section(ix) => {
-                    let Some(sec) = self.sections.get(*ix) else { continue };
-                    while pending_headings.last().is_some_and(|(depth, _)| *depth >= sec.depth) {
-                        pending_headings.pop();
+                    let Some(folder) = self.sections.get(*ix) else { continue };
+                    while pending.last().is_some_and(|(depth, _)| *depth >= folder.depth) {
+                        pending.pop();
                     }
-                    pending_headings.push((sec.depth, Line::Section(*ix)));
-                }
-                Line::Unplaced(heading) => {
-                    pending_headings.clear();
-                    pending_headings.push((0, Line::Unplaced(heading.clone())));
+                    let editing_folder = matches!(editing, Some(ItemRef::Section(id)) if *id == folder.id);
+                    let inspecting = matches!(&self.planning.editing_synopsis, Some(ItemRef::Section(id)) if *id == folder.id);
+                    if editing_folder || inspecting || self.planning.filters.matches_folder(folder) {
+                        lines.extend(pending.drain(..).map(|(_, line)| line));
+                        lines.push(line.clone());
+                    } else if context {
+                        pending.push((folder.depth, line.clone()));
+                    }
                 }
                 Line::Scene(ix) => {
                     let Some(scene) = self.scenes.get(*ix) else { continue };
-                    if !self.visible(scene, editing) {
-                        if !lines.is_empty() && scene.section.is_some() {
+                    let editing_scene = match editing {
+                        Some(ItemRef::Scene(id)) => Some(id),
+                        Some(ItemRef::Section(_)) | None => None,
+                    };
+                    if !self.visible(scene, editing_scene) {
+                        if seen_document {
                             gap.scenes += 1;
                             gap.words += scene.words;
                         }
                         continue;
                     }
-                    if gap.scenes > 0 && scene.section.is_some() {
+                    if gap.scenes > 0 {
                         lines.push(Line::Gap(gap));
                     }
                     gap = Gap::default();
-                    lines.extend(pending_headings.drain(..).map(|(_, l)| l));
-                    lines.push(Line::Scene(*ix));
+                    seen_document = true;
+                    lines.extend(pending.drain(..).map(|(_, line)| line));
+                    lines.push(line.clone());
                 }
+                Line::Unplaced(_) => break,
                 Line::Gap(_) => {}
             }
         }
@@ -150,6 +190,26 @@ mod tests {
 
     fn slug(s: &str) -> Slug {
         Slug::new(s).unwrap()
+    }
+
+    #[test]
+    fn hints_and_missing_synopses_match_only_each_items_own_metadata() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut project = crate::manuscript::model::tests::mixed_tree(&dir.path().join("novel"));
+        project.set_section_synopsis(&slug("b"), "A turn").unwrap();
+        let mut book = Manuscript::of(&project, &Pending::new());
+        let filters = &mut book.planning.filters;
+        filters.hint = Some(HintFilter::Assigned(CollationHint::Scene));
+        filters.missing_synopsis = true;
+        let editing = ItemRef::Section(slug("b"));
+        let items = |lines: Vec<Line>| lines.iter().filter_map(|line| book.line_item(line)).collect::<Vec<_>>();
+        let q = ItemRef::Scene(slug("q"));
+        assert_eq!(items(book.filtered_cards(None)), std::slice::from_ref(&q));
+        assert_eq!(items(book.filtered_cards(Some(&editing))), [editing.clone(), q.clone()]);
+        assert_eq!(items(book.filtered_outline(Some(&editing))), [ItemRef::Section(slug("a")), editing, q]);
+        book.planning.filters.missing_synopsis = false;
+        book.planning.filters.status = Some(SceneStatus::Draft);
+        assert_eq!(book.match_count(&book.planning.filters), 1);
     }
 
     #[test]
@@ -176,10 +236,10 @@ mod tests {
             }
         }
         let mut book = Manuscript::of(&project, &pending);
-        let full = book.lines.clone();
+
         book.planning.filters.status = Some(SceneStatus::Revised);
         let listed = book
-            .visible_lines(None, &HashSet::new())
+            .filtered_outline(None)
             .into_iter()
             .map(|line| match line {
                 Line::Section(ix) => book.sections[ix].title.clone(),
@@ -201,12 +261,10 @@ mod tests {
                 "Section 11",
                 "Scene 116",
                 "Scene 117",
-                "Unplaced",
-                "Scene 119",
+
             ]
         );
-        book.planning.filters = Filters::default();
-        assert_eq!(book.visible_lines(None, &HashSet::new()), full);
+        assert_eq!(book.unplaced_lines(None).len(), 1);
     }
 
     #[test]
@@ -220,9 +278,9 @@ mod tests {
         let act2 = project.create_section(&slug("act"), "Act 2", None).unwrap();
         let book = Manuscript::of(&project, &Pending::new());
 
-        let collapsed = HashSet::from([act1]);
+
         let listed: Vec<String> = book
-            .visible_lines(None, &collapsed)
+            .outline_lines(&Default::default())
             .into_iter()
             .map(|line| match line {
                 Line::Section(ix) => book.sections[ix].title.clone(),

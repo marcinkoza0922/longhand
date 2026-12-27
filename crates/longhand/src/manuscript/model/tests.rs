@@ -75,7 +75,7 @@ pub(crate) fn mixed_tree(path: &std::path::Path) -> Project {
     project.place_scene(&unplaced, None).unwrap();
     project.delete_section(&initial).unwrap();
     let a = project.new_folder("A", None, None, None).unwrap();
-    let b = project.new_folder("B", Some(&a), None, None).unwrap();
+    let b = project.new_folder("B", Some(&a), None, Some(CollationHint::Scene)).unwrap();
     let c = project.new_folder("C", None, None, None).unwrap();
     let _e = project.new_folder("E", None, None, None).unwrap();
     for (title, parent, index) in [
@@ -89,7 +89,12 @@ pub(crate) fn mixed_tree(path: &std::path::Path) -> Project {
         ("f", Some(&c), None),
         ("r", None, None),
     ] {
-        project.new_document(title, parent, index, None, "One word", |_| {}).unwrap();
+        let hint = match title {
+            "p" => Some(CollationHint::Chapter),
+            "q" => Some(CollationHint::Scene),
+            _ => None,
+        };
+        project.new_document(title, parent, index, hint, "One word", |_| {}).unwrap();
     }
     project.set_section_excluded(&b, true).unwrap();
     let q = project.structure.section_of(&slug("q")).unwrap().id.clone();
@@ -121,7 +126,23 @@ fn contents_follow_direct_binder_children_across_reopen() {
             assert_eq!(titles, expected);
         }
         let folder = root.section(&a).unwrap();
-        assert_eq!(folder.level, inside.section(&b).unwrap().level);
+        assert_eq!(folder.hint, None);
+        assert_eq!(inside.section(&b).unwrap().hint, Some(CollationHint::Scene));
+        assert_eq!(root.scene(&slug("p")).unwrap().hint, Some(CollationHint::Chapter));
+        assert_eq!(root.scene(&slug("q")).unwrap().hint, Some(CollationHint::Scene));
+        assert_eq!(root.outline_lines(&Default::default()), root.contents);
+        for (expanded, expected) in [
+            (["a"].into_iter().map(slug).collect(), "pAaBdqCEr"),
+            (["a", "b"].into_iter().map(slug).collect(), "pAaBbcdqCEr"),
+            (["b"].into_iter().map(slug).collect(), "pAqCEr"),
+        ] {
+            let titles: String = root.outline_lines(&expanded).iter().map(|line| match line {
+                Line::Section(i) => root.sections[*i].title.as_str(),
+                Line::Scene(i) => root.scenes[*i].meta.title.as_str(),
+                Line::Gap(_) | Line::Unplaced(_) => panic!("unexpected heading"),
+            }).collect();
+            assert_eq!(titles, expected);
+        }
         assert_eq!(folder.synopsis, if pass == 0 { "" } else { "A synopsis" });
         assert_eq!((folder.child_count, folder.draft_words), (3, 4));
         assert!(inside.section(&b).unwrap().excluded);
@@ -131,7 +152,6 @@ fn contents_follow_direct_binder_children_across_reopen() {
         assert_eq!(q.parent, None);
         assert_eq!(root.scene(&unplaced).unwrap().document, None);
         assert!(empty.parent_crumb().is_some());
-        assert!(!empty.scope_child_levels.is_empty());
         if pass == 0 {
             project.set_section_synopsis(&a, "A synopsis").unwrap();
             project = Project::open(&path).unwrap();

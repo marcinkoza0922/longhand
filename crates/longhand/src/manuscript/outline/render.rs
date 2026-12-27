@@ -105,6 +105,11 @@ impl OutlineView {
     }
 
     fn render_row(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let row = self.row_content(ix, window, cx);
+        self.drag_row(ix, row, cx)
+    }
+
+    fn row_content(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let focused = self.focus.is_focused(window);
         if !self.table
             && let Some(row) = self.reading_row(ix, focused, cx)
@@ -179,7 +184,8 @@ impl OutlineView {
                             this.select(Some(target.clone()), cx);
                             let twice = event.click_count() == 2;
                             match column {
-                                Column::Title | Column::Words if twice => this.open(cx),
+                                Column::Title if twice => this.edit_cell(window, cx),
+                                Column::Words if twice => this.open(cx),
                                 Column::Title | Column::Words => {}
                                 Column::Status
                                 | Column::Pov
@@ -215,11 +221,7 @@ impl OutlineView {
         let text = |text: String| div().min_w_0().when(!wrap, |cell| cell.truncate()).child(text);
         match column {
             Column::Title => {
-                let indent = if self.sort.is_none() {
-                    px(f32::lossy_from(scene.depth) * INDENT + 18.)
-                } else {
-                    px(0.)
-                };
+                let indent = px(f32::lossy_from(scene.depth) * INDENT).min(self.width(Column::Title) / 3.) + px(18.);
                 let row_bg = if selected { theme.list_active } else { theme.background };
                 let del = div()
                     .absolute()
@@ -243,6 +245,7 @@ impl OutlineView {
                     .min_w_0()
                     .pl(indent)
                     .items_center()
+                    .child(Icon::new(IconName::FileText).xsmall().text_color(muted))
                     .gap_1()
                     .child(
                         v_flex()
@@ -256,7 +259,7 @@ impl OutlineView {
                                         .text_color(muted)
                                         .id(SharedString::from(format!("chapter-{}", scene.id())))
                                         .debug_selector(|| format!("outline-chapter-{}", scene.id()))
-                                        .when_some(scene.section.clone(), |chapter, id| {
+                                        .when_some(scene.parent.clone(), |chapter, id| {
                                             chapter
                                                 .cursor_pointer()
                                                 .hover(|s| s.underline())
@@ -313,15 +316,16 @@ impl Render for OutlineView {
         let error = self.edit_error.clone();
         let popup = self.dropdown.as_ref().and_then(|menu| match menu.kind {
             Kind::Content => Some((menu.kind, self.controls().menu(menu, cx))),
-            Kind::Filters => Some((menu.kind, self.manuscript.filter_menu(menu, cx))),
+            Kind::Filters => Some((menu.kind, self.manuscript.filter_menu(controls::FilterScope::planning(self.unplaced), menu, cx))),
             Kind::Columns => Some((menu.kind, self.column_menu(menu, cx))),
             Kind::Heading(_) | Kind::Details | Kind::Options => None,
         });
         let foldable = self.foldable();
         let has_sections = !foldable.is_empty();
-        let any_collapsed = foldable.iter().any(|s| self.collapsed.contains(s));
-        let any_expanded = foldable.iter().any(|s| !self.collapsed.contains(s));
+        let any_collapsed = foldable.iter().any(|s| self.is_collapsed(s));
+        let any_expanded = foldable.iter().any(|s| !self.is_collapsed(s));
         let header = controls::Header {
+            unplaced: self.unplaced,
             width: self.viewport,
             has_columns: self.table,
             legend: self.legend,
@@ -331,7 +335,6 @@ impl Render for OutlineView {
             popup,
             view_options: None,
             content: self.controls().label(),
-            level_switcher: self.controls().switcher(cx),
         };
         let sort = self.sort.filter(|_| self.table).map(|sort| {
             let arrow = if sort.descending { "↓" } else { "↑" };
@@ -382,6 +385,8 @@ impl Render for OutlineView {
             .id("outline")
             .debug_selector(|| "outline".into())
             .track_focus(&self.focus)
+            .on_drag_move(cx.listener(|this, _: &DragMoveEvent<super::dragging::RowDrag>, _, cx| this.clear_insertion(cx)))
+            .on_drop(cx.listener(|this, _: &super::dragging::RowDrag, _, cx| this.clear_insertion(cx)))
             .when(self.editing.is_none() && self.dropdown.is_none(), |this| this.key_context(CONTEXT))
             .size_full()
             .relative()

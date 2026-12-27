@@ -2,7 +2,7 @@
 
 The [novelist’s review](novelist-review.md#where-did-the-subplot-go) asks
 how far a reader goes between glimpses of a subplot. The
-[corkboard and outline](../ui/views/manuscript.md#filtering-scenes)
+[corkboard and outline](../ui/views/manuscript.md#filtering-items)
 answer the same question with cards or rows.
 
 In *Harbour*, open the corkboard and pick **Draft** from Filter. Between

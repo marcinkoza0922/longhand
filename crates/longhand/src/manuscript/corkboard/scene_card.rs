@@ -4,7 +4,7 @@
 //! goal progress bar.
 
 use gpui_kit::component::menu::ContextMenuExt as _;
-use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -138,6 +138,7 @@ impl Corkboard {
                     .w_full()
                     .items_center()
                     .gap_1p5()
+                    .child(Icon::new(IconName::FileText).small().text_color(muted))
                     .when(self.show_numbers, |row| {
                         row.child(
                             div()
@@ -239,7 +240,7 @@ impl Corkboard {
     fn render_synopsis(&self, scene: &SceneRow, cx: &mut Context<Self>) -> AnyElement {
         let id = scene.id().clone();
         let target = ItemRef::Scene(id.clone());
-        let content = if self.showing_contents() { self.overview.contents_body() } else { self.overview.scene(&self.manuscript, scene) };
+        let content = self.overview.scene(&self.manuscript, scene);
         if !matches!(content, crate::manuscript::overview::Body::Synopsis) {
             return content.render(&id, cx);
         }

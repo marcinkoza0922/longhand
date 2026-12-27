@@ -147,6 +147,7 @@ pub(super) struct Dragging {
     pub(super) active: Option<DragKind>,
     pub(super) drop: Option<Drop>,
     scope: Option<Slug>,
+    parent: Option<Slug>,
     pub(super) pointer: Point<Pixels>,
     pub(super) scrolling: Option<Task<()>>,
     /// Card under the stationary pointer after the list scrolls.
@@ -187,6 +188,7 @@ impl Corkboard {
         }
         self.dragging = Dragging {
             scope: self.scope(),
+            parent: self.selected.as_ref().and_then(|item| self.manuscript.placement(item)?.1.cloned()),
             active: Some(kind),
             _escape: Some(escape),
             ..Default::default()
@@ -209,11 +211,12 @@ impl Corkboard {
         };
         let movement = CardMove {
             scope: self.dragging.scope.clone(),
+            parent: self.dragging.parent.clone(),
             sources,
             target,
             after: !before,
         };
-        if self.can_drop(&movement) {
+        if self.can_reorder(&movement) {
             let mark = if before {
                 Mark::Before(movement.target.clone())
             } else {

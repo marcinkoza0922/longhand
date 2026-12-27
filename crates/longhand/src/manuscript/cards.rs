@@ -1,15 +1,13 @@
 //! What the corkboard's cards and the outline's rows draw alike: thread dots,
-//! word counts, and the header's **New scene**.
+//! and word counts.
 
-use gpui_kit::component::button::Button;
-use gpui_kit::component::{Sizable as _, h_flex};
+use gpui_kit::component::h_flex;
 use gpui_kit::*;
 use longhand_core::Slug;
 
 use super::model::ThreadMark;
 use crate::inspector::thousands;
 use crate::story::colors::thread_color;
-use crate::workspace::NewScene;
 
 /// A dot per thread, in its color, with their names in a tooltip.
 pub(super) fn thread_dots(scene: &Slug, threads: &[ThreadMark], cx: &App) -> AnyElement {
@@ -37,17 +35,4 @@ pub(crate) fn words(n: usize) -> String {
 
 pub(super) fn thousands_of(goal: u32) -> String {
     usize::try_from(goal).map_or_else(|_| goal.to_string(), thousands)
-}
-
-/// **New scene** in a view's header: after the selected one. `focus` is the
-/// view's, where the command runs.
-pub(super) fn new_scene_button(focus: &FocusHandle, cx: &App) -> AnyElement {
-    let focus = focus.clone();
-    let button = Button::new("manuscript-new")
-        .xsmall()
-        .outline()
-        .label("New scene…")
-        .tooltip(crate::keys::tooltip("New scene, after the selected one", &NewScene, cx))
-        .on_click(move |_, window, cx| focus.dispatch_action(&NewScene, window, cx));
-    div().debug_selector(|| "manuscript-new".into()).flex_none().child(button).into_any_element()
 }

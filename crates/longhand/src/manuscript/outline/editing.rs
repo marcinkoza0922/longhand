@@ -170,7 +170,7 @@ impl OutlineView {
 
     /// Apply the complete draft exactly once. Re-read the current row so
     /// unrelated metadata changes during editing are preserved.
-    pub(super) fn finish(&mut self, cx: &mut Context<Self>) {
+    pub(in crate::manuscript) fn finish(&mut self, cx: &mut Context<Self>) {
         let Some(edit) = self.editing.take() else { return };
         match self.draft(&edit, cx) {
             Ok(DraftResult::Scene(meta)) => self.apply(*meta, cx),

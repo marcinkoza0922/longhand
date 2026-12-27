@@ -1,5 +1,5 @@
-//! Remember table layout independently of the level and text being read.
-use super::{Choice, Column, Controls, Line, OutlineView, Overview, PlanningView, Sort, StoryEvent};
+//! Remember table layout and text preferences.
+use super::{Choice, Column, Controls, OutlineView, Overview, PlanningView, Sort, StoryEvent};
 use gpui_kit::*;
 use longhand_core::Slug;
 
@@ -17,11 +17,6 @@ impl OutlineView {
         let widths = self.widths.iter().map(|(k, v)| (k.clone(), i64::from(*v).into())).collect();
         state.insert("widths".into(), toml::Value::Table(widths));
         state.insert("wrap".into(), toml::Value::Array(self.wrapped.iter().cloned().map(Into::into).collect()));
-        if !self.collapsed.is_empty() {
-            let mut ids: Vec<String> = self.collapsed.iter().map(ToString::to_string).collect();
-            ids.sort();
-            state.insert("collapsed".into(), toml::Value::Array(ids.into_iter().map(Into::into).collect()));
-        }
         if let Some(sort) = self.sort {
             state.insert("sort".into(), sort.column.key(&self.manuscript).into());
             state.insert("descending".into(), sort.descending.into());
@@ -38,13 +33,6 @@ impl OutlineView {
         let descending = state.get("descending").and_then(toml::Value::as_bool).unwrap_or(false);
         self.sort = column("sort").map(|column| Sort { column, descending });
         self.legend = state.get("legend").and_then(toml::Value::as_bool).unwrap_or_default();
-        self.collapsed = state
-            .get("collapsed")
-            .and_then(toml::Value::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(|v| Slug::new(v.as_str()?).ok())
-            .collect();
         let mut visible = Vec::new();
         if let Some(columns) = state.get("columns").and_then(toml::Value::as_array) {
             visible.extend(columns.iter().filter_map(|key| from_key(key.as_str()?)));
@@ -95,14 +83,7 @@ impl OutlineView {
     }
 
     pub(super) fn controls(&self) -> Controls<'_> {
-        Controls {
-            contents: false,
-            overview: &self.overview,
-            book: &self.manuscript,
-            level: self.overview.level(&self.manuscript),
-            table: self.table,
-            grouped: false,
-        }
+        Controls { overview: &self.overview, book: &self.manuscript, table: self.table }
     }
 
     pub(in crate::manuscript) fn follow(&mut self, overview: Overview, cx: &mut Context<Self>) {
@@ -116,20 +97,6 @@ impl OutlineView {
         }
     }
 
-    pub(super) fn foldable(&self) -> Vec<Slug> {
-        if (self.table && self.sort.is_some()) || self.manuscript.planning.filters.active() {
-            return Vec::new();
-        }
-        let level = self.overview.level(&self.manuscript);
-        self.rows
-            .iter()
-            .filter_map(|l| {
-                let Line::Section(ix) = l else { return None };
-                let s = self.manuscript.sections.get(*ix)?;
-                (self.table || level != Some(&s.level)).then(|| s.id.clone())
-            })
-            .collect()
-    }
 }
 
 impl PlanningView for OutlineView {
@@ -144,40 +111,15 @@ impl PlanningView for OutlineView {
     }
     fn choose(&mut self, choice: Choice, cx: &mut Context<Self>) {
         self.finish(cx);
-        let was_table = self.table;
         self.table = matches!(choice, Choice::Table);
-        let mut map_selection = was_table && !self.table;
         match choice {
-            Choice::Contents => return,
-            Choice::Jump(id) => {
-                self.reveal_section(&id, cx);
-                return;
-            }
             Choice::Table => self.check_columns(),
-            Choice::Text(field) => self.overview.choose_text(self.overview.level(&self.manuscript), field),
-            Choice::Level(level) => {
-                self.overview.choose_level(&self.manuscript, level.as_ref());
-                map_selection = true;
+            Choice::Text(field) => {
+                self.overview.choose_text(field);
+                self.column = Column::Title;
             }
         }
-        if !self.table {
-            self.column = Column::Title;
-        }
-        let next = if map_selection {
-            self.selected.as_ref().and_then(|s| self.manuscript.at_level(s, self.overview.level(&self.manuscript)))
-        } else {
-            self.selected.clone()
-        };
-        if let Some(ref item) = next {
-            for ancestor in self.manuscript.ancestors_of(item) {
-                self.collapsed.remove(&ancestor);
-            }
-        }
-        self.relist();
-        let next = next
-            .filter(|n| self.rows.iter().any(|l| self.item_on(l).as_ref() == Some(n)))
-            .or_else(|| self.rows.iter().find_map(|l| self.item_on(l)));
-        self.select(next, cx);
+        self.rebuild(self.selected_row(), false, cx);
         cx.emit(StoryEvent::StateChanged);
     }
 }

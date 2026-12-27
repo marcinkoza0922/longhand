@@ -56,7 +56,7 @@ fn follows_the_selection_and_opens_evidence_and_fact(cx: &mut TestAppContext) {
     book.click("inspector-tab-story");
     assert!(book.drawn("section-continuity"));
     assert_eq!(answers(&mut book), [Answer::State(KnowledgeState::Suspects), Answer::State(KnowledgeState::Unaware)]);
-    book.keys("ctrl-2 ctrl-alt-v o ctrl-alt-i end");
+    book.keys("ctrl-2 ctrl-alt-v o ctrl-alt-i backspace end z end");
     assert_eq!(book.selected(), Some(scene("storm")));
     assert_eq!(answers(&mut book), [Answer::State(KnowledgeState::Knows)]);
     book.click("evidence-scene:harbour");
@@ -71,7 +71,6 @@ fn preview_cancels_then_confirms_one_undoable_move(cx: &mut TestAppContext) {
     let old = book.order();
     book.keys("ctrl-alt-v c");
     book.keys("ctrl-alt-i");
-    book.click("drill-chapter-1");
     book.keys("home right alt-up");
     assert!(book.drawn("continuity-preview"));
     assert_eq!(book.order(), old);
@@ -94,7 +93,7 @@ fn preview_cancels_then_confirms_one_undoable_move(cx: &mut TestAppContext) {
 fn a_drop_and_move_to_check_the_same_reveal(cx: &mut TestAppContext) {
     let mut book = novel(cx);
     let old = book.order();
-    book.keys("ctrl-alt-v c");
+    book.keys("ctrl-alt-v c backspace");
     let move_chapter = |book: &mut Novel<'_>| {
         super::reorder::drag(book, "card-section-chapter-1", "card-section-chapter-2", true, false);
         assert!(book.drawn("continuity-preview"));
@@ -161,7 +160,6 @@ fn a_different_statement_invalidates_the_move_preview(cx: &mut TestAppContext) {
     let mut book = novel(cx);
     let old = book.order();
     book.keys("ctrl-alt-v c");
-    book.click("drill-chapter-1");
     book.keys("home right alt-up");
     assert!(book.drawn("continuity-preview"));
     book.workspace.update(book.cx, |ws, cx| {

@@ -65,6 +65,7 @@ actions!(
         /// Choose or remove one of the shared filters.
         FilterScenes,
         ClearFilters,
+        ToggleUnplaced,
         ToggleCompactCards,
         /// Make corkboard cards larger or smaller (Compact / Medium / Large).
         CardSizeUp,
@@ -86,11 +87,8 @@ actions!(
         ExpandAll,
         /// Collapse lower levels in the current scope.
         CollapseAll,
-        /// Collapse or expand the selected section (or the section holding the selected card).
+        /// Collapse or expand the selected folder in Outline.
         ToggleSectionCollapse,
-        /// Jump to the previous or next section heading on the corkboard.
-        PrevSection,
-        NextSection,
     ]
 );
 
@@ -195,36 +193,44 @@ impl ManuscriptDoc {
         }
     }
 
-    /// Carry the level and per-level field choices across a change of layout.
+    /// Carry the display preferences and selection across planning layouts.
+    /// A board card can stand for a whole branch of the outline.
     pub fn follow(&self, previous: &Self, cx: &mut App) {
-        let overview = match previous {
-            Self::Outline(v) => v.read(cx).overview.clone(),
-            Self::Corkboard(v) => v.read(cx).overview.clone(),
-            Self::Reading(_) | Self::Threads(_) => return,
-        };
-        let selection = previous.selected(cx);
-        match self {
-            Self::Outline(v) => v.update(cx, |v, cx| v.follow(overview, cx)),
-            Self::Corkboard(v) => v.update(cx, |v, cx| v.follow(overview, cx)),
-            Self::Reading(_) | Self::Threads(_) => return,
-        }
-        if let Some(BinderRef::Section(id)) = selection {
-            self.reveal_section(&id, cx);
+        match (previous, self) {
+            (Self::Outline(outline), Self::Corkboard(board)) => {
+                let outline = outline.read(cx);
+                let overview = outline.overview.clone();
+                let selected = outline.selection();
+                board.update(cx, |board, cx| {
+                    board.follow(overview, cx);
+                    if let Some(item) = selected {
+                        board.reveal_item(item.clone(), cx);
+                        if board.selected_item() != Some(item.to_binder()) {
+                            board.returning = Some(item);
+                        }
+                    }
+                });
+            }
+            (Self::Corkboard(board), Self::Outline(outline)) => {
+                let board = board.read(cx);
+                let overview = board.overview.clone();
+                let selected = board.returning.clone().or_else(|| board.selection());
+                outline.update(cx, |outline, cx| {
+                    outline.follow(overview, cx);
+                    if let Some(item) = selected {
+                        outline.reveal_item(item, cx);
+                    }
+                });
+            }
+            (Self::Outline(_) | Self::Corkboard(_) | Self::Reading(_) | Self::Threads(_), Self::Outline(_) | Self::Corkboard(_) | Self::Reading(_) | Self::Threads(_)) => {}
         }
     }
 
-    /// Coming from the editor keeps the planning level and selects the
-    /// corresponding section. Explicit reveals (e.g. New scene) still drill down.
-    pub fn resume_at(&self, scene: &Slug, cx: &mut App) {
-        let parent = match self {
-            Self::Outline(v) => v.read(cx).containing_section(scene),
-            Self::Corkboard(v) => v.read(cx).containing_section(scene),
-            Self::Threads(_) | Self::Reading(_) => None,
-        };
-        if let Some(id) = parent {
-            self.reveal_section(&id, cx);
-        } else {
-            self.reveal(scene, cx);
+    pub fn finish_edits(&self, cx: &mut App) {
+        match self {
+            Self::Outline(v) => v.update(cx, |v, cx| v.finish(cx)),
+            Self::Corkboard(v) => v.update(cx, |v, cx| v.finish(cx)),
+            Self::Reading(_) | Self::Threads(_) => {}
         }
     }
 

@@ -1,5 +1,5 @@
-//! Right-click context menus for corkboard scene cards and section
-//! headings/cards, plus inline popover menus for clicking Status, POV and
+//! Right-click context menus for corkboard document and folder cards,
+//! plus inline popover menus for clicking Status, POV and
 //! Thread chips directly on a card.
 
 use gpui_kit::assets::IconName;
@@ -214,7 +214,7 @@ impl Corkboard {
         menu
     }
 
-    /// Context menu when right-clicking a section heading or collapsed section card.
+    /// Context menu when right-clicking a folder card.
     pub(super) fn section_context_menu(
         &self,
         section: &SectionRow,
@@ -222,12 +222,10 @@ impl Corkboard {
         board: WeakEntity<Self>,
     ) -> PopupMenu {
         let id = section.id.clone();
-        let foldable = self.foldable_section_ids().contains(&id);
-        let collapsed = self.collapsed.contains(&id);
 
         let (b, d_id) = (board.clone(), id.clone());
         menu = menu.item(
-            PopupMenuItem::new(format!("Open {} level", section.title))
+            PopupMenuItem::new(format!("Open {}", section.title))
                 .icon(IconName::ArrowRight)
                 .on_click(move |_, _, cx| {
                     b.update(cx, |this, cx| this.drill_into(&d_id, cx)).ok();
@@ -251,16 +249,6 @@ impl Corkboard {
         }
         menu = menu.separator();
 
-        if foldable {
-            let (b, c_id) = (board.clone(), id.clone());
-            menu = menu.item(
-                PopupMenuItem::new(if collapsed { "Expand" } else { "Collapse" })
-                    .icon(if collapsed { IconName::ChevronDown } else { IconName::ChevronRight })
-                    .on_click(move |_, _, cx| {
-                        b.update(cx, |this, cx| this.toggle_collapsed(&c_id, cx)).ok();
-                    }),
-            );
-        }
         let (b, t_id) = (board.clone(), id.clone());
         menu = menu.item(
             PopupMenuItem::new("Edit title").icon(IconName::Pencil).on_click(move |_, window, cx| {
@@ -282,21 +270,15 @@ impl Corkboard {
             }),
         );
 
-        if !section.child_levels.is_empty() {
-            menu = menu.separator();
-            for level in &section.child_levels {
-                let (b, p_id, lvl) = (board.clone(), id.clone(), level.id.clone());
-                menu = menu.item(
-                    PopupMenuItem::new(format!("New {}…", level.name.to_lowercase()))
-                        .icon(IconName::Plus)
-                        .on_click(move |_, _, cx| {
-                            b.update(cx, |_, cx| {
-                                cx.emit(StoryEvent::AddItem { parent: Some(p_id.clone()), level: lvl.clone() });
-                            })
-                            .ok();
-                        }),
-                );
-            }
+        menu = menu.separator();
+        for (name, kind) in [("New document…", "document"), ("New folder…", "folder")] {
+            let (board, parent) = (board.clone(), id.clone());
+            let level = Slug::new(kind).expect("built-in item kinds are valid slugs");
+            menu = menu.item(PopupMenuItem::new(name).icon(IconName::Plus).on_click(move |_, _, cx| {
+                board.update(cx, |_, cx| {
+                    cx.emit(StoryEvent::AddItem { parent: Some(parent.clone()), level: level.clone() });
+                }).ok();
+            }));
         }
 
         menu = menu.separator();

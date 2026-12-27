@@ -74,6 +74,9 @@ impl Workspace {
 
     pub(super) fn flush_typing(&mut self, cx: &mut Context<Self>) -> bool {
         let Some(open) = &self.pane.open else { return true };
+        if let Doc::Manuscript(doc) = &open.doc {
+            doc.finish_edits(cx);
+        }
         let editors = if let Doc::Manuscript(ManuscriptDoc::Reading(view)) = &open.doc {
             view.read(cx).mounted_editors().map(|(_, editor)| editor.clone()).collect()
         } else {
