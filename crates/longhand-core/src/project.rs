@@ -454,6 +454,8 @@ mod planning;
 mod items;
 mod annotations;
 mod entities;
+mod navigation;
+pub use navigation::neighbours;
 mod feedback;
 mod entity_types;
 pub use entity_types::{DeleteTypeEntries, DeleteTypeOutcome, TypeDeletionImpact};

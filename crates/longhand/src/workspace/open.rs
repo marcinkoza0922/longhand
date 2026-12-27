@@ -238,11 +238,11 @@ impl Workspace {
         let Some(current) = self.open_scene_id().cloned() else {
             return self.report_info("Open a scene first.".into(), None, cx);
         };
-        let scenes: Vec<Slug> = self.project.structure.scenes().cloned().collect();
-        let Some(ix) = scenes.iter().position(|id| id == &current) else {
-            return self.report_info("This scene isn't in the manuscript order.".into(), None, cx);
-        };
-        let next = if forward { ix.checked_add(1).and_then(|i| scenes.get(i)) } else { ix.checked_sub(1).and_then(|i| scenes.get(i)) };
+        if self.project.structure.section_of(&current).is_none() {
+            return self.report_info("This scene isn’t in the manuscript order.".into(), None, cx);
+        }
+        let (before, after) = self.project.scene_neighbours(&current);
+        let next = if forward { after } else { before };
         match next.cloned() {
             Some(id) => self.open_scene(id, true, window, cx),
             None => {

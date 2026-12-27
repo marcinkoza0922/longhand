@@ -209,15 +209,10 @@ impl Workspace {
         } else {
             order.sections.as_slice()
         };
-        let mut scenes = sections.iter().flat_map(|section| &section.scenes);
-        let mut previous = None;
-        while let Some(id) = scenes.next() {
-            if id == scene {
-                return Some((previous, scenes.next()));
-            }
-            previous = Some(id);
-        }
-        None
+        let (before, after) = longhand_core::neighbours(sections.iter().flat_map(|section| &section.scenes), scene);
+        let book = self.project.scene_manuscript(scene);
+        let same_book = |id: &&Slug| self.project.scene_manuscript(id) == book;
+        Some((before.filter(same_book), after.filter(same_book)))
     }
 
     pub(super) fn edit_adjacent(&mut self, next: bool, window: &mut Window, cx: &mut Context<Self>) {

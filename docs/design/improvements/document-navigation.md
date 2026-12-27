@@ -1,6 +1,6 @@
 # Document navigation controls
 
-**Implementation handoff · planned.** Give writers six visible buttons to
+**Implementation handoff · neighbour lookup complete.** Give writers six visible buttons to
 read through a draft while keeping the full writing area. Implement the
 behaviour, controls, tests and manual changes together. Follow the repository
 AGENTS.md, [style guide](../ui/style-guide.md) and [audit](../ui/style-audit.md).
@@ -137,7 +137,7 @@ planning views, Story, settings, previews, manual and other tools unchanged.
 Paths below are relative to `crates/longhand/src/`. Verify current signatures
 and nearby tests before editing.
 
-1. **Resolve neighbours.** Start at `workspace/open.rs` and
+1. **Resolve neighbours (done).** Start at `workspace/open.rs` and
    `step_open_scene`. Share order lookup where applicable. Check book
    boundaries explicitly. Consult `workspace/reading.rs` and
    `manuscript/reading.rs` for the two Continuous draft contexts.

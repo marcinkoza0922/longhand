@@ -293,8 +293,8 @@ Every command, with its key in your keymap.
 | **Close pane** | {workspace::ClosePane} |
 | **Back** | {workspace::Back} |
 | **Forward** | {workspace::Forward} |
-| **Previous scene** | {workspace::PreviousScene} |
-| **Next scene** | {workspace::NextScene} |
+| **Previous scene** in this manuscript | {workspace::PreviousScene} |
+| **Next scene** in this manuscript | {workspace::NextScene} |
 | **Toggle binder** | {workspace::ToggleBinder} |
 | **Toggle inspector** | {workspace::ToggleInspector} |
 | **Toggle formatting toolbar** | {workspace::ToggleFormattingToolbar} |

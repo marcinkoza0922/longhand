@@ -281,7 +281,7 @@ The default is half a line. Change it in **Settings › Appearance**. See [prose
 
 **Toggle typewriter scrolling** ({workspace::ToggleTypewriterScrolling}) keeps the line you are writing in the middle of the editor as the cursor moves, gliding smoothly into place with room after the last line so the end of a scene can reach the middle too. Outside typewriter mode, a small vertical margin keeps the active line clear of the viewport's edge. Longhand remembers the setting (`typewriter` under `[editor]` in `config.toml`).
 
-Move directly between adjacent scenes in manuscript order with **Previous scene** ({workspace::PreviousScene}) and **Next scene** ({workspace::NextScene}), or move between a scene's title and its first line with `Down` and `Up`. `Ctrl+click` an underlined Codex name in prose to open its entry right away (`Ctrl+Shift+click` opens it beside). Longhand remembers your window size and position, your cursor, and your exact scroll position across restarts.
+Move directly between adjacent scenes in the current manuscript with **Previous scene** ({workspace::PreviousScene}) and **Next scene** ({workspace::NextScene}), or move between a scene's title and its first line with `Down` and `Up`. `Ctrl+click` an underlined Codex name in prose to open its entry right away (`Ctrl+Shift+click` opens it beside). Longhand remembers your window size and position, your cursor, and your exact scroll position across restarts.
 
 It works on its own or together with [focus mode](appearance.md#focus-mode), which hides everything but the page.
 

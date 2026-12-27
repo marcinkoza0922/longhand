@@ -25,6 +25,10 @@ do their work.
   a menu. With two, each has a close button and the inactive title is muted.
   Unsaved work is marked in its pane.
 
+In a single scene, **Previous scene** and **Next scene** stop at the
+ends of the current manuscript. When editing with neighbouring excerpts,
+the current Continuous draft scope also limits the available scenes.
+
 ## Ways in and out
 
 | | Standard | Helix and Vim |

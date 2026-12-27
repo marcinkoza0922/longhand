@@ -6,7 +6,6 @@ use gpui_kit::SharedString;
 use gpui_kit::component::tree::TreeItem;
 use longhand_core::entity::EntityFile;
 use longhand_core::note::NotePath;
-use longhand_core::story::time::TimeRef;
 use longhand_core::{Project, Slug};
 
 use crate::ui_state::BinderTab;
@@ -231,29 +230,9 @@ fn codex_type_item(
             children.push(item);
         }
     }
-    if project.is_event_type(kind) {
-        let mut placed = std::collections::HashSet::new();
-        for item in project.timeline().story {
-            if let TimeRef::Event(id) = item.item
-                && let Some(entity) = project.entity(&id)
-                && &entity.meta().kind == kind
-            {
-                placed.insert(id);
-                if all || shown(entity) {
-                    children.push(entity_item(entity));
-                }
-            }
-        }
-        for entity in project.entities_of(kind) {
-            if !placed.contains(&entity.meta().id) && (all || shown(entity)) {
-                children.push(entity_item(entity));
-            }
-        }
-    } else {
-        for entity in project.entities_of(kind) {
-            if all || shown(entity) {
-                children.push(entity_item(entity));
-            }
+    for entity in project.binder_entries(kind) {
+        if all || shown(entity) {
+            children.push(entity_item(entity));
         }
     }
     let expanded = if is_subtype { true } else { filtering };
