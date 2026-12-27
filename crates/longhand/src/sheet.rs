@@ -38,6 +38,7 @@ mod knowledge;
 mod layout;
 mod lexicon;
 mod mode;
+mod navigation;
 mod refs;
 mod review;
 pub(crate) use review::FeedbackAction;
@@ -208,6 +209,7 @@ pub struct EntitySheet {
     /// When true, the next post-layout pass ensures the prose caret is visible
     /// inside `scroll`.
     scroll_to_caret: bool,
+    scroll_visit: u64,
     /// The scenes that changed since the entity was derived from them.
     stale: Vec<StaleScene>,
     /// In focus mode the header and the form are hidden, unless the writer
@@ -332,6 +334,7 @@ impl EntitySheet {
             body,
             scroll: ScrollHandle::new(),
             scroll_to_caret: false,
+            scroll_visit: 0,
             stale: Vec::new(),
             form_open: false,
             fields_collapsed: false,

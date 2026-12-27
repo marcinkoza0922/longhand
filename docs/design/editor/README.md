@@ -21,6 +21,10 @@ Provisional mark the selection or insert text at the caret. Use the gutter
 icons with labels. As the pane narrows, group alignment under its current
 icon, quote and inserts under **+**, and draft marks under **Mark**.
 Keep the active highlighter visible.
+The [navigation controls](../improvements/document-navigation.md) scroll
+the viewport independently of the caret. Paging uses the actual wrapped
+rows and the end excludes the space reserved for typewriter scrolling.
+
 **View › Toolbars** toggles each row independently for both panes. Both
 start visible and their settings persist per project.
 

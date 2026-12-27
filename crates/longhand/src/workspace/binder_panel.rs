@@ -73,6 +73,9 @@ impl Workspace {
     }
 
     pub(super) fn refresh_binder(&mut self, cx: &mut Context<Self>) {
+        for pane in self.panes() {
+            pane.navigation.invalidate();
+        }
         self.binder_rows.take();
         self.clear_story_cache();
         self.prune_kept();

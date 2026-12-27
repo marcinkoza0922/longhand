@@ -222,7 +222,7 @@ impl Workspace {
     pub(super) fn resume(
         &mut self,
         item: &BinderRef,
-        focus: bool,
+        arrival: &super::open::Arrival,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
@@ -238,9 +238,7 @@ impl Workspace {
         }
         self.set_open(open, cx);
         self.refresh_open_doc(cx);
-        if focus {
-            self.focus_open(window, cx);
-        }
+        self.finish_visit(arrival, window, cx);
         true
     }
 

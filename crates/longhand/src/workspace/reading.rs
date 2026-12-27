@@ -201,7 +201,7 @@ impl Workspace {
         }
     }
 
-    fn adjacent<'a>(&'a self, pane: &Pane) -> Option<(Option<&'a Slug>, Option<&'a Slug>)> {
+    pub(super) fn adjacent<'a>(&'a self, pane: &Pane) -> Option<(Option<&'a Slug>, Option<&'a Slug>)> {
         let scene = pane.open.as_ref()?.scene_id()?;
         let order = &self.project.structure;
         let sections = if let BinderRef::Section(id) = pane.reading.as_ref()? {

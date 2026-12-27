@@ -88,6 +88,15 @@ impl OpenDoc {
         if let BinderRef::Note(path) = &self.target { Some(path) } else { None }
     }
 
+    pub(super) fn sheet(&self) -> Option<&Entity<EntitySheet>> {
+        match &self.doc {
+            Doc::Entity(sheet) | Doc::Note(NoteDoc::Fields { sheet, .. }) => Some(sheet),
+            Doc::Scene(_) | Doc::Note(NoteDoc::Text(_)) | Doc::Manuscript(_) | Doc::Timeline(_)
+            | Doc::Knowledge(_) | Doc::Issues(_) | Doc::Record(_) | Doc::Calendar(_) | Doc::Research(_)
+            | Doc::Manual(_) | Doc::History(_) | Doc::Progress(_) | Doc::Import(_) => None,
+        }
+    }
+
     /// The prose editor: a scene's, or the body of an entity sheet or a note.
     pub(super) fn prose(&self, cx: &App) -> Option<Entity<SceneEditor>> {
         match &self.doc {

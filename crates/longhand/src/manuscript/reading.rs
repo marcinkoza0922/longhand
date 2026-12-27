@@ -79,6 +79,8 @@ pub struct ReadingView {
     active: Option<Slug>,
     styles: longhand_core::draft::Styles,
     rows: Vec<Row>,
+    starts: Vec<(usize, usize)>,
+    scroll_visit: u64,
     list: ListState,
     focus_mode: bool,
     /// A focus or config change can rewrap paragraphs without resizing the pane.
@@ -102,6 +104,8 @@ impl ReadingView {
             active: None,
             styles: Default::default(),
             rows: Vec::new(),
+            starts: Vec::new(),
+            scroll_visit: 0,
             list: ListState::new(0, ListAlignment::Top, px(800.)),
             focus_mode: false,
             column: px(0.),
@@ -338,10 +342,12 @@ impl ReadingView {
 
     pub(super) fn rebuild_rows(&mut self) {
         self.rows.clear();
+        self.starts.clear();
         for (ix, scene) in self.scenes.iter().enumerate() {
             for (title, depth, style) in &scene.headings {
                 self.rows.push(Row::Section { title: title.clone(), depth: *depth, style: style.clone() });
             }
+            self.starts.push((self.rows.len(), ix));
             if scene.show_title {
                 self.rows.push(Row::Scene { scene: ix, marker: scene.marker.clone() });
             }
@@ -489,3 +495,4 @@ impl Focusable for ReadingView {
 
 #[cfg(test)]
 mod tests;
+mod navigation;

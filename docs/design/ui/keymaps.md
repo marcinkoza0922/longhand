@@ -93,6 +93,11 @@ context = "SceneEditor && mode == normal > Input"
 
 ## What the palette lists
 
+The four [document scroll commands](../improvements/document-navigation.md)
+are unbound by default. They
+move the viewport without changing the selection. The buttons
+also accept Tab, Enter and Space.
+
 With nothing typed, the list has three headed parts (milestone 20):
 
 - **Recent**: the last five commands run, the latest first.

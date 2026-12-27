@@ -1,5 +1,4 @@
-//! Two panes side by side: what opens where, the pane with the keyboard
-//! leading, and the document beside following the project.
+//! Opening and editing side by side.
 
 use std::fs;
 use std::path::PathBuf;
@@ -11,6 +10,7 @@ use super::{init, open_with_root as open, select};
 use crate::binder::{BinderRef, ManuscriptView, StoryView};
 use crate::ui_state::UiStateStore;
 use crate::workspace::{SaveState, Workspace};
+mod navigation_tests;
 
 fn slug(s: &str) -> Slug {
     Slug::new(s).unwrap()

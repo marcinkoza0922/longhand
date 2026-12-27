@@ -327,7 +327,7 @@ fn view_toggles_reflect_menu_toggles_and_typewriter(cx: &mut TestAppContext) {
             has_cuts: false,
             two_panes: false,
         });
-        assert_eq!(checked(cx), ["Binder *", "Bottom Panel *", "Reading Mode *"]);
+        assert_eq!(checked(cx), ["Binder *", "Bottom Panel *", "Navigation Controls *", "Reading Mode *"]);
 
         cx.global_mut::<Config>().editor.typewriter = true;
         cx.set_global(MenuToggles {
@@ -343,6 +343,6 @@ fn view_toggles_reflect_menu_toggles_and_typewriter(cx: &mut TestAppContext) {
             has_cuts: false,
             two_panes: false,
         });
-        assert_eq!(checked(cx), ["Inspector *", "Focus Mode *", "Typewriter Scrolling *"]);
+        assert_eq!(checked(cx), ["Inspector *", "Navigation Controls *", "Focus Mode *", "Typewriter Scrolling *"]);
     });
 }

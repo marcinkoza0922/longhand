@@ -16,6 +16,8 @@ impl ShotArgs {
     pub(crate) fn parse(args: &[String]) -> Result<Self> {
         let mut parsed = Self {
             items: Vec::new(),
+            beside: None,
+            hide_navigation: false,
             out: None,
             project: None,
             new_novel: false,
@@ -49,6 +51,8 @@ impl ShotArgs {
                 "--hover" => parsed.hover = Some(value("--hover")?),
                 "--config" => parsed.config = Some(value("--config")?.into()),
                 "--hide-panels" => parsed.hide_panels = true,
+                "--beside" => parsed.beside = Some(value("--beside")?),
+                "--hide-navigation" => parsed.hide_navigation = true,
                 "--import" => parsed.import = Some(value("--import")?),
                 "--export" => {
                     let spec = value("--export")?;

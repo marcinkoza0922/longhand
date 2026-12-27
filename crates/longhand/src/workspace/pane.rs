@@ -20,6 +20,7 @@ use crate::binder::BinderRef;
 use crate::ui_state::UiState;
 
 mod prose;
+mod navigation;
 mod render;
 mod title;
 
@@ -39,6 +40,7 @@ actions!(
 
 /// A document in the editor area, and what is kept for it while it is open.
 pub(super) struct Pane {
+    pub(super) navigation: navigation::Measurements,
     pub(super) open: Option<OpenDoc>,
     /// Editing one scene on the reading page. The page keeps its own scroll.
     pub(super) reading: Option<BinderRef>,
@@ -70,6 +72,7 @@ impl Pane {
             }),
         ];
         Self {
+            navigation: navigation::Measurements::new(cx),
             open: None,
             reading: None,
             save_state: SaveState::Saved,

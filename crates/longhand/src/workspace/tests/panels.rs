@@ -327,3 +327,67 @@ fn the_desk_focuses_and_scrolls_the_sheet(cx: &mut TestAppContext) {
     draw(cx);
     assert_eq!(scrolled(cx), before - 120.);
 }
+
+#[gpui::test]
+fn document_scroll_buttons_keep_the_selection_and_focus(cx: &mut TestAppContext) {
+    let (_dir, _, workspace, cx) = setup(cx);
+    cx.simulate_resize(gpui::size(px(1800.), px(800.)));
+    cx.write_to_clipboard(gpui::ClipboardItem::new_string("A line.\n\n".repeat(100)));
+    keys(cx, "ctrl-v");
+    select(&workspace, 2..5, cx);
+    draw(cx);
+    let before = editor_text(&workspace, cx);
+    click(cx, "nav-bottom");
+    workspace.update_in(cx, |ws, window, cx| {
+        let editor = ws.scene_editor().unwrap().read(cx);
+        assert_eq!(editor.selection(cx), 2..5);
+        assert!(editor.is_focused(window, cx));
+        let screen = editor.screen(cx);
+        assert!((screen.top - screen.end).abs() < 1.);
+    });
+    assert_eq!(editor_text(&workspace, cx), before);
+    click(cx, "nav-top");
+    click(cx, "nav-down");
+    let y = workspace.read_with(cx, |ws, cx| ws.scene_editor().unwrap().read(cx).scroll_y(cx));
+    assert!(y < -100.);
+    click(cx, "nav-up");
+    assert_eq!(workspace.read_with(cx, |ws, cx| ws.scene_editor().unwrap().read(cx).scroll_y(cx)), 0.);
+}
+
+#[gpui::test]
+fn navigation_visibility_is_saved_and_focus_mode_hides_it_temporarily(cx: &mut TestAppContext) {
+    use crate::workspace::{ToggleNavigationControls, focus::ToggleFocusMode};
+    let (dir, _, workspace, cx) = setup(cx);
+    let path = dir.path().join("ui.toml");
+    workspace.update(cx, |ws, _| ws.ui_state = UiStateStore::at(path.clone()));
+    cx.simulate_resize(gpui::size(px(1600.), px(800.)));
+    assert!(is_drawn(cx, "nav-next"));
+    cx.dispatch_action(ToggleFocusMode);
+    assert!(!is_drawn(cx, "nav-next"));
+    cx.dispatch_action(ToggleFocusMode);
+    assert!(is_drawn(cx, "nav-next"));
+    cx.dispatch_action(ToggleNavigationControls);
+    assert!(!is_drawn(cx, "nav-next"));
+    assert!(UiStateStore::at(path).load().toolbars.hide_navigation);
+    cx.dispatch_action(ToggleFocusMode);
+    cx.dispatch_action(ToggleFocusMode);
+    assert!(!is_drawn(cx, "nav-next"));
+}
+
+#[gpui::test]
+fn compact_navigation_opens_the_same_actions_in_a_split(cx: &mut TestAppContext) {
+    let (_dir, _, workspace, cx) = setup(cx);
+    cx.simulate_resize(gpui::size(px(1240.), px(780.)));
+    workspace.update_in(cx, |ws, window, cx| {
+        let chapter = ws.project.structure.sections[0].id.clone();
+        let second = ws.project.create_scene(&chapter, "Second").unwrap();
+        ws.open_to_side(crate::binder::BinderRef::Scene(second), window, cx);
+    });
+    draw(cx);
+    assert!(is_drawn(cx, "document-navigation"));
+    assert!(!is_drawn(cx, "nav-next"));
+    click(cx, "document-navigation");
+    keys(cx, "escape");
+    assert!(is_drawn(cx, "close-pane-left"));
+    assert!(is_drawn(cx, "close-pane-right"));
+}

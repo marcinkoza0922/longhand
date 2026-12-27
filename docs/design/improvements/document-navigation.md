@@ -1,6 +1,6 @@
 # Document navigation controls
 
-**Implementation handoff · neighbour lookup complete.** Give writers six visible buttons to
+**Implementation · document navigation.** Give writers six visible buttons to
 read through a draft while keeping the full writing area. Implement the
 behaviour, controls, tests and manual changes together. Follow the repository
 AGENTS.md, [style guide](../ui/style-guide.md) and [audit](../ui/style-audit.md).
@@ -161,6 +161,13 @@ and nearby tests before editing.
    `workspace/pane/prose.rs`. Share the action definitions between layouts.
    Use existing menu, palette, keymap and preference registration patterns.
    Keep render work independent of total draft length.
+
+The pane's controls live in `workspace/pane/navigation/`. The binder
+invalidates the cached pair when the order changes. The buttons resolve
+the destination again on activation. `navigation.rs` calculates screen
+movement from each surface's measurements. For a split screenshot use
+`cargo xtask shot --beside scene:the-lantern`. Add `--hide-navigation`
+to compare the same page without the controls.
 
 ## Acceptance and handoff
 

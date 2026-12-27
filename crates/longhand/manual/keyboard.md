@@ -48,6 +48,13 @@ A Markdown paragraph is a single line of the file, so "line" commands and the li
 ### Moving
 <!-- keywords: motions, navigation, cursor movement, jump -->
 
+Use Tab and Shift+Tab to reach the document navigation buttons. Press
+Enter or Space to activate one. In **Go** and the command palette, look
+for **Go to top**, **Page up**, **Page down** and **Go to bottom**.
+These scroll the view and keep your selection. You can assign keys in
+**Settings › Key bindings**. The existing movement keys keep their usual
+actions.
+
 | Motion | Helix | Vim |
 |---|---|---|
 | Character left, down, up, right | `h` `j` `k` `l` | `h` `j` `k` `l` |

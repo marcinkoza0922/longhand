@@ -75,7 +75,7 @@ Underline, Strikethrough, Small caps, Style…, Characters ▸, Paragraph ▸,
 Clear formatting, Use Theme Colors on Screen · Quote (`Ctrl+Alt+Q`), Scene Break (`Ctrl+Shift+Enter`).
 
 **View.** Binder (`Ctrl+Alt+B`), Inspector (`Ctrl+Alt+I`), Bottom Panel
-(`Ctrl+Alt+J`), Toolbars (Formatting Toolbar, Editorial Toolbar) · Split Pane…, Open Item in Other Pane, Close Pane
+(`Ctrl+Alt+J`), Navigation Controls, Toolbars (Formatting Toolbar, Editorial Toolbar) · Split Pane…, Open Item in Other Pane, Close Pane
 (`Ctrl+W`, enabled when two panes are shown) · Corkboard (`Ctrl+Alt+V C`), Outline (`Ctrl+Alt+V O`), Threads
 (`Ctrl+Alt+V G`), Continuous Draft (`Ctrl+Alt+V R`) · Timeline
 (`Ctrl+Alt+V T`), Knowledge Matrix (`Ctrl+Alt+V K`), Progress (`Ctrl+Alt+V P`), History (`Ctrl+Shift+H`) · Focus
@@ -88,6 +88,7 @@ Grammar, Zoom ▸ Zoom In (`Ctrl+=`), Zoom Out (`Ctrl+-`), Reset Zoom
 (checked: the active one).
 
 **Go.** Back (`Alt+Left`), Forward (`Alt+Right`), Previous Scene, Next Scene
+· Go to Top, Page Up, Page Down, Go to Bottom
 · Open Command Palette (`Ctrl+Shift+P`), Scene… (`Ctrl+P`), Entry…
 (`Ctrl+Shift+E`), Anything… (`Ctrl+T`), Recent (`Ctrl+R`), Annotations…
 (`Ctrl+Shift+O`) · Go to Codex Entry (`F12`, enabled when the cursor is on a

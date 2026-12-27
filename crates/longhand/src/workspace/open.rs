@@ -13,7 +13,76 @@ use crate::binder::BinderRef;
 use crate::codex as codex_data;
 use crate::editor::{Links, SceneEditor, SceneEditorEvent};
 
+/// Position belongs to this request, including a retry after a save prompt.
+#[derive(Clone)]
+pub(super) enum Arrival {
+    Remember(bool),
+    Beginning(Option<BinderRef>),
+}
+
 impl Workspace {
+    pub(super) fn open_beginning(&mut self, target: BinderRef, window: &mut Window, cx: &mut Context<Self>) {
+        let arrival = Arrival::Beginning(self.pane.reading.clone());
+        match target {
+            BinderRef::Scene(id) => self.visit_scene(id, arrival, window, cx),
+            BinderRef::Note(path) => self.visit_note(path, arrival, window, cx),
+            BinderRef::Entity(id) => self.visit_entity(id, arrival, window, cx),
+            BinderRef::Section(_) | BinderRef::Manuscript(_) | BinderRef::View(_) | BinderRef::EntityType(_)
+            | BinderRef::Group(_) | BinderRef::NoteFolder(_) | BinderRef::Research(_) | BinderRef::ResearchFolder(_)
+            | BinderRef::Calendar(_) | BinderRef::Event(_) | BinderRef::Fact(_) | BinderRef::Thread(_)
+            | BinderRef::Finding(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::History | BinderRef::Import => {}
+        }
+    }
+
+    pub(super) fn prepare_visit(
+        &mut self,
+        target: &BinderRef,
+        arrival: &Arrival,
+        retry: impl FnOnce(&mut Self, Arrival, &mut Window, &mut Context<Self>) + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let beginning = matches!(arrival, Arrival::Beginning(_));
+        if !beginning && self.show_open(target, window, cx) {
+            self.finish_visit(arrival, window, cx);
+            return false;
+        }
+        let request = arrival.clone();
+        if !self.may_open(move |ws, window, cx| retry(ws, request, window, cx), window, cx) {
+            return false;
+        }
+        if beginning && self.show_open(target, window, cx) {
+            self.finish_visit(arrival, window, cx);
+            return false;
+        }
+        !self.resume(target, arrival, window, cx)
+    }
+
+    pub(super) fn install_visit(&mut self, open: OpenDoc, arrival: Arrival, window: &mut Window, cx: &mut Context<Self>) {
+        if matches!(arrival, Arrival::Remember(_)) && let Some(body) = open.prose(cx) {
+            self.restore_cursor(&open.target, &body, window, cx);
+        }
+        self.set_open(open, cx);
+        self.finish_visit(&arrival, window, cx);
+    }
+
+    pub(super) fn finish_visit(&mut self, arrival: &Arrival, window: &mut Window, cx: &mut Context<Self>) {
+        if let Arrival::Beginning(reading) = arrival {
+            let Some(open) = &self.pane.open else { return };
+            if let Some(body) = open.prose(cx) {
+                body.update(cx, |body, cx| body.go_to_beginning(window, cx));
+            }
+            if let Some(sheet) = open.sheet() {
+                sheet.update(cx, |sheet, cx| sheet.go_to_beginning(cx));
+            }
+            self.pane.reading = reading.clone();
+            cx.notify();
+        }
+        if !matches!(arrival, Arrival::Remember(false)) {
+            self.focus_open(window, cx);
+        }
+    }
+
     /// The open scene's editor, if a scene is open.
     #[cfg(test)]
     pub(crate) fn scene_editor(&self) -> Option<&Entity<SceneEditor>> {
@@ -100,18 +169,15 @@ impl Workspace {
     }
 
     pub(super) fn open_scene(&mut self, id: Slug, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.visit_scene(id, Arrival::Remember(focus), window, cx);
+    }
+
+    pub(super) fn visit_scene(&mut self, id: Slug, arrival: Arrival, window: &mut Window, cx: &mut Context<Self>) {
         let target = BinderRef::Scene(id.clone());
-        if self.show_open(&target, window, cx) {
-            if focus {
-                self.focus_open(window, cx);
-            }
-            return;
-        }
         let again = id.clone();
-        if !self.may_open(move |this, window, cx| this.open_scene(again, focus, window, cx), window, cx) {
-            return;
-        }
-        if self.resume(&target, focus, window, cx) {
+        if !self.prepare_visit(&target, &arrival, move |this, arrival, window, cx| {
+            this.visit_scene(again, arrival, window, cx);
+        }, window, cx) {
             return;
         }
         let Some(scene) = self.project.scene(&id) else { return };
@@ -205,11 +271,7 @@ impl Workspace {
             this.draft_dialog(editor.clone(), event.0, window, cx);
         })
         .detach();
-        self.restore_cursor(&target, &editor, window, cx);
-        self.set_open(OpenDoc { target, doc: Doc::Scene(editor), _subscription: subscription }, cx);
-        if focus {
-            self.focus_open(window, cx);
-        }
+        self.install_visit(OpenDoc { target, doc: Doc::Scene(editor), _subscription: subscription }, arrival, window, cx);
     }
 
     /// Follow a link to an entry, here or in the other pane.
@@ -255,6 +317,7 @@ impl Workspace {
     /// Make `item` the open document; the previous one must be saved
     /// ([`Self::may_open`]).
     pub(super) fn set_open(&mut self, item: OpenDoc, cx: &mut Context<Self>) {
+        self.pane.navigation.invalidate();
         self.review_dirty = true;
         let target = item.target.clone();
         self.leave_place(cx);

@@ -128,6 +128,12 @@ Sort by **Status** to see what is still an idea, by **Words** for the longest sc
 
 Click a chapter or part in the binder to edit its scenes together on one page. Choose **View › Continuous Draft** ({workspace::OpenReading}) for the whole novel. To read the compiled book, choose [Reading mode](#reading-mode).
 
+Use the **Previous scene** and **Next scene** buttons to show the start
+of a neighbouring scene on the combined page. The four scroll buttons
+move through the whole page. When editing with excerpts above or below
+the scene, **Previous document** and **Next document** open the adjacent
+scene at its beginning and keep **Return to continuous draft** available.
+
 After editing a scene in the whole novel, click **Manuscript** in the binder to return to scrolling the draft with the keyboard.
 
 The pane header shows the current scene and its enclosing chapters, parts or books. As you scroll, it follows the scene at the top of the page. When you edit inline, it follows the scene you’re editing. Hover over the title to see the full path when space is tight.

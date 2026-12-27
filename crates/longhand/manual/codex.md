@@ -325,6 +325,10 @@ Longhand uses timed changes across the app:
 
 ### Moving around an entry
 
+Use **Previous document** and **Next document** in the pane header to
+open entries of the same type at the top, across groups in binder order.
+The four scroll buttons move the whole entry, even when a field has focus.
+
 - {entity_sheet::ToggleEditMode} switches between **View** and **Edit** mode
   (in View mode, `e` — and `i` in Helix and Vim — also enters Edit mode, and
   arrow keys / `j` and `k` scroll).

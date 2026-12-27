@@ -146,6 +146,7 @@ impl MenuToggles {
         match command {
             "workspace::ToggleBinder" => self.binder,
             "workspace::ToggleFormattingToolbar" => !self.toolbars.hide_formatting,
+            "workspace::ToggleNavigationControls" => !self.toolbars.hide_navigation,
             "workspace::ToggleEditorialToolbar" => !self.toolbars.hide_editorial,
             "workspace::ToggleInspector" => self.inspector,
             "workspace::ToggleBottomPanel" => self.bottom_panel,

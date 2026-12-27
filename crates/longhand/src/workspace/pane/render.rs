@@ -70,6 +70,11 @@ impl Workspace {
         let handle = pane.focus.clone();
         let content = self.render_doc(pane.open.as_ref(), cx);
         let content = self.reading_context(pane, content, window, cx);
+        let controls = self.controls(pane, width, window, cx);
+        let mut body = div().flex_1().min_h_0().w_full().relative().child(content);
+        if let Some(controls) = &controls {
+            body = self.measure_navigation(pane, body, cx).children(controls.overlay(cx));
+        }
         let bar = !self.in_focus_mode();
         v_flex()
             .id(SharedString::from(format!("pane-{side}")))
@@ -87,9 +92,10 @@ impl Workspace {
                 |this, beside| this.child(self.pane_tabs(beside, window, cx)),
             )
             .when(bar, |this| {
-                this.child(self.render_pane_header(pane, side, width, leads, cx))
+                let navigation = controls.and_then(|controls| controls.header(cx));
+                this.child(self.render_pane_header(pane, side, width, leads, navigation, cx))
             })
-            .child(div().flex_1().min_h_0().w_full().child(content))
+            .child(body)
             .into_any_element()
     }
 
@@ -168,6 +174,7 @@ impl Workspace {
         side: &'static str,
         width: Pixels,
         leads: bool,
+        navigation: Option<Div>,
         cx: &mut Context<Self>,
     ) -> Div {
         let prose = self.prose_header(pane, side, width, cx);
@@ -216,6 +223,7 @@ impl Workspace {
             .child(title)
             .children(prose)
             .when(prose_header, |row| row.child(div().flex_1()))
+            .children(navigation)
             .when(!pane.is_saved(), |this| {
                 this.child(
                     div()
