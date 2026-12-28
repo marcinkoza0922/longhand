@@ -47,13 +47,19 @@ when the window doubles in width.
 
 Extract a testable layout calculation from `story/issues_view/render.rs`.
 Use the measured Issues content width and current rem size. Include
-dividers in the budget. Start with these values and tune against captures.
+dividers in the budget. The verified breakpoints use the Issues pane width
+after the binder, inspector and any neighboring editor take their space.
 
 | Available width | Arrangement |
 |---|---|
 | Below 38.1 rem | Keep list then detail, including **Back to list** and Escape. |
 | From 38.1 to below 84 rem | List and detail. Show surrounding text inline below the decisions. |
-| From 84 rem when all minima fit | List, detail and independently scrolling source preview. |
+| From 84 rem when all minima fit | List, detail and independently scrolling source preview. Items without a source use the full area after the list. |
+
+At default scale the 1280×720 and 1280×800 captures show inline context
+and collapsed filters. At 2560×1440 the source has its own column. Opening
+the scene to the side returns the context to detail. Secondary filters
+collapse below 58 rem.
 
 The measured pane width includes one pixel per divider. At medium widths
 the list starts at 38% of the pane, clamped to

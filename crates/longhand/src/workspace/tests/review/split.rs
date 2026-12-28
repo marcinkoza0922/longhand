@@ -36,6 +36,26 @@ fn preview_tracks_unsaved_prose_without_moving_the_editor(cx: &mut TestAppContex
 }
 
 #[gpui::test]
+fn missing_scene_replaces_the_highlight_with_recorded_text(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup(cx);
+    run(cx, "ctrl-shift-r");
+    let key = ReviewKey::Scene(slug("harbour"), "s2".into());
+    reveal(&workspace, cx, key.clone());
+    let page = workspace.read_with(cx, |ws, _| ws.issues().unwrap());
+    assert!(page.read_with(cx, |page, _| page.source_preview().unwrap().range.is_some()));
+    std::fs::remove_file(root.join("manuscript/scenes/harbour.html")).unwrap();
+    workspace.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
+    cx.run_until_parked();
+    reveal(&workspace, cx, key);
+    page.read_with(cx, |page, _| {
+        let source = page.source_preview().unwrap();
+        assert!(source.recorded);
+        assert_eq!(source.text, "The tide");
+        assert!(source.range.is_none());
+    });
+}
+
+#[gpui::test]
 fn issues_keeps_a_filtered_selection_across_back_and_split(cx:&mut TestAppContext){
     let (_dir,_root,workspace,cx)=setup(cx);
     run(cx,"ctrl-shift-r");

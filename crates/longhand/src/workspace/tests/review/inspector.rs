@@ -13,6 +13,24 @@ fn click(cx: &mut VisualTestContext, selector: &'static str) {
 }
 
 #[gpui::test]
+fn read_only_issues_disable_acceptance(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup(cx);
+    run(cx, "ctrl-shift-r");
+    let key = ReviewKey::Scene(slug("harbour"), "s2".into());
+    reveal(&workspace, cx, key.clone());
+    workspace.update(cx, |ws, cx| {
+        let mut model = ws.story_doc.feedback.as_ref().clone();
+        model.readonly = true;
+        ws.issues().unwrap().update(cx, |page, cx| page.update_model(Rc::new(model), cx));
+    });
+    cx.run_until_parked();
+    click(cx, "proposal-accept");
+    assert_eq!(selected(&workspace, cx).summary.key, key);
+    assert!(Project::open(&root).unwrap().review(None).0.iter()
+        .any(|row| row.key == key && row.outcome == Outcome::Open));
+}
+
+#[gpui::test]
 fn selecting_feedback_jumps_once_and_keeps_the_detail_open(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
     workspace.update_in(cx, |ws, window, cx| ws.set_inspector_shown(true, window, cx));

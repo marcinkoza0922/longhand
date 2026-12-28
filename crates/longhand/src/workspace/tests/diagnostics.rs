@@ -246,6 +246,17 @@ fn proofreading_unopened_sources_and_folding_suggestions(cx: &mut TestAppContext
             .iter()
             .any(|r| r.summary.key == row.summary.key && r.linked.is_none())
     }));
+
+    let page = workspace.read_with(cx, |ws, _| ws.issues().unwrap());
+    for (result, expected) in [(row, 4), (other, 28), (row, 4)] {
+        page.update_in(cx, |page, window, cx| page.reveal_key(&result.summary.key, window, cx));
+        cx.run_until_parked();
+        page.read_with(cx, |page, _| {
+            let preview = page.source_preview().unwrap();
+            assert_eq!(preview.range, Some(expected..expected + 6));
+            assert!(!preview.recorded);
+        });
+    }
     workspace.update_in(cx, |ws, window, cx| {
         ws.proofread(row, &Proofread::Apply(fix.clone()), window, cx)
     });
@@ -265,6 +276,16 @@ fn proofreading_unopened_sources_and_folding_suggestions(cx: &mut TestAppContext
     workspace.update(cx, |ws, cx| ws.save_both(cx).unwrap());
     run("workspace::OpenIssues", cx);
     let rows = workspace.read_with(cx, |ws, _| ws.story_doc.feedback.clone());
+    let remaining = rows.rows.iter().find(|r| matches!(&r.summary.key,
+        ReviewKey::Language { document: Document::Scene(id), .. } if id == &scene)).unwrap();
+    let page = workspace.read_with(cx, |ws, _| ws.issues().unwrap());
+    page.update_in(cx, |page, window, cx| page.reveal_key(&remaining.summary.key, window, cx));
+    cx.run_until_parked();
+    page.read_with(cx, |page, _| {
+        let preview = page.source_preview().unwrap();
+        assert_eq!(preview.text, "The waiting ended. They were waitng.");
+        assert_eq!(preview.range, Some(29..35));
+    });
     let field = rows.rows.iter().find(|r| matches!(&r.summary.key,
         ReviewKey::Language { slot: TextSlot::Field(key), .. } if key == "summary")).unwrap();
     let field_fix = field.diagnostic.as_ref().unwrap().fixes.iter().find(|f| f.text == "waiting").unwrap();
