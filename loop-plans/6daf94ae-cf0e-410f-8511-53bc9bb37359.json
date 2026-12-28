@@ -43,7 +43,44 @@
   "phases": [
     {
       "title": "Recognize and safely open, copy and edit web addresses in existing Notes and Research pages (R1–R10, R20–R21, R24–R25)",
-      "tasks": []
+      "tasks": [
+        {
+          "title": "Validate explicit HTTP and HTTPS destinations in longhand-core with url 2, retaining supplied spelling separately from the serialized browser URL and ASCII host.",
+          "requirements": [1, 3, 4, 24],
+          "tests": "Table-test strict input before parser normalization, including malformed separators, empty userinfo, forbidden characters, escapes, ports, IDNs, localhost, IPv6, queries and fragments. Trim outer whitespace only for single-value input. Share fixtures for 8,191/8,192/8,193 supplied bytes, overlong input shortened by :443 removal and the example.test path with 8,165 ASCII bytes plus é and one extra byte. Assert both measured lengths, inclusive limits and rejection without truncation or network activity.",
+          "manual": "No visible change yet. Carry the spelling and byte-limit rules into notes.md with recognition."
+        },
+        {
+          "title": "Recognize bare and Markdown occurrences in formatted and literal page text with bounded reference resolution and independent exclusion of unresolved labels.",
+          "requirements": [1, 2, 3, 4, 5, 6, 24],
+          "tests": "Use markdown.rs offset parsing and index LinkDef spans once. Assert sorted disjoint UTF-8 occurrence, display and destination ranges, decoded targets and shared definition data across inline, angle, full, collapsed and shortcut forms with titles, escapes, nesting, CRLF and repeated text. Test bare punctuation, emphasis, IPv6, balanced delimiters, boundaries, both limits after unescaping, invalid links, images, definitions and Markdown versus literal code and HTML. Reproduce the under-100,000-byte fixture with a 4,096-byte target, 32 [harbor][h] uses and final [https://decoy.example/][h]. Verify early resolution, no final parser event or bare hit and an independent valid bare hit. Repeat with missing definitions and URL labels in either bracket pair. Fuzz range safety and bound work on unmatched delimiters without parser restarts.",
+          "manual": "No UI yet. Retain representative example.test cases for the page guide."
+        },
+        {
+          "title": "Show themed web underlines only in editable Notes and Research bodies, with revision-bound background analysis across edits and retained editors.",
+          "requirements": [1, 2, 3, 4, 5, 6, 8, 20, 21, 24, 25],
+          "tests": "Exercise both visit_note constructors in workspace/notes.rs including EntitySheet bodies. Test editor/derived.rs decorations on labels, empty labels and bare text under Clean page and link visibility. Preserve literal characters, formatting, spelling, Codex marks, counts and editor tokens. Instrument rapid typing, paste, undo, reload, kept editor reuse and pane switches on a 1 MiB page. Assert at most one running and one latest pending scan, immediate invalidation, no stale marks or hits and zero scans on hover, caret movement, menu building or repaint. Compare timing with db6621ac on matching fixtures including a plain note and scene. Verify no work for fields, filenames, reference files, manual, scenes, Codex, Continuous draft or reading mode.",
+          "manual": "Update notes.md and writing.md with eligible bodies, recognized forms, literal text, unresolved labels, both byte limits and mark visibility. Align sections/notes.md and editor guidance with the unchanged editing and Codex behavior."
+        },
+        {
+          "title": "Offer Copy web address through the page context menu, Edit › Web Links and palette using one checked target for keyboard and pointer commands.",
+          "requirements": [1, 2, 3, 4, 5, 6, 7, 8, 9, 20, 21, 24, 25],
+          "tests": "Drive GPUI right-click, Menu and Shift+F10 on all three page forms in both roots. Check context_menu.rs grouping before Cut, actual character hits using links.rs bounds, whitespace, shared edges, trailing caret, preserved selection, spanning and multiple selections, hidden marks and diagnostic or Codex overlaps. Verify bindability, disabled reasons and plain ClipboardItem content with supplied spelling only. Reject stale project, pane, role, revision, selection or range after moves, switches, external changes or close. Test the exhausted and missing reference fixtures by pointer and keyboard, including ordinary selection and Copy. Preserve gestures, Enter, modal motions, Ctrl+click and F12 variants.",
+          "manual": "Add searchable URL and link guidance to notes.md and keyboard.md with a keyboard path, selection rules, binding placeholders and plain-copy privacy. Update UI menu and keymap guidance."
+        },
+        {
+          "title": "Review the full external destination and hand off only the explicitly confirmed, revalidated serialization to GPUI App::open_url.",
+          "requirements": [1, 2, 3, 4, 7, 8, 9, 20, 21, 24, 25],
+          "tests": "Exercise Open in browser… on every command surface in both roots. Check prominent ASCII host, selectable long address, original spelling, Copy, Tab order, Escape and focus restoration. Use TestAppContext::opened_url and a counting fake for button and Enter, double submission, unavailable handoff, retry and copy fallback. Assert zero dispatch on selection, cancel, decoy labels, stale targets, changed serialization or either overflow even on direct submit. Verify no shell, fetching, sensitive logging, history change or disturbance of the other pane.",
+          "manual": "Document review, explicit external handoff, no title fetching, lack of delivery acknowledgement and offline copy fallback in notes.md and keyboard.md. Explain sensitive query strings in clipboard, project text, Git and archives in files.md."
+        },
+        {
+          "title": "Edit one web occurrence through a prefilled dialog and a reparsed, checked editor replacement with ordinary page undo and autosave.",
+          "requirements": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 21, 24, 25],
+          "tests": "Test Edit web address… from all routes in both roots. Fuzz replacements and compare exact bytes for duplicate bare links, angle brackets, escaped inline destinations, titles and shared references converted individually to inline form. Keep definitions and other uses intact. Reject ambiguous round trips, either overflow, unresolved decoys and stale submissions without losing form input. Check unchanged Save, cancel, caret after the occurrence, smart punctuation bypass, one Undo/Redo via the editor/search.rs pattern, autosave, reopen, Copy and confirmed Open. Exercise both panes and all presets. Record light, dark and high-contrast cargo xtask shot checks at normal and narrow widths and increased scale. Separately record real Linux keyboard and pointer runs with a controlled handler, clipboard and offline fallback. Keep automated tests offline. Run cargo nextest run --profile agent, cargo xtask lint and cargo lint-rs.",
+          "manual": "Complete the worked keyboard example in notes.md and keyboard.md with reference conversion, direct text correction, Undo and retry. Check help links, keywords, current bindings and wording. Align the roadmap’s Web references guidance with 227c6410 and distinguish delivered text actions from later bookmark work."
+        }
+      ]
     },
     {
       "title": "Persist self-contained bookmark pages and protect page saves, conversions, moves and History (R1–R4, R13–R16, R20, R22–R25)",
