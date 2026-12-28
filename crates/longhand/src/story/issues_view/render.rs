@@ -137,7 +137,7 @@ impl IssuesView {
                 && self.filters.group.is_none()
                 && self.filters.author.is_none()
                 && self.filters.import.is_none()
-                && !self.filters.checks
+                && !self.filters.feedback_only && !self.filters.checks
                 && self.search.read(cx).value().is_empty();
             return v_flex()
                 .track_focus(&self.focus)
@@ -152,7 +152,7 @@ impl IssuesView {
                 } else {
                     "No matching items."
                 })
-                .when(!matches!(self.filters.status,Status::Open),|d|d.child(Button::new("show-open").small().label("Show open items").on_click(cx.listener(|this,_,_,cx|{this.filters.status=Status::Open;this.relist(cx);}))))
+                .when(!empty,|d|d.child(Button::new("empty-clear").small().label("Clear filters").on_click(cx.listener(|this,_,w,cx|this.clear(w,cx)))))
                 .when(empty, |d| {
                     d.child(
                         Button::new("new-issue")
@@ -219,11 +219,11 @@ impl Render for IssuesView {
             self.narrow = narrow;
             self.showing_detail = narrow && self.detail_focus.contains_focused(window, cx);
         }
-        let count = self.rows.iter().filter(|r| r.summary.outcome == Outcome::Open).count();
+        self.sync_fields(window,cx); let count=self.rows.len(); let compact=self.width<window.rem_size()*58.;
         let title = if count == 1 {
-            "1 open item".to_owned()
+            "1 item".to_owned()
         } else {
-            format!("{count} open items")
+            format!("{count} items")
         };
         v_flex()
             .id("issues")
@@ -235,7 +235,7 @@ impl Render for IssuesView {
                 this.width = width
             }))
             .capture_key_down(cx.listener(|this, event: &KeyDownEvent, w, cx| {
-                let key = event.keystroke.key.as_str();
+                if this.dropdown_open(cx){return;} let key = event.keystroke.key.as_str();
                 let searching = this.search.focus_handle(cx).contains_focused(w, cx);
                 match key {
                     "escape" if searching && !this.search.read(cx).value().is_empty() => {
@@ -254,6 +254,7 @@ impl Render for IssuesView {
             .child(
                 v_flex()
                     .flex_none()
+                    .id("issues-controls").max_h(relative(0.5)).overflow_y_scroll()
                     .px_3()
                     .py_2()
                     .gap_2()
@@ -272,9 +273,10 @@ impl Render for IssuesView {
                                     .child(Input::new(&self.search).small().cleanable(true)),
                             )
                             .child(div().text_sm().text_color(cx.theme().muted_foreground).child(title))
+                            .child(self.order_field(cx))
                             .when(!self.rows.is_empty(),|bar|bar.child(Button::new("report-issue").small().ghost().label("Report issue…").on_click(|_,window,cx|window.dispatch_action(crate::workspace::NewFinding.boxed_clone(),cx)))),
                     )
-                    .child(self.filter_bar(cx))
+                    .child(self.filter_bar(compact,self.width<window.rem_size()*21.,cx))
                     .when_some(self.model.checking.as_ref(),|bar,status|{
                         let retry = !status.errors.is_empty();
                         let stopped = status.stopped;

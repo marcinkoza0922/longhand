@@ -67,6 +67,7 @@ pub struct Model {
     pub ignored: Vec<Rc<Row>>,
     pub problems: Vec<String>,
     pub scopes: Vec<(Scope, String)>,
+    pub scope_details: HashMap<Scope,String>,
     pub previous: Option<Document>,
     pub readonly: bool,
     pub checking: Option<Checking>,

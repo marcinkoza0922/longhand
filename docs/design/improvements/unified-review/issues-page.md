@@ -32,8 +32,9 @@ Illustrative layout with one issue selected. Numbers here describe the
 displayed group totals before collapsing.
 
 ```text
-Issues   [Search feedback…         ×]                    7 open items
-[Whole project ▾] [All types ▾] [Everyone ▾] [Open ▾] [Order ▾] [More ▾]
+Issues   [Search feedback…         ×]                    7 items   Order [Stage priority ▾]
+Filter by   Scope              Type           Author         Status
+            [Whole project ▾]  [All types ▾]  [Everyone ▾]  [Open ▾]
 ─────────────────────────────────────────────────────────────────────
 ▾ Feedback · 3                 │ Issue · Contradiction        Open
   Issue · Mara’s eye color     │ Mara’s eye color changes

@@ -620,7 +620,10 @@ choosing **Mark up to date**.
 Search by author, passage, reply or proposed wording. Combine the scope,
 type, author and status filters. Choose a chapter to see items linked to
 any of its scenes. **Closed** shows past decisions. Use **Clear filters**
-to return to open feedback across the project.
+to clear search and return to open items across the project. Your order stays in place.
+The count includes every match, even in collapsed groups. In a narrow pane,
+expand **Filters** to change the conditions. Search inside **Scope** or
+**Author** to narrow the choices. Press Escape to cancel a choice.
 
 Select an item to see its discussion, evidence and locations. Use **Jump to**
 or **Open to the side** beside a location. Press Enter or double-click to

@@ -112,6 +112,7 @@ impl Workspace {
             positions.insert(doc.clone(), ix);
             let title = self.scene_title(id);
             model.scopes.push((Scope::Document(doc.clone()), title.clone()));
+            if let Some(parent)=self.project.scene_parent(id){model.scope_details.insert(Scope::Document(doc.clone()),parent.title.clone());}
             let editor = live.get(&doc).map(|e| e.read(cx));
             let text = editor.map(|e| e.text(cx));
             let prose = text
@@ -146,6 +147,7 @@ impl Workspace {
             let doc = Document::Entry(id.clone());
             positions.insert(doc.clone(), scenes.len() + ix);
             model.stages.insert(Scope::Document(doc.clone()), self.project.effective_stage(None));
+            if let Some(ty)=self.project.entity_type(&entry.meta().kind){model.scope_details.insert(Scope::Document(doc.clone()),ty.name.clone());}
             model.scopes.push((Scope::Document(doc), entry.meta().name.clone()));
         }
         let mut records: HashMap<_, _> = records.into_iter().map(|r| (r.id.clone(), r)).collect();

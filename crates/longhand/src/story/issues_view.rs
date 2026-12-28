@@ -75,6 +75,8 @@ pub struct IssuesView {
     narrow: bool,
     showing_detail: bool,
     show_filters: bool,
+    fields: [filters::Field;5],
+    shortcut: Option<Subscription>,
     stepped: bool,
 }
 
@@ -113,6 +115,8 @@ impl IssuesView {
             narrow: false,
             showing_detail: false,
             show_filters: false,
+            fields: Self::fields(window,cx),
+            shortcut: None,
             stepped: false,
         };
         page.relist(cx);
