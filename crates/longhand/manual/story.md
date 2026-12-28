@@ -628,7 +628,14 @@ expand **Filters** to change the conditions. Search inside **Scope** or
 To report a problem, select the passage in a scene or open the relevant
 Codex entry. Choose **Story › Report issue…**.
 
-Select an item to see its discussion, evidence and locations. Use **Jump to**
+Select an item to see its discussion, evidence and locations. Read the
+highlighted passage below the decisions. In a wide pane the source has
+its own scrolling column. Drag the dividers to adjust the widths.
+For an item with several locations, choose **Preview** beside the one
+you want to read. **Recorded excerpt** shows the text saved with the
+item when Longhand can’t locate the current passage.
+
+Use **Jump to**
 or **Open to the side** beside a location. Press Enter or double-click to
 visit the first available source in scope. In a narrow pane, Enter shows
 the details first. **Back to list** returns to the selected row. Use Back

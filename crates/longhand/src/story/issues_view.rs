@@ -7,6 +7,9 @@ pub(crate) use checks::{Proofread,check_buttons};
 mod filters;
 mod model;
 mod render;
+mod layout;
+mod preview;
+pub(crate) use preview::Preview;
 use crate::binder::BinderRef;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
@@ -71,6 +74,9 @@ pub struct IssuesView {
     _input: Subscription,
     scroll: UniformListScrollHandle,
     detail_scroll: ScrollHandle,
+    layout: layout::Layout,
+    preferences: layout::Preferences,
+    preview: preview::State,
     width: Pixels,
     narrow: bool,
     showing_detail: bool,
@@ -111,6 +117,9 @@ impl IssuesView {
             _input: input,
             scroll: UniformListScrollHandle::new(),
             detail_scroll: ScrollHandle::new(),
+            layout: Default::default(),
+            preferences: Default::default(),
+            preview: Default::default(),
             width: px(0.),
             narrow: false,
             showing_detail: false,
@@ -258,16 +267,13 @@ impl IssuesView {
         if self.selected != key {
             self.selected = key;
             self.comparison = None;
+            self.preview.clear();
             self.detail_scroll.set_offset(point(px(0.), px(0.)));
             if let Some(pos) = self.position() {
                 self.scroll.scroll_to_item(pos, ScrollStrategy::Nearest);
             }
         }
-        if self.comparison.is_none()
-            && let Some(key @ ReviewKey::Record(_)) = &self.selected
-        {
-            cx.emit(Event::Preview(key.clone()));
-        }
+        self.request_preview(cx);
         if self.selected.is_none() {
             self.showing_detail = false;
         }

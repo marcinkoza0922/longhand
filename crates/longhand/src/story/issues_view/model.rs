@@ -236,17 +236,20 @@ impl Row {
 
     pub fn first_location(&self, scope: &Scope) -> Option<usize> {
         self.summary.locations.iter().position(|l| {
-            let fits = match scope {
+            self.in_scope(l, scope) && !matches!(
+                l.availability,
+                longhand_core::review::Availability::Missing | longhand_core::review::Availability::Unplaced | longhand_core::review::Availability::Unreadable
+            )
+        })
+    }
+
+    pub fn in_scope(&self, l: &longhand_core::review::Location, scope: &Scope) -> bool {
+            match scope {
                 Scope::Project => true,
                 Scope::Codex => matches!(l.document, Document::Entry(_)),
                 Scope::Document(doc) => doc == &l.document,
                 Scope::Section(id) => self.sections.get(&l.document).is_some_and(|v| v.contains(id)),
-            };
-            fits && !matches!(
-                l.availability,
-                longhand_core::review::Availability::Missing | longhand_core::review::Availability::Unplaced
-            )
-        })
+            }
     }
 }
 

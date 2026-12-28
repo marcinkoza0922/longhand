@@ -184,26 +184,28 @@ impl IssuesView {
                 .child(div().flex_1().min_h_0().child(detail))
                 .into_any_element();
         }
+        let wide = self.wide_preview();
         h_flex()
             .items_stretch()
             .size_full()
-            .child(
-                div()
-                    .w(relative(0.38))
-                    .min_w(rems(16.))
-                    .max_w(rems(28.))
-                    .border_r_1()
-                    .border_color(cx.theme().border)
-                    .child(self.list(cx)),
-            )
-            .child(div().flex_1().min_w_0().child(detail))
+            .child(div().flex_none().w(self.layout.list).child(self.list(cx)))
+            .child(self.divider(false,cx))
+            .child(div().min_w_0().when(wide, |d| d.flex_none().w(self.layout.detail.unwrap_or_default()))
+                .when(!wide, |d| d.flex_1()).child(detail))
+            .when(wide, |d| d.child(self.divider(true,cx))
+                .child(div().flex_1().min_w_0().child(self.source_column(cx))))
             .into_any_element()
     }
 }
 
 impl Render for IssuesView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let narrow = self.width < window.rem_size() * 38.1;
+        let wide = self.layout.detail.is_some();
+        self.layout = self.preferences.layout(self.width, window.rem_size());
+        if !wide && self.layout.detail.is_some() {
+            self.reveal_source();
+        }
+        let narrow = self.layout.narrow;
         if self.narrow != narrow {
             self.narrow = narrow;
             self.showing_detail = narrow && self.detail_focus.contains_focused(window, cx);

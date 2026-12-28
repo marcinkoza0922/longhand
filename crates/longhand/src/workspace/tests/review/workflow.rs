@@ -46,6 +46,17 @@ fn scene_issue_with_agent_reply_and_a_sibling_pane_edit(cx: &mut TestAppContext)
     reveal(&ws, cx, key.clone());
     let row = selected(&ws, cx);
     assert_eq!(row.summary.locations.len(), 3);
+    let page = ws.read_with(cx, |ws, _| ws.issues().unwrap());
+    page.update(cx, |page, cx| page.choose_location(2, cx));
+    cx.run_until_parked();
+    page.read_with(cx, |page, _| {
+        let preview = page.source_preview().unwrap();
+        assert_eq!(preview.text, "ally");
+        assert!(!preview.recorded);
+    });
+    ws.update(cx, |ws, cx| ws.refresh_feedback(cx));
+    cx.run_until_parked();
+    page.read_with(cx, |page, _| assert_eq!(page.source_preview().unwrap().text, "ally"));
     let suggestion = ws.read_with(cx, |ws, _| {
         let model = &ws.story_doc.feedback;
         assert_eq!(model.open_count(), open + 2);

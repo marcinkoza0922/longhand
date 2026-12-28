@@ -2,6 +2,40 @@
 use super::{ReviewKey,TestAppContext,setup,run,slug,reveal,selected};
 
 #[gpui::test]
+fn preview_tracks_unsaved_prose_without_moving_the_editor(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup(cx);
+    run(cx, "ctrl-shift-r");
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.open_to_side(crate::binder::BinderRef::Scene(slug("harbour")), window, cx);
+    });
+    cx.run_until_parked();
+    let editor = workspace.read_with(cx, |ws, cx| ws.prose_editor(cx).unwrap());
+    cx.dispatch_action(crate::workspace::pane::FocusOtherPane);
+    cx.run_until_parked();
+    workspace.update_in(cx, |ws, window, cx| {
+        // A conflict keeps a programmatic edit in the neighboring editor.
+        ws.beside.as_mut().unwrap().save_state = crate::workspace::SaveState::Conflict;
+        editor.update(cx, |editor, cx| {
+            assert!(editor.replace_matches(&[(0..0, String::new(), "Été. ".into())], window, cx));
+        });
+    });
+    let before = editor.read_with(cx, |editor, cx| editor.text(cx));
+    let cursor = editor.read_with(cx, |editor, cx| editor.cursor(cx));
+    for note in ["s2", "c2", "s2"] {
+        reveal(&workspace, cx, ReviewKey::Scene(slug("harbour"), note.into()));
+    }
+    workspace.read_with(cx, |ws, cx| {
+        let preview = ws.issues().unwrap().read(cx).source_preview().unwrap();
+        assert_eq!(preview.text, before);
+        assert_eq!(preview.text.get(preview.range.clone().unwrap()), Some("The tide"));
+        assert!(ws.beside_unsaved());
+    });
+    assert_eq!(editor.read_with(cx, |editor, cx| editor.text(cx)), before);
+    assert_eq!(editor.read_with(cx, |editor, cx| editor.cursor(cx)), cursor);
+    assert!(!std::fs::read_to_string(root.join("manuscript/scenes/harbour.html")).unwrap().contains("Été"));
+}
+
+#[gpui::test]
 fn issues_keeps_a_filtered_selection_across_back_and_split(cx:&mut TestAppContext){
     let (_dir,_root,workspace,cx)=setup(cx);
     run(cx,"ctrl-shift-r");

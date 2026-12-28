@@ -1,6 +1,6 @@
 # Responsive Issues layout
 
-**Implementation plan · pending** · [Issues page and navigation](issues-page.md)
+**Responsive layout** · [Issues page and navigation](issues-page.md)
 
 Implement this follow-up in Longhand’s desktop app. Read the repository
 instructions, the [style guide](../../ui/style-guide.md) and the
@@ -51,11 +51,12 @@ dividers in the budget. Start with these values and tune against captures.
 
 | Available width | Arrangement |
 |---|---|
-| Below the existing 38.1 rem threshold | Keep list then detail, including **Back to list** and Escape. |
+| Below 38.1 rem | Keep list then detail, including **Back to list** and Escape. |
 | From 38.1 to below 84 rem | List and detail. Show surrounding text inline below the decisions. |
 | From 84 rem when all minima fit | List, detail and independently scrolling source preview. |
 
-Keep the list near its current proportions at medium widths, clamped to
+The measured pane width includes one pixel per divider. At medium widths
+the list starts at 38% of the pane, clamped to
 16–28 rem. Start wide at 22 rem for the list, 28 rem for decisions and
 the remainder for the source. Allow at least 22 rem for detail and
 30 rem for a separate preview. Keep the prose at a comfortable reading
