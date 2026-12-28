@@ -118,7 +118,9 @@ Motions and text objects follow prose conventions rather than a programmer's:
 - Hidden formatting marks are skipped: `w` never lands on a `*`.
 
 ## The command palette
-<!-- keywords: run command, all commands, actions -->
+<!-- keywords: run command, all commands, actions, bookmark, web address -->
+
+To save a [local bookmark](notes.md#web-reference-pages), choose **File › Add web page…** or press {picker::Commands}, type “bookmark” and press Enter on **Add web page…**. Press Enter for the suggested folder or type “Research” and press Enter even if Research is hidden. Type `https://example.test/harbor`, press Tab, type `Harbor map` and press Enter. You can Tab through optional **Author**, **Publication** and **Access date** first. Both the supplied address and the encoded browser URL must fit in 8,192 UTF-8 bytes each. You can save the same URL under another title or use **Rename…** later.
 
 **Command palette** ({picker::Commands}) lists every command in Longhand by name. Type a few letters of the name to narrow the list; the letters you typed are highlighted in the names that match. `Up` and `Down` move, `Enter` runs the command and `Escape` closes the palette.
 

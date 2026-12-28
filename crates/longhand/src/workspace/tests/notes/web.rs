@@ -287,3 +287,87 @@ fn web_inbox_keeps_records_for_open_and_closed_captures(cx: &mut TestAppContext)
 }
 
 mod changes;
+
+#[gpui::test]
+fn add_web_page_from_picker(cx: &mut TestAppContext) {
+    use crate::workspace::notes::AddWebPage;
+    let (_dir, root, ws, cx) = setup(&[("Maps/Port/Old.md", "")], cx);
+    fs::remove_dir(root.join("research")).unwrap();
+    assert!(!root.join("research").exists());
+    let url = "HTTPS://Example.test:443/harbor#é";
+    run(AddWebPage, cx);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    answer("invalid", cx);
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input(url);
+    cx.simulate_keystrokes("tab");
+    cx.simulate_input("Map.md");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(root.join("notes/Map.md").exists(), "{:?}", rows(&ws, cx));
+    assert!(!root.join("research").exists());
+    cx.simulate_input("Observation");
+    assert_eq!(text(&ws, cx), "Observation");
+
+    run(AddWebPage, cx);
+    answer("Research", cx);
+    cx.simulate_input(url);
+    cx.simulate_keystrokes("tab");
+    cx.simulate_input("Chart");
+    cx.simulate_keystrokes("tab");
+    cx.simulate_input("Ada");
+    cx.simulate_keystrokes("tab tab");
+    answer("2023-02-29", cx);
+    assert!(!root.join("research").exists());
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("2024-02-29");
+    cx.run_until_parked();
+    let create = cx.debug_bounds("create-web-page").unwrap();
+    cx.simulate_click(create.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    let saved = read(&root, "research/Chart.md");
+    assert!(saved.contains(url) && saved.contains("Ada") && saved.contains("2024-02-29"));
+
+    run(AddWebPage, cx);
+    assert!(crate::picker::testing::rows(cx).iter().any(|row| row == "Notes / Maps/Port"));
+    answer("Port", cx);
+    cx.simulate_input(url);
+    cx.simulate_keystrokes("tab");
+    answer("New", cx);
+    assert!(root.join("notes/Maps/Port/New.md").exists());
+    assert_eq!(read(&root, "notes/Maps/Port/New.md"), read(&root, "notes/Map.md").replace("Observation", ""));
+    run(AddWebPage, cx);
+    answer("Notes", cx);
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("create-web-page").is_none());
+    assert!(cx.opened_url().is_none());
+}
+
+#[gpui::test]
+fn add_web_page_from_palette_retains_entries_on_submit(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup(&[], cx);
+    cx.simulate_keystrokes("ctrl-shift-p");
+    cx.run_until_parked();
+    answer("bookmark", cx);
+    let destinations = crate::picker::testing::rows(cx);
+    assert_eq!(destinations.first().map(String::as_str), Some("Notes"));
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let url = "https://example.test/harbor";
+    answer(url, cx);
+    assert!(ws.read_with(cx, |ws, _| ws.open_note_path().is_none()));
+    answer("bad/name", cx);
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("Harbor.MD");
+    cx.simulate_keystrokes("tab");
+    answer("Ada\u{2028}Lee", cx);
+    assert!(!root.join("notes/Harbor.md").exists());
+    cx.simulate_keystrokes("ctrl-a");
+    answer("Ada Lee", cx);
+    let saved = read(&root, "notes/Harbor.md");
+    assert!(saved.contains(url) && saved.contains("Ada Lee"));
+    assert!(!saved.contains("accessed") && !saved.contains("publication"));
+    assert!(text(&ws, cx).is_empty());
+}

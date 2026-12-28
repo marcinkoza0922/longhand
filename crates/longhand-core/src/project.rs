@@ -469,7 +469,7 @@ pub(crate) mod findings;
 mod mentions;
 pub(crate) mod notes;
 pub(crate) mod references;
-pub use notes::EntityUses;
+pub use notes::{EntityUses, bookmark_stem};
 mod refresh;
 mod replace;
 pub use refresh::ExternalChanges;

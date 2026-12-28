@@ -10,6 +10,12 @@ On a Markdown page, you can write a web address like `https://example.test/harbo
 ## Web reference pages
 <!-- keywords: bookmark, source, URL, observations, offline -->
 
+Choose **File › Add web page…** or open **Command palette** ({picker::Commands}), type “bookmark” and press Enter on **Add web page…**. The picker starts at your current folder, or Notes outside Notes and Research. Type “Research” and press Enter to save there even when Research is hidden. You can also pick a nested folder with the arrow keys.
+
+Type `https://example.test/harbor` in **Web address**, press Tab and enter `Harbor map` in **Title**. Under **Source details**, you can leave **Author**, **Publication** and **Access date** blank. Enter a date as `2024-02-29`. Press Enter or choose **Create** to start writing observations. Escape or **Cancel** closes the form.
+
+The address you type and the browser URL after encoding must each fit in 8,192 UTF-8 bytes. A character like “é” takes two bytes in the address and six in the browser URL. Use **Rename…** to change the title later.
+
 A bookmark in Notes or Research is a local Markdown page. Its filename gives it its title. You can keep several pages with different titles for the same address.
 
 The page starts with the address as you supplied it and any author, publication or access date you entered. Your observations start empty below those details. You can read and edit the local text offline. Longhand saves the address without visiting the site, looking up a title or downloading a copy.

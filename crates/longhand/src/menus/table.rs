@@ -102,6 +102,7 @@ pub const MENUS: &[Menu] = &[
             cmd("Add Files…", "workspace::AddFiles"),
             cmd("Add Research…", "workspace::AddResearch"),
             cmd("New research page…", "workspace::NewResearchPage"),
+            cmd("Add web page…", "workspace::AddWebPage"),
             cmd("Collate…", "workspace::OpenCollate"),
             Item::Submenu {
                 label: "Export",

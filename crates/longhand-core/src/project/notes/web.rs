@@ -65,12 +65,7 @@ impl Project {
         source: &Source,
         mut before: impl FnMut(Step) -> Result<()>,
     ) -> Result<NotePath> {
-        let title = title.trim();
-        let stem = title
-            .rsplit_once('.')
-            .filter(|(_, suffix)| suffix.eq_ignore_ascii_case("md"))
-            .map_or(title, |(stem, _)| stem);
-        let stem = crate::filename::check_name(stem)?;
+        let stem = bookmark_stem(title)?;
         let name = format!("{stem}.md");
         let relative = folder.map_or_else(|| name.clone(), |p| format!("{}/{name}", p.as_str()));
         let path = ItemPath::new(section, &relative)
@@ -146,6 +141,15 @@ impl Project {
         }
         Ok(())
     }
+}
+
+pub fn bookmark_stem(title: &str) -> Result<&str> {
+    let title = title.trim();
+    let stem = title
+        .rsplit_once('.')
+        .filter(|(_, suffix)| suffix.eq_ignore_ascii_case("md"))
+        .map_or(title, |(stem, _)| stem);
+    crate::filename::check_name(stem)
 }
 
 fn open_folder(root: &Path, relative: &str) -> Result<File> {

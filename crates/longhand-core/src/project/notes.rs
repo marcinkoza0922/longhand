@@ -18,6 +18,7 @@ mod combine;
 mod files;
 mod proofreading;
 mod web;
+pub use web::bookmark_stem;
 
 pub use codex::EntityUses;
 

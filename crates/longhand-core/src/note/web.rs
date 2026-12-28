@@ -108,11 +108,8 @@ impl Source {
                 return Err(invalid());
             }
         }
-        if let Some(date) = &self.accessed {
-            let parsed = date.parse::<Date>().map_err(|_| invalid())?;
-            if date.len() != 10 || parsed.to_string() != *date {
-                return Err(invalid());
-            }
+        if let Some(date) = &self.accessed && !valid_access_date(date) {
+            return Err(invalid());
         }
         Ok(())
     }
@@ -174,6 +171,11 @@ impl Excerpt {
             source: Source::read(fields)?,
         })
     }
+}
+
+/// Require a real Gregorian date in exactly YYYY-MM-DD form.
+pub fn valid_access_date(date: &str) -> bool {
+    date.len() == 10 && date.parse::<Date>().is_ok_and(|parsed| parsed.to_string() == date)
 }
 
 /// A raw editor may still show the header after a repair, until reopen.

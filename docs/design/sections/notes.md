@@ -80,6 +80,11 @@ by search.
 
 ## Web reference pages
 
+**File › Add web page…** and the command palette offer both roots and
+their folders, including hidden Research. The current folder comes first,
+with Notes as the fallback. The writer supplies the filename stem and
+address. Creation saves a local Markdown page and focuses empty observations.
+
 An editable Markdown page in either section can keep its current source
 and ordered excerpt snapshots in a [fenced header](../file-formats/README.md#web-references-in-pages).
 Each record needs a URL and can include a single-line author, publication

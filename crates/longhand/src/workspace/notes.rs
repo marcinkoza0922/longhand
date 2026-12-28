@@ -22,6 +22,7 @@ mod destinations;
 mod attachments;
 mod repair;
 mod creating;
+mod web_form;
 mod quick;
 pub(super) use quick::Draft;
 pub use quick::SendSelectionToNotes;
@@ -36,6 +37,7 @@ actions!(
         NewNote,
         NewPage,
         NewResearchPage,
+        AddWebPage,
         AttachFile,
         ShowAttachments,
         /// Make a folder in the selected section or folder.
@@ -78,6 +80,7 @@ impl Workspace {
             .on_action(cx.listener(Self::on_show_attachments))
             .on_action(cx.listener(Self::on_new_page))
             .on_action(cx.listener(Self::on_new_research_page))
+            .on_action(cx.listener(Self::on_add_web_page))
             .on_action(cx.listener(Self::on_quick_note))
             .on_action(cx.listener(Self::on_send_selection))
             .on_action(cx.listener(Self::on_new_note_folder))
@@ -102,6 +105,11 @@ impl Workspace {
         }, window, cx) {
             return;
         }
+        self.install_note(path, arrival, window, cx);
+    }
+
+    fn install_note(&mut self, path: NotePath, arrival: super::open::Arrival, window: &mut Window, cx: &mut Context<Self>) {
+        let target = BinderRef::Note(path.clone());
         let Some(note) = self.project.note(&path) else { return };
         let prose = note.prose().to_owned();
         let (links, checker) = (self.links(None), self.checker.clone());
@@ -488,9 +496,4 @@ impl Workspace {
         self.refresh_binder(cx);
         self.schedule_commit(cx);
     }
-}
-
-/// `title`, and the folder it is about.
-fn in_folder(title: &str, folder: Option<&NotePath>) -> String {
-    folder.map_or_else(|| title.to_owned(), |folder| format!("{title} in “{}”", folder.file_name()))
 }
