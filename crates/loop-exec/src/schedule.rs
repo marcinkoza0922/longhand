@@ -111,7 +111,7 @@ impl State {
             command.current_dir(&self.worktree).args(args);
             let log =
                 path.with_extension(format!("{}.log", args.first().context("Missing command")?));
-            if !agent::launch(&mut command, &log)? {
+            if !agent::launch(&mut command, &log, None)? {
                 failures.push(format!(
                     "{args:?} ({})\n{}",
                     log.display(),
@@ -186,11 +186,11 @@ impl State {
         Ok(())
     }
 
-    fn attempt(&mut self) -> Result<()> {
+    fn attempt(&mut self, idle: Option<std::time::Duration>) -> Result<()> {
         self.attempts += 1;
         self.dirty = !matches!(self.action, Action::Review | Action::Recheck);
         self.save()?;
-        let result = self.agent();
+        let result = self.agent(idle);
         self.reconcile()?;
         if !self.dirty {
             self.clean()?;
@@ -228,6 +228,7 @@ impl State {
     }
 
     pub fn execute(&mut self, pause: &Path, plan_only: bool) -> Result<()> {
+        let idle = crate::watchdog::timeout()?;
         let limit = env::var("LOOP_EXEC_LIMIT").map_or(Ok(usize::MAX), |value| value.parse())?;
         while self.paused.is_none() {
             if self.action == Action::Check && self.checks > 0 {
@@ -266,7 +267,7 @@ impl State {
             } else if self.attempts >= limit {
                 self.paused = Some("Invocation limit reached".into());
             } else {
-                self.attempt()?;
+                self.attempt(idle)?;
             }
             self.save()?;
         }

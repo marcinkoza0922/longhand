@@ -61,6 +61,14 @@ impl Repo {
                 .env("LOOP_EXEC_CARGO", &self.fake)
                 .env("LOOP_EXEC_ASTRA", "planner")
                 .env("LOOP_EXEC_SOL", "worker")
+                .env(
+                    "LOOP_EXEC_IDLE_SECS",
+                    if self.root.path().join("short-timeout").exists() {
+                        "1"
+                    } else {
+                        "900"
+                    },
+                )
                 .args(args),
         )
     }
@@ -196,4 +204,24 @@ fn revises_spec_before_first_implementation() {
     let before_code = calls.split_once("implement worker").unwrap().0;
     assert_eq!(before_code.matches("plan planner high").count(), 2);
     assert_eq!(before_code.matches("review planner medium").count(), 2);
+}
+
+#[test]
+fn silent_agent_retries_with_partial_work_and_diagnostics() {
+    let repo = Repo::new(&["stall", "short-timeout"]);
+    repo.run(&["run", "design"]);
+    repo.finished();
+    assert_eq!(repo.read("calls").matches("implement ").count(), 2);
+    assert!(
+        repo.read("retry")
+            .contains("Agent stalled after 1s without output")
+    );
+}
+
+#[test]
+fn output_keeps_a_long_attempt_alive() {
+    let repo = Repo::new(&["heartbeat", "short-timeout"]);
+    repo.run(&["run", "design"]);
+    repo.finished();
+    assert_eq!(repo.read("calls").matches("implement ").count(), 1);
 }

@@ -75,14 +75,26 @@ pub fn excerpt(path: &Path) -> Result<String> {
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
-pub fn launch(command: &mut Command, log: &Path) -> Result<bool> {
+pub fn launch(
+    command: &mut Command,
+    log: &Path,
+    idle: Option<std::time::Duration>,
+) -> Result<bool> {
     let file = File::create(log)?;
     file.try_lock()?;
+    #[cfg(unix)]
+    if idle.is_some() {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
     let mut child = command
         .stdout(file.try_clone()?)
         .stderr(file.try_clone()?)
         .spawn()?;
-    let status = child.wait()?;
+    let status = match idle {
+        Some(limit) => crate::watchdog::wait(&mut child, &file, limit)?,
+        None => child.wait()?,
+    };
     writeln!(&file, "\n{status}")?;
     Ok(status.success())
 }
@@ -164,7 +176,7 @@ impl State {
         Ok(prompt)
     }
 
-    pub fn agent(&self) -> Result<Report> {
+    pub fn agent(&self, idle: Option<std::time::Duration>) -> Result<Report> {
         let read_only = matches!(self.action, Action::Review | Action::Recheck);
         let sol = matches!(
             self.action,
@@ -217,7 +229,10 @@ impl State {
             .arg(&output)
             .arg("-")
             .stdin(Stdio::from(File::open(prompt)?));
-        ensure!(launch(&mut command, &log)?, "Agent exited unsuccessfully");
+        ensure!(
+            launch(&mut command, &log, idle)?,
+            "Agent exited unsuccessfully"
+        );
         Report::read(&output, read_only)
     }
 

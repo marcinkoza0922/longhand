@@ -104,6 +104,7 @@ worktree and local diagnostics in place.
 | `LOOP_EXEC_ASTRA` | `gpt-6.3-astra` |
 | `LOOP_EXEC_SOL` | `gpt-6.2-sol` |
 | `LOOP_EXEC_LIMIT` | Unlimited total agent invocations. Raise the limit before resuming. |
+| `LOOP_EXEC_IDLE_SECS` | 900 seconds without agent output. Set to 0 to disable. |
 | `LOOP_EXEC_CODEX` | `codex` |
 | `LOOP_EXEC_CARGO` | `cargo` |
 
@@ -113,3 +114,9 @@ criteria and ordered phases. Tasks reference requirements by number. The
 Each report contains `status` (complete or blocked), a `summary` and an array
 of `findings` with `id` and `detail`. Inspect these files locally. They may
 contain source and private diagnostic information.
+
+Each write that grows the agent log resets the inactivity timer. On timeout,
+the controller stops the agent (its process group on Unix), records the
+stall in the log and retries with partial work under the usual retry limits.
+A long silent tool call can trigger this timeout. Increase the interval for
+such tasks. The controller’s own Cargo checks have no inactivity timeout.

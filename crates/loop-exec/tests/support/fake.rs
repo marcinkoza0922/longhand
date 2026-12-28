@@ -70,6 +70,20 @@ fn main() {
             fs::write(plan, format!(r#"{{"requirements":["R1 {requirement}"],"acceptance":["Text appears"],"phases":[{{"title":"Import","tasks":{tasks}}}]}}"#)).unwrap();
         }
         "implement" => {
+            if root.join("heartbeat").exists() {
+                for _ in 0..5 {
+                    std::thread::sleep(std::time::Duration::from_millis(300));
+                    eprintln!("working");
+                }
+            }
+            if root.join("stall").exists() {
+                fs::remove_file(root.join("stall")).unwrap();
+                fs::write(tree.join("partial"), "progress").unwrap();
+                std::thread::sleep(std::time::Duration::from_secs(10));
+            } else if prompt.contains("Agent stalled") {
+                assert_eq!(fs::read_to_string(tree.join("partial")).unwrap(), "progress");
+                fs::write(root.join("retry"), &prompt).unwrap();
+            }
             if root.join("decision").exists() && !prompt.contains("Operator guidance: Use UTF-8") {
                 fs::write(
                     flag("--output-last-message"),

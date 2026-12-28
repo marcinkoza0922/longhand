@@ -5,6 +5,7 @@ mod git;
 mod plan;
 mod roadmap;
 mod schedule;
+mod watchdog;
 
 use agent::Finding;
 use anyhow::{Context, Result, bail, ensure};
