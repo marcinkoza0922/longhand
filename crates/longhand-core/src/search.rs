@@ -53,6 +53,8 @@ pub struct Snippet {
 /// A document's matches.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DocHits {
+    /// One snapshot per listed bookmark, shared by all its matches.
+    pub web_fields: Vec<(Field, String)>,
     pub doc: DocRef,
     pub title: String,
     pub group: String,
@@ -116,6 +118,7 @@ pub fn search(corpus: &Corpus, query: &Query) -> Results {
         results.total_docs += 1;
         if !hits.is_empty() {
             results.docs.push(DocHits {
+                web_fields: doc.web_fields().cloned().collect(),
                 doc: doc.target.clone(),
                 title: doc.title.clone(),
                 group: doc.group.clone(),

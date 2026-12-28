@@ -28,6 +28,10 @@ adds a review of mentions when a name in the Codex changes.
   from both panes. Search the current source and each excerpt’s text and
   source snapshot separately. Label excerpts in capture order and navigate
   by ID. Select the matching text in the inspector without opening the URL.
+  Check the saved fields before opening the page. Requery on a stale hit.
+  Reveal the inspector and reuse the pane holding the page. Keep focus
+  in the results for panel navigation. From outside the panel, stepping
+  to a saved field focuses that field.
   Exact MCP search in Everything includes Notes titles and observations
   with inline links, plus raw repair text. Exclude structured fields and
   Research from agent results, snippets and counts. Fuzzy search covers

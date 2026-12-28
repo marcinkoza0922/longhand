@@ -41,6 +41,12 @@ the inspector. Even identical quotations have separate results. Replace
 can rename the page and edit observations. To change the current source,
 use **Edit source…**. Saved excerpts keep their original details.
 
+To find a quotation about a harbor, press {workspace::FindInProject}, type
+“harbor” and press Enter. Use Down to reach **Excerpt 2** and press Enter
+to see the passage and its saved address in the inspector. Search for
+“old.example” with **Edit › Find** on that page. Choose **Excerpt 2 · Web
+address** to highlight the earlier address. Escape returns to your observations.
+
 Format, search and edit observations as on any Markdown page. Undo applies to your writing. The saved source and excerpts stay outside the editor. You can read and edit the local text offline. Longhand saves the address without visiting the site, looking up a title or downloading a copy.
 
 Press {picker::Commands}, type “add excerpt” and press Enter. You can also choose **More › Add excerpt…** or **Edit › Add excerpt…**. Check the source and type or paste plain text into **Excerpt \***. Press Enter for a new line. Choose **Save** or press Ctrl+Enter to open the new quotation in the inspector. Escape cancels.

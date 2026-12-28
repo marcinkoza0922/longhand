@@ -35,17 +35,17 @@ impl Workspace {
         &mut self,
         field: &WebField,
         range: Range<usize>,
+        expected: &[(Field, String)],
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<()> {
         let (page, _) = self.bookmark_page(cx)?;
         let doc = self.open_search_doc(cx)?;
-        let key = Field::Web(field.clone());
-        let value = doc.text(&key)?;
-        let query = self.search.panel.read(cx).compiled(cx).ok()??;
-        if !key.matches(&query, value).contains(&range) {
+        if !doc.web_fields().eq(expected) {
             return None;
         }
+        let key = Field::Web(field.clone());
+        let value = doc.text(&key)?;
 
         if let Some(id) = &field.excerpt_id {
             self.reveal_capture(id, window, cx);

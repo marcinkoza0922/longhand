@@ -276,17 +276,13 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some((doc, field, range)) = self
-            .search
-            .panel
-            .read(cx)
-            .results()
-            .hit(index)
-            .map(|(d, h)| (d.doc.clone(), h.field.clone(), h.range.clone()))
-        else {
+        let results = self.search.panel.read(cx).results().clone();
+        let Some((document, hit)) = results.hit(index) else {
             return;
         };
-        let item = match &doc {
+        let field = &hit.field;
+        let range = hit.range.clone();
+        let item = match &document.doc {
             DocRef::Scene(id) => BinderRef::Scene(id.clone()),
             DocRef::Section(id) => BinderRef::Section(id.clone()),
             DocRef::Entity(id) => BinderRef::Entity(id.clone()),
@@ -311,6 +307,34 @@ impl Workspace {
             self.search_changed(cx);
             return self.report("That document is gone.".into(), cx);
         }
+        if let Field::Web(web) = field {
+            let BinderRef::Note(path) = &item else { return };
+            if !self.current_web_hit(path, document, hit, cx) {
+                self.refresh_from_disk(window, cx);
+                self.run_search(cx);
+                return self.report("That match changed. Searching again.".into(), cx);
+            }
+            if !self.is_open(&item) && !self.is_beside(&item) {
+                let retry = results.clone();
+                if !self.may_open(move |ws, window, cx| {
+                    if ws.search.panel.read(cx).results().hit(index) == retry.hit(index) {
+                        ws.open_search_hit(index, keep_panel, window, cx);
+                    }
+                }, window, cx) {
+                    return;
+                }
+            }
+            self.open_item(item.clone(), false, window, cx);
+            if !self.is_open(&item) || self.reveal_web_match(web, range, &document.web_fields, window, cx).is_none() {
+                self.run_search(cx);
+                return self.report("That match changed. Searching again.".into(), cx);
+            }
+            self.pane.places.visited();
+            if keep_panel {
+                self.search.panel.update(cx, |panel, cx| panel.focus_results(window, cx));
+            }
+            return;
+        }
         self.leave_place(cx);
         self.open_item(item.clone(), !keep_panel, window, cx);
         if !self.is_open(&item) {
@@ -318,13 +342,7 @@ impl Workspace {
             return;
         }
         self.clear_source_match(cx);
-        if let Field::Web(web) = &field
-            && self.reveal_web_match(web, range.clone(), window, cx).is_none()
-        {
-            self.search_changed(cx);
-            self.report("That match changed. Searching again.".into(), cx);
-        }
-        if field == Field::Prose
+        if *field == Field::Prose
             && let Some(editor) = self.prose_editor(cx)
         {
             editor.update(cx, |editor, cx| {
@@ -337,6 +355,36 @@ impl Workspace {
         if keep_panel {
             self.bottom_panel.update(cx, |panel, cx| panel.focus(window, cx));
         }
+    }
+
+    /// Check the entire saved snapshot before leaving the current draft.
+    /// A matching string at the same offset alone cannot identify a capture.
+    fn current_web_hit(
+        &self,
+        path: &NotePath,
+        document: &longhand_core::search::DocHits,
+        hit: &longhand_core::search::Hit,
+        cx: &App,
+    ) -> bool {
+        let panel = self.search.panel.read(cx);
+        let in_scope = if panel.entire_project() {
+            match path.section() {
+                longhand_core::items::Section::Notes => panel.areas().notes,
+                longhand_core::items::Section::Research => panel.areas().research,
+            }
+        } else {
+            self.open_note_path() == Some(path)
+        };
+        if !in_scope {
+            return false;
+        }
+        let Some(note) = self.project.note(path) else { return false };
+        let saved = SearchDoc::note(&self.project, path, None, "").with_bookmark(note.bookmark());
+        if !saved.web_fields().eq(&document.web_fields) || self.project.check_note_on_disk(path).is_err() {
+            return false;
+        }
+        let Ok(Some(query)) = panel.compiled(cx) else { return false };
+        saved.text(&hit.field).is_some_and(|value| hit.field.matches(&query, value).contains(&hit.range))
     }
 }
 

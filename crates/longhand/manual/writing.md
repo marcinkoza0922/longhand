@@ -331,6 +331,13 @@ source details and each saved excerpt with its original source. Open a source
 or excerpt match to see the selected text in the inspector. Excerpt numbers
 follow capture order. Project search includes unsaved observations in both panes.
 
+For example, press {workspace::FindInProject}, type “harbor” and press
+Enter. Use Down and Enter to open **Excerpt 2**. Its original address
+appears below the quotation. Use **Edit › Find** on the page to search
+for “old.example”, then choose **Excerpt 2 · Web address** with the
+arrow keys and Enter. **Source · Web address** shows the current address.
+Both results open locally. Escape from the results returns to your writing.
+
 What is searched is what you wrote: a scene's text without its details, Markdown marks included (`*very*` is found by `very` and by `*very*`). Search skips draft formatting markers and finds phrases across a color or font change. Comments and suggestions are kept beside the scene, not in it, so they aren't searched; **Go to annotation…** ({picker::Annotations}) finds those. Search includes unsaved changes in the open document.
 
 In the results, `Up` and `Down` (`j` and `k` in Helix and Vim) move, and `Enter` opens the document with the match selected, leaving the keyboard in the panel so you can go on to the next one. Clicking a row does the same. `Escape` returns to the editor. From anywhere, {workspace::NextSearchResult} and {workspace::PreviousSearchResult} go to the next and previous result. A match in a field opens the entry, event, fact or thread it is in.

@@ -1,5 +1,10 @@
 # Keymaps
 
+In Search results, Enter reveals a bookmark field or saved quotation
+in the inspector and keeps focus in the list. Escape returns to the
+page. Next and Previous search result from the editor focus the matched
+field. See [Find and replace](../editor/find-replace.md).
+
 **Open in browser…**, **Copy web address** and **Edit web address…** are bindable without default keys. Search for URL or
 link in the palette. Use Menu or Shift+F10 in a Notes or Research link,
 even with marks hidden. A selection must fit inside one link.

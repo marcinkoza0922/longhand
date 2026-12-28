@@ -175,6 +175,15 @@ Where you choose something for a form (a scene's point of view or threads, an ev
 
 If Longhand can't tell what type a new Codex entry should be, it asks after the name, with the type you used last on top.
 
+## Finding a saved quotation
+
+Press {workspace::FindInProject}, type “harbor” and press Enter. Move to
+**Excerpt 2** with Down and press Enter to read the quotation and its
+original address. To find the address itself, use **Edit › Find**, type
+“old.example” and choose **Excerpt 2 · Web address**. Use
+{workspace::NextSearchResult} and {workspace::PreviousSearchResult} to
+step through matches. Escape from the results returns to the page.
+
 ## Changing keys
 <!-- keywords: custom shortcuts, rebind keys, remap, key bindings, keybindings, change shortcut -->
 

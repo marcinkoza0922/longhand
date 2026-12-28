@@ -38,6 +38,10 @@ impl WebField {
 }
 
 impl Doc {
+    pub fn web_fields(&self) -> impl Iterator<Item = &(Field, String)> {
+        self.fields.iter().filter(|(field, _)| matches!(field, Field::Web(_)))
+    }
+
     /// Use the editor's original page for live observations. A repair
     /// buffer contains the full file and stays raw until reopened.
     pub fn with_bookmark(mut self, page: Option<&Bookmark>) -> Self {

@@ -2,6 +2,7 @@
 
 use super::*;
 use longhand_core::search::{DocRef, Field, Replacement, SearchIn, WebPart};
+use longhand_core::items::Section;
 
 fn find(ws: &Entity<Workspace>, query: &str, project: bool, cx: &mut VisualTestContext) {
     ws.update_in(cx, |ws, window, cx| {
@@ -14,6 +15,163 @@ fn find(ws: &Entity<Workspace>, query: &str, project: bool, cx: &mut VisualTestC
     });
     cx.executor().advance_clock(SEARCH_DELAY * 2);
     cx.run_until_parked();
+}
+
+fn selected(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> String {
+    ws.read_with(cx, |ws, cx| ws.panels.excerpts.selected_text(cx).unwrap())
+}
+
+#[gpui::test]
+fn bookmark_search_keyboard_and_pointer(cx: &mut TestAppContext) {
+    let suffix = format!("/{}/港🌊", "a".repeat(3500));
+    let raw = excerpts::fixture(2, "First line\n海 港🌊 here")
+        .replace("#map", &suffix)
+        .replace("current.test", &format!("current.test{suffix}"))
+        .replace("Ada", "Zoë 港🌊");
+    let (_dir, root, ws, cx) = setup(&[("a.md", &raw), ("draft.md", "Draft")], cx);
+    cx.simulate_resize(gpui::size(gpui::px(1280.), gpui::px(820.)));
+    open_item(&ws, note("draft.md"), cx);
+    find(&ws, "港🌊", true, cx);
+    ws.update_in(cx, |ws, window, cx| ws.set_inspector_shown(false, window, cx));
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(selected(&ws, cx), "港🌊");
+    assert!(cx.debug_bounds("source-details").is_some());
+    excerpts::click("search-row-1", cx);
+    assert_eq!(selected(&ws, cx), "港🌊");
+    assert!(cx.debug_bounds("source-details").is_none());
+    let first = ws.read_with(cx, |ws, _| ws.panels.excerpts.selection().to_owned());
+    cx.simulate_keystrokes("down enter");
+    cx.run_until_parked();
+    assert_eq!(selected(&ws, cx), "港🌊");
+    assert!(ws.read_with(cx, |ws, cx| ws.panels.excerpts.snapshot(cx).unwrap().1.contains("old0")));
+    cx.simulate_keystrokes("f4 f4");
+    cx.run_until_parked();
+    assert_eq!(selected(&ws, cx), "港🌊");
+    assert_ne!(ws.read_with(cx, |ws, _| ws.panels.excerpts.selection().to_owned()), first);
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(cx.update(|window, cx| ws.read(cx).prose_editor(cx).unwrap().read(cx).text_focused(window, cx)));
+    cx.simulate_keystrokes("shift-f4");
+    cx.run_until_parked();
+    assert_eq!(selected(&ws, cx), "港🌊");
+    assert!(cx.update(|window, cx| ws.read(cx).inspector_has_focus(window, cx)));
+    find(&ws, "old1", false, cx);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(selected(&ws, cx), "old1");
+    assert_eq!(text(&ws, cx), "Tide");
+    assert_eq!(read(&root, "notes/a.md"), raw);
+    assert!(cx.opened_url().is_none());
+    for (back, name) in [(true, "draft.md"), (false, "a.md")] {
+        ws.update_in(cx, |ws, window, cx| {
+            ws.travel(back, true, window, cx);
+            assert!(ws.is_open(&note(name)));
+        });
+    }
+}
+
+#[gpui::test]
+fn bookmark_search_rechecks_moved_and_reused_paths(cx: &mut TestAppContext) {
+    let raw = excerpts::fixture(1, "Harbor");
+    let (_dir, root, ws, cx) = setup(&[("a.md", &raw), ("draft.md", "Draft")], cx);
+    open_item(&ws, note("draft.md"), cx);
+    find(&ws, "Harbor", true, cx);
+    let path = NotePath::page_path("notes/a.md").unwrap();
+    ws.update_in(cx, |ws, window, cx| {
+        ws.move_to_item_folder(&path, None, Section::Research, cx);
+        ws.open_search_hit(0, true, window, cx);
+        assert!(ws.is_open(&note("draft.md")));
+    });
+    cx.executor().advance_clock(SEARCH_DELAY * 2);
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(selected(&ws, cx), "Harbor");
+    assert_eq!(ws.read_with(cx, |ws, _| ws.open_note_path().unwrap().to_project()), "research/a.md");
+    open_item(&ws, note("draft.md"), cx);
+    let file = root.join("research/a.md");
+    for revised in [raw.replace("current.test", "revised.test"), excerpts::fixture(1, "Harbor")] {
+        fs::write(&file, revised).unwrap();
+        refresh(&ws, cx);
+        ws.update_in(cx, |ws, window, cx| {
+            ws.open_search_hit(0, true, window, cx);
+            assert!(ws.is_open(&note("draft.md")));
+        });
+        cx.run_until_parked();
+    }
+    fs::remove_file(file).unwrap();
+    refresh(&ws, cx);
+    ws.update_in(cx, |ws, window, cx| {
+        ws.open_search_hit(0, true, window, cx);
+        assert!(ws.is_open(&note("draft.md")));
+    });
+    assert!(cx.opened_url().is_none());
+}
+
+#[gpui::test]
+fn bookmark_search_keeps_both_editors_and_rechecks_restore(cx: &mut TestAppContext) {
+    use crate::workspace::notes::bookmark::Change;
+    use longhand_core::note::web::Source;
+    use longhand_core::vcs::history::head_id;
+
+    let raw = excerpts::fixture(1, "Harbor");
+    let (_dir, root, ws, cx) = setup(&[("a.md", &raw), ("b.md", "Draft")], cx);
+    open_item(&ws, note("a.md"), cx);
+    let page = editor(&ws, cx);
+    let source = Source {
+        url: "https://new.example".into(), author: None, publication: None, accessed: None,
+    };
+    ws.update(cx, |ws, cx| {
+        let mut origin = ws.bookmark_origin(cx).unwrap();
+        ws.save_bookmark(&mut origin, &Change::Source(source), cx).unwrap();
+    });
+    let previous = head_id(&root).unwrap();
+    find(&ws, "Harbor", true, cx);
+    ws.update_in(cx, |ws, window, cx| {
+        let doc = ws.history_doc().unwrap();
+        ws.restore_version(&previous, &doc, "then", window, cx);
+        ws.open_search_hit(0, true, window, cx);
+        assert!(ws.panels.excerpts.snapshot(cx).is_none());
+    });
+    assert_eq!(read(&root, "notes/a.md"), raw);
+    let restored = editor(&ws, cx);
+    assert_ne!(page, restored);
+    ws.update_in(cx, |ws, window, cx| ws.open_to_side(note("b.md"), window, cx));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("Unsaved draft");
+    cx.run_until_parked();
+    let other = editor(&ws, cx);
+    let selection = other.read_with(cx, |editor, cx| editor.selection(cx));
+    find(&ws, "Harbor", true, cx);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(selected(&ws, cx), "Harbor");
+    assert_eq!(editor(&ws, cx), restored);
+    ws.update_in(cx, |ws, window, cx| ws.switch_pane(window, cx));
+    assert_eq!(editor(&ws, cx), other);
+    assert_eq!(text(&ws, cx), "Unsaved draft");
+    assert_eq!(other.read_with(cx, |editor, cx| editor.selection(cx)), selection);
+    assert!(cx.opened_url().is_none());
+}
+
+#[gpui::test]
+fn bookmark_search_failed_save_to_leave(cx: &mut TestAppContext) {
+    let raw = excerpts::fixture(1, "Harbor");
+    let (_dir, root, ws, cx) = setup(&[("a.md", &raw), ("draft.md", "")], cx);
+    open_item(&ws, note("draft.md"), cx);
+    cx.simulate_input("Unsaved");
+    find(&ws, "Harbor", true, cx);
+    fs::write(root.join("notes/draft.md"), "Changed").unwrap();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(asking(cx));
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(text(&ws, cx), "Unsaved");
+    assert_eq!(read(&root, "notes/a.md"), raw);
+    assert!(cx.opened_url().is_none());
 }
 
 #[gpui::test]
@@ -132,6 +290,9 @@ fn bookmark_search_switches_from_raw_to_fields_on_reopen(cx: &mut TestAppContext
     let (_dir, root, ws, cx) = setup(&[("a.md", raw), ("b.md", "Other")], cx);
     open_item(&ws, note("a.md"), cx);
     find(&ws, "Harbor", false, cx);
+    cx.simulate_keystrokes("enter escape");
+    cx.run_until_parked();
+    assert_eq!(editor(&ws, cx).read_with(cx, |editor, cx| editor.selection(cx)), raw.len() - 6..raw.len());
     ws.update_in(cx, |ws, window, cx| {
         ws.replace_one(0, window, cx);
         assert!(ws.replacement_title(cx).is_none());
