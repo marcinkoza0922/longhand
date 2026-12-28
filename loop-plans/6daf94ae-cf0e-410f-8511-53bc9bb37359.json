@@ -131,7 +131,44 @@
     },
     {
       "title": "Create bookmarks from the binder, paste and menus, edit sources and write observations in either pane (R1–R4, R7–R17, R20–R25)",
-      "tasks": []
+      "tasks": [
+        {
+          "title": "Create a local bookmark from File or the palette with a keyboard-accessible destination picker and a reusable source form.",
+          "requirements": [1, 3, 4, 11, 12, 13, 14, 20, 21, 24, 25],
+          "tests": "Drive Add web page… with Research absent. Default outside both roots to Notes, select either root or a nested folder, and show the destination. Focus Web address * and keep Author, Publication and Access date under optional Source details. Test Enter and Create, Cancel, single-line input, blank details, leap dates via jiff, invalid dates, filename::check_name and one .md suffix. Reveal and focus the first error only on submit, retaining all entries. Exercise the shared validator with 8,191/8,192/8,193 supplied bytes, overflow shortened by :443 removal and the 8,165-byte ASCII path plus é fixture with and without one extra byte. Reject either overflow and oversized serialized headers without truncation. Use save_to_leave and Workspace::create_bookmark once. Verify exact source spelling, no inferred title or date, duplicate URLs under distinct titles, empty focused observations and no clipboard, browser or network activity.",
+          "manual": "Give a worked File and palette keyboard path in notes.md and keyboard.md, including hidden Research, local storage, optional fields, both address limits, duplicate URLs and Rename…. Update sections/notes.md."
+        },
+        {
+          "title": "Add bookmarks beside New page… in both binder sections and keep the originating destination and pane through publication, reveal and recovery.",
+          "requirements": [1, 11, 12, 13, 14, 20, 21, 22, 25],
+          "tests": "Exercise binder_panel/adding.rs and menu.rs via + and context menus on roots and nested folders, including page and reference file parents in both sections. Check new_note_place and research_place against the actual row when another pane leads. Cancel stale project or pane submissions. Fail save-to-leave, remove or substitute the parent with a symlink, race publication, and try reserved, occupied and case-colliding names. Keep the draft and form for correction without overwrites or stray files. After success expand ancestors, preserve filters and offer the saved path and Reveal when hidden. Fail navigation after publication and reopen that path without replaying Create. Check double submission, ordinary page icon, idle and close saves, unchanged Add research… and drops.",
+          "manual": "Describe +, context menus, folder choice, collision recovery, Reveal and reopening a saved page in notes.md and files.md. Align binder.md with actual row targeting."
+        },
+        {
+          "title": "Prefill Add web page… only on explicit Paste web address… or Ctrl+V on a focused Notes or Research folder.",
+          "requirements": [1, 3, 4, 11, 12, 13, 20, 21, 25],
+          "tests": "Drive the folder context menu and Binder > Tree binding in each preset. Count reads and require exactly one ClipboardEntry::String before taking text. Trim outer whitespace, preserve spelling, apply both address limits and focus Title * on success. For empty, malformed, over-limit, multiple or mixed entries, files, images, HTML alone and surrounding prose, explain the single-address requirement and allow manual input without extracting a URL. Delay a read across folder, focus and project changes and discard stale results. Verify no automatic creation, opening or speculative reads. Keep filter, other tree selections, editor and modal paste unchanged.",
+          "manual": "Document explicit folder paste, title confirmation, manual fallback and clipboard privacy in notes.md and keyboard.md. Check binding placeholders and the binder scope in keymaps.md."
+        },
+        {
+          "title": "Show the bookmark host above editable observations in either pane and keep ordinary page navigation and editing intact.",
+          "requirements": [1, 2, 7, 8, 10, 13, 14, 15, 16, 17, 20, 21, 22, 23, 24, 25],
+          "tests": "Open by click, Enter, Go to anything and to the side through workspace/panes.rs. Render the source from the pane’s NoteDoc::Text page base without render I/O or duplicate editors. Verify full address access, More attachment and file actions, hidden inspector, focus mode, other draft caret and Back/Forward. Exercise formatting, inline web actions, hidden marks, Undo, autosave, live find and replacement in observations without touching the header. Reopen after move, binder undo, restore and external source-only changes. Check damaged pages remain repairable without structured controls and ordinary, typed, literal and reference pages and scenes gain no chrome. Regress unresolved URL-like reference labels beyond the expansion budget and protected damaged-block replacement counts in both roots.",
+          "manual": "Explain the source row, observations, opening beside a draft, More, attachments and repair in notes.md. Check writing.md and side-by-side.md against actual focus and navigation behavior."
+        },
+        {
+          "title": "Open or copy the bookmark source through the shared destination review while keeping links inside observations independently actionable.",
+          "requirements": [1, 2, 3, 4, 7, 8, 9, 10, 17, 20, 21, 24, 25],
+          "tests": "Exercise Open in browser… in the row and More at narrow widths, Copy web address in More, and bindable menu and palette actions with a different link under the caret. Share editor/web/review.rs and verify live project, pane, page, role, revision and source before copying or dispatch. Test prominent host, selectable long original and serialized URLs, both byte boundaries after reopen, IDNs, timestamps and fragments. Cancel, stale or overflow submissions send nothing. Enter or click sends one reviewed serialization to a controlled handler. Copy from page and review writes only supplied plain text, including offline. Verify no access date, History, selection or other pane changes and no delivery claim.",
+          "manual": "Update notes.md and keyboard.md with source versus text actions, review, offline copying and handler limitations. Cover sensitive query strings in clipboard, project files, Git and archives in files.md."
+        },
+        {
+          "title": "Edit source details from More with recoverable History checkpoints and retry without losing observations or earlier snapshots.",
+          "requirements": [1, 3, 4, 12, 14, 15, 17, 20, 21, 22, 24, 25],
+          "tests": "Prefill Edit source… from bookmark_origin, reuse creation validation and explain saved excerpt addresses before URL changes. Submit Change::Source through save_bookmark. In both roots pause idle commits, create A, edit attribution to B and change URL and clear details to C with pending observations. Restore A and B separately, checking full bytes, fixture snapshots and current attachments. Fail the second checkpoint, disable History, omit the page and fail the flush. Keep B intact and C editable, then retry once through all checks. Test unchanged Save, Cancel, double submission, byte and header overflow, permission failures, stale dialogs after edits, moves or refresh and reconciliation after post-write failure. Preserve prose undo, selection and scroll. Verify menu and palette parity, disabled reasons, Tab order, Escape and focus restoration across presets. Check light, dark and high contrast with cargo xtask shot at normal and narrow split widths and increased scale. Record Linux keyboard, pointer, clipboard and controlled handoff evidence separately from automated tests. Run cargo nextest run --profile agent, cargo xtask lint and cargo lint-rs.",
+          "manual": "Walk through Edit source…, unchanged snapshots, clearing fields, checkpoint failure, retry and History versus Undo in notes.md and files.md. Align menu and roadmap guidance, verify help links, keywords and bindings, and leave excerpt controls and structured search walkthroughs for Phase 4."
+        }
+      ]
     },
     {
       "title": "Capture and revisit local excerpts, finish desktop search and verify recovery, accessibility and compatibility end to end (R1–R25)",
