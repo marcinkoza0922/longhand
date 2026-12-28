@@ -84,7 +84,9 @@ Use `cargo loop-exec plan DESIGN` to inspect the first plan before continuing.
 Run `cargo loop-exec status` from the original checkout for a JSON snapshot.
 Use `cargo loop-exec pause` for a stop between actions, then
 `cargo loop-exec resume`. Check `paused` for the reason and `action` for
-what happens next. Only `complete` means all work passed review and checks.
+what happens next. For a blocked review, read `findings` for the individual
+questions. Resuming sends the findings and your guidance to the same review.
+Only `complete` means all work passed review and checks.
 If an agent needs a decision, pass it as one argument, for example
 `cargo loop-exec resume "Keep title fetching disabled"`. The controller
 includes that guidance in subsequent prompts for this run.

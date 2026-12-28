@@ -214,6 +214,10 @@ impl State {
                 }
             }
             Ok(report) if matches!(report.status, Status::Blocked) => {
+                // A blocked edit or recheck can still need the previous review.
+                if !report.findings.is_empty() {
+                    self.findings = report.findings;
+                }
                 self.paused = Some(report.summary.clone());
                 self.diagnostics = report.summary;
             }

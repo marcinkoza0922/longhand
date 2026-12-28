@@ -90,7 +90,14 @@ fn main() {
                 fs::write(tree.join("import"), heading).unwrap();
             }
         }
+        "review" if root.join("block-review").exists() => {
+            fs::remove_file(root.join("block-review")).unwrap();
+            report = r#"{"status":"blocked","summary":"Choose encoding","findings":[{"id":"S1","detail":"Which encoding?"}]}"#;
+        }
         "review" if root.join("revise").exists() => {
+            if prompt.contains("Operator guidance: Use UTF-8") {
+                assert!(field("Findings:").contains("Which encoding?"));
+            }
             fs::remove_file(root.join("revise")).unwrap();
             report = r#"{"status":"complete","summary":"spec issue","findings":[{"id":"S1","detail":"Require UTF-8"}]}"#;
         }

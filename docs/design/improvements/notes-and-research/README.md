@@ -79,6 +79,27 @@ a saved excerpt from their own text and return to its source even after
 editing the page. Save excerpts locally. Decide separately about fetching
 titles with permission. No embedded browser or automatic web archive.
 
+Apply these rules in both Notes and Research.
+
+- Bound the work of resolving repeated Markdown references. Share each
+  definition across uses. If a reference cannot be resolved within the
+  limit, leave it as text. Never offer to open a URL inside its label as
+  a bare address. Test the last occurrence beyond the parser's expansion
+  limit with a label that looks like a different URL.
+- Exclude damaged bookmark metadata blocks from replacement and replacement
+  counts until repaired. Keep the raw text editable by hand. Check that
+  **Replace all** preserves quotations and source details on open and
+  closed pages.
+- Before saving each change to source details, checkpoint the previous
+  version in History. If the checkpoint fails, keep the original intact
+  and let the writer retry. Test consecutive edits before the first idle
+  save and recovery of each previous version.
+- Limit both the supplied address and the serialized browser URL to 8,192
+  UTF-8 bytes each. Keep the supplied spelling for editing and copying.
+  Apply the same validation when recognizing, saving, reopening and opening
+  links. Test the exact limit and a shorter Unicode address that exceeds
+  it after percent encoding.
+
 ## 3. Visual references
 
 First let a writer inspect a street name on a large map. Design full-detail
