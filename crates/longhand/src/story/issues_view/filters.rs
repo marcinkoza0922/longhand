@@ -102,6 +102,15 @@ impl Field {
             self.selected = Some(selected);
         }
     }
+    fn select(&self, label: &'static str, placeholder: String) -> Select<Delegate> {
+        Select::new(&self.state)
+            .small()
+            .accessibility_label(label)
+            .placeholder(placeholder)
+            .menu_width(rems(22.))
+            .menu_max_h(rems(16.))
+    }
+
     fn render(&self, label: &'static str, placeholder: String, cx: &App) -> Div {
         v_flex()
             .gap_1()
@@ -112,14 +121,7 @@ impl Field {
                     .text_color(cx.theme().muted_foreground)
                     .child(label),
             )
-            .child(
-                Select::new(&self.state)
-                    .small()
-                    .accessibility_label(label)
-                    .placeholder(placeholder)
-                    .menu_width(rems(22.))
-                    .menu_max_h(rems(16.)),
-            )
+            .child(self.select(label, placeholder))
     }
 }
 
@@ -311,9 +313,19 @@ impl IssuesView {
     }
     pub(super) fn order_field(&self, cx: &App) -> Div {
         let [.., order] = &self.fields;
-        order
-            .render("Order", self.order.label().into(), cx)
-            .w(rems(11.))
+        h_flex()
+            .gap_2()
+            .child(
+                div()
+                    .text_sm()
+                    .text_color(cx.theme().muted_foreground)
+                    .child("Order"),
+            )
+            .child(
+                div()
+                    .w(rems(11.))
+                    .child(order.select("Order", self.order.label().into())),
+            )
     }
     pub(super) fn filter_bar(
         &self,
