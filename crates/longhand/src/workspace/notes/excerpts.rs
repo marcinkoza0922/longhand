@@ -122,6 +122,13 @@ impl Workspace {
         cx.notify();
     }
 
+    pub(super) fn reveal_capture(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.show_excerpts(window, cx);
+        if let Some(page) = self.panels.excerpts.page {
+            self.select_excerpt(page, id, true, window, cx);
+        }
+    }
+
     fn select_excerpt(
         &mut self,
         page: Page,

@@ -275,6 +275,9 @@ impl Bookmark {
     }
 
     pub fn with_excerpt(&self, excerpt: &Excerpt) -> Result<Self> {
+        if excerpt.text.trim().is_empty() || excerpt.text.contains('\0') {
+            return Err(Error::Invalid("Enter a passage without NUL characters.".into()));
+        }
         if excerpt.text.len() > MAX_EXCERPT_BYTES {
             return Err(Error::Invalid(
                 "Use a shorter excerpt. The limit is 64 KiB.".into(),

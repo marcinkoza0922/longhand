@@ -84,6 +84,7 @@ impl Workspace {
             can_suggest: self.suggesting_source(cx).is_some_and(|(_, editor)| editor.read(cx).can_suggest()),
             typewriter: cx.try_global::<crate::config::Config>().is_some_and(|c| c.editor.typewriter),
             has_cuts,
+            has_source: self.has_source(cx),
             has_excerpts: self.has_excerpts(cx),
             two_panes: self.shows_both(),
             folder_combination: self.folder_combination(cx),

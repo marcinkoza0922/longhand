@@ -1,8 +1,4 @@
-//! Notes in the workspace (`docs/design/sections/notes.md`): opening one,
-//! new notes and folders, renaming and moving them, and their templates.
-//! Deleting is in `deleting`, moving to the Codex and back in
-//! `codex_moves`, and what the binder needs in `rows`.
-
+//! Workspace pages, folders, templates and the actions that operate on them.
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::entity::EntityType;
@@ -15,6 +11,7 @@ use crate::editor::{SceneEditor, SceneEditorEvent, ProseKind};
 use crate::picker::{Picked, Picker, PickerItem};
 use crate::sheet::{EntitySheet, EntitySheetEvent};
 mod codex_moves;
+mod capture;
 mod flatten;
 mod deleting;
 mod destinations;
@@ -40,6 +37,7 @@ actions!(
         OpenBookmarkSource,
         CopyBookmarkSource,
         EditBookmarkSource,
+        AddExcerpt,
         PasteWebAddress,
         AttachFile,
         ShowAttachments,
@@ -83,6 +81,7 @@ impl Workspace {
             .on_action(cx.listener(Self::on_open_source))
             .on_action(cx.listener(Self::on_copy_source))
             .on_action(cx.listener(Self::on_edit_source))
+            .on_action(cx.listener(Self::on_add_excerpt))
             .on_action(cx.listener(Self::on_paste_web_address))
             .on_action(cx.listener(Self::on_quick_note))
             .on_action(cx.listener(Self::on_send_selection))

@@ -1,4 +1,5 @@
 //! Web page editing through the workspace, including retained editors.
+mod capture;
 
 use super::*;
 mod recovery;

@@ -131,6 +131,7 @@ impl Form {
             Mode::Edit(origin) => {
                 let source = self.source.read(cx, None, Some(origin.source()))?;
                 ws.save_bookmark(origin, &Change::Source(source), cx)
+                    .map(|_| ())
                     .map_err(|error| (self.source.address.clone(), error.to_string()))
             }
         }

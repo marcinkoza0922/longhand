@@ -4,13 +4,13 @@ use super::*;
 use crate::workspace::notes::{CopyBookmarkSource, OpenBookmarkSource};
 use longhand_core::web::WebAddress;
 
-fn click(name: &'static str, cx: &mut VisualTestContext) {
+pub(super) fn click(name: &'static str, cx: &mut VisualTestContext) {
     let bounds = cx.debug_bounds(name).unwrap_or_else(|| panic!("Missing {name}"));
     cx.simulate_click(bounds.center(), gpui::Modifiers::none());
     cx.run_until_parked();
 }
 
-fn copied(cx: &mut VisualTestContext) -> String {
+pub(super) fn copied(cx: &mut VisualTestContext) -> String {
     cx.update(|_, cx| {
         let item = cx.read_from_clipboard().unwrap();
         assert!(matches!(item.entries(), [gpui::ClipboardEntry::String(_)]));

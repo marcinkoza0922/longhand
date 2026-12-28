@@ -36,6 +36,12 @@ To keep your draft in view, select the bookmark in **Go to anything…** and pre
 
 Format, search and edit observations as on any Markdown page. Undo applies to your writing. The saved source and excerpts stay outside the editor. You can read and edit the local text offline. Longhand saves the address without visiting the site, looking up a title or downloading a copy.
 
+Press {picker::Commands}, type “add excerpt” and press Enter. You can also choose **More › Add excerpt…** or **Edit › Add excerpt…**. Check the source and type or paste plain text into **Excerpt \***. Press Enter for a new line. Choose **Save** or press Ctrl+Enter to open the new quotation in the inspector. Escape cancels.
+
+Each save keeps a local snapshot of the passage and its source details, even offline. To correct a quotation, capture it again. Each capture gets its own entry, even for identical text. Edit your observations separately in the page.
+
+Keep the passage within 64 KiB of UTF-8 text. The source and all excerpts together must fit in 1 MiB after escaping quotes, line breaks and other special characters. If you reach a limit, shorten the passage or copy it to another bookmark. If a save fails, check the file and retry with the text still in the dialog. If Longhand could not verify a save, copy your text, reopen the page and check **Show excerpts** before adding it again.
+
 Choose **More › Show excerpts**, **Edit › Show excerpts** or search for “quote” in the command palette. The inspector lists saved passages in capture order with the host of each source. Click a quotation or select it with Up or Down and press Enter.
 
 Scroll through the full passage and select text in the quotation or the saved address. Links and Markdown in a quotation appear as plain text. The address and any author, publication and access date come from the time you saved that passage, even if you later changed the page source.

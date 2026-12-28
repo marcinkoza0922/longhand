@@ -152,33 +152,8 @@ fn bookmark_excerpts_follow_leading_pane_and_edit_menu(cx: &mut TestAppContext) 
     let (_dir, root, ws, cx) = setup(&[("a.md", &file), ("b.md", &fixture(1, "Sea"))], cx);
     cx.simulate_resize(gpui::size(gpui::px(1450.), gpui::px(850.)));
     open_item(&ws, note("a.md"), cx);
-    let action = cx.update(|_, cx| {
-        let menus = crate::menus::build(
-            crate::menus::Options {
-                project: true,
-                mnemonics: false,
-            },
-            cx,
-        );
-        menus
-            .iter()
-            .find(|menu| menu.name.as_ref() == "Edit")
-            .unwrap()
-            .items
-            .iter()
-            .find_map(|item| match item {
-                gpui::MenuItem::Action {
-                    name,
-                    action,
-                    disabled: false,
-                    ..
-                } if name.as_ref() == "Show excerpts" => Some(action.boxed_clone()),
-                _ => None,
-            })
-            .unwrap()
-    });
-    cx.update(|window, cx| window.dispatch_action(action, cx));
-    cx.run_until_parked();
+    edit("Show excerpts", cx);
+
     cx.simulate_keystrokes("down enter");
     cx.run_until_parked();
     assert!(cx.debug_bounds("excerpt-detail").is_some());
@@ -249,4 +224,34 @@ fn bookmark_excerpts_virtualize_near_limit(cx: &mut TestAppContext) {
             .0,
         text
     );
+}
+
+pub(super) fn edit(label: &str, cx: &mut VisualTestContext) {
+    let action = cx.update(|_, cx| {
+        let menus = crate::menus::build(
+            crate::menus::Options {
+                project: true,
+                mnemonics: false,
+            },
+            cx,
+        );
+        menus
+            .iter()
+            .find(|menu| menu.name.as_ref() == "Edit")
+            .unwrap()
+            .items
+            .iter()
+            .find_map(|item| match item {
+                gpui::MenuItem::Action {
+                    name,
+                    action,
+                    disabled: false,
+                    ..
+                } if name.as_ref() == label => Some(action.boxed_clone()),
+                _ => None,
+            })
+            .unwrap()
+    });
+    cx.update(|window, cx| window.dispatch_action(action, cx));
+    cx.run_until_parked();
 }

@@ -14,9 +14,13 @@ pub(crate) struct AfterBookmarkWrite(pub fn(&std::path::Path));
 #[cfg(test)]
 impl Global for AfterBookmarkWrite {}
 
+#[cfg(test)]
+pub(crate) struct FailBookmarkWrite;
+#[cfg(test)]
+impl Global for FailBookmarkWrite {}
+
 pub enum Change {
     Source(Source),
-    #[cfg_attr(not(test), expect(dead_code, reason = "excerpt controls follow in phase 4"))]
     Add(String),
     #[cfg_attr(not(test), expect(dead_code, reason = "excerpt controls follow in phase 4"))]
     Delete(String),
@@ -26,7 +30,7 @@ pub enum Change {
 /// even when it was a no-op.
 #[derive(Clone)]
 pub struct Origin {
-    owner: WeakEntity<Workspace>,
+    pub(super) owner: WeakEntity<Workspace>,
     generation: u64,
     path: NotePath,
     editor: Entity<SceneEditor>,
@@ -112,7 +116,7 @@ impl Workspace {
         longhand_core::web::WebAddress::parse(&origin.page.source().url).ok()
     }
 
-    fn check_origin(&self, origin: &Origin, id: EntityId, cx: &App) -> Result<String> {
+    pub(super) fn check_origin(&self, origin: &Origin, id: EntityId, cx: &App) -> Result<String> {
         let body = origin.editor.read(cx);
         let base = body.page_base.as_ref().ok_or_else(stale)?;
         if origin.submitted.get() || origin.owner.entity_id() != id
@@ -167,23 +171,30 @@ impl Workspace {
         }
     }
 
-    pub fn save_bookmark(&mut self, origin: &mut Origin, change: &Change, cx: &mut Context<Self>) -> Result<()> {
+    pub fn save_bookmark(&mut self, origin: &mut Origin, change: &Change, cx: &mut Context<Self>) -> Result<Option<String>> {
         self.check_origin(origin, cx.entity_id(), cx)?;
         let page = &origin.page;
+        let mut added = None;
         let revised = match change {
             Change::Source(source) => page.with_source(source)?,
-            Change::Add(text) => page.with_excerpt(&Excerpt {
-                id: uuid::Uuid::new_v4().to_string(),
-                text: text.clone(),
-                source: page.source().clone(),
-            })?,
+            Change::Add(text) => {
+                let id = uuid::Uuid::new_v4().to_string();
+                added = Some(id.clone());
+                page.with_excerpt(&Excerpt {
+                    id,
+                    text: text.replace("\r\n", "\n").replace('\r', "\n"),
+                    source: page.source().clone(),
+                })?
+            }
             Change::Delete(id) => page.without_excerpt(id)?,
         };
         if revised.header() != page.header() {
-            return self.publish_bookmark_change(origin, change, &revised, cx);
+            self.publish_bookmark_change(origin, change, &revised, cx)?;
+        } else {
+            origin.submitted.set(true);
         }
-        origin.submitted.set(true);
-        Ok(())
+
+        Ok(added)
     }
 
     fn publish_bookmark_change(&mut self, origin: &mut Origin, change: &Change, revised: &Bookmark, cx: &mut Context<Self>) -> Result<()> {
@@ -202,6 +213,14 @@ impl Workspace {
         }
         if self.check_origin(origin, cx.entity_id(), cx)? != expected {
             return Err(stale());
+        }
+        #[cfg(test)]
+        if cx.has_global::<FailBookmarkWrite>() {
+            cx.remove_global::<FailBookmarkWrite>();
+            return Err(Error::Io {
+                path: self.project.note_file(&origin.path),
+                source: std::io::ErrorKind::StorageFull.into(),
+            });
         }
         self.project.write_bookmark(&origin.path, &expected, revised)?;
         // A later error must never replay a published addition or deletion.

@@ -57,6 +57,10 @@ impl Workspace {
                             origin.run_source(open, window, cx);
                         }));
                     }
+                    let capture = origin.clone();
+                    menu = menu.item(PopupMenuItem::new("Add excerpt…").on_click(move |_, window, cx| {
+                        capture.capture(window, cx);
+                    }));
                     if origin.has_excerpts() {
                         let saved = origin.clone();
                         menu = menu.item(PopupMenuItem::new("Show excerpts").on_click(move |_, window, cx| {

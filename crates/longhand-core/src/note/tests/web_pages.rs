@@ -240,3 +240,22 @@ fn budgets_include_utf8_json_and_both_fences() {
     let unclosed = format!("{OPEN}{}", "海".repeat(MAX_HEADER_BYTES));
     damaged(&unclosed, unclosed.len());
 }
+
+#[test]
+fn capture_counts_escaped_bytes_at_the_header_limit() {
+    let mut entry = excerpt();
+    let mut current = source();
+    let page = Bookmark::new(&current).unwrap();
+    for text in [" \t\n", "a\0b"] {
+        entry.text = text.into();
+        assert!(page.with_excerpt(&entry).is_err());
+    }
+    entry.text = "\"\n".repeat(1024);
+    let size = page.with_excerpt(&entry).unwrap().header().len();
+    current.publication = Some("x".repeat(MAX_HEADER_BYTES - size - ",\"publication\":\"\"".len()));
+    let page = Bookmark::new(&current).unwrap();
+    let exact = page.with_excerpt(&entry).unwrap();
+    assert_eq!(exact.header().len(), MAX_HEADER_BYTES);
+    entry.text.push('a');
+    assert!(page.with_excerpt(&entry).unwrap_err().to_string().contains("another page"));
+}
