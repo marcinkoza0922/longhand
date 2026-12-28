@@ -65,11 +65,13 @@ impl Preferences {
 }
 
 #[derive(Clone, Copy)]
-struct Divider {
+pub(super) struct DividerDrag {
     detail: bool,
     layout: Layout,
     start: Pixels,
 }
+
+struct Divider(EntityId);
 
 impl Render for Divider {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -80,6 +82,7 @@ impl Render for Divider {
 impl IssuesView {
     pub(super) fn divider(&self, detail: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let layout = self.layout;
+        let owner = cx.entity_id();
         let border = cx.theme().border;
         let accent = cx.theme().primary;
         div()
@@ -96,30 +99,27 @@ impl IssuesView {
                         "list-divider"
                     })
                     .absolute()
+                    .debug_selector(move || if detail { "source-divider" } else { "list-divider" }.into())
                     .left(px(-2.))
                     .w(px(5.))
                     .h_full()
                     .cursor(CursorStyle::ResizeLeftRight)
                     .hover(move |d| d.bg(accent))
-                    .on_drag(
-                        Divider {
+                    .on_mouse_down(MouseButton::Left, cx.listener(move |this, event: &MouseDownEvent, _, _| {
+                        this.divider_drag = Some(DividerDrag {
                             detail,
                             layout,
-                            start: px(0.),
-                        },
-                        |drag, offset, window, cx| {
-                            cx.new(|_| Divider {
-                                start: window.mouse_position().x - offset.x,
-                                ..*drag
-                            })
-                        },
-                    )
+                            start: event.position.x,
+                        });
+                    }))
+                    .on_drag(Divider(owner), |drag, _, _, cx| cx.new(|_| Divider(drag.0)))
                     .on_drag_move(cx.listener(
                         move |this, event: &DragMoveEvent<Divider>, _, cx| {
-                            let drag = event.drag(cx);
-                            if drag.detail == detail {
-                                let delta = (event.event.position.x - drag.start - px(2.5))
-                                    / drag.layout.rem;
+                            if event.drag(cx).0 == owner
+                                && let Some(drag) = this.divider_drag
+                                && drag.detail == detail
+                            {
+                                let delta = (event.event.position.x - drag.start) / drag.layout.rem;
                                 this.preferences.resize(drag.layout, detail, delta);
                                 cx.notify();
                             }
