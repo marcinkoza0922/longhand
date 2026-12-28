@@ -1,0 +1,72 @@
+//! Review navigation keeps the editor selection and follows decisions.
+use super::*;
+use gpui::Modifiers;
+
+fn click(cx: &mut VisualTestContext, selector: &'static str) {
+    redraw(cx);
+    let point = cx
+        .debug_bounds(selector)
+        .unwrap_or_else(|| panic!("{selector} not drawn"))
+        .center();
+    cx.simulate_click(point, Modifiers::none());
+    redraw(cx);
+}
+
+#[gpui::test]
+fn selecting_feedback_jumps_once_and_keeps_the_detail_open(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    workspace.update_in(cx, |ws, window, cx| ws.set_inspector_shown(true, window, cx));
+    click(cx, "inspector-tab-review");
+    click(cx, "annotation-h1");
+    assert_eq!(cursor(&workspace, cx).0, 5);
+    assert!(cx.debug_bounds("review-detail").is_some());
+    assert!(cx.debug_bounds("annotation-card").is_none());
+    // The expanded row's bounds include the detail below the toggle.
+    let bounds = cx.debug_bounds("annotation-h1").unwrap();
+    cx.simulate_click(gpui::point(bounds.center().x, bounds.top() + gpui::px(12.)), Modifiers::none());
+    redraw(cx);
+    assert!(cx.debug_bounds("review-detail").is_none());
+    click(cx, "annotation-w1");
+    assert_eq!(cursor(&workspace, cx).0, 15);
+}
+
+#[gpui::test]
+fn clicking_a_mark_reveals_the_fold_and_preserves_the_selection(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.set_inspector_shown(true, window, cx);
+        ws.marks.clean_page = false;
+        ws.marks.hide_suggestions = false;
+        ws.marks.hide_comments = true;
+        ws.sync_marks(cx);
+    });
+    click(cx, "inspector-tab-review");
+    click(cx, "review-Suggestions");
+    assert!(cx.debug_bounds("annotation-h1").is_none());
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.prose_editor(cx).unwrap().update(cx, |editor, cx| {
+            editor
+                .state()
+                .update(cx, |state, cx| state.set_selected_range(0..4, cx));
+            editor.focus(window, cx);
+        });
+    });
+    redraw(cx);
+    click(cx, "mark-5");
+    assert!(cx.debug_bounds("annotation-h1").is_some());
+    assert!(cx.debug_bounds("proposal-reject").is_some());
+    assert!(cursor(&workspace, cx).1);
+    assert_eq!(
+        workspace.read_with(cx, |ws, cx| ws.prose_editor(cx).unwrap().read(cx).selection(cx)),
+        0..4
+    );
+    redraw(cx);
+    assert!(cx.debug_bounds("proposal-reject").is_some());
+    click(cx, "proposal-reject");
+    assert!(cx.debug_bounds("review-Suggestions").is_none());
+    assert!(cx.debug_bounds("proposal-reject").is_none());
+    assert!(cx.debug_bounds("review-Resolved").is_some());
+    assert!(cursor(&workspace, cx).1);
+    click(cx, "review-Resolved");
+    assert!(cx.debug_bounds("annotation-h1").is_some());
+}

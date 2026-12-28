@@ -1,4 +1,4 @@
-//! The inspector's annotation sections for a scene
+//! The inspector's annotation snapshot for a scene
 //! (`docs/design/file-formats/annotations.md`, "In the app"): open
 //! comments and suggestions in text order, previous edits
 //! (`docs/design/revision-tools.md`), orphans with "Place at selection",
@@ -7,17 +7,14 @@
 //! The workspace builds an [`AnnotationList`] from the open editor's live
 //! annotations, so the list follows the writer's edits.
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{IconName, Sizable as _, h_flex, v_flex};
-use gpui_kit::prelude::FluentBuilder as _;
+#[cfg(test)]
 use gpui_kit::*;
 use longhand_core::annotation::{Annotation, Kind, SceneAnnotations, Status};
 
-use super::render::SectionOpts;
-use super::{Colors, Inspector, InspectorEvent, Section};
+#[cfg(test)]
+use super::Inspector;
 use crate::editor::annotations::{author_label, excerpt, time_label};
-use crate::editor::revision::{mark_summary};
-use crate::empty_state::{Empty, Room};
+use crate::editor::revision::mark_summary;
 
 /// How much of the annotated text a row shows.
 const EXCERPT_CHARS: usize = 60;
@@ -40,6 +37,8 @@ pub enum AnnotationRequest {
 #[derive(Debug, Clone, PartialEq)]
 pub struct AnnotationRow {
     pub id: String,
+    pub(super) offset: Option<usize>,
+    pub(super) body: String,
     pub kind: Kind,
     pub status: Status,
     /// The annotated text, on one line, shortened.
@@ -72,7 +71,9 @@ impl AnnotationList {
     pub fn new(annotations: &SceneAnnotations, text: &str) -> Self {
         let row = |a: &Annotation, range: Option<&std::ops::Range<usize>>| {
             let quoted = range.and_then(|r| text.get(r.clone())).map(str::to_owned);
-            let quoted = quoted.or_else(|| a.anchor.as_ref().map(|q| q.quote.clone())).unwrap_or_default();
+            let quoted = quoted
+                .or_else(|| a.anchor.as_ref().map(|q| q.quote.clone()))
+                .unwrap_or_default();
             let summary = match a.kind {
                 Kind::Revision => mark_summary(a, &quoted, EXCERPT_CHARS),
                 Kind::Suggestion => match a.replacement.as_deref() {
@@ -81,13 +82,19 @@ impl AnnotationList {
                 },
                 Kind::Link => format!("Link to {}", a.target.as_ref().map_or("?", |t| t.as_str())),
                 Kind::NoLink => "Not linked here".to_owned(),
-                Kind::Comment | Kind::Todo | Kind::Provisional | Kind::NextTime | Kind::Cut | Kind::SceneVersion
-                | Kind::ReaderHighlight | Kind::Other(_) => {
-                    excerpt(a.body.lines().next().unwrap_or_default(), EXCERPT_CHARS)
-                }
+                Kind::Comment
+                | Kind::Todo
+                | Kind::Provisional
+                | Kind::NextTime
+                | Kind::Cut
+                | Kind::SceneVersion
+                | Kind::ReaderHighlight
+                | Kind::Other(_) => excerpt(a.body.lines().next().unwrap_or_default(), EXCERPT_CHARS),
             };
             AnnotationRow {
                 id: a.id.clone(),
+                body: a.body.clone(),
+                offset: range.map(|r| r.start),
                 kind: a.kind.clone(),
                 status: a.status,
                 excerpt: excerpt(&quoted, EXCERPT_CHARS),
@@ -97,7 +104,11 @@ impl AnnotationList {
             }
         };
         let notes = |a: &Annotation| {
-            !a.is_reply() && matches!(a.kind, Kind::Comment | Kind::Suggestion | Kind::Todo | Kind::Provisional)
+            !a.is_reply()
+                && matches!(
+                    a.kind,
+                    Kind::Comment | Kind::Suggestion | Kind::Todo | Kind::Provisional
+                )
         };
         let mut open: Vec<(usize, AnnotationRow)> = Vec::new();
         let mut closed: Vec<(usize, AnnotationRow)> = Vec::new();
@@ -106,10 +117,16 @@ impl AnnotationList {
         let mut cuts = Vec::new();
         for (a, range) in annotations.iter() {
             if a.is_cut() {
-                let kind_word = if a.kind == Kind::Cut { "Passage" } else { "Scene version" };
+                let kind_word = if a.kind == Kind::Cut {
+                    "Passage"
+                } else {
+                    "Scene version"
+                };
                 let lost = if range.is_none() { " · Place lost" } else { "" };
                 cuts.push(AnnotationRow {
                     id: a.id.clone(),
+                    body: a.body.clone(),
+                    offset: range.map(|r| r.start),
                     kind: a.kind.clone(),
                     status: a.status,
                     excerpt: String::new(),
@@ -147,14 +164,9 @@ impl AnnotationList {
             cuts,
         }
     }
-
-    /// How many revision marks there are, placed.
-    pub fn revision_count(&self) -> usize {
-        self.revisions.len()
-    }
 }
 
-fn kind_label(row: &AnnotationRow) -> &'static str {
+pub(super) fn kind_label(row: &AnnotationRow) -> &'static str {
     match (&row.kind, row.status) {
         (Kind::Comment, Status::Open) => "Comment",
         (Kind::Comment, _) => "Resolved comment",
@@ -174,249 +186,15 @@ fn kind_label(row: &AnnotationRow) -> &'static str {
     }
 }
 
+#[cfg(test)]
 impl Inspector {
     /// Show a scene's annotations below its other sections; `None` hides them.
     pub fn set_annotations(&mut self, annotations: Option<AnnotationList>, cx: &mut Context<Self>) {
         if self.annotations != annotations {
             self.annotations = annotations;
+            self.group_review();
             cx.notify();
         }
-    }
-
-    /// Open comments and suggestions for the scene's Notes tab.
-    pub(super) fn render_open_annotations(&mut self, c: Colors, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let list = self.annotations.clone()?;
-        let detail = (!list.open.is_empty()).then(|| list.open.len().to_string());
-        Some(self.section(Section::Annotations, detail, c, cx, |this, cx| {
-            if list.open.is_empty() {
-                return Empty::Comments.render(Room::Section, cx);
-            }
-            let rows: Vec<_> = list.open.iter().map(|row| this.annotation_row(row, c, cx)).collect();
-            v_flex().children(rows).into_any_element()
-        }))
-    }
-
-    /// Orphaned annotations needing re-anchoring, surfaced at the top of Notes.
-    pub(super) fn render_orphaned_annotations(&mut self, c: Colors, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let list = self.annotations.clone()?;
-        if list.orphaned.is_empty() {
-            return None;
-        }
-        let opts = SectionOpts {
-            detail: Some(list.orphaned.len().to_string()),
-            tooltip: Some("The text these were attached to is gone. Select where each belongs and place it, or delete it."),
-            alert: true,
-            expand_when_alert: true,
-        };
-        Some(self.section_with(Section::Orphaned, opts, c, cx, |this, cx| {
-            let rows: Vec<_> = list.orphaned.iter().map(|row| this.orphan_row(row, c, cx)).collect();
-            v_flex().gap_1p5().children(rows).into_any_element()
-        }))
-    }
-
-    /// Placed previous edits (collapsed by default).
-    pub(super) fn render_revision_annotations(&mut self, c: Colors, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let list = self.annotations.clone()?;
-        if list.revisions.is_empty() {
-            return None;
-        }
-        let total = list.revision_count();
-        Some(self.section(Section::Revisions, Some(total.to_string()), c, cx, |this, cx| {
-            v_flex().gap_1().children(list.revisions.iter().map(|row| this.annotation_row(row, c, cx))).into_any_element()
-        }))
-    }
-
-    /// Saved scene cuts and named versions (shown only when at least one exists).
-    pub(super) fn render_scene_cuts(&mut self, c: Colors, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let list = self.annotations.clone()?;
-        if list.cuts.is_empty() {
-            return None;
-        }
-        let opts = SectionOpts {
-            detail: Some(list.cuts.len().to_string()),
-            tooltip: Some("Saved passages and scene versions, outside exports and word counts"),
-            alert: false,
-            expand_when_alert: false,
-        };
-        Some(self.section_with(Section::Cuts, opts, c, cx, |this, cx| {
-            let rows: Vec<_> = list.cuts.iter().map(|row| this.cut_row(row, c, cx)).collect();
-            v_flex().gap_0p5().children(rows).into_any_element()
-        }))
-    }
-
-    /// A row for a scene cut: click to compare/restore, or delete permanently.
-    fn cut_row(&mut self, row: &AnnotationRow, c: Colors, cx: &mut Context<Self>) -> AnyElement {
-        let handle = self.next_stop(cx);
-        let ix = self.next_stop;
-        let preview_id = row.id.clone();
-        let delete_id = row.id.clone();
-        let selector = format!("cut-row-{}", row.id);
-        let delete_selector = format!("delete-cut-{}", row.id);
-        h_flex()
-            .id(("inspector-cut", ix))
-            .debug_selector(move || selector)
-            .track_focus(&handle)
-            .gap_1()
-            .px_1()
-            .py_0p5()
-            .rounded_sm()
-            .border_1()
-            .border_color(transparent_black())
-            .items_center()
-            .cursor_pointer()
-            .hover(|s| s.bg(c.hover))
-            .focus(|s| s.border_color(c.ring))
-            .child(
-                v_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .child(div().text_sm().truncate().child(row.summary.clone()))
-                    .child(div().text_xs().text_color(c.muted).truncate().child(row.author.clone())),
-            )
-            .child(
-                div().debug_selector(move || delete_selector).flex_none().child(
-                    Button::new(SharedString::from(format!("inspector-delete-cut-{}", row.id)))
-                        .ghost()
-                        .xsmall()
-                        .icon(IconName::Delete)
-                        .tooltip("Permanently delete this scene cut")
-                        .on_click(cx.listener(move |_, _, _, cx| {
-                            cx.stop_propagation();
-                            cx.emit(InspectorEvent::Annotation(AnnotationRequest::DeleteCut(delete_id.clone())));
-                        })),
-                ),
-            )
-            .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
-                cx.emit(InspectorEvent::Annotation(AnnotationRequest::PreviewCut(preview_id.clone())));
-            }))
-            .into_any_element()
-    }
-
-    /// Resolved comments and closed suggestions (collapsed by default).
-    pub(super) fn render_closed_annotations(&mut self, c: Colors, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let list = self.annotations.clone()?;
-        if list.closed.is_empty() {
-            return None;
-        }
-        Some(self.section(Section::Closed, Some(list.closed.len().to_string()), c, cx, |this, cx| {
-            let rows: Vec<_> = list.closed.iter().map(|row| this.annotation_row(row, c, cx)).collect();
-            v_flex().children(rows).into_any_element()
-        }))
-    }
-
-    /// A row that shows the annotation in the editor: click, Enter or Space.
-    fn annotation_row(&mut self, row: &AnnotationRow, c: Colors, cx: &mut Context<Self>) -> AnyElement {
-        let handle = self.next_stop(cx);
-        let ix = self.next_stop;
-        let id = row.id.clone();
-        let selector = format!("annotation-{id}");
-        let byline = match row.replies {
-            0 => format!("{} · {}", kind_label(row), row.author),
-            1 => format!("{} · {} · 1 reply", kind_label(row), row.author),
-            n => format!("{} · {} · {n} replies", kind_label(row), row.author),
-        };
-        let is_draft = row.status.is_open() && matches!(row.kind, Kind::Todo | Kind::Provisional);
-        let clear_id = row.id.clone();
-        let preview=self.feedback.iter().find(|r|matches!(&r.summary.key,longhand_core::review::ReviewKey::Scene(_,id) if id==&row.id));
-        let decision=preview.filter(|r|matches!(r.summary.kind,longhand_core::review::Kind::Suggestion | longhand_core::review::Kind::PreviousEdit)).map(|r|{
-            let mut detail=v_flex().gap_1().children(r.evidence.iter().cloned());
-            if let Some(note)=&r.note{
-                detail=detail.child(crate::story::issues_view::text_preview(note,cx));
-            }
-            if r.summary.outcome==longhand_core::review::Outcome::Open{
-                detail=detail.child(crate::story::issues_view::decision_buttons(r,true,cx,|_,row,accept,cx|{
-                    cx.stop_propagation();
-                    cx.emit(InspectorEvent::Decide(row,accept));
-                }));
-            }
-            detail
-        });
-        v_flex()
-            .id(("inspector-row", ix))
-            .debug_selector(move || selector)
-            .track_focus(&handle)
-            .px_1()
-            .py_0p5()
-            .rounded_sm()
-            .border_1()
-            .border_color(transparent_black())
-            .cursor_pointer()
-            .hover(|s| s.bg(c.hover))
-            .focus(|s| s.border_color(c.ring))
-            // A deleted passage's mark has no text; its summary says what was there.
-            .when(!row.excerpt.is_empty() || row.kind != Kind::Revision, |this| {
-                this.child(div().text_sm().truncate().child(format!("“{}”", row.excerpt)))
-            })
-            .when(!row.summary.is_empty(), |this| this.child(div().text_sm().truncate().child(row.summary.clone())))
-            .child(
-                h_flex()
-                    .gap_1()
-                    .items_center()
-                    .child(div().flex_1().min_w_0().text_xs().text_color(c.muted).truncate().child(byline))
-                    .children(self.show_in_issues(row,cx))
-                    .when(is_draft, |this| {
-                        this.child(
-                            Button::new(SharedString::from(format!("draft-clear-{}", clear_id)))
-                                .xsmall()
-                                .ghost()
-                                .label("Clear mark")
-                                .tooltip("Keep the text and remove this draft mark")
-                                .on_click(cx.listener(move |_, _, _, cx| {
-                                    cx.stop_propagation();
-                                    cx.emit(InspectorEvent::Annotation(AnnotationRequest::Delete(clear_id.clone())))
-                                })),
-                        )
-                    }),
-            )
-            .children(decision)
-            .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
-                cx.emit(InspectorEvent::Annotation(AnnotationRequest::Jump(id.clone())))
-            }))
-            .into_any_element()
-    }
-
-    /// An orphan: what it said and where it was, with Place and Delete.
-    fn orphan_row(&mut self, row: &AnnotationRow, c: Colors, cx: &mut Context<Self>) -> AnyElement {
-        let (place_id, delete_id) = (row.id.clone(), row.id.clone());
-        let original = self.feedback.iter().find_map(|item| {
-            let note = item.note.as_ref()?;
-            (note.id == row.id && note.is_revision()).then_some(note.original.as_ref()?)
-        });
-        let id = row.id.clone();
-        v_flex()
-            .px_1()
-            .gap_0p5()
-            .child(div().text_sm().truncate().child(format!("“{}”", row.excerpt)))
-            .when_some(original, |col, original| col.child("Before").child(original.clone()).child(crate::story::issues_view::copy_original(original)))
-            .when(!row.summary.is_empty(), |this| this.child(div().text_sm().truncate().child(row.summary.clone())))
-            .child(div().text_xs().text_color(c.muted).child(format!("{} · {}", kind_label(row), row.author)))
-            .child(
-                h_flex()
-                    .gap_1()
-                    .child(
-                        div().debug_selector(move || format!("place-{id}")).child(
-                            Button::new(SharedString::from(format!("orphan-place-{}", row.id)))
-                                .xsmall()
-                                .outline()
-                                .label("Place at selection")
-                                .tooltip("Attach it to the text selected in the editor")
-                                .on_click(cx.listener(move |_, _, _, cx| {
-                                    cx.emit(InspectorEvent::Annotation(AnnotationRequest::Place(place_id.clone())))
-                                })),
-                        ),
-                    )
-                    .when(row.kind != Kind::Revision, |row_actions| row_actions.child(
-                        Button::new(SharedString::from(format!("orphan-delete-{}", row.id)))
-                            .xsmall()
-                            .ghost()
-                            .label("Delete")
-                            .tooltip("Delete the comment or suggestion")
-                            .on_click(cx.listener(move |_, _, _, cx| {
-                                cx.emit(InspectorEvent::Annotation(AnnotationRequest::Delete(delete_id.clone())))
-                            })),
-                    )),
-            )
-            .into_any_element()
     }
 }
 

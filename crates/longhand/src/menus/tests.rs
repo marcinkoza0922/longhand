@@ -90,6 +90,23 @@ fn every_menu_has_its_own_letter() {
 }
 
 #[gpui::test]
+fn folder_combination_requires_a_compatible_folder(cx: &mut TestAppContext) {
+    init(Preset::Standard, cx);
+    cx.update(|cx: &mut App| {
+        for state in [false, true] {
+            cx.set_global(super::MenuToggles { folder_combination: state, ..Default::default() });
+            let menus = build(Options { project: true, mnemonics: false }, cx);
+            let manuscript = submenu(find(&menus, "Story"), "Manuscript");
+            let enabled = manuscript.items.iter().find_map(|item| match item {
+                MenuItem::Action { name, disabled, .. } if name.as_ref() == "Combine Folder into One File…" => Some(!disabled),
+                _ => None,
+            });
+            assert_eq!(enabled, Some(state));
+        }
+    });
+}
+
+#[gpui::test]
 fn the_menus_follow_the_design(cx: &mut TestAppContext) {
     init(Preset::Standard, cx);
     cx.update(|cx: &mut App| {
@@ -166,7 +183,8 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
         assert_eq!(labels(submenu(story, "Scene Review")), ["Mark Scene Reviewed", "Reopen Scene Review", "Next Scene to Review"]);
         assert_eq!(
             labels(submenu(story, "Manuscript")),
-            ["Exclude / Include in Draft", "Collation Hint…", "Convert to Folder", "-", "Explore Manuscript Datasets…"]
+            ["Exclude / Include in Draft", "Collation Hint…", "Convert to Folder", "Combine Folder into One File…",
+             "-", "Explore Manuscript Datasets…"]
         );
         assert_eq!(crate::keys::keys_for_name("workspace::ShowDiagnostics", cx).as_deref(), Some("Ctrl+Shift+D"));
         let view = labels(find(&menus, "View"));
@@ -326,6 +344,7 @@ fn view_toggles_reflect_menu_toggles_and_typewriter(cx: &mut TestAppContext) {
             typewriter: false,
             has_cuts: false,
             two_panes: false,
+            ..Default::default()
         });
         assert_eq!(checked(cx), ["Binder *", "Bottom Panel *", "Navigation Controls *", "Reading Mode *"]);
 
@@ -342,6 +361,7 @@ fn view_toggles_reflect_menu_toggles_and_typewriter(cx: &mut TestAppContext) {
             typewriter: true,
             has_cuts: false,
             two_panes: false,
+            ..Default::default()
         });
         assert_eq!(checked(cx), ["Inspector *", "Navigation Controls *", "Focus Mode *", "Typewriter Scrolling *"]);
     });

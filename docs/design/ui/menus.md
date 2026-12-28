@@ -66,7 +66,7 @@ Settings… (`Ctrl+K ,`), Quit (`Ctrl+Q`).
 Plain Text (`Ctrl+Shift+V`), Select All · Find (`Ctrl+F`), Find in Project
 (`Ctrl+Shift+F`), Replace in Project · Quick Note… (`Ctrl+Shift+J`), Next Time ▸
 Leave a Reminder… (`Ctrl+K J`), Jump to Reminder, Dismiss Reminder · Send
-Selection to Notes · Split Scene Here, Merge with Next Scene…, Move Selection
+Selection to Notes · Split File, Merge with Previous File…, Merge with Next File…, Move Selection
 to Cuts, Scene Cuts… (`Ctrl+K C`, enabled when the scene has cuts) · Rename
 (`F2`), Move to… (`Ctrl+Shift+M`), Delete….
 
@@ -106,7 +106,7 @@ Highlight (`Ctrl+H`), Highlight Color…, Add Comment… (`Ctrl+Alt+M`),
 Suggesting (checked in the active editor), Suggest Change…
 (`Ctrl+Alt+Shift+M`) · Issues (`Ctrl+Shift+R`), Report Issue…, Add to Issue…,
 Scene Review ▸ (Mark Scene Reviewed, Reopen Scene Review, Next Scene to Review) ·
-Manuscript ▸ (Exclude / Include in Draft, Collation Hint…, Convert to Folder ·
+Manuscript ▸ (Exclude / Include in Draft, Collation Hint…, Convert to Folder, Combine Folder into One File… ·
 Explore Manuscript Datasets…), Agent ▸ (Approve Agent Item (`Ctrl+Alt+Enter`), Undo Agent Task…, Open Agent,
 Choose Agent… · Agent Instructions…).
 
@@ -204,7 +204,7 @@ Settled while building it:
   the fixes for the diagnostic under the cursor, then annotations, followed by a separate Codex group with
   [Add to Codex and Another name for](../editor/entity-links.md#from-the-prose-to-the-codex)
   (milestone 20), Link to Entry, Don't Link Here, Go to Entry, then Cut, Copy,
-  Paste, and [Split Scene Here](../editor/split-and-merge.md) (milestone 21).
+  Paste, and [Split File](../editor/split-and-merge.md) (milestone 21).
   Items that don't apply where the cursor is are left out.
   Built: `scene_editor::ShowContextMenu` (Menu and Shift+F10 in Standard)
   opens it below the cursor; a right-click goes through the text box's

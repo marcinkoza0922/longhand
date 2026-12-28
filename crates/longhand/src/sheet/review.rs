@@ -121,6 +121,21 @@ impl EntitySheet {
         }
     }
 
+    /// The inspector has focus. Read the selection in the original slot
+    /// directly instead of inferring the target from the focused control.
+    pub(crate) fn placement_target(&self,slot:&TextSlot,cx:&App)->Option<Target>{
+        let range=match slot{
+            TextSlot::Notes=>self.body.read(cx).passage_range(cx),
+            TextSlot::Field(key) if key=="name"=>self.name.read(cx).selected_range(),
+            TextSlot::Field(key)=>match &self.fields.iter().find(|f|&f.def.key==key)?.control{
+                Control::Line(input)=>input.read(cx).selected_range(),
+                Control::Long(input)=>input.read(cx).selected_range(),
+                Control::Choice(_) | Control::Bool | Control::List(_) | Control::RefSelect(_) | Control::Ref=>return None,
+            },
+        };
+        (!range.is_empty()).then(||Target::EntryText(self.id().clone(),slot.clone(),range))
+    }
+
     pub(crate) fn review_target(&self, window: &Window, cx: &App, suggest: bool) -> Target {
         let id = self.id().clone();
         let body = self.body.read(cx);
@@ -170,7 +185,8 @@ impl EntitySheet {
         };
         let id = SharedString::from(format!("sheet-review-{}", key.as_deref().unwrap_or_default()));
         Some(
-            Button::new(id)
+            Button::new(id.clone())
+                .debug_selector(move || id.to_string())
                 .small()
                 .ghost()
                 .label(label)
@@ -189,6 +205,10 @@ impl EntitySheet {
         let weak = cx.weak_entity();
         v_flex()
             .id(SharedString::from(format!("field-review-{key}")))
+            .debug_selector({
+                let key = key.clone();
+                move || format!("field-review-{key}")
+            })
             .flex_none()
             .child(label)
             .children(self.review_count(&key, cx))

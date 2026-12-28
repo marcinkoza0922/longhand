@@ -9,7 +9,7 @@ use longhand_core::vcs::history;
 use super::init;
 use super::manuscript::{Novel, start};
 use crate::binder::{BinderRef};
-use crate::workspace::{MergeWithNextScene, SplitScene};
+use crate::workspace::{MergeWithNextScene, MergeWithPreviousFile, SplitScene};
 
 const TEXT: &str = "One ran.\n\nTwo sat.";
 
@@ -40,20 +40,17 @@ impl Novel<'_> {
         });
     }
 
-    fn cursor(&mut self) -> usize {
-        self.workspace.read_with(self.cx, |ws, cx| ws.prose_editor(cx).unwrap().read(cx).cursor(cx))
-    }
 
     fn split(&mut self) {
         self.cx.dispatch_action(SplitScene);
         self.cx.run_until_parked();
     }
 
-    /// Merge, choosing the first or the second way.
-    fn merge(&mut self, keys: &str) {
+    /// Merge, choosing the order in the combination preview.
+    fn merge(&mut self, choice: &'static str) {
         self.cx.dispatch_action(MergeWithNextScene);
         self.cx.run_until_parked();
-        self.keys(keys);
+        self.click(choice);
     }
 
     /// A scene's text once everything is saved.
@@ -129,20 +126,32 @@ fn says_what_a_split_needs(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn merges_with_the_next_scene_where_they_meet(cx: &mut TestAppContext) {
+fn merges_with_the_next_file(cx: &mut TestAppContext) {
     let mut novel = novel(cx);
     novel.open(scene("untitled-scene"));
-    novel.merge("enter");
+    novel.merge("combine-Append");
     assert_eq!(novel.order(), ["untitled-scene", "storm"]);
     assert_eq!(novel.at().0, Some(scene("untitled-scene")));
-    assert_eq!(novel.cursor(), "One ran.\n\nTwo sat.\n\n***\n\n".len());
-    novel.type_text("Now ");
-    assert_eq!(novel.prose("untitled-scene").as_deref(), Some("One ran.\n\nTwo sat.\n\n***\n\nNow Three."));
+    assert_eq!(novel.prose("untitled-scene").as_deref(), Some("One ran.\n\nTwo sat.\n\nThree."));
     assert_eq!(novel.prose("harbour"), None);
-    assert!(novel.commits(1)[0].starts_with("Merge “Harbour” into “Untitled scene”"));
+    assert!(novel.commits(1)[0].starts_with("Combined files in “Untitled scene”"));
 
-    novel.merge("");
-    assert!(novel.notice().contains("another after it in its chapter"), "storm is in the next: {}", novel.notice());
+    novel.cx.dispatch_action(MergeWithNextScene);
+    novel.cx.run_until_parked();
+    assert!(novel.notice().contains("neighbouring file"), "storm is in the next: {}", novel.notice());
+}
+
+#[gpui::test]
+fn merges_with_the_previous_file_and_keeps_the_selected_file(cx: &mut TestAppContext) {
+    let mut novel = novel(cx);
+    novel.open(scene("harbour"));
+    novel.cx.dispatch_action(MergeWithPreviousFile);
+    novel.cx.run_until_parked();
+    novel.click("combine-Prepend");
+    assert_eq!(novel.order(), ["harbour", "storm"]);
+    assert_eq!(novel.prose("harbour").as_deref(), Some("One ran.\n\nTwo sat.\n\nThree."));
+    novel.keys("ctrl-z");
+    assert_eq!(novel.order(), ["untitled-scene", "harbour", "storm"]);
 }
 
 #[gpui::test]
@@ -155,9 +164,10 @@ fn merges_scenes_open_side_by_side(cx: &mut TestAppContext) {
         novel.set_cursor(0);
         novel.type_text("So ");
         novel.workspace.update_in(novel.cx, |ws, window, cx| {
-            ws.merge_scenes(&slug("untitled-scene"), &slug("harbour"), false, window, cx);
+            ws.combine_drop(&scene("untitled-scene"), &scene("harbour"), window, cx);
         });
         novel.cx.run_until_parked();
+        novel.click("combine-Append");
         let text =
             if beside == "harbour" { "One ran.\n\nTwo sat.\n\nSo Three." } else { "So One ran.\n\nTwo sat.\n\nThree." };
         assert_eq!(novel.prose("untitled-scene").as_deref(), Some(text), "{beside} beside");
@@ -172,7 +182,7 @@ fn merging_on_the_corkboard_stays_there(cx: &mut TestAppContext) {
     let mut novel = novel(cx);
     novel.keys("ctrl-alt-v c");
     novel.keys("home");
-    novel.merge("down enter");
+    novel.merge("combine-Append");
     assert_eq!(novel.at().0, Some(BinderRef::Section(slug("chapter-1"))));
     assert_eq!(novel.selected(), Some(scene("untitled-scene")));
     assert!(novel.cx.debug_bounds("card-harbour").is_none());

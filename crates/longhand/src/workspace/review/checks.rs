@@ -41,6 +41,19 @@ struct Slot {
 }
 
 impl Checks {
+    pub(in crate::workspace) fn local_status(&self,doc:&Document)->Option<String>{
+        let mut pending=false;
+        for ((source,_),slot) in &self.slots {
+            if source!=doc {continue;}
+            match &slot.result{
+                Some(Err(error))=>return Some(format!("Check failed · {error}")),
+                None=>pending=true,
+                Some(Ok(_))=>{}
+            }
+        }
+        pending.then(||if self.stopped {"Checking stopped · Partial results".into()}else{"Checking…".into()})
+    }
+
     fn complete(
         &mut self,
         generation: u64,

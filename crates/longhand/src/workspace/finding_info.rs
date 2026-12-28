@@ -113,7 +113,8 @@ impl Workspace {
 
     /// The open findings for a scene's inspector: their passages in it, and
     /// those whose scene was deleted, which can be placed in any.
-    pub(super) fn scene_findings(&self, scene: &Slug) -> Vec<ScenePassageRow> {
+    pub(super) fn scene_findings(&self, scene: &Slug, cx:&App) -> Vec<ScenePassageRow> {
+        let live = self.annotated_scene(cx).filter(|(id,_)|id==scene).map(|(_,editor)|editor.read(cx));
         let mut rows = Vec::new();
         for placed in self.project.findings().into_iter().filter(|f| f.finding().status.is_open()) {
             let finding = placed.finding();
@@ -121,12 +122,22 @@ impl Workspace {
                 if &passage.scene != scene && self.project.scene(&passage.scene).is_some() {
                     continue;
                 }
-                let Some(row) = self.passage_info(placed, ix) else { continue };
+                let Some(mut row) = self.passage_info(placed, ix) else { continue };
+                let mut offset = placed.range(ix).map(|r|r.start);
+                if let Some(editor)=live && let Some(local)=editor.finding_passages().iter().find(|p|p.finding==finding.id && p.passage==ix) {
+                    offset=local.range.as_ref().map(|r|r.start);
+                    if let Some(text)=local.range.as_ref().and_then(|r|editor.text_str().get(r.clone())){
+                        row.quote=text.to_owned();
+                        row.changed|=text!=passage.quote;
+                        row.place=PassagePlace::Placed;
+                    } else {
+                        row.place=PassagePlace::Orphaned;
+                    }
+                }
                 rows.push(ScenePassageRow {
                     finding: finding.id.clone(),
                     passage: ix,
-                    kind: finding.kind,
-                    summary: finding.summary.clone(),
+                    offset,
                     row,
                 });
             }

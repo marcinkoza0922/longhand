@@ -79,6 +79,9 @@ impl Workspace {
             typewriter: cx.try_global::<crate::config::Config>().is_some_and(|c| c.editor.typewriter),
             has_cuts,
             two_panes: self.shows_both(),
+            folder_combination: self.folder_combination(cx),
+            merge_previous: self.merge_pair(true, cx).is_some(),
+            merge_next: self.merge_pair(false, cx).is_some(),
         };
         if cx.try_global::<crate::menus::MenuToggles>() != Some(&toggles) {
             cx.set_global(toggles);

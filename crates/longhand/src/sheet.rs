@@ -271,6 +271,7 @@ impl EntitySheet {
                     | SceneEditorEvent::AnnotationsChanged
                     | SceneEditorEvent::Create(_)
                     | SceneEditorEvent::AddAlias(..)
+                    | SceneEditorEvent::Review(_)
                     | SceneEditorEvent::Finding(_)
                     | SceneEditorEvent::AddToDictionary(_)
                     | SceneEditorEvent::AddToLanguageLexicon(_)
@@ -279,6 +280,7 @@ impl EntitySheet {
                     | SceneEditorEvent::BoundaryDown => {}
                 }
                 cx.emit(match event {
+                    SceneEditorEvent::Review(mark)=>EntitySheetEvent::ReviewMark(mark.clone()),
                     SceneEditorEvent::Finding(request) => EntitySheetEvent::Finding(request.clone()),
                     SceneEditorEvent::AnnotationsChanged => EntitySheetEvent::FeedbackChanged,
                     SceneEditorEvent::TitleChanged(_)

@@ -239,6 +239,7 @@ impl Workspace {
                 SceneEditorEvent::AnnotationsChanged => this.editor_annotations_changed(window, cx),
                 SceneEditorEvent::SelectionChanged => cx.notify(),
                 SceneEditorEvent::OpenEntity { id, to_side } => this.open_linked(id, *to_side, window, cx),
+                SceneEditorEvent::Review(mark)=>this.review_mark(mark,window,cx),
                 SceneEditorEvent::Finding(request) => this.on_finding_request(request, window, cx),
                 SceneEditorEvent::Create(create) => this.create_for(create, window, cx),
                 SceneEditorEvent::AddAlias(id, name) => this.add_alias(id, name, window, cx),

@@ -2,7 +2,6 @@
 use super::*;
 use crate::story::issues_view::{Proofread, Row};
 use longhand_core::{
-    language::Fix,
     review::{ReviewKey, Target},
     story::stale::prose_hash,
 };
@@ -125,53 +124,8 @@ impl Workspace {
                 }
                 self.review_changed(cx);
             }
-            Proofread::Suggest(fix) => self.suggest_checks(document, [(row, fix)].into_iter(), cx)?,
-            Proofread::Batch(count) => {
-                let rows = self.story_doc.feedback.clone();
-                let fixes = rows
-                    .rows
-                    .iter()
-                    .filter_map(|r| {
-                        let ReviewKey::Language { document: doc, .. } = &r.summary.key else {
-                            return None;
-                        };
-                        if doc != document || r.linked.is_some() {
-                            return None;
-                        }
-                        Some((r.as_ref(), r.diagnostic.as_ref()?.fixes.first()?))
-                    })
-                    .collect::<Vec<_>>();
-                if fixes.len() != *count {
-                    return Err("The results changed. Review the count again.".into());
-                }
-                self.suggest_checks(document, fixes.into_iter(), cx)?;
-            }
             Proofread::Review => {}
         }
-        Ok(())
-    }
-
-    fn suggest_checks<'a>(
-        &mut self,
-        doc: &Document,
-        rows: impl Iterator<Item = (&'a Row, &'a Fix)>,
-        cx: &mut Context<Self>,
-    ) -> Result<(), String> {
-        let mut fixes = Vec::new();
-        for (row, fix) in rows {
-            self.checked_source(row)?;
-            let ReviewKey::Language { slot, .. } = &row.summary.key else {
-                return Err("Missing target.".into());
-            };
-            fixes.push((
-                slot.clone(),
-                row.diagnostic.clone().ok_or("Missing result.")?,
-                fix.clone(),
-            ));
-        }
-        let added = self.project.suggest_fixes(doc, &fixes).map_err(|e| e.to_string())?;
-        self.feedback_saved(cx);
-        self.report(format!("Added {added} suggestions.").into(), cx);
         Ok(())
     }
 }

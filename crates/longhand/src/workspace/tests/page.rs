@@ -40,7 +40,9 @@ fn the_title_edits_metadata_and_enter_goes_to_the_prose(cx: &mut TestAppContext)
 #[gpui::test]
 fn the_heading_moves_with_the_first_line_and_focus_mode_takes_it_away(cx: &mut TestAppContext) {
     let (_dir, _root, ws, cx) = setup(cx);
-    cx.simulate_input(&"A paragraph.\n\n".repeat(80));
+    cx.write_to_clipboard(gpui::ClipboardItem::new_string("A paragraph.\n\n".repeat(80)));
+    cx.simulate_keystrokes("ctrl-v");
+    assert_eq!(editor_text(&ws, cx), "A paragraph.\n\n".repeat(80));
     ws.update_in(cx, |ws, window, cx| {
         ws.scene_editor().unwrap().update(cx, |editor, cx| editor.set_cursor(0, window, cx));
     });

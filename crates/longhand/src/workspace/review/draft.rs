@@ -51,7 +51,7 @@ impl Workspace {
                 EntitySheetEvent::EditLexicon { field_index } => {
                     ws.edit_lexicon(sheet.clone(), *field_index, window, cx)
                 }
-                EntitySheetEvent::Review(_)
+                EntitySheetEvent::ReviewMark(_) | EntitySheetEvent::Review(_)
                 | EntitySheetEvent::Feedback(..)
                 | EntitySheetEvent::Finding(_)
                 | EntitySheetEvent::FeedbackChanged

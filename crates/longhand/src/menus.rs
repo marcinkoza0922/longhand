@@ -136,6 +136,9 @@ pub struct MenuToggles {
     pub typewriter: bool,
     pub has_cuts: bool,
     pub two_panes: bool,
+    pub folder_combination: bool,
+    pub merge_previous: bool,
+    pub merge_next: bool,
 }
 
 impl Global for MenuToggles {}
@@ -206,7 +209,10 @@ fn command_item(label: &str, command: &str, checked: bool, cx: &App) -> Option<M
     let disabled = crate::editor::ProseSelection::shown(cx).lacks(command).is_some()
         || (command == "workspace::Suggesting" && !toggles.is_some_and(|t| t.can_suggest))
         || (command == "workspace::ShowCuts" && !toggles.is_some_and(|t| t.has_cuts))
-        || (command == "workspace::ClosePane" && !toggles.is_some_and(|t| t.two_panes));
+        || (command == "workspace::ClosePane" && !toggles.is_some_and(|t| t.two_panes))
+        || (command == "workspace::ConsolidateFolder" && !toggles.is_some_and(|t| t.folder_combination))
+        || (command == "workspace::MergeWithPreviousFile" && !toggles.is_some_and(|t| t.merge_previous))
+        || (command == "workspace::MergeWithNextScene" && !toggles.is_some_and(|t| t.merge_next));
     Some(MenuItem::Action { name, action, os_action: None, checked, disabled })
 }
 

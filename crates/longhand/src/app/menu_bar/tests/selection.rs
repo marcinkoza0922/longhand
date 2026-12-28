@@ -58,14 +58,17 @@ fn word_at_caret_enables_comments_and_selection_enables_cutting(cx: &mut TestApp
     select(&editor, 2..2, cx);
     check_menus(&app, false, true, cx);
     click("inspector-tab-review", cx);
-    click("review-add-comment", cx);
+    for id in ["review-add-comment", "review-suggest", "review-report", "review-add"] {
+        assert!(cx.debug_bounds(id).is_none(), "{id}");
+    }
+    click("editorial-comment", cx);
     assert!(dialog(cx));
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     cx.simulate_keystrokes("ctrl-2");
     select(&editor, 2..3, cx);
     check_menus(&app, true, true, cx);
-    click("empty-scene_editor::AddComment", cx);
+    click("editorial-comment", cx);
     assert!(dialog(cx));
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
@@ -96,6 +99,43 @@ fn word_at_caret_enables_comments_and_selection_enables_cutting(cx: &mut TestApp
     check_menus(&app, false, true, cx);
     cx.simulate_keystrokes("alt-o");
     assert!(enabled(&open_menu(&app, cx).unwrap(), "Scene Break"));
+}
+
+#[gpui::test]
+fn suggesting_context_actions_keep_the_selected_passage(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let (app, cx) = open(Preset::Standard, Some(&novel(dir.path())), cx);
+    let editor = editor(&app, cx);
+    cx.simulate_input("Blue water.");
+    let actions = ["menu-item-Add comment…", "menu-item-Suggest change…", "menu-item-Report issue…", "menu-item-Add to issue…"];
+    let menu = |cx: &mut VisualTestContext, range: std::ops::Range<usize>| {
+        select(&editor, range.clone(), cx);
+        let point = editor.read_with(cx, |e, cx| e.state().read(cx).range_to_bounds(&range).unwrap().center());
+        cx.simulate_mouse_down(point, gpui::MouseButton::Right, Modifiers::none());
+        cx.simulate_mouse_up(point, gpui::MouseButton::Right, Modifiers::none());
+        cx.run_until_parked();
+    };
+    menu(cx, 0..4);
+    for (index, label) in actions.iter().enumerate() {
+        assert_eq!(cx.debug_bounds(label).is_some(), index == 0);
+    }
+    cx.simulate_keystrokes("escape");
+    click("suggesting", cx);
+    menu(cx, 2..2);
+    for (index, label) in actions.iter().enumerate() {
+        assert_eq!(cx.debug_bounds(label).is_some(), index < 2);
+    }
+    cx.simulate_keystrokes("escape");
+    for label in actions {
+        menu(cx, 0..4);
+        click(label, cx);
+        assert!(dialog(cx), "{label}");
+        assert_eq!(editor.read_with(cx, |e, cx| e.passage_range(cx)), 0..4);
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert_eq!(editor.read_with(cx, |e, cx| e.passage_range(cx)), 0..4);
+    }
+    assert!(editor.read_with(cx, |e, _| e.annotations().is_empty()));
 }
 
 #[gpui::test]

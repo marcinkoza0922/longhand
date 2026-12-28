@@ -116,7 +116,7 @@ two scenes and a field. The next phase is 5, automatic checks.
 
 Issues checks the selected scope and Progress requests the whole project.
 The workspace shares checkers by effective style and retains results by
-source slot and revision. Review and Issues offer fixes and suggestions.
+source slot and revision. Review and Issues offer direct fixes. See the [Review inspector plan](../review-inspector.md).
 Stale entries and story items use the same source comparison as facts.
 The next phase is 6, stages and progress.
 

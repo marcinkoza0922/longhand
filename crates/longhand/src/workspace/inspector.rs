@@ -23,6 +23,33 @@ impl Workspace {
         true
     }
 
+    /// Resolve the clicked mark against the active source, including linked checks.
+    pub(super) fn review_mark(&mut self,mark:&crate::editor::ReviewMark,window:&mut Window,cx:&mut Context<Self>){
+        use crate::editor::ReviewMark;
+        use longhand_core::review::{Document,ReviewKey};
+        let doc=if let Some((id,_))=self.annotated_scene(cx){
+            Document::Scene(id)
+        }else{match self.inspected(){
+            Some(BinderRef::Scene(id))=>Document::Scene(id),
+            Some(BinderRef::Entity(id))=>Document::Entry(id),
+            _=>return,
+        }};
+        let key=match mark{
+            ReviewMark::Annotation(id)=>match doc{
+                Document::Scene(scene)=>ReviewKey::Scene(scene,id.clone()),
+                Document::Entry(entry)=>ReviewKey::Entry(entry,id.clone()),
+            },
+            ReviewMark::Issue(id)=>ReviewKey::Issue(id.clone()),
+            ReviewMark::Check(check)=>{
+                let Some(row)=self.story_doc.feedback.rows.iter().find(|r|r.diagnostic.as_ref()==Some(check) && r.summary.locations.iter().any(|l|l.document==doc && l.field.is_none())) else{return};
+                row.linked.as_ref().unwrap_or(row).summary.key.clone()
+            }
+        };
+        if !self.inspector_shown(){self.set_inspector_shown(true,window,cx);}
+        self.refresh_inspector(window,cx);
+        self.inspector.update(cx,|i,cx|i.reveal_review(&key,cx));
+    }
+
     /// Show the open item's context in the inspector, or the item selected
     /// in the open story view.
     pub(super) fn refresh_inspector(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -86,7 +113,12 @@ impl Workspace {
             Subject::Entity(info)=>Some(longhand_core::review::Document::Entry(info.id.clone())),
             Subject::None | Subject::Section(_) | Subject::Record(_) | Subject::Finding(_) => None,
         };
-        let feedback:Vec<_>=self.story_doc.feedback.rows.iter().filter(|r|r.linked.is_none() && r.summary.locations.iter().any(|loc|Some(&loc.document)==doc.as_ref())).cloned().collect();
+        let feedback:Vec<_>=self.story_doc.feedback.rows.iter().filter(|r|r.linked.is_none() && (r.summary.locations.iter().any(|loc|Some(&loc.document)==doc.as_ref()) || matches!((&subject,&r.summary.key),(Subject::Scene(info),longhand_core::review::ReviewKey::Issue(id)) if info.findings.iter().any(|p|&p.finding==id)))).cloned().collect();
+        let fields=if let Subject::Entity(info)=&subject {
+            self.project.entity(&info.id).map(|e|self.project.entity_type_effective_fields(&e.meta().kind).into_iter().map(|f|f.key.clone()).collect()).unwrap_or_default()
+        }else{Vec::new()};
+        let status=doc.as_ref().and_then(|doc|self.checks.local_status(doc));
+        let problems=self.story_doc.feedback.problems.clone();
         let scene_review = if let Some(longhand_core::review::Document::Scene(id)) = &doc {
             self.project.scene(id).map(|scene| {
                 let editor = self.annotated_scene(cx).filter(|(active, _)| active == id).map(|(_, editor)| editor);
@@ -99,8 +131,7 @@ impl Workspace {
             inspector.set_scene_review(scene_review);
             inspector.set_comparisons(comparisons);
             inspector.set_subject(subject, cards, window, cx);
-            inspector.set_annotations(annotations, cx);
-            inspector.set_feedback(feedback,cx);
+            inspector.set_feedback(feedback,annotations,fields,status,problems,cx);
         });
     }
 
@@ -165,7 +196,7 @@ impl Workspace {
             depicted: story.depicted,
             based_on: story.based_on,
             continuity: story.continuity,
-            findings: self.scene_findings(id),
+            findings: self.scene_findings(id,cx),
             scenes: story.scenes,
             calendars: self.cards.calendars.clone(),
         })
@@ -290,19 +321,33 @@ impl Workspace {
             }
             InspectorEvent::Create(create) => self.create_for(create, window, cx),
             InspectorEvent::Open(target) => self.go_to(target.clone(), false, window, cx),
-            InspectorEvent::Feedback(action,key)=>{
-                use crate::sheet::FeedbackAction;
-                if !self.entry_feedback(*action,key.clone(),window,cx){
-                    match action{
-                        FeedbackAction::Comment=>self.on_add_comment(&crate::editor::annotations::AddComment,window,cx),
-                        FeedbackAction::Suggest=>self.on_add_suggestion(&crate::editor::annotations::AddSuggestion,window,cx),
-                        FeedbackAction::Report=>self.on_new_finding(&super::NewFinding,window,cx),
-                        FeedbackAction::Add=>self.on_add_to_finding(&super::AddToFinding,window,cx),
-                    }
+            InspectorEvent::Proofread(row,action)=>{
+                self.proofread(row,action,window,cx);
+                if self.inspector.read(cx).contains_focus(window,cx){self.focus_open(window,cx);}
+            }
+            InspectorEvent::RevealAnnotation(id) => {
+                if let Some(editor) = self.annotated_editor(cx) {
+                    editor.update(cx, |editor, cx| {
+                        if let Some(range) = editor.annotations().range(id) {
+                            editor.reveal_annotation_range(range, window, cx);
+                        }
+                    });
                 }
             }
-            InspectorEvent::Proofread(row,action)=>self.proofread(row,action,window,cx),
-            InspectorEvent::Decide(row,accept)=>self.decide_feedback(row,*accept,window,cx),
+            InspectorEvent::RevealPassage(id, ix) => {
+                if let Some(editor) = self.annotated_editor(cx) {
+                    editor.update(cx, |editor, cx| {
+                        editor.select_passage(id, *ix, window, cx);
+                    });
+                }
+            }
+            InspectorEvent::Jump(row,ix)=>self.jump_to_feedback(row,Some(*ix),false,window,cx),
+            InspectorEvent::PlaceEntry(key)=>self.place_entry_feedback(key,cx),
+            InspectorEvent::MarkCurrent(row)=>self.mark_review_current(row,cx),
+            InspectorEvent::Decide(row,accept)=>{
+                self.decide_feedback(row,*accept,window,cx);
+                if self.inspector.read(cx).contains_focus(window,cx){self.focus_open(window,cx);}
+            }
             InspectorEvent::Reply(key)=>self.reply_feedback(key.clone(),window,cx),
             InspectorEvent::ShowInIssues(key)=>{
                 self.open_view(crate::binder::StoryView::Issues,true,window,cx);

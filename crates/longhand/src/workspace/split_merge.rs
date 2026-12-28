@@ -1,29 +1,26 @@
-//! Splitting the open scene at the cursor, and merging a scene with the one
-//! after it (`docs/design/editor/split-and-merge.md`). What happens to the
-//! files is the project's ([`longhand_core::Project::split_scene`]). Each is
-//! a commit of its own, after one of the project as it was.
+//! Split the open file or preview a combination with a neighbouring file.
 
 use gpui_kit::*;
-use longhand_core::scene::SceneStatus;
 use longhand_core::{Slug, scene::can_split};
 
 use super::Workspace;
 use crate::binder::BinderRef;
-use crate::picker::{Picker, PickerItem};
 
 actions!(
     workspace,
     [
         /// Put the text after the cursor in a new scene, right after this one.
         SplitScene,
-        /// Join the scene and the one after it in its chapter.
+        /// Combine the selected file with the next file.
         MergeWithNextScene,
+        /// Combine the selected file with the previous file.
+        MergeWithPreviousFile,
     ]
 );
 
 /// What splitting needs, as an ending to "It works …".
 pub(super) const SPLIT_NEEDS: &str = "in a scene, with text before and after the cursor";
-pub(super) const MERGE_NEEDS: &str = "on a scene with another after it in its chapter";
+pub(super) const MERGE_NEEDS: &str = "on a file with a neighbouring file in the same folder";
 
 impl Workspace {
     /// The open scene and the cursor in it, if it can be split there.
@@ -34,31 +31,50 @@ impl Workspace {
         can_split(&text, at).then_some((id, at))
     }
 
-    /// The scene to merge and the next one in its chapter.
-    pub(super) fn merge_pair(&self, cx: &App) -> Option<(Slug, Slug)> {
-        let Some(BinderRef::Scene(first)) = self.target(cx) else { return None };
-        let section = self.project.structure.section_of(&first)?;
-        let second = if section.is_file(self.project.levels()) && section.scenes.len() == 1 {
-            let siblings = self.project.structure.direct_children(section.parent.as_ref());
-            let ix = self.project.structure.section_index(&section.id)?;
-            let pos = siblings.iter().position(|c| *c == ix)?;
-            let next_ix = *siblings.get(pos + 1)?;
-            let next = self.project.structure.sections.get(next_ix)?;
-            let levels = self.project.levels();
-            (next.is_file(levels) && !section.prints_heading(levels) && !next.prints_heading(levels)
-                && !section.is_manuscript(levels) && !next.is_manuscript(levels))
-                .then(|| next.scenes.first().cloned())
-                .flatten()?
+    pub(super) fn merge_pair(&self, previous: bool, cx: &App) -> Option<(BinderRef, BinderRef)> {
+        let Some(BinderRef::Scene(id)) = self.target(cx) else { return None };
+        let order = &self.project.structure;
+        let section = order.section_of(&id)?;
+        let levels = self.project.levels();
+        let neighbour = |pos: usize| if previous { pos.checked_sub(1) } else { pos.checked_add(1) };
+        let other = if section.is_file(levels) && section.scenes.len() == 1 {
+            let siblings = order.direct_children(section.parent.as_ref());
+            let index = order.section_index(&section.id)?;
+            let pos = siblings.iter().position(|i| *i == index)?;
+            let adjacent = order.sections.get(*siblings.get(neighbour(pos)?)?)?;
+            for file in [section, adjacent] {
+                if !file.is_file(levels) || file.prints_heading(levels) || file.is_manuscript(levels) {
+                    return None;
+                }
+            }
+            adjacent.scenes.first()?
         } else {
-            section.scenes.iter().skip_while(|id| *id != &first).nth(1)?.clone()
+            let pos = section.scenes.iter().position(|scene| scene == &id)?;
+            section.scenes.get(neighbour(pos)?)?
         };
-        // One whose file is gone has nothing to merge.
-        (self.project.scene(&first).is_some() && self.project.scene(&second).is_some()).then_some((first, second))
+        self.project.scene(&id)?;
+        self.project.scene(other)?;
+        Some((BinderRef::Scene(id), BinderRef::Scene(other.clone())))
+    }
+
+    fn on_merge_with_next(&mut self, _: &MergeWithNextScene, window: &mut Window, cx: &mut Context<Self>) {
+        self.preview_neighbour(false, window, cx);
+    }
+
+    fn on_merge_with_previous(&mut self, _: &MergeWithPreviousFile, window: &mut Window, cx: &mut Context<Self>) {
+        self.preview_neighbour(true, window, cx);
+    }
+
+    fn preview_neighbour(&mut self, previous: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((target, other)) = self.merge_pair(previous, cx) else {
+            return self.report(format!("Merge works {MERGE_NEEDS}.").into(), cx);
+        };
+        self.combine_drop(&target, &other, window, cx);
     }
 
     fn on_split_scene(&mut self, _: &SplitScene, window: &mut Window, cx: &mut Context<Self>) {
         let Some((id, at)) = self.split_place(cx) else {
-            return self.report(format!("Split scene here works {SPLIT_NEEDS}.").into(), cx);
+            return self.report(format!("Split file works {SPLIT_NEEDS}.").into(), cx);
         };
         let name = self.scene_title(&id);
         if !self.commit_before_rearranging(&[&id], &format!("“{name}” wasn't split"), cx) {
@@ -81,103 +97,6 @@ impl Workspace {
                 self.report_error(e, cx);
             }
         }
-    }
-
-    /// Ask whether to put a scene break between the scenes, then merge them.
-    fn on_merge_with_next(&mut self, _: &MergeWithNextScene, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((first, second)) = self.merge_pair(cx) else {
-            return self.report(format!("Merge with next scene works {MERGE_NEEDS}.").into(), cx);
-        };
-        if let Err(error) = self.project.combined_meta(&[first.clone(), second.clone()]) {
-            return self.report_error(error, cx);
-        }
-        let title = format!("Merge “{}” with “{}”", self.scene_title(&first), self.scene_title(&second));
-        let items = vec![
-            PickerItem::new("With a scene break between them"),
-            PickerItem::new("Without a break").detail("the second starts a new paragraph"),
-        ];
-        let this = cx.entity().downgrade();
-        Picker::open(
-            title,
-            items,
-            move |ix, window, cx| {
-                let merged = this.update(cx, |ws, cx| ws.merge_scenes(&first, &second, ix == 0, window, cx));
-                merged.ok(); // gone with its window
-            },
-            window,
-            cx,
-        );
-    }
-
-    pub(super) fn merge_scenes(
-        &mut self,
-        first: &Slug,
-        second: &Slug,
-        scene_break: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if let Err(e) = self.save_both(cx) {
-            return self.report(e.into(), cx);
-        }
-        let Some(a) = self.project.scene(first).map(|scene| scene.meta().status) else { return };
-        let Some(b) = self.project.scene(second).map(|scene| scene.meta().status) else { return };
-        if a == b {
-            return self.merge_fields(first, second, scene_break, a, window, cx);
-        }
-        let this = cx.entity().downgrade();
-        let (first, second) = (first.clone(), second.clone());
-        Picker::open("Status for the combined document", vec![PickerItem::new(a.label()), PickerItem::new(b.label())],
-            move |ix, window, cx| {
-                this.update(cx, |ws, cx| ws.merge_fields(&first, &second, scene_break, if ix == 0 { a } else { b }, window, cx))
-                    .ok(); // gone with its window
-            }, window, cx);
-    }
-
-    fn merge_fields(
-        &mut self, first: &Slug, second: &Slug, scene_break: bool, status: SceneStatus,
-        window: &mut Window, cx: &mut Context<Self>,
-    ) {
-        let (name, other) = (self.scene_title(first), self.scene_title(second));
-        if !self.commit_before_rearranging(&[first, second], &format!("“{name}” wasn't merged"), cx) {
-            return;
-        }
-        let before = longhand_core::vcs::history::head_id(self.project.root());
-        let merged = self.project.merge_into(first, second, scene_break, false, Some(status));
-        // Editors have the text as it was, which mustn't be saved again.
-        if self.open_scene_id().is_some_and(|id| id == first || id == second) {
-            self.close_open(cx);
-        }
-        self.beside_dirty = true;
-        if self.pane.open.is_none() && self.is_beside(&BinderRef::Scene(first.clone())) {
-            // The pane the second scene was in goes.
-            self.sync_panes(window, cx);
-        } else {
-            self.refresh_beside(window, cx);
-        }
-        let at = match merged {
-            Ok(at) => at,
-            Err(e) => {
-                self.structure_changed(cx);
-                self.open_scene(first.clone(), true, window, cx);
-                return self.report_error(e, cx);
-            }
-        };
-        let gone = BinderRef::Scene(second.clone());
-        self.documents_moved(|item| (item == &gone).then(|| BinderRef::Scene(first.clone())));
-        self.structure_changed(cx);
-        // On the corkboard and in the outline the writer stays there.
-        if !self.manuscript().is_some_and(|doc| doc.has_scenes()) {
-            self.open_scene_at(first, at, window, cx);
-        }
-        let message = format!("Merge “{other}” into “{name}”");
-        if self.commit_blocking(Some(message.clone()), cx) && let Some(before) = before {
-            match longhand_core::vcs::binder::Edit::combination(self.project.root(), &before, None, None) {
-                Ok(edit) => self.record_combination(BinderRef::Scene(first.clone()), message, edit, cx),
-                Err(error) => return self.report_error(error, cx),
-            }
-        }
-        self.report(format!("“{other}” is part of “{name}” now.").into(), cx);
     }
 
     /// Save `scenes` and commit the project as it is, before their text is
@@ -208,5 +127,6 @@ impl Workspace {
 
     pub(super) fn split_merge_actions(div: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         div.on_action(cx.listener(Self::on_split_scene)).on_action(cx.listener(Self::on_merge_with_next))
+            .on_action(cx.listener(Self::on_merge_with_previous))
     }
 }

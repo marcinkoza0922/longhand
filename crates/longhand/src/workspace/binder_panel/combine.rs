@@ -82,7 +82,12 @@ impl Files {
 }
 
 impl Workspace {
-    pub(super) fn consolidation(&self, item: &BinderRef) -> Option<Result<()>> {
+    pub(in crate::workspace) fn folder_combination(&self, cx: &App) -> bool {
+        let Some(item) = self.target(cx) else { return false };
+        matches!(item, BinderRef::Section(_)) && matches!(self.consolidation(&item), Some(Ok(())))
+    }
+
+    pub(in crate::workspace) fn consolidation(&self, item: &BinderRef) -> Option<Result<()>> {
         Some(match Files::folder(&self.project, item)? {
             Files::Documents(ids, _) => self.project.combined_meta(&ids).map(|_| ()),
             Files::Notes(..) => Ok(()),
@@ -97,7 +102,7 @@ impl Workspace {
         self.preview_combination(item, files, window, cx);
     }
 
-    pub(super) fn combine_drop(&mut self, target: &BinderRef, dragged: &BinderRef, window: &mut Window, cx: &mut Context<Self>) {
+    pub(in crate::workspace) fn combine_drop(&mut self, target: &BinderRef, dragged: &BinderRef, window: &mut Window, cx: &mut Context<Self>) {
         let files = if let (BinderRef::Scene(a), BinderRef::Scene(b)) = (target, dragged) {
             Files::Documents(vec![a.clone(), b.clone()], None)
         } else if let (BinderRef::Note(a), BinderRef::Note(b)) = (target, dragged) {
@@ -200,15 +205,32 @@ impl Workspace {
         };
         let removed = if let BinderRef::NoteFolder(path) = &original { Some(path.to_project()) } else { None };
         let created = if let BinderRef::NoteFolder(path) = &result { Some(path.to_project()) } else { None };
+        let planning = self.is_manuscript_selection(&original) && choice != Choice::Group;
+        if let (Files::Documents(ids, _), BinderRef::Scene(_)) = (&preview.files, &result) {
+            self.documents_moved(|item| {
+                let BinderRef::Scene(id) = item else { return None };
+                (ids.contains(id) && item != &result).then(|| result.clone())
+            });
+        }
         self.beside_dirty = true;
-        self.refresh_beside(window, cx);
-        self.structure_changed(cx);
-        self.notes_changed(cx);
         if self.pane.target().is_some_and(|item| item == &original || !self.exists(item)) {
             self.close_open(cx);
         }
-        self.open_item(result, false, window, cx);
-        self.on_focus_binder(&super::super::FocusBinder, window, cx);
+        if self.is_beside(&result) && self.pane.open.is_none() {
+            self.sync_panes(window, cx);
+        } else {
+            self.refresh_beside(window, cx);
+        }
+        self.structure_changed(cx);
+        self.notes_changed(cx);
+        if planning && let BinderRef::Scene(id) = &result {
+            self.reveal_created_scene(id, cx);
+            self.pane.story_selection = self.view_selection(cx);
+            self.select_open_in_binder(cx);
+        } else {
+            self.open_item(result, false, window, cx);
+            self.on_focus_binder(&super::super::FocusBinder, window, cx);
+        }
         let message = format!("{} “{}”", match choice {
             Choice::Prepend | Choice::Append => "Combined files in",
             Choice::Group => "Grouped files in",

@@ -76,12 +76,10 @@ agent is involved.
   **Ignore** where applicable. Ignore has its current project-wide meaning
   for that rule and exact wording. Make the scope clear. Recheck affected
   results. Fixed warnings vanish automatically. No Resolve on live checks.
-- Keep deliberate **Turn into suggestions** for the selected document,
-  using only diagnostics with fixes. Explain that the first fix will be
-  used and disclose the count. Support a single named fix through
-  **Suggest this change**. Deduplicate by target, exact source range,
-  expected text and replacement. Store Harper as author with rule and
-  source context. Avoid duplicate rows by folding the exact linked check
+- [Review inspector plan](../review-inspector.md) removes single and bulk
+  conversion of checks into suggestions. For existing suggestions match
+  target, exact source range, expected text and replacement. Preserve
+  Harper attribution and rule context. Fold the exact linked check
   into its open suggestion, with the diagnostic message visible. On a
   diagnostic-only filter, expose the linked row there with **Review
   suggestion**. Count once in mixed results. After rejection show any

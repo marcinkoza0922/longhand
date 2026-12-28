@@ -255,9 +255,20 @@ impl SceneEditor {
     /// Put the cursor at a mark's start and give the editor focus: what a
     /// click on a gutter icon or a ruler tick does.
     pub fn go_to_mark(&mut self, offset: usize, window: &mut Window, cx: &mut Context<Self>) {
+        use super::ReviewMark;
+        let mark=leading_mark(self.marks.ordered.iter().filter(|m|m.range.start==offset));
+        let review=mark.and_then(|mark|match mark.kind{
+            MarkKind::Spelling|MarkKind::Grammar=>self.diagnostics().iter().find(|d|d.range==mark.range).cloned().map(ReviewMark::Check),
+            MarkKind::Finding(..)=>self.finding_passages().iter().find(|p|p.range.as_ref()==Some(&mark.range)).map(|p|ReviewMark::Issue(p.finding.clone())),
+            MarkKind::Comment|MarkKind::Suggestion|MarkKind::Closed|MarkKind::Revision(_)|MarkKind::Todo|MarkKind::Provisional=>self.mark_annotation(mark).map(|a|ReviewMark::Annotation(a.id.clone())),
+            MarkKind::Reminder=>None,
+        });
         self.clear_mark_hover(cx);
         self.hide_card(cx);
-        self.set_cursor(offset, window, cx);
+        if self.selection(cx).is_empty() || review.is_none(){
+            self.set_cursor(offset, window, cx);
+        }
+        if let Some(mark)=review{cx.emit(super::SceneEditorEvent::Review(mark));}
         self.focus(window, cx);
     }
 

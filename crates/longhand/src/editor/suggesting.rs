@@ -45,6 +45,10 @@ impl SceneEditor {
         self.suggesting.is_some()
     }
 
+    pub(super) fn suggesting_in_entry(&self) -> bool {
+        self.suggesting.as_ref().is_some_and(|mode| matches!(mode.document, Document::Entry(_)))
+    }
+
     pub(crate) fn can_suggest(&self) -> bool {
         !self.read_only && self.kind == super::ProseKind::Formatted
     }

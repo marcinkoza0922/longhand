@@ -1,4 +1,4 @@
-//! What the selected prose can be used for. The menu bar and inspector
+//! What the selected prose can be used for. The menu bar and context menu
 //! only need the flags. Commands read the live selection again on dispatch.
 
 use std::ops::Range;

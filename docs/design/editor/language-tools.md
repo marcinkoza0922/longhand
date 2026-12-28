@@ -3,8 +3,8 @@
 - Spelling and grammar come from embedded `harper-core`.
 - A project dictionary is generated from entity names and aliases, plus a
   user dictionary in `longhand.toml`.
-- Harper diagnostics appear as squiggles. Fixes are available inline and as
-  `suggestion` annotations if you want to review them in a batch.
+- Harper diagnostics appear as squiggles. Apply fixes inline, in Review
+  or in Issues. See the [Review inspector plan](../improvements/review-inspector.md).
 
 **In the app** (milestone 4): `longhand-core` (`language`) wraps Harper:
 it checks a scene's Markdown and returns diagnostics with byte ranges,
@@ -43,9 +43,7 @@ and `F8`/`Shift+F8` move
 between diagnostics and show the card. "Fix spelling or grammar issue"
 (`Ctrl+.`; `Space a` in Helix, `z=` in Vim) picks a fix for the one at the
 cursor, or applies it if there is only one; "Add word to dictionary" (`zg`
-in Vim) takes the misspelling or word at the cursor. "Turn diagnostics into
-suggestions" adds one `suggestion` annotation (author `harper`) per
-diagnostic with a fix, skipping changes an open one already proposes. The
-status bar shows the local count. Clicking it opens Issues for that
+in Vim) takes the misspelling or word at the cursor. The status bar
+shows the local count. Clicking it opens Issues for that
 source. Issues and Progress request background checks as described in
 [Automatic checks](../improvements/unified-review/checks.md).

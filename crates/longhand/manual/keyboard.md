@@ -293,8 +293,10 @@ Every command, with its key in your keymap.
 | **Rename…** | {workspace::RenameItem} |
 | **Change ID…** | {workspace::ChangeItemId} |
 | **Move to…** | {workspace::MoveTo} |
-| **Split scene here** | {workspace::SplitScene} |
-| **Merge with next scene…** | {workspace::MergeWithNextScene} |
+| **Split file** | {workspace::SplitScene} |
+| **Merge with previous file…** | {workspace::MergeWithPreviousFile} |
+| **Merge with next file…** | {workspace::MergeWithNextScene} |
+| **Combine folder into one file…** | {workspace::ConsolidateFolder} |
 | **Open item in other pane** | {workspace::OpenToSide} |
 | **Split pane…** | {workspace::SplitPane} |
 | **Focus other pane** | {workspace::FocusOtherPane} |

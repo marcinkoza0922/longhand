@@ -225,6 +225,7 @@ impl ReadingView {
             | SceneEditorEvent::OpenEntity { .. }
             | SceneEditorEvent::Create(_)
             | SceneEditorEvent::AddAlias(..)
+            | SceneEditorEvent::Review(_)
             | SceneEditorEvent::Finding(_)
             | SceneEditorEvent::AddToDictionary(_)
             | SceneEditorEvent::AddToLanguageLexicon(_)

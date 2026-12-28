@@ -171,7 +171,7 @@ fn language_lexicon_updates_checker_and_clears_squiggles(cx: &mut TestAppContext
 #[gpui::test]
 fn proofreading_unopened_sources_and_folding_suggestions(cx: &mut TestAppContext) {
     use crate::story::issues_view::Proofread;
-    use longhand_core::review::{Document, ReviewKey, TextSlot};
+    use longhand_core::review::{Document, ReviewKey, Target, TextSlot};
     init(cx);
     let dir = tempfile::tempdir().unwrap();
     let mut project = longhand_core::Project::create(dir.path().join("novel"), "Novel").unwrap();
@@ -180,6 +180,7 @@ fn proofreading_unopened_sources_and_folding_suggestions(cx: &mut TestAppContext
     project
         .save_scene_prose(&scene, "The waitng ended. They were waitng.")
         .unwrap();
+    project.suggest_text(&Target::Scene(scene.clone(), 4..10), "harper", "waiting", "Spelling", None).unwrap();
     let root = project.root().to_path_buf();
     fs::create_dir_all(root.join("codex/characters")).unwrap();
     fs::write(
@@ -196,9 +197,10 @@ fn proofreading_unopened_sources_and_folding_suggestions(cx: &mut TestAppContext
     let words: Vec<_> = rows
         .rows
         .iter()
-        .filter(|r| r.summary.locations.first().is_some_and(|l| l.excerpt == "waitng"))
+        .filter(|r| r.diagnostic.is_some() && r.summary.locations.first().is_some_and(|l| l.excerpt == "waitng"))
         .collect();
     assert_eq!(words.len(), 4);
+    assert_eq!(words.iter().filter(|r| r.linked.is_some()).count(), 1);
     assert!(
         words
             .iter()
@@ -213,10 +215,6 @@ fn proofreading_unopened_sources_and_folding_suggestions(cx: &mut TestAppContext
         .iter()
         .find(|f| f.text == "waiting")
         .unwrap();
-    workspace.update_in(cx, |ws, window, cx| {
-        ws.proofread(row, &Proofread::Suggest(fix.clone()), window, cx)
-    });
-    cx.run_until_parked();
     let linked = workspace.read_with(cx, |ws, _| {
         ws.story_doc
             .feedback
@@ -254,6 +252,37 @@ fn proofreading_unopened_sources_and_folding_suggestions(cx: &mut TestAppContext
         workspace.read_with(cx, |ws, cx| ws.scene_text(cx)),
         "The waiting ended. They were waitng."
     );
+    workspace.update(cx, |ws, cx| ws.save_both(cx).unwrap());
+    run("workspace::OpenIssues", cx);
+    let rows = workspace.read_with(cx, |ws, _| ws.story_doc.feedback.clone());
+    let field = rows.rows.iter().find(|r| matches!(&r.summary.key,
+        ReviewKey::Language { slot: TextSlot::Field(key), .. } if key == "summary")).unwrap();
+    let field_fix = field.diagnostic.as_ref().unwrap().fixes.iter().find(|f| f.text == "waiting").unwrap();
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.proofread(field, &Proofread::Apply(field_fix.clone()), window, cx);
+    });
+    cx.run_until_parked();
+    workspace.update(cx, |ws, cx| ws.save_now(cx));
+    let mut reopened = longhand_core::Project::open(&root).unwrap();
+    let target = Target::EntryText(Slug::new("mara").unwrap(), TextSlot::Field("summary".into()), 8..15);
+    assert_eq!(reopened.review_source(&target).unwrap(), "She was waiting.");
+    let notes = reopened.saved_annotations(&scene);
+    assert_eq!(notes.iter().count(), 1);
+    assert_eq!(notes.iter().next().unwrap().0.author, "harper");
+    assert!(reopened.review(None).0.iter().all(|s| s.kind != longhand_core::review::Kind::Suggestion
+        || s.outcome == longhand_core::review::Outcome::Rejected));
+    let key = reopened.suggest_text(&Target::Scene(scene.clone(), 29..35), "harper", "waiting", "Spelling", None).unwrap();
+    let (workspace, cx) = open(cx, &root, UiStateStore::none());
+    run("workspace::OpenIssues", cx);
+    let suggestion = workspace.read_with(cx, |ws, _| {
+        ws.story_doc.feedback.rows.iter().find(|r| r.summary.key == key).unwrap().clone()
+    });
+    workspace.update_in(cx, |ws, window, cx| ws.decide_feedback(&suggestion, true, window, cx));
+    cx.run_until_parked();
+    assert_eq!(workspace.read_with(cx, |ws, cx| ws.scene_text(cx)), "The waiting ended. They were waiting.");
+    cx.simulate_keystrokes("ctrl-z");
+    cx.run_until_parked();
+    assert_eq!(workspace.read_with(cx, |ws, cx| ws.scene_text(cx)), "The waiting ended. They were waitng.");
 }
 
 #[gpui::test]

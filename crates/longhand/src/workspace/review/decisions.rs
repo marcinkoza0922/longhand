@@ -71,16 +71,7 @@ impl Workspace {
             Event::Decide(row, accept) => self.decide_feedback(row, *accept, window, cx),
             Event::Dismiss(id) => self.ask_to_dismiss(id.clone(), window, cx),
             Event::Delete(id) => self.ask_to_delete_finding(id.clone(), window, cx),
-            Event::MarkCurrent(row) => {
-                if let Some(stale)=&row.stale && self.save_for_continuity(cx) {
-                    if self.review_hashes(&stale.record)==stale.hashes {
-                        self.mark_up_to_date(stale.record.clone(),cx);
-                    } else {
-                        self.review_changed(cx);
-                        self.report("The sources changed. Review them again.".into(),cx);
-                    }
-                }
-            }
+            Event::MarkCurrent(row) => self.mark_review_current(row,cx),
             Event::Back => {
                 if self.can_travel(true, cx) {
                     self.travel(true, true, window, cx);
@@ -183,7 +174,18 @@ impl Workspace {
         self.schedule_commit(cx);
     }
 
-    pub(super) fn jump_to_feedback(
+    pub(in crate::workspace) fn mark_review_current(&mut self,row:&Row,cx:&mut Context<Self>){
+                if let Some(stale)=&row.stale && self.save_for_continuity(cx) {
+                    if self.review_hashes(&stale.record)==stale.hashes {
+                        self.mark_up_to_date(stale.record.clone(),cx);
+                    } else {
+                        self.review_changed(cx);
+                        self.report("The sources changed. Review them again.".into(),cx);
+                    }
+                }
+    }
+
+    pub(in crate::workspace) fn jump_to_feedback(
         &mut self,
         row: &Row,
         ix: Option<usize>,
@@ -219,6 +221,9 @@ impl Workspace {
         if !self.is_open(&target) {
             return;
         }
+        if !self.inspector_shown(){self.set_inspector_shown(true,window,cx);}
+        self.refresh_inspector(window,cx);
+        self.inspector.update(cx,|inspector,cx|inspector.reveal_review(&row.summary.key,cx));
         if let Some(loc) = loc
             && let Some(Doc::Entity(sheet)) = self.pane.open.as_ref().map(|o| &o.doc)
         {

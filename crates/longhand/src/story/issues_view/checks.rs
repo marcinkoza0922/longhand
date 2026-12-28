@@ -7,8 +7,6 @@ use longhand_core::language::{DiagnosticKind, Fix};
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Proofread {
     Apply(Fix),
-    Suggest(Fix),
-    Batch(usize),
     Dictionary,
     Lexicon,
     Ignore,
@@ -42,21 +40,11 @@ pub(crate) fn check_buttons<T: 'static>(
         ));
     }
     for (ix, fix) in diagnostic.fixes.iter().enumerate() {
-        body = body.child(
-            h_flex()
-                .flex_wrap()
-                .gap_1()
-                .child(button(
-                    format!("fix-{ix}").into(),
-                    fix.label.clone().into(),
-                    Proofread::Apply(fix.clone()),
-                ))
-                .child(button(
-                    format!("suggest-{ix}").into(),
-                    "Suggest this change".into(),
-                    Proofread::Suggest(fix.clone()),
-                )),
-        );
+        body = body.child(button(
+            format!("fix-{ix}").into(),
+            fix.label.clone().into(),
+            Proofread::Apply(fix.clone()),
+        ));
     }
     let tools = if diagnostic.kind == DiagnosticKind::Spelling {
         h_flex()
@@ -80,16 +68,5 @@ pub(crate) fn check_buttons<T: 'static>(
                 .tooltip("Ignore this rule on the same wording throughout the project"),
         )
     };
-    body.child(tools).when(row.fixable > 0, |body| {
-        body.child(if row.fixable == 1 {
-            "Use the first fix for 1 result in this document.".to_owned()
-        } else {
-            format!("Use the first fix for each of {} results in this document.", row.fixable)
-        })
-        .child(button(
-            "batch".into(),
-            "Turn into suggestions".into(),
-            Proofread::Batch(row.fixable),
-        ))
-    })
+    body.child(tools)
 }

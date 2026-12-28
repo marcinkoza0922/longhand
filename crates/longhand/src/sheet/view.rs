@@ -272,7 +272,10 @@ impl EntitySheet {
             .font_medium()
             .text_color(muted)
             .truncate()
-            .when(!field.def.help.is_empty(), |d| d.tooltip(crate::keys::tip(field.def.help.clone())))
+            .when(!field.def.help.is_empty(), |d| {
+                use gpui_kit::component::tooltip::ManagedTooltipExt as _;
+                d.managed_tooltip(crate::keys::tip(field.def.help.clone()))
+            })
             .child(field.def.label());
 
         let value_el = match val.as_ref().filter(|_| has_val) {

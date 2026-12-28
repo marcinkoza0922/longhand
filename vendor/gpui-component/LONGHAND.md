@@ -21,6 +21,9 @@ had no mnemonics.
 
 Each is marked with a `// longhand:` comment.
 
+Codex field labels use the public `tooltip::ManagedTooltipExt` in
+`src/tooltip.rs` so opening a context menu dismisses the field help.
+
 1. **A hook for the keys beside menu items.** `menu::set_key_labels(cx, f)`
    sets a global function from an action to the label shown beside it (or
    none). When it is set, `PopupMenu::render_key_binding` uses it instead of

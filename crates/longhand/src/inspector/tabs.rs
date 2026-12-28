@@ -75,19 +75,10 @@ pub(super) enum Section {
     Ambiguous,
     MentionedIn,
     ReferencedBy,
-    Annotations,
-    Orphaned,
-    Closed,
     Depicts,
     BasedOn,
     Details,
     Stale,
-    /// Previous edits.
-    Revisions,
-    /// Saved scene cuts and named versions.
-    Cuts,
-    /// The open scene's findings.
-    Findings,
     /// A finding's passages and records.
     Passages,
     Records,
@@ -102,16 +93,10 @@ impl Section {
             Self::Ambiguous => "Ambiguous names",
             Self::MentionedIn => "Mentioned in",
             Self::ReferencedBy => "Referenced by",
-            Self::Annotations => "Comments & suggestions",
-            Self::Orphaned => "Orphaned",
-            Self::Closed => "Closed",
             Self::Depicts => "Events shown",
             Self::BasedOn => "Based on this scene",
             Self::Details => "Details",
             Self::Stale => "Stale",
-            Self::Revisions => "Previous edits",
-            Self::Cuts => "Scene cuts",
-            Self::Findings => "Issues",
             Self::Passages => "Passages",
             Self::Records => "Involved",
         }
@@ -125,39 +110,27 @@ impl Section {
             Self::Ambiguous => "ambiguous",
             Self::MentionedIn => "mentioned-in",
             Self::ReferencedBy => "referenced-by",
-            Self::Annotations => "annotations",
-            Self::Orphaned => "orphaned",
-            Self::Closed => "closed",
             Self::Depicts => "depicts",
             Self::BasedOn => "based-on",
             Self::Details => "details",
             Self::Stale => "stale",
-            Self::Revisions => "revisions",
-            Self::Cuts => "cuts",
-            Self::Findings => "issues",
             Self::Passages => "passages",
             Self::Records => "records",
         }
     }
 
     pub(super) fn from_key(key: &str) -> Option<Self> {
-        const ALL: [Section; 18] = [
+        const ALL: [Section; 12] = [
             Section::Scene,
             Section::Continuity,
             Section::Mentions,
             Section::Ambiguous,
             Section::MentionedIn,
             Section::ReferencedBy,
-            Section::Annotations,
-            Section::Orphaned,
-            Section::Closed,
             Section::Depicts,
             Section::BasedOn,
             Section::Details,
             Section::Stale,
-            Section::Revisions,
-            Section::Cuts,
-            Section::Findings,
             Section::Passages,
             Section::Records,
         ];
@@ -167,7 +140,7 @@ impl Section {
     /// Low-frequency or bookkeeping sections start collapsed so high-signal
     /// content stays above the fold.
     pub(super) fn default_collapsed(self) -> bool {
-        matches!(self, Self::Closed | Self::BasedOn | Self::Revisions)
+        matches!(self, Self::BasedOn)
     }
 }
 
@@ -270,13 +243,8 @@ impl Inspector {
                 !f.stale.is_empty() || f.states.iter().any(|s| s.answer == Answer::Conflict)
             });
 
-        let (open_notes, orphaned) = self
-            .annotations
-            .as_ref()
-            .map_or((0, 0), |list| (list.open.len(), list.orphaned.len()));
-        let review_count = if self.feedback.is_empty(){open_notes + info.findings.len() + orphaned}else{self.feedback.iter().filter(|r|r.summary.outcome==longhand_core::review::Outcome::Open).count()};
-        let review_alert = !info.findings.is_empty() || orphaned > 0;
-
+        let review_count=self.review.open_count();
+        let review_alert=self.review.groups.contains_key(&super::groups::Fold::Unplaced);
         let mut tabs = h_flex().flex_1().min_w_0().h_full().gap_0p5();
 
         for tab in InspectorTab::ALL {
@@ -291,7 +259,7 @@ impl Inspector {
                 InspectorTab::Details => "Scene metadata and fields",
                 InspectorTab::Story if story_alert => "Continuity, mentions and derived entries — warnings or stale items need attention",
                 InspectorTab::Story => "Continuity, Codex mentions, events and derived entries",
-                InspectorTab::Review if review_alert => "Check this scene’s issues and orphaned comments or suggestions",
+                InspectorTab::Review if review_alert => "Check this scene’s issues and unplaced feedback",
                 InspectorTab::Review => "Issues, comments, suggestions and previous edits in this scene",
             };
             let btn = crate::choice_button::tab((ElementId::from("inspector-tab"), tab.key()), tab.label(), active, cx)

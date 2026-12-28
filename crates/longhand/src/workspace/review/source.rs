@@ -128,6 +128,22 @@ impl Workspace {
             i.set_review_field(field, cx);
         });
     }
+    pub(in crate::workspace) fn place_entry_feedback(&mut self,key:&longhand_core::review::ReviewKey,cx:&mut Context<Self>){
+        let Some(Doc::Entity(sheet))=self.pane.open.as_ref().map(|o|&o.doc) else{return};
+        let Some(note)=self.story_doc.feedback.rows.iter().find(|row|row.summary.key==*key).and_then(|row|row.note.as_ref()) else{return};
+        let Some(slot)=note.entry.as_ref().and_then(|e|e.slot()) else{return};
+        let Some(target)=sheet.read(cx).placement_target(&slot,cx) else{
+            return self.report("Select text in the original field first.".into(),cx);
+        };
+        if let Err(error)=self.save_review_sources(cx){
+            return self.report(error.into(),cx);
+        }
+        match self.project.place_feedback(key,&target){
+            Ok(())=>self.feedback_saved(cx),
+            Err(error)=>self.report_error(error,cx),
+        }
+    }
+
     pub(in crate::workspace) fn entry_feedback(
         &mut self,
         action: FeedbackAction,

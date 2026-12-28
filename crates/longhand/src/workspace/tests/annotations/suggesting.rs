@@ -238,7 +238,22 @@ fn typing_in_continuous_draft_targets_only_the_active_scene(cx: &mut TestAppCont
     cx.simulate_click(bounds.center(), gpui::Modifiers::default());
     cx.run_until_parked();
     cx.dispatch_action(Suggesting);
+    // A selection left in another scene cannot supply this scene's passage.
+    workspace.update(cx, |ws, cx| {
+        let open = ws.pane.open.as_ref().unwrap();
+        let first = open.editor_for_scene(&slug("untitled-scene"), cx).unwrap();
+        first.update(cx, |editor, cx| editor.state().update(cx, |state, cx| state.set_selected_range(0..4, cx)));
+    });
+    select(&workspace, 6..6, cx);
+    run(cx, "shift-f10");
+    assert!(cx.debug_bounds("menu-item-Suggest change…").is_some());
+    assert!(cx.debug_bounds("menu-item-Report issue…").is_none());
+    assert!(cx.debug_bounds("menu-item-Add to issue…").is_none());
+    run(cx, "escape");
     select(&workspace, 4..11, cx);
+    run(cx, "shift-f10");
+    assert!(cx.debug_bounds("menu-item-Report issue…").is_some());
+    run(cx, "escape");
     cx.simulate_input("port");
     pause(cx);
     assert_eq!(fs::read(path).unwrap(), before);

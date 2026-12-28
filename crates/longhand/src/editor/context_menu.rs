@@ -99,7 +99,7 @@ impl SceneEditor {
             notes.push((label.into(), Box::new(super::highlight::ToggleHighlight)));
             notes.push(("Highlight color…".into(), Box::new(super::highlight::ChooseHighlightColor)));
         }
-        if prose.comment {
+        if prose.comment && !self.suggesting() {
             notes.push(("Add comment…".into(), Box::new(AddComment)));
         }
         if prose.scene {
@@ -155,9 +155,14 @@ impl SceneEditor {
         }
         // Only scenes have annotations.
         if annotations && !prose.scene && can_split(&self.text, at) {
-            scene.push(("Split scene here".into(), Box::new(SplitScene)));
+            scene.push(("Split file".into(), Box::new(SplitScene)));
         }
-        vec![fixes, notes, codex, edit, scene]
+        let mut groups = vec![fixes];
+        if self.suggesting() && !self.read_only {
+            groups.push(self.feedback_menu(prose));
+        }
+        groups.extend([notes, codex, edit, scene]);
+        groups
     }
 
     /// The menu for where the cursor is.

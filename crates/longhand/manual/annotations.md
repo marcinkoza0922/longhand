@@ -4,8 +4,7 @@
 Annotations are notes attached to passages of a scene: **comments** in the
 margin, **suggestions** of a replacement, and **link overrides** that correct
 the automatic links to the Codex. You write them, agents write them,
-and the spelling and grammar checker can write suggestions too. None of them
-changes your prose until you say so.
+and you decide which changes to apply.
 
 Annotations belong to scenes. Codex entries get spelling and grammar checks
 but no annotations.
@@ -57,7 +56,8 @@ agent annotation lists omit them.
 
 Select a passage or place the cursor on a word in the active scene, then click **Comment…** on the
 editorial toolbar or choose **Story › Add Comment…**
-({scene_editor::AddComment}) or **Add comment…** in the inspector.
+({scene_editor::AddComment}). You can also right-click the word or selection
+and choose **Add comment…**.
 Type the comment and press
 Ctrl+Enter, or click **Comment**. In this box Enter starts a new line, so a
 comment can run to several paragraphs; Escape cancels.
@@ -73,7 +73,11 @@ use it in a scene, the active scene in Continuous draft or an entry’s
 editable **Notes**. Each new editor opens in **Editing**.
 
 In **Suggesting**, the editorial toolbar shows **Suggest change…**,
-**Report issue…** and **Add to issue…** directly. Click **Suggesting**
+**Report issue…** and **Add to issue…** directly. Right-click a selection
+in one scene for all four feedback commands. At the cursor, choose
+**Suggest change…** to insert text or **Add comment…** on a word.
+In **Editing**, use **More** on the editorial toolbar for suggestions and
+issues. Click **Suggesting**
 to return to **Editing** and see the formatting toolbar, **TODO…** and
 **Provisional…** again.
 
@@ -145,7 +149,7 @@ Deleting asks first when a comment has replies, or when someone else wrote
 it (a reader, an agent or the checker). Your own notes go at once.
 
 Resolving a comment, or applying or rejecting a suggestion, doesn't delete
-it: it is kept in the file and listed under **Closed** in the inspector.
+it: it is kept in the file and listed under **Resolved** in the inspector.
 
 ### Finding annotations
 <!-- keywords: jump to comment, next comment, list comments, scrollbar, ticks, pips, marks -->
@@ -154,7 +158,8 @@ it: it is kept in the file and listed under **Closed** in the inspector.
   to see the annotation and highlight its passage. If several marks of
   the icon's kind start on that line, the tooltip lists marks in text order
   and Longhand highlights all the marks on the line. Click to put the
-  cursor at the start of the first highlighted passage.
+  cursor at the start of the first highlighted passage and open its
+  details in **Review**. Longhand keeps an existing selection.
 - **The overview ruler** is the thin line on the scrollbar. Its ticks
   show where marks fall in the whole scene. Comments, suggestions, issues
   and previous edits sit on the left, spelling and grammar issues on the right.
@@ -162,10 +167,14 @@ it: it is kept in the file and listed under **Closed** in the inspector.
   and its gutter icon if they're in view. Point at a gutter icon to find
   its tick. When several marks share a tick, the preview counts them by
   kind and gives open comments priority. Click to jump to the passage shown.
-- **Review** in the inspector lists the scene's comments and suggestions under
-  **Comments & suggestions**, in text order. Click a row to show it in the
-  editor. Below it, **Closed** holds the resolved, applied and rejected
-  ones.
+- **Review** in the inspector lists **Comments**, **Suggestions** and
+  **Issues** in passage order within each group. Click a heading to fold
+  or unfold it. Longhand remembers your choices as you switch documents.
+  Select a row to jump to the passage and see the full discussion or proposed change.
+  A highlighted header and a line along the left edge mark the open item. Choose
+  **Jump to** to return to the passage or **Show in Issues** to open the item
+  there. With the keyboard, use Tab and Enter. **Resolved** holds past
+  decisions, including accepted and rejected suggestions.
 - **Go to annotation…** ({picker::Annotations}) lists them all in a
   picker; pick one to go to it.
 - All comments and suggestions across scenes appear in [Issues](story.md#issues).
@@ -174,7 +183,7 @@ it: it is kept in the file and listed under **Closed** in the inspector.
 <!-- keywords: lost comment, deleted text, detached -->
 
 If the text an annotation was attached to is deleted, the annotation isn't
-lost: it is **orphaned**. The inspector lists orphans under **Orphaned**,
+lost: it is **orphaned**. The inspector lists orphans under **Unplaced**,
 with the text they were on. To attach one again, select the right text in
 the editor and click **Place at selection**; or delete it.
 
@@ -208,7 +217,7 @@ or **Mark as provisional…**. To insert new marked text at the cursor, choose
 To unmark text while keeping the prose, right-click it and choose
 **Clear TODO mark** or **Clear provisional mark**, hover the passage and
 click **Clear mark**, click **Clear mark** on its row in
-**Comments & suggestions** in the inspector, or run **Clear mark**
+**Draft marks** in the inspector, or run **Clear mark**
 ({scene_editor::ClearDraftMark}) from the command palette. Hover a marked
 passage to switch between **TODO** and **Provisional**.
 
@@ -296,7 +305,9 @@ at the cursor, or the word under it.
 Click **Spelling and grammar** in the status bar or press
 {workspace::ShowDiagnostics} to open **Issues** for the current scene or
 entry. Select a result to see the passage, rule and available fixes.
-Choose a fix to open the source and apply it. Undo it in the editor.
+In **Review**, open **Spelling** or **Grammar** and select a result.
+In **Issues** or **Review**, choose a named fix to edit the text directly,
+even in Suggesting mode. Use **Undo** to reverse the edit.
 Use Back to return to your list.
 
 ### Checking the project
@@ -314,16 +325,10 @@ there. If a check fails, use **Retry**. Closing the last view that needs
 the results stops the scan. Longhand reuses current results when you
 return. Checks stay in memory for this session.
 
-### Reviewing them as suggestions
-<!-- keywords: fix all, batch fix -->
+### Saved suggestions from Harper
 
-In **Issues** or **Review**, choose **Suggest this change** beside a fix.
-**Turn into suggestions** uses the first fix for each result with a fix
-in that document. The count shows how many results are eligible. In a
-scene you can also run **Turn spelling and grammar issues into suggestions**.
-
-Harper’s suggestions stay with the project. When an open suggestion
-already proposes the same change, the combined list shows it once.
+Earlier versions could save Harper’s fixes as suggestions. When an open suggestion
+already proposes the same change, **Review** lists it once under **Suggestions** with the check’s message.
 Filter by **Spelling** or **Grammar** and choose **Review suggestion**
 to see the proposed change. Rejecting it leaves the check available
 while the wording still triggers the rule.

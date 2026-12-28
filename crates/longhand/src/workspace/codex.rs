@@ -96,6 +96,7 @@ impl Workspace {
                 this.lead_from(sheet.entity_id(), window, cx);
             }
             match event {
+                EntitySheetEvent::ReviewMark(mark)=>this.review_mark(mark,window,cx),
                 EntitySheetEvent::Review(field)=>this.show_entry_review(field.clone(),window,cx),
                 EntitySheetEvent::Feedback(action,key)=>{this.entry_feedback(*action,Some(key.clone()),window,cx);}
                 EntitySheetEvent::Finding(request)=>this.on_finding_request(request,window,cx),

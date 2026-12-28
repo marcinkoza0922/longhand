@@ -601,6 +601,12 @@ one](keyboard.md#changing-keys).
 
 ### Reviewing feedback
 
+For one scene or entry, open **Review** in the inspector. Select an item
+under **Issues** to see its passages, evidence and replies. The editor jumps
+to the first placed passage in the current document. Choose
+**Show in Issues** to continue on the project page.
+
+
 Open **Issues** ({workspace::OpenIssues}) from **Story** or the fixed
 **Editorial** row below the binder. Its count includes your open comments,
 issues and suggestions. The page also lists stale entries and story items and available
@@ -642,7 +648,7 @@ Use **Issues**, the card in the text or the scene’s **Review** tab.
 
 Select text in a scene and choose **Story › Report Issue…**. Pick a kind,
 write a summary and optionally add evidence or mark the issue **Uncertain**.
-In a Codex entry, use **Review** or right-click a field label. An issue can
+In a Codex entry, choose **Story › Report Issue…** or right-click a field label. An issue can
 start with a single entry or field.
 
 Use **Add to issue…** on another source to connect it to the same problem.
