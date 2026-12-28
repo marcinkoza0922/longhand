@@ -294,6 +294,8 @@ The inspector shows the details of what is open. It starts closed in the corkboa
 
 **For an event, fact or thread:** whether it is stale, its **Details** (an event's time, participants, place and threads; a fact's truth and who knows it; a thread's members) and what refers to it (with a filter box and **Show all** when long).
 
-**Where there is nothing to inspect** (a note, a type, a calendar, Settings, the manual, the progress view), the inspector folds away to a strip at the edge, and comes back with the next scene or entry. Open it there anyway ({workspace::ToggleInspector}, or a click on the strip) and it stays until you leave that page. If you hide it yourself on a scene, it stays hidden everywhere.
+**For a page in Notes or Research**, the inspector shows **Excerpts** and **Attachments** when the page has them. If you hide the inspector, it stays hidden when you return. Choose **More › Show excerpts** or **More › Show attachments** to reopen it.
+
+**Where there is nothing to inspect** (a plain note without attachments, a type, a calendar, Settings, the manual, the progress view), the inspector folds away to a strip at the edge, and comes back with the next scene or entry. Open it there anyway ({workspace::ToggleInspector}, or a click on the strip) and it stays until you leave that page. If you hide it yourself on a scene, it stays hidden everywhere.
 
 Every control and every row that leads somewhere can be reached with `Tab` and `Shift+Tab`; `Enter` or `Space` activates it. `Escape` returns to the editor.

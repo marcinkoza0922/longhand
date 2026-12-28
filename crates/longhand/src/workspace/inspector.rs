@@ -45,7 +45,7 @@ impl Workspace {
                 row.linked.as_ref().unwrap_or(row).summary.key.clone()
             }
         };
-        if !self.inspector_shown(){self.set_inspector_shown(true,window,cx);}
+        if !self.inspector_shown(cx){self.set_inspector_shown(true,window,cx);}
         self.refresh_inspector(window,cx);
         self.inspector.update(cx,|i,cx|i.reveal_review(&key,cx));
     }

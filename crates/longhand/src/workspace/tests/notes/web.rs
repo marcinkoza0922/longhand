@@ -4,6 +4,7 @@ use super::*;
 mod recovery;
 mod paste;
 mod source;
+mod excerpts;
 
 const HEADER: &str = "```longhand-web-v1\r\n{ \"url\":\"https://example.test\",\"extra\":42 }\r\n```\r\n";
 const BODY: &str = "[https://example.test/label][missing] https://example.test/map";

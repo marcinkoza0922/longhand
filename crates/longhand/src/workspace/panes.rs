@@ -54,11 +54,15 @@ impl Workspace {
     }
 
     fn on_toggle_inspector(&mut self, _: &ToggleInspector, window: &mut Window, cx: &mut Context<Self>) {
-        self.set_inspector_shown(!self.inspector_shown(), window, cx);
+        self.set_inspector_shown(!self.inspector_shown(cx), window, cx);
     }
 
     fn on_focus_inspector(&mut self, _: &FocusInspector, window: &mut Window, cx: &mut Context<Self>) {
         self.set_inspector_shown(true, window, cx);
+        if self.has_excerpts(cx) {
+            self.show_excerpts(window, cx);
+            return;
+        }
         self.refresh_inspector(window, cx);
         self.inspector.update(cx, |inspector, cx| inspector.focus(window, cx));
         cx.notify();
@@ -72,7 +76,7 @@ impl Workspace {
         let toggles = crate::menus::MenuToggles {
             binder: self.show_binder,
             toolbars: self.toolbars,
-            inspector: self.inspector_shown(),
+            inspector: self.inspector_shown(cx),
             bottom_panel: self.show_bottom_panel,
             focus_mode: self.in_focus_mode(),
             reading_mode: self.in_reading_mode(),
@@ -80,6 +84,7 @@ impl Workspace {
             can_suggest: self.suggesting_source(cx).is_some_and(|(_, editor)| editor.read(cx).can_suggest()),
             typewriter: cx.try_global::<crate::config::Config>().is_some_and(|c| c.editor.typewriter),
             has_cuts,
+            has_excerpts: self.has_excerpts(cx),
             two_panes: self.shows_both(),
             folder_combination: self.folder_combination(cx),
             merge_previous: self.merge_pair(true, cx).is_some(),
@@ -168,6 +173,7 @@ impl Render for Workspace {
                 .child(self.render_reading_mode(size.width, size.height, window, cx));
         }
         self.sync_panes(window, cx);
+        self.sync_excerpts(window, cx);
         // A missing synopsis has just been filled in. Keep the selection
         // through autosaves, until the keyboard leaves the actual field.
         if self.planning.editing_synopsis.is_some() && !self.inspector.read(cx).editing_synopsis(window, cx) {
@@ -184,11 +190,11 @@ impl Render for Workspace {
                 editor.update(cx, |editor, cx| editor.sync_title(&meta.title, chapter, window, cx));
             }
         }
-        if self.inspector_shown() {
+        if self.inspector_shown(cx) {
             if self.inspector_dirty {
                 self.refresh_inspector(window, cx);
             }
-        } else if self.inspector.read(cx).contains_focus(window, cx) {
+        } else if self.inspector_has_focus(window, cx) {
             // It went away with the document it was about.
             self.focus_open(window, cx);
         }

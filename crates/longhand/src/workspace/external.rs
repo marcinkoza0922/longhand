@@ -194,6 +194,7 @@ impl Workspace {
             }
             self.search_changed(cx);
         }
+        self.refresh_page_files();
         self.refresh_research_status(cx);
         // A changed file: History's Compared with now, or a commit made
         // along with it.

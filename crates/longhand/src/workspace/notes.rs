@@ -18,7 +18,8 @@ mod codex_moves;
 mod flatten;
 mod deleting;
 mod destinations;
-mod attachments;
+pub(super) mod attachments;
+pub(super) mod excerpts;
 mod repair;
 mod creating;
 pub(super) mod web_form;
@@ -42,6 +43,7 @@ actions!(
         PasteWebAddress,
         AttachFile,
         ShowAttachments,
+        ShowExcerpts,
         /// Make a folder in the selected section or folder.
         NewNoteFolder,
         /// Make a note with the fields of an entity type, such as a character's.
@@ -74,6 +76,7 @@ impl Workspace {
         root.on_action(cx.listener(Self::on_new_note))
             .on_action(cx.listener(Self::on_attach_file))
             .on_action(cx.listener(Self::on_show_attachments))
+            .on_action(cx.listener(Self::on_show_excerpts))
             .on_action(cx.listener(Self::on_new_page))
             .on_action(cx.listener(Self::on_new_research_page))
             .on_action(cx.listener(Self::on_add_web_page))

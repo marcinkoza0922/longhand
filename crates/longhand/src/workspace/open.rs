@@ -345,6 +345,7 @@ impl Workspace {
             }
             self.keep_left(replaced, cx);
         }
+        self.refresh_page_files();
         self.arrive();
         self.pane.story_selection = None;
         self.pane.inspector_anyway = false;

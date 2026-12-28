@@ -92,6 +92,14 @@ and Gregorian access date. The writer edits the observations below the
 header. **More › Edit source…** saves the previous page in History before
 changing the source. Earlier quotations retain their complete source snapshots.
 
+**Show excerpts** in More, Edit and the palette opens the inspector and
+focuses the capture-order list. Show **Excerpts** alongside **Attachments**
+when present. Hide empty groups and respect the writer’s inspector choice
+on return. Up and Down select by ID. Enter or a click reveals the selectable
+plain quotation, original address and optional attribution. Escape returns
+to the list and then to the page. Render only visible previews and load
+the full text only on reveal.
+
 ````markdown
 ```longhand-web-v1
 {"url":"https://example.test/harbor","author":"Ada Vale","accessed":"2024-02-29"}

@@ -135,6 +135,7 @@ pub struct MenuToggles {
     pub can_suggest: bool,
     pub typewriter: bool,
     pub has_cuts: bool,
+    pub has_excerpts: bool,
     pub two_panes: bool,
     pub folder_combination: bool,
     pub merge_previous: bool,
@@ -208,6 +209,7 @@ fn command_item(label: &str, command: &str, checked: bool, cx: &App) -> Option<M
     let toggles = cx.try_global::<MenuToggles>();
     let disabled = crate::editor::ProseSelection::shown(cx).lacks(command).is_some()
         || (command == "workspace::Suggesting" && !toggles.is_some_and(|t| t.can_suggest))
+        || (command == "workspace::ShowExcerpts" && !toggles.is_some_and(|t| t.has_excerpts))
         || (command == "workspace::ShowCuts" && !toggles.is_some_and(|t| t.has_cuts))
         || (command == "workspace::ClosePane" && !toggles.is_some_and(|t| t.two_panes))
         || (command == "workspace::ConsolidateFolder" && !toggles.is_some_and(|t| t.folder_combination))

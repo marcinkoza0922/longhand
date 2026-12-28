@@ -134,6 +134,7 @@ pub const MENUS: &[Menu] = &[
             cmd("Open bookmark source in browser…", "workspace::OpenBookmarkSource"),
             cmd("Copy bookmark source address", "workspace::CopyBookmarkSource"),
             cmd("Edit source…", "workspace::EditBookmarkSource"),
+            cmd("Show excerpts", "workspace::ShowExcerpts"),
             SEP,
             cmd("Find", "workspace::Find"),
             cmd("Find in Project", "workspace::FindInProject"),

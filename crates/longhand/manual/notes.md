@@ -36,6 +36,10 @@ To keep your draft in view, select the bookmark in **Go to anything…** and pre
 
 Format, search and edit observations as on any Markdown page. Undo applies to your writing. The saved source and excerpts stay outside the editor. You can read and edit the local text offline. Longhand saves the address without visiting the site, looking up a title or downloading a copy.
 
+Choose **More › Show excerpts**, **Edit › Show excerpts** or search for “quote” in the command palette. The inspector lists saved passages in capture order with the host of each source. Click a quotation or select it with Up or Down and press Enter.
+
+Scroll through the full passage and select text in the quotation or the saved address. Links and Markdown in a quotation appear as plain text. The address and any author, publication and access date come from the time you saved that passage, even if you later changed the page source.
+
 Choose **More** beside the page title for **Attach file…**, **Show in folder** and the file path and size. When the page has attachments, **Show attachments** opens the inspector. You can keep the inspector hidden while writing.
 
 Move a bookmark or its folder between Notes and Research to keep the page and attachments together. To recover earlier source details or excerpts, use [History](files.md#history). Restoring also replaces your observations and keeps the attachments you have now.

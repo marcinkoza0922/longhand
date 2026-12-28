@@ -5,7 +5,33 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex};
 use longhand_core::items::{ItemPath, links, records::Index};
 
+pub(in crate::workspace) struct PageFiles {
+    page: NotePath,
+    files: Vec<(uuid::Uuid, Option<String>, Option<std::path::PathBuf>, bool)>,
+}
+
 impl Workspace {
+    // Resolve file records when pages or the project change, outside the render path.
+    pub(in crate::workspace) fn refresh_page_files(&mut self) {
+        self.panels.page_files = self.panes().filter_map(|pane| {
+            let page = pane.open.as_ref()?.note_path()?;
+            let index = Index::read(self.root()).ok()?;
+            let ids = index.record(index.find(&ItemPath::from_note(page)?)?)?.attachments.clone();
+            let files = ids.into_iter().map(|id| {
+                let record = index.record(id);
+                let path = record.map(|r| r.path.project_path());
+                let source = path.as_ref().and_then(|path| links::source(self.root(), path).ok());
+                let linked = record.is_some_and(|r| r.storage == Some(longhand_core::items::records::Storage::Linked));
+                (id, path, source, linked)
+            }).collect();
+            Some(PageFiles { page: page.clone(), files })
+        }).collect();
+    }
+
+    fn page_files(&self, page: &NotePath) -> Option<&PageFiles> {
+        self.panels.page_files.iter().find(|files| &files.page == page && !files.files.is_empty())
+    }
+
     pub(in crate::workspace) fn page_menu(&self, page: &NotePath, cx: &Context<Self>) -> impl IntoElement {
         let workspace = cx.weak_entity();
         let target = page.clone();
@@ -14,13 +40,13 @@ impl Workspace {
         let focus = self.focus.clone();
         let root = self.root().to_owned();
         let path = page.to_project();
-        let attachments = self.project.attachments(page).is_ok_and(|items| !items.is_empty());
-        let size = self.project.note_file(page).metadata().map_or(0, |meta| meta.len());
+        let attachments = self.page_files(page).is_some();
         Button::new("page-more").ghost().xsmall().icon(IconName::Ellipsis)
             .debug_selector(|| "page-more".into())
             .tooltip("More").accessibility_label("More")
             .dropdown_menu(move |menu, _, cx| {
                 let mut menu = menu.action_context(focus.clone());
+                let size = root.join(&path).metadata().map_or(0, |meta| meta.len());
                 if let Some(origin) = workspace.upgrade().and_then(|ws| {
                     let ws = ws.read(cx);
                     (ws.open_note_path() == Some(&target)).then(|| ws.source_origin(cx, workspace.clone()))?
@@ -29,6 +55,12 @@ impl Workspace {
                         let origin = origin.clone();
                         menu = menu.item(PopupMenuItem::new(label).on_click(move |_, window, cx| {
                             origin.run_source(open, window, cx);
+                        }));
+                    }
+                    if origin.has_excerpts() {
+                        let saved = origin.clone();
+                        menu = menu.item(PopupMenuItem::new("Show excerpts").on_click(move |_, window, cx| {
+                            saved.show_excerpts(window, cx);
                         }));
                     }
                     menu = menu.item(PopupMenuItem::new("Edit source…").on_click(move |_, window, cx| {
@@ -50,10 +82,9 @@ impl Workspace {
             })
     }
 
-    pub(in crate::workspace) fn page_attachments(&self) -> Option<(NotePath, Vec<uuid::Uuid>)> {
+    pub(in crate::workspace) fn page_attachments(&self) -> Option<&PageFiles> {
         let page = self.pane.open.as_ref()?.note_path()?;
-        let attachments = self.project.attachments(page).ok()?;
-        (!attachments.is_empty()).then(|| (page.clone(), attachments))
+        self.page_files(page)
     }
 
     pub(super) fn on_show_attachments(&mut self, _: &ShowAttachments, window: &mut Window, cx: &mut Context<Self>) {
@@ -180,6 +211,7 @@ impl Workspace {
         {
             return self.report_error(error, cx);
         }
+        self.refresh_page_files();
         self.commit(Some("Attached files to a page".into()), cx);
         self.set_inspector_shown(true, window, cx);
         cx.notify();
@@ -234,20 +266,17 @@ impl Workspace {
     }
 
     pub(in crate::workspace) fn attachments_panel(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (page, ids) = self.page_attachments()?;
-        let index = Index::read(self.project.root()).ok()?;
+        let files = self.page_attachments()?;
+        let page = &files.page;
         let mut panel = v_flex()
             .id("attachments")
+            .debug_selector(|| "attachments".into())
             .size_full()
             .overflow_y_scroll()
             .p_3()
             .gap_2()
             .child(div().font_semibold().child("Attachments"));
-        for id in ids {
-            let path = index.record(id).map(|r| r.path.project_path());
-            let source = path
-                .as_ref()
-                .and_then(|path| links::source(self.project.root(), path).ok());
+        for (id, path, source, linked) in files.files.iter().cloned() {
             let label = path.clone().unwrap_or_else(|| id.to_string());
             let name = label.rsplit('/').next().unwrap_or(&label).to_owned();
             let workspace = cx.entity().downgrade();
@@ -265,6 +294,7 @@ impl Workspace {
                             };
                             match ws.project.detach_file(&owner, id) {
                                 Ok(()) => {
+                                    ws.refresh_page_files();
                                     ws.record_detach(&owner, before, cx);
                                     ws.commit(Some("Removed attachment".into()), cx);
                                 }
@@ -278,9 +308,7 @@ impl Workspace {
                 .gap_1()
                 .child(div().text_xs().text_color(cx.theme().muted_foreground).child(label));
             if let (Some(path), Some(source)) = (path, source) {
-                if index
-                    .record(id)
-                    .is_some_and(|record| record.storage == Some(longhand_core::items::records::Storage::Linked))
+                if linked
                 {
                     row = row.child(div().text_xs().child("🔗 Linked"));
                 }

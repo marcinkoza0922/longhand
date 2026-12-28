@@ -65,6 +65,8 @@ pub(super) struct Panels {
     binder_width: Option<f32>,
     inspector_width: Option<f32>,
     bottom_height: Option<f32>,
+    pub(super) excerpts: super::notes::excerpts::Browser,
+    pub(super) page_files: Vec<super::notes::attachments::PageFiles>,
 }
 
 impl Panels {
@@ -85,6 +87,8 @@ impl Panels {
             binder_width: restored.binder_width,
             inspector_width: restored.inspector_width,
             bottom_height: restored.bottom_height,
+            excerpts: super::notes::excerpts::Browser::new(cx),
+            page_files: Vec::new(),
         }
     }
 
@@ -149,7 +153,7 @@ impl Workspace {
 
     /// Whether the inspector could have something to say about the open
     /// document. The story views' selection comes and goes, so theirs stays.
-    fn has_details(&self) -> bool {
+    fn has_details(&self, cx: &App) -> bool {
         match self.pane.open.as_ref().map(|open| &open.doc) {
             Some(Doc::Manuscript(doc)) => {
                 doc.has_scenes() || matches!(self.pane.target(), Some(BinderRef::Section(_)))
@@ -162,7 +166,7 @@ impl Workspace {
                 | Doc::Knowledge(_)
                 | Doc::Issues(_),
             ) => true,
-            Some(Doc::Note(_)) => self.page_attachments().is_some(),
+            Some(Doc::Note(_)) => self.has_excerpts(cx) || self.page_attachments().is_some(),
             Some(
                 Doc::Calendar(_)
                 | Doc::Research(_) | Doc::Manual(_)
@@ -176,7 +180,7 @@ impl Workspace {
 
     /// Whether the inspector is shown: as the writer chose, but where there
     /// is nothing to inspect only if they opened it there.
-    pub(super) fn inspector_shown(&self) -> bool {
+    pub(super) fn inspector_shown(&self, cx: &App) -> bool {
         if self.manuscript().is_some_and(|doc| doc.has_scenes()) {
             return self
                 .view_states
@@ -185,7 +189,7 @@ impl Workspace {
                 .and_then(toml::Value::as_bool)
                 .unwrap_or(false);
         }
-        if self.has_details() { self.show_inspector } else { self.pane.inspector_anyway }
+        if self.has_details(cx) { self.show_inspector } else { self.pane.inspector_anyway }
     }
 
     /// Show or hide the inspector, as [`Self::set_binder_shown`]. Where there
@@ -194,13 +198,13 @@ impl Workspace {
         self.panels.prefer_panes = false;
         if self.manuscript().is_some_and(|doc| doc.has_scenes()) {
             self.view_states.entry("planning".into()).or_default().insert("inspector".into(), shown.into());
-        } else if self.has_details() {
+        } else if self.has_details(cx) {
             self.show_inspector = shown;
         } else {
             self.pane.inspector_anyway = shown;
         }
         self.inspector_dirty = true;
-        if !shown && self.inspector.read(cx).contains_focus(window, cx) {
+        if !shown && self.inspector_has_focus(window, cx) {
             self.on_focus_editor(&FocusEditor, window, cx);
         }
         self.persist_ui_state(cx);
@@ -224,8 +228,8 @@ impl Workspace {
         window.viewport_size().width >= (MIN_EDITOR_WIDTH + RAIL) * 2.
     }
 
-    fn sidebars(&self, window: &Window) -> [bool; 2] {
-        let normal = [self.show_binder, self.inspector_shown()];
+    fn sidebars(&self, window: &Window, cx: &App) -> [bool; 2] {
+        let normal = [self.show_binder, self.inspector_shown(cx)];
         if !self.panels.prefer_panes || self.beside.is_none() || self.in_focus_mode() || !self.can_fit_panes(window) {
             return normal;
         }
@@ -241,7 +245,7 @@ impl Workspace {
 
     /// The binder's and the inspector's widths in this window, and how much
     /// wider either could be. A hidden panel's is 0.
-    fn column_widths(&self, window: &Window) -> ([Pixels; 2], Pixels) {
+    fn column_widths(&self, window: &Window, cx: &App) -> ([Pixels; 2], Pixels) {
         let mut rails = px(0.);
         let mut column = |shown: bool, limits: &Limits, chosen: Option<f32>| {
             if shown {
@@ -251,7 +255,7 @@ impl Workspace {
                 (px(0.), px(0.))
             }
         };
-        let [left, right] = self.sidebars(window);
+        let [left, right] = self.sidebars(window, cx);
         let (binder, min_binder) = column(left, &BINDER, self.panels.binder_width);
         let (inspector, min_inspector) = column(right, &INSPECTOR, self.panels.inspector_width);
         // Two panes make the panels give up more, unless the window has no
@@ -292,15 +296,15 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let [binder_visible, inspector_visible] = self.sidebars(window);
+        let [binder_visible, inspector_visible] = self.sidebars(window, cx);
         if self.beside.is_none() || window.viewport_size().width >= BINDER.min + INSPECTOR.min + MIN_EDITOR_WIDTH * 2.
-            || (!inspector_visible && self.inspector.read(cx).contains_focus(window, cx))
+            || (!inspector_visible && self.inspector_has_focus(window, cx))
             || (!binder_visible && (self.binder.focus_handle(cx).contains_focused(window, cx)
                 || self.binder_filter.focus_handle(cx).contains_focused(window, cx))) {
             self.panels.prefer_panes = false;
         }
-        let [show_binder, show_inspector] = self.sidebars(window);
-        let ([binder_width, inspector_width], spare) = self.column_widths(window);
+        let [show_binder, show_inspector] = self.sidebars(window, cx);
+        let ([binder_width, inspector_width], spare) = self.column_widths(window, cx);
         let rail = self.rail_width();
         let rails = [show_binder, show_inspector].map(|shown| if shown { px(0.) } else { rail });
         let editor_width = window.viewport_size().width - binder_width - inspector_width - rails[0] - rails[1];
@@ -326,7 +330,10 @@ impl Workspace {
         if collapsing == Some(INSPECTOR_IX) {
             inspector = inspector.when(has_rails, |this| this.child(self.render_rail(Side::Right, cx)));
         } else if show_inspector {
-            if let Some(attachments) = self.attachments_panel(cx) {
+            let attachments = self.attachments_panel(cx);
+            if self.has_excerpts(cx) {
+                inspector = inspector.child(self.excerpts_panel(attachments, window, cx));
+            } else if let Some(attachments) = attachments {
                 inspector = inspector.child(attachments);
             } else {
                 inspector = inspector.child(self.inspector.clone());
@@ -424,9 +431,9 @@ impl Workspace {
             Some(BINDER_IX) => self.set_binder_shown(false, window, cx),
             Some(INSPECTOR_IX) => self.set_inspector_shown(false, window, cx),
             _ => {
-                let ([binder, inspector], _) = self.column_widths(window);
+                let ([binder, inspector], _) = self.column_widths(window, cx);
                 let sizes = self.panels.columns.read(cx).sizes().clone();
-                let [show_binder, show_inspector] = self.sidebars(window);
+                let [show_binder, show_inspector] = self.sidebars(window, cx);
                 if show_binder {
                     self.panels.binder_width = dragged(sizes.get(BINDER_IX), binder).or(self.panels.binder_width);
                 }

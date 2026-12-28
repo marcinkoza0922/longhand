@@ -28,7 +28,7 @@ fn keys(cx: &mut VisualTestContext, keys: &str) {
 /// Whether the inspector is shown, as drawn: the panel or its rail.
 fn shown(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> bool {
     draw(cx);
-    let shown = workspace.read_with(cx, |ws, _| ws.inspector_shown());
+    let shown = workspace.read_with(cx, |ws, cx| ws.inspector_shown(cx));
     assert_eq!(cx.debug_bounds("inspector-hide").is_some(), shown);
     shown
 }

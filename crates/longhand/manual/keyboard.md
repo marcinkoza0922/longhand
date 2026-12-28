@@ -395,6 +395,7 @@ Every command, with its key in your keymap.
 | **Open bookmark source in browser…** | {workspace::OpenBookmarkSource} |
 | **Copy bookmark source address** | {workspace::CopyBookmarkSource} |
 | **Edit source…** | {workspace::EditBookmarkSource} |
+| **Show excerpts** | {workspace::ShowExcerpts} |
 
 On a bookmark, search for “bookmark source” in the command palette or use **Edit** to open or copy the saved source even in focus mode. To follow a link in your observations instead, use **Edit › Web Links**. Check the host and browser address, then press Enter to send it to the default handler or Escape to cancel. Longhand receives no delivery confirmation. Offline, use **Copy bookmark source address** or choose **Copy web address** in the review to copy the original spelling.
 
@@ -476,6 +477,8 @@ Select a Notes or Research folder in the tree and press {workspace::PasteWebAddr
 See [Planning and reading](planning.md).
 
 ### The inspector
+
+On a bookmark with saved quotations, press {picker::Commands}, type “show excerpts” and press Enter. Use Up and Down to select a passage and Enter to read it. Tab moves from the quotation to its original address. Press Escape to return to the list, then Escape again to return to your observations.
 
 `Tab` and `Shift+Tab` move between its controls and rows, `Enter` or `Space` activates one, {inspector::PreviousTab} and {inspector::NextTab} switch scene tabs, and `Escape` returns to the editor. See [the inspector](structure.md#the-inspector).
 

@@ -226,7 +226,7 @@ impl Workspace {
         if !self.is_open(&target) {
             return;
         }
-        if !self.inspector_shown(){self.set_inspector_shown(true,window,cx);}
+        if !self.inspector_shown(cx){self.set_inspector_shown(true,window,cx);}
         self.refresh_inspector(window,cx);
         self.inspector.update(cx,|inspector,cx|inspector.reveal_review(&row.summary.key,cx));
         if let Some(loc) = loc

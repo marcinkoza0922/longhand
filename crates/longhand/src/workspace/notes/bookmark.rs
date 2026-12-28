@@ -36,6 +36,18 @@ pub struct Origin {
 }
 
 impl Origin {
+    pub(super) fn has_excerpts(&self) -> bool {
+        !self.page.excerpts().is_empty()
+    }
+
+    pub(in crate::workspace) fn show_excerpts(&self, window: &mut Window, cx: &mut App) {
+        self.owner.update(cx, |ws, cx| {
+            if ws.check_origin(self, cx.entity_id(), cx).is_ok() && self.has_excerpts() {
+                ws.show_excerpts(window, cx);
+            }
+        }).ok(); // Window closed.
+    }
+
     pub(super) fn source(&self) -> &Source {
         self.page.source()
     }

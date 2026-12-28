@@ -179,6 +179,7 @@ impl Workspace {
 
     /// Another pane leads: everything that follows it, does.
     fn lead_changed(&mut self, cx: &mut Context<Self>) {
+        self.refresh_page_files();
         self.inspector_dirty = true;
         self.sync_focus_mode(cx);
         if let Some(target) = self.pane.target().cloned() {

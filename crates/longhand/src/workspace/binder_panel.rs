@@ -71,8 +71,8 @@ impl Workspace {
         self.refresh_binder(cx);
         self.persist_ui_state(cx);
     }
-
     pub(super) fn refresh_binder(&mut self, cx: &mut Context<Self>) {
+        self.refresh_page_files();
         for pane in self.panes() {
             pane.navigation.invalidate();
         }
