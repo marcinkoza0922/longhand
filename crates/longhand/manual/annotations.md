@@ -170,6 +170,7 @@ it: it is kept in the file and listed under **Resolved** in the inspector.
 - **Review** in the inspector lists **Comments**, **Suggestions** and
   **Issues** in passage order within each group. Click a heading to fold
   or unfold it. Longhand remembers your choices as you switch documents.
+  A highlighted header and a line along the left edge mark the open item. Choose
   Select a row to see the full discussion or proposed change. Choose
   **Jump to** to visit the passage or **Show in Issues** to open the item
   there. With the keyboard, use Tab and Enter. **Resolved** holds past

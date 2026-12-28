@@ -378,10 +378,16 @@ impl Inspector {
         v_flex()
             .id(id)
             .debug_selector(move || selector)
+            .relative()
             .flex_none()
             .gap_1()
             .pl_3()
-            .child(button)
+            .when(separated, |col| col.border_t_1().border_color(c.border).pt_1())
+            .when(expanded, |col| {
+                let theme = cx.theme();
+                col.child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(theme.primary))
+            })
+            .child(div().when(expanded, |header| header.bg(cx.theme().list_active)).child(button))
             .when(expanded, |col| {
                 col.child(
                     div()

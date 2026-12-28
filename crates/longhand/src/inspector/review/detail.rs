@@ -122,7 +122,7 @@ impl Inspector {
                             .child(
                                 Button::new("delete-cut")
                                     .small()
-                                    .ghost()
+                                    .outline()
                                     .label("Delete")
                                     .on_click(cx.listener(move |_, _, _, cx| {
                                         cx.emit(InspectorEvent::Annotation(AnnotationRequest::DeleteCut(
@@ -160,7 +160,7 @@ impl Inspector {
                 actions = actions.child(
                     Button::new("delete-mark")
                         .small()
-                        .ghost()
+                        .outline()
                         .label(if draft { "Clear mark" } else { "Delete" })
                         .on_click(cx.listener(move |_, _, _, cx| {
                             cx.emit(InspectorEvent::Annotation(AnnotationRequest::Delete(delete.clone())))
@@ -326,7 +326,7 @@ impl Inspector {
                     actions =
                         actions
                             .when(open, |line| {
-                                line.child(Button::new("dismiss").small().ghost().label("Dismiss…").on_click(
+                                line.child(Button::new("dismiss").small().outline().label("Dismiss…").on_click(
                                     cx.listener(move |_, _, _, cx| {
                                         cx.emit(InspectorEvent::Finding(FindingAction::Dismiss(issue.clone())))
                                     }),
@@ -335,7 +335,7 @@ impl Inspector {
                             .child(
                                 Button::new("delete-issue")
                                     .small()
-                                    .ghost()
+                                    .outline()
                                     .label("Delete issue…")
                                     .on_click(cx.listener(move |_, _, _, cx| {
                                         cx.emit(InspectorEvent::Finding(FindingAction::Delete(delete.clone())))
@@ -351,7 +351,7 @@ impl Inspector {
             actions = actions.child(
                 Button::new("show-issues")
                     .small()
-                    .ghost()
+                    .outline()
                     .label("Show in Issues")
                     .on_click(cx.listener(move |_, _, _, cx| cx.emit(InspectorEvent::ShowInIssues(key.clone())))),
             );

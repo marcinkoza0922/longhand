@@ -144,7 +144,9 @@ empty search. Indicate automatic checks still running as described in
 - The **Review** inspector tab shows feedback, unplaced items and checks
   for the current document independently of page filters. Include the
   active scene in Continuous draft. Clicking a mark
-  selects its detail. **Show in Issues** reveals the same key, adjusting
+  selects its detail. Highlight the open item's header with `list_active`
+  and run a 2 px primary accent along the left edge of the whole item.
+  **Show in Issues** reveals the same key, adjusting
   filters explicitly. Keep the editor selection when borrowing focus.
 
 ### Contextual commands
