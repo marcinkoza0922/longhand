@@ -39,6 +39,7 @@ pub mod generated;
 pub mod id;
 pub mod import;
 pub mod issue;
+pub mod items;
 pub mod language;
 pub mod levels;
 pub mod manifest;

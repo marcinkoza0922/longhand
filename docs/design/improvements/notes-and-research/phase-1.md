@@ -1,9 +1,10 @@
 # Phase 1 implementation — shared pages and files
 
 **Proposed for review before implementation.** Read with the
-[storage contract](storage.md) and [roadmap](README.md). This phase ends
-when a writer can file a recording in either section, attach it to a page,
-move the folder and reopen the attachment after restarting Longhand.
+[storage contract](storage.md), [file handling](files.md) and
+[roadmap](README.md). A writer can link a recording in either section,
+attach it to a page, move the folder and open the recording on a second
+computer from an archive that includes linked files.
 
 ## Scope
 
@@ -12,7 +13,7 @@ in both. Preserve the current note editor, including its formatting limits,
 typed fields, views, undo, spell checking and literal punctuation in plain
 text. Keep the current image preview and file details. A page can gather
 several files in an ordered attachment list. Rich inline objects, arbitrary
-page links, annotations, specialized viewers, URLs and external references
+page links, annotations, specialized viewers and URLs
 each need later specs. Keep book artwork in the separate
 [manuscript image workflow](../manuscript-images/README.md).
 
@@ -27,7 +28,7 @@ each need later specs. Keep book artwork in the separate
 | File drop | A section or folder accepts files there. A file row targets its parent. Keep scene image insertion and the current fallback for drops outside these targets. |
 | Internal drag | Move within or between roots. Use the same destination validation and result as **Move to folder…**. Never import a second copy on an internal drag. |
 
-Show Research once it contains a visible folder or file, including an
+Show Research once it contains a visible folder, file or link, including an
 empty folder created this session. Keep section headers out of normal
 document selection. Preserve the Notes separator, expansion and temporary
 filter expansion. Sort folders first, then files in natural name order.
@@ -50,15 +51,17 @@ hides the result.
   in the editor. Reuse current filename validation and show conflicts at
   submission. Preserve file extensions on rename. Keep the filename as
   the visible title, hiding the page extension as in Notes.
-- **Add files…** copies ordinary local files. Reuse Research's conversion
-  dialog, settings and collision numbering in both roots. Default new
+- **Add files…**, **Add research…**, attachments from disk and drops share
+  [Copy, Link and Move](files.md#adding-files). Use the same binder
+  indicators in both roots. For **Copy** reuse Research's conversion
+  dialog, settings and collision numbering. Default new
   installations to keeping original images and honor explicit preferences.
   Preview the resulting filename and any loss of resolution before
   conversion. Process each input independently off the UI thread. Report
-  failed paths and keep successful copies. Cancel leaves unstarted files
+  failed paths and keep successful items. Cancel leaves unstarted files
   alone. Never convert an internal move.
 - Enter or click opens in the active pane. Support the existing other-pane
-  command, Back and Forward. Text uses the note editor regardless of root.
+  command, Back and Forward. Project pages use the note editor in either root.
   A supported image uses the existing oriented preview. All files have a
   path, size, history coverage and **Show in folder**. Put these under
   **More** for editable pages. Keep current cover indicators.
@@ -73,7 +76,7 @@ On an editable page choose **More → Attach file…** or the palette command.
 Offer **Choose from project…** and **Add files…**. The picker lists
 non-page files under both roots with paths and supports multiple selection.
 Adding from disk uses the page's folder and the same import flow. Attach
-only successful imports. If association fails, keep the copies visible
+only successful imports. If association fails, keep the items visible
 and offer to retry by choosing them from the project.
 
 Show **Attachments** in the existing inspector for a page with at least
@@ -135,12 +138,13 @@ contents once, including any files used elsewhere.
    two pages, move it across roots, restart, open from both pages and
    detach once. Verify that the other page still opens the same bytes.
    Exercise a missing file, canceled repair and a failed import.
-5. Verify search, History, restore, archives and MCP boundaries. Check
+5. Run the [file handling checks](files.md#acceptance-checks). Verify
+   search, History, restore, archives and MCP boundaries. Check
    narrow split panes, keyboard-only operation, focus after cancel and
    light, dark and high-contrast renders with `cargo xtask shot`. Compare
    a plain note before and after with the inspector hidden.
 6. At implementation time update the section, project layout, file format
-   and history docs, manual chapters on Notes, files and keyboard use,
+   and history docs, manual chapters on Notes, files, export and keyboard use,
    and generated guidance where affected. Run `cargo nextest run --profile agent`,
    `cargo xtask lint` and `cargo lint-rs`. No later roadmap phase ships
    under this spec.

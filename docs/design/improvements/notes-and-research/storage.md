@@ -17,7 +17,10 @@ and folder kinds. Avoid widening `research::valid_path` for callers
 that only accept Research, such as cover handling.
 
 Share one walker between `project/notes.rs` and `research/browse.rs`.
-Folder membership comes from disk. Skip hidden entries, temporary writes,
+Merge disk entries with [linked and unavailable items](files.md#binder-and-repair).
+Reserve their binder paths even without physical files. Derive missing
+ancestor folders from records. Reject collisions without silently binding
+a different file. Skip hidden entries, temporary writes,
 Git internals, symlinks, special files and non-UTF-8 names. Report
 inaccessible directories without treating them as deleted. Validate
 each component including the root at operation time. Reject absolute
@@ -32,6 +35,8 @@ restoring or deleting. Never follow a substituted link.
 | Supported raster image | Existing probe and bounded preview, falling back to file details on failure. |
 | Everything else, including unreadable page content | Keep original bytes. Show details and a read error where applicable. Exclude from text operations. |
 
+An explicit reference record takes precedence over extension detection.
+Linked text packaged as a local reference keeps its role and attachments.
 Read text only for editing or indexing, with the existing editor limits.
 Keep unfamiliar frontmatter verbatim. Do not add headers, normalize line
 endings or rewrite a file on discovery, preview or open. Unknown fields
@@ -53,11 +58,15 @@ attachments = ["612c7b5e-8d98-4217-a2c8-7d88a708fb61"]
 
 # item-links/612c7b5e-8d98-4217-a2c8-7d88a708fb61.toml
 path = "research/Audio/Harbour.ogg"
+storage = "linked"
 ```
 
-- Assign identity lazily on first persistent use. A standalone file with
-  no record is addressed by path until needed. An ordinary rename before
-  that point needs only the existing History move record. Folders have
+- Give every reference file an ID at import or migration, including
+  standalone items. Record its binder path and storage (`local` or
+  `linked`). Keep external locations device-local. For files discovered
+  on disk create records before the next commit. Assign editable pages
+  IDs on first persistent use. Until then a page rename needs only the
+  existing History move record. Folders have
   no persistent IDs. Never derive identity from a title or file contents.
 - Resolve IDs through a project index rebuilt from records. Keep both
   path-to-ID and incoming page references. Store each attachment only
@@ -74,9 +83,9 @@ path = "research/Audio/Harbour.ogg"
   manifest to the next free format after the existing formats (currently
   13 is in use). Add a named constant and support older accepted formats
   in `manifest.rs`. Persist the upgrade before publishing records so
-  older clients refuse projects whose links they cannot maintain. A
-  failed upgrade leaves no new records. A completed upgrade with no
-  records is valid. Plain page and file operations need no format change.
+   older clients refuse projects whose links they cannot maintain. Follow
+   the [migration rules](files.md#history-and-backups). A failed upgrade
+   leaves no new records. Plain page edits need no format change.
   Older clients can overlook files in Notes or show Research pages as
   files. Document that limitation.
 - Include records in project history, archives and independent copies.
@@ -101,6 +110,8 @@ metadata conflicts affecting the operation.
    expected states and before/after metadata. Validate it like any other
    project input. Use a no-overwrite rename within the project. If the
    filesystem cannot perform it, stop without copying and deleting.
+   For virtual rows and folders change only records. External imports
+   follow the separate [Move safeguards](files.md#adding-files).
 3. Apply record changes atomically per file. Refresh once, remap both
    panes, retained editors, selection, expanded folders, Back/Forward,
    search targets and history paths. Record the existing `Longhand-Move`
@@ -117,20 +128,25 @@ metadata conflicts affecting the operation.
    interrupted deletes and conversions.
 
 Before deleting a folder count all descendants, including hidden files.
-Block deletion of ignored or held-back content under the existing Notes
-rules. Show incoming attachment counts and explain that surviving pages
-will show missing files. Remove deleted page records and unreferenced
+Block deletion of unrelated ignored or held-back content under the existing
+Notes rules. For managed local references explicitly confirm the count
+and paths and warn that History cannot recover their contents. Count
+links separately and remove only their records. Show incoming attachment
+counts and explain that surviving pages will show missing files.
+Remove deleted page records and unreferenced
 target records in the deletion commit. For referenced targets retain the
 last path and set `missing = true`. A new file at that address gets a
 new identity. Exclude missing records from live path uniqueness.
 Retire an unattached page's record on conversion to the Codex.
 
-External changes refresh by path. Treat in-place edits as the same item.
+For local files refresh by path. Treat in-place edits as the same item.
 On observed disappearance show the last path and suspend resolution.
-Persist the missing flag on the next explicit repair or mutation affecting
-that path. Never infer a move from matching names or bytes. A replacement
+Reserve the persisted missing flag for confirmed removal. Never infer
+a move from matching names or bytes. A replacement
 at the same path entirely between scans is indistinguishable from an edit.
-**Locate…** accepts an existing eligible file under either root. Confirm
+Device-local absence alone never marks a record deleted across machines.
+Use [link repair](files.md#binder-and-repair) for external originals.
+For local items **Locate…** accepts an eligible file under either root. Confirm
 all affected uses, update the missing record and clear the flag. Refuse
 to merge two assigned identities. A missing record itself shows the
 unresolved ID with an option to detach. Preserve dirty buffers for recovery
@@ -146,12 +162,15 @@ Research scope for bulk replacements there, with the usual preview and
 checked text edits. Restrict MCP corpus construction to existing scopes
 before matching or returning snippets. Test this independently of the UI.
 
-Follow moves across roots in History. Compare page text as text and
-other files by size and equality. A single-file restore replaces only
+Follow moves across roots in History. Compare page text and show
+record changes for references. A single-page restore replaces only
 the selected content at its current path and preserves current links.
 For deleted identities or conflicting historical links offer an independent
 project copy. Restore a consistent set of records with a whole-project
-snapshot. Rebuild indexes after restore, merge or external refresh.
+snapshot. Preserve unversioned files through restore and merge. Match
+by ID, preview any path changes and stop on collisions. Keep unmatched
+files safe and report them. Show unavailable sources for repair. Rebuild
+indexes after restore, merge or external refresh.
 
 ## Verification
 

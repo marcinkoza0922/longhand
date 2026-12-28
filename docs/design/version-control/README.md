@@ -42,6 +42,11 @@ research browser and earlier paths in milestone 39.
 
 ## Images and large files
 
+The current behavior below changes for Notes and Research in the
+[Phase 1 proposal](../improvements/notes-and-research/files.md#history-and-backups).
+Git will track reference records and editable pages. Manuscript artwork
+keeps its existing size checks.
+
 **Adding images.** Images added through the app (drag and drop, "Add
 research…") are always *copied* into `research/`; Longhand never moves or
 changes the original. Each time an image is added, Longhand asks two

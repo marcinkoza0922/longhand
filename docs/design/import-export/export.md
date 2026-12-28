@@ -131,16 +131,18 @@ manuscript formats links to the writer's Settings.
   Disabling it removes PDF from the dialog.
 
 *Project archive.* "Export project archive…" (`workspace::ExportArchive`)
-zips the project folder into `<Title>.longhand.zip`: the files under one
-folder named like the project's, without `.git` unless "Include history"
-is checked, and never `exports/`. Opening a `.longhand.zip` (Open project…,
-the command line, or a double-click) asks where to unpack it (default:
-beside the archive, in `Harbour.longhand` or `Harbour (2).longhand` if
-the first name is taken), unpacks, starts a git repository if
-the archive had none (first commit "Unpacked from Harbour.longhand.zip") and
-opens the project. The project id is kept: it is the same book. Entries
+packs the named project folder into `<Title>.longhand.zip`, excluding
+`exports/` and including `.git` only with "Include history". Opening an
+archive (Open project…, command line or double-click) prompts for a
+destination, defaulting to an unused sibling such as `Harbour.longhand`
+or `Harbour (2).longhand`. Longhand unpacks it, initializes any missing
+repository (first commit "Unpacked from Harbour.longhand.zip") and
+opens the project with its original ID. Entries
 that would land outside the folder (`..`, absolute paths, links) are
 refused. Generated [folder icons](../project-layout.md) stay local.
+
+The [Notes and Research Phase 1 proposal](../improvements/notes-and-research/files.md#portable-archives)
+adds an independent choice to package linked research with the project.
 
 On Linux, `longhand install-desktop` registers `longhand.desktop`, hicolor
 icons and MIME associations for `*.longhand.zip` and `longhand.toml`.

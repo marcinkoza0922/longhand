@@ -75,7 +75,7 @@ Each move is a commit of its own, after a snapshot of what was there.
 ## Notes on disk
 <!-- keywords: files, markdown, txt, obsidian, file manager -->
 
-Notes are the Markdown (`.md`) and text (`.txt`) files in the project's `notes/` folder, and its folders are the folders in the binder. You can add, move and edit them with any other program: Longhand [picks up the changes](agents.md#when-files-change-outside-longhand). Other kinds of files are left alone and not listed, and so are hidden files.
+Notes are the Markdown (`.md`) and text (`.txt`) files in the project's `notes/` folder, and its folders are the folders in the binder. You can add, move and edit them with any other program. Longhand [picks up the changes](agents.md#when-files-change-outside-longhand). Save notes as UTF-8 text without NUL characters. Longhand skips hidden files, symbolic links and other file types.
 
 A note's name is its file's name, so it can't contain characters that some systems refuse in one, such as `/`, `?` or `:`. If the name is taken, the new file gets a number. `.txt` files show punctuation literally.
 

@@ -126,16 +126,14 @@ fn links_out_of_the_project_and_round_in_circles_are_skipped() {
     symlink(notes.join("gone.md"), notes.join("broken.md")).unwrap();
     symlink(notes.join("real/a.md"), notes.join("also.md")).unwrap();
     let mut project = Project::open(project.root()).unwrap();
-    assert_eq!(tree(&project), ["real/", "real/a.md", "also.md"]);
+    assert_eq!(tree(&project), ["real/", "real/a.md"]);
     assert!(project.problems.is_empty(), "{:?}", project.problems);
 
-    // Writing goes through a link; deleting takes only the link.
-    project.save_note(&path("also.md"), None, "B.").unwrap();
-    assert!(notes.join("also.md").is_symlink());
-    assert_eq!(read(&project, "real/a.md"), "B.");
+    assert!(project.save_note(&path("also.md"), None, "B.").is_err());
+    assert_eq!(read(&project, "real/a.md"), "A.");
     assert_eq!(project.files_at_note(&path("real")).unwrap(), ["notes/real/a.md", "notes/real/up"]);
     project.refresh();
-    project.delete_note(&path("also.md")).unwrap();
+    fs::remove_file(notes.join("also.md")).unwrap();
     project.delete_note(&path("real")).unwrap();
     assert!(tree(&project).is_empty() && notes.is_dir() && outside.join("secret.md").exists());
 }
@@ -348,4 +346,30 @@ fn overwriting_writes_the_note_as_it_was_open() {
     assert_eq!(read(&project, "a.md"), "---\ntemplate: character\naliases:\n- the ferryman\n---\n\nMine.");
     project.overwrite_note(&a, None, "Only text.").unwrap();
     assert_eq!(read(&project, "a.md"), "Only text.");
+}
+
+#[test]
+fn invalid_text_is_excluded_on_open_and_refresh() {
+    let (_dir, project) = temp_project();
+    write(&project, "bad.md", "bad\0text");
+    write(&project, "good.txt", "good");
+    let mut project = Project::open(project.root()).unwrap();
+    assert!(project.note(&path("bad.md")).is_none());
+    write(&project, "good.txt", "now\0bad");
+    project.refresh();
+    assert!(project.note(&path("good.txt")).is_none());
+}
+
+#[cfg(unix)]
+#[test]
+fn substituted_parent_link_blocks_note_saves() {
+    let (dir, project) = temp_project();
+    write(&project, "folder/a.md", "old");
+    let mut project = Project::open(project.root()).unwrap();
+    let folder = project.root().join("notes/folder");
+    let outside = dir.path().join("outside");
+    fs::rename(&folder, &outside).unwrap();
+    std::os::unix::fs::symlink(&outside, &folder).unwrap();
+    assert!(project.save_note(&path("folder/a.md"), None, "new").is_err());
+    assert_eq!(fs::read_to_string(outside.join("a.md")).unwrap(), "old");
 }

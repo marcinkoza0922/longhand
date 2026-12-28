@@ -17,7 +17,8 @@ by search.
 - **Order**: folders first, then notes, alphabetically, numbers by value.
 - **`.md` and `.txt` files are notes.** Others are left alone and not
   listed ([research](../version-control/milestone-9.md) is for those);
-  hidden files and links to outside the project are skipped.
+  hidden files and symbolic links are skipped. Text must be UTF-8
+  without NUL characters to open in the note editor.
 - A new novel's Notes is empty, and the row is shown even so.
 
 ## In the binder

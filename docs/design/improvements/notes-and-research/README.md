@@ -10,6 +10,7 @@ Only Phase 1 has an implementation proposal here.
 
 - [Phase 1 implementation](phase-1.md) covers the writer's workflow, application changes, delivery order and acceptance checks.
 - [Phase 1 storage and recovery](storage.md) specifies file discovery, identity, attachments, moves and compatibility.
+- [Phase 1 file handling](files.md) covers Copy, Link, Move, binder indicators, Git coverage and portable archives.
 
 Start each subsequent spec with a writer's task, what stays unchanged and
 where controls appear. Resolve file formats, compatibility, failure and
@@ -39,11 +40,11 @@ work that needs review outside that viewer.
 
 | Phase | Visible change | Integration to specify |
 |---|---|---|
-| 1. Shared pages and files | Both binder sections, page attachments | Project files, refresh, panes, search, history, archives, Codex moves |
+| 1. Shared pages and files | Both binder sections, local and linked files, page attachments | Import, relocation, refresh, panes, search, history, archives, backups, Codex moves |
 | 2. Web references | Text and bookmark pages | OS browser, clipboard, optional network policy |
 | 3. Visual references | Image and folder views | Reusable annotation storage and navigation |
 | 4. Documents | PDF viewer | Rendering dependencies, indexing and resource limits |
-| 5. Audio and video | Player in one pane | Background work, keymaps, external files and backups |
+| 5. Audio and video | Player in one pane | Background work, keymaps, linked playback and missing sources |
 | 6. Online sources | Specialized bookmark pages | Network preferences, caches and attribution |
 | 7. Related items | Scene and Codex inspector, navigation | Persistent relationships, both panes, deletion and restore |
 | 8. Further integration | Potential changes across writing and review | Prose anchors, Issues, MCP and permissions |
@@ -60,7 +61,10 @@ Build on [Notes](../../sections/notes.md) and
 folders, editable pages, imported files, current image previews and a
 useful fallback for everything else. Let a page collect files without
 duplicating them. Preserve identity across moves. A recording can already
-be filed and attached at this point. Playback comes later.
+be copied, moved into the project or linked in place. Distinguish links
+in the binder. Track editable pages and file records in Git. Package
+local files and optionally linked originals in a portable project archive.
+Playback comes later.
 
 ## 2. Web references
 
@@ -116,10 +120,9 @@ a timestamp or replay and loop a marked range. Specify bindable commands
 that work from the draft, including how to choose between two players.
 Consider imported transcripts before automatic transcription.
 
-Treat linking to a large original outside the project as a separate
-storage feature. Resolve explicit file access, relocation, missing media,
-archive portability and backup warnings first. The writer should retain
-observations even if the recording disappears.
+Use [Phase 1 file handling](files.md) for local and linked recordings.
+Keep observations available if the recording disappears and reconnect
+them by item ID when the writer locates it.
 
 ## 6. Online sources
 
