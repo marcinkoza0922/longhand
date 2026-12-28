@@ -34,6 +34,13 @@ Press Enter or choose **Save**. Longhand saves pending observations and saves th
 
 To keep your draft in view, select the bookmark in **Go to anything…** and press {picker::PickToSide}. Click either pane to work there. Each keeps its own cursor and navigation history. [Focus mode](appearance.md#focus-mode) hides the source row while you write.
 
+Use **Find** on this page or **Find in Project** to search the title,
+observations, current source, and each excerpt’s text, web address, author,
+publication and access date. Choose a match to see the saved details in
+the inspector. Even identical quotations have separate results. Replace
+can rename the page and edit observations. To change the current source,
+use **Edit source…**. Saved excerpts keep their original details.
+
 Format, search and edit observations as on any Markdown page. Undo applies to your writing. The saved source and excerpts stay outside the editor. You can read and edit the local text offline. Longhand saves the address without visiting the site, looking up a title or downloading a copy.
 
 Press {picker::Commands}, type “add excerpt” and press Enter. You can also choose **More › Add excerpt…** or **Edit › Add excerpt…**. Check the source and type or paste plain text into **Excerpt \***. Press Enter for a new line. Choose **Save** or press Ctrl+Enter to open the new quotation in the inspector. Escape cancels.

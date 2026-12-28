@@ -106,6 +106,7 @@ fn place(doc: &DocRef, hit: &Hit, paras: &[std::ops::Range<usize>], project: &lo
         | Field::Summary
         | Field::Statement
         | Field::Belief(..)
+        | Field::Web(_)
         | Field::ChangeNote(..)) => field.label().to_lowercase(),
     };
     format!("{what} {field} at {}", hit.range.start)

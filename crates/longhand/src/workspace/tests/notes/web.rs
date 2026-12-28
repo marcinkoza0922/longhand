@@ -6,6 +6,7 @@ mod recovery;
 mod paste;
 mod source;
 mod excerpts;
+mod search;
 mod delete;
 
 const HEADER: &str = "```longhand-web-v1\r\n{ \"url\":\"https://example.test\",\"extra\":42 }\r\n```\r\n";
@@ -213,6 +214,7 @@ fn web_replacement_explains_protected_hits_beyond_the_display_limit(cx: &mut Tes
     cx.run_until_parked();
     ws.update_in(cx, |ws, window, cx| {
         ws.replace_one(0, window, cx);
+        assert_eq!(ws.replacement_title(cx).as_deref(), Some("Replace 1 match in 1 document?"));
         ws.confirm_replace_all(window, cx);
     });
     assert!(asking(cx));

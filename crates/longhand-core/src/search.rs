@@ -22,7 +22,7 @@ mod query;
 #[cfg(test)]
 mod tests;
 
-pub use corpus::{Corpus, Doc, DocRef, Field, Scope, SearchIn};
+pub use corpus::{Corpus, Doc, DocRef, Field, Scope, SearchIn, WebField, WebPart};
 pub use query::{Options, Query, QueryError, matching_case};
 
 /// Most matches a search lists. Replacing all still replaces every match.
@@ -99,7 +99,7 @@ pub fn search(corpus: &Corpus, query: &Query) -> Results {
         let mut hits = Vec::new();
         let mut found = 0;
         for (field, text) in &doc.fields {
-            let ranges = query.find(text);
+            let ranges = field.matches(query, text);
             found += ranges.len();
             for range in ranges {
                 if listed >= MAX_HITS {
@@ -136,11 +136,21 @@ pub struct Replacement {
     pub with: String,
 }
 
-pub const PROTECTED: &str = "Repair the web reference block by hand. Replace skips its text.";
+pub const PROTECTED: &str = "Replace skips source details and saved excerpts. Repair damaged web reference blocks by hand.";
+
+impl Field {
+    pub fn matches(&self, query: &Query, text: &str) -> Vec<Range<usize>> {
+        if matches!(self, Self::Web(_)) {
+            query.find_plain(text)
+        } else {
+            query.find(text)
+        }
+    }
+}
 
 impl Doc {
     pub fn protected(&self, field: &Field, range: &Range<usize>) -> bool {
-        *field == Field::Prose && range.start < self.protected_end
+        matches!(field, Field::Web(_)) || *field == Field::Prose && range.start < self.protected_end
     }
 
     pub fn replacement(&self, field: &Field, range: Range<usize>, query: &Query, with: &str) -> Option<Replacement> {
@@ -201,8 +211,13 @@ pub fn plan_matches(doc: &Doc, query: &Query, with: &str) -> (Vec<Replacement>, 
         if matches!(doc.target, DocRef::Section(_)) && field != &Field::Title {
             continue;
         }
+        let ranges = field.matches(query, text);
+        if matches!(field, Field::Web(_)) {
+            protected += ranges.len();
+            continue;
+        }
         let markers = crate::draft::markers(text);
-        for range in query.find(text) {
+        for range in ranges {
             if let Some(edit) = doc.edit(field, text, range, query, with, &markers) {
                 out.push(edit);
             } else {

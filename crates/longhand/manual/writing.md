@@ -324,7 +324,12 @@ and where to search ({search::CycleScope} switches):
 
 - **Manuscript**: the scenes, chapters first in reading order, then scenes in no chapter. The default.
 - **Codex**: entries, and the story's events, facts and threads: their prose and the text in their fields.
-- **Everything** includes the manuscript, Codex and [notes](notes.md).
+- **Notes** and **Research** include page and folder names, page text and [bookmarks](notes.md). Select both to search both sections.
+
+**Find** in a bookmark and **Find in Project** search the title, observations,
+source details and each saved excerpt with its original source. Open a source
+or excerpt match to see the selected text in the inspector. Excerpt numbers
+follow capture order. Project search includes unsaved observations in both panes.
 
 What is searched is what you wrote: a scene's text without its details, Markdown marks included (`*very*` is found by `very` and by `*very*`). Search skips draft formatting markers and finds phrases across a color or font change. Comments and suggestions are kept beside the scene, not in it, so they aren't searched; **Go to annotation…** ({picker::Annotations}) finds those. Search includes unsaved changes in the open document.
 
@@ -337,9 +342,12 @@ Type the replacement in the second field. **Replace** (`Enter` in that field, or
 For a project-wide replacement in Research, select **Research** under
 **Search in** after opening Replace. The confirmation counts changes across
 the whole selection, including matches beyond the displayed results. It
-counts only documents with changes. If every match falls in a [damaged web
-reference block](notes.md), Longhand asks you to repair it by hand and
-skips the confirmation. History counts the changes made.
+counts only documents with changes. History counts the changes made.
+
+**Replace** and **Replace all** can change bookmark titles and observations.
+They skip source details, excerpts and [damaged web reference blocks](notes.md).
+If only protected matches remain, Longhand explains what it skipped without
+asking for confirmation. Repair damaged blocks by hand.
 
 - With `AB`, *Matching case* ({search::TogglePreserveCase}, on unless Match case is), the replacement follows the case of each match: replacing `harbour` with `port` makes `Harbour` into `Port` and `HARBOUR` into `PORT`.
 - With a regular expression, `$1` or `${name}` in the replacement is what the group matched: `(\w+) Calder` replaced with `$1 Kader`.

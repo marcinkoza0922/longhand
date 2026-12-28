@@ -166,7 +166,7 @@ impl Workspace {
                 | Doc::Knowledge(_)
                 | Doc::Issues(_),
             ) => true,
-            Some(Doc::Note(_)) => self.has_excerpts(cx) || self.page_attachments().is_some(),
+            Some(Doc::Note(_)) => self.panels.excerpts.has_source_match() || self.has_excerpts(cx) || self.page_attachments().is_some(),
             Some(
                 Doc::Calendar(_)
                 | Doc::Research(_) | Doc::Manual(_)
@@ -331,7 +331,9 @@ impl Workspace {
             inspector = inspector.when(has_rails, |this| this.child(self.render_rail(Side::Right, cx)));
         } else if show_inspector {
             let attachments = self.attachments_panel(cx);
-            if self.has_excerpts(cx) {
+            if let Some(source) = self.panels.excerpts.source_detail() {
+                inspector = inspector.child(source);
+            } else if self.has_excerpts(cx) {
                 inspector = inspector.child(self.excerpts_panel(attachments, window, cx));
             } else if let Some(attachments) = attachments {
                 inspector = inspector.child(attachments);

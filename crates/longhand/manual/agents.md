@@ -113,8 +113,8 @@ Through `longhand mcp`, an agent can:
 
   With `scope` set to `everything`, exact search includes Notes titles and
   observations, including links you wrote there. A valid bookmark’s saved
-  source and excerpts stay out of search. A damaged block is searchable
-  as raw text. Moving a page into Research removes it from agent search.
+  source and excerpts stay out of results, snippets and counts. A damaged
+  block is searchable as raw text. Moving a page into Research removes it from agent search.
   Moving it back into Notes makes it searchable again. Fuzzy search covers
   scenes and Codex entries.
 - **Write the Codex**: create and change entries (including time-spanned

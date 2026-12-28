@@ -156,10 +156,8 @@ impl Workspace {
                 let mut doc = SearchDoc::note(&self.project, path, fields.as_ref(), &prose);
                 if let super::doc::NoteDoc::Text(editor) = note {
                     let body = editor.read(cx);
-                    if body.repairing_page {
-                        doc.protected_end = longhand_core::note::web::raw_header_end(&prose);
-                    } else if body.page_base.as_ref().is_some_and(|base| base.bookmark().is_some()) {
-                        doc.protected_end = 0;
+                    if !body.repairing_page {
+                        doc = doc.with_bookmark(body.page_base.as_ref().and_then(|base| base.bookmark()));
                     }
                 }
                 Some(doc)
@@ -180,9 +178,6 @@ impl Workspace {
             return Corpus { docs: self.open_search_doc(cx).into_iter().collect() };
         }
         let mut corpus = Corpus::build_in(&self.project, areas);
-        if areas.research {
-            corpus.add_research_pages(&self.project);
-        }
         let beside = self.in_other_pane(cx, |ws, cx| ws.open_search_doc(cx)).flatten();
         for doc in self.open_search_doc(cx).into_iter().chain(beside) {
             corpus.replace_doc(doc);
@@ -321,6 +316,13 @@ impl Workspace {
         if !self.is_open(&item) {
             // The open document has edits that can't be saved: it asks.
             return;
+        }
+        self.clear_source_match(cx);
+        if let Field::Web(web) = &field
+            && self.reveal_web_match(web, range.clone(), window, cx).is_none()
+        {
+            self.search_changed(cx);
+            self.report("That match changed. Searching again.".into(), cx);
         }
         if field == Field::Prose
             && let Some(editor) = self.prose_editor(cx)

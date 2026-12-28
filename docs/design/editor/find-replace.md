@@ -23,6 +23,15 @@ adds a review of mentions when a name in the Codex changes.
   and retain file offsets for navigation. These matches are read-only in
   Search, including in Everything. A hit opens the guide for editing.
   The MCP exact search accepts `scope = "editorial"` too.
+- **Notes and Research.** Find on a page and Find in Project search the
+  title, observations and saved bookmark fields. Use the live observations
+  from both panes. Search the current source and each excerpt’s text and
+  source snapshot separately. Label excerpts in capture order and navigate
+  by ID. Select the matching text in the inspector without opening the URL.
+  Exact MCP search in Everything includes Notes titles and observations
+  with inline links, plus raw repair text. Exclude structured fields and
+  Research from agent results, snippets and counts. Fuzzy search covers
+  scenes and entity sheets.
 - **Planning fields** searches the labels and displayed answers of
   [scene and section fields](../improvements/planning-fields.md).
   A hit opens the field's control. Replace and Replace all are disabled
@@ -63,6 +72,8 @@ adds a review of mentions when a name in the Codex changes.
   all** replaces every editable match in the selected scope, after a confirmation that
   counts them ("Replace 42 matches in 17 scenes?"). With a regular
   expression, `$1` and `${name}` in the replacement are its groups.
+- **Bookmarks.** Skip saved source fields and excerpts. Recheck live
+  ranges before writing or renaming a page.
 - **Notes and Research.** Select Research explicitly for project-wide
   replacements there. Search includes raw damaged web reference blocks.
   Protect the opening fence through the closing newline, or through EOF

@@ -352,6 +352,7 @@ fn hit_row(hit: &Hit, c: Colors) -> impl IntoElement {
         | Field::Summary
         | Field::Statement
         | Field::Belief(..)
+        | Field::Web(_)
         | Field::ChangeNote(..)) => Some(field.label()),
     };
     h_flex()

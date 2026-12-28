@@ -37,6 +37,17 @@ struct Plan {
     with: String,
 }
 
+impl Plan {
+    fn title(&self) -> String {
+        let editable = self.edits.iter().map(|(_, changes)| changes.len()).sum();
+        let all_scenes = self.edits.iter().all(|(doc, _)| matches!(doc, DocRef::Scene(_)));
+        let count = short_count(editable, self.edits.len(), all_scenes);
+        let matches = if editable == 1 { "match" } else { "matches" };
+        let (count, rest) = count.split_once(" in ").unwrap_or((&count, ""));
+        format!("Replace {count} {matches} in {rest}?")
+    }
+}
+
 impl Changed {
     fn add(&mut self, doc: &DocRef) {
         match doc {
@@ -70,7 +81,7 @@ impl Workspace {
             return self.report(search::PROTECTED.into(), cx);
         }
         let text = current.text(&field).unwrap_or_default();
-        if !query.find(text).contains(&range) {
+        if !field.matches(&query, text).contains(&range) {
             self.report("That match changed since the search; searching again.".into(), cx);
             return self.run_search(cx);
         }
@@ -118,15 +129,15 @@ impl Workspace {
         Some(Plan { corpus, edits, protected, pattern: query.pattern().to_owned(), with })
     }
 
+    #[cfg(test)]
+    pub(super) fn replacement_title(&mut self, cx: &mut Context<Self>) -> Option<String> {
+        self.replacement_plan(cx).map(|plan| plan.title())
+    }
+
     /// Ask, then replace every match.
     pub(super) fn confirm_replace_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(plan) = self.replacement_plan(cx) else { return };
-        let editable = plan.edits.iter().map(|(_, changes)| changes.len()).sum();
-        let all_scenes = plan.edits.iter().all(|(doc, _)| matches!(doc, DocRef::Scene(_)));
-        let count = short_count(editable, plan.edits.len(), all_scenes);
-        let matches = if editable == 1 { "match" } else { "matches" };
-        let (count, rest) = count.split_once(" in ").unwrap_or((&count, ""));
-        let title = format!("Replace {count} {matches} in {rest}?");
+        let title = plan.title();
         let mut description = format!(
             "“{}” becomes “{}”. Longhand saves the changes together in History. You can also undo the changes \
              in the open document in one step.",

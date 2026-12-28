@@ -10,6 +10,9 @@
 //! - **Everything**: both, then notes.
 //! - **Planning fields**: the labels and displayed answers on sections and scenes.
 
+mod web;
+pub use web::{WebField, WebPart};
+
 use serde::{Deserialize, Serialize};
 
 use crate::entity::{EntityMeta, EntityType, FieldKind};
@@ -118,6 +121,7 @@ pub enum Field {
     Belief(usize, usize),
     /// A fact's change: its note.
     ChangeNote(usize, usize),
+    Web(WebField),
 }
 
 impl Field {
@@ -133,6 +137,7 @@ impl Field {
             Self::Statement => "Statement".into(),
             Self::Belief(..) => "Belief".into(),
             Self::ChangeNote(..) => "Note".into(),
+            Self::Web(field) => field.label(),
         }
     }
 }
@@ -221,9 +226,7 @@ impl Doc {
             fields.extend(sheet_fields(ty.as_ref(), &meta.as_entity(path.name())));
         }
         fields.push((Field::Prose, prose.to_owned()));
-        let protected_end = if meta.is_none() && !path.is_plain_text()
-            && !project.note(path).is_some_and(|note| note.bookmark().is_some())
-        {
+        let protected_end = if meta.is_none() && !path.is_plain_text() {
             crate::note::web::raw_header_end(prose)
         } else {
             0
@@ -273,20 +276,25 @@ impl Corpus {
         }
         if areas.notes {
             docs.extend(project.note_folders().into_iter().map(Doc::note_folder));
-            docs.extend(project.notes().map(|(path, note)| Doc::note(project, path, note.meta(), note.prose())));
+            docs.extend(project.notes().map(|(path, note)| Doc::note(project, path, note.meta(), note.prose())
+                .with_bookmark(note.bookmark())));
         }
-        Self { docs }
+        let mut corpus = Self { docs };
+        if areas.research {
+            corpus.add_research_pages(project);
+        }
+        corpus
     }
 
-    /// Desktop project-wide search only. Agent and explicit Notes scopes use the original builders.
+    /// Desktop project-wide search only.
     pub fn add_research_pages(&mut self, project: &Project) {
         use crate::items::Section;
         self.docs.extend(project.page_folders().filter(|path| path.section() == Section::Research).map(Doc::note_folder));
         self.docs.extend(project.pages().filter(|(path, _)| path.section() == Section::Research)
-            .map(|(path, page)| Doc::note(project, path, page.meta(), page.prose())));
+            .map(|(path, page)| Doc::note(project, path, page.meta(), page.prose()).with_bookmark(page.bookmark())));
     }
 
-    /// The project's documents in `scope`, as last loaded or saved.
+    /// Agent search uses only the original Notes fields.
     pub fn build(project: &Project, scope: Scope) -> Self {
         let mut docs = Vec::new();
         if matches!(scope, Scope::Manuscript | Scope::Everything | Scope::Planning) {
@@ -308,6 +316,7 @@ impl Corpus {
     /// Put an open document's unsaved text in place of a field's. Returns
     /// whether the document and field are in the corpus.
     pub fn set_text(&mut self, target: &DocRef, field: &Field, text: impl Into<String>) -> bool {
+        if matches!(field, Field::Web(_)) { return false; }
         let slot = self
             .docs
             .iter_mut()

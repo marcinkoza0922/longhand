@@ -85,7 +85,10 @@ impl Query {
     /// out; with Whole word, so are matches inside a longer word.
     pub fn find(&self, text: &str) -> Vec<Range<usize>> {
         let projection = crate::draft::projection::Projection::new(text);
-        let text = projection.text.as_ref();
+        self.find_plain(&projection.text).into_iter().map(|range| projection.source(range)).collect()
+    }
+
+    pub(super) fn find_plain(&self, text: &str) -> Vec<Range<usize>> {
         let mut out = Vec::new();
         let mut at = 0;
         while at <= text.len() {
@@ -96,7 +99,7 @@ impl Query {
                 at = next_boundary(text, m.start());
                 continue;
             }
-            out.push(projection.source(m.range()));
+            out.push(m.range());
             at = m.end();
         }
         out

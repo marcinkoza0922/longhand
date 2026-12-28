@@ -259,22 +259,31 @@ fn bookmark_search_respects_page_kind_and_section() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("novel");
     let mut project = sample_project(&root);
-    let page = "```longhand-web-v1\n{\"url\":\"https://example.test/privatequery\"}\n```\n[Quay](https://example.test/inlineport)";
+    let page = concat!(
+        "```longhand-web-v1\n",
+        r#"{"url":"https://example.test/privatequery","author":"HiddenAuthor","publication":"HiddenPaper","accessed":"2024-02-29"}"#, "\n",
+        r#"{"id":"12345678-abcd-4abc-8def-123456789abc","text":"SecretPassage","url":"https://example.test/oldaddress","author":"OldAuthor","publication":"OldPaper","accessed":"2023-01-01"}"#, "\n",
+        "```\nVisibleObservation [Quay](https://example.test/inlineport)"
+    );
     fs::write(root.join("notes/Wharf.md"), page).unwrap();
-    fs::write(root.join("notes/Broken.md"), page.replace("https:", "file:").replace("privatequery", "repairable")
-        .replace("inlineport", "broken")).unwrap();
+    fs::write(root.join("notes/Broken.md"), "```longhand-web-v99\nrepairable\n```\n").unwrap();
     fs::write(root.join("research/Hidden.md"), page.replace("Quay", "SecretQuay")).unwrap();
     project.refresh();
     let mut h = Harness::serve(dir, root, project, Options::default());
-    for query in ["Wharf", "inlineport", "repairable"] {
+    for query in ["Wharf", "inlineport", "VisibleObservation", "repairable"] {
         let result = h.ok("search", json!({"query":query,"scope":"everything"}));
         assert!(result.starts_with("1 match in 1 document"), "{result}");
-        assert!(!result.contains("privatequery") && !result.contains("SecretQuay"));
+        for excluded in ["privatequery", "SecretQuay", "SecretPassage", "HiddenAuthor", "OldAuthor"] {
+            assert!(!result.contains(excluded), "{result}");
+        }
+        assert!(h.ok("search", json!({"query":query})).starts_with("No matches"));
     }
-    for query in ["privatequery", "SecretQuay", "Hidden.md"] {
+    for query in ["privatequery", "HiddenAuthor", "HiddenPaper", "2024-02-29", "SecretPassage",
+        "oldaddress", "OldAuthor", "OldPaper", "2023-01-01", "SecretQuay", "Hidden.md"] {
         assert!(h.ok("search", json!({"query":query,"scope":"everything"})).starts_with("No matches"));
+        assert!(h.ok("search", json!({"query":query})).starts_with("No matches"));
     }
-    assert!(h.ok("search", json!({"query":"inlineport"})).starts_with("No matches"));
+    assert!(h.ok("search", json!({"query":"SecretPasage"})).starts_with("No matches"));
 }
 
 #[test]

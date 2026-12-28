@@ -8,7 +8,10 @@ use gpui_kit::*;
 use longhand_core::note::web::Excerpt;
 use longhand_core::web::WebAddress;
 
+
 mod delete;
+mod search;
+mod rows;
 use super::{Doc, NoteDoc, ShowExcerpts, Workspace};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -24,6 +27,7 @@ struct Detail {
     quote: Entity<TextareaState>,
     address: Entity<TextareaState>,
     attribution: String,
+    matched: Option<Entity<TextareaState>>,
     error: Option<&'static str>,
 }
 
@@ -48,6 +52,7 @@ pub(in crate::workspace) struct Browser {
     page: Option<Page>,
     selected: String,
     detail: Option<Detail>,
+    source: Option<search::SourceDetail>,
     #[cfg(test)]
     pub rows: usize,
 }
@@ -56,6 +61,18 @@ pub(in crate::workspace) struct Browser {
 impl Browser {
     pub fn copy_focused(&self, window: &Window) -> bool {
         self.detail.as_ref().is_some_and(|d| d.actions.first().is_some_and(|f| f.is_focused(window)))
+    }
+
+    pub fn selected_text(&self, cx: &App) -> Option<String> {
+        let input = if let Some(source) = &self.source {
+            &source.value
+        } else {
+            let detail = self.detail.as_ref()?;
+            [&detail.quote, &detail.address].into_iter().chain(detail.matched.iter())
+                .find(|input| !input.read(cx).selected_range().is_empty())?
+        };
+        let state = input.read(cx);
+        state.value().get(state.selected_range()).map(str::to_owned)
     }
 
     pub fn selection(&self) -> &str {
@@ -80,6 +97,7 @@ impl Browser {
             page: None,
             selected: String::new(),
             detail: None,
+            source: None,
             #[cfg(test)]
             rows: 0,
         }
@@ -100,7 +118,7 @@ pub(in crate::workspace) fn preview(text: &str) -> String {
 }
 
 impl Workspace {
-    fn quotations<'a>(&self, cx: &'a App) -> Option<(Page, &'a [Excerpt])> {
+    fn bookmark_page<'a>(&self, cx: &'a App) -> Option<(Page, &'a [Excerpt])> {
         let Doc::Note(NoteDoc::Text(editor)) = &self.pane.open.as_ref()?.doc else {
             return None;
         };
@@ -111,7 +129,11 @@ impl Workspace {
             revision: body.bookmark_revision()?,
         };
         let entries = body.page_base.as_ref()?.bookmark()?.excerpts();
-        (!entries.is_empty()).then_some((page, entries))
+        Some((page, entries))
+    }
+
+    fn quotations<'a>(&self, cx: &'a App) -> Option<(Page, &'a [Excerpt])> {
+        self.bookmark_page(cx).filter(|(_, entries)| !entries.is_empty())
     }
 
     pub(in crate::workspace) fn has_excerpts(&self, cx: &App) -> bool {
@@ -119,7 +141,8 @@ impl Workspace {
     }
 
     pub(in crate::workspace) fn inspector_has_focus(&self, window: &Window, cx: &App) -> bool {
-        self.panels.excerpts.focus.contains_focused(window, cx)
+        self.panels.excerpts.source.as_ref().is_some_and(|source| source.value.focus_handle(cx).contains_focused(window, cx))
+            || self.panels.excerpts.focus.contains_focused(window, cx)
             || self.inspector.read(cx).contains_focus(window, cx)
     }
 
@@ -139,6 +162,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.panels.excerpts.source = None;
         self.sync_excerpts(window, cx);
         self.set_inspector_shown(true, window, cx);
         self.panels.excerpts.detail = None;
@@ -194,6 +218,7 @@ impl Workspace {
                 quote,
                 address,
                 attribution,
+                matched: None,
                 error: None,
             });
         }
@@ -298,66 +323,11 @@ impl Workspace {
         cx.notify();
     }
 
-    fn excerpt_rows(
-        &mut self,
-        range: std::ops::Range<usize>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Vec<AnyElement> {
-        let Some((page, entries)) = self.quotations(cx) else {
-            return Vec::new();
-        };
-        let focused = self.panels.excerpts.focus.is_focused(window);
-        let theme = cx.theme();
-        #[cfg(test)]
-        {
-            self.panels.excerpts.rows += range.len();
-        }
-        entries
-            .get(range)
-            .unwrap_or_default()
-            .iter()
-            .map(|entry| {
-                let id = entry.id.clone();
-                let selected = id == self.panels.excerpts.selected;
-                let label = preview(&entry.text);
-                let host = WebAddress::parse(&entry.source.url)
-                    .map_or_else(|_| String::new(), |url| url.ascii_host().to_owned());
-                let hover = theme.list_hover;
-                v_flex()
-                    .id(SharedString::from(id.clone()))
-                    .debug_selector(|| format!("excerpt-{id}"))
-                    .accessibility_id(id.clone())
-                    .aria_label(format!("{label} {host}"))
-                    .aria_selected(selected)
-                    .w_full()
-                    .p_2()
-                    .border_1()
-                    .border_color(transparent_black())
-                    .rounded(theme.radius)
-                    .cursor_pointer()
-                    .when(selected, |row| row.bg(theme.list_active))
-                    .when(selected && focused, |row| {
-                        row.border_color(theme.list_active_border)
-                    })
-                    .when(!selected, |row| row.hover(|row| row.bg(hover)))
-                    .child(div().truncate().child(label))
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(theme.muted_foreground)
-                            .truncate()
-                            .child(host),
-                    )
-                    .on_click(cx.listener(move |ws, _, window, cx| {
-                        ws.select_excerpt(page, &id, true, window, cx)
-                    }))
-                    .into_any_element()
-            })
-            .collect()
-    }
-
     pub(in crate::workspace) fn sync_excerpts(&mut self, window: &mut Window, cx: &mut App) {
+        let current = self.bookmark_page(cx).map(|(page, _)| page);
+        if self.panels.excerpts.source.as_ref().is_some_and(|source| Some(source.page) != current) {
+            self.panels.excerpts.source = None;
+        }
         let Some((page, entries)) = self.quotations(cx) else {
             self.panels.excerpts.page = None;
             self.panels.excerpts.selected.clear();
@@ -434,7 +404,10 @@ impl Workspace {
                             .readonly(true)
                             .aria_label("Saved web address"),
                     )
-                    .when(!detail.attribution.is_empty(), |col| {
+                    .when_some(detail.matched.as_ref(), |col, input| {
+                        col.child(Textarea::new(input).readonly(true).aria_label("Saved source details"))
+                    })
+                    .when(detail.matched.is_none() && !detail.attribution.is_empty(), |col| {
                         col.child(div().child(detail.attribution.clone()))
                     })
                     .children(detail.error.map(|message| div().text_color(cx.theme().danger).child(message)))
@@ -481,7 +454,7 @@ impl Detail {
         let mut order = [
             self.quote.read(cx).focus_handle(cx),
             self.address.read(cx).focus_handle(cx),
-        ].into_iter().chain(self.actions.iter().cloned()).collect::<Vec<_>>();
+        ].into_iter().chain(self.matched.iter().map(|input| input.focus_handle(cx))).chain(self.actions.iter().cloned()).collect::<Vec<_>>();
         if reverse {
             order.reverse();
         }

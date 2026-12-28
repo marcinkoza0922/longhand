@@ -262,3 +262,60 @@ fn planning_scope_searches_built_in_author_without_planning_replacements() {
     assert!(plan(&corpus, &query("Rescue"), "Retreat").is_empty());
     assert_eq!(search(&Corpus::build(&project, Scope::Everything), &query("Rescue Author")).total_docs, 0);
 }
+
+#[test]
+fn bookmark_search_keeps_snapshots_distinct_and_read_only() {
+    let (_dir, mut project) = project();
+    let header = concat!(
+        "```longhand-web-v1\r\n",
+        r#"{ "url":"https://example.test/tide","author":"Tide","publication":"Tide","accessed":"2024-02-29","unknown":"hidden" }"#, "\r\n",
+        r#"{"id":"12345678-abcd-4abc-8def-123456789abc","text":"Tide\nTide","url":"https://example.test/tide","author":"Tide","publication":"Tide","accessed":"2024-02-29"}"#, "\r\n",
+        r#"{"id":"12345678-abcd-4abc-8def-123456789abd","text":"Tide\nTide","url":"https://example.test/tide","author":"Tide","publication":"Tide","accessed":"2024-02-29"}"#, "\r\n",
+        "```\r\n"
+    );
+    let raw = format!("{header}Tide");
+    for root in ["notes", "research"] {
+        let file = project.root().join(root).join("Tide.md");
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(&file, &raw).unwrap();
+    }
+    project.refresh();
+    let desktop = Corpus::build_in(&project, SearchIn::ALL);
+    let q = query("tide");
+    assert_eq!(search(&desktop, &q).total, 30);
+    assert_eq!(search(&desktop, &query("2024-02-29")).total, 6);
+    assert_eq!(search(&desktop, &query("hidden")).total, 0);
+    assert_eq!(search(&Corpus::build(&project, Scope::Everything), &q).total, 2);
+    for root in ["notes", "research"] {
+        let path = format!("{root}/Tide.md");
+        let file = project.root().join(&path);
+        let target = DocRef::Note(path);
+        let doc = desktop.doc(&target).unwrap();
+        let (edits, protected) = plan_matches(doc, &q, "Port");
+        assert_eq!(protected, 13);
+        assert_eq!(edits.len(), 2);
+        assert_eq!(plan_doc(doc, &q, "Port"), edits);
+        let mut ids = Vec::new();
+        for (field, value) in &doc.fields {
+            let Field::Web(web) = field else { continue };
+            if web.part == WebPart::Text {
+                ids.push(web.excerpt_id.as_ref().unwrap());
+                assert_eq!(value, "Tide\nTide");
+            }
+            let range = 0..value.len();
+            assert!(doc.replacement(field, range.clone(), &q, "Port").is_none());
+            let mut forged = edits.clone();
+            forged.push(Replacement { field: field.clone(), range, found: value.clone(), with: "Port".into() });
+            assert!(project.replace_text(&target, &forged).is_err());
+            assert_eq!(fs::read_to_string(&file).unwrap(), raw);
+        }
+        assert_eq!(ids.len(), 2);
+        assert_ne!(ids.first(), ids.last());
+        let mut stale = edits.clone();
+        stale.last_mut().unwrap().found = "Old!".into();
+        assert!(project.replace_text(&target, &stale).is_err());
+        assert_eq!(fs::read_to_string(&file).unwrap(), raw);
+        assert_eq!(project.replace_text(&target, &edits).unwrap(), 2);
+        assert_eq!(fs::read_to_string(file.with_file_name("Port.md")).unwrap(), format!("{header}Port"));
+    }
+}

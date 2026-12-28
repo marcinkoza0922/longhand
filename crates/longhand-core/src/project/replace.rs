@@ -40,7 +40,7 @@ impl Project {
                     | Field::Item(..)
                     | Field::Statement
                     | Field::Belief(..)
-                    | Field::ChangeNote(..) => None,
+                    | Field::Web(_) | Field::ChangeNote(..) => None,
                 })?;
                 self.save_record(event)?;
             }
@@ -56,7 +56,7 @@ impl Project {
                     | Field::Value(_)
                     | Field::Item(..)
                     | Field::Title
-                    | Field::Summary => None,
+                    | Field::Web(_) | Field::Summary => None,
                 })?;
                 self.save_record(fact)?;
             }
@@ -72,7 +72,7 @@ impl Project {
                     | Field::Item(..)
                     | Field::Statement
                     | Field::Belief(..)
-                    | Field::ChangeNote(..) => None,
+                    | Field::Web(_) | Field::ChangeNote(..) => None,
                 })?;
                 self.save_record(thread)?;
             }
@@ -213,7 +213,7 @@ fn sheet_text<'t>((meta, prose): &'t mut (EntityMeta, String), field: &Field) ->
         Field::Item(key, i) => {
             meta.extra.get_mut(key).and_then(|v| v.as_array_mut()).and_then(|a| a.get_mut(*i)).and_then(as_string)
         }
-        Field::Title | Field::Summary | Field::Statement | Field::Belief(..) | Field::ChangeNote(..) => None,
+        Field::Title | Field::Summary | Field::Statement | Field::Belief(..) | Field::Web(_) | Field::ChangeNote(..) => None,
     }
 }
 
