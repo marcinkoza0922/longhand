@@ -402,6 +402,8 @@ separate copy of that edit before restoring the expected version.
 ### Adding research
 <!-- keywords: pictures, photos, attachments, references -->
 
+For a web address, use **+ → Add web page…** on Notes, Research or a folder. You can also right-click a page or file to start in its folder. Confirm the folder or pick another. Longhand saves a local Markdown page. If the title is taken, change it in the form and try again. If Longhand reports a saved path, use **Reveal** when filtered and open that page from the binder. See [Web reference pages](notes.md#web-reference-pages).
+
 Choose **Add research…** to add files at the top of Research. Use **+ → Add files…** in
 Notes or Research to choose a folder. You can also drop files on the window.
 

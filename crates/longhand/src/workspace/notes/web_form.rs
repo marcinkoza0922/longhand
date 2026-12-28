@@ -88,6 +88,7 @@ impl Destination {
 
 #[derive(Clone)]
 struct Form {
+    generation: u64,
     destination: Destination,
     title: Field,
     source: SourceFields,
@@ -146,16 +147,22 @@ impl Workspace {
         }
         let items = places.iter().map(|place| PickerItem::new(place.label())).collect();
         let workspace = cx.entity().downgrade();
+        let generation = self.web_generation.get();
         Picker::open("Add web page to…", items, move |index, window, cx| {
             if let Some(destination) = places.get(index) {
-                workspace.update(cx, |_, cx| show_form(destination.clone(), window, cx)).ok(); // Window closed.
+                workspace.update(cx, |ws, cx| {
+                    if ws.web_generation.get() == generation {
+                        show_form(destination.clone(), generation, window, cx);
+                    }
+                }).ok(); // Window closed.
             }
         }, window, cx);
     }
 }
 
-fn show_form(destination: Destination, window: &mut Window, cx: &mut Context<Workspace>) {
+fn show_form(destination: Destination, generation: u64, window: &mut Window, cx: &mut Context<Workspace>) {
     let form = cx.new(|cx| Form {
+        generation,
         destination,
         title: input("Page name", window, cx),
         source: SourceFields {
@@ -181,21 +188,12 @@ fn show_form(destination: Destination, window: &mut Window, cx: &mut Context<Wor
                     .debug_selector(|| "create-web-page".into()).primary().label("Create"))))
             .on_ok(move |_, window, cx| {
                 workspace.update(cx, |ws, cx| {
+                    if submit.read(cx).generation != ws.web_generation.get() {
+                        return true;
+                    }
                     match submit.read(cx).clone().submit(ws, cx) {
                         Ok(path) => {
-                            let item = BinderRef::Note(path.clone());
-                            ws.install_note(path.clone(), super::super::open::Arrival::Remember(false), window, cx);
-                            if ws.open_note_path() == Some(&path) {
-                                ws.focus_open_after_dialog(window, cx);
-                            } else {
-                                ws.notice = Some(format!("Saved {}. Open it from the binder.", path.to_project()).into());
-                            }
-                            if ws.binder.read(cx).index_of(&item.id()).is_none()
-                                && !ws.binder_filter.read(cx).value().is_empty()
-                            {
-                                ws.binder_reveal = Some(item);
-                                ws.notice = Some(format!("Saved {}. Choose Reveal to show it in the binder.", path.to_project()).into());
-                            }
+                            ws.open_created_bookmark(path, window, cx);
                             true
                         }
                         Err((field, error)) => {
@@ -210,4 +208,32 @@ fn show_form(destination: Destination, window: &mut Window, cx: &mut Context<Wor
                 }).unwrap_or(true)
             })
     });
+}
+
+impl Workspace {
+    pub(in crate::workspace) fn open_created_bookmark(&mut self, path: NotePath, window: &mut Window, cx: &mut Context<Self>) {
+        let item = BinderRef::Note(path.clone());
+        if let Some(note) = self.project.note(&path)
+            && self.project.check_bookmark(&path, &note.to_text()).is_ok()
+        {
+            self.install_note(path.clone(), super::super::open::Arrival::Remember(false), window, cx);
+        }
+        let opened = self.open_note_path() == Some(&path);
+        if opened {
+            self.focus_open_after_dialog(window, cx);
+        } else if self.binder_filter.read(cx).value().trim().is_empty() {
+            // Selecting the row would preview it and retry the failed open.
+            self.binder.update(cx, |tree, cx| tree.reveal_item(&item.id(), ScrollStrategy::Nearest, cx));
+        }
+        let hidden = self.binder.read(cx).index_of(&item.id()).is_none();
+        self.binder_reveal = hidden.then_some(item);
+        let message = match (opened, hidden) {
+            (true, false) => return,
+            (true, true) => "Choose Reveal to show it in the binder.",
+            (false, false) => "Open the saved page from the binder.",
+            (false, true) => "Choose Reveal, then open the saved page from the binder.",
+        };
+        self.notice = Some(format!("Saved {}. {message}", path.to_project()).into());
+        cx.notify();
+    }
 }

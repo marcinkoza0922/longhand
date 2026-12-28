@@ -1,9 +1,112 @@
 //! Web page editing through the workspace, including retained editors.
 
 use super::*;
+mod recovery;
 
 const HEADER: &str = "```longhand-web-v1\r\n{ \"url\":\"https://example.test\",\"extra\":42 }\r\n```\r\n";
 const BODY: &str = "[https://example.test/label][missing] https://example.test/map";
+
+fn web_menu(row: &'static str, plus: bool, cx: &mut VisualTestContext) {
+    let bounds = cx.debug_bounds(row).unwrap_or_else(|| panic!("Missing {row}"));
+    let at = gpui::point(bounds.left() + gpui::px(60.), bounds.center().y);
+    let modifiers = gpui::Modifiers::none();
+    if plus {
+        cx.simulate_mouse_move(at, None, modifiers);
+        cx.run_until_parked();
+        let button = Box::leak(row.replace("binder-row-", "binder-add-").into_boxed_str());
+        let at = cx.debug_bounds(button).unwrap().center();
+        cx.simulate_click(at, modifiers);
+    } else {
+        cx.simulate_mouse_down(at, gpui::MouseButton::Right, modifiers);
+        cx.simulate_mouse_up(at, gpui::MouseButton::Right, modifiers);
+    }
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("menu-item-New page…").is_some());
+    let add = cx.debug_bounds("menu-item-Add web page…").unwrap();
+    cx.simulate_click(add.center(), modifiers);
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn binder_web_page_uses_the_clicked_row(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup(&[("Draft.md", ""), ("A/B/Page.md", ""), ("A/B/Map.png", "")], cx);
+    fs::create_dir_all(root.join("research/A/B")).unwrap();
+    fs::write(root.join("research/A/B/Page.md"), "").unwrap();
+    fs::write(root.join("research/A/B/Map.png"), "").unwrap();
+    refresh(&ws, cx);
+    open_item(&ws, note("Draft.md"), cx);
+    ws.update_in(cx, |ws, window, cx| ws.open_to_side(note("A/B/Page.md"), window, cx));
+    for (row, expected, folder) in [
+        ("binder-row-group:notes", "Notes", true),
+        ("binder-row-group:research", "Research", true),
+        ("binder-row-note-folder:A/B", "Notes / A/B", true),
+        ("binder-row-research-folder:A/B", "Research / A/B", true),
+        ("binder-row-note:A/B/Page.md", "Notes / A/B", false),
+        ("binder-row-research-page:A/B/Page.md", "Research / A/B", false),
+        ("binder-row-note-file:A/B/Map.png", "Notes / A/B", false),
+        ("binder-row-research:A/B/Map.png", "Research / A/B", false),
+    ] {
+        for plus in [false, true] {
+            if plus && !folder { continue; }
+            select(&ws, &note("A/B/Page.md"), cx);
+            select(&ws, &BinderRef::Note(NotePath::page_path("research/A/B/Page.md").unwrap()), cx);
+            select(&ws, &note("Draft.md"), cx);
+            web_menu(row, plus, cx);
+            assert_eq!(crate::picker::testing::rows(cx).first().map(String::as_str), Some(expected));
+            cx.simulate_keystrokes("escape");
+            cx.run_until_parked();
+        }
+    }
+}
+
+#[gpui::test]
+fn web_page_collision_retry_and_reveal(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup(&[("A/B/Map.md", "Existing")], cx);
+    open_item(&ws, note("A/B/Map.md"), cx);
+    cx.simulate_keystrokes("ctrl-1 ctrl-f");
+    cx.simulate_input("Map");
+    cx.run_until_parked();
+    web_menu("binder-row-note:A/B/Map.md", false, cx);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.simulate_input("https://example.test/port");
+    cx.simulate_keystrokes("tab");
+    answer("map", cx);
+    assert_eq!(read(&root, "notes/A/B/Map.md"), "Existing");
+    assert!(!root.join("notes/A/B/map.md").exists());
+    cx.simulate_keystrokes("ctrl-a");
+    answer("Port", cx);
+    assert!(read(&root, "notes/A/B/Port.md").contains("https://example.test/port"));
+    assert!(notice(&ws, cx).contains("notes/A/B/Port.md"));
+    assert!(ws.read_with(cx, |ws, cx| ws.binder_filter.read(cx).value() == "Map"));
+    let reveal = cx.debug_bounds("clear-binder-filter").unwrap();
+    cx.simulate_click(reveal.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    assert!(rows(&ws, cx).contains(&"note:A/B/Port.md".to_owned()));
+}
+
+#[gpui::test]
+fn web_page_cancels_stale_submissions(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup(&[("Draft.md", ""), ("Other.md", "")], cx);
+    open_item(&ws, note("Draft.md"), cx);
+    ws.update_in(cx, |ws, window, cx| ws.open_to_side(note("Other.md"), window, cx));
+    cx.run_until_parked();
+    for shutdown in [false, true] {
+        run(crate::workspace::notes::AddWebPage, cx);
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        cx.simulate_input("https://example.test");
+        cx.simulate_keystrokes("tab");
+        cx.simulate_input("Stale");
+        ws.update(cx, |ws, cx| {
+            if shutdown { ws.shutdown(cx); } else { ws.lead_other(cx); }
+        });
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert!(!root.join("notes/Stale.md").exists());
+        assert!(!asking(cx));
+    }
+}
 
 #[gpui::test]
 fn web_replacement_tracks_live_fences_in_both_panes(cx: &mut TestAppContext) {

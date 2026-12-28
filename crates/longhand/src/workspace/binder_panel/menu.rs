@@ -166,6 +166,9 @@ fn row_menu(
         Some(BinderRef::Research(_)) => menu
             .menu("Open", Box::new(OpenItem))
             .separator()
+            .menu("New page…", Box::new(super::super::notes::NewPage))
+            .menu("Add web page…", Box::new(super::super::notes::AddWebPage))
+            .separator()
             .menu("Remove from project…", Box::new(DeleteItem)),
         Some(BinderRef::Scene(_)) => {
             let menu = menu.menu("Rename…", Box::new(RenameItem)).menu("Move to…", Box::new(MoveTo));
@@ -210,6 +213,7 @@ fn row_menu(
         }
         Some(BinderRef::ResearchFolder(_)) => menu
             .menu("New page…", Box::new(super::super::notes::NewPage))
+            .menu("Add web page…", Box::new(super::super::notes::AddWebPage))
             .menu("New folder…", Box::new(super::super::notes::NewNoteFolder))
             .menu("Add files…", Box::new(super::super::research::AddFiles))
             .menu("Rename…", Box::new(RenameItem))

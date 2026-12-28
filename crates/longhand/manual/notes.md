@@ -12,7 +12,11 @@ On a Markdown page, you can write a web address like `https://example.test/harbo
 
 Choose **File › Add web page…** or open **Command palette** ({picker::Commands}), type “bookmark” and press Enter on **Add web page…**. The picker starts at your current folder, or Notes outside Notes and Research. Type “Research” and press Enter to save there even when Research is hidden. You can also pick a nested folder with the arrow keys.
 
+In the binder, choose **+** or right-click a Notes or Research root or folder and choose **Add web page…** beside **New page…**. Right-click a page or reference file to start in its parent folder. Press Enter to accept the suggested folder or pick another. The new page opens in the pane that led when you started.
+
 Type `https://example.test/harbor` in **Web address**, press Tab and enter `Harbor map` in **Title**. Under **Source details**, you can leave **Author**, **Publication** and **Access date** blank. Enter a date as `2024-02-29`. Press Enter or choose **Create** to start writing observations. Escape or **Cancel** closes the form.
+
+If the name is reserved or already taken, even with different capital letters, change **Title** and try again. To choose another folder, copy your entries before cancelling and reopen **Add web page…**. If the filter hides the saved page, choose **Reveal** to clear the filter and select it. If the page failed to open, find the saved path in the binder and press Enter on the page.
 
 The address you type and the browser URL after encoding must each fit in 8,192 UTF-8 bytes. A character like “é” takes two bytes in the address and six in the browser URL. Use **Rename…** to change the title later.
 

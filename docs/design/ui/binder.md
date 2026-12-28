@@ -45,6 +45,11 @@ reveal it by clearing the filter.
 - It adds to *that* row, whatever was selected: pressing it selects the row
   first, then runs the row's own "New…" command. A manuscript folder offers
   **New document** and **New folder**.
+- In Notes and Research, **+** and the context menu offer **Add web page…**
+  beside **New page…**. The picker starts at the clicked root or folder.
+  On a page or reference file the context menu uses its parent. Opening
+  the context menu leaves the selection alone. The leading pane receives
+  the new page. Keep the filter and offer **Reveal** if it hides the page.
 - **Codex** opens [New entry…](../sections/codex.md#types-with-no-entries)
   directly. The project header keeps the title, gear and collapse button.
   [Milestone 30](../improvements/binder-and-menus.md) removed its **+**

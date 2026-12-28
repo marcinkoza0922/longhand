@@ -84,6 +84,10 @@ impl Workspace {
     }
 
     pub(super) fn research_place(&self, cx: &App) -> bool {
+        // Section headers are group rows, which BinderRef::parse skips.
+        if self.command_row(cx) == Some(crate::binder::RESEARCH.id()) {
+            return true;
+        }
         match self.target(cx) {
             Some(BinderRef::Research(path) | BinderRef::ResearchFolder(path)) => path.starts_with("research/"),
             Some(BinderRef::Note(path)) => path.section() == longhand_core::items::Section::Research,

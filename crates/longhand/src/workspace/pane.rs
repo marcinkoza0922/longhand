@@ -252,6 +252,7 @@ impl Workspace {
     /// The pane that leads goes; the other, if there is one, takes its place.
     fn drop_lead(&mut self, cx: &mut Context<Self>) {
         let Some(beside) = self.beside.take() else { return };
+        self.web_generation.set(self.web_generation.get() + 1);
         self.pane = *beside;
         self.lead_right = false;
         self.lead_changed(cx);
