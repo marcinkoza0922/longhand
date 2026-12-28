@@ -69,7 +69,7 @@ Each panel can be shown, hidden and focused from the keyboard:
 | Inspector | {workspace::ToggleInspector} | {workspace::FocusInspector} |
 | Bottom panel | {workspace::ToggleBottomPanel} | {workspace::FocusBottomPanel} |
 
-You can also hide a panel with the button at the right of its heading, or by dragging its edge until it closes. A hidden binder or inspector leaves a narrow strip at the edge of the window: click it to bring the panel back. See [Panels](appearance.md#panels).
+To hide the binder or inspector, click the button at the top next to the editor, or drag the panel's edge until it closes. Click the narrow strip at the edge of the window to bring the panel back. See [Panels](appearance.md#panels).
 
 Longhand remembers which panels were shown, and their sizes, the next time you open the project.
 

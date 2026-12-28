@@ -3,14 +3,12 @@
 
 use std::collections::HashMap;
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{IconName, Sizable as _, StyledExt as _, h_flex};
+use gpui_kit::component::{StyledExt as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::story::continuity::Answer;
 
 use super::{Colors, Inspector, InspectorEvent, SceneInfo, TimeShown};
-use crate::workspace::ToggleInspector;
 
 /// Tabs for a scene in the inspector.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -281,25 +279,6 @@ impl Inspector {
             tabs = tabs.child(btn);
         }
 
-        h_flex()
-            .flex_none()
-            .h(px(36.))
-            .px_1()
-            .gap_0p5()
-            .items_center()
-            .border_b_1()
-            .border_color(c.border)
-            .child(tabs)
-            .child(
-                div().debug_selector(|| "inspector-hide".into()).flex_none().child(
-                    Button::new("inspector-hide")
-                        .ghost()
-                        .xsmall()
-                        .icon(IconName::PanelRightClose)
-                        .tooltip(crate::keys::tooltip("Hide inspector", &ToggleInspector, cx))
-                        .on_click(|_, window, cx| window.dispatch_action(ToggleInspector.boxed_clone(), cx)),
-                ),
-            )
-            .into_any_element()
+        super::render::header(c, cx).child(tabs).into_any_element()
     }
 }

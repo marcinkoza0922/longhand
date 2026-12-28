@@ -228,6 +228,27 @@ pub(super) fn section_stack(sections: Vec<AnyElement>, c: Colors) -> AnyElement 
     stack.into_any_element()
 }
 
+/// Keep the collapse button beside the editor, before the tabs or title.
+pub(super) fn header(c: Colors, cx: &App) -> Div {
+    let hide = div().debug_selector(|| "inspector-hide".into()).flex_none().child(
+        Button::new("inspector-hide")
+            .ghost()
+            .xsmall()
+            .icon(IconName::PanelRightClose)
+            .tooltip(crate::keys::tooltip("Hide inspector", &ToggleInspector, cx))
+            .on_click(|_, window, cx| window.dispatch_action(ToggleInspector.boxed_clone(), cx)),
+    );
+    h_flex()
+        .flex_none()
+        .h(px(36.))
+        .px_1()
+        .gap_0p5()
+        .items_center()
+        .border_b_1()
+        .border_color(c.border)
+        .child(hide)
+}
+
 impl Render for Inspector {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.next_stop = 0;
@@ -236,15 +257,18 @@ impl Render for Inspector {
         let header = match &subject {
             Subject::Scene(info) => self.render_scene_header(info, c, cx),
             Subject::Entity(_) => {
-                let mut tabs=h_flex().flex_1().gap_1();
-                for tab in [super::InspectorTab::Details,super::InspectorTab::Review]{
-                    let count=self.review.open_count();
-                    tabs=tabs.child(crate::choice_button::tab(tab.key(),tab.label(),self.tab==tab,cx).when(tab==super::InspectorTab::Review&&count>0,|b|b.child(count.to_string())).on_click(cx.listener(move |this,_,window,cx|{
-                        this.switch_tab(tab,cx);
-                        this.focus.focus(window,cx);
-                    })));
+                let mut tabs = h_flex().flex_1().min_w_0().h_full().gap_0p5();
+                let count = self.review.open_count();
+                for tab in [super::InspectorTab::Details, super::InspectorTab::Review] {
+                    let button = crate::choice_button::tab(tab.key(), tab.label(), self.tab == tab, cx)
+                        .when(tab == super::InspectorTab::Review && count > 0, |b| b.child(count.to_string()))
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.switch_tab(tab, cx);
+                            this.focus.focus(window, cx);
+                        }));
+                    tabs = tabs.child(button);
                 }
-                h_flex().flex_none().h_9().px_1().border_b_1().border_color(c.border).child(tabs).child(Button::new("inspector-hide").ghost().xsmall().icon(IconName::PanelRightClose).tooltip("Hide inspector").on_click(|_,window,cx|window.dispatch_action(ToggleInspector.boxed_clone(),cx))).into_any_element()
+                header(c, cx).child(tabs).into_any_element()
             }
             Subject::None | Subject::Section(_) | Subject::Record(_) | Subject::Finding(_) => {
                 let label = match &subject {
@@ -254,28 +278,12 @@ impl Render for Inspector {
                     Subject::Finding(_) => "Issue",
                     Subject::None | Subject::Scene(_) => "Inspector",
                 };
-                h_flex()
-                    .flex_none()
-                    .h(px(36.))
-                    .pl_3()
-                    .pr_1()
-                    .items_center()
-                    .border_b_1()
-                    .border_color(c.border)
+                header(c, cx)
+                    .pr_3()
                     .text_xs()
                     .font_medium()
                     .text_color(c.muted)
                     .child(div().flex_1().min_w_0().truncate().child(label.to_owned()))
-                    .child(
-                        div().debug_selector(|| "inspector-hide".into()).flex_none().child(
-                            Button::new("inspector-hide")
-                                .ghost()
-                                .xsmall()
-                                .icon(IconName::PanelRightClose)
-                                .tooltip(crate::keys::tooltip("Hide inspector", &ToggleInspector, cx))
-                                .on_click(|_, window, cx| window.dispatch_action(ToggleInspector.boxed_clone(), cx)),
-                        ),
-                    )
                     .into_any_element()
             }
         };
