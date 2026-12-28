@@ -15,6 +15,8 @@ use crate::binder::BinderRef;
 use crate::ui_state::UiStateStore;
 use crate::workspace::Workspace;
 
+mod web;
+
 const PROSE: &str = "Mara walked to Dockside.";
 
 #[gpui::test]
@@ -390,50 +392,4 @@ fn note_navigation_crosses_collapsed_folders_in_binder_order(cx: &mut TestAppCon
     assert_eq!(prose(&workspace, cx), (PROSE.to_owned(), 0..0));
     super::toolbar::click("nav-next", cx);
     workspace.read_with(cx, |ws, _| assert_eq!(ws.pane.target(), Some(&ideas)));
-}
-
-#[gpui::test]
-fn web_copy_page_bodies_and_stale_targets(cx: &mut TestAppContext) {
-    use crate::editor::web::CopyWebAddress;
-    let (_dir, root, ws, cx) = setup(cx);
-    let url = "HTTPS://Example.test:443/é?q=1";
-    let text = format!("[port]({url} \"map\")");
-    for folder in ["notes", "research"] {
-        fs::create_dir_all(root.join(folder)).unwrap();
-        for name in ["plain.md", "sheet.md", "literal.txt"] {
-            let page = format!("{folder}/{name}");
-            let header = if name == "sheet.md" { "---\ntemplate: character\n---\n\n" } else { "" };
-            fs::write(root.join(&page), format!("{header}{text}")).unwrap();
-            ws.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
-            go(&ws, BinderRef::Note(NotePath::page_path(&page).unwrap()), cx);
-            let editor = ws.read_with(cx, |ws, cx| ws.prose_editor(cx).unwrap());
-            editor.update(cx, |e, cx| e.state().update(cx, |s, cx| s.set_selected_range(1..5, cx)));
-            let target = editor.read_with(cx, |e, cx| e.web_target(None, cx).unwrap());
-            for key in ["menu", "shift-f10"] {
-                cx.simulate_keystrokes(key);
-                cx.run_until_parked();
-                assert!(cx.debug_bounds("menu-item-Copy web address").is_some());
-                cx.simulate_keystrokes("escape");
-                cx.run_until_parked();
-            }
-            let point = editor.read_with(cx, |e, cx| e.state().read(cx).range_to_bounds(&(2..3)).unwrap().center());
-            cx.simulate_mouse_down(point, gpui::MouseButton::Right, gpui::Modifiers::none());
-            cx.simulate_mouse_up(point, gpui::MouseButton::Right, gpui::Modifiers::none());
-            cx.run_until_parked();
-            let item = cx.debug_bounds("menu-item-Copy web address").unwrap();
-            cx.simulate_click(item.center(), gpui::Modifiers::none());
-            cx.run_until_parked();
-            cx.update(|_, cx| assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), url));
-            cx.dispatch_action(CopyWebAddress);
-            cx.update(|_, cx| assert_eq!(cx.read_from_clipboard(), Some(gpui::ClipboardItem::new_string(url.into()))));
-            assert_eq!(prose(&ws, cx), (text.clone(), 1..5));
-            cx.update(|_, cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string("unchanged".into())));
-            editor.update(cx, |e, cx| e.state().update(cx, |s, cx| s.set_selected_range(2..4, cx)));
-            editor.update(cx, |e, cx| e.copy_web(&target, cx));
-            editor.update(cx, |e, cx| e.state().update(cx, |s, cx| s.set_selected_range(1..5, cx)));
-            fs::write(root.join(&page), "changed").unwrap();
-            editor.update(cx, |e, cx| e.copy_web(&target, cx));
-            cx.update(|_, cx| assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), "unchanged"));
-        }
-    }
 }

@@ -1,6 +1,6 @@
 # Keymaps
 
-**Copy web address** is bindable without a default key. Search for URL or
+**Open in browser…** and **Copy web address** are bindable without default keys. Search for URL or
 link in the palette. Use Menu or Shift+F10 in a Notes or Research link,
 even with marks hidden. A selection must fit inside one link.
 

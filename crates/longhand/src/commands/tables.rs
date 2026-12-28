@@ -545,6 +545,7 @@ pub(super) const KEYWORDS: &[(&str, &[&str])] = &[
     ("scene_editor::ToggleItalic", &["emphasis", "underline"]),
     ("scene_editor::ToggleBold", &["strong"]),
     ("scene_editor::ShowContextMenu", &["right click", "menu key"]),
+    ("scene_editor::OpenInBrowser", &["URL", "browser", "link", "hyperlink", "HTTP", "HTTPS", "source"]),
     ("scene_editor::CopyWebAddress", &["URL", "link", "hyperlink", "HTTP", "HTTPS", "source"]),
     ("entity_sheet::ToggleEditMode", &["edit entry", "view entry", "read mode", "done editing", "codex view"]),
     ("entity_sheet::FocusFields", &["go to sheet fields", "form"]),

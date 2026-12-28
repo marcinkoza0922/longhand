@@ -387,12 +387,20 @@ Every command, with its key in your keymap.
 | **Remove link override** | {scene_editor::RemoveLinkOverride} |
 | **Delete comment or suggestion** | {scene_editor::DeleteAnnotation} |
 | **Show context menu** | {scene_editor::ShowContextMenu} |
+| **Open in browser…** | {scene_editor::OpenInBrowser} |
 | **Copy web address** | {scene_editor::CopyWebAddress} |
 
 In Notes or Research, put the cursor inside a web link or select part of
 one link. Press Menu or Shift+F10 and choose **Copy web address**. You can
 also search for “URL” in the palette. This copies the plain address, including
-any private query string. See [Web addresses](notes.md#web-addresses).
+any private query string.
+
+Choose **Open in browser…** to review the host and full address. Press
+Enter to send it to your default browser or Escape to return to the page.
+Tab and Shift+Tab move between addresses and buttons. Enter activates
+the focused button. Longhand never fetches titles or receives confirmation
+of delivery. Offline, use **Copy web address** and paste the address later.
+See [Web addresses](notes.md#web-addresses).
 
 In a Codex entry, **Edit or view entry** ({entity_sheet::ToggleEditMode}) switches between View mode and Edit mode (`e` — and `i` in Helix and Vim — also enters Edit mode while viewing). **Go to the fields** ({entity_sheet::FocusFields}) moves to the form and **Go to the prose** ({entity_sheet::FocusProse}) to the notes; `Escape` in a field also goes back to the prose.
 

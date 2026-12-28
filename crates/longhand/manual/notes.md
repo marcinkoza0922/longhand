@@ -90,8 +90,20 @@ alongside Codex links. **Hide All Marks** hides both.
 Put the cursor in a link, even on its label or just after the link.
 You can also select text entirely inside one link. Right-click the link
 or press **Show context menu** ({scene_editor::ShowContextMenu}) and choose
-**Copy web address**. Find it under **Edit › Web Links** or search for
-“URL” in the command palette. It works with marks hidden.
+**Open in browser…** or **Copy web address**. Find both under
+**Edit › Web Links** or search for “URL” in the command palette.
+Both work with marks hidden.
+
+Check the host and the full **Browser address** before choosing
+**Open in browser**. International hostnames appear in ASCII. You can
+select text in the address and scroll through long paths. If the spelling
+differs, the dialog also shows **Original address**.
+
+Longhand sends the reviewed address to your system’s default handler
+only when you confirm. It never fetches page titles. The system gives
+Longhand no confirmation that the browser received the address or loaded
+the page. If you’re offline or nothing opens, choose **Copy web address**
+in the dialog or on the link and paste it into a browser later.
 
 The clipboard gets just the address in its original spelling, including
 any private query parameters. Use **Copy** to copy selected text instead.

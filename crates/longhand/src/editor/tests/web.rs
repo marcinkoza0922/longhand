@@ -101,6 +101,8 @@ fn web_menu_boundaries_and_selection(cx: &mut TestAppContext) {
             let groups = e.context_menu_groups(cx);
             assert_eq!(groups.iter().flatten().any(|(label, _)| label == "Copy web address"), expected);
             assert_eq!(e.lacks("scene_editor::CopyWebAddress", cx).is_none(), expected);
+            assert_eq!(e.lacks("scene_editor::OpenInBrowser", cx).is_none(), expected);
+            assert_eq!(groups.iter().flatten().any(|(label, _)| label == "Open in browser…"), expected);
         });
     }
     editor.update(cx, |e, cx| e.state.update(cx, |s, cx| s.set_selections(vec![(1..1, false), (3..3, false)], cx)));
@@ -132,6 +134,8 @@ fn web_unresolved_reference_labels_keep_ordinary_copy(cx: &mut TestAppContext) {
             let bounds = e.state.read(cx).range_to_bounds(&(start..start+1)).unwrap();
             assert!(e.web_target(Some(bounds.center()), cx).is_none());
         });
+        cx.dispatch_action(crate::editor::web::OpenInBrowser);
+        assert!(cx.opened_url().is_none());
         cx.dispatch_action(gpui_base::input::Copy);
         cx.update(|_, cx| assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), label));
     }

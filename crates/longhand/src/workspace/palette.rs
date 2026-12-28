@@ -73,9 +73,15 @@ impl Workspace {
                     return;
                 }
                 this.update(cx, |ws, cx| ws.remember_command(command.name, cx)).ok(); // gone with its window
-                if command.name == "scene_editor::CopyWebAddress" {
+                if matches!(command.name, "scene_editor::CopyWebAddress" | "scene_editor::OpenInBrowser") {
                     if let Some(target) = &web && let Some(editor) = this.upgrade().and_then(|ws| ws.read(cx).prose_editor(cx)) {
-                        editor.update(cx, |e, cx| e.copy_web(target, cx));
+                        editor.update(cx, |e, cx| {
+                            if command.name == "scene_editor::OpenInBrowser" {
+                                e.review_web(target, window, cx);
+                            } else {
+                                e.copy_web(target, cx);
+                            }
+                        });
                     }
                     return;
                 }

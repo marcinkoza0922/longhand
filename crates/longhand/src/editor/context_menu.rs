@@ -168,7 +168,10 @@ impl SceneEditor {
         }
         groups.extend([notes, codex]);
         if let Some(target) = self.web_target(pointer, cx) {
-            groups.push(vec![("Copy web address".into(), Box::new(super::web::CopyFromMenu(target)))]);
+            groups.push(vec![
+                ("Open in browser…".into(), Box::new(super::web::OpenFromMenu(target.clone()))),
+                ("Copy web address".into(), Box::new(super::web::CopyFromMenu(target))),
+            ]);
         }
         groups.extend([edit, scene]);
         groups

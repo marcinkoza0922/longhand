@@ -1,0 +1,198 @@
+//! Web commands on retained pages and in split panes.
+
+use super::*;
+
+#[gpui::test]
+fn web_copy_page_bodies_and_stale_targets(cx: &mut TestAppContext) {
+    use crate::editor::web::CopyWebAddress;
+    let (_dir, root, ws, cx) = setup(cx);
+    let url = "HTTPS://Example.test:443/é?q=1";
+    let text = format!("[port]({url} \"map\")");
+    for folder in ["notes", "research"] {
+        fs::create_dir_all(root.join(folder)).unwrap();
+        for name in ["plain.md", "sheet.md", "literal.txt"] {
+            let page = format!("{folder}/{name}");
+            let header = if name == "sheet.md" {
+                "---\ntemplate: character\n---\n\n"
+            } else {
+                ""
+            };
+            fs::write(root.join(&page), format!("{header}{text}")).unwrap();
+            ws.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
+            go(
+                &ws,
+                BinderRef::Note(NotePath::page_path(&page).unwrap()),
+                cx,
+            );
+            let editor = ws.read_with(cx, |ws, cx| ws.prose_editor(cx).unwrap());
+            editor.update(cx, |e, cx| {
+                e.state().update(cx, |s, cx| s.set_selected_range(1..5, cx))
+            });
+            let target = editor.read_with(cx, |e, cx| e.web_target(None, cx).unwrap());
+            for key in ["menu", "shift-f10"] {
+                cx.simulate_keystrokes(key);
+                cx.run_until_parked();
+                assert!(cx.debug_bounds("menu-item-Copy web address").is_some());
+                let open = cx.debug_bounds("menu-item-Open in browser…").unwrap();
+                cx.simulate_click(open.center(), gpui::Modifiers::none());
+                cx.run_until_parked();
+                assert!(cx.debug_bounds("web-host").is_some());
+                cx.simulate_keystrokes("escape");
+                cx.run_until_parked();
+                assert!(cx.opened_url().is_none());
+            }
+            let point = editor.read_with(cx, |e, cx| {
+                e.state()
+                    .read(cx)
+                    .range_to_bounds(&(2..3))
+                    .unwrap()
+                    .center()
+            });
+            cx.simulate_mouse_down(point, gpui::MouseButton::Right, gpui::Modifiers::none());
+            cx.simulate_mouse_up(point, gpui::MouseButton::Right, gpui::Modifiers::none());
+            cx.run_until_parked();
+            let open = cx.debug_bounds("menu-item-Open in browser…").unwrap();
+            cx.simulate_click(open.center(), gpui::Modifiers::none());
+            cx.run_until_parked();
+            assert!(cx.debug_bounds("web-host").is_some());
+            cx.simulate_keystrokes("escape");
+            cx.run_until_parked();
+            cx.simulate_keystrokes("menu");
+            cx.run_until_parked();
+            let item = cx.debug_bounds("menu-item-Copy web address").unwrap();
+            cx.simulate_click(item.center(), gpui::Modifiers::none());
+            cx.run_until_parked();
+            cx.update(|_, cx| assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), url));
+            cx.dispatch_action(CopyWebAddress);
+            cx.update(|_, cx| {
+                assert_eq!(
+                    cx.read_from_clipboard(),
+                    Some(gpui::ClipboardItem::new_string(url.into()))
+                )
+            });
+            assert_eq!(prose(&ws, cx), (text.clone(), 1..5));
+            cx.update(|_, cx| {
+                cx.write_to_clipboard(gpui::ClipboardItem::new_string("unchanged".into()))
+            });
+            editor.update(cx, |e, cx| {
+                e.state().update(cx, |s, cx| s.set_selected_range(2..4, cx))
+            });
+            editor.update(cx, |e, cx| e.copy_web(&target, cx));
+            editor.update(cx, |e, cx| {
+                e.state().update(cx, |s, cx| s.set_selected_range(1..5, cx))
+            });
+            fs::write(root.join(&page), "changed").unwrap();
+            editor.update(cx, |e, cx| e.copy_web(&target, cx));
+            cx.update(|_, cx| {
+                assert_eq!(
+                    cx.read_from_clipboard().unwrap().text().unwrap(),
+                    "unchanged"
+                )
+            });
+        }
+    }
+}
+
+#[gpui::test]
+fn web_review_confirm_cancel_and_stale(cx: &mut TestAppContext) {
+    use crate::editor::web::OpenInBrowser;
+    let (_dir, root, ws, cx) = setup(cx);
+    let other = ws.read_with(cx, |ws, cx| ws.prose_editor(cx).unwrap());
+    let previous = prose(&ws, cx);
+    let path = "research/map.md";
+    let url = format!("HTTPS://BÜCHER.test:443/é?q={}", "a".repeat(4000));
+    let text = format!("[https://decoy.test]({url})");
+    fs::create_dir_all(root.join("research")).unwrap();
+    fs::write(root.join(path), &text).unwrap();
+    ws.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
+    let page = BinderRef::Note(NotePath::page_path(path).unwrap());
+    ws.update_in(cx, |ws, window, cx| ws.open_to_side(page, window, cx));
+    cx.run_until_parked();
+    let editor = ws.read_with(cx, |ws, cx| ws.prose_editor(cx).unwrap());
+    editor.update(cx, |e, cx| {
+        e.state().update(cx, |s, cx| s.set_selected_range(1..6, cx))
+    });
+    assert!(cx.opened_url().is_none());
+    cx.dispatch_action(OpenInBrowser);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("web-host").is_some());
+    cx.simulate_keystrokes("ctrl-a ctrl-c");
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        assert_eq!(
+            cx.read_from_clipboard().unwrap().text().unwrap(),
+            format!("https://xn--bcher-kva.test/%C3%A9?q={}", "a".repeat(4000))
+        )
+    });
+    cx.simulate_keystrokes("tab");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("ctrl-a ctrl-c");
+    cx.run_until_parked();
+    cx.update(|_, cx| assert!(cx.read_from_clipboard().unwrap().text().unwrap() == url));
+    cx.simulate_keystrokes("shift-tab");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("ctrl-a ctrl-c");
+    cx.run_until_parked();
+    cx.update(|_, cx| assert!(cx.read_from_clipboard().unwrap().text().unwrap() != url));
+    cx.simulate_keystrokes("tab");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("tab");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.update(|_, cx| assert!(cx.read_from_clipboard().unwrap().text().unwrap() == url));
+    assert!(cx.opened_url().is_none());
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(prose(&ws, cx), (text.clone(), 1..6));
+    cx.simulate_keystrokes("ctrl-shift-p");
+    cx.run_until_parked();
+    cx.simulate_input("open in browser");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let button = cx.debug_bounds("web-open").unwrap();
+    fs::write(root.join(path), "changed").unwrap();
+    cx.simulate_click(button.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    assert!(cx.opened_url().is_none());
+    assert!(cx.debug_bounds("web-copy").is_some());
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    fs::write(root.join(path), &text).unwrap();
+    cx.dispatch_action(OpenInBrowser);
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(
+        cx.opened_url().unwrap(),
+        format!("https://xn--bcher-kva.test/%C3%A9?q={}", "a".repeat(4000))
+    );
+    assert_eq!(prose(&ws, cx), (text, 1..6));
+    assert_eq!(
+        other.read_with(cx, |e, cx| (e.text(cx), e.selection(cx))),
+        previous
+    );
+}
+
+#[gpui::test]
+fn web_review_notes_button_sends_only_the_destination(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup(cx);
+    let path = "notes/Ideas.md";
+    let text = "[https://decoy.test](HTTPS://Example.test:443/port#map)";
+    fs::write(root.join(path), text).unwrap();
+    ws.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
+    go(&ws, BinderRef::Note(NotePath::page_path(path).unwrap()), cx);
+    cx.simulate_keystrokes("menu");
+    cx.run_until_parked();
+    let item = cx.debug_bounds("menu-item-Open in browser…").unwrap();
+    cx.simulate_click(item.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    assert!(cx.opened_url().is_none());
+    let button = cx.debug_bounds("web-open").unwrap();
+    cx.simulate_click(button.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(cx.opened_url().as_deref(), Some("https://example.test/port#map"));
+    assert_eq!(fs::read_to_string(root.join(path)).unwrap(), text);
+    assert_eq!(prose(&ws, cx), (text.to_owned(), 0..0));
+}

@@ -103,7 +103,9 @@ impl SceneEditor {
 use gpui_base::input::InputHitArea;
 use super::links::{next_boundary, prev_boundary};
 
-actions!(scene_editor, [CopyWebAddress]);
+mod review;
+
+actions!(scene_editor, [CopyWebAddress, OpenInBrowser]);
 
 /// A menu can outlive its selection, editor or project.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -118,6 +120,10 @@ pub(crate) struct WebTarget {
 #[derive(Debug, Clone, PartialEq, Action)]
 #[action(namespace = scene_editor, no_json, no_register)]
 pub(super) struct CopyFromMenu(pub WebTarget);
+
+#[derive(Debug, Clone, PartialEq, Action)]
+#[action(namespace = scene_editor, no_json, no_register)]
+pub(super) struct OpenFromMenu(pub WebTarget);
 
 impl SceneEditor {
     fn character_at(&self, position: Point<Pixels>, cx: &App) -> Option<usize> {
@@ -169,27 +175,37 @@ impl SceneEditor {
         })
     }
 
-    pub(crate) fn copy_web(&self, target: &WebTarget, cx: &mut App) {
-        let Some(web) = &self.web else { return };
-        let Some(ws) = web.workspace.as_ref().and_then(|(ws, _)| ws.upgrade()) else { return };
+    fn live_address(&self, target: &WebTarget, cx: &App) -> Option<longhand_core::web::WebAddress> {
+        let (ws, _) = self.web.as_ref()?.workspace.as_ref()?;
+        let ws = ws.upgrade()?;
         let ws = ws.read(cx);
         if !ws.is_web_page(target.editor, target.generation, cx) {
-            return;
+            return None;
         }
-        let Some(path) = ws.open_note_path() else { return };
-        if self.web_target_at(target.occurrence.range.start, true, cx).as_ref() != Some(target)
+        let path = ws.open_note_path()?;
+        let hit = self.web_target_at(target.occurrence.range.start, true, cx)?;
+        if &hit != target
             || self.text.as_ref() != self.text(cx)
             || ws.project.check_note_on_disk(path).is_err() {
-            return;
+            return None;
         }
-        let supplied = target.occurrence.target.address.supplied();
-        if longhand_core::web::WebAddress::parse(supplied).is_ok() {
-            cx.write_to_clipboard(ClipboardItem::new_string(supplied.to_owned()));
+        longhand_core::web::WebAddress::parse(hit.occurrence.target.address.supplied()).ok()
+    }
+
+    pub(crate) fn copy_web(&self, target: &WebTarget, cx: &mut App) {
+        if let Some(address) = self.live_address(target, cx) {
+            cx.write_to_clipboard(ClipboardItem::new_string(address.supplied().to_owned()));
         }
     }
 
     pub(super) fn web_actions(div: Div, cx: &mut Context<Self>) -> Div {
-        div.on_action(cx.listener(|this, _: &CopyWebAddress, window, cx| {
+        div.on_action(cx.listener(|this, _: &OpenInBrowser, window, cx| {
+            if this.text_focused(window, cx) && let Some(target) = this.web_target(None, cx) {
+                this.review_web(&target, window, cx);
+            }
+        })).on_action(cx.listener(|this, action: &OpenFromMenu, window, cx| {
+            this.review_web(&action.0, window, cx);
+        })).on_action(cx.listener(|this, _: &CopyWebAddress, window, cx| {
             if this.text_focused(window, cx) && let Some(target) = this.web_target(None, cx) {
                 this.copy_web(&target, cx);
             }

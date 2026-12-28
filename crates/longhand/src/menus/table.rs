@@ -128,7 +128,7 @@ pub const MENUS: &[Menu] = &[
             cmd("Select All", "input::SelectAll"),
             Item::Submenu {
                 label: "Web Links",
-                items: &[cmd("Copy web address", "scene_editor::CopyWebAddress")],
+                items: &[cmd("Open in browser…", "scene_editor::OpenInBrowser"), cmd("Copy web address", "scene_editor::CopyWebAddress")],
             },
             SEP,
             cmd("Find", "workspace::Find"),
