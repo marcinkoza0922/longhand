@@ -16,6 +16,7 @@ pub fn run(data: &[u8]) {
         markdown::web::Format::Literal,
     ] {
         let mut end = 0;
+        let mut checked = false;
         for hit in markdown::web::occurrences(prose, format) {
             check::in_text(prose, &hit.range, "web occurrence");
             check::in_text(prose, &hit.display, "web display");
@@ -24,6 +25,20 @@ pub fn run(data: &[u8]) {
             assert!(hit.range.start <= hit.display.start && hit.display.end <= hit.range.end);
             assert!(!hit.target.destination.is_empty());
             end = hit.range.end;
+            if !checked {
+                checked = true;
+                let address = longhand_core::web::WebAddress::parse(prose).unwrap_or_else(|_| {
+                    longhand_core::web::WebAddress::parse("https://example.test/a(b)?x=1&y=2").expect("valid fixture")
+                });
+                if let Some(new) = markdown::web::replacement(prose, format, &hit, &address) {
+                    let mut page = prose.to_owned();
+                    page.replace_range(hit.range.clone(), &new);
+                    assert!(markdown::web::occurrences(&page, format).iter().any(|other| {
+                        other.range.start == hit.range.start && other.range.len() == new.len()
+                            && other.target.address == address
+                    }));
+                }
+            }
         }
     }
 

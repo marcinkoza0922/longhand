@@ -62,7 +62,7 @@ Scrivener Project…, Theme… · Add Research… · Export ▸ Manuscript…
 (`Ctrl+Shift+X`), Project Archive… · Settings… (`Ctrl+,`), Project
 Settings… (`Ctrl+K ,`), Quit (`Ctrl+Q`).
 
-**Edit › Web Links** offers **Open in browser…** and **Copy web address** for a single caret or
+**Edit › Web Links** offers **Open in browser…**, **Copy web address** and **Edit web address…** for a single caret or
 selection inside a link in an editable Notes or Research body.
 Opening requires confirmation of the serialized destination in a dialog.
 

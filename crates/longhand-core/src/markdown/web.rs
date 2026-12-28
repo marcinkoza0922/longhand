@@ -7,6 +7,8 @@ use pulldown_cmark::{Event, LinkType, Options, Parser, Tag, TagEnd};
 use crate::web::WebAddress;
 
 mod bare;
+mod edit;
+pub use edit::replacement;
 #[cfg(test)]
 mod tests;
 

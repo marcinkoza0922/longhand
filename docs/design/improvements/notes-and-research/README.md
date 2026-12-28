@@ -68,9 +68,29 @@ Playback comes later.
 
 ## 2. Web references
 
-Recognize ordinary HTTP and HTTPS addresses and Markdown links in pages.
-Offer keyboard and pointer actions to open in the default browser, copy
-and edit. Keep normal text selection and editing predictable.
+In Notes and Research, writers can open, copy and edit HTTP and HTTPS
+addresses and Markdown links with the keyboard or pointer.
+Editing one reference use converts it to an inline link with its
+label and title. The definition and other uses stay intact. Page Undo
+and autosave apply.
+
+### Text action checks
+
+- `cargo xtask shot` showed the focused field and both buttons without
+  clipping in Longhand Light, Longhand Dark and Github Dark High Contrast
+  at 1200×800 and 460×680 at 1.5× scale. The reference example also
+  showed the conversion notice in Longhand Light at 1200×800.
+- Linux window runs used simulated keyboard and pointer input. Keyboard
+  confirmation sent `https://example.test/` once to a local logging
+  handler. Right-click, **Edit web address…** and **Save** changed the
+  bare link to `https://example.test/port` on disk.
+- For offline use, **Copy web address** and paste in an X11 window
+  preserved `HTTPS://Example.test:443/harbor` by keyboard and
+  `https://example.test` by pointer. Simulated Wayland input lacked
+  the press serial for clipboard ownership. The Wayland paste check
+  returned the previous clipboard contents.
+
+### Bookmark work still to come
 
 Add a URL as a standalone bookmark with a writer-chosen title and space
 for observations. Consider paste on a folder alongside **Add web page…**.
@@ -79,7 +99,7 @@ a saved excerpt from their own text and return to its source even after
 editing the page. Save excerpts locally. Writers choose titles without
 fetching them. No embedded browser or automatic web archive.
 
-Apply these rules in both Notes and Research.
+### Rules for both roots
 
 - Bound the work of resolving repeated Markdown references. Share each
   definition across uses. If a reference cannot be resolved within the

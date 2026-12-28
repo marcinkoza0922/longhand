@@ -37,7 +37,7 @@ impl ProseSelection {
             "scene_editor::AddSuggestion" if !self.scene && !self.entry && !self.insertion => Some("in a scene or Codex entry"),
             "workspace::MoveToCuts" if !self.scene || !self.nonblank => Some("with prose selected in a scene"),
             "workspace::SendSelectionToNotes" if !self.nonblank => Some("with prose selected"),
-            "scene_editor::OpenInBrowser" | "scene_editor::CopyWebAddress" if !self.web_address => Some("with the cursor or one selection inside a web link in Notes or Research"),
+            "scene_editor::OpenInBrowser" | "scene_editor::CopyWebAddress" | "scene_editor::EditWebAddress" if !self.web_address => Some("with the cursor or one selection inside a web link in Notes or Research"),
             "scene_editor::GoToEntity" | "scene_editor::DontLinkHere" if !self.codex_entry => Some("on a linked name"),
             _ => None,
         }

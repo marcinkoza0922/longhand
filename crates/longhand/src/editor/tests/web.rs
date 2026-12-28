@@ -102,6 +102,7 @@ fn web_menu_boundaries_and_selection(cx: &mut TestAppContext) {
             assert_eq!(groups.iter().flatten().any(|(label, _)| label == "Copy web address"), expected);
             assert_eq!(e.lacks("scene_editor::CopyWebAddress", cx).is_none(), expected);
             assert_eq!(e.lacks("scene_editor::OpenInBrowser", cx).is_none(), expected);
+            assert_eq!(e.lacks("scene_editor::EditWebAddress", cx).is_none(), expected);
             assert_eq!(groups.iter().flatten().any(|(label, _)| label == "Open in browser…"), expected);
         });
     }

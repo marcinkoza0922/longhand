@@ -104,8 +104,9 @@ use gpui_base::input::InputHitArea;
 use super::links::{next_boundary, prev_boundary};
 
 mod review;
+mod edit;
 
-actions!(scene_editor, [CopyWebAddress, OpenInBrowser]);
+actions!(scene_editor, [CopyWebAddress, OpenInBrowser, EditWebAddress]);
 
 /// A menu can outlive its selection, editor or project.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -124,6 +125,10 @@ pub(super) struct CopyFromMenu(pub WebTarget);
 #[derive(Debug, Clone, PartialEq, Action)]
 #[action(namespace = scene_editor, no_json, no_register)]
 pub(super) struct OpenFromMenu(pub WebTarget);
+
+#[derive(Debug, Clone, PartialEq, Action)]
+#[action(namespace = scene_editor, no_json, no_register)]
+pub(super) struct EditFromMenu(pub WebTarget);
 
 impl SceneEditor {
     fn character_at(&self, position: Point<Pixels>, cx: &App) -> Option<usize> {
@@ -211,6 +216,12 @@ impl SceneEditor {
             }
         })).on_action(cx.listener(|this, action: &CopyFromMenu, _, cx| {
             this.copy_web(&action.0, cx);
+        })).on_action(cx.listener(|this, _: &EditWebAddress, window, cx| {
+            if this.text_focused(window, cx) && let Some(target) = this.web_target(None, cx) {
+                this.edit_web(&target, window, cx);
+            }
+        })).on_action(cx.listener(|this, action: &EditFromMenu, window, cx| {
+            this.edit_web(&action.0, window, cx);
         }))
     }
 }

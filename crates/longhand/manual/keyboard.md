@@ -389,11 +389,19 @@ Every command, with its key in your keymap.
 | **Show context menu** | {scene_editor::ShowContextMenu} |
 | **Open in browser…** | {scene_editor::OpenInBrowser} |
 | **Copy web address** | {scene_editor::CopyWebAddress} |
+| **Edit web address…** | {scene_editor::EditWebAddress} |
 
 In Notes or Research, put the cursor inside a web link or select part of
 one link. Press Menu or Shift+F10 and choose **Copy web address**. You can
 also search for “URL” in the palette. This copies the plain address, including
 any private query string.
+
+In `[Map][port]` with a definition for `port`, put the cursor in Map.
+Press Shift+F10, choose **Edit web address…** and replace the prefilled
+address with `https://example.test/map`. Press Enter to save this use
+as an inline link. **Undo** restores the reference. To retry, reopen
+the dialog. If an address is ambiguous, copy it, press Escape and
+correct the link directly on the page.
 
 Choose **Open in browser…** to review the host and full address. Press
 Enter to send it to your default browser or Escape to return to the page.

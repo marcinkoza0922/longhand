@@ -129,7 +129,7 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
             labels(submenu(find(&menus, "Edit"), "Reminder")),
             ["Leave a Reminder…", "Jump to Reminder", "Dismiss Reminder"]
         );
-        assert_eq!(labels(submenu(find(&menus, "Edit"), "Web Links")), ["Open in browser…", "Copy web address"]);
+        assert_eq!(labels(submenu(find(&menus, "Edit"), "Web Links")), ["Open in browser…", "Copy web address", "Edit web address…"]);
         let edit_labels = labels(find(&menus, "Edit"));
         let paste_ix = edit_labels.iter().position(|l| l == "Paste").expect("Edit has Paste");
         assert_eq!(edit_labels.get(paste_ix + 1).map(String::as_str), Some("Paste as Plain Text"));

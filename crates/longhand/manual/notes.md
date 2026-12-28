@@ -66,7 +66,7 @@ A note opens in the same editor as a scene, with [spelling and grammar](annotati
 [Find in Project](writing.md#find-and-replace-in-the-project) searches notes when its scope is **Everything**, and **Go to anything…** ({picker::Everything}) lists them with their folder.
 
 ## Web addresses
-<!-- keywords: URL, hyperlink, web link, HTTP, HTTPS -->
+<!-- keywords: edit URL, change destination, hyperlink, web link, HTTP, HTTPS -->
 
 In Notes and Research, Longhand underlines web addresses in editable page
 bodies, including the body of a note with fields. Edit the text as usual.
@@ -90,9 +90,9 @@ alongside Codex links. **Hide All Marks** hides both.
 Put the cursor in a link, even on its label or just after the link.
 You can also select text entirely inside one link. Right-click the link
 or press **Show context menu** ({scene_editor::ShowContextMenu}) and choose
-**Open in browser…** or **Copy web address**. Find both under
+**Open in browser…**, **Copy web address** or **Edit web address…**. Find all three under
 **Edit › Web Links** or search for “URL” in the command palette.
-Both work with marks hidden.
+All three work with marks hidden.
 
 Check the host and the full **Browser address** before choosing
 **Open in browser**. International hostnames appear in ASCII. You can
@@ -107,6 +107,23 @@ in the dialog or on the link and paste it into a browser later.
 
 The clipboard gets just the address in its original spelling, including
 any private query parameters. Use **Copy** to copy selected text instead.
+
+## Change one web address
+<!-- keywords: edit link, change URL, Markdown reference, destination -->
+
+Write `[Map][port] and [Tides][port]`, leave a blank line and add
+`[port]: https://example.test/harbor "Port guide"`. Put the cursor in
+“Map”, press Menu or Shift+F10 and choose **Edit web address…**.
+Replace the address in **Web address** with `https://example.test/map`
+and press Enter to save. The first link becomes
+`[Map](https://example.test/map "Port guide")`. Tides still uses the
+original definition. The cursor moves past the edited link.
+
+**Undo** restores the reference in one step. Try again with another
+address. **Cancel** or Escape leaves the page alone. If the address
+would be ambiguous in the surrounding text, copy it from the field,
+cancel and edit the text directly. For a bare address ending in a
+period, use angle brackets to include the period in the link.
 
 ## Notes with fields
 <!-- keywords: template, character note, form, draft character -->
