@@ -56,6 +56,77 @@ fn query(pattern: &str) -> Query {
 }
 
 #[test]
+fn web_replacement_checks_the_whole_page_before_moving_it() {
+    let (_dir, mut project) = project();
+    let header = "```longhand-web-v99\r\n{\"url\":\"https://example.test/harbor\",\"id\":\"harbor\",\"author\":\"harbor\",\"text\":\"harbor\"}\r\n```\r\n";
+    let raw = format!("{header}harbor");
+    for root in ["notes", "research"] {
+        let file = project.root().join(root).join("harbor.md");
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(&file, &raw).unwrap();
+        project.refresh();
+        let target = DocRef::Note(format!("{root}/harbor.md"));
+        let mut corpus = Corpus::build(&project, Scope::Everything);
+        assert_eq!(corpus.doc(&target).is_some(), root == "notes");
+        corpus.add_research_pages(&project);
+        let doc = corpus.doc(&target).unwrap();
+        assert_eq!(doc.protected_end, header.len());
+        let matches = search(&Corpus { docs: vec![doc.clone()] }, &query("harbor"));
+        assert_eq!(matches.total, 6);
+        let edits = plan_doc(doc, &query("harbor"), "port");
+        assert_eq!(edits.len(), 2);
+        for range in [0..3, header.len()-2..header.len(), header.len()-1..header.len()+1] {
+            let mut forged = edits.clone();
+            forged.push(Replacement { field: Field::Prose, found: raw[range.clone()].into(), range, with: "x".into() });
+            assert!(project.replace_text(&target, &forged).is_err());
+            assert_eq!(fs::read_to_string(&file).unwrap(), raw);
+        }
+        let mut stale = edits.clone();
+        stale[0].found = "stale".into();
+        assert!(project.replace_text(&target, &stale).is_err());
+        assert_eq!(fs::read_to_string(&file).unwrap(), raw);
+        assert_eq!(project.replace_text(&target, &edits).unwrap(), 2);
+        let renamed = file.with_file_name("port.md");
+        assert_eq!(fs::read_to_string(&renamed).unwrap(), format!("{header}port"));
+        project = Project::open(project.root()).unwrap();
+        let path = crate::note::NotePath::page_path(&format!("{root}/port.md")).unwrap();
+        assert_eq!(project.note(&path).unwrap().protected_range(), Some(0..header.len()));
+        let valid = "```longhand-web-v1\r\n{\"url\":\"https://example.test/port\",\"extra\":42}\r\n```\r\n";
+        project.save_note(&path, None, &format!("{valid}port")).unwrap();
+        let target = DocRef::Note(path.to_project());
+        let mut corpus = Corpus::build(&project, Scope::Everything);
+        corpus.add_research_pages(&project);
+        let edits = plan_doc(corpus.doc(&target).unwrap(), &query("port"), "bay");
+        assert_eq!(edits.len(), 2);
+        assert_eq!(project.replace_text(&target, &edits[1..]).unwrap(), 1);
+        assert_eq!(fs::read_to_string(&renamed).unwrap(), format!("{valid}bay"));
+    }
+}
+
+#[test]
+fn web_replacement_skips_crossing_matches_and_protects_unterminated_headers() {
+    let (_dir, project) = project();
+    let path = crate::note::NotePath::new("map.md").unwrap();
+    let raw = "```longhand-web-v2\n*harbor*\n```\nharbor";
+    let doc = Doc::note(&project, &path, None, raw);
+    let crossing = Query::new(r"(?s)harbor.*harbor", opts(true, false, true)).unwrap();
+    assert_eq!(plan_matches(&doc, &crossing, "port"), (vec![], 1));
+    let missing = raw.replace("```\n", "``` ");
+    let doc = Doc::note(&project, &path, None, &missing);
+    assert_eq!(doc.protected_end, missing.len());
+    assert_eq!(plan_matches(&doc, &query("harbor"), "port"), (vec![], 2));
+    let literal = crate::note::NotePath::new("map.txt").unwrap();
+    assert_eq!(Doc::note(&project, &literal, None, raw).protected_end, 0);
+
+    // Isolate the post-formatting check with a boundary inside a styled run.
+    let mut styled = Doc::note(&project, &path, None, "[harbor]{.run bold=yes}tail");
+    let suffix = query("harbortail");
+    assert_eq!(plan_doc(&styled, &suffix, "port")[0].range.start, 0);
+    styled.protected_end = 1;
+    assert_eq!(plan_matches(&styled, &suffix, "port"), (vec![], 1));
+}
+
+#[test]
 fn scopes_cover_their_documents_in_order() {
     let (_dir, project) = project();
     let calder = query("calder");

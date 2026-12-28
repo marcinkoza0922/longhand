@@ -5,6 +5,116 @@ use super::*;
 const HEADER: &str = "```longhand-web-v1\r\n{ \"url\":\"https://example.test\",\"extra\":42 }\r\n```\r\n";
 const BODY: &str = "[https://example.test/label][missing] https://example.test/map";
 
+#[gpui::test]
+fn web_replacement_tracks_live_fences_in_both_panes(cx: &mut TestAppContext) {
+    use longhand_core::search::{DocRef, Field, Replacement, SearchIn};
+    let header = "```longhand-web-v2\nHarbor\n```\n";
+    let raw = format!("{header}Harbor");
+    let (_dir, root, ws, cx) = setup(&[("map.md", &raw), ("closed.md", &raw)], cx);
+    let research = root.join("research/chart.md");
+    fs::create_dir_all(root.join("research")).unwrap();
+    fs::write(&research, &raw).unwrap();
+    refresh(&ws, cx);
+    open_item(&ws, note("map.md"), cx);
+    let chart = BinderRef::Note(NotePath::page_path("research/chart.md").unwrap());
+    ws.update_in(cx, |ws, window, cx| ws.open_to_side(chart, window, cx));
+    cx.run_until_parked();
+    let shifted = format!("{header}Harbor\n```\nHarbor").replacen("```\n", "broken\n", 1);
+    cx.write_to_clipboard(gpui::ClipboardItem::new_string(shifted.clone()));
+    cx.simulate_keystrokes("ctrl-a ctrl-v");
+    cx.run_until_parked();
+    let target = DocRef::Note("research/chart.md".into());
+    ws.update_in(cx, |ws, window, cx| {
+        let corpus = ws.search_corpus(SearchIn::ALL, true, cx);
+        let current = corpus.doc(&target).unwrap();
+        assert_eq!(current.text(&Field::Prose), Some(shifted.as_str()));
+        assert_eq!(current.protected_end, shifted.len() - "Harbor".len());
+        let stale = shifted.rfind("Harbor\n").unwrap();
+        let edits = [
+            Replacement { field: Field::Name, range: 0..5, found: "chart".into(), with: "new".into() },
+            Replacement { field: Field::Prose, range: stale..stale + 6, found: "Harbor".into(), with: "Port".into() },
+        ];
+        assert!(ws.apply_replacements(&target, &edits, window, cx).is_err());
+        assert_eq!(fs::read_to_string(&research).unwrap(), raw);
+        ws.search.panel.update(cx, |panel, cx| {
+            panel.set_entire_project(true, window, cx);
+            panel.set_areas(SearchIn { research: false, ..SearchIn::ALL }, cx);
+            panel.set_query("Harbor", window, cx);
+            panel.set_replacement("Port", window, cx);
+        });
+        ws.replace_all(window, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(read(&root, "notes/map.md"), format!("{header}Port"));
+    assert_eq!(read(&root, "notes/closed.md"), format!("{header}Port"));
+    assert_eq!(text(&ws, cx), shifted);
+    ws.update_in(cx, |ws, window, cx| {
+        let target = DocRef::Note("notes/map.md".into());
+        let edits = [
+            Replacement { field: Field::Name, range: 0..3, found: "map".into(), with: "new".into() },
+            Replacement { field: Field::Prose, range: 0..3, found: "```".into(), with: "bad".into() },
+        ];
+        assert!(ws.apply_replacements(&target, &edits, window, cx).is_err());
+        ws.search.panel.update(cx, |panel, cx| panel.set_areas(SearchIn::ALL, cx));
+        ws.replace_all(window, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(fs::read_to_string(research).unwrap(), format!("{}Port", &shifted[..shifted.len()-6]));
+}
+
+#[gpui::test]
+fn web_replacement_keeps_repaired_offsets_during_a_rename(cx: &mut TestAppContext) {
+    let raw = "```longhand-web-v1\n{}\n```\nHarbor";
+    let (_dir, root, ws, cx) = setup(&[("Harbor.md", raw)], cx);
+    open_item(&ws, note("Harbor.md"), cx);
+    let fixed = format!("{HEADER}Harbor");
+    cx.write_to_clipboard(gpui::ClipboardItem::new_string(fixed));
+    cx.simulate_keystrokes("ctrl-a ctrl-v");
+    autosave(cx);
+    ws.update_in(cx, |ws, window, cx| {
+        ws.search.panel.update(cx, |panel, cx| {
+            panel.set_entire_project(true, window, cx);
+            panel.set_scope(longhand_core::search::Scope::Everything, cx);
+            panel.set_query("Harbor", window, cx);
+            panel.set_replacement("Port", window, cx);
+        });
+        ws.replace_all(window, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(read(&root, "notes/Port.md"), format!("{HEADER}Port"));
+    assert_eq!(text(&ws, cx), format!("{HEADER}Port"));
+}
+
+#[gpui::test]
+fn web_replacement_explains_protected_hits_beyond_the_display_limit(cx: &mut TestAppContext) {
+    let header = format!("```longhand-web-v3\n{}\n```\n", "Harbor ".repeat(longhand_core::search::MAX_HITS));
+    let (_dir, root, ws, cx) = setup(&[("a.md", &header), ("b.md", "Harbor")], cx);
+    cx.simulate_keystrokes("ctrl-shift-f");
+    cx.simulate_input("Harbor");
+    ws.update_in(cx, |ws, window, cx| {
+        ws.search.panel.update(cx, |panel, cx| {
+            panel.set_scope(longhand_core::search::Scope::Everything, cx);
+            panel.set_replacement("Port", window, cx);
+        });
+    });
+    cx.executor().advance_clock(SEARCH_DELAY * 2);
+    cx.run_until_parked();
+    ws.update_in(cx, |ws, window, cx| {
+        ws.replace_one(0, window, cx);
+        ws.confirm_replace_all(window, cx);
+    });
+    assert!(asking(cx));
+    cx.simulate_keystrokes("escape");
+    ws.update_in(cx, |ws, window, cx| ws.replace_all(window, cx));
+    cx.run_until_parked();
+    assert_eq!(read(&root, "notes/a.md"), header);
+    assert_eq!(read(&root, "notes/b.md"), "Port");
+    assert_eq!(head_summary(&root), "Replace “Harbor” with “Port”: 1 in 1 document");
+    ws.update_in(cx, |ws, window, cx| ws.confirm_replace_all(window, cx));
+    assert!(!asking(cx));
+    assert!(notice(&ws, cx).contains("Repair"));
+}
+
 fn refresh(ws: &Entity<Workspace>, cx: &mut VisualTestContext) {
     ws.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
     cx.run_until_parked();

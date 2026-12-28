@@ -136,9 +136,64 @@ pub struct Replacement {
     pub with: String,
 }
 
+pub const PROTECTED: &str = "Repair the web reference block by hand. Replace skips its text.";
+
+impl Doc {
+    pub fn protected(&self, field: &Field, range: &Range<usize>) -> bool {
+        *field == Field::Prose && range.start < self.protected_end
+    }
+
+    pub fn replacement(&self, field: &Field, range: Range<usize>, query: &Query, with: &str) -> Option<Replacement> {
+        let text = self.text(field)?;
+        self.edit(field, text, range, query, with, &crate::draft::markers(text))
+    }
+
+    fn edit(&self, field: &Field, text: &str, range: Range<usize>, query: &Query, with: &str, markers: &[Range<usize>]) -> Option<Replacement> {
+        if self.protected(field, &range) {
+            return None;
+        }
+        let with = query.replacement(text, &range, with);
+        let (range, with) = if markers.iter().any(|m| m.start >= range.start && m.end <= range.end) {
+            let edit = crate::format::prose::replace(text, range, &with, None);
+            (edit.range, edit.text)
+        } else {
+            (range, with)
+        };
+        if self.protected(field, &range) {
+            return None;
+        }
+        Some(Replacement { field: field.clone(), found: text.get(range.clone())?.to_owned(), range, with })
+    }
+
+    /// Check the whole batch before saving, renaming or touching an editor.
+    pub fn check_page_edits(&self, edits: &[Replacement]) -> Result<(), String> {
+        for edit in edits {
+            if self.protected(&edit.field, &edit.range) {
+                return Err(PROTECTED.into());
+            }
+            if self.text(&edit.field).is_none() {
+                return Err("This page has no such field.".into());
+            }
+        }
+        for (field, text) in &self.fields {
+            let changes: Vec<_> = edits.iter().filter(|edit| edit.field == *field).collect();
+            if !changes.is_empty() {
+                apply(&mut text.clone(), &changes)?;
+            }
+        }
+        Ok(())
+    }
+}
+
 /// The replacements that replace every match in `doc` with `with`.
 pub fn plan_doc(doc: &Doc, query: &Query, with: &str) -> Vec<Replacement> {
+    plan_matches(doc, query, with).0
+}
+
+/// Include the number of protected matches even when none can be edited.
+pub fn plan_matches(doc: &Doc, query: &Query, with: &str) -> (Vec<Replacement>, usize) {
     let mut out = Vec::new();
+    let mut protected = 0;
     for (field, text) in &doc.fields {
         if matches!(doc.target, DocRef::Scene(_)) && !matches!(field, Field::Prose | Field::Title) {
             continue;
@@ -148,19 +203,14 @@ pub fn plan_doc(doc: &Doc, query: &Query, with: &str) -> Vec<Replacement> {
         }
         let markers = crate::draft::markers(text);
         for range in query.find(text) {
-            let found = text.get(range.clone()).unwrap_or_default().to_owned();
-            let mut with = query.replacement(text, &range, with);
-            if markers.iter().any(|m| m.start >= range.start && m.end <= range.end) {
-                let edit = crate::format::prose::replace(text, range.clone(), &with, None);
-                let found = text.get(edit.range.clone()).unwrap_or_default().to_string();
-                with = edit.text;
-                out.push(Replacement { field: field.clone(), range: edit.range, found, with });
-                continue;
+            if let Some(edit) = doc.edit(field, text, range, query, with, &markers) {
+                out.push(edit);
+            } else {
+                protected += 1;
             }
-            out.push(Replacement { field: field.clone(), range, found, with });
         }
     }
-    out
+    (out, protected)
 }
 
 /// The replacements that replace every match in `corpus` with `with`, by

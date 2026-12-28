@@ -124,7 +124,7 @@ impl Workspace {
     }
 
     /// The open document as a search [`SearchDoc`], reflecting unsaved edits.
-    fn open_search_doc(&self, cx: &App) -> Option<SearchDoc> {
+    pub(super) fn open_search_doc(&self, cx: &App) -> Option<SearchDoc> {
         let open = self.pane.open.as_ref()?;
         match (&open.target, &open.doc) {
             (BinderRef::Scene(id), Doc::Scene(editor)) => {
@@ -140,6 +140,7 @@ impl Workspace {
                     .map(|c| c.section.title.clone())
                     .unwrap_or_else(|| "Unplaced scenes".into());
                 Some(SearchDoc {
+                    protected_end: 0,
                     target: DocRef::Scene(id.clone()),
                     title: title.clone(),
                     group,
@@ -152,7 +153,16 @@ impl Workspace {
             }
             (BinderRef::Note(path), Doc::Note(note)) => {
                 let (fields, prose) = note.content(cx);
-                Some(SearchDoc::note(&self.project, path, fields.as_ref(), &prose))
+                let mut doc = SearchDoc::note(&self.project, path, fields.as_ref(), &prose);
+                if let super::doc::NoteDoc::Text(editor) = note {
+                    let body = editor.read(cx);
+                    if body.repairing_page {
+                        doc.protected_end = longhand_core::note::web::raw_header_end(&prose);
+                    } else if body.page_base.as_ref().is_some_and(|base| base.bookmark().is_some()) {
+                        doc.protected_end = 0;
+                    }
+                }
+                Some(doc)
             }
             (_, Doc::Record(sheet)) => Some(match sheet.read(cx).record(cx) {
                 AnyRecord::Event(event) => SearchDoc::event(&event),
@@ -165,7 +175,7 @@ impl Workspace {
 
     /// The documents in `areas` (or just the open file if `!entire_project`),
     /// with the open one as it is in the editor.
-    pub(super) fn search_corpus(&self, areas: SearchIn, entire_project: bool, cx: &App) -> Corpus {
+    pub(super) fn search_corpus(&mut self, areas: SearchIn, entire_project: bool, cx: &mut Context<Self>) -> Corpus {
         if !entire_project {
             return Corpus { docs: self.open_search_doc(cx).into_iter().collect() };
         }
@@ -173,8 +183,8 @@ impl Workspace {
         if areas.research {
             corpus.add_research_pages(&self.project);
         }
-        if let Some(doc) = self.open_search_doc(cx)
-            && (!matches!(&doc.target, DocRef::Note(path) if path.starts_with("research/")) || areas.research) {
+        let beside = self.in_other_pane(cx, |ws, cx| ws.open_search_doc(cx)).flatten();
+        for doc in self.open_search_doc(cx).into_iter().chain(beside) {
             corpus.replace_doc(doc);
         }
         corpus

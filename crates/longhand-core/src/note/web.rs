@@ -177,6 +177,11 @@ impl Excerpt {
     }
 }
 
+/// A raw editor may still show the header after a repair, until reopen.
+pub fn raw_header_end(text: &str) -> usize {
+    if reserved(text) { boundary(text).unwrap_or(text.len()) } else { 0 }
+}
+
 fn boundary(text: &str) -> Option<usize> {
     let mut end = 0;
     for line in text

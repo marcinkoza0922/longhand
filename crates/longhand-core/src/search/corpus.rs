@@ -155,6 +155,8 @@ pub struct Doc {
     pub title: String,
     /// What results are grouped under: the chapter, the entity type, …
     pub group: String,
+    /// Bytes at the start of prose reserved for manual repair.
+    pub protected_end: usize,
     /// Its pieces of text, in order.
     pub fields: Vec<(Field, String)>,
 }
@@ -165,6 +167,7 @@ impl Doc {
             target: DocRef::Scene(id),
             title: title.into(),
             group: group.into(),
+            protected_end: 0,
             fields: vec![(Field::Prose, prose.into())],
         }
     }
@@ -181,12 +184,12 @@ impl Doc {
         fields.extend(sheet_fields(ty, meta));
         fields.push((Field::Prose, prose.to_owned()));
         let group = ty.map_or_else(|| meta.kind.to_string(), |t| t.name.clone());
-        Self { target: DocRef::Entity(meta.id.clone()), title: meta.name.clone(), group, fields }
+        Self { target: DocRef::Entity(meta.id.clone()), title: meta.name.clone(), group, protected_end: 0, fields }
     }
 
     pub fn event(event: &Event) -> Self {
         let fields = vec![(Field::Title, event.title.clone()), (Field::Summary, event.summary.clone())];
-        Self { target: DocRef::Event(event.id.clone()), title: event.title.clone(), group: "Events".into(), fields }
+        Self { target: DocRef::Event(event.id.clone()), title: event.title.clone(), group: "Events".into(), protected_end: 0, fields }
     }
 
     pub fn fact(fact: &Fact) -> Self {
@@ -201,12 +204,12 @@ impl Doc {
                 }
             }
         }
-        Self { target: DocRef::Fact(fact.id.clone()), title: fact.statement.clone(), group: "Facts".into(), fields }
+        Self { target: DocRef::Fact(fact.id.clone()), title: fact.statement.clone(), group: "Facts".into(), protected_end: 0, fields }
     }
 
     pub fn thread(thread: &Thread) -> Self {
         let fields = vec![(Field::Title, thread.title.clone()), (Field::Summary, thread.summary.clone())];
-        Self { target: DocRef::Thread(thread.id.clone()), title: thread.title.clone(), group: "Threads".into(), fields }
+        Self { target: DocRef::Thread(thread.id.clone()), title: thread.title.clone(), group: "Threads".into(), protected_end: 0, fields }
     }
 
     /// A note with this prose and, if it has a template, these fields (an
@@ -218,7 +221,20 @@ impl Doc {
             fields.extend(sheet_fields(ty.as_ref(), &meta.as_entity(path.name())));
         }
         fields.push((Field::Prose, prose.to_owned()));
-        Self { target: DocRef::Note(path.to_project()), title: path.to_string(), group: if path.section() == crate::items::Section::Research { "Research".into() } else { "Notes".into() }, fields }
+        let protected_end = if meta.is_none() && !path.is_plain_text()
+            && !project.note(path).is_some_and(|note| note.bookmark().is_some())
+        {
+            crate::note::web::raw_header_end(prose)
+        } else {
+            0
+        };
+        Self {
+            target: DocRef::Note(path.to_project()),
+            title: path.to_string(),
+            group: if path.section() == crate::items::Section::Research { "Research".into() } else { "Notes".into() },
+            protected_end,
+            fields,
+        }
     }
 
     pub fn note_folder(path: &NotePath) -> Self {
@@ -226,6 +242,7 @@ impl Doc {
             target: DocRef::NoteFolder(path.to_project()),
             title: path.to_string(),
             group: if path.section() == crate::items::Section::Research { "Research".into() } else { "Notes".into() },
+            protected_end: 0,
             fields: vec![(Field::Name, path.file_name().to_owned())],
         }
     }
@@ -323,6 +340,7 @@ fn manuscript_with_titles(project: &Project, docs: &mut Vec<Doc>) {
             target: DocRef::Scene(id.clone()),
             title: title.clone(),
             group: group.to_owned(),
+            protected_end: 0,
             fields: vec![(Field::Title, title), (Field::Prose, scene.prose().to_owned())],
         })
     };
@@ -333,6 +351,7 @@ fn manuscript_with_titles(project: &Project, docs: &mut Vec<Doc>) {
                 target: DocRef::Section(section.id.clone()),
                 title: section.title.clone(),
                 group: "Folders".into(),
+                protected_end: 0,
                 fields: vec![(Field::Title, section.title.clone())],
             });
         }
@@ -362,6 +381,7 @@ fn manuscript(project: &Project, docs: &mut Vec<Doc>, planning: bool) {
             }
             Doc {
                 target: DocRef::Scene(id.clone()), title, group: group.to_owned(),
+                protected_end: 0,
                 fields,
             }
         } else {
@@ -379,6 +399,7 @@ fn manuscript(project: &Project, docs: &mut Vec<Doc>, planning: bool) {
                 target: DocRef::Section(section.id.clone()),
                 title: section.title.clone(),
                 group: "Sections".into(),
+                protected_end: 0,
                 fields,
             });
         }

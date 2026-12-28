@@ -76,10 +76,10 @@ impl Project {
                 })?;
                 self.save_record(thread)?;
             }
-            DocRef::Note(path) => self.replace_in_note(path, edits)?,
+            DocRef::Note(path) => return self.replace_in_note(path, edits),
             DocRef::NoteFolder(path) => self.replace_in_note_folder(path, edits)?,
         }
-        Ok(edits.len())
+        Ok(edits.iter().filter(|edit| edit.found != edit.with).count())
     }
 
     fn replace_in_scene(&mut self, id: &Slug, edits: &[Replacement]) -> Result<()> {
@@ -133,11 +133,21 @@ impl Project {
         self.save_entity(meta, &prose)
     }
 
-    fn replace_in_note(&mut self, path: &str, edits: &[Replacement]) -> Result<()> {
+    fn replace_in_note(&mut self, path: &str, edits: &[Replacement]) -> Result<usize> {
         let found = NotePath::page_path(path).and_then(|path| Some((self.note(&path)?.clone(), path)));
         let (note, path) = found.ok_or_else(|| Error::Invalid(format!("{path} isn't a note")))?;
+        self.check_note_on_disk(&path)?;
+        let mut doc = search::Doc::note(self, &path, note.meta(), note.prose());
+        doc.protected_end = note.protected_range().map_or(0, |range| range.end);
+        doc.check_page_edits(edits).map_err(Error::Invalid)?;
         let (name_edits, content_edits): (Vec<Replacement>, Vec<Replacement>) =
-            edits.iter().cloned().partition(|e| e.field == Field::Name);
+            edits.iter().filter(|e| e.found != e.with).cloned().partition(|e| e.field == Field::Name);
+        let mut name = path.name().to_owned();
+        let refs: Vec<&Replacement> = name_edits.iter().collect();
+        search::apply(&mut name, &refs).map_err(Error::Invalid)?;
+        if !name_edits.is_empty() {
+            crate::filename::check_name(name.trim())?;
+        }
         if !content_edits.is_empty() {
             let mut prose = note.prose().to_owned();
             match note.meta() {
@@ -154,12 +164,9 @@ impl Project {
             }
         }
         if !name_edits.is_empty() {
-            let mut name = path.name().to_owned();
-            let refs: Vec<&Replacement> = name_edits.iter().collect();
-            search::apply(&mut name, &refs).map_err(Error::Invalid)?;
             self.rename_note(&path, &name)?;
         }
-        Ok(())
+        Ok(name_edits.len() + content_edits.len())
     }
 
     fn replace_in_note_folder(&mut self, path: &str, edits: &[Replacement]) -> Result<()> {

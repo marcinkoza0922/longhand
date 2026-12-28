@@ -60,9 +60,19 @@ adds a review of mentions when a name in the Codex changes.
 ## Replace
 
 - **Replace** replaces the selected match and moves to the next; **Replace
-  all** replaces every editable match in the results, after a confirmation that
+  all** replaces every editable match in the selected scope, after a confirmation that
   counts them ("Replace 42 matches in 17 scenes?"). With a regular
   expression, `$1` and `${name}` in the replacement are its groups.
+- **Notes and Research.** Select Research explicitly for project-wide
+  replacements there. Search includes raw damaged web reference blocks.
+  Protect the opening fence through the closing newline, or through EOF
+  if the closing line is missing within 1 MiB. Recompute the boundary
+  from unsaved text in either pane. Skip matches crossing it, including
+  edits expanded by formatting. Keep filenames and separate observations
+  eligible. Repair the block by hand and reopen to see observations alone.
+- Count eligible changes and their documents across the full scope before
+  confirmation. Explain protected matches without asking for confirmation
+  when there are no changes. Count actual changes in History.
 - **Matching case** (an option, on by default when Match case is off):
   a match in capitals gets the replacement in capitals, one capitalised
   gets it capitalised (`harbour` → `port`: `Harbour` → `Port`). Any other

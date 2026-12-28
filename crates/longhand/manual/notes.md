@@ -201,6 +201,12 @@ fences. Edit the records by hand. Web actions are unavailable during
 repair. Save, then reopen the page or choose **Reload from disk** if
 offered. A successful repair brings back the observations editor.
 
+You can find words in the damaged block, including quotations and source
+details. **Replace** and **Replace all** skip the block through the newline
+after the closing fence. If Longhand can’t find that line within 1 MiB,
+it skips the rest of the page too. You can still replace words in the
+filename and in observations below a complete closing fence.
+
 If the block changed on disk while you were writing, **Keep mine** can’t
 overwrite it. Copy your unsaved observations into a separate file outside
 Longhand first. Choose **Reload from disk** to discard the local edits

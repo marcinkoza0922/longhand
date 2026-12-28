@@ -334,6 +334,13 @@ In the results, `Up` and `Down` (`j` and `k` in Helix and Vim) move, and `Enter`
 
 Type the replacement in the second field. **Replace** (`Enter` in that field, or {search::Replace}) replaces the selected match and selects the next. **Replace all** ({search::ReplaceAll}) counts and replaces editable matches after asking ("Replace 42 matches in 17 scenes?").
 
+For a project-wide replacement in Research, select **Research** under
+**Search in** after opening Replace. The confirmation counts changes across
+the whole selection, including matches beyond the displayed results. It
+counts only documents with changes. If every match falls in a [damaged web
+reference block](notes.md), Longhand asks you to repair it by hand and
+skips the confirmation. History counts the changes made.
+
 - With `AB`, *Matching case* ({search::TogglePreserveCase}, on unless Match case is), the replacement follows the case of each match: replacing `harbour` with `port` makes `Harbour` into `Port` and `HARBOUR` into `PORT`.
 - With a regular expression, `$1` or `${name}` in the replacement is what the group matched: `(\w+) Calder` replaced with `$1 Kader`.
 - In the open document, a replacement is an edit like any other: **Undo** takes it back (Replace all in it is one step). In other documents, the file is changed directly. Either way, comments, suggestions and links stay on the text they were on.

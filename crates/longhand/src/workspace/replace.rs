@@ -29,6 +29,14 @@ struct Changed {
     notes: bool,
 }
 
+struct Plan {
+    corpus: search::Corpus,
+    edits: Vec<(DocRef, Vec<Replacement>)>,
+    protected: usize,
+    pattern: String,
+    with: String,
+}
+
 impl Changed {
     fn add(&mut self, doc: &DocRef) {
         match doc {
@@ -57,14 +65,20 @@ impl Workspace {
         };
         // The match as the document is now (the results may be stale).
         let corpus = self.search_corpus(areas, entire_project, cx);
-        let text = corpus.doc(&doc).and_then(|d| d.text(&field)).unwrap_or_default();
+        let Some(current) = corpus.doc(&doc) else { return self.run_search(cx) };
+        if current.protected(&field, &range) {
+            return self.report(search::PROTECTED.into(), cx);
+        }
+        let text = current.text(&field).unwrap_or_default();
         if !query.find(text).contains(&range) {
             self.report("That match changed since the search; searching again.".into(), cx);
             return self.run_search(cx);
         }
-        let found = text.get(range.clone()).unwrap_or_default().to_owned();
-        let edit = Replacement { with: query.replacement(text, &range, &with), field, range, found };
+        let Some(edit) = current.replacement(&field, range, &query, &with) else {
+            return self.report(search::PROTECTED.into(), cx);
+        };
         match self.apply_replacements(&doc, &[edit], window, cx) {
+            Ok(0) => panel.update(cx, |panel, _| panel.resume_after(index)),
             Ok(_) => {
                 let mut changed = Changed::default();
                 changed.add(&doc);
@@ -77,32 +91,60 @@ impl Workspace {
         self.run_search(cx);
     }
 
+    fn replacement_plan(&mut self, cx: &mut Context<Self>) -> Option<Plan> {
+        let panel = self.search.panel.read(cx);
+        let query = panel.compiled(cx).ok()??;
+        let with = panel.replacement(cx);
+        let areas = panel.areas();
+        let entire = panel.entire_project();
+        let corpus = self.search_corpus(areas, entire, cx);
+        let mut edits = Vec::new();
+        let mut protected = 0;
+        for doc in &corpus.docs {
+            if entire && !areas.research && matches!(&doc.target, DocRef::Note(path) | DocRef::NoteFolder(path) if path.starts_with("research/")) {
+                continue;
+            }
+            let (mut changes, skipped) = search::plan_matches(doc, &query, &with);
+            protected += skipped;
+            changes.retain(|edit| edit.found != edit.with);
+            if !changes.is_empty() {
+                edits.push((doc.target.clone(), changes));
+            }
+        }
+        if edits.is_empty() {
+            self.report(if protected > 0 { search::PROTECTED } else { "No editable matches." }.into(), cx);
+            return None;
+        }
+        Some(Plan { corpus, edits, protected, pattern: query.pattern().to_owned(), with })
+    }
+
     /// Ask, then replace every match.
     pub(super) fn confirm_replace_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let panel = self.search.panel.read(cx);
-        let Ok(Some(query)) = panel.compiled(cx) else { return };
-        let results = panel.results().clone();
-        let editable = results.total;
-        if editable == 0 {
-            return self.report("No editable matches.".into(), cx);
-        }
-        let all_scenes = results.docs.iter().all(|d| matches!(d.doc, DocRef::Scene(_)));
-        let count = short_count(editable, results.total_docs, all_scenes);
+        let Some(plan) = self.replacement_plan(cx) else { return };
+        let editable = plan.edits.iter().map(|(_, changes)| changes.len()).sum();
+        let all_scenes = plan.edits.iter().all(|(doc, _)| matches!(doc, DocRef::Scene(_)));
+        let count = short_count(editable, plan.edits.len(), all_scenes);
         let matches = if editable == 1 { "match" } else { "matches" };
         let (count, rest) = count.split_once(" in ").unwrap_or((&count, ""));
         let title = format!("Replace {count} {matches} in {rest}?");
-        let description = format!(
+        let mut description = format!(
             "“{}” becomes “{}”. Longhand saves the changes together in History. You can also undo the changes \
              in the open document in one step.",
-            query.pattern(),
-            panel.replacement(cx)
+            plan.pattern,
+            plan.with
         );
+        if plan.protected > 0 {
+            description.push(' ');
+            description.push_str(search::PROTECTED);
+        }
         let this = cx.entity().downgrade();
+        let confirmed = std::rc::Rc::new(plan.edits);
         window.open_alert_dialog(cx, move |alert, _, _| {
             let this = this.clone();
+            let confirmed = confirmed.clone();
             alert.confirm().title(title.clone()).description(description.clone()).ok_text("Replace all").on_ok(
                 move |_, window, cx| {
-                    this.update(cx, |this, cx| this.replace_all(window, cx)).ok();
+                    this.update(cx, |this, cx| this.replace_confirmed(Some(&confirmed), window, cx)).ok();
                     true
                 },
             )
@@ -111,26 +153,29 @@ impl Workspace {
 
     /// Replace every match in the search's scope, save, and commit it as
     /// one checkpoint ("Replace “Calder” with “Kader”: 42 in 17 scenes").
+    #[cfg(test)]
     pub(super) fn replace_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let panel = self.search.panel.clone();
-        let (query, with, areas, entire_project) = {
-            let panel = panel.read(cx);
-            (panel.compiled(cx), panel.replacement(cx), panel.areas(), panel.entire_project())
-        };
-        let Ok(Some(query)) = query else { return };
+        self.replace_confirmed(None, window, cx);
+    }
+
+    fn replace_confirmed(&mut self, confirmed: Option<&[(DocRef, Vec<Replacement>)]>, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(Plan { corpus, edits: mut planned, pattern, with, .. }) = self.replacement_plan(cx) else { return };
+        if confirmed.is_some_and(|edits| edits != planned) {
+            return self.report("The matches changed. Review them and choose Replace all again.".into(), cx);
+        }
         // What was there before is a commit of its own, so this one is
         // only the replacement.
+        if self.in_other_pane(cx, |ws, cx| {
+            matches!(ws.pane.open.as_ref().map(|open| &open.doc), Some(Doc::Note(_))) && !ws.save_to_leave(cx)
+        }) == Some(true) {
+            return self.report("Save the page beside this one before replacing text.".into(), cx);
+        }
         if !self.commit_first("Nothing was replaced", cx) {
             return;
         }
-        let corpus = self.search_corpus(areas, entire_project, cx);
         let mut changed = Changed::default();
         let (mut made, mut docs, mut all_scenes) = (0, 0, true);
         let mut failed = Vec::new();
-        let mut planned = search::plan(&corpus, &query, &with);
-        if entire_project && !areas.research {
-            planned.retain(|(doc, _)| !matches!(doc, DocRef::Note(path) | DocRef::NoteFolder(path) if path.starts_with("research/")));
-        }
         // Rename note folders after notes, and deepest folders first, so
         // earlier renames never invalidate later paths.
         planned.sort_by_key(|(doc, _)| match doc {
@@ -145,6 +190,7 @@ impl Workspace {
         });
         for (doc, edits) in planned {
             match self.apply_replacements(&doc, &edits, window, cx) {
+                Ok(0) => continue,
                 Ok(n) => {
                     made += n;
                     docs += 1;
@@ -154,11 +200,12 @@ impl Workspace {
                 Err(e) => failed.push(format!("{}: {e}", corpus.doc(&doc).map_or("", |d| d.title.as_str()))),
             }
         }
+        self.in_other_pane(cx, |ws, cx| ws.save_now(cx));
         self.save_now(cx);
         self.after_replacing(&changed, cx);
         if made > 0 {
             let count = short_count(made, docs, all_scenes);
-            self.commit(Some(format!("Replace “{}” with “{with}”: {count}", query.pattern())), cx);
+            self.commit(Some(format!("Replace “{pattern}” with “{with}”: {count}")), cx);
         }
         match failed.as_slice() {
             [] => self.notice = None,
@@ -173,7 +220,7 @@ impl Workspace {
     /// Make `edits` in `doc`: through the editor if it's the open
     /// document's prose, otherwise through the project. Returns how many
     /// were made.
-    fn apply_replacements(
+    pub(super) fn apply_replacements(
         &mut self,
         doc: &DocRef,
         edits: &[Replacement],
@@ -184,6 +231,13 @@ impl Workspace {
             return Err("Switch to Editing to replace text.".into());
         }
         if !self.open_is(doc) {
+            if matches!(doc, DocRef::Note(_))
+                && let Some(result) = self.in_other_pane(cx, |ws, cx| {
+                    ws.open_is(doc).then(|| ws.apply_replacements(doc, edits, window, cx))
+                }).flatten()
+            {
+                return result;
+            }
             let old_note = match doc {
                 DocRef::Note(path) | DocRef::NoteFolder(path) => NotePath::page_path(path),
                 DocRef::Scene(_)
@@ -201,12 +255,21 @@ impl Workspace {
             }
             return Ok(n);
         }
+        if let DocRef::Note(path) = doc {
+            let current = self.open_search_doc(cx).ok_or("The page is no longer open.")?;
+            current.check_page_edits(edits)?;
+            let path = NotePath::page_path(path).ok_or("Invalid page path.")?;
+            self.project.check_note_on_disk(&path).map_err(|e| e.to_string())?;
+        }
         let (prose, fields): (Vec<&Replacement>, Vec<&Replacement>) =
-            edits.iter().partition(|e| e.field == Field::Prose);
+            edits.iter().filter(|edit| edit.found != edit.with).partition(|e| e.field == Field::Prose);
+        let count = prose.len() + fields.len();
         if !fields.is_empty() {
             // A sheet's fields, a note's, a record's, or a scene's title:
             // saved, changed in the project, and shown again.
-            self.save_now(cx);
+            if !self.save_to_leave(cx) {
+                return Err("Couldn't save the open document.".into());
+            }
             let old_note = match doc {
                 DocRef::Note(path) => NotePath::page_path(path),
                 DocRef::Scene(_)
@@ -224,8 +287,12 @@ impl Workspace {
             {
                 self.note_moved(&old, &new_path, cx);
             }
-            let focused = self.prose_editor(cx).is_some_and(|editor| editor.read(cx).is_focused(window, cx));
-            self.reopen(focused, window, cx);
+            // A text page follows its rename in place. Reopening a repaired
+            // page here would hide its header and shift the remaining ranges.
+            if !matches!(self.pane.open.as_ref().map(|open| &open.doc), Some(Doc::Note(super::doc::NoteDoc::Text(_)))) {
+                let focused = self.prose_editor(cx).is_some_and(|editor| editor.read(cx).is_focused(window, cx));
+                self.reopen(focused, window, cx);
+            }
         }
         if !prose.is_empty() {
             let editor = self.prose_editor(cx).ok_or("the open document has no prose")?;
@@ -235,7 +302,7 @@ impl Workspace {
                 return Err("the text changed since the search".into());
             }
         }
-        Ok(edits.len())
+        Ok(count)
     }
 
     fn suggesting_in(&self, doc: &DocRef, cx: &App) -> bool {
