@@ -78,9 +78,11 @@ fn show_empty_types_is_kept(cx: &mut TestAppContext) {
         listed(&workspace, vcx),
         ["Characters", "Events", "Locations", "World", "Timeline", "Knowledge Matrix"]
     );
+    assert!(workspace.read_with(vcx, |ws, _| ws.language_field().is_none()));
     vcx.update(|window, cx| window.dispatch_action(Box::new(ToggleEmptyTypes), cx));
     vcx.run_until_parked();
     assert!(listed(&workspace, vcx).len() > 6);
+    assert!(workspace.read_with(vcx, |ws, _| ws.language_field().is_some()));
     assert!(UiStateStore::at(state.clone()).load().show_empty_types);
 
     let (workspace, vcx) = open(cx, &root, UiStateStore::at(state.clone()));
@@ -193,4 +195,29 @@ fn schema_show_when_empty_overrides_default_visibility() {
     let reopened = Project::open(&root).unwrap();
     assert!(rows(&reopened, "", false).contains(&"Races".to_owned()));
     assert!(!rows(&reopened, "", false).contains(&"Events".to_owned()));
+}
+
+#[gpui::test]
+fn proofreading_stages_a_new_language(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = new_novel(dir.path());
+    let (workspace, cx) = open(cx, &root, UiStateStore::none());
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.on_toggle_empty_types(&ToggleEmptyTypes, window, cx);
+        ws.add_word_to_language_lexicon("Velaborg", window, cx);
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(workspace.read_with(cx, |ws, _| ws.project.entities_of(&slug("language")).is_empty()));
+    cx.simulate_input("Aelish");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let project = Project::open(&root).unwrap();
+    let entries = project.entities_of(&slug("language"));
+    assert_eq!(entries.len(), 1);
+    let meta = entries.first().unwrap().meta();
+    assert_eq!(meta.name, "Aelish");
+    assert!(meta.field("lexicon").unwrap().to_string().contains("Velaborg"));
 }

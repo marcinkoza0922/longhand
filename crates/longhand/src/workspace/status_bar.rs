@@ -241,6 +241,10 @@ impl Workspace {
                     .child(message)
                     .when_some(detail, |this, detail| this.tooltip(crate::keys::tip(detail)))
             }))
+            .when(self.checks.undo.is_some() && self.info.as_ref().is_some_and(|(msg,_)| msg.as_ref()=="Ignored here"), |bar| {
+                bar.child(Button::new("undo-ignore").ghost().xsmall().label("Undo")
+                    .on_click(cx.listener(|ws, _, _, cx| ws.undo_ignore(cx))))
+            })
             .when(undo, |bar| bar.child(div().flex_none().debug_selector(|| "undo-binder".into()).child(
                 Button::new("undo-binder").ghost().xsmall().label("Undo")
                     .tooltip(crate::keys::tooltip("Undo binder change", &super::binder_undo::UndoBinder, cx))

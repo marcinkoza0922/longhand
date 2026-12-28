@@ -16,6 +16,7 @@ use crate::{Error, Project, Result, Slug};
 mod codex;
 mod combine;
 mod files;
+mod proofreading;
 
 pub use codex::EntityUses;
 

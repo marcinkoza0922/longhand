@@ -19,6 +19,7 @@ type Key = (Document, TextSlot);
 
 #[derive(Default)]
 pub(in crate::workspace) struct Checks {
+    pub(in crate::workspace) undo: Option<(Document, String)>,
     profile: Option<Arc<Profile>>,
     styles: Vec<(StyleSettings, Arc<Checker>)>,
     base: Model,
@@ -161,8 +162,8 @@ impl Workspace {
         }));
     }
 
-    fn update_editor_checkers(&self, cx: &mut Context<Self>) {
-        let languages = !self.language_entries().is_empty();
+    pub(in crate::workspace) fn update_editor_checkers(&self, cx: &mut Context<Self>) {
+        let languages = self.language_field().is_some();
         for open in self.panes().filter_map(|p| p.open.as_ref()) {
             let update = |editor: &Entity<crate::editor::SceneEditor>, checker, cx: &mut Context<Self>| {
                 editor.update(cx, |e, cx| {

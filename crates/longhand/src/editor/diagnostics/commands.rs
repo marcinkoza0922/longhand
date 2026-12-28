@@ -19,6 +19,8 @@ use crate::picker::{Picker, PickerItem};
 enum Choice {
     Fix(Fix),
     AddToDictionary(String),
+    IgnoreHere(longhand_core::language::Diagnostic),
+    Lexicon(String),
 }
 
 impl SceneEditor {
@@ -50,7 +52,7 @@ impl SceneEditor {
 
     /// Ask for `word` to be added to a Language entry's lexicon.
     pub(super) fn add_to_language_lexicon(&mut self, word: &str, cx: &mut Context<Self>) {
-        if word.is_empty() {
+        if word.is_empty() || !self.diagnostics.has_languages {
             return;
         }
         self.hide_card(cx);
@@ -131,22 +133,17 @@ impl SceneEditor {
         let mut choices: Vec<(Choice, PickerItem)> = (diagnostic.fixes.iter())
             .map(|fix| (Choice::Fix(fix.clone()), PickerItem::new(fix.label.clone())))
             .collect();
+        choices.push((Choice::IgnoreHere(diagnostic.clone()), PickerItem::new("Ignore here").detail(super::HERE)));
         if diagnostic.kind == DiagnosticKind::Spelling
             && let Some(word) = self.text.get(diagnostic.range.clone()).map(str::to_owned)
         {
-            let item = PickerItem::new(format!("Add “{word}” to dictionary"));
-            choices.push((Choice::AddToDictionary(word), item));
+            if self.diagnostics.has_languages {
+                choices.push((Choice::Lexicon(word.clone()), PickerItem::new("Add to language lexicon…").detail(super::LEXICON)));
+            }
+            choices.push((Choice::AddToDictionary(word), PickerItem::new("Add to dictionary").detail(super::DICTIONARY)));
         }
-        if choices.len() == 1 {
-            let (choice, _) = choices.remove(0);
-            self.choose(choice, window, cx);
-            return;
-        }
-        if choices.is_empty() {
-            // Nothing to apply: show the message instead.
-            self.show_card(Target::Diagnostic { range: diagnostic.range.clone(), index }, cx);
-            return;
-        }
+        let generation = self.diagnostics.generation;
+        let issue = diagnostic.clone();
         let placeholder = format!("{}: {}", kind_label(diagnostic.kind), diagnostic.message);
         let (choices, items): (Vec<_>, Vec<_>) = choices.into_iter().unzip();
         let this = cx.entity().downgrade();
@@ -158,7 +155,7 @@ impl SceneEditor {
             move |ix, window, cx| {
                 let Some(choice) = choices.get(ix).cloned() else { return };
                 this.update(cx, |this, cx| {
-                    if this.text == text {
+                    if this.text == text && this.diagnostics.generation == generation && this.diagnostics.diagnostics.contains(&issue) {
                         this.choose(choice, window, cx);
                     }
                 }).ok();
@@ -170,6 +167,8 @@ impl SceneEditor {
 
     fn choose(&mut self, choice: Choice, window: &mut Window, cx: &mut Context<Self>) {
         match choice {
+            Choice::IgnoreHere(issue) => self.ignore_here(&issue, cx),
+            Choice::Lexicon(word) => self.add_to_language_lexicon(&word, cx),
             Choice::Fix(fix) => self.apply_fix(&fix, window, cx),
             Choice::AddToDictionary(word) => self.add_to_dictionary(&word, cx),
         }
@@ -210,6 +209,21 @@ impl SceneEditor {
         self.ignore_diagnostic(&rule, &text, cx);
     }
 
+    pub(super) fn ignore_here(&mut self, issue: &longhand_core::language::Diagnostic, cx: &mut Context<Self>) {
+        if !self.diagnostics.diagnostics.contains(issue) { return; }
+        let Some(quote) = self.text.get(issue.range.clone()) else { return };
+        cx.emit(SceneEditorEvent::IgnoreHere {
+            issue: issue.clone(), quote: quote.to_owned(),
+            revision: longhand_core::story::stale::prose_hash(&self.text),
+        });
+    }
+
+    fn on_ignore_here(&mut self, _: &super::IgnoreHere, _: &mut Window, cx: &mut Context<Self>) {
+        if let Some(issue) = self.diagnostic_at_cursor(cx).and_then(|ix| self.diagnostics.diagnostics.get(ix)).cloned() {
+            self.ignore_here(&issue, cx);
+        }
+    }
+
     /// Handlers for this module's commands.
     pub(in crate::editor) fn diagnostic_actions(div: Div, cx: &mut Context<Self>) -> Div {
         div.on_action(cx.listener(Self::on_next_diagnostic))
@@ -217,6 +231,7 @@ impl SceneEditor {
             .on_action(cx.listener(Self::on_fix_diagnostic))
             .on_action(cx.listener(Self::on_add_word))
             .on_action(cx.listener(Self::on_add_word_to_lexicon))
+            .on_action(cx.listener(Self::on_ignore_here))
             .on_action(cx.listener(Self::on_ignore_diagnostic))
     }
 }

@@ -49,6 +49,8 @@ pub(super) const NOTE_CONTEXT: &str = "Note";
 
 const NAME_DETAIL: &str = "Name (the file's name too)";
 
+mod proofreading;
+
 impl Workspace {
     /// The notes' commands, on the workspace's root element.
     pub(super) fn note_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -99,6 +101,7 @@ impl Workspace {
                         cards,
                         |body, cx| {
                             body.set_links(Some(links.clone()), cx);
+                            body.set_has_languages(self.language_field().is_some());
                             body.set_checker(checker.clone(), cx);
                         },
                         window,
@@ -115,9 +118,11 @@ impl Workspace {
         if let NoteDoc::Text(editor) = &doc {
             editor.update(cx, |body, cx| {
                 body.set_links(Some(links), cx);
+                body.set_has_languages(self.language_field().is_some());
                 body.set_checker(checker, cx);
             });
         }
+        self.load_note_decisions(&path, &doc, cx);
         self.install_visit(OpenDoc { target, doc: Doc::Note(doc), _subscription: subscription }, arrival, window, cx);
     }
 
@@ -151,6 +156,7 @@ impl Workspace {
             SceneEditorEvent::AddToLanguageLexicon(word) => {
                 self.add_word_to_language_lexicon(word, window, cx)
             }
+            SceneEditorEvent::IgnoreHere { issue, quote, revision } => self.ignore_note(editor, issue, quote, revision, cx),
             SceneEditorEvent::IgnoreDiagnostic { rule, text } => self.ignore_diagnostic(rule, text, cx),
             // Comments and findings are about scenes.
             SceneEditorEvent::TitleChanged(_)
@@ -186,6 +192,7 @@ impl Workspace {
             EntitySheetEvent::AddToLanguageLexicon(word) => {
                 self.add_word_to_language_lexicon(word, window, cx)
             }
+            EntitySheetEvent::IgnoreHere { issue, quote, revision } => self.ignore_note(&sheet.read(cx).body().clone(), issue, quote, revision, cx),
             EntitySheetEvent::IgnoreDiagnostic { rule, text } => self.ignore_diagnostic(rule, text, cx),
             EntitySheetEvent::ChooseDate(ix) => self.choose_field_date(sheet, *ix, window, cx),
             EntitySheetEvent::PreviewAt(point) => self.preview_sheet_at(sheet, point.clone(), cx),

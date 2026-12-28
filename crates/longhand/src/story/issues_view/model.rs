@@ -64,6 +64,7 @@ impl Group {
 pub struct Model {
     pub stages: HashMap<Scope, longhand_core::levels::Stage>,
     pub rows: Vec<Rc<Row>>,
+    pub ignored: Vec<Rc<Row>>,
     pub problems: Vec<String>,
     pub scopes: Vec<(Scope, String)>,
     pub previous: Option<Document>,
@@ -200,6 +201,7 @@ pub struct Row {
     pub diagnostic: Option<Diagnostic>,
     pub linked: Option<Rc<Row>>,
     pub has_languages: bool,
+    pub ignored: Option<String>,
     pub stale: Option<StaleItem>,
     pub discussion: Vec<(String, String)>,
     pub evidence: Vec<String>,

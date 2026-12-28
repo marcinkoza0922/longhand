@@ -147,3 +147,5 @@ It opens a grid of bundled icons with a name search ("Search icons"). The first
 row offers people, places, ships, swords and books. Enter selects the
 highlighted icon. **Use general icon** removes the choice. An unknown name
 stays in the type file until a new choice is made and draws the general icon.
+
+When Languages is visible and has a Lexicon field, **Add to language lexicon…** opens a new Language sheet with the flagged term. The writer supplies the name before saving.

@@ -38,6 +38,8 @@ pub(super) struct RevisionLayer {
     /// it started, and the marks its edits touched.
     step: Option<u64>,
     step_start: MarkSnapshot,
+    decisions: Vec<longhand_core::annotation::Ignored>,
+    retired: HashMap<u64, Vec<longhand_core::annotation::Ignored>>,
     touched: Vec<String>,
     /// Mark changes that are undo steps, by the step's id.
     history: HashMap<u64, MarkChange>,
@@ -157,12 +159,13 @@ impl SceneEditor {
     /// Before a batch of edits: start a new undo step's record if the edits
     /// went to a new one.
     pub(super) fn begin_revision_edits(&mut self, replay: bool, cx: &App) {
-        if replay || !self.annotations.enabled() {
+        if replay {
             return;
         }
         let step = self.state.read(cx).last_undo_step();
         if step.is_none() || step != self.revision.step {
             self.revision.step = step;
+            self.revision.decisions = self.annotations().ignored().to_vec();
             self.revision.step_start = self.annotations.annotations.revision_marks();
             self.revision.touched.clear();
         }
@@ -176,6 +179,11 @@ impl SceneEditor {
     /// After a batch of edits: finish a revert, and record what the undo
     /// step did to the marks.
     pub(super) fn end_revision_edits(&mut self, replay: bool) {
+        if !replay && let Some(step) = self.revision.step {
+            let retired: Vec<_> = self.revision.decisions.iter().filter(|i|
+                !self.annotations().ignored().iter().any(|current| current.id == i.id)).cloned().collect();
+            if !retired.is_empty() { self.revision.retired.insert(step, retired); }
+        }
         if replay || !self.annotations.enabled() {
             return;
         }
@@ -199,6 +207,12 @@ impl SceneEditor {
     /// back as they were before or after it. The text is already as it was.
     pub(super) fn revision_history_replayed(&mut self, event: &InputHistoryEvent, cx: &mut Context<Self>) {
         self.revision.step = None;
+        if let Some(retired) = self.revision.retired.get(&event.step) {
+            let mut current = self.annotations().ignored().to_vec();
+            current.retain(|i| !retired.iter().any(|old| old.id == i.id));
+            if event.undo { current.extend(retired.iter().cloned()); }
+            self.set_ignored(current, cx);
+        }
         let Some(change) = self.revision.history.get(&event.step) else { return };
         let marks = if event.undo { &change.before } else { &change.after };
         let text = &self.text;

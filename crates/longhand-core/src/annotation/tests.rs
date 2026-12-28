@@ -403,3 +403,59 @@ fn big_scene_attaches_after_shifts_and_small_edits() {
         assert_eq!(got.cloned(), Some(want));
     }
 }
+
+#[test]
+fn ignore_one_occurrence_through_edits_and_reopen() {
+    use crate::language::{Diagnostic, DiagnosticKind};
+    use crate::review::TextSlot;
+    let text = "“bad bad”";
+    let mut issue = Diagnostic {
+        range: 7..10, rule: "Spell".into(), kind: DiagnosticKind::Spelling,
+        message: String::new(), fixes: vec![],
+    };
+    let mut set = SceneAnnotations::default();
+    let slot = TextSlot::Notes;
+    assert!(set.ignore(&slot, text, &issue, "bad"));
+    assert!(!set.ignore(&slot, text, &issue, "bad"));
+    assert!(!set.ignore(&slot, text, &issue, "old"));
+    issue.rule = "Other".into();
+    assert!(set.ignore(&slot, text, &issue, "bad"));
+    assert_eq!(set.iter().count(), 0);
+    assert_eq!(set.orphans().count(), 0);
+    let mut reopened = SceneAnnotations::parse(&set.to_jsonl(text)).0;
+    reopened.attach(text);
+    assert_eq!(reopened.ignored().len(), 2);
+    reopened.apply_edit(0..0, 2);
+    assert_eq!(reopened.ignored()[0].range(), 9..12);
+    reopened.apply_edit(9..12, 0);
+    reopened.apply_edit(9..9, 3);
+    assert!(reopened.is_empty());
+    for edge in [7, 10] {
+        let mut changed = set.clone();
+        changed.apply_edit(edge..edge, 1);
+        changed.check_ignored(&slot, &text.replace("bad”", "bads”").replace(" bads", if edge == 7 {" sbad"} else {" bads"}));
+        assert!(changed.is_empty());
+    }
+    set.apply_edit(8..9, 1);
+    assert!(set.is_empty());
+}
+
+#[test]
+fn repeated_paragraphs_require_context_after_external_edits() {
+    use crate::language::{Diagnostic, DiagnosticKind};
+    use crate::review::TextSlot;
+    let paragraph = format!("{} bad {}\n", "a".repeat(40), "b".repeat(40));
+    let text = paragraph.repeat(3);
+    let start = paragraph.len() + 41;
+    let issue = Diagnostic {
+        range: start..start+3, rule: "Spell".into(), kind: DiagnosticKind::Spelling,
+        message: String::new(), fixes: vec![],
+    };
+    let mut set = SceneAnnotations::default();
+    assert!(set.ignore(&TextSlot::Notes, &text, &issue, "bad"));
+    let mut reopened = SceneAnnotations::parse(&set.to_jsonl(&text)).0;
+    reopened.attach(&text);
+    assert_eq!(reopened.ignored().first().unwrap().range(), issue.range);
+    reopened.attach(&paragraph.repeat(2));
+    assert!(reopened.is_empty());
+}

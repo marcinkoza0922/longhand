@@ -96,6 +96,16 @@ impl Project {
         }
         let (from, to) = (self.note_file(path), self.note_file(&new));
         fs::rename(&from, &to).map_err(|e| Error::io(&from, e))?;
+        for note in self.notes.notes.keys() {
+            let Some(destination) = note.moved(path, &new) else { continue };
+            let old = self.root().join(Self::note_decision_path(note));
+            if !old.is_file() { continue; }
+            let next = self.root().join(Self::note_decision_path(&destination));
+            if let Some(dir) = next.parent() {
+                fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
+            }
+            fs::rename(&old, &next).map_err(|e| Error::io(&old, e))?;
+        }
         let moved = |p: NotePath| p.moved(path, &new).unwrap_or(p);
         self.notes.folders = std::mem::take(&mut self.notes.folders).into_iter().map(moved).collect();
         self.notes.notes = std::mem::take(&mut self.notes.notes).into_iter().map(|(p, note)| (moved(p), note)).collect();
@@ -113,6 +123,9 @@ impl Project {
             remove_file_if_exists(&file)?;
         }
         let gone = |p: &NotePath| p == path || p.is_in(path);
+        for note in self.notes.notes.keys().filter(|p| gone(p)) {
+            remove_file_if_exists(&self.root().join(Self::note_decision_path(note)))?;
+        }
         self.notes.folders.retain(|p| !gone(p));
         self.notes.notes.retain(|p, _| !gone(p));
         Ok(())

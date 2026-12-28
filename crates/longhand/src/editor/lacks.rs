@@ -41,11 +41,12 @@ impl SceneEditor {
             "scene_editor::NextDiagnostic" | "scene_editor::PreviousDiagnostic" => {
                 (!issues.is_empty(), "where there are spelling or grammar issues")
             }
-            "scene_editor::FixDiagnostic" => {
+            "scene_editor::FixDiagnostic" | "scene_editor::IgnoreHere" => {
                 (self.diagnostics.index_at(at).is_some(), "on a spelling or grammar issue")
             }
             "scene_editor::AddWordToDictionary" | "scene_editor::AddWordToLanguageLexicon" => {
                 let word = self.diagnostics.index_at(at).is_some() || word_at(&self.text, at).is_some();
+                let word = word && (name != "scene_editor::AddWordToLanguageLexicon" || self.diagnostics.has_languages);
                 (word, "on a word")
             }
             "scene_editor::IgnoreDiagnostic" => {

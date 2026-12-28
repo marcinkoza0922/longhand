@@ -190,7 +190,7 @@ impl Workspace {
         let title = meta.title.clone();
         let chapter = self.project.scene_parent(&id).map(|s| s.title.clone());
         let styles = longhand_core::draft::effective_styles(&self.project.manifest.styles);
-        let has_languages = !self.language_entries().is_empty();
+        let has_languages = self.language_field().is_some();
         let editor = cx.new(|cx| {
             SceneEditor::new_with(scene.prose(), crate::editor::ProseKind::Formatted, window, cx, |editor, window, cx| {
                 editor.share_palette(self.palette.clone(), cx);
@@ -246,6 +246,15 @@ impl Workspace {
                 SceneEditorEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
                 SceneEditorEvent::AddToLanguageLexicon(word) => {
                     this.add_word_to_language_lexicon(word, window, cx)
+                }
+                SceneEditorEvent::IgnoreHere { issue, quote, revision } => {
+                    let id = this.panes().find_map(|p| {
+                        let open = p.open.as_ref()?;
+                        matches!(&open.doc,Doc::Scene(e) if e==editor).then(||open.scene_id().cloned()).flatten()
+                    });
+                    if let Some(id) = id {
+                        this.ignore_here(longhand_core::review::Document::Scene(id), issue, quote, revision, cx);
+                    }
                 }
                 SceneEditorEvent::IgnoreDiagnostic { rule, text } => this.ignore_diagnostic(rule, text, cx),
                 SceneEditorEvent::Focused

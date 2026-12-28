@@ -270,7 +270,7 @@ impl IssuesView {
             }
         }
         if row.diagnostic.is_some() {
-            body = body.child(check_buttons(row,writable,cx,|_,row,action,cx|cx.emit(Event::Proofread(row,action))));
+            body = body.child(check_buttons(row,writable,false,cx,|_,row,action,cx|cx.emit(Event::Proofread(row,action))));
         }
         if !writable {
             body = body.child(

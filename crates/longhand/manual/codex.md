@@ -46,6 +46,13 @@ reparented or deleted. You can hide or show their built-in fields, add custom
 fields, and create **subtypes** underneath them (such as *Ship* under Vehicle
 or *Spell* under Magic).
 
+### Add a word from a spelling issue
+
+When **Languages** is visible, choose **Add to language lexicon…** on a
+misspelling. Enter a name in **New Language** and edit the proposed word in
+**Lexicon**. Save to create the entry and accept the spelling. To add a word
+to a language you already have, open its entry and edit **Lexicon** there.
+
 ### Types with no entries
 <!-- keywords: empty types, hidden types, where are items, factions, concepts, missing type -->
 

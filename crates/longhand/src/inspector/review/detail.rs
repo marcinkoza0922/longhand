@@ -267,6 +267,7 @@ impl Inspector {
                 body = body.child(issues_view::check_buttons(
                     row,
                     row.summary.availability != Availability::Unreadable,
+                    true,
                     cx,
                     |_, row, action, cx| cx.emit(InspectorEvent::Proofread(row, action)),
                 ));
@@ -341,13 +342,13 @@ impl Inspector {
                     .child(div().text_xs().text_color(c.muted).child(author.clone()))
                     .child(text.clone());
             }
-            actions = actions.child(
-                Button::new("show-issues")
+            if row.ignored.is_none() { actions = actions.child(
+                Button::new("show-issues").flex_1().min_w(px(122.))
                     .small()
                     .outline()
                     .label("Show in Issues")
                     .on_click(cx.listener(move |_, _, _, cx| cx.emit(InspectorEvent::ShowInIssues(key.clone())))),
-            );
+            ); }
         }
         let jump = if let Some(mark) = &item.mark {
             mark.offset.map(|_| InspectorEvent::Annotation(AnnotationRequest::Jump(mark.id.clone())))
@@ -356,7 +357,7 @@ impl Inspector {
         };
         if item.passages.is_empty() && let Some(jump) = jump {
             actions = actions.child(
-                Button::new("jump")
+                Button::new("jump").flex_1().min_w(px(122.))
                     .small()
                     .outline()
                     .label("Jump to")

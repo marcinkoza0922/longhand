@@ -275,6 +275,7 @@ impl EntitySheet {
                     | SceneEditorEvent::Finding(_)
                     | SceneEditorEvent::AddToDictionary(_)
                     | SceneEditorEvent::AddToLanguageLexicon(_)
+                    | SceneEditorEvent::IgnoreHere { .. }
                     | SceneEditorEvent::IgnoreDiagnostic { .. }
                     | SceneEditorEvent::BoundaryUp
                     | SceneEditorEvent::BoundaryDown => {}
@@ -291,6 +292,9 @@ impl EntitySheet {
                     SceneEditorEvent::Changed => EntitySheetEvent::Changed,
                     SceneEditorEvent::AddToDictionary(word) => EntitySheetEvent::AddToDictionary(word.clone()),
                     SceneEditorEvent::AddToLanguageLexicon(word) => EntitySheetEvent::AddToLanguageLexicon(word.clone()),
+                    SceneEditorEvent::IgnoreHere { issue, quote, revision } => EntitySheetEvent::IgnoreHere {
+                        issue: issue.clone(), quote: quote.clone(), revision: revision.clone(),
+                    },
                     SceneEditorEvent::IgnoreDiagnostic { rule, text } => {
                         EntitySheetEvent::IgnoreDiagnostic { rule: rule.clone(), text: text.clone() }
                     }

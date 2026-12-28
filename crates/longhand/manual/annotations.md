@@ -283,7 +283,7 @@ the kind, so color is never the only sign.
 
 Rest the mouse on an underline to see what's wrong and up to four fixes;
 click one to apply it. A misspelling also has **Add to dictionary**; a
-grammar, punctuation or style issue has **Ignore**, which silences that
+grammar, punctuation or style issue has **Ignore in this project**, which silences that
 exact phrasing for that rule in the project. Right-click an issue for the
 same choices.
 
@@ -295,11 +295,16 @@ From the keyboard:
 | **Previous spelling or grammar issue** | {scene_editor::PreviousDiagnostic} |
 | **Fix spelling or grammar issue…** | {scene_editor::FixDiagnostic} |
 | **Add word to dictionary** | {scene_editor::AddWordToDictionary} |
-| **Ignore grammar or style issue** | {scene_editor::IgnoreDiagnostic} |
+| **Ignore here** | {scene_editor::IgnoreHere} |
+| **Ignore in this project** | {scene_editor::IgnoreDiagnostic} |
 
 **Fix spelling or grammar issue…** works on the problem at the cursor: it
-lists every fix (and **Add to dictionary** for a misspelling), or applies
-the only one there is. **Add word to dictionary** takes the misspelled word
+lists the fixes and **Ignore here**. Choose **Ignore here** to hide one issue
+until you change or remove the marked text. Longhand remembers your choice
+when you reopen the project. Use **Undo** in the status bar or open **Review**,
+choose **Show ignored issues** and select **Stop ignoring**.
+
+**Add word to dictionary** takes the misspelled word
 at the cursor, or the word under it.
 
 Click **Spelling and grammar** in the status bar or press
@@ -340,8 +345,9 @@ Names and aliases of your entries are never flagged: the Codex is part of
 the dictionary. Words and alternate forms stored in a **Language** entry's
 **Lexicon** field (under **Codex › Languages**) are also accepted by the
 spell checker without auto-linking in prose. Right-click a misspelled word
-and choose **Add “word” to language lexicon…** to file a conlang word or
-idiom directly into a Language entry.
+and choose **Add to language lexicon…** to open **New Language**. Enter a
+name, edit the word in **Lexicon** and save. To see this action when Languages
+is empty, turn on **Show empty types** or show the type in the Codex settings.
 
 For one-off real-world foreign words, uncommon surnames and house spellings,
 words you add with **Add to dictionary** go into the project's `longhand.toml`:
@@ -362,7 +368,7 @@ enabled_rules = ["OxfordComma"]
 - `enabled_rules`: rules to turn on, including the ones below that are off
   by default. If a rule is in both lists, it is off.
 - `ignored`: specific issues to silence, each with a `rule` and the exact
-  flagged `text`. **Ignore** adds an entry here.
+  flagged `text`. **Ignore in this project** adds an entry here.
 
 A rule name Harper doesn't know is ignored.
 

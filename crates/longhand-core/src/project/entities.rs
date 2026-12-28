@@ -42,6 +42,10 @@ impl Project {
     /// Create an entity of type `kind` named `name`, with an id derived from
     /// the name (unique across all entities). Written as `human`.
     pub fn create_entity(&mut self, kind: &Slug, name: &str) -> Result<Slug> {
+        self.create_entity_with_fields(kind, name, Default::default())
+    }
+
+    pub fn create_entity_with_fields(&mut self, kind: &Slug, name: &str, fields: std::collections::BTreeMap<String, serde_json::Value>) -> Result<Slug> {
         let name = name.trim();
         if name.is_empty() {
             return Err(Error::Invalid("an entry needs a name".into()));
@@ -51,6 +55,7 @@ impl Project {
         let base = Slug::from_title(name).unwrap_or_else(|| Slug::new("entity").expect("valid"));
         let id = Slug::unique(base, |s| self.entity_id_taken(s));
         let mut meta = EntityMeta::new(id.clone(), kind.clone(), name);
+        meta.extra = fields;
         populate_name_parts(&mut meta, &ty);
         let entity = EntityFile::new(meta, "")?;
         let dir = self.root.join(entity::CODEX_DIR).join(plural.as_str());
@@ -144,6 +149,7 @@ impl Project {
         }
         *entity = updated;
         self.reattach_entry(&id);
+        self.clean_entry_decisions(&id)?;
         self.rebuild_events();
         if names_changed {
             self.rebuild_mentions();
@@ -413,6 +419,10 @@ impl Project {
         remove_file_if_exists(&path)?;
         self.entities.remove(id);
         self.reattach_entry(id);
+        if self.entry_annotations(id).is_some_and(crate::annotation::SceneAnnotations::is_empty) {
+            remove_file_if_exists(&self.entry_feedback_path(id))?;
+            self.entry_feedback.remove(id);
+        }
         self.rebuild_events();
         self.rebuild_mentions();
         Ok(())

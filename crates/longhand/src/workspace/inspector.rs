@@ -131,6 +131,8 @@ impl Workspace {
             inspector.set_scene_review(scene_review);
             inspector.set_comparisons(comparisons);
             inspector.set_subject(subject, cards, window, cx);
+            inspector.set_ignored_rows(self.story_doc.feedback.ignored.iter()
+                .filter(|r|r.summary.locations.iter().any(|loc|Some(&loc.document)==doc.as_ref())).cloned().collect());
             inspector.set_feedback(feedback,annotations,fields,status,problems,cx);
         });
     }

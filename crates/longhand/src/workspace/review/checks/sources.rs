@@ -107,7 +107,7 @@ impl Workspace {
         let mut errors = Vec::new();
         let mut total = 0;
         let mut documents = HashSet::new();
-        let has_languages = !self.language_entries().is_empty();
+        let has_languages = self.language_field().is_some();
         let mut slots = std::mem::take(&mut self.checks.slots);
         for (key, slot) in &mut slots {
             let doc = key.0.clone();
@@ -124,6 +124,17 @@ impl Workspace {
                         for diagnostic in found {
                             let mut row = self.check_row(key, slot, diagnostic);
                             row.has_languages = has_languages;
+                            let live = self.panes().filter_map(|p| p.open.as_ref()).find_map(|open| match (&doc, &open.doc) {
+                                (Document::Scene(id), Doc::Scene(editor)) if open.scene_id() == Some(id) => Some(editor.read(cx).annotations()),
+                                (Document::Entry(id), Doc::Entity(sheet)) if sheet.read(cx).id() == id => Some(sheet.read(cx).body().read(cx).annotations()),
+                                _ => None,
+                            });
+                            let notes = live.or_else(|| match &doc {
+                                Document::Scene(id) => Some(self.project.saved_annotations(id)),
+                                Document::Entry(id) => self.project.entry_annotations(id),
+                            });
+                            row.ignored = notes.and_then(|n| n.ignored().iter()
+                                .find(|i| i.matches(&key.1, &slot.text, diagnostic))).map(|i| i.id.clone());
                             finish(&mut slot.rows, row);
                         }
                     }
@@ -144,7 +155,10 @@ impl Workspace {
             }
         }
         for slot in slots.values() {
-            model.rows.extend(slot.rows.iter().cloned());
+            for row in &slot.rows {
+                if row.ignored.is_some() { model.ignored.push(row.clone()); }
+                else { model.rows.push(row.clone()); }
+            }
         }
         self.checks.slots = slots;
         for index in self.checks.base.rows.len()..model.rows.len() {

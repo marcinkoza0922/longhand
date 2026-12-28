@@ -10,12 +10,15 @@ pub(crate) enum Proofread {
     Dictionary,
     Lexicon,
     Ignore,
+    Here,
+    Stop,
     Review,
 }
 
 pub(crate) fn check_buttons<T: 'static>(
     row: &Rc<Row>,
     writable: bool,
+    compact: bool,
     cx: &Context<T>,
     send: fn(&mut T, Rc<Row>, Proofread, &mut Context<T>),
 ) -> Div {
@@ -26,12 +29,22 @@ pub(crate) fn check_buttons<T: 'static>(
         let row = row.clone();
         Button::new(id)
             .small()
+            .when(compact, |b| b.w_full())
             .outline()
             .label(label)
             .disabled(!writable && !matches!(action, Proofread::Review))
-            .on_click(cx.listener(move |this, _, _, cx| send(this, row.clone(), action.clone(), cx)))
+            .on_click(
+                cx.listener(move |this, _, _, cx| send(this, row.clone(), action.clone(), cx)),
+            )
     };
     let mut body = v_flex().gap_2().child(diagnostic.rule.clone());
+    if row.ignored.is_some() {
+        return body.child(button(
+            "stop".into(),
+            "Stop ignoring".into(),
+            Proofread::Stop,
+        ));
+    }
     if row.linked.is_some() {
         return body.child(button(
             "review-suggestion".into(),
@@ -46,27 +59,42 @@ pub(crate) fn check_buttons<T: 'static>(
             Proofread::Apply(fix.clone()),
         ));
     }
+    body = body.child(
+        button("here".into(), "Ignore here".into(), Proofread::Here)
+            .tooltip(crate::editor::diagnostics::HERE),
+    );
     let tools = if diagnostic.kind == DiagnosticKind::Spelling {
         h_flex()
+            .when(compact, |line| line.flex_col())
             .flex_wrap()
             .gap_1()
-            .child(button(
-                "dictionary".into(),
-                "Add to dictionary".into(),
-                Proofread::Dictionary,
-            ))
+            .child(
+                button(
+                    "dictionary".into(),
+                    "Add to dictionary".into(),
+                    Proofread::Dictionary,
+                )
+                .tooltip(crate::editor::diagnostics::DICTIONARY),
+            )
             .when(row.has_languages, |line| {
-                line.child(button(
-                    "lexicon".into(),
-                    "Add to language lexicon…".into(),
-                    Proofread::Lexicon,
-                ))
+                line.child(
+                    button(
+                        "lexicon".into(),
+                        "Add to language lexicon…".into(),
+                        Proofread::Lexicon,
+                    )
+                    .tooltip(crate::editor::diagnostics::LEXICON),
+                )
             })
     } else {
         h_flex().child(
-            button("ignore".into(), "Ignore in this project".into(), Proofread::Ignore)
-                .tooltip("Ignore this rule on the same wording throughout the project"),
+            button(
+                "ignore".into(),
+                "Ignore in this project".into(),
+                Proofread::Ignore,
+            )
+            .tooltip(crate::editor::diagnostics::PROJECT),
         )
     };
-    body.child(tools)
+    body.child(tools.mt_1())
 }

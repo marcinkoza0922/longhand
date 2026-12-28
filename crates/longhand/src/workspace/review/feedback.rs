@@ -350,6 +350,7 @@ impl Workspace {
             diagnostic: None,
             linked: None,
             has_languages: false,
+            ignored: None,
             stale: None,
             discussion: Vec::new(),
             evidence: Vec::new(),

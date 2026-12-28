@@ -39,6 +39,9 @@ impl SceneEditor {
             self.follow_edit(range.clone(), new_len);
             self.findings.edited(&range, new_len);
             self.diagnostics.edited(range, new_len);
+            if !self.annotations().ignored().is_empty() {
+                self.annotations.annotations.check_ignored(&longhand_core::review::TextSlot::Notes, &after.to_string());
+            }
             if ix + 1 < edits.len() {
                 before = after.to_string().into();
             }
@@ -56,6 +59,7 @@ impl SceneEditor {
         if read_state {
             self.text = self.text(cx).into();
         }
+        self.annotations.annotations.check_ignored(&longhand_core::review::TextSlot::Notes, &self.text);
         self.resolved_runs.take();
         self.toolbar_state = None;
         cx.notify();

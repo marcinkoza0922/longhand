@@ -151,3 +151,5 @@ by scene or project and offers color changes and removal.
 The [project palette](../improvements/custom-colors/README.md) supplies
 display names. Group marks by stored color identity and preserve existing
 RGB Gold and legacy names when accepting an unchanged choice.
+
+A writer’s `ignored-proofreading` line stores a UUID, text slot, rule, diagnostic kind and exact anchor. Its sidecar identifies the document. Notes use `annotations/notes/<note path>.jsonl`. These lines have no feedback status or replies.

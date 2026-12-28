@@ -61,7 +61,7 @@ impl Workspace {
         let links = self.links(None);
         let annotations = self.project.annotations(scene_id);
         let checker = self.scene_checker(scene_id);
-        let has_languages = !self.language_entries().is_empty();
+        let has_languages = self.language_field().is_some();
         let passages = self.project.scene_passages(scene_id);
         let finding_cards = Rc::new(self.finding_cards(&passages));
         let styles = longhand_core::draft::effective_styles(&self.project.manifest.styles);
@@ -94,6 +94,7 @@ impl Workspace {
                 SceneEditorEvent::AddToLanguageLexicon(word) => {
                     this.add_word_to_language_lexicon(word, window, cx)
                 }
+                SceneEditorEvent::IgnoreHere { issue, quote, revision } => this.ignore_here(doc.clone(), issue, quote, revision, cx),
                 SceneEditorEvent::IgnoreDiagnostic { rule, text } => this.ignore_diagnostic(rule, text, cx),
                 SceneEditorEvent::DiagnosticsChanged => {this.review_dirty=true;cx.notify();}
                 SceneEditorEvent::AnnotationsChanged => this.editor_annotations_changed(window, cx),

@@ -26,6 +26,8 @@ use std::{collections::HashMap, rc::Rc};
 pub(super) struct Review {
     pub groups: Rc<Groups>,
     fields: Vec<String>,
+    ignored: Vec<Rc<crate::story::issues_view::Row>>,
+    show_ignored: bool,
     status: Option<String>,
     problems: Vec<String>,
     folded: HashMap<Fold, bool>,
@@ -89,6 +91,10 @@ impl Inspector {
     #[cfg(test)]
     pub(crate) fn saved_feedback_rows(&self) -> &[Rc<crate::story::issues_view::Row>] {
         &self.feedback
+    }
+
+    pub(crate) fn set_ignored_rows(&mut self, rows: Vec<Rc<crate::story::issues_view::Row>>) {
+        self.review.ignored = rows;
     }
 
     pub(crate) fn set_feedback(
@@ -178,6 +184,22 @@ impl Inspector {
                     .child(status.clone())
                     .into_any_element(),
             );
+        }
+        if !self.review.ignored.is_empty() {
+            rows.push(Button::new("show-ignored").small().ghost()
+                .label(if self.review.show_ignored { "Hide ignored issues" } else { "Show ignored issues" })
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.review.show_ignored = !this.review.show_ignored;
+                    cx.notify();
+                })).into_any_element());
+            if self.review.show_ignored {
+                for row in &self.review.ignored {
+                    rows.push(v_flex().gap_1().child(row.title.clone())
+                        .child(crate::story::issues_view::check_buttons(row, true, true, cx,
+                            |_, row, action, cx| cx.emit(super::InspectorEvent::Proofread(row, action))))
+                        .into_any_element());
+                }
+            }
         }
         for problem in &self.review.problems {
             rows.push(
