@@ -178,11 +178,11 @@ Reading mode includes written, placed scenes and respects collation exclusions. 
 ## Splitting and merging scenes
 <!-- keywords: divide a scene, cut in two, join scenes, combine scenes, break up a long scene -->
 
-**Split scene here** ({workspace::SplitScene}) makes two scenes of one: the text after the cursor becomes a new scene, right after this one in the chapter. It is in the **Edit** menu and the editor's right-click menu. The new scene has the same status and point of view, and the same title with a number, such as "Arrival 2", so rename it when you know what it is. If there is a scene break at the cursor, it goes.
+**Split file** ({workspace::SplitScene}) makes two scenes of one: the text after the cursor becomes a new scene, right after this one in the chapter. It is in the **Edit** menu and the editor's right-click menu. The new scene has the same status and point of view, and the same title with a number, such as "Arrival 2", so rename it when you know what it is. If there is a scene break at the cursor, it goes.
 
-**Merge with next scene…** ({workspace::MergeWithNextScene}) does the opposite: it adds the next scene of the chapter to the end of this one, and asks whether to put a scene break between them. It is in the **Edit** menu and the right-click menu of a scene in the binder. The scene keeps its own title and details, and takes from the other what it lacks: the synopses are joined, their goals added up, and it is in the threads of both.
+In **Edit** or the binder’s right-click menu, choose **Merge with previous file…** ({workspace::MergeWithPreviousFile}) or **Merge with next file…** ({workspace::MergeWithNextScene}). Both open the [same preview as dragging one document onto another](structure.md#combining-documents). Choose **Prepend** to put the neighbour’s text first or **Append** to put it last. The selected file keeps its title. Choose **Create folder** to keep the files separate.
 
-The same [metadata rules](structure.md#combining-documents) apply to merging with the next scene. Resolve conflicting points of view, locations or times first. If the statuses differ, choose one for the combined scene.
+The same [metadata rules](structure.md#combining-documents) apply to both commands. Resolve conflicting points of view, locations or times first. If the statuses differ, choose one for the combined scene.
 
 Nothing that belongs to the text is lost:
 

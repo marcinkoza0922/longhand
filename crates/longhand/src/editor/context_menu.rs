@@ -155,7 +155,7 @@ impl SceneEditor {
         }
         // Only scenes have annotations.
         if annotations && !prose.scene && can_split(&self.text, at) {
-            scene.push(("Split scene here".into(), Box::new(SplitScene)));
+            scene.push(("Split file".into(), Box::new(SplitScene)));
         }
         let mut groups = vec![fixes];
         if self.suggesting() && !self.read_only {

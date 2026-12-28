@@ -5,7 +5,7 @@ A novel in Longhand is made of **scenes**. Each scene is an HTML file. You can w
 ## Scenes
 <!-- keywords: metadata, properties, document -->
 
-Open a scene by selecting it in the [binder](structure.md#the-binder) or with **Go to scene…** ({picker::Scenes}). Create one with {workspace::NewScene}: it goes after the selected scene, at the end of the selected chapter, or at the end of the manuscript. When a scene turns out to be two, put the cursor where the second begins and choose [**Split scene here**](planning.md#splitting-and-merging-scenes) from the **Edit** menu.
+Open a scene by selecting it in the [binder](structure.md#the-binder) or with **Go to scene…** ({picker::Scenes}). Create one with {workspace::NewScene}: it goes after the selected scene, at the end of the selected chapter, or at the end of the manuscript. When a scene turns out to be two, put the cursor where the second begins and choose [**Split file**](planning.md#splitting-and-merging-scenes) from the **Edit** menu.
 
 The chapter and scene title scroll with the page. Click the title to edit
 it and press Enter to return to the prose. The title is optional. If you leave
@@ -247,7 +247,7 @@ Right-click in the text, or press the `Menu` key or {scene_editor::ShowContextMe
 - **Add comment…** on the selection or the word;
 - In the Codex section, **Add “name” to Codex…** and **Another name for…** on the selection or a word that isn't linked (see [From a name in your prose](codex.md#from-a-name-in-your-prose)), **Link to entry…**, **Don't link here**, **Go to entry** and **Open entry to the side** on a name (see [Link overrides](annotations.md#link-overrides)). Feedback commands (**Suggest change…**, **Report issue…**, **Add to issue…**) are in **More** on the editorial toolbar and in the **Story** menu.
 - **Cut** and **Copy** when there is a selection, and **Paste**;
-- [**Split scene here**](planning.md#splitting-and-merging-scenes), with text before and after the cursor.
+- [**Split file**](planning.md#splitting-and-merging-scenes), with text before and after the cursor.
 
 Only what applies is listed: a Codex entry's prose takes no comments, and a word that isn't a name offers no **Go to entry**. Each item shows its key.
 

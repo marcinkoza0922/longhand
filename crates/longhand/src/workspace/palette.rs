@@ -185,7 +185,9 @@ impl Workspace {
                 (moves, "on a scene, a section or a note")
             }
             "workspace::SplitScene" => (self.split_place(cx).is_some(), SPLIT_NEEDS),
-            "workspace::MergeWithNextScene" => (self.merge_pair(cx).is_some(), MERGE_NEEDS),
+            "workspace::MergeWithNextScene" => (self.merge_pair(false, cx).is_some(), MERGE_NEEDS),
+            "workspace::MergeWithPreviousFile" => (self.merge_pair(true, cx).is_some(), MERGE_NEEDS),
+            "workspace::ConsolidateFolder" => (self.folder_combination(cx) == Some(true), "on a manuscript folder with compatible files"),
             "workspace::MoveNote" => {
                 let has = self.selected_in_notes(cx).is_some() || self.target_note(cx).is_some();
                 (has, "on a note or a folder of Notes")

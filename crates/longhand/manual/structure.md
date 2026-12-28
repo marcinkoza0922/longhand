@@ -15,7 +15,7 @@ The manuscript is scenes in chapters, and chapters, if you like, in parts. You b
 | Change its ID | **Change ID…** ({workspace::ChangeItemId}) |
 | Move it earlier or later | **Move item up** ({workspace::MoveItemUp}) and **Move item down** ({workspace::MoveItemDown}) |
 | Move a scene to another chapter, or a chapter to another part | Choose **Move to…** ({workspace::MoveTo}) and select a destination. The item goes at the end. |
-| Make two scenes of one, or one of two | **Split scene here** ({workspace::SplitScene}) and **Merge with next scene…** ({workspace::MergeWithNextScene}); see [Splitting and merging scenes](planning.md#splitting-and-merging-scenes) |
+| Make two scenes of one, or one of two | **Split file** ({workspace::SplitScene}) and **Merge with previous file…** or **Merge with next file…** ({workspace::MergeWithNextScene}); see [Splitting and merging scenes](planning.md#splitting-and-merging-scenes) |
 | Delete the selected scene, chapter or part | **Delete…** ({workspace::DeleteItem}) |
 
 Or use the pointer: the [**+** on a row](#adding-from-the-binder) adds to it, and scenes, chapters and parts can be [dragged](#dragging).
@@ -229,7 +229,7 @@ Drop a document on the middle of another document to preview both reading orders
 
 Choose **Create folder** to keep both documents separate, with the target first. This also works when their details differ.
 
-Right-click a folder containing only documents and choose **Consolidate folder…** to preview them in binder order. **Consolidate** replaces the folder with one document named after it. Empty folders and folders with subfolders skip this command.
+Select a manuscript folder and choose **Story → Manuscript → Combine Folder into One File…** or right-click it and choose **Consolidate folder…**. Preview the documents in binder order, then choose **Consolidate** to replace the folder with one file named after it. The Story command is greyed out for empty folders, folders with subfolders and documents with conflicting details.
 
 Use these commands for fragments of one scene. Each of **POV**, **Location** and **Time** must agree wherever set. A blank inherits the shared value. Resolve differences and any time relative to a fragment being combined before continuing. Longhand joins synopses, combines threads and asks which status to use if they differ.
 
@@ -240,7 +240,7 @@ Press **Ctrl+Z** in the binder or choose **Undo** in the status bar to reverse t
 Right-click a row for its commands. The menu leaves your current page in place. **Open in right pane** or **Open in left pane** opens the item [in the other pane](getting-started.md#two-documents-side-by-side). Each folder offers only the **New** commands for the roles or entry type it can contain, along with **Rename…**, **Move to…**, **Edit … schema…** and **Delete…**.
 
 - **Manuscript** offers **New document…**, **New folder…**, **Collate…**, and links to **Corkboard**, **Outline**, **Threads** and **Continuous draft**.
-- A placed folder or document offers **Exclude from draft** / **Include in draft**, **Collation hint…**, **Convert to folder** (on documents), **Rename…**, **Move to…**, **Merge with next document…** (on documents) and **Delete…**.
+- A placed folder or document offers **Exclude from draft** / **Include in draft**, **Collation hint…**, **Convert to folder** (on documents), **Rename…**, **Move to…**, **Merge with previous file…** and **Merge with next file…** (on documents) and **Delete…**.
 - **Codex** offers **New entry…**, **Manage schemas…** and **Show empty types**. A Codex type or subtype offers **New \<type\>…**, **Edit … schema…** (and **Delete…** on subtypes; **Events** also offers **Open timeline**). An entry offers **Rename…**, **Change type…**, **Edit … schema…**, **Move to Notes…** and **Delete…**. **Timeline** and **Knowledge Matrix** offer quick shortcuts to open their view or create an event or fact.
 - **Editorial** includes **Issues** below the scrolling tree.
 - The rows of **Notes** have [their own commands](notes.md#making-and-arranging-notes).

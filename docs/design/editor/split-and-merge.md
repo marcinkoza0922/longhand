@@ -3,7 +3,7 @@
 A scene that turns out to be two, or two that turn out to be one. By cutting
 and pasting, the comments and marks on the moved text were orphaned.
 
-## Split scene here
+## Split file
 
 The text after the cursor becomes a new scene, right after this one in its
 section (an unplaced scene's stays unplaced). In the Edit menu and the
@@ -14,36 +14,25 @@ editor's context menu; no key, as it is rare.
 - A scene break at the cursor goes, since the scenes' own boundary takes its
   place. There must be text on both sides of the cursor.
 
-## Merge with next scene…
+## Merge with previous or next file…
 
-Joins a scene with the next one in its section, with a scene break between
-them or without (it asks, in a [picker](../ui/keymaps.md)). In the Edit menu,
-and in the binder's menu on a scene; it also works on the scene selected on
-the [corkboard or in the outline](../ui/views/manuscript.md), and stays
-there.
+Edit and the binder menu open the same preview as [dropping a document onto another](../ui/binder.md#dragging). The selected file keeps its identity. Prepend puts the neighbour first and Append puts it last. Both join the text at a paragraph boundary. Create folder keeps both files separate.
 
-- The first scene's details stay. The second's fill in what it lacks;
-  synopses are joined in reading order, goals added up and threads united.
-  The writer chooses one status when they differ.
-- **One scene.** Across all fragments, each nonblank POV, location and
-  saved timeline placement must agree. A time relative to a fragment in
-  the selection needs resolving first. The same rules apply to [binder
-  combinations](../ui/binder.md#dragging). Grouping keeps separate metadata.
-- **Only within a section.** The next scene over a chapter's boundary would
-  move text between chapters, which is better done by moving the scene first.
+- The commands use adjacent files in the same section or sibling files without headings. On the corkboard or in the outline the writer stays there.
+- Synopses are joined in reading order, goals added up and threads united. The writer chooses one status when they differ.
+- Each nonblank POV, location and saved timeline placement must agree. Resolve any time relative to a fragment in the selection first.
+- Story → Manuscript → Combine Folder into One File… appears for manuscript folders. It uses the binder’s consolidation preview and is disabled when the folder is empty, contains subfolders or has incompatible documents.
 
 ## What goes with the text
 
 [Planning fields](../improvements/manuscript-fields.md) stay on the first
-scene on a split. When both scenes have different values for one field,
-the writer chooses one answer before the merge. Escape cancels the merge.
-References in other scenes and sections follow the remaining scene.
+scene on a split. References in other scenes and sections follow the remaining scene.
 
 - **Annotations and findings' passages** go to the scene their text is in,
   anchored anew. One over the split stays with the first scene.
 - **Footnote definitions** go with their references, to both scenes if both
   refer to one. On a merge, labels that clash are renumbered.
-- **What refers to a merged scene** refers to the first one afterwards:
+- **What refers to a merged scene** refers to the selected one afterwards:
   events shown in it, changes of knowledge anchored to it, times relative to
   it, link targets.
 - **After a split, they stay with the first scene**, and so does a passage
@@ -63,5 +52,5 @@ References in other scenes and sections follow the remaining scene.
 
 The files are `longhand-core`'s: `scene/compose.rs` cuts and joins the text
 and says where each place went, `annotation/scenes.rs` takes the annotations
-along, and `project/split_merge.rs` the rest. `workspace/split_merge.rs` has
+along, and `project/split_merge.rs` the rest. `workspace/split_merge.rs` and `workspace/binder_panel/combine.rs` have
 the commands.

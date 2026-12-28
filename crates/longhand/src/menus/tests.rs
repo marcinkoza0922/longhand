@@ -90,6 +90,23 @@ fn every_menu_has_its_own_letter() {
 }
 
 #[gpui::test]
+fn folder_combination_requires_a_compatible_folder(cx: &mut TestAppContext) {
+    init(Preset::Standard, cx);
+    cx.update(|cx: &mut App| {
+        for state in [None, Some(false), Some(true)] {
+            cx.set_global(super::MenuToggles { folder_combination: state, ..Default::default() });
+            let menus = build(Options { project: true, mnemonics: false }, cx);
+            let manuscript = submenu(find(&menus, "Story"), "Manuscript");
+            let enabled = manuscript.items.iter().find_map(|item| match item {
+                MenuItem::Action { name, disabled, .. } if name.as_ref() == "Combine Folder into One File…" => Some(!disabled),
+                _ => None,
+            });
+            assert_eq!(enabled, state);
+        }
+    });
+}
+
+#[gpui::test]
 fn the_menus_follow_the_design(cx: &mut TestAppContext) {
     init(Preset::Standard, cx);
     cx.update(|cx: &mut App| {
@@ -326,6 +343,7 @@ fn view_toggles_reflect_menu_toggles_and_typewriter(cx: &mut TestAppContext) {
             typewriter: false,
             has_cuts: false,
             two_panes: false,
+            ..Default::default()
         });
         assert_eq!(checked(cx), ["Binder *", "Bottom Panel *", "Navigation Controls *", "Reading Mode *"]);
 
@@ -342,6 +360,7 @@ fn view_toggles_reflect_menu_toggles_and_typewriter(cx: &mut TestAppContext) {
             typewriter: true,
             has_cuts: false,
             two_panes: false,
+            ..Default::default()
         });
         assert_eq!(checked(cx), ["Inspector *", "Navigation Controls *", "Focus Mode *", "Typewriter Scrolling *"]);
     });

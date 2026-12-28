@@ -7,7 +7,7 @@ use longhand_core::levels::Levels;
 
 use super::super::{
     DeleteItem, DismissFinding, EditEntityType, EditStructure, MakeFolder, ManageSchemas,
-    MergeWithNextScene, MoveNote, MoveTo, MoveToCodex, MoveToGroup, MoveToNotes, NewCalendar, NewEvent, NewFinding,
+    MergeWithNextScene, MergeWithPreviousFile, MoveNote, MoveTo, MoveToCodex, MoveToGroup, MoveToNotes, NewCalendar, NewEvent, NewFinding,
     OpenCollate, OpenCorkboard, OpenIssues, OpenItem, OpenKnowledge, OpenOutline, OpenReading, OpenThreads,
     OpenTimeline, OpenToSide, RenameItem, ReopenFinding, ResolveFinding, SetHint, SetNoteTemplate, ToggleEmptyTypes,
     ToggleExcluded, TrackCodexFact, Workspace,
@@ -164,7 +164,8 @@ fn row_menu(
             } else {
                 menu
             };
-            menu.menu("Merge with next document…", Box::new(MergeWithNextScene))
+            let menu = menu.menu("Merge with previous file…", Box::new(MergeWithPreviousFile));
+            menu.menu("Merge with next file…", Box::new(MergeWithNextScene))
                 .separator()
                 .menu("Delete…", Box::new(DeleteItem))
         }
