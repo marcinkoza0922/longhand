@@ -172,7 +172,50 @@
     },
     {
       "title": "Capture and revisit local excerpts, finish desktop search and verify recovery, accessibility and compatibility end to end (R1–R25)",
-      "tasks": []
+      "tasks": [
+        {
+          "title": "Browse saved excerpts alongside Attachments and reveal a selected quotation and its original source in either pane.",
+          "requirements": [1, 2, 14, 15, 17, 18, 19, 20, 21, 24, 25],
+          "tests": "Open fixture bookmarks in both roots with and without attachments. Exercise panels.rs eligibility, the inspector and Show excerpts from More, Edit and the palette. Hide empty groups, respect a hidden inspector on return and keep ordinary and damaged pages unchanged. Check capture order, quotation cues, hosts, distinct focus and selection, arrows, Enter, click and Escape. Select identical passages by ID and verify full selectable inert text, address and optional attribution in a scrollable detail. Refresh or switch panes without leaking selection to another page. Instrument a near-1 MiB collection for virtualized rows, bounded previews, selected-only detail and zero render I/O.",
+          "manual": "Describe Show excerpts, list navigation, snapshot details and inspector visibility in notes.md and keyboard.md. Align sections/notes.md and inspector guidance."
+        },
+        {
+          "title": "Capture a plain-text passage with the current source from Add excerpt… and reveal the newly saved ID, even for repeated passages.",
+          "requirements": [1, 3, 4, 14, 15, 17, 18, 19, 20, 21, 24, 25],
+          "tests": "Drive More, Edit and palette from both roots with the inspector hidden. Show the source, focus an empty Excerpt * field, read no clipboard on open and accept only deliberate plain-text paste or typing. Check Enter, Ctrl+Enter, Save, Cancel, Unicode, LF normalization, whitespace, literal markup and no smart punctuation. Reject blank, NUL, invalid source, either URL overflow and one byte over the inclusive 64 KiB passage or 1 MiB escaped header limits. Keep input and suggest a shorter passage or another page. Exercise bookmark_origin and save_bookmark with Change::Add, pending observations, repeated text, double submit, failed flush, full disk, stale pane or header, concurrent refresh and post-write failure. For identical captures compare the focused ID with the new UUID in the verified file after each Save. Use AfterBookmarkWrite to replace the page before verification and assert no focus on a competing record or replay of the addition. Verify the exact snapshot, intact prose undo and safe retry after a failed write.",
+          "manual": "Add a keyboard capture example in notes.md and keyboard.md. Explain local snapshots versus observations, limits, correction by new capture, retry and offline use. Check file-formats/README.md against saved examples."
+        },
+        {
+          "title": "Copy an excerpt or its saved address and review that snapshot’s destination before opening it in the browser.",
+          "requirements": [1, 3, 4, 9, 17, 18, 19, 20, 21, 25],
+          "tests": "Capture at A, edit the page source to B and select an A excerpt beside a dirty draft. Check focused actions by pointer and keyboard. Copy excerpt writes exactly the full plain passage. Copy web address in detail and editor/web/review.rs writes only A’s supplied spelling. Check selectable long URLs, ASCII host, original spelling, fragments and timestamps. Repeat R4 boundary fixtures after reopen in both roots, including normalization that shortens input and Unicode expansion. Use TestAppContext and a counting handler to verify one confirmed serialized A, zero launches on selection, Cancel, stale ID, page or project changes, invalid records or overflow. Check offline copy, detectable failure, retry and unchanged dates, History and drafts.",
+          "manual": "Distinguish excerpt, page and observation link actions in notes.md. Explain fragments, manual copy fallback, clipboard privacy and the limits of browser handoff in notes.md and files.md."
+        },
+        {
+          "title": "Delete only the confirmed excerpt after recording the complete previous page in History and retain a useful selection.",
+          "requirements": [1, 14, 15, 18, 19, 20, 21, 22, 25],
+          "tests": "Confirm Delete excerpt… with passage preview, source, what remains and whole-page recovery limits. Exercise Cancel, Escape, first, middle, last and sole IDs, duplicate text and stale confirmations in both panes. Through Change::Delete flush observations and verify the exact History bytes including a just-added passage before idle commit. Inject absent History, omitted page, checkpoint error, external change, write failure and post-write conflict. Preserve unpublished state, reconcile published changes and retry safely once. Verify next or previous focus, return to observations when empty, unchanged source, attachment actions, survivor IDs and editor undo. Restore the deleted snapshot through History.",
+          "manual": "Explain confirmation, selection, checkpoint failures, retry and whole-page restore with current attachments in notes.md and files.md. Update version-control/README.md where needed."
+        },
+        {
+          "title": "Include source details and excerpt snapshots as read-only desktop search fields while preserving replacement safeguards and agent scope.",
+          "requirements": [2, 3, 14, 15, 16, 18, 20, 22, 23, 24, 25],
+          "tests": "Exercise search/corpus.rs and workspace/search.rs with identical paths in both roots, closed pages and live substitutions from both panes. Find and Find in Project distinguish source fields and each excerpt’s text and attribution by ID alongside title and unsaved observations. Check plan_doc, plan_matches, replace_one, apply_replacements and Project::replace_text against structured fields, forged or stale mixed batches and raw damaged headers before writes or renames. Cover unknown versions, missing fence through EOF, cross-boundary regex and formatting-adjusted ranges, live repair and reopen. Assert plan_matches counts protected hits separately and confirmation counts only eligible edits and distinct affected documents after scope filtering. Test protected-only feedback without confirmation, explicit Research scope, totals beyond 5,000 displayed hits and actual History counts. Compare saved header bytes. Use sentinels in MCP exact and fuzzy tests to exclude structured data and Research even from counts and snippets while retaining Notes title, observations, inline links and ordinary raw repair visibility.",
+          "manual": "Update writing.md, notes.md, agents.md and editor/find-replace.md for searchable fields, replacement exclusions, raw repair, Research scope and agent boundaries. Correct generated guidance only if inaccurate."
+        },
+        {
+          "title": "Navigate desktop search results to the matching source detail or exact saved excerpt without opening a website or editing the page.",
+          "requirements": [1, 9, 15, 17, 18, 19, 20, 21, 22, 23, 24, 25],
+          "tests": "Drive open_search_hit from Find and Find in Project by click, Enter and next or previous result. Indicate the matched Unicode range in a long URL, optional detail or multiline quotation, including duplicate passages with different IDs. Cover hidden inspector, open and closed pages, either pane, dirty draft, failed save-to-leave, panel focus, Escape and Back/Forward. Invalidate stale hits after source-only refresh, deletion, move, path reuse or restore. Requery after crossing roots and land on the correct snapshot. Assert zero browser calls, no changed fields or duplicate editors and ordinary prose and repair selection still work.",
+          "manual": "Walk through finding a quotation and its earlier address by keyboard in notes.md, keyboard.md and writing.md. Align result navigation and focus guidance in editor/find-replace.md and UI docs."
+        },
+        {
+          "title": "Verify the harbor research workflow across offline restart, moves, recovery and archives, including accessibility and performance against the base.",
+          "requirements": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25],
+          "tests": "Run the reviewed R1–R25 acceptance cases. Save two identical passages at A and one after a source change, replace observations, restart offline, move the parent across roots and reopen beside a dirty scene. Check IDs, attribution, copy, cancellation and deletion with and without attachments. Repeat the paused A → B → C checkpoint and failed second edit cases in both roots. Verify diffs, rename, binder undo, restore with current attachments, incompatible copy, merge conflict and archive extraction for every history and linked-media combination. Check legacy read-only opens, clean manifests, file counts, exports, mentions and story data. Regress both URL limits, exhausted reference labels and damaged-block counts. Compare typing and navigation with db6621ac on identical plain, scene, 1 MiB link-heavy and adversarial fixtures. Record timings, zero unrelated scans or repaint rescans, one running and one latest pending analysis and stale rejection. Audit cargo xtask shot in light, dark and high contrast at normal and narrow split widths and increased scale. Exercise Standard, Helix and Vim by keyboard and pointer in a real Linux window, including focus order, labels, disabled reasons, controlled handoff, clipboard round trip and offline fallback. Record native evidence and limitations separately from network-free automated tests. Run cargo nextest run --profile agent, cargo xtask lint and cargo lint-rs.",
+          "manual": "Verify the full keyboard walkthrough, menu names, binding placeholders, synonyms and help links using reserved example domains. Reconcile notes.md, keyboard.md, files.md, writing.md, agents.md and export.md with recovery, older-client limitations and sensitive text in Git and archives. Update the Web references roadmap and relevant design index with verified behavior and evidence only."
+        }
+      ]
     }
   ]
 }
