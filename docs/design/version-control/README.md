@@ -27,6 +27,15 @@ snapshot. Recover structured changes through History and prose edits
 through Undo. Creation and all structured writes schedule idle and close
 commits.
 
+Git and project archives include the entire bookmark page, including
+private addresses and quotations. The attachment record travels separately.
+Show a line diff of the complete page. Restore the selected bytes at the
+current path, retaining current attachments. Offer an independent project
+copy for damaged blocks, incompatible page kinds or uncertain identity.
+Merge observations by line and keep each header intact. Require a choice
+when both sides changed the header differently. Validate the selected page
+before installation. Web addresses do not count as linked media.
+
 Commit messages are readable ("Edited 3 scenes: dockside, …").
 Agent commits have the agent as their author, which makes them easy to spot
 and to revert.

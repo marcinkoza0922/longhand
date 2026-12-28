@@ -255,6 +255,29 @@ fn searches() {
 }
 
 #[test]
+fn bookmark_search_respects_page_kind_and_section() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("novel");
+    let mut project = sample_project(&root);
+    let page = "```longhand-web-v1\n{\"url\":\"https://example.test/privatequery\"}\n```\n[Quay](https://example.test/inlineport)";
+    fs::write(root.join("notes/Wharf.md"), page).unwrap();
+    fs::write(root.join("notes/Broken.md"), page.replace("https:", "file:").replace("privatequery", "repairable")
+        .replace("inlineport", "broken")).unwrap();
+    fs::write(root.join("research/Hidden.md"), page.replace("Quay", "SecretQuay")).unwrap();
+    project.refresh();
+    let mut h = Harness::serve(dir, root, project, Options::default());
+    for query in ["Wharf", "inlineport", "repairable"] {
+        let result = h.ok("search", json!({"query":query,"scope":"everything"}));
+        assert!(result.starts_with("1 match in 1 document"), "{result}");
+        assert!(!result.contains("privatequery") && !result.contains("SecretQuay"));
+    }
+    for query in ["privatequery", "SecretQuay", "Hidden.md"] {
+        assert!(h.ok("search", json!({"query":query,"scope":"everything"})).starts_with("No matches"));
+    }
+    assert!(h.ok("search", json!({"query":"inlineport"})).starts_with("No matches"));
+}
+
+#[test]
 fn searches_exactly_with_find_in_projects_options() {
     let mut h = Harness::new();
     let exact = h.ok("search", json!({ "query": "mara", "scope": "manuscript" }));

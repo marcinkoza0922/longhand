@@ -273,6 +273,13 @@ A project archive is the whole project folder in one file, ending in `.longhand.
 - Unchecked (the default), the archive holds the project's files as they are now. The recovered project starts fresh history. It keeps snapshot names, but the earlier drafts are unavailable.
 - Checked, it also holds every version Longhand has committed, so the copy has the whole history.
 
+Every archive includes the current [bookmarks](notes.md#web-reference-pages)
+in Notes and Research, including saved excerpts, observations and attachment
+lists. Check addresses for private query strings and review excerpts before
+sharing. **Include history** also shares earlier versions from Git, including
+details you later removed. You can read saved passages offline. Opening the
+original site requires access to it.
+
 When there are links, turn on **Include linked research files** to package
 the originals as local files in the copy. Check the list before sharing.
 With this option off, reconnect each link on the other computer. Local

@@ -14,7 +14,7 @@ it even after you remove it from the page.
 
 Saving a [web reference page](notes.md#web-reference-pages) writes one
 `.md` file in `notes/` or `research/`. The source details live in a fenced
-block at the start of the file. The page needs no separate item record
+block at the start of the file. The page needs no separate file
 or external file permission. Creating or opening it leaves the project
 format and existing files alone.
 
@@ -223,6 +223,7 @@ otherwise to the project's `author`. Agents' work is committed separately,
 under the agent's name (see [Agents' commits](agents.md#agents-commits)).
 
 ### History
+<!-- keywords: versions, undo, revert, roll back, diff, older version, bookmark, restore, independent copy -->
 
 Before changing a web page’s source details or deleting an excerpt,
 Longhand saves your observations and checks that History holds the entire
@@ -231,7 +232,6 @@ quick succession. If it fails, the source and excerpts stay intact.
 Check that History is available and the page is within the size limit,
 then retry. If the file changed outside Longhand, copy any unsaved
 observations before reloading it.
-<!-- keywords: versions, undo, revert, roll back, diff, older version -->
 
 Choose **History** on the status bar or press {workspace::ShowHistory}
 to open it in the editor area. Press the same keys to go back. History lists
@@ -253,6 +253,11 @@ see the comparison again. The **Snapshots** menu holds both snapshot commands.
 - **Restore this version** ({workspace::RestoreVersion}) restores the open
   document from the selected commit. Longhand saves the current version
   in History first so you can restore it later.
+  For a bookmark, the comparison shows the source and excerpts alongside
+  the observations. Restoring brings back all three at the current path
+  and keeps the current attachments. If the page changed kind, has a
+  damaged block or its identity is uncertain, choose **Open as a copy…**
+  to inspect the earlier project in a separate folder.
 - History follows commits made outside the app, such as an agent's, while
   it is shown. It lists the latest 1,000 commits.
 
@@ -261,7 +266,7 @@ see the comparison again. The **Snapshots** menu holds both snapshot commands.
 
 A title change keeps the same file. After **Change ID…** or a folder move,
 look in **This document** for both paths at the change. **Compared with now**
-uses the current ID. For a research file you can compare sizes and see
+uses the current ID. For a reference file you can compare sizes and see
 whether the contents are identical.
 
 Longhand remembers moves you make in the app. For older commits or moves in a file

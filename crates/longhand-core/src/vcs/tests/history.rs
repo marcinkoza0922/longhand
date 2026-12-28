@@ -4,6 +4,64 @@ use super::*;
 use crate::vcs::history::{self, ChangeKind};
 use crate::vcs::undo::{self, UndoAction};
 
+#[test]
+fn bookmark_restore_follows_parent_move_and_keeps_current_attachments() {
+    use crate::items::{ItemPath, Section};
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("Novel");
+    let mut project = crate::Project::create(&root, "Novel").unwrap();
+    let folder = project.create_note_folder(None, "Maps").unwrap();
+    let page = project.create_note(Some(&folder), "Port", None).unwrap();
+    let mut vcs = Vcs::open_or_init(&root).unwrap();
+    let a = "```longhand-web-v1\n{\"url\":\"https://example.test/a\"}\n```\nFirst";
+    let b = concat!(
+        "```longhand-web-v1\n{\"url\":\"https://example.test/b\"}\n",
+        r#"{"id":"3dc30c85-d183-4a70-b778-4d8a877c99c6","text":"Tide","url":"https://example.test/a"}"#,
+        "\n```\nSecond"
+    );
+    fs::write(project.note_file(&page), a).unwrap();
+    let first = commit(&mut vcs, &author());
+    fs::write(root.join("research/map.bin"), [1]).unwrap();
+    project.refresh();
+    project.attach_files(&page, &[ItemPath::parse("research/map.bin").unwrap()]).unwrap();
+    fs::write(project.note_file(&page), b).unwrap();
+    project.refresh();
+    let second = commit(&mut vcs, &author());
+    let moved = project.move_item(&folder, None, Section::Research).unwrap();
+    commit(&mut vcs, &author());
+    let page = page.moved(&folder, &moved).unwrap();
+    let page = project.rename_note(&page, "Chart").unwrap();
+    commit(&mut vcs, &author());
+    let attached = project.attachments(&page).unwrap();
+    project.detach_file(&page, *attached.first().unwrap()).unwrap();
+    commit(&mut vcs, &author());
+    for (revision, expected) in [(first, a), (second, b)] {
+        assert_eq!(history::restore_document(&root, &revision, &page.to_project()).unwrap(), history::Restoration::Restored);
+        let reopened = crate::Project::open(&root).unwrap();
+        assert_eq!(reopened.note(&page).unwrap().to_text(), expected);
+        assert!(reopened.attachments(&page).unwrap().is_empty());
+        commit(&mut vcs, &author());
+    }
+}
+
+#[test]
+fn bookmark_restore_requires_compatible_valid_pages() {
+    let (_dir, root, mut vcs) = setup();
+    let path = "notes/Port.md";
+    fs::create_dir_all(root.join("notes")).unwrap();
+    let valid = "```longhand-web-v1\n{\"url\":\"https://example.test\"}\n```\nBody";
+    let invalid = valid.replace("https:", "file:");
+    for (before, after) in [("Body", valid), (valid, "Body"), (&invalid, valid), (valid, &invalid)] {
+        fs::write(root.join(path), before).unwrap();
+        vcs.commit_all(None, &author(), &Default::default()).unwrap();
+        let revision = history::head_id(&root).unwrap();
+        fs::write(root.join(path), after).unwrap();
+        commit(&mut vcs, &author());
+        assert_eq!(history::restore_document(&root, &revision, path).unwrap(), history::Restoration::InspectCopy);
+        assert_eq!(fs::read_to_string(root.join(path)).unwrap(), after);
+    }
+}
+
 fn commit(vcs: &mut Vcs, who: &Author) -> String {
     vcs.commit_all(None, who, &Versioning::default()).unwrap().commit.unwrap()
 }

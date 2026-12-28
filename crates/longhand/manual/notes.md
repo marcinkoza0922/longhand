@@ -14,6 +14,8 @@ A bookmark in Notes or Research is a local Markdown page. Its filename gives it 
 
 The page starts with the address as you supplied it and any author, publication or access date you entered. Your observations start empty below those details. You can read and edit the local text offline. Longhand saves the address without visiting the site, looking up a title or downloading a copy.
 
+Move a bookmark or its folder between Notes and Research to keep the page and attachments together. To recover earlier source details or excerpts, use [History](files.md#history). Restoring also replaces your observations and keeps the attachments you have now.
+
 To use a template, move observations to the Codex or combine them with another page, copy the observations into a **New page…** first. If the web reference block is damaged, copy only the text below its closing fence. Repair the block by hand, save and reopen the page.
 
 Longhand disables **Choose note template…**, **Move to Codex…**, **Prepend**, **Append** and **Consolidate folder…** for bookmarks and pages with a damaged web reference block. To group pages, drop one on the middle of the other and choose **Create folder**. Each page keeps its own text and attachments.
@@ -189,7 +191,7 @@ Front matter without a `template`, from another program for example, is shown as
 A Markdown page in Notes or Research can start with a `longhand-web-v1`
 fence. The first line inside holds the source. Each later line holds a
 quotation and the source saved with it. Write your observations below
-the closing fence. Editing those observations leaves the records intact.
+the closing fence. Editing those observations leaves the block intact.
 
 ````markdown
 ```longhand-web-v1
@@ -199,7 +201,7 @@ the closing fence. Editing those observations leaves the records intact.
 Could the ferry leave before lunch?
 ````
 
-Each JSON record needs a URL. You can add a single-line `author` or
+Each JSON object needs a URL. You can add a single-line `author` or
 `publication` and an access date like `"accessed":"2024-02-29"`. Leave
 unused fields out. Give each quotation its own lowercase UUID v4 and
 write line breaks as `\n`. End the closing fence with a newline.
@@ -210,7 +212,7 @@ both as written and after browser encoding.
 
 Longhand shows only your observations in the editor. If the block is
 damaged, you’ll see a file problem and the whole page, including the
-fences. Edit the records by hand. Web actions are unavailable during
+fences. Edit the block by hand. Web actions are unavailable during
 repair. Save, then reopen the page or choose **Reload from disk** if
 offered. A successful repair brings back the observations editor.
 
@@ -225,5 +227,5 @@ overwrite it. Copy your unsaved observations into a separate file outside
 Longhand first. Choose **Reload from disk** to discard the local edits
 and load the changed page. Check the source before pasting your work back.
 
-Use updated clients. Older versions may expose the records to editing,
+Use updated clients. Older versions may expose the block to editing,
 replacement and Notes search or treat Research pages as files.

@@ -125,6 +125,37 @@ fn editor(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> Entity<crate::e
 }
 
 #[gpui::test]
+fn bookmark_history_shows_source_and_excerpt_changes_in_both_roots(cx: &mut TestAppContext) {
+    use crate::history_view::DiffKind;
+    let first = format!("{HEADER}{BODY}");
+    let second = first.replace("extra\":42", "extra\":43").replace("```\r\n[", concat!(
+        r#"{"id":"3dc30c85-d183-4a70-b778-4d8a877c99c6","text":"Tide","url":"https://example.test/old"}"#,
+        "\r\n```\r\n["
+    ));
+    let (_dir, root, ws, cx) = setup(&[("map.md", &first)], cx);
+    fs::write(root.join("research/chart.md"), &first).unwrap();
+    refresh(&ws, cx);
+    ws.update(cx, |ws, cx| assert!(ws.commit_blocking(Some("Before".into()), cx)));
+    for path in ["notes/map.md", "research/chart.md"] {
+        open_item(&ws, BinderRef::Note(NotePath::page_path(path).unwrap()), cx);
+        let doc = ws.read_with(cx, |ws, _| ws.history_doc().unwrap());
+        assert!(matches!(doc.kind, DiffKind::Lines));
+        fs::write(root.join(path), &second).unwrap();
+        refresh(&ws, cx);
+        ws.update(cx, |ws, cx| assert!(ws.commit_blocking(Some("After".into()), cx)));
+        let diff = longhand_core::diff::lines(&first, &second);
+        let lines: Vec<_> = diff.hunks.iter().flat_map(|h| &h.lines).map(|line| line.text()).collect();
+        assert!(lines.iter().any(|line| line.contains("extra\":43")));
+        assert!(lines.iter().any(|line| line.contains("Tide")));
+        let rows = longhand_core::vcs::history::log(&root, Some(path), 10).unwrap().commits;
+        let revision = &rows[1].id;
+        ws.update_in(cx, |ws, window, cx| ws.restore_version(revision, &doc, "then", window, cx));
+        assert_eq!(read(&root, path), first);
+        assert_eq!(text(&ws, cx), BODY);
+    }
+}
+
+#[gpui::test]
 fn web_observations_follow_header_changes_in_both_roots(cx: &mut TestAppContext) {
     let file = format!("{HEADER}{BODY}");
     let (_dir, root, ws, cx) = setup(&[("map.md", &file)], cx);

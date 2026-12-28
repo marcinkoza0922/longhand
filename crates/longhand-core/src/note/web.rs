@@ -16,7 +16,7 @@ pub const MAX_EXCERPT_BYTES: usize = 64 * 1024;
 const OPEN: &str = "```longhand-web-v1";
 const CLOSE: &str = "```";
 
-pub(super) fn reserved(text: &str) -> bool {
+pub(crate) fn reserved(text: &str) -> bool {
     text.starts_with("```longhand-web-v")
 }
 

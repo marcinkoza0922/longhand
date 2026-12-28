@@ -58,7 +58,9 @@ impl Workspace {
             BinderRef::Fact(id) => (self.record_path(RecordKind::Fact, id), DiffKind::Record),
             BinderRef::Thread(id) => (self.record_path(RecordKind::Thread, id), DiffKind::Record),
             BinderRef::Finding(id) => (self.project.finding_path(id), DiffKind::Record),
-            BinderRef::Note(path) if path.is_plain_text() => (self.project.note_file(path), DiffKind::Lines),
+            BinderRef::Note(path) if path.is_plain_text() || self.project.note(path).is_some_and(|n| n.has_web_block()) => {
+                (self.project.note_file(path), DiffKind::Lines)
+            }
             BinderRef::Note(path) => (self.project.note_file(path), DiffKind::Entity),
             BinderRef::Research(path) => (self.project.root().join(path), DiffKind::Research),
             BinderRef::NoteFolder(_) | BinderRef::ResearchFolder(_) => return None,
@@ -202,7 +204,11 @@ impl Workspace {
         };
         let when = full_time(commit.time);
         let title = format!("Restore {} to {when}?", doc.label);
-        let description = "Longhand saves the current version in History before restoring.";
+        let description = if self.project.pages().any(|(path, page)| path.to_project() == doc.path && page.bookmark().is_some()) {
+            "Longhand saves the current version in History first. Restore the source, excerpts and observations here and keep today’s attachments."
+        } else {
+            "Longhand saves the current version in History before restoring."
+        };
         let this = cx.entity().downgrade();
         window.open_alert_dialog(cx, move |alert, _, _| {
             let (this, commit, doc, when) = (this.clone(), commit.id.clone(), doc.clone(), when.clone());
@@ -232,7 +238,7 @@ impl Workspace {
                 window.open_alert_dialog(cx, move |alert, _, _| {
                     let (this, revision, name) = (this.clone(), revision.clone(), name.clone());
                     alert.confirm().title("Inspect this version in a copy?")
-                        .description("Longhand couldn't verify the current ID and references. Nothing was replaced. You can open the whole project as it was then in a new folder.")
+                        .description("Longhand couldn't match the document’s kind, identity or references. Nothing was replaced. Open the project as it was then in a new folder.")
                         .ok_text("Open as a copy…")
                         .on_ok(move |_, window, cx| {
                             this.update(cx, |ws, cx| ws.copy_revision(revision.clone(), name.clone(), window, cx)).ok();

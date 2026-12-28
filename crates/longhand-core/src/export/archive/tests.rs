@@ -75,7 +75,15 @@ fn portable_links_preserve_ids_and_exclude_media_from_history() {
     let path = crate::items::ItemPath::parse("research/audio.ogg").unwrap();
     let mut index = Index::read(&root).unwrap();
     let id = index.identify(&root, &path, Some(Storage::Linked)).unwrap();
-    let page = project.create_note(None, "Page", None).unwrap();
+    let page = project.create_research_page(None, "Page", None).unwrap();
+    let bookmark = concat!(
+        "```longhand-web-v1\r\n",
+        r#"{"url":"HTTPS://example.test/port","extra":12345678901234567890}"#, "\r\n",
+        r#"{"id":"3dc30c85-d183-4a70-b778-4d8a877c99c6","text":"Tide","url":"https://example.test/old"}"#,
+        "\r\n```\r\nObservation\r\n"
+    );
+    fs::write(project.note_file(&page), bookmark).unwrap();
+    project.refresh();
     project.attach_files(&page, &[path]).unwrap();
     commit(&root, "Attached recording");
     let record = format!("item-links/{id}.toml");
@@ -92,12 +100,17 @@ fn portable_links_preserve_ids_and_exclude_media_from_history() {
             write_prepared(&root, &archive, &dest.with_extension("tmp"), "Novel", options, packaged, fs::File::sync_all).unwrap();
             unpack(&archive, &dest).unwrap();
             let reopened = Project::open(&dest).unwrap();
+            let restored = reopened.note(&page).unwrap();
+            assert_eq!(restored.to_text(), bookmark);
+            assert_eq!(restored.prose(), "Observation\r\n");
+            assert_eq!(restored.bookmark().unwrap().excerpts().first().unwrap().id, "3dc30c85-d183-4a70-b778-4d8a877c99c6");
             assert_eq!(reopened.attachments(&page).unwrap(), [id]);
             let index = Index::read(&dest).unwrap();
             let storage = if include_linked { Storage::Local } else { Storage::Linked };
             assert_eq!(index.record(id).unwrap().storage, Some(storage));
             assert_eq!(dest.join("research/audio.ogg").is_file(), include_linked);
             let head = crate::vcs::history::head_id(&dest).unwrap();
+            assert_eq!(crate::vcs::history::file_at(&dest, &head, &page.to_project()).unwrap().unwrap(), bookmark.as_bytes());
             assert!(crate::vcs::history::file_at(&dest, &head, "research/audio.ogg").unwrap().is_none());
         }
     }

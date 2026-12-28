@@ -139,6 +139,34 @@ fn independent_paragraphs_move_and_edit_and_both_parents_survive() {
 }
 
 #[test]
+fn bookmark_merge_keeps_headers_whole_and_rejects_invalid_incoming_urls() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("Novel");
+    let project = Project::create(&root, "Novel").unwrap();
+    commit(&root, "Initial");
+    let repo = gix::open(&root).unwrap();
+    let path = "research/Map.md";
+    let original = "```longhand-web-v1\n{\"url\":\"https://example.test/a\"}\n```\nBody";
+    let local = original.replace("/a", "/b");
+    let incoming = original.replace("```\nBody", concat!(
+        r#"{"id":"3dc30c85-d183-4a70-b778-4d8a877c99c6","text":"Tide","url":"https://example.test/a"}"#,
+        "\n```\nBody"
+    ));
+    let entry = |text: &str| Some((EntryKind::Blob, repo.write_blob(text).unwrap().detach()));
+    let combine = |other: &str| combine::combine(&repo, path, entry(original), entry(&local), entry(other)).unwrap();
+    let conflict = combine(&incoming);
+    assert_eq!(conflict.local, entry(&local));
+    assert_eq!(conflict.incoming, entry(&incoming));
+    let combined = combine(&original.replace("Body", "New"));
+    assert_eq!(combined.local, entry(&local.replace("Body", "New")));
+    assert_eq!(combined.incoming, combined.local);
+    let mut tree = files(&repo, repo.head_id().unwrap().detach()).unwrap();
+    tree.insert(path.into(), entry(&incoming.replace("https:", "file:")).unwrap());
+    let error = validate::project(&repo, &tree, project.manifest.id).unwrap_err();
+    assert!(error.to_string().contains("Map.md"), "{error}");
+}
+
+#[test]
 fn conflicting_edits_require_choices_and_keep_uncontested_changes() {
     if !remote::git_available() {
         return;

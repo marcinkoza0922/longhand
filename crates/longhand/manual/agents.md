@@ -110,6 +110,13 @@ Through `longhand mcp`, an agent can:
   types and entries, which entries each scene mentions, comments and
   suggestions, the timeline, the knowledge tracker, the threads, the
   issues, and full-text search.
+
+  With `scope` set to `everything`, exact search includes Notes titles and
+  observations, including links you wrote there. A valid bookmark’s saved
+  source and excerpts stay out of search. A damaged block is searchable
+  as raw text. Moving a page into Research removes it from agent search.
+  Moving it back into Notes makes it searchable again. Fuzzy search covers
+  scenes and Codex entries.
 - **Write the Codex**: create and change entries (including time-spanned
   `changes` over dates, events, or scenes) and types. `read_entry` and
   `list_entries` can also resolve entries at a specific `at_scene`,

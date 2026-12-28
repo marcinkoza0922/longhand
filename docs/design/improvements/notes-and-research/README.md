@@ -90,14 +90,14 @@ and autosave apply.
   the press serial for clipboard ownership. The Wayland paste check
   returned the previous clipboard contents.
 
-### Bookmark work still to come
+### Bookmark pages
 
-Add a URL as a standalone bookmark with a writer-chosen title and space
-for observations. Consider paste on a folder alongside **Add web page…**.
-Keep author, publication and access date optional. Let writers distinguish
-a saved excerpt from their own text and return to its source even after
-editing the page. Save excerpts locally. Writers choose titles without
-fetching them. No embedded browser or automatic web archive.
+Bookmarks use the [page format](../../file-formats/README.md#web-references-in-pages)
+in both roots. The filename supplies the title. Each excerpt keeps its own
+source snapshot. [History](../../version-control/README.md) restores the
+complete page at its current path and keeps current attachments. Archives
+include the page independently of history and linked media. Writers choose
+titles without fetching them. No embedded browser or automatic web archive.
 
 ### Rules for both roots
 
