@@ -46,6 +46,10 @@ Choose **More › Show excerpts**, **Edit › Show excerpts** or search for “q
 
 Scroll through the full passage and select text in the quotation or the saved address. Links and Markdown in a quotation appear as plain text. The address and any author, publication and access date come from the time you saved that passage, even if you later changed the page source.
 
+From the passage, press Tab twice to reach **Copy excerpt**. Press Enter to copy the full passage as plain text. Tab again for **Copy web address** and once more for **Open in browser…**. These use the excerpt’s saved address. The page controls use the current source. For a link in your observations, use the link’s own menu.
+
+Check the host and address before choosing **Open in browser**. The address includes any timestamp and fragment such as `#map`. A changed site may show a different passage. Longhand sends the address to the default handler and receives no confirmation. If nothing opens, copy the address and paste it into a browser later. If copying fails, select the text and press Ctrl+C. Clipboard history may retain private passages and addresses.
+
 Choose **More** beside the page title for **Attach file…**, **Show in folder** and the file path and size. When the page has attachments, **Show attachments** opens the inspector. You can keep the inspector hidden while writing.
 
 Move a bookmark or its folder between Notes and Research to keep the page and attachments together. To recover earlier source details or excerpts, use [History](files.md#history). Restoring also replaces your observations and keeps the attachments you have now.

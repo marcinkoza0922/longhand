@@ -11,6 +11,12 @@ address** and **Copy bookmark source address** include the query string on your 
 keeps it in project text, and Git history and project archives can retain
 it even after you remove it from the page.
 
+**Copy excerpt** puts the entire passage on the clipboard. **Copy web
+address** includes the original spelling and any fragment. Clipboard
+managers may keep or sync both. You can select the text and press Ctrl+C
+offline. Opening a link sends the encoded address to the default handler.
+Longhand cannot confirm delivery, page load or where a fragment leads.
+
 
 Saving a [web reference page](notes.md#web-reference-pages) writes one
 `.md` file in `notes/` or `research/`. The source details live in a fenced

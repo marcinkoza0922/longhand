@@ -1,6 +1,7 @@
 //! Browse saved quotations in the leading page's inspector.
 
-use gpui_kit::component::input::{Textarea, TextareaState};
+use gpui_kit::component::button::Button;
+use gpui_kit::component::input::{IndentInline, OutdentInline, Textarea, TextareaState};
 use gpui_kit::component::{ActiveTheme as _, StyledExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -17,10 +18,26 @@ struct Page {
 }
 
 struct Detail {
+    actions: [FocusHandle; 3],
+    snapshot: Excerpt,
     quote: Entity<TextareaState>,
     address: Entity<TextareaState>,
     attribution: String,
+    error: Option<&'static str>,
 }
+
+#[derive(Clone, Copy)]
+enum Action {
+    Passage,
+    Address,
+    Review,
+}
+
+const ACTIONS: [(&str, &str, Action); 3] = [
+    ("excerpt-copy", "Copy excerpt", Action::Passage),
+    ("excerpt-address", "Copy web address", Action::Address),
+    ("excerpt-open", "Open in browser…", Action::Review),
+];
 
 pub(in crate::workspace) struct Browser {
     focus: FocusHandle,
@@ -34,6 +51,10 @@ pub(in crate::workspace) struct Browser {
 
 #[cfg(test)]
 impl Browser {
+    pub fn copy_focused(&self, window: &Window) -> bool {
+        self.detail.as_ref().is_some_and(|d| d.actions.first().is_some_and(|f| f.is_focused(window)))
+    }
+
     pub fn selection(&self) -> &str {
         &self.selected
     }
@@ -152,6 +173,7 @@ impl Workspace {
             .scroll
             .scroll_to_item(index, ScrollStrategy::Nearest);
         if reveal {
+            let snapshot = entry.clone();
             let source = &entry.source;
             let attribution = [&source.author, &source.publication, &source.accessed]
                 .into_iter()
@@ -164,16 +186,78 @@ impl Workspace {
             let address = cx.new(|cx| TextareaState::new(window, cx).rows(3).default_value(url));
             quote.focus_handle(cx).focus(window, cx);
             self.panels.excerpts.detail = Some(Detail {
+                actions: std::array::from_fn(|_| cx.focus_handle()),
+                snapshot,
                 quote,
                 address,
                 attribution,
+                error: None,
             });
+        }
+        cx.notify();
+    }
+
+    fn excerpt_action(
+        &mut self,
+        detail: EntityId,
+        action: Action,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let browser = &self.panels.excerpts;
+        let Some(current) = &browser.detail else { return };
+        if current.quote.entity_id() != detail || browser.page != self.quotations(cx).map(|(page, _)| page) {
+            return;
+        }
+        let id = browser.selected.clone();
+        let entry = self.bookmark_origin(cx).and_then(|origin| {
+            self.check_origin(&origin, cx.entity_id(), cx).ok()?;
+            let entry = origin.excerpt(&id)?;
+            if entry != &current.snapshot {
+                return None;
+            }
+            let address = WebAddress::parse(&entry.source.url).ok()?;
+            Some((entry.text.clone(), address, origin))
+        });
+        let Some((text, address, origin)) = entry else {
+            if let Some(d) = &mut self.panels.excerpts.detail {
+                d.error = Some("The page changed or is unavailable. Check it and retry, or select the text to copy it.");
+            }
+            cx.notify();
+            return;
+        };
+        if let Some(d) = &mut self.panels.excerpts.detail {
+            d.error = None;
+        }
+        match action {
+            Action::Passage => cx.write_to_clipboard(ClipboardItem::new_string(text)),
+            Action::Address => cx.write_to_clipboard(ClipboardItem::new_string(address.supplied().to_owned())),
+            Action::Review => crate::editor::web::review::review_address(
+                address,
+                move |cx| {
+                    let owner = origin.owner.upgrade()?;
+                    let ws = owner.read(cx);
+                    let browser = &ws.panels.excerpts;
+                    if browser.selected != id || browser.detail.as_ref()?.quote.entity_id() != detail {
+                        return None;
+                    }
+                    ws.check_origin(&origin, owner.entity_id(), cx).ok()?;
+                    WebAddress::parse(&origin.excerpt(&id)?.source.url).ok()
+                },
+                window,
+                cx,
+            ),
         }
         cx.notify();
     }
 
     fn excerpt_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let key = event.keystroke.key.as_str();
+        if key == "tab" && let Some(detail) = &self.panels.excerpts.detail {
+            detail.tab(event.keystroke.modifiers.shift, window, cx);
+            cx.stop_propagation();
+            return;
+        }
         if key == "escape" {
             if self.panels.excerpts.detail.take().is_some() {
                 self.panels.excerpts.focus.focus(window, cx);
@@ -314,9 +398,22 @@ impl Workspace {
             .gap_2()
             .child(div().font_semibold().child("Excerpts"));
         if let Some(detail) = &browser.detail {
+            let key = detail.quote.entity_id();
             group = group.child(
                 v_flex()
                     .id("excerpt-detail")
+                    .capture_action(cx.listener(|ws, _: &IndentInline, window, cx| {
+                        if let Some(detail) = &ws.panels.excerpts.detail {
+                            detail.tab(false, window, cx);
+                            cx.stop_propagation();
+                        }
+                    }))
+                    .capture_action(cx.listener(|ws, _: &OutdentInline, window, cx| {
+                        if let Some(detail) = &ws.panels.excerpts.detail {
+                            detail.tab(true, window, cx);
+                            cx.stop_propagation();
+                        }
+                    }))
                     .debug_selector(|| "excerpt-detail".into())
                     .flex_1()
                     .min_h_0()
@@ -334,7 +431,16 @@ impl Workspace {
                     )
                     .when(!detail.attribution.is_empty(), |col| {
                         col.child(div().child(detail.attribution.clone()))
-                    }),
+                    })
+                    .children(detail.error.map(|message| div().text_color(cx.theme().danger).child(message)))
+                    .children(ACTIONS.into_iter().zip(&detail.actions).map(|((id, label, action), focus)| {
+                        div().debug_selector(move || id.into()).child(
+                            Button::new(id).track_focus(focus).outline().w_full().label(label)
+                                .on_click(cx.listener(move |ws, _, window, cx| {
+                                    ws.excerpt_action(key, action, window, cx);
+                                })),
+                        )
+                    })),
             );
         } else {
             let scroll = browser.scroll.clone();
@@ -362,5 +468,23 @@ impl Workspace {
                 )
             })
             .into_any_element()
+    }
+}
+
+impl Detail {
+    fn tab(&self, reverse: bool, window: &mut Window, cx: &mut App) {
+        let mut order = [
+            self.quote.read(cx).focus_handle(cx),
+            self.address.read(cx).focus_handle(cx),
+        ].into_iter().chain(self.actions.iter().cloned()).collect::<Vec<_>>();
+        if reverse {
+            order.reverse();
+        }
+        let mut cycle = order.iter().cycle();
+        if cycle.by_ref().take(order.len()).any(|handle| handle.is_focused(window))
+            && let Some(next) = cycle.next()
+        {
+            next.focus(window, cx);
+        }
     }
 }

@@ -40,6 +40,10 @@ pub struct Origin {
 }
 
 impl Origin {
+    pub(super) fn excerpt(&self, id: &str) -> Option<&Excerpt> {
+        self.page.excerpts().iter().find(|entry| entry.id == id)
+    }
+
     pub(super) fn has_excerpts(&self) -> bool {
         !self.page.excerpts().is_empty()
     }

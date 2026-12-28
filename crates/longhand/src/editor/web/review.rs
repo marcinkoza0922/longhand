@@ -14,6 +14,13 @@ use super::{SceneEditor, WebTarget};
 
 const CHANGED: &str = "The page, selection or address changed. Cancel and review the link again.";
 
+#[cfg(test)]
+type OpenBrowser = dyn Fn(&str) -> Result<(), &'static str>;
+#[cfg(test)]
+pub(crate) struct BrowserHandler(pub Box<OpenBrowser>);
+#[cfg(test)]
+impl Global for BrowserHandler {}
+
 #[derive(Default)]
 struct Submission {
     finished: Cell<bool>,
@@ -99,6 +106,10 @@ pub(crate) fn review_address<T: Render>(
                     address.browser_url(),
                     live.as_ref().map(WebAddress::supplied),
                     |url| {
+                        #[cfg(test)]
+                        if let Some(handler) = cx.try_global::<BrowserHandler>() {
+                            return (handler.0)(url);
+                        }
                         cx.open_url(url);
                         Ok(())
                     },
