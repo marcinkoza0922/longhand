@@ -134,6 +134,7 @@ impl Workspace {
                 body.set_checker(checker, cx);
             });
         }
+        doc.body(cx).update(cx, |body, cx| body.enable_web(cx));
         self.load_note_decisions(&path, &doc, cx);
         self.install_visit(OpenDoc { target, doc: Doc::Note(doc), _subscription: subscription }, arrival, window, cx);
     }

@@ -162,6 +162,11 @@ each command's name and shortcut in the tooltip.
 
 ## Clean page
 
+**View › Marks › Entry Links** also controls web underlines in editable
+Notes and Research bodies. Analyze the current text in the background,
+discard stale results and keep only the latest pending edit. Preserve
+selection, undo, formatting, spelling and Codex matching.
+
 **View › Marks › Hide All Marks** (`Ctrl+Alt+H`) temporarily hides entry links,
 comments, suggestions, findings, revision marks and spelling and grammar.
 This covers the text decorations, hover targets, empty revision carets,

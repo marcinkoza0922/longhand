@@ -59,6 +59,7 @@ impl SceneEditor {
         if read_state {
             self.text = self.text(cx).into();
         }
+        self.scan_web(cx);
         self.annotations.annotations.check_ignored(&longhand_core::review::TextSlot::Notes, &self.text);
         self.resolved_runs.take();
         self.toolbar_state = None;
@@ -147,8 +148,11 @@ impl SceneEditor {
             .filter_map(|span| style_for(span.kind, theme).map(|style| TextDecoration::new(span.range.clone(), style)))
             .collect();
         decorations.extend(self.draft_decorations(cx));
-        if self.visibility.links() && let Some(links) = &self.links {
-            decorations.extend(links.decorations(theme));
+        if self.visibility.links() {
+            self.decorate_web(&mut decorations, cx);
+            if let Some(links) = &self.links {
+                decorations.extend(links.decorations(theme));
+            }
         }
         decorations.extend(self.annotations.decorations(theme, self.visibility));
         decorations.extend(self.finding_decorations(cx));

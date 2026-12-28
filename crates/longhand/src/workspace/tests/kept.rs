@@ -17,6 +17,44 @@ use crate::workspace::Workspace;
 
 const PROSE: &str = "Mara walked to Dockside.";
 
+#[gpui::test]
+fn web_pages_in_both_panes_and_on_reuse(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup(cx);
+    let page = |name| BinderRef::Note(NotePath::page_path(name).unwrap());
+    let note = page("notes/Ideas.md");
+    let research = page("research/port.txt");
+    fs::create_dir_all(root.join("research")).unwrap();
+    let mut literal_text = String::from("`https://a.test`\n");
+    literal_text.push_str(&"Harbour notes.\n".repeat(69905));
+    literal_text.truncate(1024 * 1024);
+    fs::write(root.join("research/port.txt"), &literal_text).unwrap();
+    fs::write(root.join("notes/Ideas.md"), "---\ntemplate: character\naliases: [https://field.test]\n---\n\nhttps://b.test").unwrap();
+    ws.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
+    let body = |cx: &mut VisualTestContext| ws.read_with(cx, |ws, cx| ws.prose_editor(cx).unwrap());
+    assert_eq!(body(cx).read_with(cx, |e, _| e.web_stats()), (0, 0));
+    go(&ws, note.clone(), cx);
+    let sheet = body(cx);
+    assert_eq!(sheet.read_with(cx, |e, _| e.web_stats()), (1, 1));
+    ws.update_in(cx, |ws, window, cx| ws.open_to_side(research, window, cx));
+    cx.run_until_parked();
+    let literal = body(cx);
+    assert_eq!(literal.read_with(cx, |e, _| e.web_stats()), (1, 1));
+    assert_eq!(literal.read_with(cx, |e, _| e.text_str().to_owned()), literal_text);
+    ws.update_in(cx, |ws, window, cx| ws.switch_pane(window, cx));
+    cx.run_until_parked();
+    assert_eq!(sheet.read_with(cx, |e, _| e.web_stats()), (1, 1));
+    assert_eq!(literal.read_with(cx, |e, _| e.web_stats()), (1, 1));
+    go(&ws, scene("harbour"), cx);
+    assert_eq!(sheet.read_with(cx, |e, _| e.web_stats()), (1, 0));
+    go(&ws, note.clone(), cx);
+    assert_eq!(body(cx), sheet);
+    assert_eq!(sheet.read_with(cx, |e, _| e.web_stats()), (2, 1));
+    fs::write(root.join("notes/Ideas.md"), "No address").unwrap();
+    ws.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
+    cx.run_until_parked();
+    assert_eq!(body(cx).read_with(cx, |e, _| e.web_stats()), (1, 0));
+}
+
 fn slug(s: &str) -> Slug {
     Slug::new(s).unwrap()
 }

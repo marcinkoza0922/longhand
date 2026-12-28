@@ -137,8 +137,11 @@ impl Workspace {
     }
 
     /// Keep a document that another replaced.
-    pub(super) fn keep_left(&mut self, open: OpenDoc, cx: &App) {
+    pub(super) fn keep_left(&mut self, open: OpenDoc, cx: &mut App) {
         if let Some(editor) = open.prose(cx) {
+            if matches!(open.doc, Doc::Note(_)) {
+                editor.update(cx, |body, cx| body.suspend_web(cx));
+            }
             let editor = editor.read(cx);
             self.kept.set_cursor(&open.target, editor.cursor(cx));
             self.kept.set_scroll(&open.target, editor.scroll_y(cx));

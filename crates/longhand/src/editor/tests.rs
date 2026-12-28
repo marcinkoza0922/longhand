@@ -1,5 +1,7 @@
 //! The editor on GPUI Kit's code-editor mode: tokens, marks and spacing.
 
+mod web;
+
 use gpui::{Bounds, Entity, Modifiers, MouseButton, Pixels, Point, TestAppContext, VisualTestContext, point, px};
 
 use super::marks::{Mark, MarkKind, MarkLayer};

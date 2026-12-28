@@ -49,6 +49,7 @@ mod search;
 mod selection;
 pub(crate) use selection::ProseSelection;
 pub mod revision;
+mod web;
 mod spacing;
 mod style;
 pub(crate) mod suggesting;
@@ -178,6 +179,7 @@ pub struct SceneEditor {
     size_input: Option<toolbar::ToolbarFontSize>,
     draft_size: (Pixels, u32, SharedString),
     kind: ProseKind,
+    web: Option<web::Analysis>,
     /// The text as of the last change, and what was derived from it.
     text: SharedString,
     spans: Vec<longhand_core::markdown::Span>,
@@ -338,6 +340,7 @@ impl SceneEditor {
             draft_size: Default::default(),
             kind,
             text: prose_owned,
+            web: None,
             spans: Vec::new(),
             concealed: Vec::new(),
             defer_sync: true,
@@ -420,6 +423,7 @@ impl SceneEditor {
     /// writer left it, but with no hover card, and in the mode a document
     /// opens in. Draws everything anew, since the theme may have changed.
     pub fn resume(&mut self, cx: &mut Context<Self>) {
+        self.scan_web(cx);
         if self.suggesting() && self.typed_change(true, cx).is_none() {
             self.set_suggesting(None, cx);
         }

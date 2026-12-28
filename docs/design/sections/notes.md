@@ -56,6 +56,11 @@ by search.
   grammar, history and find. Names of Codex entries are linked in it, to
   open them; that doesn't count as a mention, and the inspector's
   "Mentioned in" stays about scenes. A `.txt` file keeps literal punctuation.
+- **Web underlines** follow Entry Links in editable Notes and Research
+  bodies, including typed notes. Mark the address or Markdown label
+  (the destination for an empty label). Keep the source editable and
+  leave fields, reference files and Codex entries outside web analysis.
+  See [Web references](../improvements/notes-and-research/README.md#2-web-references).
 - **Search results** in notes open the note, where they couldn't before,
   and **Go to anything** lists notes with their folder.
 - **Changes from outside** reload as for scenes. UI state is kept by path

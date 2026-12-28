@@ -146,7 +146,9 @@ impl Setup<'_> {
 
 #[gpui::test]
 fn diagnostics_appear_when_the_checker_is_set(cx: &mut TestAppContext) {
-    let mut s = setup(cx, Preset::Standard, "The cat sat on teh mat. It could of rained.");
+    let mut s = setup(cx, Preset::Standard, "The cat sat on teh mat. It could of rained. https://a.test");
+    s.editor.update(s.cx, |e, cx| e.enable_web(cx));
+    s.cx.run_until_parked();
     assert_eq!(s.calls(), 1);
     assert_eq!(s.ranges(), vec![15..18, 27..35]);
     assert_eq!(s.squiggles(), vec![15..18]);

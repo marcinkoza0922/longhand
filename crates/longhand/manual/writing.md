@@ -89,7 +89,7 @@ quotes and scene breaks. Plain text notes keep all punctuation visible.
 <!-- keywords: marks hidden, hide annotations, underlines, gutter, ruler -->
 
 Press {workspace::ToggleCleanPage} or choose **View › Marks › Hide All Marks**
-to hide or show entry links, comments, suggestions, issues, previous edits
+to hide or show entry links, web underlines, comments, suggestions, issues, previous edits
 and spelling and grammar marks in both panes. New projects start with Clean
 page on so you can write without distraction. The icons beside the text and
 the ticks on the scrollbar disappear while it is on; marks still follow your
@@ -263,6 +263,10 @@ The inspector shows the scene's words against its goal, under **Goal**. For goal
 
 ## Names and links
 <!-- keywords: mentions, wiki links, tags, hover card -->
+
+**Entry Links** also controls [web underlines](notes.md#web-addresses)
+in editable Notes and Research bodies. Web addresses stay editable text
+and leave Codex mentions and word counts unchanged.
 
 Names of characters, places and every other Codex entry, and their aliases, are found in your prose and underlined. Hover over one to see a summary card; {scene_editor::GoToEntity} on a name opens its entry. A name that more than one entry uses is marked differently and isn't linked until you say which entry it is. See [The Codex](codex.md).
 

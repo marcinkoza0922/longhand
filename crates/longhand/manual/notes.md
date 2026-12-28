@@ -65,6 +65,28 @@ A note opens in the same editor as a scene, with [spelling and grammar](annotati
 
 [Find in Project](writing.md#find-and-replace-in-the-project) searches notes when its scope is **Everything**, and **Go to anything…** ({picker::Everything}) lists them with their folder.
 
+## Web addresses
+<!-- keywords: URL, hyperlink, web link, HTTP, HTTPS -->
+
+In Notes and Research, Longhand underlines web addresses in editable page
+bodies, including the body of a note with fields. Edit the text as usual.
+Fields, filenames and reference files have no web underlines.
+
+Use a full HTTP or HTTPS address like `https://example.org/port` or
+`<https://example.org/port>`. In `[Harbor](https://example.org/port)`
+the underline goes under Harbor. With an empty label it goes under the
+address. Markdown references such as `[Harbor][map]`, `[map][]` and
+`[map]` need a matching definition like `[map]: https://example.org/port`.
+Unresolved labels stay plain text even when they contain a URL.
+
+Text pages (`.txt`) recognize the same forms and keep every character
+visible. In Markdown, bare addresses in code and HTML are skipped.
+The address you write and the browser URL after percent encoding must
+each fit within 8,192 UTF-8 bytes.
+
+Use **View › Marks › Entry Links** to show or hide these underlines
+alongside Codex links. **Hide All Marks** hides both.
+
 ## Notes with fields
 <!-- keywords: template, character note, form, draft character -->
 
