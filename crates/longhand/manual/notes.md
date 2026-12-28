@@ -5,6 +5,8 @@ Notes are for whatever fits nowhere else: ideas, outlines, cut passages, questio
 
 Notes and Research both hold pages, folders and files. Use **New research page…** to start Research, or choose **+** on either section and select **New page…**. Select **Research** under **Search in** to find pages there. To replace text in Research, select it again after opening Replace. Moving a page to Notes makes it available to agent search.
 
+On a Markdown page, you can write a web address like `https://example.test/harbor` or give it a label with `[Harbor map](https://example.test/harbor)`. To reuse the address, write `[Harbor map][map]` and put `[map]: https://example.test/harbor` on its own line. On a plain text page, the brackets stay visible.
+
 ## Attachments
 <!-- keywords: reference, recording, linked files -->
 

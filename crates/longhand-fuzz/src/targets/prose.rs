@@ -11,6 +11,22 @@ pub fn run(data: &[u8]) {
     manuscript::parse(prose);
     text::word_count(prose);
 
+    for format in [
+        markdown::web::Format::Markdown,
+        markdown::web::Format::Literal,
+    ] {
+        let mut end = 0;
+        for hit in markdown::web::occurrences(prose, format) {
+            check::in_text(prose, &hit.range, "web occurrence");
+            check::in_text(prose, &hit.display, "web display");
+            check::in_text(prose, &hit.target.destination, "web destination");
+            assert!(end <= hit.range.start && !hit.range.is_empty());
+            assert!(hit.range.start <= hit.display.start && hit.display.end <= hit.range.end);
+            assert!(!hit.target.destination.is_empty());
+            end = hit.range.end;
+        }
+    }
+
     let spans = markdown::spans(prose);
     for span in &spans {
         check::in_text(prose, &span.range, "markdown::spans");
