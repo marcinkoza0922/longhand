@@ -1,0 +1,170 @@
+# Notes and Research roadmap
+
+**Planning only. Every feature needs a reviewed implementation spec before
+work starts on it.** This roadmap sets direction and order. A phase can
+contain several independently specified releases. The PDF viewer alone
+deserves a full feature design. Finishing one phase never authorizes
+starting the next from this outline.
+
+Only Phase 1 has an implementation proposal here.
+
+- [Phase 1 implementation](phase-1.md) covers the writer's workflow, application changes, delivery order and acceptance checks.
+- [Phase 1 storage and recovery](storage.md) specifies file discovery, identity, attachments, moves and compatibility.
+
+Start each subsequent spec with a writer's task, what stays unchanged and
+where controls appear. Resolve file formats, compatibility, failure and
+recovery, keyboard use, performance, manual changes and tests before
+implementation. Run a technical investigation first where feasibility
+could change the experience.
+
+## One set of capabilities
+
+A voice memo might belong beside an outline in Notes. A recorded interview
+might belong beside reference photos in Research. Either can go in either
+section. Keep the two binder roots and let the writer decide where an item
+belongs. Moving it should preserve the work attached to it.
+
+Protect the experience of writing a single plain note. Put controls in the
+active viewer, occasional actions under **More**, and secondary information
+in the existing inspector when useful. Keep empty groups hidden and their
+first actions available by keyboard. Avoid a new permanent panel, toolbar,
+status indicator or required metadata form. Check every phase against a
+project that uses none of its features.
+
+## Reach and dependencies
+
+“Local” describes where the writer encounters a feature. A local viewer
+can still take substantial engineering. The integration column identifies
+work that needs review outside that viewer.
+
+| Phase | Visible change | Integration to specify |
+|---|---|---|
+| 1. Shared pages and files | Both binder sections, page attachments | Project files, refresh, panes, search, history, archives, Codex moves |
+| 2. Web references | Text and bookmark pages | OS browser, clipboard, optional network policy |
+| 3. Visual references | Image and folder views | Reusable annotation storage and navigation |
+| 4. Documents | PDF viewer | Rendering dependencies, indexing and resource limits |
+| 5. Audio and video | Player in one pane | Background work, keymaps, external files and backups |
+| 6. Online sources | Specialized bookmark pages | Network preferences, caches and attribution |
+| 7. Related items | Scene and Codex inspector, navigation | Persistent relationships, both panes, deletion and restore |
+| 8. Further integration | Potential changes across writing and review | Prose anchors, Issues, MCP and permissions |
+
+The order below is a suggested sequence. After Phase 1, web references and
+image viewing can proceed independently. Agree on how to identify and open
+an annotation before building several incompatible viewers. Online sources
+depend on bookmarks. YouTube links can work before native playback.
+
+## 1. Shared pages and files
+
+Build on [Notes](../../sections/notes.md) and
+[Research and history](../research-and-history.md). Give both roots nested
+folders, editable pages, imported files, current image previews and a
+useful fallback for everything else. Let a page collect files without
+duplicating them. Preserve identity across moves. A recording can already
+be filed and attached at this point. Playback comes later.
+
+## 2. Web references
+
+Recognize ordinary HTTP and HTTPS addresses and Markdown links in pages.
+Offer keyboard and pointer actions to open in the default browser, copy
+and edit. Keep normal text selection and editing predictable.
+
+Add a URL as a standalone bookmark with a writer-chosen title and space
+for observations. Consider paste on a folder alongside **Add web page…**.
+Keep author, publication and access date optional. Let writers distinguish
+a saved excerpt from their own text and return to its source even after
+editing the page. Save excerpts locally. Decide separately about fetching
+titles with permission. No embedded browser or automatic web archive.
+
+## 3. Visual references
+
+First let a writer inspect a street name on a large map. Design full-detail
+zoom, pan, fit, rotation, fullscreen and remembered position. Address the
+current preview size limit, orientation, decoding cost and cancellation.
+
+Then specify pins, rectangles and arrows with searchable observations.
+Selecting a marker reveals the text and selecting a list entry brings
+the detail into view. Hide marks without altering the original. Decide
+how to handle a replaced or cropped source. Give observations stable
+targets for later navigation.
+
+Consider named views of a detail, saving a separate crop with its origin,
+and a folder thumbnail view as separate increments. Use existing panes for
+comparison. Leave freehand drawing and a canvas out of the initial design.
+
+## 4. Documents
+
+Give PDF reading its own spec and rendering investigation. Cover page
+navigation, fit and zoom, outline, resume, text selection, search, large
+scans, inaccessible or damaged files, packaging and keyboard navigation.
+A useful first release lets the writer read beside the draft and find a
+page again.
+
+Specify bookmarks, highlights, page-linked excerpts and regions on scanned
+pages separately. Reuse image interactions where possible. Account for
+printed page labels, missing text and changed editions. Evaluate full-text
+project search and OCR independently.
+
+## 5. Audio and video
+
+Start with a playback investigation on Linux. Specify supported formats,
+fallbacks, packaging, seeking, subtitles, resource use and releasing the
+player on close. Keep play, seek, skip, volume, speed and resume local
+to the item. Let playback continue while writing in the other pane.
+
+Capture the playhead immediately when adding an observation. Jump back to
+a timestamp or replay and loop a marked range. Specify bindable commands
+that work from the draft, including how to choose between two players.
+Consider imported transcripts before automatic transcription.
+
+Treat linking to a large original outside the project as a separate
+storage feature. Resolve explicit file access, relocation, missing media,
+archive portability and backup warnings first. The writer should retain
+observations even if the recording disappears.
+
+## 6. Online sources
+
+Design the two providers separately. Keep the saved URL usable when a
+provider changes, the network is off or a lookup fails. Specify consent,
+what leaves the device, cache expiry and what survives offline.
+
+- **YouTube** — recognize shared and timestamped links, collect moments
+  for one video with confirmation, and open a selected time in the browser.
+  Allow manual time entry. Explore imported transcripts and pairing with
+  a local copy. Assume no access to the browser's playback position.
+- **Wikipedia** — preserve section links and the consulted revision.
+  Explore a native summary, contents and selected sections with an action
+  to open the article externally. Specify attribution, licenses and
+  provenance for saved passages, images and explicit offline copies.
+
+## 7. Related items
+
+This is the main expansion into manuscript and Codex work. Specify two
+levels together. A scene or entry can refer to a whole item or to one
+detail such as a map region, PDF highlight or interview timestamp.
+Consider chapter and book scope separately.
+
+A writer viewing an observation beside a scene should be able to relate
+the two in one action. Also offer a picker from either end. Show existing
+connections in a collapsible **Related** group with reverse navigation.
+Open the exact detail in the other pane while preserving the draft caret.
+Keep the first command discoverable when the group is absent.
+
+Specify one authoritative relationship record, reverse lookup, duplicate
+handling, split and merge behavior, removed targets, history and repair.
+Keep links private to the project. Check that exports, mention counts,
+prose marks and binder appearance stay unchanged.
+
+## 8. Further integration
+
+Reassess these independently after writers have used document connections.
+
+- Passage-level links require re-anchoring through edits, splits, merges
+  and restore. Review Continuous draft, layouts and competing gutter marks.
+- Research questions may fit existing Notes or Issues. Test that workflow
+  before adding another queue.
+- Agent assistance needs explicit scope, treatment of imported material
+  as untrusted content, source citations and review of proposed changes.
+  Preserve the writer's authority over fictional facts.
+
+None of these is a prerequisite for filing material, studying it or
+returning to a source from a scene.
