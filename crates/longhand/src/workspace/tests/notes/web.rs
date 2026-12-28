@@ -254,3 +254,5 @@ fn web_inbox_keeps_records_for_open_and_closed_captures(cx: &mut TestAppContext)
     assert!(saved.starts_with(&closed) && saved.ends_with("Quick capture\n"));
     assert_eq!(saved.strip_prefix(HEADER).unwrap(), text(&ws, cx));
 }
+
+mod changes;

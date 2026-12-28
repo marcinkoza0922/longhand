@@ -64,6 +64,13 @@ Drop a note on the middle of another note to preview **Prepend** and **Append**,
 
 The commands are in the menu you get by right-clicking a row of Notes, and in the [command palette](keyboard.md#the-command-palette).
 
+Each web excerpt is a local copy of the passage and the source details
+at the time you saved it. Changing the page’s address or attribution
+leaves earlier excerpts with their original details. Use **Undo** for
+observations. To recover a previous source or a deleted excerpt, use
+[History](files.md#history) to recover the whole page, including the
+observations from that version.
+
 **Deleting** asks first and commits a snapshot, so you can get the note back from the [history](files.md#history). Deleting a folder deletes everything in it; the question says how much that is, files the binder doesn't list included. Longhand lists project references that History cannot recover and asks before deleting them. Linked originals stay in place. Other ignored or oversized files block deletion.
 
 ## Writing in a note

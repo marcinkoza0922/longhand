@@ -59,6 +59,7 @@ pub(super) const NOTE_CONTEXT: &str = "Note";
 const NAME_DETAIL: &str = "Name (the file's name too)";
 
 mod proofreading;
+pub(crate) mod bookmark;
 
 impl Workspace {
     pub(crate) fn open_note_path(&self) -> Option<&NotePath> {

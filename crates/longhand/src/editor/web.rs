@@ -22,6 +22,12 @@ pub(super) struct Analysis {
 }
 
 impl SceneEditor {
+    #[cfg_attr(not(test), expect(dead_code, reason = "used by structured edits ahead of the dialogs"))]
+    pub(crate) fn bookmark_revision(&self) -> Option<u64> {
+        let web = self.web.as_ref()?;
+        (!self.read_only && !self.repairing_page).then_some(web.revision)
+    }
+
     pub(crate) fn enable_web(&mut self, workspace: Option<Origin>, cx: &mut Context<Self>) {
         self.web.get_or_insert_default().workspace = workspace;
         self.web.get_or_insert_default().editor = Some(cx.entity_id());

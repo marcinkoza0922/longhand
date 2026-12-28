@@ -223,6 +223,14 @@ otherwise to the project's `author`. Agents' work is committed separately,
 under the agent's name (see [Agents' commits](agents.md#agents-commits)).
 
 ### History
+
+Before changing a web page’s source details or deleting an excerpt,
+Longhand saves your observations and checks that History holds the entire
+previous page. Each change gets this check, even if you make several in
+quick succession. If it fails, the source and excerpts stay intact.
+Check that History is available and the page is within the size limit,
+then retry. If the file changed outside Longhand, copy any unsaved
+observations before reloading it.
 <!-- keywords: versions, undo, revert, roll back, diff, older version -->
 
 Choose **History** on the status bar or press {workspace::ShowHistory}

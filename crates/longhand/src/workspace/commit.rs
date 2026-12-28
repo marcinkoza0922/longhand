@@ -16,6 +16,25 @@ pub(super) enum CommitState {
 }
 
 impl Workspace {
+    /// A successful commit alone says nothing about omitted files or an
+    /// unchanged tree. Check the actual blob, including its line endings.
+    #[cfg_attr(not(test), expect(dead_code, reason = "used by structured edits ahead of the dialogs"))]
+    pub(super) fn checkpoint_bookmark(&mut self, path: &str, expected: &str, cx: &mut Context<Self>) -> longhand_core::Result<()> {
+        use longhand_core::vcs::history::{file_at, head_id};
+        let failed = || longhand_core::Error::Invalid(
+            "History couldn't save the previous page. The change wasn't saved. Check History and retry.".into()
+        );
+        if self.vcs.is_none() || !self.commit_saved(None, cx) {
+            return Err(failed());
+        }
+        let root = self.project.root();
+        let head = head_id(root).ok_or_else(failed)?;
+        if file_at(root, &head, path)?.as_deref() != Some(expected.as_bytes()) {
+            return Err(failed());
+        }
+        Ok(())
+    }
+
     /// Commit after [`IDLE_COMMIT_DELAY`] without further edits.
     pub(crate) fn schedule_commit(&mut self, cx: &mut Context<Self>) {
         if self.vcs.is_none() {

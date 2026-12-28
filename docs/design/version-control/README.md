@@ -18,6 +18,15 @@ need to know git is there, and it still works with normal git tooling.
   deleted (`ask_to_delete`), since the commit wouldn't have them;
 - on demand ("Checkpoint…", with an optional message).
 
+Before each web source change or excerpt deletion in either root, flush
+observations and verify the exact previous page at HEAD. An unchanged
+checkpoint qualifies only when the blob matches byte for byte. Missing
+History, omitted pages and failed saves stop the change and leave the
+proposal available for retry. Each excerpt retains its local source
+snapshot. Recover structured changes through History and prose edits
+through Undo. Creation and all structured writes schedule idle and close
+commits.
+
 Commit messages are readable ("Edited 3 scenes: dockside, …").
 Agent commits have the agent as their author, which makes them easy to spot
 and to revert.

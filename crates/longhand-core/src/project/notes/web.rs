@@ -20,6 +20,32 @@ enum Step {
 }
 
 impl Project {
+    /// Check the live role and complete file, including the original header.
+    pub fn check_bookmark(&self, path: &NotePath, expected: &str) -> Result<()> {
+        let file = self.note_file(path);
+        let item = ItemPath::from_note(path).ok_or_else(|| Error::ChangedOnDisk(file.clone()))?;
+        let index = Index::read(self.root())?;
+        index.check()?;
+        if index.find(&item).and_then(|id| index.record(id)).is_some_and(|r| r.storage.is_some())
+            || self.note(path).is_none_or(|n| n.bookmark().is_none() || n.to_text() != expected)
+            || item.read_page(self.root())? != expected
+        {
+            return Err(Error::ChangedOnDisk(file));
+        }
+        if std::fs::metadata(&file).map_err(|e| Error::io(&file, e))?.permissions().readonly() {
+            return Err(Error::io(&file, std::io::ErrorKind::PermissionDenied.into()));
+        }
+        Ok(())
+    }
+
+    /// Publish only the revised header, retaining the checked observations.
+    pub fn write_bookmark(&mut self, path: &NotePath, expected: &str, header: &Bookmark) -> Result<()> {
+        self.check_bookmark(path, expected)?;
+        let old = self.note(path).ok_or_else(|| Error::ChangedOnDisk(self.note_file(path)))?;
+        let text = format!("{}{}", header.header(), old.prose());
+        self.write_page_edit(path, expected, Note::parse(path, &text))
+    }
+
     /// Create a local page with empty observations. The title is its filename stem.
     pub fn create_bookmark(
         &mut self,
