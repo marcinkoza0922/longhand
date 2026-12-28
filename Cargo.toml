@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/longhand-core", "crates/longhand-fuzz", "crates/longhand-mcp", "crates/longhand-pdf", "crates/longhand-theme", "crates/longhand", "crates/xtask"]
+members = ["crates/longhand-core", "crates/longhand-fuzz", "crates/longhand-mcp", "crates/longhand-pdf", "crates/longhand-theme", "crates/longhand", "crates/loop-exec", "crates/xtask"]
 # Vendored crates are patched in below, not built or tested as members. `fuzz/`
 # is its own workspace: it needs a nightly compiler.
 exclude = ["vendor", "fuzz"]
