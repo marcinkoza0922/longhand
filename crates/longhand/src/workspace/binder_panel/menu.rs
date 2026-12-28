@@ -197,14 +197,20 @@ fn row_menu(
             }
         }
         Some(BinderRef::ResearchFolder(_)) => menu
-            .menu("Add research…", Box::new(super::super::research::AddResearch))
+            .menu("New page…", Box::new(super::super::notes::NewPage))
+            .menu("New folder…", Box::new(super::super::notes::NewNoteFolder))
+            .menu("Add files…", Box::new(super::super::research::AddResearch))
+            .menu("Rename…", Box::new(RenameItem))
+            .menu("Move to folder…", Box::new(MoveNote))
             .separator()
             .menu("Remove from project…", Box::new(DeleteItem)),
-        _ if *row == binder::RESEARCH.id() => menu.menu("Add research…", Box::new(super::super::research::AddResearch)),
-        Some(BinderRef::Note(_)) => menu
+        _ if *row == binder::RESEARCH.id() => add_items(menu, &in_notes()),
+        Some(BinderRef::Note(_)) => add_items(menu, &in_notes()).separator()
             .menu("Rename…", Box::new(RenameItem))
             .menu("Move to folder…", Box::new(MoveNote))
             .menu("Template…", Box::new(SetNoteTemplate))
+            .menu("Attach file…", Box::new(super::super::notes::AttachFile))
+            .menu("Show attachments", Box::new(super::super::notes::ShowAttachments))
             .separator()
             .menu("Move to Codex…", Box::new(MoveToCodex))
             .menu("Delete…", Box::new(DeleteItem)),

@@ -160,6 +160,11 @@ impl Vcs {
         let head_commit = repo.head_id().ok().map(|id| id.detach());
         let old = head_files(&repo, head_commit)?;
 
+        if let Some(text) = crate::fsutil::read_optional(&self.root, crate::manifest::MANIFEST_FILE)?
+            && let Ok(manifest) = toml::from_str::<crate::manifest::Manifest>(&text)
+            && manifest.format >= crate::manifest::ITEM_LINKS_FORMAT {
+            crate::project::references::register_files(&self.root, &manifest)?;
+        }
         let mut files = self.scan_reporting(&repo, &old, ignored)?;
         let held_back = hold_back(&mut files, &old, limits);
         let mut new = BTreeMap::new();
@@ -290,6 +295,20 @@ impl Vcs {
         tracked: &BTreeMap<String, (EntryKind, ObjectId)>,
         mut ignored: Option<&mut Vec<String>>,
     ) -> Result<Vec<FileEntry>> {
+        let manifest = crate::fsutil::read_optional(&self.root, crate::manifest::MANIFEST_FILE)?
+            .and_then(|text| toml::from_str::<crate::manifest::Manifest>(&text).ok());
+        let mut references = BTreeSet::new();
+        if let Some(manifest) = manifest.as_ref().filter(|m| m.format >= crate::manifest::ITEM_LINKS_FORMAT) {
+            let index = crate::items::records::Index::read(&self.root)?;
+            index.check()?;
+            let covers = crate::project::references::covers(manifest);
+            for (_, record) in index.iter() {
+                let path = record.path.project_path();
+                if record.storage.is_some() && !record.missing && !covers.contains(path.as_str()) {
+                    references.insert(path);
+                }
+            }
+        }
         let index = gix::index::State::new(repo.object_hash());
         let mut excludes = repo
             .excludes(&index, None, gix::worktree::stack::state::ignore::Source::WorktreeThenIdMappingIfNotSkipped)
@@ -336,7 +355,9 @@ impl Vcs {
                     stack.push(rel);
                 } else if file_type.is_file() {
                     let meta = entry.metadata().map_err(|e| Error::io(entry.path(), e))?;
-                    out.push(self.file_entry(rel, &meta));
+                    if !references.contains(&rel) {
+                        out.push(self.file_entry(rel, &meta));
+                    }
                 }
                 // Symlinks and other special files are not versioned.
             }

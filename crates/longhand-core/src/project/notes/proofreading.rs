@@ -5,7 +5,7 @@ use crate::fsutil::{read_optional, write_checked};
 
 impl Project {
     pub(super) fn note_decision_path(path: &NotePath) -> String {
-        format!("annotations/notes/{}.jsonl", path.as_str())
+        format!("annotations/{}.jsonl", path.to_project())
     }
 
     pub fn note_decisions(&self, path: &NotePath) -> Result<SceneAnnotations> {

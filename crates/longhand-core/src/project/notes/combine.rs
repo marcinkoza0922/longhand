@@ -33,6 +33,9 @@ impl Project {
         }
         let mut texts = Vec::new();
         for path in paths {
+            if !self.attachments(path)?.is_empty() {
+                return Err(Error::Invalid("Remove attachments before combining pages.".into()));
+            }
             if self.note_file(path).is_symlink() {
                 return Err(Error::ChangedOnDisk(self.note_file(path)));
             }

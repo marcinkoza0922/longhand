@@ -25,15 +25,20 @@ pub(in crate::workspace) struct ResearchView {
     cover: String,
     coverage: String,
     checking: Option<Task<()>>,
+    preview: Option<Task<()>>,
+    linked: Option<uuid::Uuid>,
 }
 
 impl Workspace {
     pub(in crate::workspace) fn open_research(
         &mut self, path: String, focus: bool, window: &mut Window, cx: &mut Context<Self>,
     ) {
+        if let Some(page) = longhand_core::note::NotePath::page_path(&path).filter(|p| self.project.note(p).is_some()) {
+            return self.open_note(page, focus, window, cx);
+        }
         let target = BinderRef::Research(path.clone());
         if !self.show_open(&target, window, cx) {
-            let Some(Entry::File { bytes, .. }) = self.project.research().get(&path) else { return };
+            let Some(Entry::File { bytes, .. }) = self.project.research().get(&path).or_else(|| self.project.note_files().get(&path)) else { return };
             let bytes = *bytes;
             let again = path.clone();
             if !self.may_open(move |ws, window, cx| ws.open_research(again, focus, window, cx), window, cx) {
@@ -66,18 +71,27 @@ impl ResearchView {
 
     fn new(ws: &Workspace, workspace: WeakEntity<Workspace>, path: String, bytes: u64, cx: &mut Context<Self>) -> Self {
         let root = ws.project.root().to_owned();
+        let source = longhand_core::items::links::source(&root, &path);
+        let size = match &source {
+            Ok(file) => size_label(file.metadata().map_or(bytes, |meta| meta.len())),
+            Err(_) => "File unavailable".into(),
+        };
+        let linked = longhand_core::items::records::Index::read(&root).ok().and_then(|index| {
+            let id = index.find(&longhand_core::items::ItemPath::parse(&path)?)?;
+            (index.record(id)?.storage == Some(longhand_core::items::records::Storage::Linked)).then_some(id)
+        });
         let mut view = Self {
             focus: cx.focus_handle(), workspace, root: root.clone(), path: path.clone(),
-            size: size_label(bytes), image: None, cover: String::new(),
-            coverage: "Checking snapshot coverage…".into(), checking: None,
+            size, image: None, cover: String::new(),
+            coverage: "Checking snapshot coverage…".into(), checking: None, preview: None, linked,
         };
         view.check(ws, cx);
         if research::is_image(std::path::Path::new(&path)) {
             let task = cx.background_spawn(async move {
-                let file = research::file_path(&root, &path)?;
+                let file = longhand_core::items::links::source(&root, &path)?;
                 research::preview(&file)
             });
-            cx.spawn(async move |this, cx| {
+            view.preview = Some(cx.spawn(async move |this, cx| {
                 let result = task.await;
                 this.update(cx, |view, cx| {
                     match result {
@@ -89,7 +103,7 @@ impl ResearchView {
                     }
                     cx.notify();
                 }).ok(); // The writer may have moved on.
-            }).detach();
+            }));
         }
         view
     }
@@ -140,22 +154,38 @@ impl Render for ResearchView {
         let name = self.path.rsplit('/').next().unwrap_or(&self.path).to_owned();
         let (root, path) = (self.root.clone(), self.path.clone());
         let (workspace, remove_path) = (self.workspace.clone(), self.path.clone());
+        let repair = self.workspace.clone();
+        let copy = self.workspace.clone();
         v_flex()
             .size_full().p_5().gap_2()
             .debug_selector(|| "research-view".into())
             .track_focus(&self.focus)
             .child(h_flex().gap_2()
                 .child(div().min_w_0().flex_1().font_semibold().truncate().child(name))
-                .child(Button::new("remove-research").small().ghost().label("Remove").on_click(move |_, window, cx| {
+                .child(Button::new("remove-research").small().ghost().label(if self.linked.is_some() { "Remove link" } else { "Remove" }).on_click(move |_, window, cx| {
                     workspace.update(cx, |ws, cx| ws.ask_to_remove_research(remove_path.clone(), false, window, cx)).ok();
                 }))
                 .child(Button::new("show-in-folder").small().label("Show in folder").on_click(move |_, _, cx| {
-                    if let Ok(file) = research::file_path(&root, &path) {
+                    if let Ok(file) = longhand_core::items::links::source(&root, &path) {
                         cx.reveal_path(&file);
                     }
                 })))
             .child(div().text_sm().text_color(muted).child(self.path.clone()))
+            .children(longhand_core::items::links::source(&self.root, &self.path).ok()
+                .filter(|source| !source.starts_with(&self.root))
+                .map(|source| div().text_sm().child(format!("Linked · {}", source.display()))))
             .child(div().text_sm().child(self.size.clone()))
+            .children(self.linked.map(|id| {
+                if longhand_core::items::links::resolve(&self.root, id).is_err() {
+                    Button::new("locate-link").label("Locate…").on_click(move |_, window, cx| {
+                        repair.update(cx, |ws, cx| ws.locate_attachment(id, window, cx)).ok();
+                    })
+                } else {
+                    Button::new("copy-link").label("Copy into project…").on_click(move |_, window, cx| {
+                        copy.update(cx, |ws, cx| ws.copy_link_into_project(id, window, cx)).ok();
+                    })
+                }
+            }))
             .children((!self.cover.is_empty()).then(|| div().text_sm().child(self.cover.clone())))
             .child(div().text_sm().text_color(muted).child(self.coverage.clone()))
             .children(self.image.clone().map(|image| {

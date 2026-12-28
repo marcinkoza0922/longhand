@@ -109,10 +109,8 @@ fn related(path: &str, other: &str) -> bool {
     if sheet(path) {
         return sheet(other);
     }
-    for prefix in ["notes/", "research/"] {
-        if path.starts_with(prefix) {
-            return other.starts_with(prefix);
-        }
+    if crate::items::ItemPath::parse(path).is_some() {
+        return crate::items::ItemPath::parse(other).is_some();
     }
     let (path, other) = (Path::new(path), Path::new(other));
     path.parent() == other.parent() && path.extension() == other.extension()

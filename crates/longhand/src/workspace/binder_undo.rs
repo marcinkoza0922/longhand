@@ -20,6 +20,7 @@ pub(super) struct Change {
 
 enum Undo {
     Files(Edit),
+    Attachments { page: NotePath, before: Vec<uuid::Uuid>, after: Vec<uuid::Uuid> },
     NoteMove { from: NotePath, to: NotePath, expected: [u8; 32] },
 }
 
@@ -160,14 +161,25 @@ impl Workspace {
         }
     }
 
+    pub(super) fn record_detach(&mut self, page: &NotePath, before: Vec<uuid::Uuid>, cx: &mut Context<Self>) {
+        let Ok(after) = self.project.attachments(page) else { return };
+        self.push_change(Change {
+            item: BinderRef::Note(page.clone()),
+            message: "Removed attachment".into(),
+            undo: Undo::Attachments { page: page.clone(), before, after },
+        }, cx);
+    }
+
     pub(super) fn record_note_move(&mut self, from: &NotePath, to: &NotePath, cx: &mut Context<Self>) {
         if from == to {
             return;
         }
         let item = if self.project.has_note_folder(to) {
-            BinderRef::NoteFolder(from.clone())
-        } else {
+            BinderRef::folder(from.clone())
+        } else if self.project.note(to).is_some() {
             BinderRef::Note(from.clone())
+        } else {
+            BinderRef::Research(from.to_project())
         };
         let message = format!("Moved “{}”", from.name()).into();
         let expected = match self.project.note_move_fingerprint(to) {
@@ -200,6 +212,7 @@ impl Workspace {
         let Some(change) = self.binder_undo.pop() else { return };
         let result = match &change.undo {
             Undo::Files(edit) => edit.restore(self.project.root()),
+            Undo::Attachments { page, before, after } => self.project.restore_attachments(page, before, after),
             Undo::NoteMove { from, to, expected } => {
                 self.project.undo_note_move(to, from, expected).map(|()| self.note_moved(to, from, cx))
             }
@@ -230,7 +243,7 @@ impl Workspace {
         let message = format!("Undid: {}", change.message);
         let commit = match &change.undo {
             Undo::NoteMove { from, to, .. } => longhand_core::vcs::history::move_message(&message, &to.to_project(), &from.to_project()),
-            Undo::Files(_) => message.clone(),
+            Undo::Files(_) | Undo::Attachments { .. } => message.clone(),
         };
         if self.commit_blocking(Some(commit), cx) {
             self.report_info(message.into(), None, cx);

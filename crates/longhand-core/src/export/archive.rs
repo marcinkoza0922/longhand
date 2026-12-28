@@ -22,6 +22,8 @@ use crate::{Error, Result};
 mod tests;
 
 mod naming;
+mod linked;
+use linked::linked_files;
 pub use naming::{EXTENSION, archive_path, default_destination, is_archive};
 
 /// Its MIME type.
@@ -40,6 +42,7 @@ const EXTENDED_TIMESTAMP: u16 = 0x5455;
 pub struct ArchiveOptions {
     /// Include `.git`, the project's history.
     pub include_history: bool,
+    pub include_linked: bool,
 }
 
 /// What [`write`] put in the archive.
@@ -53,9 +56,9 @@ pub struct ArchiveSummary {
     /// UTF-8, and the `.git` of repositories inside the project. Paths
     /// relative to the project folder, `/`-separated.
     pub skipped: Vec<String>,
+    pub missing_references: Vec<String>,
 }
 
-/// Zip the project at `root` into `dest` (atomically).
 pub fn write(root: &Path, dest: &Path, options: ArchiveOptions) -> Result<ArchiveSummary> {
     write_with_sync(root, dest, options, fs::File::sync_all)
 }
@@ -86,33 +89,40 @@ fn write_with_sync(
     let dest = dir.join(file_name);
     let tmp = dir.join(format!(".{}.{}.tmp", file_name.to_string_lossy(), std::process::id()));
 
+    let linked = linked_files(&root, options.include_linked)?;
+    write_prepared(&root, &dest, &tmp, &top, options, linked, sync)
+}
+
+fn write_prepared(root: &Path, dest: &Path, tmp: &Path, top: &str, options: ArchiveOptions, linked: std::collections::BTreeMap<String, (String, PathBuf)>, sync: impl FnOnce(&fs::File) -> io::Result<()>) -> Result<ArchiveSummary> {
     let mut walk = Walk {
+        linked,
         // The archive itself, when it's written inside the project.
-        leave_out: vec![dest.clone(), tmp.clone()],
+        leave_out: vec![dest.to_owned(), tmp.to_owned()],
         include_history: options.include_history,
-        summary: ArchiveSummary::default(),
+        summary: ArchiveSummary { missing_references: linked::missing_references(root, options.include_linked)?, ..Default::default() },
     };
+    let file = fs::File::create_new(tmp).map_err(|e| Error::io(tmp, e))?;
     let result = (|| -> Result<()> {
-        let file = fs::File::create(&tmp).map_err(|e| Error::io(&tmp, e))?;
         let mut zip = ZipWriter::new(BufWriter::new(file));
-        walk.dir(&mut zip, &root, &top, "")?;
-        let file = zip.finish().map_err(|e| zip_error(&tmp, e))?;
-        let file = file.into_inner().map_err(|e| Error::io(&tmp, e.into_error()))?;
-        sync(&file).map_err(|e| Error::io(&tmp, e))?;
-        fs::rename(&tmp, &dest).map_err(|e| Error::io(&dest, e))
+        walk.dir(&mut zip, root, top, "")?;
+        walk.package_links(&mut zip, top)?;
+        let file = zip.finish().map_err(|e| zip_error(tmp, e))?;
+        let file = file.into_inner().map_err(|e| Error::io(tmp, e.into_error()))?;
+        sync(&file).map_err(|e| Error::io(tmp, e))?;
+        fs::rename(tmp, dest).map_err(|e| Error::io(dest, e))
     })();
     if let Err(e) = result {
         // Best effort: the error that matters is the one returned.
-        fs::remove_file(&tmp).ok();
+        fs::remove_file(tmp).ok();
         return Err(e);
     }
     let mut summary = walk.summary;
-    summary.bytes = fs::metadata(&dest).map_err(|e| Error::io(&dest, e))?.len();
+    summary.bytes = fs::metadata(dest).map_err(|e| Error::io(dest, e))?.len();
     Ok(summary)
 }
 
-/// The walk through the project folder that [`write`] zips.
 struct Walk {
+    linked: std::collections::BTreeMap<String, (String, PathBuf)>,
     leave_out: Vec<PathBuf>,
     include_history: bool,
     summary: ArchiveSummary,
@@ -137,7 +147,7 @@ impl Walk {
                 self.summary.skipped.push(child_rel(&entry.file_name().to_string_lossy()));
                 continue;
             };
-            if self.leave_out.contains(&path) {
+            if self.leave_out.contains(&path) || self.linked.contains_key(&child_rel(&file_name)) {
                 continue;
             }
             if rel.is_empty() && (file_name == EXPORTS_DIR || (file_name == GIT_DIR && !self.include_history)) {
@@ -258,6 +268,9 @@ pub fn unpack(archive: &Path, dest: &Path) -> Result<PathBuf> {
         let git_dir = dest.join(GIT_DIR);
         if git_dir.is_dir() {
             write_fresh_git_config(&git_dir)?;
+            if dest.join("item-links").is_dir() {
+                start_history(&dest, "Reconcile archived reference files")?;
+            }
         } else {
             let name = archive.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             start_history(&dest, &format!("Unpacked from {name}"))?;

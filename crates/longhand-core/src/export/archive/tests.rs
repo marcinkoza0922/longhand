@@ -62,3 +62,44 @@ fn tree(root: &Path) -> Vec<String> {
     out.sort();
     out
 }
+
+#[test]
+fn portable_links_preserve_ids_and_exclude_media_from_history() {
+    use crate::items::records::{Index, Storage};
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("Novel");
+    let mut project = Project::create(&root, "Novel").unwrap();
+    project.enable_item_links().unwrap();
+    let file = dir.path().join("source.ogg");
+    fs::write(&file, [0, 1, 2]).unwrap();
+    let path = crate::items::ItemPath::parse("research/audio.ogg").unwrap();
+    let mut index = Index::read(&root).unwrap();
+    let id = index.identify(&root, &path, Some(Storage::Linked)).unwrap();
+    let page = project.create_note(None, "Page", None).unwrap();
+    project.attach_files(&page, &[path]).unwrap();
+    commit(&root, "Attached recording");
+    let record = format!("item-links/{id}.toml");
+    let linked = fs::read_to_string(root.join(&record)).unwrap();
+    for include_history in [false, true] {
+        for include_linked in [false, true] {
+            let dest = dir.path().join(format!("copy-{include_history}-{include_linked}"));
+            let archive = dest.with_extension("zip");
+            let mut packaged = std::collections::BTreeMap::new();
+            if include_linked {
+                packaged.insert(record.clone(), (linked.replace("linked", "local"), file.clone()));
+            }
+            let options = ArchiveOptions { include_history, include_linked };
+            write_prepared(&root, &archive, &dest.with_extension("tmp"), "Novel", options, packaged, fs::File::sync_all).unwrap();
+            unpack(&archive, &dest).unwrap();
+            let reopened = Project::open(&dest).unwrap();
+            assert_eq!(reopened.attachments(&page).unwrap(), [id]);
+            let index = Index::read(&dest).unwrap();
+            let storage = if include_linked { Storage::Local } else { Storage::Linked };
+            assert_eq!(index.record(id).unwrap().storage, Some(storage));
+            assert_eq!(dest.join("research/audio.ogg").is_file(), include_linked);
+            let head = crate::vcs::history::head_id(&dest).unwrap();
+            assert!(crate::vcs::history::file_at(&dest, &head, "research/audio.ogg").unwrap().is_none());
+        }
+    }
+    assert_eq!(fs::read_to_string(root.join(record)).unwrap(), linked);
+}

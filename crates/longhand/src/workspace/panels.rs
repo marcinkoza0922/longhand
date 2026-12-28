@@ -162,9 +162,9 @@ impl Workspace {
                 | Doc::Knowledge(_)
                 | Doc::Issues(_),
             ) => true,
+            Some(Doc::Note(_)) => self.page_attachments().is_some(),
             Some(
-                Doc::Note(_)
-                | Doc::Calendar(_)
+                Doc::Calendar(_)
                 | Doc::Research(_) | Doc::Manual(_)
                 | Doc::History(_)
                 | Doc::Progress(_)
@@ -326,7 +326,11 @@ impl Workspace {
         if collapsing == Some(INSPECTOR_IX) {
             inspector = inspector.when(has_rails, |this| this.child(self.render_rail(Side::Right, cx)));
         } else if show_inspector {
-            inspector = inspector.child(self.inspector.clone());
+            if let Some(attachments) = self.attachments_panel(cx) {
+                inspector = inspector.child(attachments);
+            } else {
+                inspector = inspector.child(self.inspector.clone());
+            }
         }
         let this = cx.entity().downgrade();
         let columns = h_resizable("workspace")

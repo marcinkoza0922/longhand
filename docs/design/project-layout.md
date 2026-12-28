@@ -45,8 +45,9 @@ MyNovel.longhand/
   suggestions/<id>.toml        # changes and decisions
   assessments/<kind>-<item>-<key>.toml  # evidence for the last accepted assessment
   views/<slug>.toml          # saved dataset queries, charts and diagrams
-  notes/                     # the writer's notes, in folders (.md, .txt)
-  research/                  # arbitrary reference material
+  notes/                     # pages and reference files in folders
+  research/                  # pages and reference files in folders
+  item-links/<uuid>.toml     # format 14 identities and attachments
   editorial/
     instructions.md          # standing instructions, on first save
   stats/sessions.jsonl       # writing session history
@@ -66,7 +67,7 @@ and their assignments. Format 8 adds [custom manuscript fields](improvements/man
 and section values. Format 9 moves events and facts under `codex/events/` (as
 first-class Codex Markdown sheets) and `codex/facts/`, adds Codex `Facts`,
 `Knowledge`, `Time`, and `Thread` field kinds plus `metadata` field flags, and
-adds section-level `threads` in `structure.toml`. Format 10 added per-item roles. Format 11 replaces roles and the manuscript schema with plain folders and documents, subtree `excluded` flags, non-enforcing [collation hints](sections/manuscript-levels.md) and a dedicated [Collation](sections/collation.md) step. Format 12 adds manuscript images. Format 13 stores issues and record suggestions in the new folders and saves the original suggestion anchor. Longhand opens formats 4 through 13. See the [development conversion](improvements/unified-review/transition.md) for projects with earlier feedback. The first write of a style, formatted prose, exclusion or hint upgrades the manifest before saving data that older readers cannot understand. Opening a project leaves its format alone.
+adds section-level `threads` in `structure.toml`. Format 10 added per-item roles. Format 11 replaces roles and the manuscript schema with plain folders and documents, subtree `excluded` flags, non-enforcing [collation hints](sections/manuscript-levels.md) and a dedicated [Collation](sections/collation.md) step. Format 12 adds manuscript images. Format 13 stores issues and record suggestions in the new folders and saves the original suggestion anchor. Format 14 adds item identities and attachments. Longhand opens formats 4 through 14. See the [development conversion](improvements/unified-review/transition.md) for projects with earlier feedback. The first write of a style, formatted prose, exclusion or hint upgrades the manifest before saving data that older readers cannot understand. Opening a project leaves its format alone.
 
 The optional [project palette](improvements/custom-colors/README.md)
 in `longhand.toml` stores ordered `[[color_palette.colors]]` rows with

@@ -27,14 +27,14 @@ pub const NOTE_KEYS: &[&str] = &["template", "codex_id"];
 /// Where a note or a folder of notes is: its path from `notes/`, with `/`
 /// between its parts (`Act two/Ideas.md`).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct NotePath(String);
+pub struct NotePath(String, crate::items::Section);
 
 impl NotePath {
     /// `None` if `path` leads out of `notes/`, or is hidden.
     pub fn new(path: impl Into<String>) -> Option<Self> {
         let path = path.into();
         let shown = |part: &str| !part.is_empty() && !part.starts_with('.') && !part.contains('\0');
-        path.split('/').all(shown).then_some(Self(path))
+        path.split('/').all(shown).then_some(Self(path, crate::items::Section::Notes))
     }
 
     /// From a path from the project's root (`notes/Ideas.md`).
@@ -42,14 +42,23 @@ impl NotePath {
         Self::new(path.strip_prefix(NOTES_DIR)?.strip_prefix('/')?)
     }
 
+    pub fn page_path(path: &str) -> Option<Self> {
+        let item = crate::items::ItemPath::parse(path)?;
+        Some(Self(item.relative().to_owned(), item.section))
+    }
+
+    pub fn section(&self) -> crate::items::Section {
+        self.1
+    }
+
     /// The path from the project's root, with `/` separators.
     pub fn to_project(&self) -> String {
-        format!("{NOTES_DIR}/{}", self.0)
+        format!("{}/{}", self.1.directory(), self.0)
     }
 
     /// `name` in `folder`, or in `notes/` itself.
     pub(crate) fn join(folder: Option<&Self>, name: &str) -> Self {
-        Self(folder.map_or_else(|| name.to_owned(), |folder| format!("{}/{name}", folder.0)))
+        Self(folder.map_or_else(|| name.to_owned(), |folder| format!("{}/{name}", folder.0)), folder.map_or(crate::items::Section::Notes, Self::section))
     }
 
     pub fn as_str(&self) -> &str {
@@ -63,7 +72,7 @@ impl NotePath {
 
     /// The folder it is in; `None` at the top of Notes.
     pub fn parent(&self) -> Option<Self> {
-        self.0.rsplit_once('/').map(|(folder, _)| Self(folder.to_owned()))
+        self.0.rsplit_once('/').map(|(folder, _)| Self(folder.to_owned(), self.1))
     }
 
     /// What a note is called: its file's name without `.md` or `.txt`.
@@ -93,7 +102,7 @@ impl NotePath {
 
     /// Whether it is somewhere in `folder`.
     pub fn is_in(&self, folder: &Self) -> bool {
-        self.0.strip_prefix(&folder.0).is_some_and(|rest| rest.starts_with('/'))
+        self.1 == folder.1 && self.0.strip_prefix(&folder.0).is_some_and(|rest| rest.starts_with('/'))
     }
 
     /// Where this is once `from`, it or a folder it is in, has become `to`.
@@ -101,6 +110,7 @@ impl NotePath {
         if self == from {
             return Some(to.clone());
         }
+        if self.1 != from.1 { return None; }
         let rest = self.0.strip_prefix(&from.0)?.strip_prefix('/')?;
         Some(Self::join(Some(to), rest))
     }

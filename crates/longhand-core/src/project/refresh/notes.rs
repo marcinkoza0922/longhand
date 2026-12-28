@@ -10,6 +10,7 @@ impl Project {
         let Listing {
             notes: listed,
             folders,
+            mut files,
         } = match notes::list(&self.root) {
             Ok(listing) => listing,
             Err(error) => {
@@ -59,6 +60,13 @@ impl Project {
                     .insert(path.clone(), Note::parse(&path, &text));
                 changes.notes.insert(path);
             }
+        }
+        for path in self.notes.notes.keys() {
+            files.remove(&path.to_project());
+        }
+        if self.notes.files != files {
+            self.notes.files = files;
+            changes.note_folders = true;
         }
         let dir = self.root.join(NOTES_DIR);
         self.problems

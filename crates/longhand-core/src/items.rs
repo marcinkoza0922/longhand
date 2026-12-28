@@ -1,6 +1,7 @@
 //! Validated binder paths and read-only discovery across Notes and Research.
 
 pub mod records;
+pub mod links;
 
 use crate::research::Entry;
 use crate::{Error, Result};
@@ -63,15 +64,11 @@ impl ItemPath {
     }
 
     pub fn from_note(path: &crate::note::NotePath) -> Option<Self> {
-        Self::new(Section::Notes, path.as_str())
+        Self::new(path.section(), path.as_str())
     }
 
     pub fn note_path(&self) -> Option<crate::note::NotePath> {
-        if self.section == Section::Notes {
-            crate::note::NotePath::new(&self.relative)
-        } else {
-            None
-        }
+        crate::note::NotePath::page_path(&self.project_path())
     }
 
     pub fn read_page(&self, root: &Path) -> Result<String> {
@@ -91,6 +88,16 @@ impl ItemPath {
             ext.eq_ignore_ascii_case("md") || ext.eq_ignore_ascii_case("txt")
         })
     }
+}
+
+pub fn file_path(root: &Path, path: &str) -> Result<std::path::PathBuf> {
+    if ItemPath::parse(path).is_some() {
+        let file = crate::fsutil::checked_path(root, path)?;
+        if file.is_file() {
+            return Ok(file);
+        }
+    }
+    Err(Error::Invalid(format!("Unavailable file {path}")))
 }
 
 /// Keep the previous inventory on scan failure. Only an absent root is empty.

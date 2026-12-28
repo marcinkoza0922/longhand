@@ -189,7 +189,7 @@ impl Render for Workspace {
             }))
             // Files dropped on the window go to research/, as with Add research….
             .on_drop(cx.listener(|this, paths: &ExternalPaths, window, cx| {
-                this.add_research(paths.paths().to_vec(), window, cx);
+                this.offer_import("research".into(), paths.paths().to_vec(), None, window, cx);
             }))
             .on_action(cx.listener(Self::on_new_scene))
             .on_action(cx.listener(Self::on_change_template))

@@ -34,6 +34,7 @@ pub(in crate::workspace) enum Landing {
     EntityType(Slug),
     /// A note or a folder, in a folder or at the top of Notes.
     Folder(Option<NotePath>),
+    ResearchRoot,
 }
 
 /// A landing, the row its mark is on, and the mark.
@@ -48,6 +49,7 @@ impl Workspace {
                 | BinderRef::Entity(_)
                 | BinderRef::Note(_)
                 | BinderRef::NoteFolder(_)
+                | BinderRef::Research(_) | BinderRef::ResearchFolder(_)
         )
     }
 
@@ -57,7 +59,8 @@ impl Workspace {
         let filtered = !self.binder_filter.read(cx).value().trim().is_empty();
         let at = BinderRef::parse(&over.row);
         if let Some(target) = &at && target != item && (0.25..0.75).contains(&over.down)
-            && matches!((item, target), (BinderRef::Scene(_), BinderRef::Scene(_)) | (BinderRef::Note(_), BinderRef::Note(_)))
+            && (matches!((item, target), (BinderRef::Scene(_), BinderRef::Scene(_)))
+                || matches!((item, target), (BinderRef::Note(a), BinderRef::Note(b)) if a.section() == b.section()))
         {
             return Some((Landing::Combine(target.clone()), over.row.clone(), Mark::Combine));
         }
@@ -69,6 +72,8 @@ impl Workspace {
             self.entity_landing(entity, at?)
         } else if let BinderRef::Note(path) | BinderRef::NoteFolder(path) = item {
             self.note_landing(path, at, over)
+        } else if let BinderRef::Research(path) | BinderRef::ResearchFolder(path) = item {
+            self.note_landing(&NotePath::page_path(path)?, at, over)
         } else {
             None
         };
@@ -238,8 +243,16 @@ impl Workspace {
 
     fn note_landing(&self, path: &NotePath, at: Option<BinderRef>, over: &Over) -> Option<Marked> {
         // On a note: in the folder that one is in.
+        if over.row == binder::RESEARCH.id() {
+            if path.section() == longhand_core::items::Section::Research && path.parent().is_none() { return None; }
+            return Some((Landing::ResearchRoot, binder::RESEARCH.id(), Mark::Into));
+        }
         let into = if over.row == binder::NOTES.id() {
             None
+        } else if let Some(BinderRef::ResearchFolder(folder)) = at {
+            Some(NotePath::page_path(&folder)?)
+        } else if let Some(BinderRef::Research(file)) = at {
+            NotePath::page_path(&file)?.parent()
         } else if let Some(BinderRef::NoteFolder(folder)) = at {
             Some(folder)
         } else if let Some(BinderRef::Note(note)) = at {
@@ -248,10 +261,10 @@ impl Workspace {
             return None;
         };
         let inside = into.as_ref().is_some_and(|into| into == path || into.is_in(path));
-        if inside || path.parent() == into {
+        if inside || (path.parent() == into && (into.is_some() || path.section() == longhand_core::items::Section::Notes)) {
             return None;
         }
-        let row = into.clone().map_or(binder::NOTES, BinderRef::NoteFolder);
+        let row = into.clone().map_or(binder::NOTES, BinderRef::folder);
         Some((Landing::Folder(into), row.id(), Mark::Into))
     }
 
@@ -267,6 +280,21 @@ impl Workspace {
             (_, Landing::Combine(target)) => return self.combine_drop(target, item, window, cx),
             (BinderRef::Entity(entity), Landing::EntityType(kind)) => {
                 return self.move_to_type(entity, kind.clone(), window, cx);
+            }
+            (BinderRef::Research(path) | BinderRef::ResearchFolder(path), Landing::Folder(folder)) => {
+                if let Some(path) = NotePath::page_path(path) { self.move_note_into(&path, folder.as_ref(), cx); }
+                return;
+            }
+            (BinderRef::Note(_) | BinderRef::NoteFolder(_) | BinderRef::Research(_) | BinderRef::ResearchFolder(_), Landing::ResearchRoot) => {
+                let path = if let BinderRef::Note(path) | BinderRef::NoteFolder(path) = item {
+                    Some(path.clone())
+                } else if let BinderRef::Research(path) | BinderRef::ResearchFolder(path) = item {
+                    NotePath::page_path(path)
+                } else { None };
+                if let Some(path) = path {
+                    self.move_to_item_folder(&path, None, longhand_core::items::Section::Research, cx);
+                }
+                return;
             }
             (BinderRef::Note(path) | BinderRef::NoteFolder(path), Landing::Folder(folder)) => {
                 return self.move_note_into(path, folder.as_ref(), cx);

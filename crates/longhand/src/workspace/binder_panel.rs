@@ -439,6 +439,13 @@ impl Workspace {
                     let is_beside = beside_id.as_ref() == Some(&item.id);
                     let row = h_flex()
                         .id(("binder-row", ix))
+                        .when_some(labels::drop_folder(&item.id), |row, folder| {
+                            let ws = this.clone();
+                            row.on_drop(move |paths: &ExternalPaths, window, cx| {
+                                cx.stop_propagation();
+                                ws.update(cx, |ws, cx| ws.offer_import(folder.clone(), paths.paths().to_vec(), None, window, cx)).ok();
+                            })
+                        })
                         .when(is_book && !selected, |row| {
                             row.rounded_sm().bg(book_color.opacity(0.08))
                         })

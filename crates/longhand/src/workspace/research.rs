@@ -21,6 +21,7 @@ use crate::large_files::{LargeFileAction, LargeFilesDialog};
 use crate::research_dialog::{ImageChoice, ResearchDialog};
 
 mod view;
+mod import;
 pub(super) use view::ResearchView;
 
 actions!(
@@ -49,33 +50,19 @@ impl Workspace {
     }
 
     pub(super) fn on_add_research(&mut self, _: &AddResearch, window: &mut Window, cx: &mut Context<Self>) {
-        let folder = match self.target(cx) {
-            Some(crate::binder::BinderRef::ResearchFolder(path)) => path,
-            _ => research::RESEARCH_DIR.to_owned(),
-        };
-        let paths = cx.prompt_for_paths(PathPromptOptions {
-            directory: None,
-            files: true,
-            directories: false,
-            multiple: true,
-            prompt: Some("Add to research".into()),
-        });
-        cx.spawn_in(window, async move |this, cx| {
-            if let Ok(Ok(Some(paths))) = paths.await {
-                this.update_in(cx, |this, window, cx| this.add_research_in(folder, paths, window, cx)).ok();
-            }
-        })
-        .detach();
+        let folder = self.file_destination(cx);
+        self.choose_files(folder, None, window, cx);
     }
 
     /// Copy `paths` into `research/`: other files as they are, images as
     /// the image dialog (or the settings, if they answer both questions)
     /// says. Files dropped on the window come here too.
+    #[cfg(test)]
     pub(crate) fn add_research(&mut self, paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
-        self.add_research_in(research::RESEARCH_DIR.to_owned(), paths, window, cx);
+        self.copy_files(research::RESEARCH_DIR.to_owned(), paths, window, cx);
     }
 
-    pub(super) fn add_research_in(&mut self, folder: String, paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
+    fn copy_files(&mut self, folder: String, paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
         let paths: Vec<PathBuf> = paths.into_iter().filter(|p| p.is_file()).collect();
         if paths.is_empty() {
             return self.report("Only files can be added to research, not folders.".into(), cx);
@@ -182,6 +169,7 @@ impl Workspace {
     /// and commit.
     fn copy_research(&mut self, folder: String, others: Vec<PathBuf>, answer: ImageChoice, cx: &mut Context<Self>) {
         let root = self.project.root().to_path_buf();
+        let destination = folder.clone();
         let task = cx.background_spawn(async move {
             let mut added = Vec::new();
             let mut failed = Vec::new();
@@ -209,10 +197,10 @@ impl Workspace {
                     this.report(format!("{} couldn't be added: {first}", files(failed.len())).into(), cx);
                 } else {
                     let detail = added.join("\n");
-                    this.report_info(format!("Added {} to research/.", files(added.len())).into(), Some(detail.into()), cx);
+                    this.report_info(format!("Added {} to {destination}.", files(added.len())).into(), Some(detail.into()), cx);
                 }
                 if !added.is_empty() {
-                    this.project.refresh_research();
+                    this.project.refresh();
                     this.refresh_binder(cx);
                     let names: Vec<&str> = added.iter().map(|p| p.rsplit('/').next().unwrap_or(p)).collect();
                     let message = match names.as_slice() {
@@ -236,7 +224,12 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let name = path.rsplit('/').next().unwrap_or(&path).to_owned();
-        let external = research::is_symlink(self.project.root(), &path);
+        let external = research::is_symlink(self.project.root(), &path)
+            || longhand_core::items::ItemPath::parse(&path).is_some_and(|item| {
+                longhand_core::items::records::Index::read(self.root()).is_ok_and(|index| {
+                    index.find(&item).and_then(|id| index.record(id)).is_some_and(|r| r.storage == Some(longhand_core::items::records::Storage::Linked))
+                })
+            });
         let (title, description) = if external {
             (
                 format!("Remove “{name}” from the project?"),
@@ -280,6 +273,15 @@ impl Workspace {
         };
         if self.pane.target().is_some_and(is_open_match) {
             self.close_open(cx);
+        }
+        if let Some(item) = longhand_core::note::NotePath::page_path(&path)
+            && !research::is_symlink(self.project.root(), &path) {
+            if let Err(error) = self.before_rename(cx).and_then(|()| self.project.delete_note(&item)) {
+                return self.report_error(error, cx);
+            }
+            self.refresh_binder(cx);
+            self.commit(Some(format!("Removed {path}")), cx);
+            return;
         }
         match research::remove(self.project.root(), &path) {
             Ok(unlinked) => {

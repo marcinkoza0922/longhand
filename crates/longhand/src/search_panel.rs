@@ -108,7 +108,7 @@ impl SearchPanel {
             query,
             replace,
             options,
-            areas,
+            areas: SearchIn { research: areas.research && !show_replace, ..areas },
             show_replace,
             entire_project,
             results: Rc::default(),
@@ -191,8 +191,8 @@ impl SearchPanel {
 
     pub fn set_scope(&mut self, scope: Scope, cx: &mut Context<Self>) {
         let areas = match scope {
-            Scope::Manuscript | Scope::Planning => SearchIn { manuscript: true, codex: false, notes: false },
-            Scope::Codex => SearchIn { manuscript: false, codex: true, notes: false },
+            Scope::Manuscript | Scope::Planning => SearchIn { manuscript: true, codex: false, notes: false, research: false },
+            Scope::Codex => SearchIn { manuscript: false, codex: true, notes: false, research: false },
             Scope::Everything => SearchIn::ALL,
         };
         self.set_areas(areas, cx);
@@ -201,6 +201,7 @@ impl SearchPanel {
     pub fn set_show_replace(&mut self, show: bool, cx: &mut Context<Self>) {
         if show != self.show_replace {
             self.show_replace = show;
+            if show { self.areas.research = false; }
             cx.emit(SearchEvent::Changed);
             cx.notify();
         }
@@ -413,11 +414,12 @@ impl SearchPanel {
     }
 
     fn on_cycle_scope(&mut self, _: &CycleScope, _: &mut Window, cx: &mut Context<Self>) {
-        let next = match (self.areas.manuscript, self.areas.codex, self.areas.notes) {
-            (true, false, false) => SearchIn { manuscript: false, codex: true, notes: false },
-            (false, true, false) => SearchIn { manuscript: false, codex: false, notes: true },
-            (false, false, true) => SearchIn::ALL,
-            _ => SearchIn { manuscript: true, codex: false, notes: false },
+        let next = match (self.areas.manuscript, self.areas.codex, self.areas.notes, self.areas.research) {
+            (true, false, false, false) => SearchIn { manuscript: false, codex: true, notes: false, research: false },
+            (false, true, false, false) => SearchIn { manuscript: false, codex: false, notes: true, research: false },
+            (false, false, true, false) => SearchIn { manuscript: false, codex: false, notes: false, research: true },
+            (false, false, false, true) => SearchIn::ALL,
+            _ => SearchIn { manuscript: true, codex: false, notes: false, research: false },
         };
         self.set_areas(next, cx);
     }

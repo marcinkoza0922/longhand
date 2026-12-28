@@ -224,6 +224,9 @@ impl Workspace {
             .children(prose)
             .when(prose_header, |row| row.child(div().flex_1()))
             .children(navigation)
+            .when_some(pane.open.as_ref().and_then(|open| open.note_path()), |row, path| {
+                row.child(self.page_menu(path))
+            })
             .when(!pane.is_saved(), |this| {
                 this.child(
                     div()

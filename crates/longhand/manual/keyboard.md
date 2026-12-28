@@ -157,6 +157,8 @@ Pickers find something by name and take you there. They match the same way as th
 | **Go to scene…** | {picker::Scenes} | Scenes, with their chapter |
 | **Go to entry…** | {picker::Entities} | Codex entries, by name or alias ("the Voss girl" finds Mara), with their type |
 | **Go to anything…** | {picker::Everything} | Scenes, sections, Codex entries, notes, research, views, Editorial and manual pages |
+| **Move to folder…** | {workspace::MoveNote} | Move the selected page, file or folder between Notes and Research |
+| **Attach file…** | {workspace::AttachFile} | Add a file to the open page |
 | **Go to recent…** | {picker::Recent} | What you opened recently, most recent first. The item that is open is left out, so pressing it twice goes back and forth between two |
 | **Go to annotation…** | {picker::Annotations} | The open scene's comments and suggestions, open ones first; see [Annotations](annotations.md#comments-and-suggestions) |
 | **Search the manual…** | {picker::Manual} | Every section of this manual, by heading and text; see [Getting help](getting-started.md#getting-help) |

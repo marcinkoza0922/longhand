@@ -29,6 +29,8 @@ pub(in crate::workspace) struct Receipt {
 pub(in crate::workspace) struct Records {
     pub local: Report,
     pub archive: Report,
+    #[serde(default)]
+    pub complete_archive: Report,
     pub push: Report,
     #[serde(skip)]
     pub error: Option<String>,
@@ -103,12 +105,17 @@ impl Backups {
         result: Result<&longhand_core::export::archive::ArchiveSummary, String>,
     ) {
         let mut omitted = vec!["exports/".to_owned()];
+        let complete = result.as_ref().is_ok_and(|summary| summary.missing_references.is_empty() && summary.skipped.is_empty());
         let detail = result.map(|summary| {
+            omitted.extend_from_slice(&summary.missing_references);
             omitted.extend_from_slice(&summary.skipped);
             let scope = if history { "with history" } else { "without history or earlier drafts" };
             format!("Whole project {scope} · {} files", summary.files)
         });
-        self.update(|r| r.archive.record(path.display().to_string(), detail, omitted));
+        self.update(|r| {
+            r.archive.record(path.display().to_string(), detail, omitted);
+            if complete { r.complete_archive = r.archive.clone(); }
+        });
     }
 
     pub(in crate::workspace) fn push(&self, root: &Path) -> Result<(), remote::PushError> {

@@ -54,11 +54,10 @@ fn the_image_dialog_converts_with_its_choices(cx: &mut TestAppContext) {
     let dialog = cx.update(|_, cx| cx.new(|cx| ResearchDialog::new(vec![source.clone()], &ImageSettings::default(), false, cx)));
     cx.run_until_parked();
     let answer = dialog.read_with(cx, |d, _| d.result());
-    assert_eq!(answer.choice.format, Format::Webp, "WebP is the default");
-    assert_eq!(answer.choice.max_edge, Some(1920), "1920 px is the default");
-    let converted = answer.images[0].1.clone().expect("converted in the background");
-    assert_eq!((converted.width, converted.height), (1920, 960));
-    assert_eq!(converted.extension, "webp");
+    assert_eq!(answer.choice.format, Format::Keep);
+    assert_eq!(answer.choice.max_edge, None);
+    let converted = answer.images.first().unwrap().1.as_ref().unwrap();
+    assert_eq!((converted.width, converted.height), (3000, 1500));
 }
 
 #[gpui::test]
@@ -184,7 +183,10 @@ fn research_filters_opens_beside_the_draft_and_refreshes_after_a_move(cx: &mut T
 #[gpui::test]
 fn adding_to_the_selected_folder_keeps_both_images_and_reports_snapshot_omissions(cx: &mut TestAppContext) {
     use crate::binder::BinderRef;
-    let (dir, root, workspace, cx) = setup(cx);
+    super::init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = longhand_core::Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
+    let (workspace, cx) = super::open_with_root(cx, &root, crate::ui_state::UiStateStore::none());
     let folder = "research/Atlas";
     fs::create_dir_all(root.join(folder)).unwrap();
     let source = dir.path().join("map.png");
@@ -203,6 +205,10 @@ fn adding_to_the_selected_folder_keeps_both_images_and_reports_snapshot_omission
     assert!(cx.did_prompt_for_paths());
     cx.simulate_path_prompt_response(move |_| Some(vec![source]));
     cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
     assert_eq!(image::image_dimensions(root.join(folder).join("map-2.webp")).unwrap(), (30, 15));
     assert_eq!(fs::read(root.join(folder).join("map.webp")).unwrap(), b"original");
     let pdf = "research/Atlas/large.pdf";
@@ -220,4 +226,32 @@ fn adding_to_the_selected_folder_keeps_both_images_and_reports_snapshot_omission
     cx.run_until_parked();
     assert!(workspace.read_with(cx, details).2.contains("Excluded"));
     assert_eq!(fs::read(root.join(pdf)).unwrap(), vec![0; 6000]);
+}
+
+#[gpui::test]
+fn research_pages_and_note_files_use_their_own_editors(cx: &mut TestAppContext) {
+    use crate::binder::BinderRef;
+    use crate::workspace::Doc;
+    super::init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = longhand_core::Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
+    let (workspace, cx) = super::open_with_root(cx, &root, crate::ui_state::UiStateStore::none());
+    fs::write(root.join("notes/audio.ogg"), "bytes").unwrap();
+    workspace.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
+    cx.dispatch_action(crate::workspace::notes::NewResearchPage);
+    cx.run_until_parked();
+    cx.simulate_input("Interview");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(workspace.read_with(cx, |ws, _| ws.pane.target().unwrap().id().to_string()), "research-page:Interview.md");
+    cx.simulate_input("A question");
+    cx.executor().advance_clock(crate::workspace::AUTOSAVE_DELAY * 2);
+    cx.run_until_parked();
+    assert_eq!(fs::read_to_string(root.join("research/Interview.md")).unwrap(), "A question");
+    workspace.update_in(cx, |ws, window, cx| ws.open_item(BinderRef::Research("notes/audio.ogg".into()), true, window, cx));
+    cx.run_until_parked();
+    assert_eq!(workspace.read_with(cx, |ws, _| ws.pane.target().unwrap().id().to_string()), "note-file:audio.ogg");
+    workspace.read_with(cx, |ws, _| {
+        assert!(matches!(ws.pane.open.as_ref().map(|open| &open.doc), Some(Doc::Research(_))));
+    });
 }

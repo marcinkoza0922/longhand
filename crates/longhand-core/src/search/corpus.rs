@@ -63,19 +63,20 @@ pub struct SearchIn {
     pub manuscript: bool,
     pub codex: bool,
     pub notes: bool,
+    pub research: bool,
 }
 
 impl Default for SearchIn {
     fn default() -> Self {
-        Self { manuscript: true, codex: false, notes: false }
+        Self { manuscript: true, codex: false, notes: false, research: false }
     }
 }
 
 impl SearchIn {
-    pub const ALL: Self = Self { manuscript: true, codex: true, notes: true };
+    pub const ALL: Self = Self { manuscript: true, codex: true, notes: true, research: true };
 
     pub fn is_empty(self) -> bool {
-        !self.manuscript && !self.codex && !self.notes
+        !self.manuscript && !self.codex && !self.notes && !self.research
     }
 }
 
@@ -217,14 +218,14 @@ impl Doc {
             fields.extend(sheet_fields(ty.as_ref(), &meta.as_entity(path.name())));
         }
         fields.push((Field::Prose, prose.to_owned()));
-        Self { target: DocRef::Note(path.to_project()), title: path.to_string(), group: "Notes".into(), fields }
+        Self { target: DocRef::Note(path.to_project()), title: path.to_string(), group: if path.section() == crate::items::Section::Research { "Research".into() } else { "Notes".into() }, fields }
     }
 
     pub fn note_folder(path: &NotePath) -> Self {
         Self {
             target: DocRef::NoteFolder(path.to_project()),
             title: path.to_string(),
-            group: "Notes".into(),
+            group: if path.section() == crate::items::Section::Research { "Research".into() } else { "Notes".into() },
             fields: vec![(Field::Name, path.file_name().to_owned())],
         }
     }
@@ -258,6 +259,14 @@ impl Corpus {
             docs.extend(project.notes().map(|(path, note)| Doc::note(project, path, note.meta(), note.prose())));
         }
         Self { docs }
+    }
+
+    /// Desktop project-wide search only. Agent and explicit Notes scopes use the original builders.
+    pub fn add_research_pages(&mut self, project: &Project) {
+        use crate::items::Section;
+        self.docs.extend(project.page_folders().filter(|path| path.section() == Section::Research).map(Doc::note_folder));
+        self.docs.extend(project.pages().filter(|(path, _)| path.section() == Section::Research)
+            .map(|(path, page)| Doc::note(project, path, page.meta(), page.prose())));
     }
 
     /// The project's documents in `scope`, as last loaded or saved.

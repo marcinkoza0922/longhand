@@ -48,6 +48,44 @@ pub(super) fn project(repo: &Repository, files: &Files, id: Uuid) -> Result<()> 
     check.story()
 }
 
+/// An incoming migration can remove a tracked blob while keeping its file
+/// record. Never interpret that as permission to delete the working copy.
+pub(super) fn protect_references(root: &std::path::Path, repo: &Repository, before: &Files, after: &Files) -> Result<()> {
+    use crate::items::records::{Index, Storage};
+    let current = Index::read(root)?;
+    current.check()?;
+    let dir = tempfile::tempdir().map_err(vcs)?;
+    let records = dir.path().join("item-links");
+    fs::create_dir(&records).map_err(|e| Error::io(&records,e))?;
+    for (path, (_, blob)) in after {
+        let Some(name) = path.strip_prefix("item-links/") else { continue };
+        if !crate::fsutil::ordinary_name(name) {
+            return Err(vcs(format!("Invalid item record {path}")));
+        }
+        let file = records.join(name);
+        let data = repo.find_blob(*blob).map_err(vcs)?;
+        fs::write(&file, &data.data).map_err(|e| Error::io(file,e))?;
+    }
+    let incoming = Index::read(dir.path())?;
+    incoming.check()?;
+    for (id, record) in incoming.iter() {
+        if record.storage.is_none() || record.missing { continue; }
+        let path = record.path.project_path();
+        let old = current.record(id);
+        if before.contains_key(&path) && !after.contains_key(&path) {
+            return Err(vcs(format!("The update would remove {path} from history. Back up the file and enable reference tracking first.")));
+        }
+        if let Some(old) = old && old.path != record.path && old.storage == Some(Storage::Local)
+            && root.join(old.path.project_path()).exists() {
+            return Err(vcs(format!("Move {} to {path} in the binder before updating.", old.path.project_path())));
+        }
+        if root.join(&path).exists() && old.is_none_or(|old| old.path != record.path || old.storage != record.storage) {
+            return Err(vcs(format!("A local file occupies {path}. Move it before updating.")));
+        }
+    }
+    Ok(())
+}
+
 struct Check<'a>(&'a Project);
 
 impl Check<'_> {

@@ -147,6 +147,13 @@ impl ManuscriptView {
 }
 
 impl BinderRef {
+    pub fn folder(path: NotePath) -> Self {
+        match path.section() {
+            longhand_core::items::Section::Notes => Self::NoteFolder(path),
+            longhand_core::items::Section::Research => Self::ResearchFolder(path.to_project()),
+        }
+    }
+
     pub fn id(&self) -> SharedString {
         match self {
             Self::Group(name) => format!("group:{name}").into(),
@@ -165,10 +172,12 @@ impl BinderRef {
             Self::Settings => "settings:".into(),
             Self::History => "history:".into(),
             Self::Import => "import:".into(),
+            Self::Research(path) if path.starts_with("notes/") => format!("note-file:{}", path.strip_prefix("notes/").unwrap_or(path)).into(),
             Self::Research(path) => format!("research:{}", path.strip_prefix("research/").unwrap_or(path)).into(),
             Self::ResearchFolder(path) => {
                 format!("research-folder:{}", path.strip_prefix("research/").unwrap_or(path)).into()
             }
+            Self::Note(path) if path.section() == longhand_core::items::Section::Research => format!("research-page:{path}").into(),
             Self::Note(path) => format!("note:{path}").into(),
             Self::NoteFolder(path) => format!("note-folder:{path}").into(),
         }
@@ -200,6 +209,8 @@ impl BinderRef {
                 }
                 if kind == "research" { Self::Research(path) } else { Self::ResearchFolder(path) }
             }
+            "research-page" => Self::Note(NotePath::page_path(&format!("research/{rest}"))?),
+            "note-file" => Self::Research(NotePath::new(rest)?.to_project()),
             "note" => Self::Note(NotePath::new(rest)?),
             "note-folder" => Self::NoteFolder(NotePath::new(rest)?),
             _ => return None,

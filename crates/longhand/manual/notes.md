@@ -3,7 +3,16 @@
 
 Notes are for whatever fits nowhere else: ideas, outlines, cut passages, questions for later. You organise them as you like, in folders to any depth. Nothing in the story depends on them: they aren't linked, counted or exported, and agents are told that they aren't canon.
 
-They are the last section of the [binder](structure.md#the-binder), under a line that sets them apart from the manuscript, the Codex and the story.
+Notes and Research both hold pages, folders and files. Use **New research page…** to start Research, or choose **+** on either section and select **New page…**. Select **Research** under **Search in** to find pages there. To replace text in Research, select it again after opening Replace. Moving a page to Notes makes it available to agent search.
+
+## Attachments
+<!-- keywords: reference, recording, linked files -->
+
+Open a page and choose **Attach file…** from the command palette. Choose **Choose from project…** to use a file already in either section, or **Add files…** to bring in files from disk. A file can belong to several pages.
+
+Choose **Show attachments** to reopen the inspector. Select a file to open it beside the page, or choose **Open here**. **Remove attachment** removes the association from this page. The file stays in the binder. If a file is unavailable, **Locate…** reconnects it for every page that uses it.
+
+Before moving a page to the Codex, remove its attachments. Moving a page between folders keeps its attachments in their own locations.
 
 ## Quick notes
 <!-- keywords: inbox, capture, save selection, cut passage, ideas -->
@@ -75,7 +84,7 @@ Each move is a commit of its own, after a snapshot of what was there.
 ## Notes on disk
 <!-- keywords: files, markdown, txt, obsidian, file manager -->
 
-Notes are the Markdown (`.md`) and text (`.txt`) files in the project's `notes/` folder, and its folders are the folders in the binder. You can add, move and edit them with any other program. Longhand [picks up the changes](agents.md#when-files-change-outside-longhand). Save notes as UTF-8 text without NUL characters. Longhand skips hidden files, symbolic links and other file types.
+Pages are Markdown (`.md`) and text (`.txt`) files under `notes/` or `research/`. Save pages as UTF-8 text without NUL characters. Longhand skips hidden files and symbolic links. Use the binder to move files with attachments so their identities follow them. Longhand [picks up changes](agents.md#when-files-change-outside-longhand) made in other editors.
 
 A note's name is its file's name, so it can't contain characters that some systems refuse in one, such as `/`, `?` or `:`. If the name is taken, the new file gets a number. `.txt` files show punctuation literally.
 

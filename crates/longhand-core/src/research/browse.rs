@@ -93,10 +93,22 @@ impl Project {
                 return false;
             }
         };
-        let found = entries
+        let mut found: BTreeMap<_, _> = entries
             .into_iter()
             .map(|(path, entry)| (path.project_path(), entry))
             .collect();
+        if let Ok(index) = crate::items::records::Index::read(self.root()) {
+            for (_, record) in index.iter() {
+                if record.missing || record.storage.is_none() || record.path.section != Section::Research { continue; }
+                let Some(path) = record.path.note_path() else { continue };
+                found.entry(path.to_project()).or_insert(Entry::File { bytes: 0, modified: None });
+                let mut parent = path.parent();
+                while let Some(folder) = parent {
+                    parent = folder.parent();
+                    found.entry(folder.to_project()).or_insert(Entry::Folder);
+                }
+            }
+        }
         let changed = found != self.research;
         self.research = found;
         changed

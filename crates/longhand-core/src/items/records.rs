@@ -1,5 +1,7 @@
 //! Persistent item identities and ordered page attachments.
 
+pub(crate) mod moves;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -25,7 +27,7 @@ pub struct Record {
     pub storage: Option<Storage>,
     pub missing: bool,
     pub attachments: Vec<Uuid>,
-    original: String,
+    pub(crate) original: String,
 }
 
 #[derive(Deserialize)]
@@ -82,6 +84,72 @@ pub struct Index {
 }
 
 impl Index {
+    pub fn iter(&self) -> impl Iterator<Item = (Uuid, &Record)> {
+        self.records.iter().map(|(id, record)| (*id, record))
+    }
+
+    pub fn check(&self) -> Result<()> {
+        if self.problems.is_empty() {
+            Ok(())
+        } else {
+            Err(Error::Invalid(self.problems.join("\n")))
+        }
+    }
+
+    /// The caller has upgraded the manifest and checked the item's role.
+    pub(crate) fn identify(&mut self, root: &Path, path: &ItemPath, storage: Option<Storage>) -> Result<Uuid> {
+        self.check()?;
+        if let Some(id) = self.find(path) {
+            if self.record(id).is_some_and(|record| record.storage == storage) {
+                return Ok(id);
+            }
+            return Err(Error::Invalid(format!("Conflicting item role for {}", path.project_path())));
+        }
+        let directory = root.join(DIRECTORY);
+        if let Err(error) = fs::create_dir(&directory) && error.kind() != std::io::ErrorKind::AlreadyExists {
+            return Err(Error::io(&directory, error));
+        }
+        crate::fsutil::checked_path(root, DIRECTORY)?;
+        let id = Uuid::new_v4();
+        let file = directory.join(format!("{id}.toml"));
+        let mut doc = toml_edit::DocumentMut::new();
+        doc.insert("path", toml_edit::value(path.project_path()));
+        if let Some(storage) = storage {
+            let label = match storage {
+                Storage::Local => "local",
+                Storage::Linked => "linked",
+            };
+            doc.insert("storage", toml_edit::value(label));
+        }
+        let text = doc.to_string();
+        let (_, record) = parse(&file, text.clone())?;
+        crate::fsutil::write_checked(&file, None, &text)?;
+        self.paths.insert(path.clone(), id);
+        self.records.insert(id, record);
+        Ok(id)
+    }
+
+    pub(crate) fn edit_record(&self, root: &Path, id: Uuid, change: impl FnOnce(&mut toml_edit::DocumentMut)) -> Result<()> {
+        self.check()?;
+        let file = record_path(root, id)?;
+        let old = self.record(id).ok_or_else(|| Error::Invalid(format!("Unknown item {id}")))?;
+        let mut doc = old.original.parse::<toml_edit::DocumentMut>().map_err(|e| Error::parse(&file,e))?;
+        change(&mut doc);
+        let text = doc.to_string();
+        parse(&file, text.clone())?;
+        crate::fsutil::write_checked(&file, Some(&old.original), &text)
+    }
+
+    pub(crate) fn remove_record(&self, root: &Path, id: Uuid) -> Result<()> {
+        self.check()?;
+        let file = record_path(root, id)?;
+        let old = self.record(id).ok_or_else(|| Error::Invalid(format!("Unknown item {id}")))?;
+        if crate::fsutil::read_to_string(&file)? != old.original {
+            return Err(Error::ChangedOnDisk(file));
+        }
+        fs::remove_file(&file).map_err(|e| Error::io(file,e))
+    }
+
     pub fn read(root: &Path) -> Result<Self> {
         let mut index = Self::default();
         let dir = match crate::fsutil::checked_path(root, DIRECTORY) {

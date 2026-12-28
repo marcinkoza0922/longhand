@@ -94,6 +94,7 @@ impl Prepared {
                 return Err(vcs(format!("Untracked work at {path}. Move or checkpoint it first.")));
             }
         }
+        super::validate::protect_references(root, &repo, &saved.files, &self.result)?;
         preflight(root, &repo, &saved.files, &self.result)?;
         let author = work.author(&manifest(&repo, &saved.files)?.author);
         let before = if saved.dirty {

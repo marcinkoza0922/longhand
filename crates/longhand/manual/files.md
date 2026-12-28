@@ -368,10 +368,17 @@ separate copy of that edit before restoring the expected version.
 ### Adding research
 <!-- keywords: pictures, photos, attachments, references -->
 
-Choose **Add research…** from File or the command palette for your
-first file. You can also drop files on the window. Longhand copies them
-into `research/`. The originals stay as they are. A name already taken
-gets `-2`, `-3`… added.
+Choose **Add research…** for your first file. Use **+ → Add files…** in
+Notes or Research to choose a folder. You can also drop files on the window.
+
+- **Copy** keeps the originals and adds independent copies. A name already taken gets a number.
+- **Link** keeps the originals in place. The chain marks linked files. Each computer needs its own permission to open them.
+- **Move** removes the originals after copying and verifying them. Binder undo cannot return them to their old locations.
+
+Enabling attachments or links upgrades the project to format 14. Save a
+backup of each checkout before updating it. History keeps earlier commits.
+New snapshots and pushes track page text, file names and attachments. Back up the
+reference bytes separately or use a project archive.
 
 **Research** appears below Notes in the binder. Use **+** on a folder to
 add files there. The binder filter finds files and folders, including

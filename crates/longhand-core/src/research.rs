@@ -55,17 +55,17 @@ pub fn add_in(root: &Path, folder: &str, source: &Path, converted: Option<&Conve
     }
     let (stem, extension) = split_name(&name);
     let extension = converted.map_or(extension, |c| Some(c.extension.as_str()));
-    if folder == RESEARCH_DIR {
+    if matches!(folder, RESEARCH_DIR | "notes") {
         fs::create_dir_all(root).map_err(|e| Error::io(root, e))?;
-        let dir = root.join(RESEARCH_DIR);
+        let dir = root.join(folder);
         if let Err(e) = fs::create_dir(&dir) && e.kind() != std::io::ErrorKind::AlreadyExists {
             return Err(Error::io(&dir, e));
         }
-    } else if !valid_path(folder) {
+    } else if crate::items::ItemPath::parse(folder).is_none() {
         return Err(Error::Invalid(format!("Invalid research folder {folder}")));
     }
     let dir = crate::fsutil::checked_path(root, folder)?;
-    let target = reserve_name(&dir, stem, extension)?;
+    let target = reserve_name(root, folder, &dir, stem, extension)?;
     let path = dir.join(&target);
     let written = match converted {
         Some(converted) => write_atomic(&path, &converted.bytes),
@@ -98,7 +98,7 @@ pub fn replace_in_place(root: &Path, rel_path: &str, converted: &Converted) -> R
         return Ok(rel_path.to_owned());
     }
     let dir = path.parent().map_or_else(|| root.to_path_buf(), Path::to_path_buf);
-    let target = reserve_name(&dir, stem, Some(&converted.extension))?;
+    let target = reserve_name(root, dir_rel, &dir, stem, Some(&converted.extension))?;
     if let Err(e) = write_atomic(&dir.join(&target), &converted.bytes) {
         fs::remove_file(dir.join(&target)).ok();
         return Err(e);
@@ -119,12 +119,17 @@ fn split_name(name: &str) -> (&str, Option<&str>) {
 /// The first of `stem.ext`, `stem-2.ext`, `stem-3.ext`… not taken in `dir`,
 /// reserved by creating it empty (`create_new`), so two adds running at once
 /// never pick the same name. The caller writes over it.
-fn reserve_name(dir: &Path, stem: &str, extension: Option<&str>) -> Result<String> {
+fn reserve_name(root: &Path, folder: &str, dir: &Path, stem: &str, extension: Option<&str>) -> Result<String> {
+    let index = crate::items::records::Index::read(root)?;
+    index.check()?;
     let name = |suffix: Option<u32>| {
         let stem = suffix.map_or_else(|| stem.to_owned(), |n| format!("{stem}-{n}"));
         extension.map_or_else(|| stem.clone(), |ext| format!("{stem}.{ext}"))
     };
     for candidate in std::iter::once(None).chain((2..).map(Some)).map(name) {
+        if crate::items::ItemPath::parse(&format!("{folder}/{candidate}")).is_some_and(|path| index.find(&path).is_some()) {
+            continue;
+        }
         let path: PathBuf = dir.join(&candidate);
         match fs::OpenOptions::new().write(true).create_new(true).open(&path) {
             Ok(_) => return Ok(candidate),

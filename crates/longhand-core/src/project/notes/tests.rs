@@ -198,7 +198,8 @@ fn an_unreadable_note_is_reported_and_left_alone() {
     let (_dir, mut project) = temp_project();
     let file = project.root().join("notes/latin.txt");
     fs::write(&file, b"caf\xe9").unwrap();
-    assert!(project.refresh().is_empty());
+    assert!(project.refresh().note_folders);
+    assert!(project.note_files().contains_key("notes/latin.txt"));
     assert!(project.problems.iter().any(|p| p.path == file));
     assert!(Project::open(project.root()).unwrap().problems.iter().any(|p| p.path == file));
     fs::remove_file(&file).unwrap();
@@ -372,4 +373,35 @@ fn substituted_parent_link_blocks_note_saves() {
     std::os::unix::fs::symlink(&outside, &folder).unwrap();
     assert!(project.save_note(&path("folder/a.md"), None, "new").is_err());
     assert_eq!(fs::read_to_string(outside.join("a.md")).unwrap(), "old");
+}
+
+#[test]
+fn shared_pages_and_attachments_follow_folder_moves() {
+    use crate::items::{ItemPath, Section};
+    let (_dir, mut project) = temp_project();
+    let folder = project.create_research_folder(None, "Work").unwrap();
+    let page = project.create_research_page(Some(&folder), "Interview", None).unwrap();
+    project.save_note(&page, None, "research secret").unwrap();
+    write(&project, "Interview.md", "notes");
+    fs::write(project.root().join("research/Work/voice.ogg"), [0, 1, 2]).unwrap();
+    project.refresh();
+    assert_eq!(project.notes().count(), 1);
+    assert_eq!(project.pages().count(), 2);
+    let mut desktop = crate::search::Corpus::build_in(&project, crate::search::SearchIn::default());
+    desktop.add_research_pages(&project);
+    let target = crate::search::DocRef::Note(page.to_project());
+    assert!(desktop.doc(&target).is_some());
+    assert!(crate::search::Corpus::build(&project, crate::search::Scope::Everything).doc(&target).is_none());
+    let file = ItemPath::parse("research/Work/voice.ogg").unwrap();
+    project.attach_files(&page, &[file]).unwrap();
+    let ids = project.attachments(&page).unwrap();
+    let moved = project.move_item(&folder, None, Section::Notes).unwrap();
+    let page = page.moved(&folder, &moved).unwrap();
+    let project = Project::open(project.root()).unwrap();
+    assert_eq!(project.attachments(&page).unwrap(), ids);
+    assert_eq!(project.note(&page).unwrap().prose(), "research secret");
+    assert_eq!(fs::read(project.root().join("notes/Work/voice.ogg")).unwrap(), [0, 1, 2]);
+    assert_eq!(project.notes().count(), 2);
+    let target = crate::search::DocRef::Note(page.to_project());
+    assert!(crate::search::Corpus::build(&project, crate::search::Scope::Everything).doc(&target).is_some());
 }

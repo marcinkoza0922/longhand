@@ -42,19 +42,16 @@ research browser and earlier paths in milestone 39.
 
 ## Images and large files
 
-The current behavior below changes for Notes and Research in the
-[Phase 1 proposal](../improvements/notes-and-research/files.md#history-and-backups).
-Git will track reference records and editable pages. Manuscript artwork
-keeps its existing size checks.
+In format 14, Git tracks reference records and editable pages. See
+[History and backups](../improvements/notes-and-research/files.md#history-and-backups).
+Manuscript artwork keeps its existing size checks.
 
-**Adding images.** Images added through the app (drag and drop, "Add
-research…") are always *copied* into `research/`; Longhand never moves or
-changes the original. Each time an image is added, Longhand asks two
+**Adding images.** Copy offers conversion. Link and Move preserve
+the original bytes. When copying an image, Longhand asks two
 **separate** questions, because a writer may accept one and not the other:
 
 1. **Format**: keep it as is, or convert to WebP or JPEG.
-   - WebP is the suggested default: it's smaller than JPEG at the same
-     quality and keeps transparency.
+   - The default keeps the original. WebP keeps transparency.
    - Converting an image with transparency to JPEG shows a warning first.
 2. **Resolution**: keep it as is, or scale it down to a chosen maximum size
    (e.g. 1920 px or 1280 px on the long edge). Images are never scaled up.

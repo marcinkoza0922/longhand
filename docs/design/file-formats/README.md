@@ -1,5 +1,8 @@
 # File formats
 
+Format 14 adds [item records](../improvements/notes-and-research/storage.md#persistent-identity-and-attachments)
+for references and ordered page attachments. Device grants live outside the project.
+
 The files of a project, and what the app and agents do with them.
 
 - [Scenes](scenes.md): HTML scene files, their metadata and the editor’s Markdown conventions.

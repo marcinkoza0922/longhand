@@ -29,7 +29,7 @@ pub fn run(args: &[String]) -> Result<()> {
     check_destination(&dest)?;
     let temp = tempfile::tempdir_in(parent)?;
     let zip = temp.path().join("project.longhand.zip");
-    let summary = archive::write(&source, &zip, ArchiveOptions { include_history: true })?;
+    let summary = archive::write(&source, &zip, ArchiveOptions { include_history: true, include_linked: false })?;
     if !summary.skipped.is_empty() {
         return Err(format!("Archive skipped project data: {}", summary.skipped.join(", ")).into());
     }

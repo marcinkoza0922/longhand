@@ -76,8 +76,8 @@ impl ResearchDialog {
         // Shrinking asks both, whatever the defaults: that's the point.
         let mut this = Self {
             rows,
-            format: format.unwrap_or(Format::Webp),
-            max_edge: size.unwrap_or(Some(1920)),
+            format: format.unwrap_or(if shrink { Format::Webp } else { Format::Keep }),
+            max_edge: size.unwrap_or(if shrink { Some(1920) } else { None }),
             quality: settings.quality,
             ask_format: shrink || format.is_none(),
             ask_size: shrink || size.is_none(),

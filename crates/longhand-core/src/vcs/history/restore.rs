@@ -112,7 +112,7 @@ pub fn restore_document(root: &Path, commit: &str, path: &str) -> Result<Restora
     let Some((old, id)) = selected else { return Ok(Restoration::InspectCopy) };
     // A note promoted to the Codex (or the reverse) changed its file
     // format as well as its name. Inspect it in its original project.
-    if old.starts_with("notes/") != path.starts_with("notes/") {
+    if crate::items::ItemPath::parse(&old).is_some() != crate::items::ItemPath::parse(path).is_some() {
         return Ok(Restoration::InspectCopy);
     }
     let bytes = repo.find_blob(id).map_err(vcs)?;
@@ -120,9 +120,9 @@ pub fn restore_document(root: &Path, commit: &str, path: &str) -> Result<Restora
     if super::blob_at(&repo, head, path)?.as_ref() != Some(&now) {
         return Err(Error::ChangedOnDisk(target));
     }
-    if path.starts_with("research/") {
+    if path.starts_with("research/") && !crate::items::ItemPath::parse(path).is_some_and(|p| p.page_candidate()) {
         write_atomic(&target, &bytes.data)?;
-    } else if let Some(note) = crate::note::NotePath::from_project(path) {
+    } else if let Some(note) = crate::note::NotePath::page_path(path) {
         // A note can remember the entry it came from and its type.
         let meta = |data: &[u8]| {
             let text = std::str::from_utf8(data).ok()?;

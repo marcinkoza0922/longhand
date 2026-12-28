@@ -296,7 +296,19 @@ impl Workspace {
             return;
         }
         let include_history = self.export_state.archive_history;
-        let dialog = cx.new(|cx| ArchiveDialog::new(include_history, cx));
+        let root = self.project.root();
+        let links = longhand_core::items::records::Index::read(root).map_or_else(|_| Vec::new(), |index| {
+            index.iter().filter(|(_, record)| record.storage == Some(longhand_core::items::records::Storage::Linked) && !record.missing)
+                .map(|(id, record)| longhand_core::items::links::resolve(root, id).map_or_else(
+                    |_| format!("{} · unavailable", record.path.project_path()),
+                    |path| format!("{} · {} bytes", path.display(), path.metadata().map_or(0, |meta| meta.len()))))
+                .collect()
+        });
+        let dialog = cx.new(|cx| {
+            let mut dialog = ArchiveDialog::new(include_history, cx);
+            dialog.links = links;
+            dialog
+        });
         self.archive_dialog = Some(dialog.downgrade());
         let this = cx.entity().downgrade();
         let first = Cell::new(true);
@@ -315,24 +327,25 @@ impl Workspace {
                 )
                 .on_ok(move |_, window, cx| {
                     let include_history = content.read(cx).include_history;
+                    let include_linked = content.read(cx).include_linked;
                     window.close_dialog(cx);
-                    this.update(cx, |this, cx| this.archive_from(include_history, window, cx)).ok();
+                    this.update(cx, |this, cx| this.archive_from(include_history, include_linked, window, cx)).ok();
                     false
                 })
         });
     }
 
-    fn archive_from(&mut self, include_history: bool, window: &mut Window, cx: &mut Context<Self>) {
+    fn archive_from(&mut self, include_history: bool, include_linked: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.archive_dialog = None;
         self.export_state.archive_history = include_history;
         let name = export::file_name(self.project.title(), archive::EXTENSION);
         self.ask_for_file(name, archive::EXTENSION, window, cx, move |this, path, _, cx| {
-            this.archive_to(path, include_history, cx)
+            this.archive_to(path, include_history, include_linked, cx)
         });
     }
 
     /// Zip the project into `path` on a background thread.
-    pub(super) fn archive_to(&mut self, path: PathBuf, include_history: bool, cx: &mut Context<Self>) {
+    pub(super) fn archive_to(&mut self, path: PathBuf, include_history: bool, include_linked: bool, cx: &mut Context<Self>) {
         if !self.ready_to_export(cx) {
             self.backups.archive(&path, include_history, Err("Some edits couldn't be saved.".into()));
             return;
@@ -344,7 +357,7 @@ impl Workspace {
         self.report_info(format!("Exporting {name}…").into(), None, cx);
         let task = cx.background_spawn(async move {
             ignore();
-            let result = archive::write(&root, &path, ArchiveOptions { include_history });
+            let result = archive::write(&root, &path, ArchiveOptions { include_history, include_linked });
             backups.archive(&path, include_history, result.as_ref().map_err(ToString::to_string));
             result.map(|summary| (summary, path))
         });

@@ -241,9 +241,7 @@ impl Project {
             path.to_path_buf()
         };
         review_format::check(&root)?;
-        if initialize {
-            crate::vcs::merge::recover(&root)?;
-        }
+        if initialize { references::recover(&root)?; }
         let manifest_path = root.join(MANIFEST_FILE);
         if !manifest_path.is_file() {
             return Err(Error::NotAProject(root));
@@ -470,6 +468,7 @@ pub(crate) fn older_format(project: Project) -> Project {
 pub(crate) mod findings;
 mod mentions;
 pub(crate) mod notes;
+pub(crate) mod references;
 pub use notes::EntityUses;
 mod refresh;
 mod replace;

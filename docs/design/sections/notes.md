@@ -1,4 +1,10 @@
-# Notes (milestone 17, done)
+# Notes and Research
+
+Both sections use the same page editor. A page can have ordered attachments
+stored in [item records](../improvements/notes-and-research/storage.md#persistent-identity-and-attachments).
+The binder lists pages, folders and other files in either section. The
+desktop project search includes Research pages. Agent search uses Notes.
+Quick captures continue to use `notes/Inbox.md`.
 
 Whatever the writer wants to keep, organised as they like. Notes are loose
 where the Codex is canonical: nothing links to them, and nothing depends on
@@ -15,8 +21,8 @@ by search.
   a file system refuses are refused with a message, and a taken name gets a
   number, as imports do.
 - **Order**: folders first, then notes, alphabetically, numbers by value.
-- **`.md` and `.txt` files are notes.** Others are left alone and not
-  listed ([research](../version-control/milestone-9.md) is for those);
+- **`.md` and `.txt` files are pages** unless a reference identity
+  overrides the extension. Other files open in the reference viewer.
   hidden files and symbolic links are skipped. Text must be UTF-8
   without NUL characters to open in the note editor.
 - A new novel's Notes is empty, and the row is shown even so.
