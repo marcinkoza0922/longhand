@@ -18,7 +18,6 @@ pub(super) enum CommitState {
 impl Workspace {
     /// A successful commit alone says nothing about omitted files or an
     /// unchanged tree. Check the actual blob, including its line endings.
-    #[cfg_attr(not(test), expect(dead_code, reason = "used by structured edits ahead of the dialogs"))]
     pub(super) fn checkpoint_bookmark(&mut self, path: &str, expected: &str, cx: &mut Context<Self>) -> longhand_core::Result<()> {
         use longhand_core::vcs::history::{file_at, head_id};
         let failed = || longhand_core::Error::Invalid(

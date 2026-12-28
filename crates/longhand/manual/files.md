@@ -258,6 +258,13 @@ see the comparison again. The **Snapshots** menu holds both snapshot commands.
   and keeps the current attachments. If the page changed kind, has a
   damaged block or its identity is uncertain, choose **Open as a copy…**
   to inspect the earlier project in a separate folder.
+
+With **More › Edit source…**, even clearing an author requires a History
+checkpoint. Longhand saves pending observations first. If the checkpoint
+fails, check that History is available and includes the page, then retry
+**Save** in the dialog. Saved excerpts retain their own source details.
+Use **Restore this version** for a previous source. Undo only reverses
+edits to the observations.
 - History follows commits made outside the app, such as an agent's, while
   it is shown. It lists the latest 1,000 commits.
 

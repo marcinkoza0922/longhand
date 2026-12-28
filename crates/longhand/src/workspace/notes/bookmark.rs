@@ -1,5 +1,4 @@
 //! Structured edits run in one workspace update, outside the prose undo stack.
-#![cfg_attr(not(test), expect(dead_code, reason = "the web reference dialogs are delivered in later phases"))]
 
 use gpui_kit::*;
 use longhand_core::items::Section;
@@ -10,9 +9,16 @@ use super::{CopyBookmarkSource, NoteDoc, OpenBookmarkSource, Workspace};
 use crate::editor::SceneEditor;
 use crate::workspace::Doc;
 
+#[cfg(test)]
+pub(crate) struct AfterBookmarkWrite(pub fn(&std::path::Path));
+#[cfg(test)]
+impl Global for AfterBookmarkWrite {}
+
 pub enum Change {
     Source(Source),
+    #[cfg_attr(not(test), expect(dead_code, reason = "excerpt controls follow in phase 4"))]
     Add(String),
+    #[cfg_attr(not(test), expect(dead_code, reason = "excerpt controls follow in phase 4"))]
     Delete(String),
 }
 
@@ -26,10 +32,23 @@ pub struct Origin {
     editor: Entity<SceneEditor>,
     revision: u64,
     page: Bookmark,
-    submitted: bool,
+    submitted: std::rc::Rc<std::cell::Cell<bool>>,
 }
 
 impl Origin {
+    pub(super) fn source(&self) -> &Source {
+        self.page.source()
+    }
+
+    pub(in crate::workspace) fn edit(&self, window: &mut Window, cx: &mut App) {
+        self.owner.update(cx, |ws, cx| {
+            match ws.check_origin(self, cx.entity_id(), cx) {
+                Ok(_) => super::web_form::edit_source(self.clone(), window, cx),
+                Err(error) => ws.report(error.to_string().into(), cx),
+            }
+        }).ok(); // Window closed.
+    }
+
     pub(in crate::workspace) fn run_source(&self, open: bool, window: &mut Window, cx: &mut App) {
         self.owner.update(cx, |ws, cx| ws.use_source(self, open, window, cx)).ok(); // The window may have closed.
     }
@@ -44,6 +63,11 @@ fn stale() -> Error {
 }
 
 impl Workspace {
+    pub(crate) fn is_web_page(&self, editor: EntityId, generation: u64, cx: &App) -> bool {
+        !self.in_reading_mode() && self.web_generation.get() == generation
+            && self.prose_editor(cx).is_some_and(|e| e.entity_id() == editor)
+    }
+
     pub fn create_bookmark(&mut self, section: Section, folder: Option<&NotePath>, title: &str, source: &Source, cx: &mut Context<Self>) -> Result<NotePath> {
         let path = self.project.create_bookmark(section, folder, title, source)?;
         self.record_local_save();
@@ -67,7 +91,7 @@ impl Workspace {
             editor: editor.clone(),
             revision: body.bookmark_revision()?,
             page: body.page_base.as_ref()?.bookmark()?.clone(),
-            submitted: false,
+            submitted: Default::default(),
         })
     }
 
@@ -79,7 +103,7 @@ impl Workspace {
     fn check_origin(&self, origin: &Origin, id: EntityId, cx: &App) -> Result<String> {
         let body = origin.editor.read(cx);
         let base = body.page_base.as_ref().ok_or_else(stale)?;
-        if origin.submitted || origin.owner.entity_id() != id
+        if origin.submitted.get() || origin.owner.entity_id() != id
             || !self.is_web_page(origin.editor.entity_id(), origin.generation, cx)
             || self.open_note_path() != Some(&origin.path)
             || body.bookmark_revision() != Some(origin.revision)
@@ -146,7 +170,7 @@ impl Workspace {
         if revised.header() != page.header() {
             return self.publish_bookmark_change(origin, change, &revised, cx);
         }
-        origin.submitted = true;
+        origin.submitted.set(true);
         Ok(())
     }
 
@@ -169,7 +193,7 @@ impl Workspace {
         }
         self.project.write_bookmark(&origin.path, &expected, revised)?;
         // A later error must never replay a published addition or deletion.
-        origin.submitted = true;
+        origin.submitted.set(true);
         let saved = self.project.note(&origin.path).expect("the successful write cached the page");
         let published = saved.to_text();
         origin.editor.update(cx, |editor, cx| {
@@ -180,6 +204,10 @@ impl Workspace {
         self.search_changed(cx);
         self.schedule_commit(cx);
         cx.notify();
+        #[cfg(test)]
+        if cx.has_global::<AfterBookmarkWrite>() {
+            (cx.global::<AfterBookmarkWrite>().0)(&self.project.note_file(&origin.path));
+        }
         self.verify_publication(&origin.path, &published)
     }
 

@@ -394,6 +394,7 @@ Every command, with its key in your keymap.
 | **Edit web address…** | {scene_editor::EditWebAddress} |
 | **Open bookmark source in browser…** | {workspace::OpenBookmarkSource} |
 | **Copy bookmark source address** | {workspace::CopyBookmarkSource} |
+| **Edit source…** | {workspace::EditBookmarkSource} |
 
 On a bookmark, search for “bookmark source” in the command palette or use **Edit** to open or copy the saved source even in focus mode. To follow a link in your observations instead, use **Edit › Web Links**. Check the host and browser address, then press Enter to send it to the default handler or Escape to cancel. Longhand receives no delivery confirmation. Offline, use **Copy bookmark source address** or choose **Copy web address** in the review to copy the original spelling.
 

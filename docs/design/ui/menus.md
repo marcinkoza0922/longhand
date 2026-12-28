@@ -67,7 +67,8 @@ selection inside a link in an editable Notes or Research body.
 Opening requires confirmation of the serialized destination in a dialog.
 
 **Edit** also offers **Open bookmark source in browser…** and **Copy
-bookmark source address** for the active bookmark. The source row and
+bookmark source address** for the active bookmark. **Edit source…** in
+**Edit** and **More** opens the current source details. The source row and
 **More** use the same destination review and original spelling for copy.
 
 **Edit.** Undo, Redo, Undo Binder Change, Cut, Copy, Paste (`Ctrl+V`), Paste as

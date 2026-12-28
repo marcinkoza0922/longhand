@@ -99,6 +99,25 @@ complete page at its current path and keeps current attachments. Archives
 include the page independently of history and linked media. Writers choose
 titles without fetching them. No embedded browser or automatic web archive.
 
+Use **More › Edit source…**, **Edit › Edit source…** or the command palette
+to change the address or clear optional details. Save pending observations
+before checkpointing the full page. Keep the proposed details available
+for retry if History fails. Cancel and unchanged Save create no revisions.
+
+### Source edit checks
+
+- Headless `cargo xtask shot` runs showed all four fields, the focused
+  address and both actions in Longhand Light, Longhand Dark and Github
+  Dark High Contrast. The bookmark and draft shared the window at
+  1280×820 and at 900×680 with 1.5× scale.
+- In an X11 window with simulated input, keyboard confirmation sent
+  `https://example.test/a` once to a local logging handler. Copying the
+  source address and pasting into the observations produced
+  `jhttps://example.test/a` on disk in the combined run. A separate run
+  selected all observations before pasting and saved exactly the address.
+  Opening **Edit source…** by keyboard, typing Ada and clicking **Save**
+  preserved those observations and added the author to the header.
+
 ### Rules for both roots
 
 - Bound the work of resolving repeated Markdown references. Share each

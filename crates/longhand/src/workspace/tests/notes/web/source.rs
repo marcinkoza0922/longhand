@@ -109,3 +109,105 @@ fn bookmark_source_limits_after_reopen(cx: &mut TestAppContext) {
         assert!(cx.debug_bounds("bookmark-source").is_none());
     }
 }
+
+#[gpui::test]
+fn bookmark_edit_source_retry_and_clear(cx: &mut TestAppContext) {
+    use longhand_core::vcs::history::{file_at, head_id};
+    let file = "notes/map.md";
+    let before = page("HTTPS://Example.test:443/a").replace(
+        "\"extra\":42", r#""author":"Ada","publication":"Port","accessed":"2024-02-29","extra":42"#);
+    let (_dir, root, ws, cx) = setup(&[("map.md", &before)], cx);
+    open_item(&ws, note("map.md"), cx);
+    click("page-more", cx);
+    click("menu-item-Edit source…", cx);
+    cx.simulate_keystrokes("ctrl-a ctrl-c");
+    cx.run_until_parked();
+    assert_eq!(copied(cx), "HTTPS://Example.test:443/a");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(read(&root, file), before);
+    let head = head_id(&root);
+    cx.simulate_keystrokes("ctrl-shift-p");
+    cx.run_until_parked();
+    answer("edit source", cx);
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("https://example.test/c");
+    for value in ["Ada", "Port", "2024-02-29"] {
+        cx.simulate_keystrokes("tab ctrl-a ctrl-c");
+        cx.run_until_parked();
+        assert_eq!(copied(cx), value);
+        cx.simulate_keystrokes("backspace");
+    }
+    let vcs = ws.update(cx, |ws, _| ws.vcs.take());
+    click("save-web-source", cx);
+    assert_eq!(read(&root, file), before);
+    assert_eq!(head_id(&root), head);
+    ws.update(cx, |ws, _| ws.vcs = vcs);
+    click("save-web-source", cx);
+    assert!(cx.debug_bounds("save-web-source").is_none());
+    let checkpoint = head_id(&root).unwrap();
+    assert_eq!(file_at(&root, &checkpoint, file).unwrap().unwrap(), before.as_bytes());
+    let saved = read(&root, file);
+    assert!(saved.contains("https://example.test/c"));
+    assert!(saved.contains("\"extra\":42"));
+    assert!(!saved.contains("Ada"));
+    assert!(!saved.contains("Port"));
+    assert!(!saved.contains("2024-02-29"));
+}
+
+#[gpui::test]
+fn bookmark_edit_source_validation_and_cancel(cx: &mut TestAppContext) {
+    use crate::config::{Config, Preset};
+    use crate::workspace::notes::EditBookmarkSource;
+    let (_dir, root, ws, cx) = setup(&[("map.md", HEADER)], cx);
+    open_item(&ws, note("map.md"), cx);
+    for preset in [Preset::Standard, Preset::Helix, Preset::Vim] {
+        cx.update(|_, cx| {
+            cx.global_mut::<Config>().keymap.preset = preset;
+            crate::keymap::reload(cx);
+        });
+        run(EditBookmarkSource, cx);
+        cx.simulate_keystrokes("tab tab tab");
+        answer("2023-02-29", cx);
+        assert!(cx.debug_bounds("save-web-source").is_some());
+        cx.simulate_keystrokes("ctrl-a ctrl-c");
+        cx.run_until_parked();
+        assert_eq!(copied(cx), "2023-02-29");
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("save-web-source").is_none());
+        assert_eq!(read(&root, "notes/map.md"), HEADER);
+    }
+}
+
+#[gpui::test]
+fn bookmark_edit_source_rejects_overflow_and_stale_input(cx: &mut TestAppContext) {
+    use crate::workspace::notes::EditBookmarkSource;
+    let (_dir, root, ws, cx) = setup(&[("map.md", HEADER)], cx);
+    open_item(&ws, note("map.md"), cx);
+    run(EditBookmarkSource, cx);
+    let prefix = "https://example.test/";
+    for url in [
+        format!("{prefix}{}", "x".repeat(8193 - prefix.len())),
+        format!("{prefix}{}é", "x".repeat(8192 - prefix.len() - 5)),
+    ] {
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string(url));
+        cx.simulate_keystrokes("ctrl-a ctrl-v");
+        cx.run_until_parked();
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("save-web-source").is_some());
+        assert_eq!(read(&root, "notes/map.md"), HEADER);
+    }
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("https://example.test/c");
+    let changed = page("https://example.test/other");
+    write(&root, "map.md", &changed);
+    refresh(&ws, cx);
+    click("save-web-source", cx);
+    assert_eq!(read(&root, "notes/map.md"), changed);
+    assert!(cx.debug_bounds("save-web-source").is_some());
+    cx.simulate_keystrokes("ctrl-a ctrl-c");
+    cx.run_until_parked();
+    assert_eq!(copied(cx), "https://example.test/c");
+}

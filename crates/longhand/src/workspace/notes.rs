@@ -38,6 +38,7 @@ actions!(
         AddWebPage,
         OpenBookmarkSource,
         CopyBookmarkSource,
+        EditBookmarkSource,
         PasteWebAddress,
         AttachFile,
         ShowAttachments,
@@ -68,11 +69,6 @@ impl Workspace {
         self.pane.open.as_ref()?.note_path()
     }
 
-    pub(crate) fn is_web_page(&self, editor: EntityId, generation: u64, cx: &App) -> bool {
-        !self.in_reading_mode() && self.web_generation.get() == generation
-            && self.prose_editor(cx).is_some_and(|e| e.entity_id() == editor)
-    }
-
     /// The notes' commands, on the workspace's root element.
     pub(super) fn note_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         root.on_action(cx.listener(Self::on_new_note))
@@ -83,6 +79,7 @@ impl Workspace {
             .on_action(cx.listener(Self::on_add_web_page))
             .on_action(cx.listener(Self::on_open_source))
             .on_action(cx.listener(Self::on_copy_source))
+            .on_action(cx.listener(Self::on_edit_source))
             .on_action(cx.listener(Self::on_paste_web_address))
             .on_action(cx.listener(Self::on_quick_note))
             .on_action(cx.listener(Self::on_send_selection))

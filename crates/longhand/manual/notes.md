@@ -28,6 +28,10 @@ Click the page in the binder or press Enter on its name to write observations. A
 
 Choose **Copy web address** in the review or under **More** to copy the supplied address as plain text, even offline. **More** also offers **Open in browser…**. If nothing opens, paste the address into your browser later. These actions use the bookmark source even when the cursor is on a different [web address](#web-addresses) in your observations.
 
+Choose **More › Edit source…** or **Edit › Edit source…**. From the keyboard, press {picker::Commands}, type “edit source” and press Enter. Replace the address or press Tab to reach **Author**, **Publication** and **Access date**. Clear any optional field to remove it. Saved excerpts keep their original addresses and source details.
+
+Press Enter or choose **Save**. Longhand saves pending observations and saves the previous page in [History](files.md#history) before changing the source. If History fails, the original source stays in place. Check History and choose **Save** again with your entries still in the dialog. Escape cancels. Saving unchanged details creates no revision.
+
 To keep your draft in view, select the bookmark in **Go to anything…** and press {picker::PickToSide}. Click either pane to work there. Each keeps its own cursor and navigation history. [Focus mode](appearance.md#focus-mode) hides the source row while you write.
 
 Format, search and edit observations as on any Markdown page. Undo applies to your writing. The saved source and excerpts stay outside the editor. You can read and edit the local text offline. Longhand saves the address without visiting the site, looking up a title or downloading a copy.

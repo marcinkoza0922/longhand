@@ -31,7 +31,9 @@ impl Workspace {
                             origin.run_source(open, window, cx);
                         }));
                     }
-                    menu = menu.separator();
+                    menu = menu.item(PopupMenuItem::new("Edit source…").on_click(move |_, window, cx| {
+                        origin.edit(window, cx);
+                    })).separator();
                 }
                 menu = menu.menu("Attach file…", Box::new(AttachFile));
                 if attachments {

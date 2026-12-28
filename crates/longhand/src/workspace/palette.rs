@@ -78,6 +78,12 @@ impl Workspace {
                     return;
                 }
                 this.update(cx, |ws, cx| ws.remember_command(command.name, cx)).ok(); // gone with its window
+                if command.name == "workspace::EditBookmarkSource" {
+                    if let Some(origin) = &source {
+                        origin.edit(window, cx);
+                    }
+                    return;
+                }
                 if matches!(command.name, "workspace::OpenBookmarkSource" | "workspace::CopyBookmarkSource") {
                     if let Some(origin) = &source {
                         origin.run_source(command.name == "workspace::OpenBookmarkSource", window, cx);
@@ -139,7 +145,7 @@ impl Workspace {
     fn lacks(&self, name: &str, window: &Window, cx: &App) -> Option<&'static str> {
         let target = || self.target(cx);
         let (has, needs) = match name {
-            "workspace::OpenBookmarkSource" | "workspace::CopyBookmarkSource" => (self.has_source(cx), "on an editable bookmark in Notes or Research"),
+            "workspace::EditBookmarkSource" | "workspace::OpenBookmarkSource" | "workspace::CopyBookmarkSource" => (self.has_source(cx), "on an editable bookmark in Notes or Research"),
             "manuscript_view::ShowInFolder" => {
                 use crate::manuscript::ManuscriptDoc;
                 let available = match self.manuscript() {

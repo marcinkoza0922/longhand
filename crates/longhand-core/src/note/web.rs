@@ -266,6 +266,11 @@ impl Bookmark {
         let start = self.header.find('\n').ok_or_else(invalid)? + 1;
         let mut header = self.header.clone();
         header.replace_range(start..start + old.len(), &line);
+        if header.len() > MAX_HEADER_BYTES {
+            return Err(Error::Invalid(
+                "Shorten the source details. The web reference, including excerpts, must fit in 1 MiB.".into(),
+            ));
+        }
         Self::finish(header)
     }
 

@@ -13,6 +13,7 @@ use longhand_core::project::bookmark_stem;
 use longhand_core::web::WebAddress;
 
 use super::*;
+use super::bookmark::{Change, Origin};
 
 type Field = Entity<InputState>;
 type Problem = (Field, String);
@@ -25,8 +26,11 @@ fn row(label: &'static str, field: &Field) -> Div {
     v_flex().gap_1().child(label).child(Input::new(field).aria_label(label))
 }
 
-fn optional(field: &Field, cx: &App) -> Result<Option<String>, Problem> {
+fn optional(field: &Field, saved: Option<&String>, cx: &App) -> Result<Option<String>, Problem> {
     let value = field.read(cx).value();
+    if saved.is_some_and(|saved| saved == value.as_ref()) {
+        return Ok(saved.cloned());
+    }
     let value = value.trim();
     if value.contains(['\r', '\n', '\0', '\u{85}', '\u{2028}', '\u{2029}']) {
         return Err((field.clone(), "Enter a single line of text.".into()));
@@ -43,13 +47,15 @@ struct SourceFields {
 }
 
 impl SourceFields {
-    fn read(&self, cx: &App, title: &Field) -> Result<Source, Problem> {
+    fn read(&self, cx: &App, title: Option<&Field>, saved: Option<&Source>) -> Result<Source, Problem> {
         let address = WebAddress::parse_single(&self.address.read(cx).value())
             .map_err(|error| (self.address.clone(), error.to_string()))?;
-        bookmark_stem(&title.read(cx).value()).map_err(|error| (title.clone(), error.to_string()))?;
-        let author = optional(&self.author, cx)?;
-        let publication = optional(&self.publication, cx)?;
-        let accessed = optional(&self.accessed, cx)?;
+        if let Some(title) = title {
+            bookmark_stem(&title.read(cx).value()).map_err(|error| (title.clone(), error.to_string()))?;
+        }
+        let author = optional(&self.author, saved.and_then(|source| source.author.as_ref()), cx)?;
+        let publication = optional(&self.publication, saved.and_then(|source| source.publication.as_ref()), cx)?;
+        let accessed = optional(&self.accessed, None, cx)?;
         if accessed.as_deref().is_some_and(|date| !valid_access_date(date)) {
             return Err((self.accessed.clone(), "Enter a valid date in YYYY-MM-DD format.".into()));
         }
@@ -87,43 +93,62 @@ impl Destination {
 }
 
 #[derive(Clone)]
+enum Mode {
+    Create { generation: u64, destination: Destination, title: Field },
+    Edit(Box<Origin>),
+}
+
+#[derive(Clone)]
 struct Form {
-    generation: u64,
-    destination: Destination,
-    title: Field,
+    mode: Mode,
     source: SourceFields,
     error: Option<String>,
 }
 
 impl Form {
-    fn values(&self, cx: &App) -> Result<(String, Source), Problem> {
-        let source = self.source.read(cx, &self.title)?;
-        let title = self.title.read(cx).value().to_string();
+    fn create(fields: &SourceFields, destination: &Destination, title: &Field, ws: &mut Workspace, cx: &mut Context<Workspace>) -> Result<NotePath, Problem> {
+        let source = fields.read(cx, Some(title), None)?;
         Bookmark::new(&source).map_err(|_| {
-            let field = if source.publication.is_some() { &self.source.publication } else { &self.source.author };
+            let field = if source.publication.is_some() { &fields.publication } else { &fields.author };
             (field.clone(), "Shorten the source details. The web reference must fit in 1 MiB.".into())
         })?;
-        Ok((title, source))
+        if !ws.save_to_leave(cx) {
+            return Err((title.clone(), "Save the current document before creating a web page.".into()));
+        }
+        ws.create_bookmark(destination.section, destination.folder.as_ref(), &title.read(cx).value(), &source, cx)
+            .map_err(|error| (title.clone(), format!("{error} Choose another title or folder.")))
     }
 
-    fn submit(&self, ws: &mut Workspace, cx: &mut Context<Workspace>) -> Result<NotePath, Problem> {
-        let (title, source) = self.values(cx)?;
-        if !ws.save_to_leave(cx) {
-            return Err((self.title.clone(), "Save the current document before creating a web page.".into()));
+    fn submit(&mut self, ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>) -> Result<(), Problem> {
+        match &mut self.mode {
+            Mode::Create { generation, destination, title } => {
+                if *generation == ws.web_generation.get() {
+                    let path = Self::create(&self.source, destination, title, ws, cx)?;
+                    ws.open_created_bookmark(path, window, cx);
+                }
+                Ok(())
+            }
+            Mode::Edit(origin) => {
+                let source = self.source.read(cx, None, Some(origin.source()))?;
+                ws.save_bookmark(origin, &Change::Source(source), cx)
+                    .map_err(|error| (self.source.address.clone(), error.to_string()))
+            }
         }
-        ws.create_bookmark(self.destination.section, self.destination.folder.as_ref(), &title, &source, cx)
-            .map_err(|error| (self.title.clone(), format!("{error} Choose another title or folder.")))
     }
 }
 
 impl Render for Form {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let error = cx.theme().danger;
+        let (hint, title) = match &self.mode {
+            Mode::Create { destination, title, .. } => (destination.label(), Some(row("Title *", title))),
+            Mode::Edit(_) => ("Saved excerpts keep their original addresses and source details.".into(), None),
+        };
         let body = v_flex().gap_3()
-            .child(self.destination.label())
+            .child(hint)
             .children(self.error.as_ref().map(|message| div().text_color(error).child(message.clone())))
             .child(row("Web address *", &self.source.address))
-            .child(row("Title *", &self.title))
+            .children(title)
             .child(self.source.details());
         crate::sheet::tab_moves_focus(div().id("web-form")
             .max_h(window.viewport_size().height * 0.68)
@@ -132,6 +157,12 @@ impl Render for Form {
 }
 
 impl Workspace {
+    pub(super) fn on_edit_source(&mut self, _: &EditBookmarkSource, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(origin) = self.bookmark_origin(cx) {
+            edit_source(origin, window, cx);
+        }
+    }
+
     pub(super) fn on_add_web_page(&mut self, _: &AddWebPage, window: &mut Window, cx: &mut Context<Self>) {
         let section = if self.research_place(cx) { Section::Research } else { Section::Notes };
         let current = Destination { section, folder: self.new_note_place(cx) };
@@ -226,29 +257,58 @@ impl Workspace {
     }
 }
 
+fn fields(window: &mut Window, cx: &mut App) -> SourceFields {
+    SourceFields {
+        address: input("https://", window, cx),
+        author: input("None", window, cx),
+        publication: input("None", window, cx),
+        accessed: input("YYYY-MM-DD", window, cx),
+    }
+}
+
+pub(super) fn edit_source(origin: Origin, window: &mut Window, cx: &mut Context<Workspace>) {
+    let source = fields(window, cx);
+    let saved = origin.source();
+    for (field, value) in [
+        (&source.address, Some(&saved.url)),
+        (&source.author, saved.author.as_ref()),
+        (&source.publication, saved.publication.as_ref()),
+        (&source.accessed, saved.accessed.as_ref()),
+    ] {
+        if let Some(value) = value {
+            field.update(cx, |field, cx| field.set_value(value.clone(), window, cx));
+        }
+    }
+    let initial = source.address.clone();
+    let form = Form { mode: Mode::Edit(Box::new(origin)), source, error: None };
+    show_dialog(form, initial, window, cx);
+}
+
 fn show_form(destination: Destination, generation: u64, prefill: Prefill, window: &mut Window, cx: &mut Context<Workspace>) {
-    let address = input("https://", window, cx);
+    let source = fields(window, cx);
     let title = input("Page name", window, cx);
     let initial = if let Prefill::Address(value) = &prefill {
-        address.update(cx, |field, cx| field.set_value(value.clone(), window, cx));
+        source.address.update(cx, |field, cx| field.set_value(value.clone(), window, cx));
         title.clone()
     } else {
-        address.clone()
+        source.address.clone()
     };
-    let form = cx.new(|cx| Form {
-        generation,
-        destination,
-        title,
-        source: SourceFields {
-            address,
-            author: input("None", window, cx),
-            publication: input("None", window, cx),
-            accessed: input("YYYY-MM-DD", window, cx),
-        },
+    let form = Form {
+        mode: Mode::Create { generation, destination, title },
+        source,
         error: matches!(prefill, Prefill::Invalid).then(|| {
             "Copy one HTTP or HTTPS address as plain text, or enter it here.".into()
         }),
-    });
+    };
+    show_dialog(form, initial, window, cx);
+}
+
+fn show_dialog(form: Form, initial: Field, window: &mut Window, cx: &mut Context<Workspace>) {
+    let (title, button, label) = match &form.mode {
+        Mode::Create { .. } => ("Add web page", "create-web-page", "Create"),
+        Mode::Edit(_) => ("Edit source", "save-web-source", "Save"),
+    };
+    let form = cx.new(|_| form);
     let workspace = cx.entity().downgrade();
     let first = Cell::new(true);
     window.open_dialog(cx, move |dialog, window, cx| {
@@ -256,22 +316,16 @@ fn show_form(destination: Destination, generation: u64, prefill: Prefill, window
             initial.update(cx, |input, cx| input.focus(window, cx));
         }
         let (submit, workspace) = (form.clone(), workspace.clone());
-        dialog.title("Add web page")
+        dialog.title(title)
             .child(form.clone())
             .footer(DialogFooter::new()
                 .child(DialogClose::new().trigger(|button| button.label("Cancel")))
-                .child(DialogAction::new().child(Button::new("create-web-page")
-                    .debug_selector(|| "create-web-page".into()).primary().label("Create"))))
+                .child(DialogAction::new().child(Button::new(button)
+                    .debug_selector(move || button.into()).primary().label(label))))
             .on_ok(move |_, window, cx| {
                 workspace.update(cx, |ws, cx| {
-                    if submit.read(cx).generation != ws.web_generation.get() {
-                        return true;
-                    }
-                    match submit.read(cx).clone().submit(ws, cx) {
-                        Ok(path) => {
-                            ws.open_created_bookmark(path, window, cx);
-                            true
-                        }
+                    match submit.read(cx).clone().submit(ws, window, cx) {
+                        Ok(()) => true,
                         Err((field, error)) => {
                             submit.update(cx, |form, cx| {
                                 form.error = Some(error);

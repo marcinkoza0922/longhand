@@ -89,7 +89,8 @@ An editable Markdown page in either section can keep its current source
 and ordered excerpt snapshots in a [fenced header](../file-formats/README.md#web-references-in-pages).
 Each record needs a URL and can include a single-line author, publication
 and Gregorian access date. The writer edits the observations below the
-header. Changing the source leaves earlier quotations and addresses intact.
+header. **More › Edit source…** saves the previous page in History before
+changing the source. Earlier quotations retain their complete source snapshots.
 
 ````markdown
 ```longhand-web-v1
