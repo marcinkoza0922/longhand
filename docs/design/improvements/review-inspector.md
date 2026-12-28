@@ -217,4 +217,4 @@ git diff --check
 
 Report test results, capture paths and any remaining limitations.
 
-Review stacks proofreading actions below the result. **Show ignored issues** reveals current matches with **Stop ignoring**. These rows are outside the outstanding count.
+Review stacks proofreading actions below the result. After the review groups, the **Show ignored issues** checkbox reveals current matches with **Stop ignoring**. These rows are outside the outstanding count.

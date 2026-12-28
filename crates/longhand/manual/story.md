@@ -321,9 +321,7 @@ Editing one that an agent wrote makes it yours (see
 The inspector shows a scene's **Time** (typed or [chosen](#choosing-a-date), with the date under
 it; a scene with no time of its own takes it from the events it shows), its
 **Threads** (chips; **Add…** puts the scene in a thread), the **Events
-shown** in it, and what is **Based on this scene**. Time and Threads are
-behind **More** until a scene of the novel uses them (see [the
-inspector](structure.md#the-inspector)).
+shown** in it, and what is **Based on this scene**.
 
 For an event, fact or thread, the inspector shows its details and
 **Referenced by**: everything that refers to it.
@@ -347,8 +345,7 @@ event, fact or thread selected:
 <!-- keywords: chronology, order of events, flashbacks -->
 
 Choose **Open the timeline** ({workspace::OpenTimeline}). To date a scene,
-select it and set **Time** in the inspector. If the field is hidden,
-choose **More**. Time runs
+select it and set **Time** in **Details**. Time runs
 down the page, one row per event or dated scene, with the date, the gap
 since the row before ("3 days later") and, for a scene, its place in the
 book ("Ch 2, sc 1").

@@ -91,8 +91,6 @@ pub struct UiState {
     pub toolbars: Toolbars,
     /// The binder lists the Codex's empty types too.
     pub show_empty_types: bool,
-    /// More is open in the inspector's scene form.
-    pub show_more_fields: bool,
     /// Inspector section collapse overrides (`"key"` collapsed, `"+key"` expanded).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub inspector_collapsed: Vec<String>,
@@ -151,7 +149,6 @@ impl Default for UiState {
             marks: crate::editor::MarkSettings::quiet(),
             toolbars: Toolbars::default(),
             show_empty_types: false,
-            show_more_fields: false,
             inspector_collapsed: Vec::new(),
             zoom: None,
             draft: Default::default(),

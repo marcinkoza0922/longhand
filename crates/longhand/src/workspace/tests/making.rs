@@ -75,7 +75,6 @@ fn the_scene_form_makes_its_point_of_view_and_threads(cx: &mut TestAppContext) {
     assert_eq!(scene(&workspace, cx).pov, Some(slug("lira-hale")));
     assert_eq!(open_id(&workspace, cx), SCENE, "the scene stays open");
 
-    press("inspector-more", cx);
     press("scene-thread-add", cx);
     answer("Smugglers", cx);
     assert_eq!(scene(&workspace, cx).threads, [slug("smugglers")]);

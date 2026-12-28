@@ -310,7 +310,7 @@ impl Workspace {
                     self.schedule_commit(cx);
                 }
             }
-            InspectorEvent::MoreToggled | InspectorEvent::TabChanged(_) | InspectorEvent::SectionsChanged => {
+            InspectorEvent::TabChanged(_) | InspectorEvent::SectionsChanged => {
                 self.persist_ui_state(cx)
             }
             InspectorEvent::ChooseTime => self.choose_scene_time(window, cx),

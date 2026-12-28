@@ -21,7 +21,8 @@ You can also edit the title and other details in the [inspector](structure.md#th
 | Status | Idea, Outline, Draft (the default), Revised or Final. |
 | POV | The point-of-view character, an entry in the [Codex](codex.md). |
 | Synopsis | A line or two on what happens. |
-| Goal | A word goal for the scene. This and the next two are under **More** until a scene of the novel uses them. |
+| Location | The scene’s location in the Codex. |
+| Author | The author for this scene. Leave blank to inherit the byline. |
 | Time | When the scene happens in the story. See [Times](story.md#times). |
 | Threads | The plotlines it belongs to. |
 

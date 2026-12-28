@@ -119,11 +119,9 @@ fn leaving_an_inspector_draft_with_the_mouse_targets_the_original_scene(cx: &mut
     cx.update(|window, _| window.activate_window());
     cx.simulate_keystrokes("ctrl-alt-i");
     cx.run_until_parked();
-    for field in ["inspector-more", "inspector-time"] {
-        let at = cx.debug_bounds(field).unwrap().center();
-        cx.simulate_click(at, Modifiers::none());
-        cx.run_until_parked();
-    }
+    let at = cx.debug_bounds("inspector-time").unwrap().center();
+    cx.simulate_click(at, Modifiers::none());
+    cx.run_until_parked();
     let times = || {
         let project = Project::open(&root).unwrap();
         ["a1", "a2"].map(|id| project.scene(&slug(id)).unwrap().meta().time.clone())

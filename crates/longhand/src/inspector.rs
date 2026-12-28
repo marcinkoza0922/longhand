@@ -160,8 +160,6 @@ pub enum InspectorEvent {
     SectionAuthorChanged { section: Slug, author: Option<String> },
     /// The writer edited a section's threads in the inspector.
     SectionThreadsChanged { section: Slug, threads: Vec<Slug> },
-    /// The writer opened or closed More in the scene's form.
-    MoreToggled,
     /// The writer switched the inspector's active scene tab.
     TabChanged(InspectorTab),
     /// The writer collapsed or expanded an inspector section.
@@ -253,8 +251,6 @@ pub struct Inspector {
     location: Entity<SelectState<ChoiceDelegate<Slug>>>,
     location_delegate: ChoiceDelegate<Slug>,
     author: Entity<InputState>,
-    /// Its own, not one of `stops`: those move along when fields appear.
-    more_focus: FocusHandle,
     synopsis: Entity<TextareaState>,
     /// The scene's story time as text (`crate::story::time_text`).
     time: Entity<InputState>,
@@ -264,8 +260,6 @@ pub struct Inspector {
     time_error: Option<SharedString>,
     /// A valid edit that hasn't been accepted or cancelled yet.
     draft: Option<editing::Draft>,
-    /// More is open: the form shows story time and threads.
-    more: bool,
     /// The open scene's annotations, when a scene is shown.
     annotations: Option<AnnotationList>,
     review_field:Option<String>,
@@ -283,10 +277,8 @@ pub struct Inspector {
 impl EventEmitter<InspectorEvent> for Inspector {}
 
 impl Inspector {
-    /// With `more`, the scene's form starts with every field shown.
     pub fn new(
         cards: Cards,
-        more: bool,
         tab: InspectorTab,
         collapsed: &[String],
         window: &mut Window,
@@ -332,13 +324,11 @@ impl Inspector {
             location,
             location_delegate,
             author,
-            more_focus: cx.focus_handle().tab_stop(true),
             synopsis,
             time,
             list_filter,
             time_error: None,
             draft: None,
-            more,
             annotations: None,
             review_field:None,
             review:review::Review::default(),

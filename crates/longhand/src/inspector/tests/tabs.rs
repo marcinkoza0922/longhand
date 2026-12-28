@@ -75,7 +75,7 @@ fn section_collapse_overrides_round_trip_and_based_on_defaults_collapsed(cx: &mu
 
     // Rebuilding from saved overrides restores the expanded state.
     let restored = cx.update(|window, cx| {
-        cx.new(|cx| Inspector::new(cards(), false, InspectorTab::Story, &saved, window, cx))
+        cx.new(|cx| Inspector::new(cards(), InspectorTab::Story, &saved, window, cx))
     });
     assert_eq!(restored.read_with(cx, |i, _| i.collapsed_overrides()), saved);
 }
