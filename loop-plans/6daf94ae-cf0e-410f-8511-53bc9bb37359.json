@@ -84,7 +84,50 @@
     },
     {
       "title": "Persist self-contained bookmark pages and protect page saves, conversions, moves and History (R1–R4, R13–R16, R20, R22–R25)",
-      "tasks": []
+      "tasks": [
+        {
+          "title": "Read and write bounded longhand-web-v1 Markdown pages losslessly, separating observations, source and ordered excerpt snapshots from repairable raw text.",
+          "requirements": [1, 2, 3, 4, 14, 15, 16, 24, 25],
+          "tests": "Extend note.rs and the files fuzz target with byte-exact LF and CRLF round trips, escaped fence lines, Unicode, unknown JSON values and selective record patches. Verify byte-zero recognition, closing newline, absent meta(), unchanged headers on Note::edited(None, …), unique canonical UUID v4 IDs, optional single-line fields and real Gregorian dates. Test duplicate keys and IDs, wrong types, missing fields, damaged fences, unknown versions and bounded unterminated input. Check 64 KiB excerpt and 1 MiB serialized header including fences at and over the limits without truncation. Reuse WebAddress::parse on source and snapshot reads and writes with 8,191/8,192/8,193 bytes, :443 shortening and the 8,165-byte path plus é expansion pair. Reject invalid writes and retain damaged originals with a protected range through the closing newline or EOF. Preserve legacy, typed, foreign YAML, unknown template, codex_id, later fences and .txt fixtures.",
+          "manual": "Describe the fenced records, observations, optional fields, byte limits and older-client risks in docs/design/file-formats/README.md and sections/notes.md. Add a local example.test fixture to the page guidance in notes.md."
+        },
+        {
+          "title": "Publish a complete bookmark safely in either root through a checked project operation, with the filename as its only title.",
+          "requirements": [1, 3, 4, 13, 14, 15, 16, 20, 24, 25],
+          "tests": "Exercise project/notes.rs with absent roots, nested folders, same URL under different names, empty observations and reopen. Validate ItemPath, filename, parent, role and reservations again at publication. Race a case collision, occupied destination, virtual record, disappearing folder and symlink swap against same-directory staged, synced no-clobber publication. Inject validation, write, sync and publication failures. Assert no partial page, overwritten bytes, stray visible rows or premature cache update. Create only the selected missing root. Check exact supplied spelling, unchanged manifest and no item record, grant, fetch or title lookup. Explicit text references, NUL and invalid UTF-8 retain existing file handling.",
+          "manual": "Document the local page and no-migration contract in sections/notes.md and files.md. Leave creation commands and navigation instructions for the binder phase."
+        },
+        {
+          "title": "Keep observations and raw repairs editable across autosave, conflict recovery, refresh and retained editor reuse without losing the original header.",
+          "requirements": [1, 2, 3, 4, 14, 15, 16, 20, 22, 24, 25],
+          "tests": "Open fixtures in both panes and roots through workspace/notes.rs. Verify NoteDoc::Text edits only observations, ordinary web actions retain the bounded unresolved-label exclusions and discovery or preview leaves Git clean. Show damaged pages as editable originals with a file problem and no web actions. Exercise selection, typing, paste, undo, save, reload and reopen after repair. Change only the external header or page kind with identical prose. Test clean refresh, kept.rs reuse, dirty buffers, save_note and overwrite_note including Keep mine. Reject stale writes even after project refresh, preserve local observations for separate recovery or reload and leave the other draft intact. Verify no rescans on repaint or added I/O in render.",
+          "manual": "Explain observations, repair by hand, reload after saving, header conflicts and recovering unsaved observations in notes.md and files.md. Cover older builds exposing raw text and Research file handling."
+        },
+        {
+          "title": "Protect damaged blocks from Replace and Replace all in live and saved pages while keeping filenames and separate observations eligible.",
+          "requirements": [1, 2, 14, 15, 16, 20, 23, 24, 25],
+          "tests": "Exercise search/corpus.rs, workspace/search.rs and search::plan_doc with raw searchable metadata, current unsaved edits shifting fences, unknown versions, missing terminators, boundary-spanning regex and formatting-adjusted ranges. Recheck final edits independently in Project::replace_in_note via replace_text and workspace/replace.rs replace_one and apply_replacements. Reject stale or forged batches including a rename before any mutation. Test both roots, explicit Research scope, open pages in either pane and closed pages. Match one word in quotes, attribution, IDs, URLs and prose. Verify complete protected bytes including fence endings survive save and reopen, EOF protection, manual repair and valid header preservation. Count only eligible edits and documents from the full scoped plan beyond displayed results, explain protected-only hits without confirmation and count only actual changes in outcomes and History.",
+          "manual": "Update notes.md, writing.md and docs/design/editor/find-replace.md with raw repair, protected matches, confirmation counts and Research scope. Leave structured field search and navigation for the final phase."
+        },
+        {
+          "title": "Prevent destructive template, Codex and combination operations while preserving Inbox capture, grouping and attachments.",
+          "requirements": [1, 2, 14, 15, 16, 20, 22, 25],
+          "tests": "Test set_note_template, note_to_codex and combine_notes directly and through binder menus, palette, keyboard and pointer with valid and damaged pages as source, destination or folder member. Cover Prepend, Append and Consolidate folder, stale commands and unsaved repairs. Assert actionable refusal before writes or deletion, safe grouping, and unchanged ordinary typed-page behavior. Verify Quick Note, Send selection and Next time append through the open and closed bookmark Inbox without rewriting records. Attach and detach files in either root, disallow page targets and check format 14 only when shared item operations require it.",
+          "manual": "Explain copying observations to an ordinary page, grouping, attachment ownership and Inbox behavior in notes.md and sections/notes.md. Check disabled reasons and recovery wording against the UI guide."
+        },
+        {
+          "title": "Serialize structured page changes with observation saves and verify the exact previous History version before every source edit or excerpt deletion.",
+          "requirements": [1, 3, 4, 14, 15, 16, 20, 22, 24, 25],
+          "tests": "Drive the workspace operation directly with idle commits paused in both roots. Flush dirty observations and compare full disk bytes. Use workspace/commit.rs plus vcs::history::head_id and file_at to prove A and B separately recoverable for A → B → C before idle, including attribution-only changes, cleared fields and URL changes. Accept unchanged checkpoints only for exact bytes. Fail the second checkpoint, omit the page, disable History and fail the flush. Keep B intact and the proposed C available for retry exactly once. Test deletion by ID with the same guard, additions against expected bytes, no-op saves, duplicate submission, stale project, pane, role, revision or source, concurrent refresh, permission, size and disk errors. Recheck before fsutil::write_checked, publish only on success and reconcile post-write failures before retry. Verify selection, scroll and prose undo survive, and creation and metadata-only changes reach idle and close checkpoints.",
+          "manual": "Document pre-change checkpoints, failure and retry, History recovery versus prose Undo and local snapshot provenance in files.md, notes.md and docs/design/version-control/README.md. Reserve dialog walkthroughs for their delivery phases."
+        },
+        {
+          "title": "Preserve complete bookmark revisions and current attachments through moves, restore, merge and portable archives.",
+          "requirements": [1, 2, 3, 4, 13, 14, 15, 16, 20, 22, 23, 24, 25],
+          "tests": "Rename and move pages and parents across roots, undo, navigate with Go to anything and Back/Forward, test deletion safeguards and reopen retained editors beside a dirty draft. Inspect textual diffs and restore A and B separately at the current path with changed attachments. In vcs/history/restore.rs distinguish plain, damaged and bookmark content despite absent meta(). Offer an independent copy for incompatible or uncertain identity. Test conflicting record merges, invalid incoming URLs, refresh with identical observations and archive extraction with history and linked media independently on and off. Compare exact records, IDs and observations offline. Verify ordinary page icons, unchanged media counts, coverage warnings, no browser calls, manuscript output, counts or mention changes. Check MCP exact Notes title and observations only for valid pages, ordinary raw Notes visibility, unchanged fuzzy scope and no Research leaks. Run cargo nextest run --profile agent, cargo xtask lint and cargo lint-rs. Check changed states with cargo xtask shot across themes, narrow panes and increased scale, recording native checks separately.",
+          "manual": "Update files.md, notes.md, agents.md and export.md for restore, independent copies, attachment retention, sensitive URLs and excerpts in Git and archives, offline limits and agent visibility after moves. Align version-control and roadmap guidance with delivered storage behavior. Verify help links, keywords and binding placeholders."
+        }
+      ]
     },
     {
       "title": "Create bookmarks from the binder, paste and menus, edit sources and write observations in either pane (R1–R4, R7–R17, R20–R25)",
