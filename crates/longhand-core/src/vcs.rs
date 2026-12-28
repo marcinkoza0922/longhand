@@ -159,6 +159,7 @@ impl Vcs {
         let repo = gix::open(&self.root).map_err(vcs)?;
         let head_commit = repo.head_id().ok().map(|id| id.detach());
         let old = head_files(&repo, head_commit)?;
+        let pending = crate::items::records::moves::pending(&self.root)?;
 
         if let Some(text) = crate::fsutil::read_optional(&self.root, crate::manifest::MANIFEST_FILE)?
             && let Ok(manifest) = toml::from_str::<crate::manifest::Manifest>(&text)
@@ -174,11 +175,20 @@ impl Vcs {
 
         let changes = Changes::between(&old, &new);
         if let Some(head) = head_commit && changes.is_empty() {
+            if pending.is_some() {
+                crate::items::records::moves::committed(&self.root)?;
+            }
             return Ok((head, CommitOutcome { commit: None, summary: None, held_back }));
         }
         let summary = if head_commit.is_none() { "Created project".to_owned() } else { changes.summary() };
         let summary = message.map(str::trim).filter(|m| !m.is_empty()).map(str::to_owned).unwrap_or(summary);
+        let summary = if let Some((from, to)) = &pending {
+            history::move_message(&format!("Moved {from} → {to}"), from, to)
+        } else { summary };
         let commit = write_commit(&repo, &new, &format!("{summary}\n\n{}\n", changes.details()), author, author, head_commit)?;
+        if pending.is_some() {
+            crate::items::records::moves::committed(&self.root)?;
+        }
         Ok((commit, CommitOutcome { commit: Some(commit.to_string()), summary: Some(summary.lines().next().unwrap_or_default().to_owned()), held_back }))
     }
 

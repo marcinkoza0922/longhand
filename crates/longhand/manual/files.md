@@ -375,6 +375,18 @@ Notes or Research to choose a folder. You can also drop files on the window.
 - **Link** keeps the originals in place. The chain marks linked files. Each computer needs its own permission to open them.
 - **Move** removes the originals after copying and verifying them. Binder undo cannot return them to their old locations.
 
+Use **Cancel import** in the status bar to stop before the next file.
+Longhand keeps completed imports. Under **Settings › Images**, choose
+the preferred action and whether to confirm large drops.
+
+If a drive has moved, open a missing link and choose **Locate folder…**.
+Choose the folder that corresponds to the link's parent in the binder.
+Review the matches and choose **Reconnect** to update every page that
+uses those files. Unmatched links stay unavailable.
+
+If History cannot save a move, choose **Retry commit** in the status bar.
+Longhand checks the saved files and completes the move on reopening.
+
 Enabling attachments or links upgrades the project to format 14. Save a
 backup of each checkout before updating it. History keeps earlier commits.
 New snapshots and pushes track page text, file names and attachments. Back up the

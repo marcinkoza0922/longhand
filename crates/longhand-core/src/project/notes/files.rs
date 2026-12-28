@@ -176,12 +176,7 @@ impl Project {
                 return Err(Error::ChangedOnDisk(self.root.join(record.path.project_path())));
             }
         }
-        if file.is_dir() && !file.is_symlink() {
-            fs::remove_dir_all(&file).map_err(|e| Error::io(&file, e))?;
-        } else {
-            remove_file_if_exists(&file)?;
-        }
-        self.remove_item_records(path)?;
+        crate::items::records::recovery::delete(self.root(), path)?;
         let gone = |p: &NotePath| p == path || p.is_in(path);
         for note in self.notes.notes.keys().filter(|p| gone(p)) {
             remove_file_if_exists(&self.root().join(Self::note_decision_path(note)))?;

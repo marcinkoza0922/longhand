@@ -156,6 +156,7 @@ impl Render for ResearchView {
         let (workspace, remove_path) = (self.workspace.clone(), self.path.clone());
         let repair = self.workspace.clone();
         let copy = self.workspace.clone();
+        let folder = self.workspace.clone();
         v_flex()
             .size_full().p_5().gap_2()
             .debug_selector(|| "research-view".into())
@@ -185,6 +186,11 @@ impl Render for ResearchView {
                         copy.update(cx, |ws, cx| ws.copy_link_into_project(id, window, cx)).ok();
                     })
                 }
+            }))
+            .children(self.linked.filter(|id| longhand_core::items::links::resolve(&self.root,*id).is_err()).map(|id| {
+                Button::new("locate-folder").label("Locate folder…").on_click(move |_, window, cx| {
+                    folder.update(cx, |ws, cx| ws.locate_folder(id,window,cx)).ok();
+                })
             }))
             .children((!self.cover.is_empty()).then(|| div().text_sm().child(self.cover.clone())))
             .child(div().text_sm().text_color(muted).child(self.coverage.clone()))

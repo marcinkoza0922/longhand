@@ -139,7 +139,7 @@ pub struct Workspace {
     archive_dialog: Option<WeakEntity<crate::export::ArchiveDialog>>,
     #[cfg(test)]
     date_panel: Option<WeakEntity<crate::date_panel::DatePanel>>,
-    /// The manuscript being imported, while the split view is open.
+    file_import: Option<Arc<std::sync::atomic::AtomicBool>>,
     import: Option<import::ImportSession>,
     ui_state: UiStateStore,
     /// Command names, most recently run first.
@@ -307,6 +307,7 @@ impl Workspace {
             #[cfg(test)]
             date_panel: None,
             import: None,
+            file_import: None,
             ui_state,
             recent_commands: restored.recent_commands.clone(),
             last_type: restored.last_type.as_deref().and_then(|id| Slug::new(id).ok()),

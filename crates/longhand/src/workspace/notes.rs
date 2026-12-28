@@ -19,6 +19,7 @@ mod codex_moves;
 mod deleting;
 mod destinations;
 mod attachments;
+mod repair;
 mod creating;
 mod quick;
 pub(super) use quick::Draft;

@@ -399,6 +399,33 @@ pub(super) const SETTINGS: &[Setting] = &[
         default: Lit::Str("times"),
         manual: "export.md#standard-manuscript-word-and-opendocument",
     },
+    Setting {
+        scope: Scope::Config,
+        key: "files.preferred",
+        page: IMAGES,
+        group: "Adding files",
+        name: "Preferred action",
+        description: "Show this action first when adding files to Notes or Research.",
+        keywords: &["copy", "link", "drop", "attachments"],
+        control: Control::Choice(&[
+            Choice { label: "Copy", value: Lit::Str("copy") },
+            Choice { label: "Link", value: Lit::Str("link") },
+        ]),
+        default: Lit::Str("copy"),
+        manual: "files.md#adding-research",
+    },
+    Setting {
+        scope: Scope::Config,
+        key: "files.ask_on_large_drops",
+        page: IMAGES,
+        group: "Adding files",
+        name: "Ask before copying large drops",
+        description: "Confirm copies above the project's single-file limit.",
+        keywords: &["large files", "drop", "copy"],
+        control: Control::Switch,
+        default: Lit::Bool(true),
+        manual: "files.md#adding-research",
+    },
     // ---- Images -------------------------------------------------------------
     Setting {
         scope: Scope::Config,

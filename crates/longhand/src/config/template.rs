@@ -102,6 +102,12 @@ pub const DEFAULT_CONFIG: &str = r#"# Longhand user configuration (~/.config/lon
 # Standard manuscript font: "times" or "courier".
 # font = "times"
 
+# [files]
+# First action in the file chooser: "copy" or "link".
+# preferred = "copy"
+# Confirm copies of dropped files above the project's single-file limit.
+# ask_on_large_drops = true
+
 # [images]
 # How to save new research images: "ask", "keep", "webp", or "jpeg".
 # convert = "ask"

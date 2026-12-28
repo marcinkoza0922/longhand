@@ -59,11 +59,10 @@ impl Workspace {
     /// says. Files dropped on the window come here too.
     #[cfg(test)]
     pub(crate) fn add_research(&mut self, paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
-        self.copy_files(research::RESEARCH_DIR.to_owned(), paths, window, cx);
+        self.copy_files(research::RESEARCH_DIR.to_owned(), paths, None, window, cx);
     }
 
-    fn copy_files(&mut self, folder: String, paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
-        let paths: Vec<PathBuf> = paths.into_iter().filter(|p| p.is_file()).collect();
+    fn copy_files(&mut self, folder: String, paths: Vec<PathBuf>, page: Option<longhand_core::note::NotePath>, window: &mut Window, cx: &mut Context<Self>) {
         if paths.is_empty() {
             return self.report("Only files can be added to research, not folders.".into(), cx);
         }
@@ -75,10 +74,10 @@ impl Workspace {
                 max_edge: settings.downscale.answer().flatten(),
             };
             let images = images.into_iter().map(|p| (p, None)).collect();
-            return self.copy_research(folder, others, ImageChoice { choice, quality: settings.quality, images, remember_format: false, remember_size: false }, cx);
+            return self.copy_research(folder, others, ImageChoice { choice, quality: settings.quality, images, remember_format: false, remember_size: false }, page, window, cx);
         }
-        self.open_image_dialog(images, &settings, None, window, cx, move |this, answer, cx| {
-            this.copy_research(folder.clone(), others.clone(), answer, cx);
+        self.open_image_dialog(images, &settings, None, window, cx, move |this, answer, window, cx| {
+            this.copy_research(folder.clone(), others.clone(), answer, page.clone(), window, cx);
         });
     }
 
@@ -91,7 +90,7 @@ impl Workspace {
         shrink: Option<String>,
         window: &mut Window,
         cx: &mut Context<Self>,
-        done: impl Fn(&mut Self, ImageChoice, &mut Context<Self>) + 'static,
+        done: impl Fn(&mut Self, ImageChoice, &mut Window, &mut Context<Self>) + 'static,
     ) {
         let count = images.len();
         let dialog = cx.new(|cx| ResearchDialog::new(images, settings, shrink.is_some(), cx));
@@ -116,11 +115,11 @@ impl Workspace {
                         .child(DialogClose::new().trigger(|button| button.label("Cancel")))
                         .child(DialogAction::new().child(Button::new("image-ok").primary().label(ok))),
                 )
-                .on_ok(move |_, _, cx| {
+                .on_ok(move |_, window, cx| {
                     let answer = content.read(cx).result();
                     this.update(cx, |this, cx| {
                         this.remember_image_answers(&answer, cx);
-                        done(this, answer, cx);
+                        done(this, answer, window, cx);
                     })
                     .ok();
                     true
@@ -165,21 +164,44 @@ impl Workspace {
         }
     }
 
+    fn begin_file_import(&mut self, cx: &mut Context<Self>) -> Option<Arc<std::sync::atomic::AtomicBool>> {
+        if self.file_import.is_some() {
+            self.report("Wait for the current import or cancel it first.".into(),cx);
+            return None;
+        }
+        let cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        self.file_import = Some(cancel.clone());
+        cx.notify();
+        Some(cancel)
+    }
+
+    fn end_file_import(&mut self, added: usize, cx: &mut Context<Self>) -> bool {
+        let cancelled = self.file_import.take().is_some_and(|cancel| cancel.load(std::sync::atomic::Ordering::Acquire));
+        if cancelled {
+            self.report_info(format!("Import stopped. Kept {}.",files(added)).into(),None,cx);
+        }
+        cx.notify();
+        cancelled
+    }
+
     /// Copy files and images into `research/` in the background, then report
     /// and commit.
-    fn copy_research(&mut self, folder: String, others: Vec<PathBuf>, answer: ImageChoice, cx: &mut Context<Self>) {
+    fn copy_research(&mut self, folder: String, others: Vec<PathBuf>, answer: ImageChoice, page: Option<longhand_core::note::NotePath>, window: &mut Window, cx: &mut Context<Self>) {
         let root = self.project.root().to_path_buf();
+        let Some(cancel) = self.begin_file_import(cx) else { return };
         let destination = folder.clone();
         let task = cx.background_spawn(async move {
             let mut added = Vec::new();
             let mut failed = Vec::new();
             for path in &others {
+                if cancel.load(std::sync::atomic::Ordering::Acquire) {break;}
                 match research::add_in(&root, &folder, path, None) {
                     Ok(rel) => added.push(rel),
-                    Err(e) => failed.push(e.to_string()),
+                    Err(e) => failed.push(format!("{}  {e}", path.display())),
                 }
             }
             for (path, converted) in &answer.images {
+                if cancel.load(std::sync::atomic::Ordering::Acquire) {break;}
                 let result = converted_for(path, converted.as_ref(), &answer.choice, answer.quality)
                     .and_then(|converted| research::add_in(&root, &folder, path, converted.as_deref()));
                 match result {
@@ -190,12 +212,13 @@ impl Workspace {
             (added, failed)
         });
         self.report_info("Adding to research…".into(), None, cx);
-        cx.spawn(async move |this, cx| {
+        cx.spawn_in(window, async move |this, cx| {
             let (added, failed) = task.await;
-            this.update(cx, |this, cx| {
-                if let Some(first) = failed.first() {
-                    this.report(format!("{} couldn't be added: {first}", files(failed.len())).into(), cx);
-                } else {
+            this.update_in(cx, |this, window, cx| {
+                let cancelled = this.end_file_import(added.len(),cx);
+                if !failed.is_empty() {
+                    this.report(failed.join("\n").into(), cx);
+                } else if !cancelled {
                     let detail = added.join("\n");
                     this.report_info(format!("Added {} to {destination}.", files(added.len())).into(), Some(detail.into()), cx);
                 }
@@ -209,6 +232,10 @@ impl Workspace {
                         many => format!("Added {} files to research", many.len()),
                     };
                     this.commit(Some(message), cx);
+                    if let Some(page) = page {
+                        let files = added.iter().filter_map(|path| longhand_core::items::ItemPath::parse(path)).collect();
+                        this.attach_to_page(page, files, window, cx);
+                    }
                 }
             })
             .ok();
@@ -230,7 +257,7 @@ impl Workspace {
                     index.find(&item).and_then(|id| index.record(id)).is_some_and(|r| r.storage == Some(longhand_core::items::records::Storage::Linked))
                 })
             });
-        let (title, description) = if external {
+        let (title, mut description) = if external {
             (
                 format!("Remove “{name}” from the project?"),
                 "This removes only the link from the project. The original file outside the project will not be deleted.".to_owned(),
@@ -246,6 +273,28 @@ impl Workspace {
                 "This removes the file from the project's research folder. Tracked files can be restored from History.".to_owned(),
             )
         };
+        if let Some(item) = longhand_core::note::NotePath::page_path(&path)
+            && let Ok(index) = longhand_core::items::records::Index::read(self.root()) {
+            let mut local = Vec::new();
+            let mut links = 0;
+            let mut uses = 0;
+            for (id, record) in index.iter() {
+                if record.missing || !record.path.note_path().is_some_and(|p| p == item || p.is_in(&item)) {
+                    continue;
+                }
+                uses += index.uses(id).len();
+                if record.storage == Some(longhand_core::items::records::Storage::Linked) {
+                    links += 1;
+                } else if record.storage.is_some() {
+                    local.push(record.path.project_path());
+                }
+            }
+            if !local.is_empty() {
+                description.push_str(&format!("\nHistory cannot recover these {} files.\n{}", local.len(), local.join("\n")));
+            }
+            if links > 0 { description.push_str(&format!("\nRemove {links} links and keep their originals.")); }
+            if uses > 0 { description.push_str(&format!("\n{uses} attachments will show missing files on surviving pages.")); }
+        }
         let this = cx.entity().downgrade();
         window.open_alert_dialog(cx, move |alert, _, _| {
             let (this, path) = (this.clone(), path.clone());
@@ -323,7 +372,7 @@ impl Workspace {
                 let settings = self.image_settings(cx);
                 let source = self.project.root().join(path);
                 let rel = path.to_owned();
-                self.open_image_dialog(vec![source], &settings, Some(rel.clone()), window, cx, move |this, answer, cx| {
+                self.open_image_dialog(vec![source], &settings, Some(rel.clone()), window, cx, move |this, answer, _, cx| {
                     this.shrink(&rel, answer, cx);
                 });
             }

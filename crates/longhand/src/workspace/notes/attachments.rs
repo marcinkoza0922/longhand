@@ -197,10 +197,11 @@ impl Workspace {
                         .ok_text("Reconnect")
                         .on_ok(move |_, window, cx| {
                             window.close_dialog(cx);
-                            this.update(cx, |ws, cx| match ws.project.locate_item(id, &path) {
+                            this.update_in(cx, |ws, window, cx| match ws.project.locate_item(id, &path) {
                                 Ok(()) => {
                                     ws.project.refresh();
                                     ws.refresh_binder(cx);
+                                    ws.reopen_reference(window, cx);
                                     ws.commit(Some("Reconnected a reference file".into()), cx);
                                 }
                                 Err(error) => ws.report_error(error, cx),

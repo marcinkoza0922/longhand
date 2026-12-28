@@ -3,7 +3,7 @@
 use super::*;
 use crate::binder::BinderRef;
 use crate::picker::{Picker, PickerItem};
-use longhand_core::items::{ItemPath, links};
+use longhand_core::items::links;
 use longhand_core::note::NotePath;
 
 impl Workspace {
@@ -89,6 +89,23 @@ impl Workspace {
         .detach();
     }
 
+    pub(in crate::workspace) fn offer_drop(
+        &mut self,
+        folder: String,
+        paths: Vec<PathBuf>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let large = cx.global::<Config>().files.ask_on_large_drops
+            && paths.iter().any(|path| {
+                path.metadata().is_ok_and(|meta| {
+                    <f64 as longhand_core::num::LossyFrom<u64>>::lossy_from(meta.len())
+                        > self.versioning().max_file_mb * 1_000_000.
+                })
+            });
+        self.offer_choices(folder, paths, None, large, window, cx);
+    }
+
     pub(in crate::workspace) fn offer_import(
         &mut self,
         folder: String,
@@ -97,28 +114,72 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.offer_choices(folder, paths, page, false, window, cx);
+    }
+
+    fn offer_choices(
+        &mut self,
+        folder: String,
+        paths: Vec<PathBuf>,
+        page: Option<NotePath>,
+        large: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if paths.is_empty() {
             return;
         }
         let workspace = cx.entity().downgrade();
-        let options = vec![
+        let mut options = vec![
             PickerItem::new("Copy").detail("Keep the originals and add independent copies"),
             PickerItem::new("Link").detail("Keep the originals in place and open them from this computer"),
             PickerItem::new("Move").detail("Remove the originals after verifying the project copies"),
         ];
+        let preferred = cx.global::<Config>().files.preferred == crate::config::ImportPreference::Link;
+        if preferred {
+            options.swap(0, 1);
+        }
         Picker::open(
             format!("Add {} files to {folder}", paths.len()),
             options,
             move |ix, window, cx| {
                 workspace
                     .update(cx, |ws, cx| {
-                        ws.confirm_import(folder, paths, page, ix, window, cx);
+                        let choice = if preferred && ix < 2 { 1 - ix } else { ix };
+                        if large && choice == 0 {
+                            ws.confirm_large_copy(folder, paths, window, cx);
+                        } else {
+                            ws.confirm_import(folder, paths, page, choice, window, cx);
+                        }
                     })
                     .ok();
             },
             window,
             cx,
         );
+    }
+
+    fn confirm_large_copy(&self, folder: String, paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
+        let workspace = cx.entity().downgrade();
+        window.open_alert_dialog(cx, move |alert, _, _| {
+            let (workspace, folder, paths) = (workspace.clone(), folder.clone(), paths.clone());
+            alert
+                .confirm()
+                .title(format!("Copy {} files to {folder}?", paths.len()))
+                .description(
+                    "At least one file exceeds the project's single-file limit. The originals stay where they are.",
+                )
+                .ok_text("Copy")
+                .on_ok(move |_, window, cx| {
+                    window.close_dialog(cx);
+                    workspace
+                        .update(cx, |ws, cx| {
+                            ws.confirm_import(folder.clone(), paths.clone(), None, 0, window, cx)
+                        })
+                        .ok();
+                    false
+                })
+        });
     }
 
     fn confirm_import(
@@ -186,9 +247,12 @@ impl Workspace {
         if let Err(error) = self.before_rename(cx).and_then(|()| self.project.enable_item_links()) {
             return self.report_error(error, cx);
         }
-        if choice == 0 && page.is_none() {
-            return self.copy_files(folder, paths, window, cx);
+        if choice == 0 {
+            return self.copy_files(folder, paths, page, window, cx);
         }
+        let Some(cancel) = self.begin_file_import(cx) else {
+            return;
+        };
         let root = self.project.root().to_owned();
         let task = cx.background_spawn(async move {
             let mut added = Vec::new();
@@ -199,11 +263,13 @@ impl Workspace {
                 return (added, vec![error.to_string()]);
             }
             for path in paths {
-                let result = match choice {
-                    1 => links::link(&root, &folder, &path),
-                    2 => links::move_external(&root, &folder, &path),
-                    _ => research::add_in(&root, &folder, &path, None)
-                        .and_then(|path| ItemPath::parse(&path).ok_or(longhand_core::Error::Invalid(path))),
+                if cancel.load(std::sync::atomic::Ordering::Acquire) {
+                    break;
+                }
+                let result = if choice == 1 {
+                    links::link(&root, &folder, &path)
+                } else {
+                    links::move_external(&root, &folder, &path)
                 };
                 match result {
                     Ok(item) => added.push(item),
@@ -215,6 +281,7 @@ impl Workspace {
         cx.spawn_in(window, async move |this, cx| {
             let (added, errors) = task.await;
             this.update_in(cx, |ws, window, cx| {
+                ws.end_file_import(added.len(), cx);
                 ws.project.refresh();
                 ws.refresh_binder(cx);
                 ws.commit(Some("Added reference files".into()), cx);

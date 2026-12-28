@@ -57,7 +57,7 @@ fn exists(path: &Path) -> Result<bool> {
     }
 }
 
-fn fingerprint(path: &Path) -> Result<String> {
+pub(crate) fn fingerprint(path: &Path) -> Result<String> {
     let mut hash = blake3::Hasher::new();
     let mut pending = vec![path.to_path_buf()];
     while let Some(file) = pending.pop() {
@@ -157,22 +157,57 @@ impl Move {
                 crate::fsutil::write_checked(&path, Some(&change.before), &change.after)?;
             }
         }
+        if (started || !self.physical) && needs_history(root)? {
+            return Ok(());
+        }
         fs::remove_file(file).map_err(|e| Error::io(file, e))
     }
 }
 
-pub(crate) fn recover(root: &Path) -> Result<()> {
+fn needs_history(root: &Path) -> Result<bool> {
+    let Some(text) = crate::fsutil::read_optional(root, crate::manifest::MANIFEST_FILE)? else {
+        return Ok(false);
+    };
+    let manifest: crate::manifest::Manifest =
+        toml::from_str(&text).map_err(|e| Error::parse(root.join(crate::manifest::MANIFEST_FILE), e))?;
+    Ok(manifest.format >= crate::manifest::ITEM_LINKS_FORMAT)
+}
+
+pub(crate) fn pending(root: &Path) -> Result<Option<(String, String)>> {
     let path = root.join(JOURNAL);
     if !exists(&path)? {
-        return Ok(());
+        return Ok(None);
     }
     let file = journal(root)?;
     let text = crate::fsutil::read_to_string(&file)?;
     let operation: Move = toml::from_str(&text).map_err(|e| Error::parse(&file, e))?;
-    operation.finish(root, &file)
+    operation.finish(root, &file)?;
+    Ok(exists(&file)?.then_some((operation.from, operation.to)))
+}
+
+pub(crate) fn committed(root: &Path) -> Result<()> {
+    let file = journal(root)?;
+    fs::remove_file(&file).map_err(|e| Error::io(file, e))
+}
+
+pub(crate) fn recover(root: &Path) -> Result<()> {
+    if pending(root)?.is_some() {
+        let file = crate::fsutil::checked_path(root, crate::manifest::MANIFEST_FILE)?;
+        let manifest: crate::manifest::Manifest =
+            toml::from_str(&crate::fsutil::read_to_string(&file)?).map_err(|e| Error::parse(&file, e))?;
+        let mut vcs = crate::vcs::Vcs::open_or_init(root)?;
+        let author = vcs.author(&manifest.author);
+        vcs.commit_all(None, &author, &manifest.versioning)?;
+    }
+    Ok(())
 }
 
 pub(crate) fn relocate(root: &Path, from: &NotePath, to: &NotePath) -> Result<()> {
+    if exists(&root.join(JOURNAL))? {
+        return Err(Error::Invalid(
+            "Finish the previous move in History before moving another item.".into(),
+        ));
+    }
     if from == to || to.is_in(from) {
         return Err(Error::Invalid("Choose a different folder outside the item".into()));
     }
@@ -271,6 +306,38 @@ mod tests {
             Index::read(root).unwrap().record(id).unwrap().path.project_path(),
             to.to_project()
         );
+    }
+
+    #[test]
+    fn move_waits_for_history_and_reopening_finishes_it_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut project = crate::Project::create(dir.path().join("Novel"), "Novel").unwrap();
+        let root = project.root().to_owned();
+        let page = project.create_note(None, "Page", None).unwrap();
+        project.enable_item_links().unwrap();
+        let before = crate::vcs::history::head_id(&root).unwrap();
+        let moved = project.move_item(&page, None, crate::items::Section::Research).unwrap();
+        assert!(root.join(JOURNAL).is_file());
+        assert!(project.rename_note(&moved, "Second").is_err());
+        let head_ref = fs::read_to_string(root.join(".git/HEAD")).unwrap();
+        let reference = head_ref.trim().strip_prefix("ref: ").unwrap();
+        let lock = root.join(".git").join(format!("{reference}.lock"));
+        fs::write(&lock, "busy").unwrap();
+        let mut vcs = crate::vcs::Vcs::open_or_init(&root).unwrap();
+        let author = vcs.author(&project.manifest.author);
+        assert!(vcs.commit_all(None, &author, &project.manifest.versioning).is_err());
+        assert!(root.join(JOURNAL).is_file());
+        assert_eq!(crate::vcs::history::head_id(&root).unwrap(), before);
+        fs::remove_file(lock).unwrap();
+        let reopened = crate::Project::open(&root).unwrap();
+        assert!(reopened.note(&moved).is_some());
+        let head = crate::vcs::history::head_id(&root).unwrap();
+        assert_ne!(head, before);
+        let info = crate::vcs::history::commit_info(&root, &head).unwrap();
+        assert!(info.message.contains("Longhand-Move:"));
+        assert!(!root.join(JOURNAL).exists());
+        crate::Project::open(&root).unwrap();
+        assert_eq!(crate::vcs::history::head_id(&root).unwrap(), head);
     }
 
     fn record_path_for_test(root: &Path, id: Uuid) -> PathBuf {

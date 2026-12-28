@@ -14,6 +14,7 @@ use crate::{Error, Project, Result};
 
 pub(super) fn recover(root: &Path) -> Result<()> {
     crate::vcs::merge::recover(root)?;
+    crate::items::records::recovery::recover(root)?;
     crate::items::records::moves::recover(root)
 }
 
@@ -181,21 +182,4 @@ impl Project {
         })
     }
 
-    pub(super) fn remove_item_records(&self, path: &NotePath) -> Result<()> {
-        let index = Index::read(self.root())?;
-        for (id, record) in index.iter() {
-            let Some(item) = record.path.note_path() else { continue };
-            if record.missing || (&item != path && !item.is_in(path)) {
-                continue;
-            }
-            if index.uses(id).is_empty() {
-                index.remove_record(self.root(), id)?;
-            } else {
-                index.edit_record(self.root(), id, |doc| {
-                    doc.insert("missing", toml_edit::value(true));
-                })?;
-            }
-        }
-        Ok(())
-    }
 }

@@ -4,6 +4,7 @@ use super::ItemPath;
 use super::records::{Index, Storage};
 use crate::{Error, Result};
 use std::fs;
+pub mod repair;
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
@@ -140,12 +141,9 @@ pub fn copy_into_project(root: &Path, id: Uuid) -> Result<()> {
     std::io::copy(&mut input, &mut staged).map_err(|e| Error::io(&source, e))?;
     staged.as_file().sync_all().map_err(|e| Error::io(&target, e))?;
     crate::vcs::ignore_file(root, &path)?;
-    staged
-        .persist_noclobber(&target)
-        .map_err(|e| Error::io(&target, e.error))?;
-    index.edit_record(root, id, |doc| {
-        doc.insert("storage", toml_edit::value("local"));
-    })
+    super::records::recovery::localize(root,id,staged.path(),&target)?;
+    staged.persist_noclobber(&target).map_err(|e| Error::io(&target,e.error))?;
+    super::records::recovery::finish_localize(root)
 }
 
 pub fn move_external(root: &Path, folder: &str, source: &Path) -> Result<ItemPath> {
@@ -215,4 +213,29 @@ fn digest(path: &Path) -> Result<blake3::Hash> {
         hash.update(buffer.get(..n).expect("read at most the buffer length"));
     }
     Ok(hash.finalize())
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::MetadataExt;
+
+    #[test]
+    fn moving_across_volumes_preserves_bytes_and_never_overwrites_a_collision() {
+        let dir = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+        let source_dir = tempfile::tempdir_in("/tmp").unwrap();
+        let mut project = crate::Project::create(dir.path().join("Novel"),"Novel").unwrap();
+        let root = project.root().to_owned();
+        project.enable_item_links().unwrap();
+        let source = source_dir.path().join("audio.ogg");
+        fs::write(&source,[0,1,2,255]).unwrap();
+        fs::write(root.join("notes/audio.ogg"),"old").unwrap();
+        let distinct = fs::metadata(&source).unwrap().dev() != fs::metadata(&root).unwrap().dev();
+        let item = move_external(&root,"notes",&source).unwrap();
+        assert!(!source.exists());
+        assert_eq!(fs::read(root.join(item.project_path())).unwrap(),[0,1,2,255]);
+        assert_eq!(fs::read_to_string(root.join("notes/audio.ogg")).unwrap(),"old");
+        assert!(Index::read(&root).unwrap().find(&item).is_some());
+        if distinct { eprintln!("Verified a cross-volume move"); }
+    }
 }

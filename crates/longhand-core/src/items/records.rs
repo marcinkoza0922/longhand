@@ -1,6 +1,7 @@
 //! Persistent item identities and ordered page attachments.
 
 pub(crate) mod moves;
+pub(crate) mod recovery;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;

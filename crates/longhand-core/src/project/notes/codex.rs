@@ -5,10 +5,9 @@
 use super::no_note;
 use crate::entity::{EntityFile, FieldKind};
 use crate::filename::safe_name;
-use crate::fsutil::write_atomic;
 use crate::note::{Note, NoteMeta, NotePath};
 use crate::project::entities::retarget_value;
-use crate::project::{StoryTarget, no_entity, no_type, remove_file_if_exists};
+use crate::project::{StoryTarget, no_entity, no_type};
 use crate::{Error, Project, Result, Slug};
 
 /// What refers to an entity.
@@ -49,12 +48,9 @@ impl Project {
         let base = base.unwrap_or_else(|| Slug::new("entity").expect("valid"));
         let id = Slug::unique(base, |id| self.entity_id_taken(id));
         let entity = EntityFile::new(meta.into_entity(id.clone(), kind.clone(), path.name()), note.prose())?;
-        write_atomic(&self.sheet_path(&plural, &id), entity.to_text().as_bytes())?;
+        crate::items::records::recovery::convert(self.root(), &self.note_file(path), &self.sheet_path(&plural, &id), &entity.to_text())?;
         self.entities.insert(id.clone(), entity);
         self.rebuild_mentions();
-        // Last, so that a failure leaves one too many, never none.
-        remove_file_if_exists(&self.note_file(path))?;
-        self.remove_item_records(path)?;
         self.notes.notes.remove(path);
         Ok(id)
     }
@@ -73,8 +69,9 @@ impl Project {
         if Note::parse(&path, &note.to_text()).meta() != note.meta() {
             return Err(Error::Invalid(format!("the fields of {id} can't be kept in a note")));
         }
-        self.write_note(&path, note)?;
-        remove_file_if_exists(&sheet)?;
+        self.check_reservation(&path)?;
+        crate::items::records::recovery::convert(self.root(), &sheet, &self.note_file(&path), &note.to_text())?;
+        self.notes.notes.insert(path.clone(), note);
         self.entities.remove(id);
         self.rebuild_mentions();
         Ok(path)
