@@ -170,13 +170,21 @@ impl SceneEditor {
     /// Select a finding's passage and scroll to it, with its card if it has
     /// one. Returns whether the passage has a place in the text.
     pub fn reveal_passage(&mut self, id: &Slug, passage: usize, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let found = self.findings.passages.iter().find(|p| &p.finding == id && p.passage == passage);
-        let Some(range) = found.and_then(|p| p.range.clone()) else { return false };
-        self.select_range(range.clone(), window, cx);
+        let Some(range) = self.select_passage(id, passage, window, cx) else { return false };
         if self.visibility.findings() && self.findings.cards.contains_key(id) {
             self.show_card(Target::Issue { range, id: id.clone(), passage }, cx);
         }
         true
+    }
+
+    pub(crate) fn select_passage(
+        &mut self, id: &Slug, passage: usize, window: &mut Window, cx: &mut Context<Self>,
+    ) -> Option<Range<usize>> {
+        let found = self.findings.passages.iter().find(|p| &p.finding == id && p.passage == passage)?;
+        let range = found.range.clone()?;
+        self.hide_card(cx);
+        self.select_range(range.clone(), window, cx);
+        Some(range)
     }
 
     /// The card over a passage.

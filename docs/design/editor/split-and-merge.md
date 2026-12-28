@@ -21,7 +21,7 @@ Edit and the binder menu open the same preview as [dropping a document onto anot
 - The commands use adjacent files in the same section or sibling files without headings. On the corkboard or in the outline the writer stays there.
 - Synopses are joined in reading order, goals added up and threads united. The writer chooses one status when they differ.
 - Each nonblank POV, location and saved timeline placement must agree. Resolve any time relative to a fragment in the selection first.
-- Story → Manuscript → Combine Folder into One File… appears for manuscript folders. It uses the binder’s consolidation preview and is disabled when the folder is empty, contains subfolders or has incompatible documents.
+- Story → Manuscript → Combine Folder into One File… stays visible. It opens the binder’s consolidation preview when the selection is a nonempty manuscript folder containing only compatible documents.
 
 ## What goes with the text
 

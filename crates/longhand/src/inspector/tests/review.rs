@@ -53,7 +53,7 @@ fn folds_are_independent_and_reveal_opens_one_detail(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("review-detail").is_some());
     assert!(matches!(
         last_event(&events),
-        InspectorEvent::TabChanged(InspectorTab::Review)
+        InspectorEvent::RevealAnnotation(id) if id == "suggestion"
     ));
     show(&inspector, Subject::Scene(scene("other", "Other")), cx);
     inspector.update(cx, |i, cx| i.set_annotations(None, cx));

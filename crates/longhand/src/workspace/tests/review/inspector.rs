@@ -13,6 +13,24 @@ fn click(cx: &mut VisualTestContext, selector: &'static str) {
 }
 
 #[gpui::test]
+fn selecting_feedback_jumps_once_and_keeps_the_detail_open(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    workspace.update_in(cx, |ws, window, cx| ws.set_inspector_shown(true, window, cx));
+    click(cx, "inspector-tab-review");
+    click(cx, "annotation-h1");
+    assert_eq!(cursor(&workspace, cx).0, 5);
+    assert!(cx.debug_bounds("review-detail").is_some());
+    assert!(cx.debug_bounds("annotation-card").is_none());
+    // The expanded row's bounds include the detail below the toggle.
+    let bounds = cx.debug_bounds("annotation-h1").unwrap();
+    cx.simulate_click(gpui::point(bounds.center().x, bounds.top() + gpui::px(12.)), Modifiers::none());
+    redraw(cx);
+    assert!(cx.debug_bounds("review-detail").is_none());
+    click(cx, "annotation-w1");
+    assert_eq!(cursor(&workspace, cx).0, 15);
+}
+
+#[gpui::test]
 fn clicking_a_mark_reveals_the_fold_and_preserves_the_selection(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
     workspace.update_in(cx, |ws, window, cx| {

@@ -6,7 +6,7 @@ use super::super::{
 use crate::story::issues_view::{self, outcome_label};
 use gpui_kit::component::{
     ActiveTheme as _, Sizable as _,
-    button::{Button, ButtonVariants as _},
+    button::Button,
     h_flex, v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
@@ -17,6 +17,26 @@ use longhand_core::{
 };
 
 impl Item {
+    pub(super) fn reveal(&self) -> Option<InspectorEvent> {
+        if let Some(mark) = &self.mark {
+            return (mark.offset.is_some() && !matches!(mark.kind, Mark::Cut | Mark::SceneVersion))
+                .then(|| InspectorEvent::RevealAnnotation(mark.id.clone()));
+        }
+        if !self.passages.is_empty() {
+            let passage = self.passages.iter().filter(|p| p.offset.is_some()).min_by_key(|p| p.offset)?;
+            return Some(InspectorEvent::RevealPassage(passage.finding.clone(), passage.passage));
+        }
+        self.saved_jump()
+    }
+
+    fn saved_jump(&self) -> Option<InspectorEvent> {
+        let row = self.saved.as_ref()?;
+        let ix = self.location?;
+        let loc = row.summary.locations.get(ix)?;
+        matches!(loc.availability, Availability::Changed | Availability::Current)
+            .then(|| InspectorEvent::Jump(row.clone(), ix))
+    }
+
     pub(super) fn preview(&self) -> (String, String, String) {
         let saved = self.saved.as_deref();
         let local = saved.and_then(|row| row.summary.locations.get(self.location?));
@@ -143,16 +163,6 @@ impl Inspector {
                             cx.emit(InspectorEvent::Annotation(AnnotationRequest::Place(id.clone())))
                         })),
                 );
-            } else if mark.offset.is_some() {
-                actions = actions.child(
-                    Button::new("jump")
-                        .small()
-                        .ghost()
-                        .label("Jump to")
-                        .on_click(cx.listener(move |_, _, _, cx| {
-                            cx.emit(InspectorEvent::Annotation(AnnotationRequest::Jump(id.clone())))
-                        })),
-                );
             }
             let draft = matches!(mark.kind, Mark::Todo | Mark::Provisional);
             if mark.status.is_open() && (draft || mark.offset.is_none() && mark.kind != Mark::Revision) {
@@ -217,23 +227,6 @@ impl Inspector {
                         .label("Place at selection")
                         .on_click(cx.listener(move |_, _, _, cx| cx.emit(InspectorEvent::PlaceEntry(target.clone())))),
                 );
-            }
-            if item.mark.is_none()
-                && item.passages.is_empty()
-                && let Some(ix) = item.location
-                && row
-                    .summary
-                    .locations
-                    .get(ix)
-                    .is_some_and(|loc| matches!(loc.availability, Availability::Changed | Availability::Current))
-            {
-                let target = row.clone();
-                actions =
-                    actions.child(
-                        Button::new("jump").small().ghost().label("Jump to").on_click(
-                            cx.listener(move |_, _, _, cx| cx.emit(InspectorEvent::Jump(target.clone(), ix))),
-                        ),
-                    );
             }
             let mut included: Vec<_> = item
                 .passages
@@ -354,6 +347,20 @@ impl Inspector {
                     .outline()
                     .label("Show in Issues")
                     .on_click(cx.listener(move |_, _, _, cx| cx.emit(InspectorEvent::ShowInIssues(key.clone())))),
+            );
+        }
+        let jump = if let Some(mark) = &item.mark {
+            mark.offset.map(|_| InspectorEvent::Annotation(AnnotationRequest::Jump(mark.id.clone())))
+        } else {
+            item.saved_jump()
+        };
+        if item.passages.is_empty() && let Some(jump) = jump {
+            actions = actions.child(
+                Button::new("jump")
+                    .small()
+                    .outline()
+                    .label("Jump to")
+                    .on_click(cx.listener(move |_, _, _, cx| cx.emit(jump.clone()))),
             );
         }
         body.child(actions).into_any_element()

@@ -136,7 +136,7 @@ pub struct MenuToggles {
     pub typewriter: bool,
     pub has_cuts: bool,
     pub two_panes: bool,
-    pub folder_combination: Option<bool>,
+    pub folder_combination: bool,
     pub merge_previous: bool,
     pub merge_next: bool,
 }
@@ -181,11 +181,6 @@ fn items(items: &[Item], options: Options, cx: &App) -> Vec<MenuItem> {
     for item in items {
         match item {
             Item::Command { label, command, scope } => {
-                if *command == "workspace::ConsolidateFolder"
-                    && cx.try_global::<MenuToggles>().and_then(|t| t.folder_combination).is_none()
-                {
-                    continue;
-                }
                 if options.project || *scope == Scope::App {
                     let checked = is_checked(command, cx);
                     out.extend(command_item(label, command, checked, cx));
@@ -215,7 +210,7 @@ fn command_item(label: &str, command: &str, checked: bool, cx: &App) -> Option<M
         || (command == "workspace::Suggesting" && !toggles.is_some_and(|t| t.can_suggest))
         || (command == "workspace::ShowCuts" && !toggles.is_some_and(|t| t.has_cuts))
         || (command == "workspace::ClosePane" && !toggles.is_some_and(|t| t.two_panes))
-        || (command == "workspace::ConsolidateFolder" && !toggles.is_some_and(|t| t.folder_combination == Some(true)))
+        || (command == "workspace::ConsolidateFolder" && !toggles.is_some_and(|t| t.folder_combination))
         || (command == "workspace::MergeWithPreviousFile" && !toggles.is_some_and(|t| t.merge_previous))
         || (command == "workspace::MergeWithNextScene" && !toggles.is_some_and(|t| t.merge_next));
     Some(MenuItem::Action { name, action, os_action: None, checked, disabled })

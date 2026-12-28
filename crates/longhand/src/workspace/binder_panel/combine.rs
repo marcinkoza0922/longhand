@@ -82,16 +82,9 @@ impl Files {
 }
 
 impl Workspace {
-    /// Only manuscript folders have a Story menu entry.
-    pub(in crate::workspace) fn folder_combination(&self, cx: &App) -> Option<bool> {
-        let item = self.target(cx)?;
-        let BinderRef::Section(id) = &item else { return None };
-        let section = self.project.structure.section(id)?;
-        let levels = self.project.levels();
-        if section.is_file(levels) || section.is_manuscript(levels) {
-            return None;
-        }
-        Some(matches!(self.consolidation(&item), Some(Ok(()))))
+    pub(in crate::workspace) fn folder_combination(&self, cx: &App) -> bool {
+        let Some(item) = self.target(cx) else { return false };
+        matches!(item, BinderRef::Section(_)) && matches!(self.consolidation(&item), Some(Ok(())))
     }
 
     pub(in crate::workspace) fn consolidation(&self, item: &BinderRef) -> Option<Result<()>> {

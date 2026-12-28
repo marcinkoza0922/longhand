@@ -204,12 +204,12 @@ impl Inspector {
             if self.review.collapsed(fold) {
                 continue;
             }
-            for item in items {
+            for (index, item) in items.iter().enumerate() {
                 if self.review.reveal.as_ref() == Some(&item.key) {
                     self.review.scroll.scroll_to_item(rows.len());
                     self.review.reveal = None;
                 }
-                rows.push(self.review_item(item, c, cx));
+                rows.push(self.review_item(item, index > 0, c, cx));
             }
         }
         div()
@@ -310,7 +310,7 @@ impl Inspector {
             .into_any_element()
     }
 
-    fn review_item(&mut self, item: &Item, c: Colors, cx: &mut Context<Self>) -> AnyElement {
+    fn review_item(&mut self, item: &Item, separated: bool, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         let key = item.key.clone();
         let expanded = self.review.expanded.as_ref() == Some(&key);
         let id = SharedString::from(format!("review-{key:?}"));
@@ -340,6 +340,7 @@ impl Inspector {
             ReviewKey::Language { range, .. } => format!("check-{}", range.start),
             ReviewKey::Stale(_) => id.to_string(),
         };
+        let jump = item.reveal();
         let button = Button::new(id.clone())
             .ghost()
             .small()
@@ -373,13 +374,16 @@ impl Inspector {
             )
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.review.expanded = (!expanded).then(|| key.clone());
+                if !expanded && let Some(jump) = &jump {
+                    cx.emit(jump.clone());
+                }
                 cx.notify();
             }));
         v_flex()
             .id(id)
             .debug_selector(move || selector)
-            .relative()
             .flex_none()
+            .relative()
             .gap_1()
             .pl_3()
             .when(separated, |col| col.border_t_1().border_color(c.border).pt_1())

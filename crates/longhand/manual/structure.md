@@ -229,7 +229,7 @@ Drop a document on the middle of another document to preview both reading orders
 
 Choose **Create folder** to keep both documents separate, with the target first. This also works when their details differ.
 
-Select a manuscript folder and choose **Story → Manuscript → Combine Folder into One File…** or right-click it and choose **Consolidate folder…**. Preview the documents in binder order, then choose **Consolidate** to replace the folder with one file named after it. The Story command is greyed out for empty folders, folders with subfolders and documents with conflicting details.
+Select a manuscript folder and choose **Story → Manuscript → Combine Folder into One File…** or right-click it and choose **Consolidate folder…**. Preview the documents in binder order, then choose **Consolidate** to replace the folder with one file named after it. The Story command stays greyed out until you select a manuscript folder containing only compatible documents.
 
 Use these commands for fragments of one scene. Each of **POV**, **Location** and **Time** must agree wherever set. A blank inherits the shared value. Resolve differences and any time relative to a fragment being combined before continuing. Longhand joins synopses, combines threads and asks which status to use if they differ.
 

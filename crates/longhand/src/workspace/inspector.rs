@@ -325,6 +325,22 @@ impl Workspace {
                 self.proofread(row,action,window,cx);
                 if self.inspector.read(cx).contains_focus(window,cx){self.focus_open(window,cx);}
             }
+            InspectorEvent::RevealAnnotation(id) => {
+                if let Some(editor) = self.annotated_editor(cx) {
+                    editor.update(cx, |editor, cx| {
+                        if let Some(range) = editor.annotations().range(id) {
+                            editor.reveal_annotation_range(range, window, cx);
+                        }
+                    });
+                }
+            }
+            InspectorEvent::RevealPassage(id, ix) => {
+                if let Some(editor) = self.annotated_editor(cx) {
+                    editor.update(cx, |editor, cx| {
+                        editor.select_passage(id, *ix, window, cx);
+                    });
+                }
+            }
             InspectorEvent::Jump(row,ix)=>self.jump_to_feedback(row,Some(*ix),false,window,cx),
             InspectorEvent::PlaceEntry(key)=>self.place_entry_feedback(key,cx),
             InspectorEvent::MarkCurrent(row)=>self.mark_review_current(row,cx),

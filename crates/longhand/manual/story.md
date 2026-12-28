@@ -602,7 +602,8 @@ one](keyboard.md#changing-keys).
 ### Reviewing feedback
 
 For one scene or entry, open **Review** in the inspector. Select an item
-under **Issues** to see its passages, evidence and replies. Choose
+under **Issues** to see its passages, evidence and replies. The editor jumps
+to the first placed passage in the current document. Choose
 **Show in Issues** to continue on the project page.
 
 

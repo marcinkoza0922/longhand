@@ -143,6 +143,8 @@ pub struct EntityInfo {
 #[expect(clippy::large_enum_variant, reason = "held one at a time, not in bulk; boxing would only add indirection")]
 #[derive(Debug, Clone, PartialEq)]
 pub enum InspectorEvent {
+    RevealAnnotation(String),
+    RevealPassage(Slug, usize),
     Jump(Rc<crate::story::issues_view::Row>,usize),
     PlaceEntry(longhand_core::review::ReviewKey),
     MarkCurrent(Rc<crate::story::issues_view::Row>),
