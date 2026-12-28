@@ -20,9 +20,8 @@ pub(super) fn reserved(text: &str) -> bool {
     text.starts_with("```longhand-web-v")
 }
 
-pub(super) fn template_error() -> Error {
-    Error::Invalid("Copy observations to an ordinary page before adding a template.".into())
-}
+pub const COPY_OBSERVATIONS: &str =
+    "Copy observations to an ordinary page first.";
 
 fn invalid() -> Error {
     Error::Invalid("Check the web reference details and excerpt.".into())

@@ -29,12 +29,13 @@ impl Project {
     /// take the note away. It has the id it had in the Codex before, if
     /// that is free.
     pub fn note_to_codex(&mut self, path: &NotePath, kind: &Slug) -> Result<Slug> {
+        let note = self.note(path).ok_or_else(|| no_note(path))?;
+        note.check_flatten()?;
         let records = crate::items::records::Index::read(self.root())?;
         if crate::items::ItemPath::from_note(path).and_then(|item| records.find(&item))
             .and_then(|id| records.record(id)).is_some_and(|record| !record.attachments.is_empty()) {
             return Err(Error::Invalid("Remove the attachments from this page before moving it to the Codex. The files will stay in the project.".into()));
         }
-        let note = self.note(path).ok_or_else(|| no_note(path))?;
         let plural = self.entity_type(kind).ok_or_else(|| no_type(kind))?.plural.clone();
         self.check_note_on_disk(path)?;
         // A plain text file is prose, whatever it starts with.

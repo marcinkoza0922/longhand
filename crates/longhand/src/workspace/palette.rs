@@ -68,7 +68,11 @@ impl Workspace {
             move |ix, window, cx| {
                 let Some((command, lacks)) = listed.get(ix) else { return };
                 if let Some(lacks) = lacks {
-                    let message = format!("“{}” works {lacks}.", command.title.trim_end_matches('…'));
+                    let message = if *lacks == longhand_core::note::web::COPY_OBSERVATIONS {
+                        lacks.to_string()
+                    } else {
+                        format!("“{}” works {lacks}.", command.title.trim_end_matches('…'))
+                    };
                     this.update(cx, |ws, cx| ws.report(message.into(), cx)).ok(); // gone with its window
                     return;
                 }
@@ -202,12 +206,29 @@ impl Workspace {
             "workspace::SplitScene" => (self.split_place(cx).is_some(), SPLIT_NEEDS),
             "workspace::MergeWithNextScene" => (self.merge_pair(false, cx).is_some(), MERGE_NEEDS),
             "workspace::MergeWithPreviousFile" => (self.merge_pair(true, cx).is_some(), MERGE_NEEDS),
-            "workspace::ConsolidateFolder" => (self.folder_combination(cx), "on a manuscript folder with compatible files"),
+            "workspace::ConsolidateFolder" => {
+                if let Some(item @ (BinderRef::NoteFolder(_) | BinderRef::ResearchFolder(_))) = target() {
+                    let result = self.consolidation(&item, cx);
+                    let reason = if matches!(result, Some(Err(_))) {
+                        longhand_core::note::web::COPY_OBSERVATIONS
+                    } else {
+                        "on a folder containing only notes"
+                    };
+                    (matches!(result, Some(Ok(()))), reason)
+                } else {
+                    (self.folder_combination(cx), "on a manuscript folder with compatible files")
+                }
+            }
             "workspace::MoveNote" => {
                 let has = self.selected_in_notes(cx).is_some() || self.target_note(cx).is_some();
                 (has, "on a note or a folder of Notes")
             }
-            "workspace::SetNoteTemplate" | "workspace::MoveToCodex" => (self.target_note(cx).is_some(), "on a note"),
+            "workspace::SetNoteTemplate" | "workspace::MoveToCodex" => {
+                match self.target_note(cx) {
+                    Some(path) if self.blocks_flatten(&path, cx) => (false, longhand_core::note::web::COPY_OBSERVATIONS),
+                    path => (path.is_some(), "on a note"),
+                }
+            }
             "workspace::MoveToGroup" | "workspace::MoveToNotes" => (self.target_entity(cx).is_some(), "on an entry"),
             "workspace::EditEntityType" => (self.target_type(cx).is_some(), "on a type or an entry"),
             "workspace::MarkConfirmed" => (self.target_is_agents(cx), "on something an agent made"),

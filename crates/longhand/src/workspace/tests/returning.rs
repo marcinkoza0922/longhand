@@ -232,3 +232,36 @@ fn undo_the_cut_reanchors_a_comment_and_deletes_the_cut(cx: &mut TestAppContext)
         assert_eq!(editor.annotations().iter().find_map(|(a, _)| a.cut_text()), Some("boat "));
     });
 }
+
+#[gpui::test]
+fn web_inbox_reminders_preserve_saved_excerpts(cx: &mut TestAppContext) {
+    let (_dir, root, ws, window) = setup_with_root(cx);
+    let header = concat!(
+        "```longhand-web-v1\r\n",
+        "{\"url\":\"https://example.test/map\"}\r\n",
+        "{\"id\":\"612c7b5e-8d98-4217-a2c8-7d88a708fb61\",\"text\":\"Harbor\",\"url\":\"https://example.test\"}\r\n",
+        "```\r\n"
+    );
+    let file = root.join("notes/Inbox.md");
+    fs::create_dir_all(root.join("notes")).unwrap();
+    fs::write(&file, header).unwrap();
+    let path = longhand_core::note::NotePath::new("Inbox.md").unwrap();
+    ws.update(window, |ws, _| { ws.project.refresh(); });
+    window.simulate_input("Mara opened it.");
+    for open in [false, true] {
+        if open {
+            ws.update_in(window, |ws, window, cx| ws.open_to_side(BinderRef::Note(path.clone()), window, cx));
+            window.run_until_parked();
+            window.dispatch_action(crate::workspace::pane::FocusOtherPane);
+            window.run_until_parked();
+        }
+        select(&ws, 5..5, window);
+        keys(window, "ctrl-k j");
+        window.simulate_input("Check the map");
+        keys(window, "enter");
+        let saved = fs::read_to_string(&file).unwrap();
+        assert!(saved.starts_with(header) && saved.ends_with("Check the map\n"), "{saved}");
+        window.dispatch_action(DismissReminder);
+        keys(window, "ctrl-s");
+    }
+}

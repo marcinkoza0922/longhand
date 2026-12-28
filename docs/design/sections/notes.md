@@ -6,6 +6,18 @@ The binder lists pages, folders and other files in either section. The
 desktop project search includes Research pages. Agent search uses Notes.
 Quick captures continue to use `notes/Inbox.md`.
 
+In either section, a bookmark or damaged reserved web block prevents
+template changes, moving to the Codex and combining pages in either order.
+Check every folder member before consolidation and both panes before saving,
+including raw repairs awaiting a reopen. Offer **Create folder** and explain
+how to copy observations to an ordinary page. Each page keeps its attachments.
+Bookmarks can own reference files. Pages are ineligible as targets.
+Only shared item operations that require format 14 trigger the upgrade.
+
+For a bookmark Inbox, **Quick Note…**, **Send selection to notes** and
+**Next time…** append to observations through the normal note save path.
+Keep the source and excerpts byte for byte and update the open editor.
+
 Whatever the writer wants to keep, organised as they like. Notes are loose
 where the Codex is canonical: nothing links to them, and nothing depends on
 them. Before this milestone `notes/` was only written by imports and read

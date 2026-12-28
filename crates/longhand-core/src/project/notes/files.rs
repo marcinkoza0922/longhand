@@ -113,6 +113,10 @@ impl Project {
             fs::create_dir(&root).map_err(|e| Error::io(&root, e))?;
         }
         crate::items::records::moves::relocate(&self.root, path, &new)?;
+        self.follow_move(path, new)
+    }
+
+    pub(super) fn follow_move(&mut self, path: &NotePath, new: NotePath) -> Result<NotePath> {
         for note in self.notes.notes.keys() {
             let Some(destination) = note.moved(path, &new) else { continue };
             let old = self.root().join(Self::note_decision_path(note));
@@ -134,7 +138,7 @@ impl Project {
         Ok(new)
     }
 
-    fn check_cover_move(&self, path: &NotePath) -> Result<()> {
+    pub(super) fn check_cover_move(&self, path: &NotePath) -> Result<()> {
         let mut books = Vec::new();
         let covers = self.manifest.manuscript.books.iter().map(|(id, book)| (id.to_string(), book.cover.as_deref()))
             .chain(std::iter::once((self.title().to_owned(), self.manifest.export.cover.as_deref())));

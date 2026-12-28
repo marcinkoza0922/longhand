@@ -199,3 +199,65 @@ fn reference_and_unreadable_bytes_stay_out_of_pages() {
     assert_eq!(fs::read(dir.join("Nul.md")).unwrap(), b"\0");
     assert_eq!(fs::read(dir.join("Bad.md")).unwrap(), [255]);
 }
+
+#[test]
+fn web_pages_refuse_flattening_but_allow_grouping_and_attachments() {
+    use crate::items::ItemPath;
+    use crate::manifest::ITEM_LINKS_FORMAT;
+    use crate::note::web::COPY_OBSERVATIONS;
+    use crate::Slug;
+
+    for section in [Section::Notes, Section::Research] {
+        for damaged in [false, true] {
+            let (_dir, project) = project();
+            let manifest = project.root().join("longhand.toml");
+            let old = fs::read_to_string(&manifest).unwrap().replace("format = 14", "format = 13");
+            fs::write(&manifest, &old).unwrap();
+            let mut project = Project::open(project.root()).unwrap();
+            assert_eq!(project.manifest.format, 13);
+            let folder = match section {
+                Section::Notes => project.create_note_folder(None, "Port"),
+                Section::Research => project.create_research_folder(None, "Port"),
+            }.unwrap();
+            let page = project.create_bookmark(section, Some(&folder), "Map", &source()).unwrap();
+            let kind = Slug::new("character").unwrap();
+            let typed = project.create_note(Some(&folder), "Crew", Some(&kind)).unwrap();
+            let file = project.note_file(&page);
+            if damaged {
+                fs::write(&file, "```longhand-web-v2\n{}\n```\nNotes").unwrap();
+                project.reload_note(&page).unwrap();
+            }
+            let original = fs::read(&file).unwrap();
+            let fields = fs::read(project.note_file(&typed)).unwrap();
+            for template in [None, Some(&kind)] {
+                assert!(project.set_note_template(&page, template).unwrap_err().to_string().contains(COPY_OBSERVATIONS));
+            }
+            assert!(project.note_to_codex(&page, &kind).unwrap_err().to_string().contains(COPY_OBSERVATIONS));
+            for paths in [[page.clone(), typed.clone()], [typed.clone(), page.clone()]] {
+                for prepend in [true, false] {
+                    assert!(project.combine_notes(&paths, None, prepend).unwrap_err().to_string().contains(COPY_OBSERVATIONS));
+                }
+            }
+            let members = project.flat_notes(&folder).unwrap();
+            assert!(project.combine_notes(&members, Some(&folder), false).unwrap_err().to_string().contains(COPY_OBSERVATIONS));
+            assert_eq!(fs::read(&file).unwrap(), original);
+            assert_eq!(fs::read(project.note_file(&typed)).unwrap(), fields);
+            assert!(!project.root().join(section.directory()).join("Port.md").exists());
+            assert!(project.attach_files(&typed, &[ItemPath::from_note(&page).unwrap()]).is_err());
+            assert_eq!(fs::read_to_string(&manifest).unwrap(), old);
+            let attachment = file.with_file_name("map.png");
+            fs::write(&attachment, b"map").unwrap();
+            let target = ItemPath::new(section, "Port/map.png").unwrap();
+            project.attach_files(&page, &[target]).unwrap();
+            assert_eq!(project.manifest.format, ITEM_LINKS_FORMAT);
+            let ids = project.attachments(&page).unwrap();
+            let group = project.group_notes(&typed, &page).unwrap();
+            let moved = page.moved(&folder, &group).unwrap();
+            assert_eq!(project.attachments(&moved).unwrap(), ids);
+            project.detach_file(&moved, *ids.first().unwrap()).unwrap();
+            assert!(project.attachments(&moved).unwrap().is_empty());
+            assert_eq!(fs::read(project.note_file(&moved)).unwrap(), original);
+            assert_eq!(fs::read(attachment).unwrap(), b"map");
+        }
+    }
+}

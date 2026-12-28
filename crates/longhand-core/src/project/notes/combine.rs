@@ -33,6 +33,8 @@ impl Project {
         }
         let mut texts = Vec::new();
         for path in paths {
+            let note = self.note(path).ok_or_else(|| no_note(path))?;
+            note.check_flatten()?;
             if !self.attachments(path)?.is_empty() {
                 return Err(Error::Invalid("Remove attachments before combining pages.".into()));
             }
@@ -40,7 +42,6 @@ impl Project {
                 return Err(Error::ChangedOnDisk(self.note_file(path)));
             }
             self.check_note_on_disk(path)?;
-            let note = self.note(path).ok_or_else(|| no_note(path))?;
             texts.push(note.to_text());
         }
         if prepend {
@@ -48,7 +49,11 @@ impl Project {
         }
         let text = texts.join("\n\n");
         let target = if let Some(folder) = folder {
-            let path = self.create_note(folder.parent().as_ref(), folder.file_name(), None)?;
+            let parent = folder.parent();
+            let path = match folder.section() {
+                crate::items::Section::Notes => self.create_note(parent.as_ref(), folder.file_name(), None)?,
+                crate::items::Section::Research => self.create_research_page(parent.as_ref(), folder.file_name(), None)?,
+            };
             self.save_note(&path, None, &text)?;
             path
         } else {
@@ -69,15 +74,38 @@ impl Project {
     }
 
     pub fn group_notes(&mut self, target: &NotePath, other: &NotePath) -> Result<NotePath> {
+        if target == other {
+            return Err(Error::Invalid("Choose two different pages.".into()));
+        }
         self.check_note_on_disk(target)?;
         self.check_note_on_disk(other)?;
-        let folder = self.create_note_folder(target.parent().as_ref(), target.name())?;
-        let moved = self.move_note(target, Some(&folder))?;
-        if let Err(error) = self.move_note(other, Some(&folder)) {
-            self.move_to(&moved, target.clone())?;
-            self.delete_note(&folder)?;
+        self.check_cover_move(target)?;
+        self.check_cover_move(other)?;
+        let parent = target.parent();
+        let folder = match target.section() {
+            crate::items::Section::Notes => self.create_note_folder(parent.as_ref(), target.name())?,
+            crate::items::Section::Research => self.create_research_folder(parent.as_ref(), target.name())?,
+        };
+        let [moved, next] = Self::grouped_paths(&folder, target, other);
+        if let Err(error) = crate::items::records::moves::relocate_pair(&self.root, target, &moved, Some((other, &next))) {
+            let dir = self.note_file(&folder);
+            if fs::remove_dir(&dir).is_ok() {
+                self.notes.folders.remove(&folder);
+            }
             return Err(error);
         }
+        self.follow_move(target, moved)?;
+        self.follow_move(other, next)?;
         Ok(folder)
+    }
+
+    pub fn grouped_paths(folder: &NotePath, target: &NotePath, other: &NotePath) -> [NotePath; 2] {
+        let moved = NotePath::join(Some(folder), target.file_name());
+        let next = if target.file_name().to_lowercase() == other.file_name().to_lowercase() {
+            NotePath::join(Some(folder), &format!("{} 2{}", other.name(), other.extension()))
+        } else {
+            NotePath::join(Some(folder), other.file_name())
+        };
+        [moved, next]
     }
 }

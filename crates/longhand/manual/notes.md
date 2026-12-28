@@ -14,10 +14,16 @@ A bookmark in Notes or Research is a local Markdown page. Its filename gives it 
 
 The page starts with the address as you supplied it and any author, publication or access date you entered. Your observations start empty below those details. You can read and edit the local text offline. Longhand saves the address without visiting the site, looking up a title or downloading a copy.
 
+To use a template, move observations to the Codex or combine them with another page, copy the observations into a **New page…** first. If the web reference block is damaged, copy only the text below its closing fence. Repair the block by hand, save and reopen the page.
+
+Longhand disables **Choose note template…**, **Move to Codex…**, **Prepend**, **Append** and **Consolidate folder…** for bookmarks and pages with a damaged web reference block. To group pages, drop one on the middle of the other and choose **Create folder**. Each page keeps its own text and attachments.
+
 ## Attachments
 <!-- keywords: reference, recording, linked files -->
 
 Open a page and choose **Attach file…** from the command palette. Choose **Choose from project…** to use a file already in either section, or **Add files…** to bring in files from disk. A file can belong to several pages.
+
+Bookmarks can hold attachments in either section. Choose a reference file to attach. To keep two pages together, put them in the same folder.
 
 Choose **Show attachments** to reopen the inspector. Select a file to open it beside the page, or choose **Open here**. **Remove attachment** removes the association from this page. The file stays in the binder. If a file is unavailable, **Locate…** reconnects it for every page that uses it.
 
@@ -28,7 +34,7 @@ Before moving a page to the Codex, remove its attachments. Moving a page between
 
 Choose **Edit › Quick Note…** ({workspace::QuickNote}) to jot something down without leaving the page, even in focus mode. Enter starts a new line. Press `Ctrl+Enter` to save or Escape to leave the draft for the next time you open Quick note in this project. Save the draft before closing the project.
 
-Each entry goes at the end of **Inbox** (`notes/Inbox.md`), under the date and the open scene's title. Longhand creates the note the first time you save. You can edit it like any other note.
+Each entry goes at the end of **Inbox** (`notes/Inbox.md`), under the date and the open scene's title. Longhand creates the note the first time you save. If Inbox is a bookmark, **Quick Note…**, **Send selection to notes** and **Next time…** append to its observations and preserve the source details and saved excerpts.
 
 To keep a passage, select it and choose **Send selection to notes** in the right-click menu or **Edit**. This copies it straight to Inbox. The original stays selected, so you can delete it if you want to cut it.
 

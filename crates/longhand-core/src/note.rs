@@ -258,6 +258,13 @@ impl Note {
         }
     }
 
+    pub fn check_flatten(&self) -> Result<()> {
+        if self.has_web_block() {
+            return Err(Error::Invalid(web::COPY_OBSERVATIONS.into()));
+        }
+        Ok(())
+    }
+
     pub fn has_web_block(&self) -> bool {
         matches!(self.body, Body::Web(..) | Body::Damaged(..))
     }
@@ -299,7 +306,7 @@ impl Note {
             (Body::Web(page, _), None) => Body::Web(page.clone(), prose.to_owned()),
             (Body::Literal(_), None) => Body::Literal(prose.to_owned()),
             (Body::Text(_) | Body::Damaged(..), None) if web::reserved(prose) => return Ok(Self::web_body(prose)),
-            (Body::Web(..) | Body::Damaged(..), Some(_)) => return Err(web::template_error()),
+            (Body::Web(..) | Body::Damaged(..), Some(_)) => return Err(Error::Invalid(web::COPY_OBSERVATIONS.into())),
             (_, None) => Body::Text(prose.to_owned()),
             (Body::Text(_) | Body::Literal(_), Some(meta)) => return Self::with_meta(meta.clone(), prose),
             (Body::Fields(document), Some(meta)) => {
@@ -320,7 +327,7 @@ impl Note {
     /// is kept as fields.
     pub(crate) fn with_template(&self, kind: &Slug) -> Result<Self> {
         let document = match &self.body {
-            Body::Web(..) | Body::Damaged(..) => return Err(web::template_error()),
+            Body::Web(..) | Body::Damaged(..) => return Err(Error::Invalid(web::COPY_OBSERVATIONS.into())),
             Body::Fields(document) => {
                 let mut document = document.clone();
                 document.set_meta(NoteMeta { template: kind.to_string(), ..document.meta().clone() })?;
@@ -344,6 +351,7 @@ impl Note {
     /// This without a template: what its fields hold stays in the file, as
     /// frontmatter of the writer's own.
     pub(crate) fn without_template(&self) -> Result<Self> {
+        self.check_flatten()?;
         let Body::Fields(document) = &self.body else { return Ok(self.clone()) };
         let serialize = |e: String| Error::serialize("frontmatter", e);
         let mut value = serde_json::to_value(document.meta()).map_err(|e| serialize(e.to_string()))?;

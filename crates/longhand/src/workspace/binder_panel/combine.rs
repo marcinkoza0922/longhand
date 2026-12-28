@@ -49,10 +49,8 @@ impl Files {
         if let BinderRef::Section(id) = item {
             return Some(Self::Documents(project.flat_documents(id)?, Some(id.clone())));
         }
-        if let BinderRef::NoteFolder(path) = item {
-            return Some(Self::Notes(project.flat_notes(path)?, Some(path.clone())));
-        }
-        None
+        let path = folder_path(item)?;
+        Some(Self::Notes(project.flat_notes(&path)?, Some(path)))
     }
 
     fn originals(&self, project: &Project) -> Option<Vec<String>> {
@@ -73,7 +71,7 @@ impl Files {
             }
             Self::Notes(paths, folder) => {
                 if choice == Choice::Group && let [target, dragged] = paths.as_slice() {
-                    return project.group_notes(target, dragged).map(BinderRef::NoteFolder);
+                    return project.group_notes(target, dragged).map(BinderRef::folder);
                 }
                 project.combine_notes(paths, folder.as_ref(), prepend).map(BinderRef::Note)
             }
@@ -82,13 +80,21 @@ impl Files {
 }
 
 impl Workspace {
-    pub(in crate::workspace) fn folder_combination(&self, cx: &App) -> bool {
-        let Some(item) = self.target(cx) else { return false };
-        matches!(item, BinderRef::Section(_)) && matches!(self.consolidation(&item), Some(Ok(())))
+    fn blocked_combination(&self, files: &Files, cx: &App) -> bool {
+        matches!(files, Files::Notes(paths, _) if paths.iter().any(|path| self.blocks_flatten(path, cx)))
     }
 
-    pub(in crate::workspace) fn consolidation(&self, item: &BinderRef) -> Option<Result<()>> {
-        Some(match Files::folder(&self.project, item)? {
+    pub(in crate::workspace) fn folder_combination(&self, cx: &App) -> bool {
+        let Some(item) = self.target(cx) else { return false };
+        matches!(item, BinderRef::Section(_)) && matches!(self.consolidation(&item, cx), Some(Ok(())))
+    }
+
+    pub(in crate::workspace) fn consolidation(&self, item: &BinderRef, cx: &App) -> Option<Result<()>> {
+        let files = Files::folder(&self.project, item)?;
+        if self.blocked_combination(&files, cx) {
+            return Some(Err(longhand_core::Error::Invalid(longhand_core::note::web::COPY_OBSERVATIONS.into())));
+        }
+        Some(match files {
             Files::Documents(ids, _) => self.project.combined_meta(&ids).map(|_| ()),
             Files::Notes(..) => Ok(()),
         })
@@ -114,14 +120,18 @@ impl Workspace {
     }
 
     fn preview_combination(&mut self, item: BinderRef, files: Files, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.save_all_to_leave(cx) {
+        let blocked = self.blocked_combination(&files, cx);
+        if blocked && matches!(files, Files::Notes(_, Some(_))) {
+            return self.report(longhand_core::note::web::COPY_OBSERVATIONS.into(), cx);
+        }
+        if !blocked && !self.save_all_to_leave(cx) {
             return self.report("Save your edits before combining files.".into(), cx);
         }
         let project = &self.project;
         let Some(originals) = files.originals(project) else { return };
         let mut statuses = Vec::new();
         let mut details = Vec::new();
-        let mut conflict = None;
+        let mut conflict = blocked.then(|| longhand_core::note::web::COPY_OBSERVATIONS.to_owned());
         let text = match &files {
             Files::Documents(ids, _) => {
                 for id in ids {
@@ -157,7 +167,7 @@ impl Workspace {
         let preview = Rc::new(Preview { files, item, title, text, details: details.join("  ·  "), statuses, conflict, originals });
         let this = cx.entity().downgrade();
         window.open_dialog(cx, move |dialog, _, cx| {
-            let folder = matches!(preview.item, BinderRef::Section(_) | BinderRef::NoteFolder(_));
+            let folder = matches!(preview.item, BinderRef::Section(_) | BinderRef::NoteFolder(_) | BinderRef::ResearchFolder(_));
             let mut body = v_flex().gap_3().text_sm();
             if let Some(reason) = &preview.conflict {
                 body = body.child(reason.clone());
@@ -181,7 +191,14 @@ impl Workspace {
     }
 
     fn apply_combination(&mut self, preview: &Preview, choice: Choice, status: SceneStatus, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.save_all_to_leave(cx) || preview.files.originals(&self.project).as_ref() != Some(&preview.originals) {
+        if choice != Choice::Group && self.blocked_combination(&preview.files, cx) {
+            return self.report(longhand_core::note::web::COPY_OBSERVATIONS.into(), cx);
+        }
+        let grouping = choice == Choice::Group && preview.conflict.is_some();
+        if preview.files.originals(&self.project).as_ref() != Some(&preview.originals)
+            || !self.save_all_to_leave(cx)
+            || !grouping && preview.files.originals(&self.project).as_ref() != Some(&preview.originals)
+        {
             return self.report("The files changed. Open the preview again.".into(), cx);
         }
         if !self.commit_first("Couldn't combine the files", cx) {
@@ -203,8 +220,16 @@ impl Workspace {
             Ok(item) => item,
             Err(error) => return self.report_error(error, cx),
         };
-        let removed = if let BinderRef::NoteFolder(path) = &original { Some(path.to_project()) } else { None };
-        let created = if let BinderRef::NoteFolder(path) = &result { Some(path.to_project()) } else { None };
+        let removed = folder_path(&original).map(|path| path.to_project());
+        let created = folder_path(&result);
+        if let Files::Notes(paths, _) = &preview.files
+            && let [target, other] = paths.as_slice()
+            && let Some(folder) = &created
+        {
+            let [first, second] = Project::grouped_paths(folder, target, other);
+            self.note_moved(target, &first, cx);
+            self.note_moved(other, &second, cx);
+        }
         let planning = self.is_manuscript_selection(&original) && choice != Choice::Group;
         if let (Files::Documents(ids, _), BinderRef::Scene(_)) = (&preview.files, &result) {
             self.documents_moved(|item| {
@@ -237,12 +262,22 @@ impl Workspace {
             Choice::Consolidate => "Consolidated",
         }, preview.title);
         if self.commit_blocking(Some(message.clone()), cx) {
-            match Edit::combination(self.project.root(), &before, removed, created) {
+            match Edit::combination(self.project.root(), &before, removed, created.map(|path| path.to_project())) {
                 Ok(edit) => self.record_combination(original, message, edit, cx),
                 Err(error) => self.report_error(error, cx),
             }
         }
     }
+}
+
+fn folder_path(item: &BinderRef) -> Option<NotePath> {
+    if let BinderRef::NoteFolder(path) = item {
+        return Some(path.clone());
+    }
+    if let BinderRef::ResearchFolder(path) = item {
+        return NotePath::page_path(path);
+    }
+    None
 }
 
 impl Preview {

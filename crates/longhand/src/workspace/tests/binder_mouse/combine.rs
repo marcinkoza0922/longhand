@@ -108,3 +108,30 @@ fn note_combinations_restore_the_original_folders(cx: &mut TestAppContext) {
     assert!(root.join("notes/Act two/Flood.md").is_file());
     assert!(!root.join("notes/Act two.md").exists());
 }
+
+#[gpui::test]
+fn web_pages_allow_grouping_but_disable_combining_and_consolidation(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup(cx);
+    let file = root.join("notes/Act two/Flood.md");
+    let raw = "```longhand-web-v1\n{\"url\":\"https://example.test\"}\n```\nMap";
+    std::fs::write(&file, raw).unwrap();
+    ws.update(cx, |ws, _| ws.project.reload_note(&NotePath::new("Act two/Flood.md").unwrap()).unwrap());
+    click("binder-tab-notes", cx);
+    expand(&ws, "note-folder:Act two", cx);
+    for row in ["note:Act two/Flood.md", "note-folder:Act two"] {
+        let at = in_row(row, 0.5, cx);
+        cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::none());
+        cx.simulate_mouse_up(at, MouseButton::Right, Modifiers::none());
+        cx.run_until_parked();
+        for action in ["menu-item-Template…", "menu-item-Move to Codex…", "menu-item-Consolidate folder…"] {
+            assert!(cx.debug_bounds(action).is_none());
+        }
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+    }
+    drag_and_drop("note:Ideas.md", "note:Act two/Flood.md", 0.5, cx);
+    assert!(cx.debug_bounds("combine-Append").is_none());
+    assert!(cx.debug_bounds("combine-Prepend").is_none());
+    click("combine-Create folder", cx);
+    assert_eq!(std::fs::read_to_string(root.join("notes/Act two/Flood/Flood.md")).unwrap(), raw);
+}

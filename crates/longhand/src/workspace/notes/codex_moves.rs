@@ -17,6 +17,7 @@ impl Workspace {
         let Some(path) = self.target_note(cx) else {
             return self.report("Select a note to move to the Codex.".into(), cx);
         };
+        if !self.allow_flatten(&path, cx) { return; }
         let template = self.project.note(&path).and_then(|note| note.meta()?.kind());
         if let Some(kind) = template.filter(|kind| self.project.entity_type(kind).is_some()) {
             return self.move_to_codex(&path, &kind, window, cx);
@@ -34,6 +35,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if !self.allow_flatten(path, cx) { return; }
         let item = BinderRef::Note(path.clone());
         if !self.commit_before_moving(&item, cx) {
             return;

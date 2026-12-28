@@ -16,6 +16,7 @@ use crate::picker::{Picked, Picker, PickerItem};
 use crate::sheet::{EntitySheet, EntitySheetEvent};
 
 mod codex_moves;
+mod flatten;
 mod deleting;
 mod destinations;
 mod attachments;
@@ -307,6 +308,7 @@ impl Workspace {
         let Some(path) = self.target_note(cx) else {
             return self.report("Select a note to choose a template for.".into(), cx);
         };
+        if !self.allow_flatten(&path, cx) { return; }
         let current = self.project.note(&path).and_then(|note| note.meta()).map(|meta| meta.template.clone());
         let types = self.project.entity_types().filter(|(id, _)| Some(id.as_str()) != current.as_deref());
         let (mut choices, mut items): (Vec<Option<Slug>>, Vec<PickerItem>) =
@@ -336,6 +338,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if !self.allow_flatten(path, cx) { return; }
         let open = self.is_open(&BinderRef::Note(path.clone()));
         if open && !self.save_to_leave(cx) {
             return self.report(format!("“{}” has edits that can't be saved.", path.name()).into(), cx);

@@ -22,6 +22,7 @@ pub(super) struct RowMenu {
 }
 
 struct RowContext {
+    web_block: bool,
     consolidate: Option<longhand_core::Result<()>>,
     schema: String,
     placed: bool,
@@ -69,7 +70,8 @@ impl RowMenu {
                 _ => (false, false),
             };
             RowContext {
-                consolidate: parsed.as_ref().and_then(|item| ws.consolidation(item)),
+                web_block: matches!(&parsed, Some(BinderRef::Note(path)) if ws.blocks_flatten(path, cx)),
+                consolidate: parsed.as_ref().and_then(|item| ws.consolidation(item, cx)),
                 schema,
                 placed,
                 excluded,
@@ -80,6 +82,7 @@ impl RowMenu {
             }
         });
         let ctx = ctx.unwrap_or_else(|| RowContext {
+            web_block: false,
             consolidate: None,
             schema: "Edit fields…".into(),
             placed: false,
@@ -111,6 +114,15 @@ impl RowMenu {
             });
         });
         self.menu = self.menu.item(item);
+        self
+    }
+
+    fn page_action(mut self, label: &'static str, action: Box<dyn Action>, blocked: bool) -> Self {
+        if !blocked {
+            return self.menu(label, action);
+        }
+        let reason = longhand_core::note::web::COPY_OBSERVATIONS;
+        self.menu = self.menu.item(PopupMenuItem::new(format!("{label}  ·  {reason}")).disabled(true));
         self
     }
 
@@ -208,11 +220,11 @@ fn row_menu(
         Some(BinderRef::Note(_)) => add_items(menu, &in_notes()).separator()
             .menu("Rename…", Box::new(RenameItem))
             .menu("Move to folder…", Box::new(MoveNote))
-            .menu("Template…", Box::new(SetNoteTemplate))
+            .page_action("Template…", Box::new(SetNoteTemplate), ctx.web_block)
             .menu("Attach file…", Box::new(super::super::notes::AttachFile))
             .menu("Show attachments", Box::new(super::super::notes::ShowAttachments))
             .separator()
-            .menu("Move to Codex…", Box::new(MoveToCodex))
+            .page_action("Move to Codex…", Box::new(MoveToCodex), ctx.web_block)
             .menu("Delete…", Box::new(DeleteItem)),
         Some(BinderRef::NoteFolder(_)) => add_items(menu, &in_notes())
             .separator()

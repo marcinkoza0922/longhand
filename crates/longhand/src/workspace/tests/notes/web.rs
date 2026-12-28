@@ -202,3 +202,55 @@ fn web_repair_stays_raw_until_reopened(cx: &mut TestAppContext) {
     assert_ne!(editor(&ws, cx), retained);
     assert_eq!(text(&ws, cx), BODY);
 }
+
+#[gpui::test]
+fn web_actions_refuse_live_repairs_and_stale_pickers(cx: &mut TestAppContext) {
+    use longhand_core::note::web::COPY_OBSERVATIONS;
+    let raw = "```longhand-web-v1\n{}\n```\nMap";
+    let (_dir, root, ws, cx) = setup(&[("a.md", raw), ("b.md", "Plain")], cx);
+    open_item(&ws, note("a.md"), cx);
+    cx.write_to_clipboard(gpui::ClipboardItem::new_string(format!("{HEADER}Map")));
+    cx.simulate_keystrokes("ctrl-a ctrl-v");
+    cx.run_until_parked();
+    for command in ["choose note template", "move to codex"] {
+        cx.simulate_keystrokes("ctrl-shift-p");
+        cx.run_until_parked();
+        answer(command, cx);
+        ws.read_with(cx, |ws, _| assert_eq!(ws.notice.as_deref(), Some(COPY_OBSERVATIONS)));
+    }
+    run(SetNoteTemplate, cx);
+    run(MoveToCodex, cx);
+    assert_eq!(read(&root, "notes/a.md"), raw);
+    assert_eq!(text(&ws, cx), format!("{HEADER}Map"));
+    open_item(&ws, note("b.md"), cx);
+    for template in [true, false] {
+        if template { run(SetNoteTemplate, cx); } else { run(MoveToCodex, cx); }
+        write(&root, "b.md", HEADER);
+        ws.update(cx, |ws, _| ws.project.reload_note(&path("b.md")).unwrap());
+        answer("character", cx);
+        ws.read_with(cx, |ws, _| assert_eq!(ws.notice.as_deref(), Some(COPY_OBSERVATIONS)));
+        assert_eq!(read(&root, "notes/b.md"), HEADER);
+        write(&root, "b.md", "Plain");
+        ws.update(cx, |ws, _| ws.project.reload_note(&path("b.md")).unwrap());
+    }
+}
+
+#[gpui::test]
+fn web_inbox_keeps_records_for_open_and_closed_captures(cx: &mut TestAppContext) {
+    let original = format!("{HEADER}Observations");
+    let (_dir, root, ws, cx) = setup(&[("Inbox.md", &original), ("a.md", "Selection")], cx);
+    open_item(&ws, note("a.md"), cx);
+    cx.simulate_keystrokes("ctrl-a");
+    run(crate::workspace::SendSelectionToNotes, cx);
+    let closed = read(&root, "notes/Inbox.md");
+    assert!(closed.starts_with(&original) && closed.ends_with("Selection\n"));
+    open_item(&ws, note("Inbox.md"), cx);
+    cx.simulate_keystrokes("ctrl-shift-j");
+    cx.run_until_parked();
+    cx.simulate_input("Quick capture");
+    cx.simulate_keystrokes("ctrl-enter ctrl-s");
+    cx.run_until_parked();
+    let saved = read(&root, "notes/Inbox.md");
+    assert!(saved.starts_with(&closed) && saved.ends_with("Quick capture\n"));
+    assert_eq!(saved.strip_prefix(HEADER).unwrap(), text(&ws, cx));
+}
