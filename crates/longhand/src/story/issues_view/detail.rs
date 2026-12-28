@@ -92,24 +92,22 @@ impl IssuesView {
         let summary = &row.summary;
         let c = Colors::new(cx);
         let key = summary.key.clone();
+        let mut byline = row.author.clone();
+        if !summary.created.is_empty() {
+            byline.push_str(" · ");
+            byline.push_str(&crate::editor::annotations::time_label(&summary.created));
+        }
+        if summary.outcome != Outcome::Open {
+            byline.push_str(" · ");
+            byline.push_str(outcome_label(summary.outcome));
+        }
         let mut body = v_flex()
             .p_4()
             .gap_3()
             .text_sm()
-            .child(
-                h_flex()
-                    .flex_wrap()
-                    .justify_between()
-                    .gap_2()
-                    .child(div().font_semibold().child(row.kind.clone()))
-                    .child(outcome_label(summary.outcome)),
-            )
+            .child(div().font_semibold().child(row.kind.clone()))
             .when(summary.kind != Kind::PreviousEdit, |body| body.child(div().text_base().font_medium().child(row.title.clone())))
-            .child(div().text_xs().text_color(c.muted).child(if summary.created.is_empty() {
-                row.author.clone()
-            } else {
-                format!("{} · {}", row.author, crate::editor::annotations::time_label(&summary.created))
-            }))
+            .child(div().text_xs().text_color(c.muted).child(byline))
             .when(summary.uncertain, |body| body.child("Uncertain"))
             .when_some(summary.decided_at.as_ref(), |body, time| {
                 body.child(crate::editor::annotations::time_label(time))

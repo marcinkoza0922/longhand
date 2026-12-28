@@ -29,15 +29,27 @@ pub(crate) fn check_buttons<T: 'static>(
         let row = row.clone();
         Button::new(id)
             .small()
-            .when(compact, |b| b.w_full())
+            .map(|b| {
+                if compact {
+                    b.w_full().label(label)
+                } else {
+                    b.max_w_full()
+                        .h_auto()
+                        .min_h_6()
+                        .accessibility_label(label.clone())
+                        .child(div().min_w_0().whitespace_normal().child(label))
+                }
+            })
             .outline()
-            .label(label)
             .disabled(!writable && !matches!(action, Proofread::Review))
             .on_click(
                 cx.listener(move |this, _, _, cx| send(this, row.clone(), action.clone(), cx)),
             )
     };
-    let mut body = v_flex().gap_2().child(diagnostic.rule.clone());
+    let mut body = v_flex()
+        .gap_2()
+        .when(!compact, |body| body.items_start())
+        .child(diagnostic.rule.clone());
     if row.ignored.is_some() {
         return body.child(button(
             "stop".into(),
@@ -52,22 +64,33 @@ pub(crate) fn check_buttons<T: 'static>(
             Proofread::Review,
         ));
     }
+    let mut fixes = h_flex().flex_wrap().gap_1().max_w_full();
     for (ix, fix) in diagnostic.fixes.iter().enumerate() {
-        body = body.child(button(
+        let fix = button(
             format!("fix-{ix}").into(),
             fix.label.clone().into(),
             Proofread::Apply(fix.clone()),
-        ));
+        );
+        if compact {
+            body = body.child(fix);
+        } else {
+            fixes = fixes.child(fix);
+        }
     }
-    body = body.child(
-        button("here".into(), "Ignore here".into(), Proofread::Here)
-            .tooltip(crate::editor::diagnostics::HERE),
-    );
+    if !compact && !diagnostic.fixes.is_empty() {
+        body = body.child(fixes);
+    }
+    let here = button("here".into(), "Ignore here".into(), Proofread::Here)
+        .tooltip(crate::editor::diagnostics::HERE);
+    let mut tools = h_flex().flex_wrap().gap_1().max_w_full();
+    if compact {
+        body = body.child(here);
+    } else {
+        tools = tools.child(here);
+    }
     let tools = if diagnostic.kind == DiagnosticKind::Spelling {
-        h_flex()
+        tools
             .when(compact, |line| line.flex_col())
-            .flex_wrap()
-            .gap_1()
             .child(
                 button(
                     "dictionary".into(),
@@ -87,7 +110,7 @@ pub(crate) fn check_buttons<T: 'static>(
                 )
             })
     } else {
-        h_flex().child(
+        tools.child(
             button(
                 "ignore".into(),
                 "Ignore in this project".into(),
@@ -96,5 +119,5 @@ pub(crate) fn check_buttons<T: 'static>(
             .tooltip(crate::editor::diagnostics::PROJECT),
         )
     };
-    body.child(tools.mt_1())
+    body.child(tools.when(compact, |line| line.mt_1()))
 }
