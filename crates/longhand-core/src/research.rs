@@ -46,11 +46,22 @@ pub fn add_to_research(root: &Path, source: &Path, converted: Option<&Converted>
 /// Add to an existing folder selected in the binder. Only the top level
 /// can be created here. A moved folder must be selected again.
 pub fn add_in(root: &Path, folder: &str, source: &Path, converted: Option<&Converted>) -> Result<String> {
+    copy_in(root, folder, source, converted, false)
+}
+
+/// Copy after the writer has enabled item links. Even Markdown and plain text
+/// imported as attachments must stay out of page discovery and agent search.
+pub fn copy_reference(root: &Path, folder: &str, source: &Path, converted: Option<&Converted>) -> Result<String> {
+    copy_in(root, folder, source, converted, true)
+}
+
+fn copy_in(root: &Path, folder: &str, source: &Path, converted: Option<&Converted>, reference: bool) -> Result<String> {
+    use crate::items::{ItemPath, records::{Index, Storage}};
     let name = source
         .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
+        .and_then(|n| n.to_str()).map(str::to_owned)
         .ok_or_else(|| Error::Invalid(format!("{} isn't a file", source.display())))?;
-    if !crate::fsutil::ordinary_name(&name) {
+    if ItemPath::parse(&format!("{folder}/{name}")).is_none() {
         return Err(Error::Invalid(format!("Invalid research file name {name:?}")));
     }
     let (stem, extension) = split_name(&name);
@@ -61,19 +72,32 @@ pub fn add_in(root: &Path, folder: &str, source: &Path, converted: Option<&Conve
         if let Err(e) = fs::create_dir(&dir) && e.kind() != std::io::ErrorKind::AlreadyExists {
             return Err(Error::io(&dir, e));
         }
-    } else if crate::items::ItemPath::parse(folder).is_none() {
+    } else if ItemPath::parse(folder).is_none() {
         return Err(Error::Invalid(format!("Invalid research folder {folder}")));
     }
     let dir = crate::fsutil::checked_path(root, folder)?;
+    let mut index = Index::read(root)?;
     let target = reserve_name(root, folder, &dir, stem, extension)?;
     let path = dir.join(&target);
-    let written = match converted {
-        Some(converted) => write_atomic(&path, &converted.bytes),
-        None => copy_atomic(source, &path),
-    };
+    let mut identity = None;
+    let written = (|| {
+        if reference {
+            let item = ItemPath::parse(&format!("{folder}/{target}"))
+                .ok_or_else(|| Error::Invalid(format!("Invalid reference name {target}")))?;
+            crate::vcs::ignore_reference(root, &item.project_path())?;
+            identity = Some(index.identify(root, &item, Some(Storage::Local))?);
+        }
+        match converted {
+            Some(converted) => write_atomic(&path, &converted.bytes),
+            None => copy_atomic(source, &path),
+        }
+    })();
     if let Err(e) = written {
         // Give the reserved name back; the write's error is the one to report.
         fs::remove_file(&path).ok();
+        if let Some(id) = identity {
+            index.remove_record(root, id)?;
+        }
         return Err(e);
     }
     Ok(format!("{folder}/{target}"))

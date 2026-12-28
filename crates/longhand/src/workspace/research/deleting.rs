@@ -1,0 +1,153 @@
+//! Check the complete folder again after saving, before removing reference bytes.
+
+use super::*;
+use crate::binder::BinderRef;
+use longhand_core::items::records::{Index, Storage};
+use longhand_core::note::NotePath;
+use longhand_core::{Error, Result};
+
+#[derive(Default, PartialEq)]
+struct Removal {
+    files: Vec<String>,
+    local: Vec<String>,
+    links: Vec<String>,
+    uses: usize,
+}
+
+impl Workspace {
+    fn removal(&self, item: &NotePath) -> Result<Removal> {
+        let index = Index::read(self.root())?;
+        index.check()?;
+        let inside = |p: &NotePath| p == item || p.is_in(item);
+        let mut plan = Removal {
+            files: self.project.files_at_note(item)?,
+            ..Removal::default()
+        };
+        for (id, record) in index.iter() {
+            if record.missing || !record.path.note_path().as_ref().is_some_and(inside) {
+                continue;
+            }
+            match record.storage {
+                Some(Storage::Linked) => plan.links.push(record.path.project_path()),
+                Some(Storage::Local) => plan.local.push(record.path.project_path()),
+                None => continue,
+            }
+            plan.uses += index
+                .uses(id)
+                .iter()
+                .filter(|owner| {
+                    index
+                        .record(**owner)
+                        .and_then(|r| r.path.note_path())
+                        .as_ref()
+                        .is_some_and(|p| !inside(p))
+                })
+                .count();
+        }
+        let vcs = self
+            .vcs
+            .as_ref()
+            .ok_or_else(|| Error::Invalid("History is unavailable.".into()))?;
+        let vcs = vcs.lock().unwrap_or_else(|e| e.into_inner());
+        let mut omitted = vcs.left_out(&plan.files, self.versioning())?;
+        omitted.retain(|path| !plan.local.contains(path));
+        if !omitted.is_empty() {
+            return Err(Error::Invalid(format!(
+                "Move these files out first. History cannot recover them.\n{}",
+                omitted.join("\n")
+            )));
+        }
+        Ok(plan)
+    }
+
+    pub(in crate::workspace) fn ask_to_remove_research(
+        &mut self,
+        path: String,
+        is_folder: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(item) = NotePath::page_path(&path) else {
+            return;
+        };
+        let plan = match self.removal(&item) {
+            Ok(plan) => plan,
+            Err(error) => return self.report_error(error, cx),
+        };
+        let link = !is_folder && !plan.links.is_empty();
+        let action = if link { "Remove link" } else { "Delete" };
+        let title = format!("{action} “{}”?", item.file_name());
+        let mut description = if is_folder {
+            format!(
+                "Delete this folder and its {} files, including hidden files.",
+                plan.files.len()
+            )
+        } else {
+            path.clone()
+        };
+        if !plan.local.is_empty() {
+            description.push_str(&format!(
+                "\nHistory cannot recover these {} files.\n{}",
+                plan.local.len(),
+                plan.local.join("\n")
+            ));
+        }
+        if !plan.links.is_empty() {
+            description.push_str(&format!(
+                "\nRemove {} links and keep their originals.",
+                plan.links.len()
+            ));
+        }
+        if plan.uses > 0 {
+            description.push_str(&format!(
+                "\n{} attachments will show missing files on surviving pages.",
+                plan.uses
+            ));
+        }
+        let this = cx.entity().downgrade();
+        let plan = std::rc::Rc::new(plan);
+        window.open_alert_dialog(cx, move |alert, _, _| {
+            let (this, item, plan) = (this.clone(), item.clone(), plan.clone());
+            alert
+                .confirm()
+                .title(title.clone())
+                .description(description.clone())
+                .ok_text(action)
+                .ok_variant(component::button::ButtonVariant::Danger)
+                .on_ok(move |_, window, cx| {
+                    window.close_dialog(cx);
+                    this.update(cx, |ws, cx| ws.remove_reference(&item, &plan, cx))
+                        .ok();
+                    false
+                })
+        });
+    }
+
+    fn remove_reference(&mut self, item: &NotePath, plan: &Removal, cx: &mut Context<Self>) {
+        let result = self.before_rename(cx).and_then(|()| {
+            if self.removal(item)? != *plan {
+                return Err(Error::Invalid(
+                    "The folder or its attachments changed. Review the deletion again.".into(),
+                ));
+            }
+            self.project.delete_note(item)
+        });
+        if let Err(error) = result {
+            return self.report_error(error, cx);
+        }
+        let close = |ws: &mut Self, cx: &mut Context<Self>| {
+            let path = match ws.pane.target() {
+                Some(BinderRef::Note(p)) => Some(p.clone()),
+                Some(BinderRef::Research(p)) => NotePath::page_path(p),
+                _ => None,
+            };
+            if path.is_some_and(|p| p == *item || p.is_in(item)) {
+                ws.close_open(cx);
+            }
+        };
+        close(self, cx);
+        self.in_other_pane(cx, close);
+        self.refresh_binder(cx);
+        self.commit(Some(format!("Removed {}", item.to_project())), cx);
+    }
+}

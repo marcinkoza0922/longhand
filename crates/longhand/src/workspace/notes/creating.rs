@@ -4,7 +4,7 @@ use super::*;
 
 impl Workspace {
     pub(super) fn on_new_page(&mut self, _: &NewPage, window: &mut Window, cx: &mut Context<Self>) {
-        self.ask_note_name("New page", None, window, cx);
+        self.ask_note_name("New page", None, true, window, cx);
     }
 
     pub(super) fn on_new_research_page(&mut self, _: &NewResearchPage, window: &mut Window, cx: &mut Context<Self>) {
@@ -29,7 +29,7 @@ impl Workspace {
     }
 
     pub(super) fn on_new_note(&mut self, _: &NewNote, window: &mut Window, cx: &mut Context<Self>) {
-        self.ask_note_name("New note", None, window, cx);
+        self.ask_note_name("New note", None, false, window, cx);
     }
 
     pub(super) fn on_new_note_from_template(
@@ -48,14 +48,14 @@ impl Workspace {
                     .project
                     .entity_type(&kind)
                     .map_or_else(String::new, |ty| ty.name.to_lowercase());
-                this.ask_note_name(&format!("New note with {name} fields"), Some(kind), window, cx);
+                this.ask_note_name(&format!("New note with {name} fields"), Some(kind), true, window, cx);
             },
         );
     }
 
-    fn ask_note_name(&mut self, title: &str, template: Option<Slug>, window: &mut Window, cx: &mut Context<Self>) {
-        let folder = self.new_note_place(cx);
-        let research = self.research_place(cx);
+    fn ask_note_name(&mut self, title: &str, template: Option<Slug>, contextual: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let folder = contextual.then(|| self.new_note_place(cx)).flatten();
+        let research = contextual && self.research_place(cx);
         self.prompt(
             in_folder(title, folder.as_ref()),
             NAME_DETAIL,

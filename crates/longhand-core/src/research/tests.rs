@@ -441,3 +441,27 @@ fn removing_a_research_symlink_keeps_the_external_target() {
     assert!(!link.exists(), "link is removed from project");
     assert!(outside.exists(), "external target is not deleted");
 }
+
+#[test]
+fn copied_text_is_an_attachable_reference_in_both_sections() {
+    use crate::items::ItemPath;
+    let dir = tempfile::tempdir().unwrap();
+    let mut project = crate::Project::create(dir.path().join("book"), "Book").unwrap();
+    let page = project.create_note(None, "Interview", None).unwrap();
+    project.enable_item_links().unwrap();
+    let source = dir.path().join("private.TXT");
+    fs::write(&source, "private transcript").unwrap();
+    let mut paths = Vec::new();
+    for folder in ["notes", "research"] {
+        let path = copy_reference(project.root(), folder, &source, None).unwrap();
+        paths.push(ItemPath::parse(&path).unwrap());
+    }
+    project.refresh();
+    project.attach_files(&page, &paths).unwrap();
+    let reopened = crate::Project::open(project.root()).unwrap();
+    assert_eq!(reopened.attachments(&page).unwrap().len(), 2);
+    for path in paths {
+        assert!(reopened.note(&path.note_path().unwrap()).is_none());
+        assert_eq!(fs::read_to_string(reopened.root().join(path.project_path())).unwrap(), "private transcript");
+    }
+}

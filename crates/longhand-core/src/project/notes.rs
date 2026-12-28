@@ -126,10 +126,16 @@ impl Project {
         if folder.is_some_and(|folder| folder.section() == crate::items::Section::Research) {
             return self.create_research_folder(folder, name);
         }
+        let parent = folder.map_or_else(|| NOTES_DIR.to_owned(), NotePath::to_project);
+        if folder.is_none() {
+            let root = self.root.join(NOTES_DIR);
+            fs::create_dir_all(&root).map_err(|e| Error::io(&root, e))?;
+        }
+        crate::fsutil::checked_path(&self.root, &parent)?;
         let path = self.free_note_path(folder, check_name(name)?, "", None);
         self.check_reservation(&path)?;
         let dir = self.note_file(&path);
-        fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
+        fs::create_dir(&dir).map_err(|e| Error::io(&dir, e))?;
         self.notes.folders.insert(path.clone());
         Ok(path)
     }

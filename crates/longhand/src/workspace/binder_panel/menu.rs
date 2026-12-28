@@ -199,7 +199,7 @@ fn row_menu(
         Some(BinderRef::ResearchFolder(_)) => menu
             .menu("New page…", Box::new(super::super::notes::NewPage))
             .menu("New folder…", Box::new(super::super::notes::NewNoteFolder))
-            .menu("Add files…", Box::new(super::super::research::AddResearch))
+            .menu("Add files…", Box::new(super::super::research::AddFiles))
             .menu("Rename…", Box::new(RenameItem))
             .menu("Move to folder…", Box::new(MoveNote))
             .separator()

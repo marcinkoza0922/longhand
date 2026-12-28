@@ -36,10 +36,32 @@ pub(crate) fn covers(manifest: &Manifest) -> BTreeSet<&str> {
         .collect()
 }
 
+pub(crate) fn excluded_paths(index: &Index, manifest: &Manifest) -> BTreeSet<String> {
+    let covers = covers(manifest);
+    index.iter()
+        .filter(|(_, record)| record.storage.is_some() && !record.missing)
+        .map(|(_, record)| record.path.project_path())
+        .filter(|path| !covers.contains(path.as_str()))
+        .collect()
+}
+
+fn is_page(root: &Path, path: &ItemPath) -> Result<bool> {
+    if !path.page_candidate() {
+        return Ok(false);
+    }
+    let file = crate::fsutil::checked_path(root, &path.project_path())?;
+    match crate::fsutil::read_to_string(&file) {
+        Ok(text) => Ok(!text.contains('\0')),
+        Err(Error::Io { source, .. }) if source.kind() == std::io::ErrorKind::InvalidData => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
 pub(crate) fn register_files(root: &Path, manifest: &Manifest) -> Result<Index> {
     let mut index = Index::read(root)?;
     index.check()?;
     let covers = covers(manifest);
+    let mut added = Vec::new();
     for section in [Section::Notes, Section::Research] {
         for (path, entry) in discover(root, section)? {
             if !matches!(entry, Entry::File { .. }) || covers.contains(path.project_path().as_str()) {
@@ -55,20 +77,18 @@ pub(crate) fn register_files(root: &Path, manifest: &Manifest) -> Result<Index> 
                         path.project_path()
                     )));
                 }
-                if index
-                    .record(id)
-                    .is_some_and(|record| record.storage == Some(Storage::Local))
-                {
-                    crate::vcs::ignore_file(root, &path.project_path())?;
-                }
                 continue;
             }
-            if path.page_candidate() && path.read_page(root).is_ok() {
-                continue;
+            if !is_page(root, &path)? {
+                added.push(path);
             }
-            crate::vcs::ignore_file(root, &path.project_path())?;
-            index.identify(root, &path, Some(Storage::Local))?;
         }
+    }
+    let mut excluded = excluded_paths(&index, manifest);
+    excluded.extend(added.iter().map(ItemPath::project_path));
+    crate::vcs::sync_references(root, &excluded)?;
+    for path in added {
+        index.identify(root, &path, Some(Storage::Local))?;
     }
     Ok(index)
 }
@@ -175,11 +195,26 @@ impl Project {
         {
             return Err(Error::Invalid("Choose an unassigned reference file".into()));
         }
-        crate::vcs::ignore_file(self.root(), &relative.project_path())?;
+        crate::vcs::ignore_reference(self.root(), &relative.project_path())?;
         index.edit_record(self.root(), id, |doc| {
             doc.insert("path", toml_edit::value(relative.project_path()));
             doc.remove("missing");
         })
     }
 
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_disappearing_page_is_a_scan_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = ItemPath::parse("notes/page.txt").unwrap();
+        std::fs::create_dir(dir.path().join("notes")).unwrap();
+        assert!(matches!(is_page(dir.path(), &path), Err(Error::Io { .. })));
+        std::fs::write(dir.path().join(path.project_path()), [255]).unwrap();
+        assert!(!is_page(dir.path(), &path).unwrap());
+    }
 }

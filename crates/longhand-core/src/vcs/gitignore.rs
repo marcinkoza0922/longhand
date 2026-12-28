@@ -1,6 +1,7 @@
 //! Keeping a pattern listed in the project's `.gitignore`, for folders
 //! Longhand writes that shouldn't be versioned, such as exports.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
@@ -37,6 +38,10 @@ pub fn ensure_ignored(root: &Path, pattern: &str) -> Result<bool> {
 /// its name holds: the line is anchored and escaped so that it matches only
 /// that file. Returns whether the file changed.
 pub fn ignore_file(root: &Path, rel_path: &str) -> Result<bool> {
+    ensure_ignored(root, &literal(rel_path)?)
+}
+
+fn literal(rel_path: &str) -> Result<String> {
     if rel_path.contains(['\n', '\r']) {
         return Err(Error::Invalid(format!("{rel_path:?} can't be listed in .gitignore")));
     }
@@ -49,7 +54,52 @@ pub fn ignore_file(root: &Path, rel_path: &str) -> Result<bool> {
         }
         pattern.push(c);
     }
-    ensure_ignored(root, &pattern)
+    Ok(pattern)
+}
+
+// Pair each generated rule with its exact spelling. A hand-edited rule
+// or a separate user rule for the same path belongs to the writer.
+const REFERENCE: &str = "# Longhand reference ";
+
+/// Protect a destination before publishing the reference bytes.
+pub(crate) fn ignore_reference(root: &Path, path: &str) -> Result<()> {
+    update_references(root, BTreeSet::from([literal(path)?]), false)
+}
+
+/// Reconcile the generated rules with the live reference identities.
+pub(crate) fn sync_references(root: &Path, paths: &BTreeSet<String>) -> Result<()> {
+    let rules = paths.iter().map(|path| literal(path)).collect::<Result<_>>()?;
+    update_references(root, rules, true)
+}
+
+fn update_references(root: &Path, mut rules: BTreeSet<String>, prune: bool) -> Result<()> {
+    let before = crate::fsutil::read_optional(root, ".gitignore")?;
+    let original = before.as_deref().unwrap_or_default();
+    let mut lines = original.split_inclusive('\n').peekable();
+    let mut text = String::new();
+    while let Some(line) = lines.next() {
+        if let Some(rule) = line.trim_end_matches(['\r', '\n']).strip_prefix(REFERENCE)
+            && lines.peek().is_some_and(|next| next.trim_end_matches(['\r', '\n']) == rule)
+        {
+            let keep = rules.remove(rule) || !prune;
+            if let Some(pattern) = lines.next() && keep {
+                text.push_str(line);
+                text.push_str(pattern);
+            }
+        } else {
+            text.push_str(line);
+        }
+    }
+    for rule in rules {
+        if !text.is_empty() && !text.ends_with('\n') {
+            text.push('\n');
+        }
+        text.push_str(&format!("{REFERENCE}{rule}\n{rule}\n"));
+    }
+    if text != original {
+        crate::fsutil::write_checked(&root.join(".gitignore"), before.as_deref(), &text)?;
+    }
+    Ok(())
 }
 
 /// A `.gitignore` line without its leading whitespace and the trailing
@@ -66,6 +116,17 @@ fn trim_line(line: &str) -> &str {
 #[cfg(test)]
 mod ensure_ignored_tests {
     use super::*;
+
+    #[test]
+    fn keeps_user_rules_when_a_reference_is_removed() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let user = "*.log\r\n/notes/file.txt\r\n";
+        fs::write(root.join(".gitignore"), user).unwrap();
+        ignore_reference(root, "notes/file.txt").unwrap();
+        sync_references(root, &BTreeSet::new()).unwrap();
+        assert_eq!(fs::read_to_string(root.join(".gitignore")).unwrap(), user);
+    }
 
     #[test]
     fn adds_the_line_once() {

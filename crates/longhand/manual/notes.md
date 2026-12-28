@@ -38,18 +38,18 @@ If the passage disappears, save the reminder again at the right place. For disca
 | To | Do |
 |---|---|
 | Make a note | **New note…**, and type its name. It opens, ready to write in |
-| Make a folder | **New folder…** in the binder's menu, or **New folder in Notes…** from the palette |
+| Make a folder | **New folder…** in the binder menu or **New Notes or Research folder…** in the command palette |
 | Rename a note or folder | **Rename…** ({workspace::RenameItem}) |
 | Move a note or folder | [Drag it](structure.md#dragging) onto a folder, or **Move to folder…** ({workspace::MoveTo}), which can also make the folder |
 | Delete a note or folder | **Delete…** ({workspace::DeleteItem}) |
 
-A new note or folder goes in the folder selected in the binder, or beside the selected note; with anything else selected, it goes at the top of Notes. Folders are listed first, then notes, both by name.
+**New note…** always starts at the top of Notes. **New page…** and **New folder…** use the selected folder or the parent of the selected file in Notes or Research. Elsewhere they default to Notes. Folders are listed first, then notes, both by name.
 
 Drop a note on the middle of another note to preview **Prepend** and **Append**, or choose **Create folder** to keep both notes separate. Right-click a folder containing only notes and choose **Consolidate folder…** to combine them in binder order into one Markdown note. Longhand includes the full text of each note, including any fields. Press **Ctrl+Z** in the binder to undo the entire change.
 
 The commands are in the menu you get by right-clicking a row of Notes, and in the [command palette](keyboard.md#the-command-palette).
 
-**Deleting** asks first and commits a snapshot, so you can get the note back from the [history](files.md#history). Deleting a folder deletes everything in it; the question says how much that is, files the binder doesn't list included. If the folder holds files that aren't in version control, because they are too large or ignored, Longhand names them and doesn't delete the folder: the history couldn't bring them back.
+**Deleting** asks first and commits a snapshot, so you can get the note back from the [history](files.md#history). Deleting a folder deletes everything in it; the question says how much that is, files the binder doesn't list included. Longhand lists project references that History cannot recover and asks before deleting them. Linked originals stay in place. Other ignored or oversized files block deletion.
 
 ## Writing in a note
 

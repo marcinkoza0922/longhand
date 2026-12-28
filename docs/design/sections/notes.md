@@ -43,16 +43,15 @@ by search.
 
 ## In the app
 
-- **Commands**: **New note** and **New folder**, in the selected folder, or
-  beside the selected note; **New note from template…**; Rename…; **Move to
-  folder…**, which can make the folder; Delete…. They are in the context menu, the palette and the
-  menu bar. With something outside Notes selected, new notes go at the top.
+- **New note** and **Add research…** target the top of Notes and Research respectively.
+  **New page…**, **New folder…** and **Add files…** use the selected folder or the
+  parent of the selected file. **New page…** defaults to Notes. The binder menu
+  also offers **New note from template…**, **Rename…**, **Move to folder…** and **Delete…**.
   `Ctrl+Shift+M` moves notes as it moves scenes.
 - **Deleting** asks and commits a snapshot first. A folder's
-  dialog counts everything in it, unlisted files included. If some of it
-  isn't in version control (too large, or ignored), the dialog names those
-  files and the folder can't be deleted from the app. The same goes for a
-  single note.
+  dialog counts hidden files too. It names local references that History cannot
+  recover and counts links whose originals stay untouched. Other ignored or
+  oversized files block deletion.
 - **A note opens in the prose editor**, with its views, spelling and
   grammar, history and find. Names of Codex entries are linked in it, to
   open them; that doesn't count as a mention, and the inspector's

@@ -368,10 +368,10 @@ separate copy of that edit before restoring the expected version.
 ### Adding research
 <!-- keywords: pictures, photos, attachments, references -->
 
-Choose **Add research…** for your first file. Use **+ → Add files…** in
+Choose **Add research…** to add files at the top of Research. Use **+ → Add files…** in
 Notes or Research to choose a folder. You can also drop files on the window.
 
-- **Copy** keeps the originals and adds independent copies. A name already taken gets a number.
+- **Copy** keeps the originals and adds independent copies. Copied text files stay references, even in Notes. A name already taken gets a number.
 - **Link** keeps the originals in place. The chain marks linked files. Each computer needs its own permission to open them.
 - **Move** removes the originals after copying and verifying them. Binder undo cannot return them to their old locations.
 

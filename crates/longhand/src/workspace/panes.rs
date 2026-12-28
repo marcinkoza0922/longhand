@@ -284,6 +284,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_check_for_changes))
             .on_action(cx.listener(Self::on_version_control_settings))
             .on_action(cx.listener(Self::on_add_research))
+            .on_action(cx.listener(Self::on_add_files))
             .on_action(cx.listener(Self::on_large_files))
             .on_action(cx.listener(Self::on_accept_suggestion))
             .on_action(cx.listener(Self::on_reject_suggestion))

@@ -17,7 +17,7 @@ use crate::binder::{BinderRef, NOTES, NOTES_DIVIDER};
 use crate::search_panel::SEARCH_DELAY;
 use crate::ui_state::UiStateStore;
 use crate::workspace::doc::NoteDoc;
-use crate::workspace::notes::{NewNote, NewNoteFolder, NewNoteFromTemplate};
+use crate::workspace::notes::{NewNote, NewNoteFolder, NewNoteFromTemplate, NewPage};
 use crate::workspace::{
     AUTOSAVE_DELAY, Doc, MoveNote, MoveTo, MoveToCodex, MoveToNotes, RenameItem, SaveState, SetNoteTemplate, Workspace,
 };
@@ -178,7 +178,7 @@ fn new_notes_and_folders_go_where_the_selection_is(cx: &mut TestAppContext) {
     run(NewNoteFolder, cx);
     answer("Act two", cx);
     assert!(root.join("notes/Act two").is_dir());
-    run(NewNote, cx);
+    run(NewPage, cx);
     answer("Ideas", cx);
     assert_eq!(open_id(&workspace, cx), "note:Act two/Ideas.md");
     cx.simulate_input("The ship *burns*.");
@@ -186,9 +186,12 @@ fn new_notes_and_folders_go_where_the_selection_is(cx: &mut TestAppContext) {
     assert_eq!(read(&root, "notes/Act two/Ideas.md"), "The ship *burns*.", "it has the keyboard, and no frontmatter");
 
     // Beside the note that is selected; a taken name gets a number.
-    run(NewNote, cx);
+    run(NewPage, cx);
     answer("ideas", cx);
     assert_eq!(open_id(&workspace, cx), "note:Act two/ideas 2.md");
+    run(NewNote, cx);
+    answer("Shortcut", cx);
+    assert_eq!(open_id(&workspace, cx), "note:Shortcut.md");
     select(&workspace, &NOTES, cx);
     run(NewNote, cx);
     answer("At the top", cx);
@@ -197,7 +200,7 @@ fn new_notes_and_folders_go_where_the_selection_is(cx: &mut TestAppContext) {
     run(NewNote, cx);
     answer("Why?", cx);
     assert!(asking(cx) || notice(&workspace, cx).contains("can't hold “?”"));
-    assert_eq!(fs::read_dir(root.join("notes")).unwrap().count(), 2, "nothing was made");
+    assert_eq!(fs::read_dir(root.join("notes")).unwrap().count(), 3, "nothing was made");
 }
 
 #[gpui::test]

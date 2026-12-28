@@ -140,7 +140,7 @@ pub fn copy_into_project(root: &Path, id: Uuid) -> Result<()> {
     let mut input = fs::File::open(&source).map_err(|e| Error::io(&source, e))?;
     std::io::copy(&mut input, &mut staged).map_err(|e| Error::io(&source, e))?;
     staged.as_file().sync_all().map_err(|e| Error::io(&target, e))?;
-    crate::vcs::ignore_file(root, &path)?;
+    crate::vcs::ignore_reference(root, &path)?;
     super::records::recovery::localize(root,id,staged.path(),&target)?;
     staged.persist_noclobber(&target).map_err(|e| Error::io(&target,e.error))?;
     super::records::recovery::finish_localize(root)
@@ -167,7 +167,7 @@ pub fn move_external(root: &Path, folder: &str, source: &Path) -> Result<ItemPat
     fs::File::open(&dir)
         .and_then(|dir| dir.sync_all())
         .map_err(|e| Error::io(&dir, e))?;
-    crate::vcs::ignore_file(root, &item.project_path())?;
+    crate::vcs::ignore_reference(root, &item.project_path())?;
     index.identify(root, &item, Some(Storage::Local))?;
     let records = root.join("item-links");
     fs::File::open(&records)

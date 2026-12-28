@@ -31,13 +31,13 @@ pub(super) use rows::{ExpandedNotes, divider};
 actions!(
     workspace,
     [
-        /// Make a note in the selected folder of Notes, or beside the selected note.
+        /// Make a note at the top of Notes.
         NewNote,
         NewPage,
         NewResearchPage,
         AttachFile,
         ShowAttachments,
-        /// Make a folder in Notes, in the selected one or beside the selected note.
+        /// Make a folder in the selected section or folder.
         NewNoteFolder,
         /// Make a note with the fields of an entity type, such as a character's.
         NewNoteFromTemplate,

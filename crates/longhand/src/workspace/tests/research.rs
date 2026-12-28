@@ -200,7 +200,7 @@ fn adding_to_the_selected_folder_keeps_both_images_and_reports_snapshot_omission
         ws.refresh_from_disk(window, cx);
         ws.select_in_binder(&BinderRef::ResearchFolder(folder.into()), cx);
     });
-    cx.dispatch_action(super::super::research::AddResearch);
+    cx.dispatch_action(super::super::research::AddFiles);
     cx.run_until_parked();
     assert!(cx.did_prompt_for_paths());
     cx.simulate_path_prompt_response(move |_| Some(vec![source]));
@@ -254,4 +254,32 @@ fn research_pages_and_note_files_use_their_own_editors(cx: &mut TestAppContext) 
     workspace.read_with(cx, |ws, _| {
         assert!(matches!(ws.pane.open.as_ref().map(|open| &open.doc), Some(Doc::Research(_))));
     });
+}
+
+#[gpui::test]
+fn removing_a_reference_folder_rechecks_hidden_files_before_deleting(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = super::setup_with_root(cx);
+    let folder = "research/Interview";
+    fs::create_dir_all(root.join(folder)).unwrap();
+    let recording = root.join(folder).join("recording.ogg");
+    fs::write(&recording, "keep").unwrap();
+    fs::write(root.join(".gitignore"), "*.private\n").unwrap();
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.project.enable_item_links().unwrap();
+        ws.refresh_from_disk(window, cx);
+        ws.ask_to_remove_research(folder.into(), true, window, cx);
+    });
+    cx.run_until_parked();
+    let hidden = root.join(folder).join(".new.private");
+    fs::write(&hidden, "secret").unwrap();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(fs::read_to_string(&hidden).unwrap(), "secret");
+    assert_eq!(fs::read_to_string(&recording).unwrap(), "keep");
+    fs::remove_file(hidden).unwrap();
+    workspace.update_in(cx, |ws, window, cx| ws.ask_to_remove_research(folder.into(), true, window, cx));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(!root.join(folder).exists());
 }

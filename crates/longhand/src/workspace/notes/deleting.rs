@@ -15,6 +15,12 @@ impl Workspace {
     /// Ask whether to delete a note, or a folder with everything in it. Not
     /// what version control doesn't have: the dialog then says so instead.
     pub(in crate::workspace) fn ask_to_delete_note(&mut self, path: NotePath, window: &mut Window, cx: &mut Context<Self>) {
+        if self.project.manifest.format >= longhand_core::manifest::ITEM_LINKS_FORMAT
+            && self.project.has_note_folder(&path) && self.project.reference_files().any(|name| {
+            NotePath::page_path(name).is_some_and(|p| p.is_in(&path))
+        }) {
+            return self.ask_to_remove_research(path.to_project(), true, window, cx);
+        }
         let (files, left_out) = match self.files_to_delete(&path) {
             Ok(files) => files,
             Err(e) => return self.report_error(e, cx),

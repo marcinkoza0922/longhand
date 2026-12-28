@@ -22,6 +22,7 @@ use crate::research_dialog::{ImageChoice, ResearchDialog};
 
 mod view;
 mod import;
+mod deleting;
 pub(super) use view::ResearchView;
 
 actions!(
@@ -29,6 +30,8 @@ actions!(
     [
         /// Copy files into the project's research folder, converting images if you like.
         AddResearch,
+        /// Add files beside the current item in Notes or Research.
+        AddFiles,
         /// Files held back from commits for their size, and what to do with them.
         LargeFiles,
     ]
@@ -50,6 +53,10 @@ impl Workspace {
     }
 
     pub(super) fn on_add_research(&mut self, _: &AddResearch, window: &mut Window, cx: &mut Context<Self>) {
+        self.choose_files(research::RESEARCH_DIR.to_owned(), None, window, cx);
+    }
+
+    pub(super) fn on_add_files(&mut self, _: &AddFiles, window: &mut Window, cx: &mut Context<Self>) {
         let folder = self.file_destination(cx);
         self.choose_files(folder, None, window, cx);
     }
@@ -59,6 +66,7 @@ impl Workspace {
     /// says. Files dropped on the window come here too.
     #[cfg(test)]
     pub(crate) fn add_research(&mut self, paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
+        self.project.enable_item_links().unwrap();
         self.copy_files(research::RESEARCH_DIR.to_owned(), paths, None, window, cx);
     }
 
@@ -195,7 +203,7 @@ impl Workspace {
             let mut failed = Vec::new();
             for path in &others {
                 if cancel.load(std::sync::atomic::Ordering::Acquire) {break;}
-                match research::add_in(&root, &folder, path, None) {
+                match research::copy_reference(&root, &folder, path, None) {
                     Ok(rel) => added.push(rel),
                     Err(e) => failed.push(format!("{}  {e}", path.display())),
                 }
@@ -203,10 +211,10 @@ impl Workspace {
             for (path, converted) in &answer.images {
                 if cancel.load(std::sync::atomic::Ordering::Acquire) {break;}
                 let result = converted_for(path, converted.as_ref(), &answer.choice, answer.quality)
-                    .and_then(|converted| research::add_in(&root, &folder, path, converted.as_deref()));
+                    .and_then(|converted| research::copy_reference(&root, &folder, path, converted.as_deref()));
                 match result {
                     Ok(rel) => added.push(rel),
-                    Err(e) => failed.push(e.to_string()),
+                    Err(e) => failed.push(format!("{}  {e}", path.display())),
                 }
             }
             (added, failed)
@@ -241,112 +249,6 @@ impl Workspace {
             .ok();
         })
         .detach();
-    }
-
-    pub(super) fn ask_to_remove_research(
-        &mut self,
-        path: String,
-        is_folder: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let name = path.rsplit('/').next().unwrap_or(&path).to_owned();
-        let external = research::is_symlink(self.project.root(), &path)
-            || longhand_core::items::ItemPath::parse(&path).is_some_and(|item| {
-                longhand_core::items::records::Index::read(self.root()).is_ok_and(|index| {
-                    index.find(&item).and_then(|id| index.record(id)).is_some_and(|r| r.storage == Some(longhand_core::items::records::Storage::Linked))
-                })
-            });
-        let (title, mut description) = if external {
-            (
-                format!("Remove “{name}” from the project?"),
-                "This removes only the link from the project. The original file outside the project will not be deleted.".to_owned(),
-            )
-        } else if is_folder {
-            (
-                format!("Remove folder “{name}” from research?"),
-                "This removes the folder and everything inside it from the project's research folder. Tracked files can be restored from History.".to_owned(),
-            )
-        } else {
-            (
-                format!("Remove “{name}” from research?"),
-                "This removes the file from the project's research folder. Tracked files can be restored from History.".to_owned(),
-            )
-        };
-        if let Some(item) = longhand_core::note::NotePath::page_path(&path)
-            && let Ok(index) = longhand_core::items::records::Index::read(self.root()) {
-            let mut local = Vec::new();
-            let mut links = 0;
-            let mut uses = 0;
-            for (id, record) in index.iter() {
-                if record.missing || !record.path.note_path().is_some_and(|p| p == item || p.is_in(&item)) {
-                    continue;
-                }
-                uses += index.uses(id).len();
-                if record.storage == Some(longhand_core::items::records::Storage::Linked) {
-                    links += 1;
-                } else if record.storage.is_some() {
-                    local.push(record.path.project_path());
-                }
-            }
-            if !local.is_empty() {
-                description.push_str(&format!("\nHistory cannot recover these {} files.\n{}", local.len(), local.join("\n")));
-            }
-            if links > 0 { description.push_str(&format!("\nRemove {links} links and keep their originals.")); }
-            if uses > 0 { description.push_str(&format!("\n{uses} attachments will show missing files on surviving pages.")); }
-        }
-        let this = cx.entity().downgrade();
-        window.open_alert_dialog(cx, move |alert, _, _| {
-            let (this, path) = (this.clone(), path.clone());
-            alert
-                .confirm()
-                .title(title.clone())
-                .description(description.clone())
-                .ok_text("Remove")
-                .ok_variant(component::button::ButtonVariant::Danger)
-                .on_ok(move |_, window, cx| {
-                    window.close_dialog(cx);
-                    this.update(cx, |ws, cx| ws.remove_research(path.clone(), is_folder, cx)).ok();
-                    false
-                })
-        });
-    }
-
-    fn remove_research(&mut self, path: String, is_folder: bool, cx: &mut Context<Self>) {
-        let is_open_match = |target: &crate::binder::BinderRef| {
-            if let crate::binder::BinderRef::Research(p) = target {
-                p == &path || (is_folder && p.starts_with(&format!("{path}/")))
-            } else {
-                false
-            }
-        };
-        if self.pane.target().is_some_and(is_open_match) {
-            self.close_open(cx);
-        }
-        if let Some(item) = longhand_core::note::NotePath::page_path(&path)
-            && !research::is_symlink(self.project.root(), &path) {
-            if let Err(error) = self.before_rename(cx).and_then(|()| self.project.delete_note(&item)) {
-                return self.report_error(error, cx);
-            }
-            self.refresh_binder(cx);
-            self.commit(Some(format!("Removed {path}")), cx);
-            return;
-        }
-        match research::remove(self.project.root(), &path) {
-            Ok(unlinked) => {
-                let name = path.rsplit('/').next().unwrap_or(&path).to_owned();
-                self.project.refresh_research();
-                self.refresh_binder(cx);
-                let message = if unlinked {
-                    format!("Removed link to {name} from research")
-                } else {
-                    format!("Removed {name} from research")
-                };
-                self.report_info(message.clone().into(), None, cx);
-                self.commit(Some(message), cx);
-            }
-            Err(e) => self.report_error(e, cx),
-        }
     }
 
     pub(super) fn on_large_files(&mut self, _: &LargeFiles, window: &mut Window, cx: &mut Context<Self>) {

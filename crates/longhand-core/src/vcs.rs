@@ -311,13 +311,7 @@ impl Vcs {
         if let Some(manifest) = manifest.as_ref().filter(|m| m.format >= crate::manifest::ITEM_LINKS_FORMAT) {
             let index = crate::items::records::Index::read(&self.root)?;
             index.check()?;
-            let covers = crate::project::references::covers(manifest);
-            for (_, record) in index.iter() {
-                let path = record.path.project_path();
-                if record.storage.is_some() && !record.missing && !covers.contains(path.as_str()) {
-                    references.insert(path);
-                }
-            }
+            references = crate::project::references::excluded_paths(&index, manifest);
         }
         let index = gix::index::State::new(repo.object_hash());
         let mut excludes = repo
@@ -439,6 +433,7 @@ use large_files::{hold_back, is_binary, sniff_binary};
 use tree::{head_files, relative_slash_path, write_commit};
 
 pub use gitignore::{ensure_ignored, ignore_file};
+pub(crate) use gitignore::{ignore_reference, sync_references};
 pub use large_files::Inclusion;
 
 #[cfg(test)]

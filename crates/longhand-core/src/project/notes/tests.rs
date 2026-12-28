@@ -372,6 +372,8 @@ fn substituted_parent_link_blocks_note_saves() {
     fs::rename(&folder, &outside).unwrap();
     std::os::unix::fs::symlink(&outside, &folder).unwrap();
     assert!(project.save_note(&path("folder/a.md"), None, "new").is_err());
+    assert!(project.create_note_folder(Some(&path("folder")), "Nested").is_err());
+    assert!(!outside.join("Nested").exists());
     assert_eq!(fs::read_to_string(outside.join("a.md")).unwrap(), "old");
 }
 
