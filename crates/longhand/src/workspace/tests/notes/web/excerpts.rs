@@ -5,7 +5,7 @@ use crate::workspace::notes::{ShowExcerpts, excerpts::preview};
 use longhand_core::note::web::{Bookmark, Excerpt, Source};
 use longhand_core::web::WebAddress;
 
-fn fixture(count: usize, text: &str) -> String {
+pub(super) fn fixture(count: usize, text: &str) -> String {
     let source = Source {
         url: "https://current.test".into(),
         author: None,
@@ -34,7 +34,7 @@ fn fixture(count: usize, text: &str) -> String {
     file
 }
 
-fn click(selector: &'static str, cx: &mut VisualTestContext) {
+pub(super) fn click(selector: &'static str, cx: &mut VisualTestContext) {
     let at = cx.debug_bounds(selector).unwrap().center();
     cx.simulate_click(at, gpui::Modifiers::none());
     cx.run_until_parked();

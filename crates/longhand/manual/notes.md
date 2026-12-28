@@ -48,6 +48,10 @@ Scroll through the full passage and select text in the quotation or the saved ad
 
 From the passage, press Tab twice to reach **Copy excerpt**. Press Enter to copy the full passage as plain text. Tab again for **Copy web address** and once more for **Open in browser…**. These use the excerpt’s saved address. The page controls use the current source. For a link in your observations, use the link’s own menu.
 
+Press Tab once more for **Delete excerpt…**, or choose it from **Edit** with the passage open. Check the preview and saved address. Press Escape or choose **Cancel** to keep it. Choose **Delete excerpt** to remove just that capture, even if another passage has identical wording. The inspector selects the next excerpt, or the previous one if you deleted the last. With none left, focus returns to your observations.
+
+Longhand saves your observations and checks the complete previous page in [History](files.md#history) first. If the checkpoint fails, fix the problem and retry in the dialog. If the page changed or Longhand couldn’t verify the save, copy any unsaved observations, reload and check **Show excerpts** before trying again.
+
 Check the host and address before choosing **Open in browser**. The address includes any timestamp and fragment such as `#map`. A changed site may show a different passage. Longhand sends the address to the default handler and receives no confirmation. If nothing opens, copy the address and paste it into a browser later. If copying fails, select the text and press Ctrl+C. Clipboard history may retain private passages and addresses.
 
 Choose **More** beside the page title for **Attach file…**, **Show in folder** and the file path and size. When the page has attachments, **Show attachments** opens the inspector. You can keep the inspector hidden while writing.

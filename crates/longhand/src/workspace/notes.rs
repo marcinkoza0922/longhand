@@ -42,6 +42,7 @@ actions!(
         AttachFile,
         ShowAttachments,
         ShowExcerpts,
+        DeleteExcerpt,
         /// Make a folder in the selected section or folder.
         NewNoteFolder,
         /// Make a note with the fields of an entity type, such as a character's.
@@ -63,7 +64,6 @@ pub(super) const NOTE_CONTEXT: &str = "Note";
 const NAME_DETAIL: &str = "Name (the file's name too)";
 mod proofreading;
 pub(crate) mod bookmark;
-
 impl Workspace {
     pub(crate) fn open_note_path(&self) -> Option<&NotePath> {
         self.pane.open.as_ref()?.note_path()
@@ -75,6 +75,7 @@ impl Workspace {
             .on_action(cx.listener(Self::on_attach_file))
             .on_action(cx.listener(Self::on_show_attachments))
             .on_action(cx.listener(Self::on_show_excerpts))
+            .on_action(cx.listener(Self::on_delete_excerpt))
             .on_action(cx.listener(Self::on_new_page))
             .on_action(cx.listener(Self::on_new_research_page))
             .on_action(cx.listener(Self::on_add_web_page))

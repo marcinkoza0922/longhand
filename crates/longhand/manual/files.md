@@ -239,6 +239,11 @@ Check that History is available and the page is within the size limit,
 then retry. If the file changed outside Longhand, copy any unsaved
 observations before reloading it.
 
+To recover a deleted excerpt, select the version before deletion in
+**History**. Restoring replaces the entire page at its current path,
+including the source, all excerpts and observations. Your current
+attachments stay. To keep later writing, copy it before restoring.
+
 Choose **History** on the status bar or press {workspace::ShowHistory}
 to open it in the editor area. Press the same keys to go back. History lists
 the project's commits, newest first: when, who, and what. An agent's

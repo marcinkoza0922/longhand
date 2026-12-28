@@ -27,6 +27,11 @@ snapshot. Recover structured changes through History and prose edits
 through Undo. Creation and all structured writes schedule idle and close
 commits.
 
+Deletion confirms one excerpt ID against the reviewed snapshot. A failed
+checkpoint leaves the confirmation available for retry. Once the write
+publishes, consume the confirmation even if verification fails. Report the
+conflict and require a reload before another deletion.
+
 Git and project archives include the entire bookmark page, including
 private addresses and quotations. The attachment record travels separately.
 Show a line diff of the complete page. Restore the selected bytes at the

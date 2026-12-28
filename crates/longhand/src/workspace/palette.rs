@@ -28,6 +28,7 @@ impl Workspace {
         let selection = self.prose_selection(window, cx);
         let web = self.prose_editor(cx).and_then(|e| e.read(cx).web_target(None, cx));
         let source = self.bookmark_origin(cx);
+        let excerpt = self.excerpt_target(cx);
         let mut listed: Vec<(Command, Option<&'static str>)> = (commands::all(cx).into_iter())
             .map(|mut command| {
                 if command.name == "workspace::NewScene" && self.creates_scene_immediately(cx) {
@@ -81,6 +82,12 @@ impl Workspace {
                 if command.name == "workspace::AddExcerpt" {
                     if let Some(origin) = &source {
                         origin.capture(window, cx);
+                    }
+                    return;
+                }
+                if command.name == "workspace::DeleteExcerpt" {
+                    if let Some(id) = excerpt {
+                        this.update(cx, |ws, cx| ws.request_excerpt_delete(id, window, cx)).ok(); // Window closed.
                     }
                     return;
                 }
@@ -158,6 +165,7 @@ impl Workspace {
         let target = || self.target(cx);
         let (has, needs) = match name {
             "workspace::ShowExcerpts" => (self.has_excerpts(cx), "on a bookmark with saved excerpts"),
+            "workspace::DeleteExcerpt" => (self.excerpt_target(cx).is_some(), "with an excerpt open in the inspector"),
             "workspace::AddExcerpt" | "workspace::EditBookmarkSource" | "workspace::OpenBookmarkSource" | "workspace::CopyBookmarkSource" => (self.has_source(cx), "on an editable bookmark in Notes or Research"),
             "manuscript_view::ShowInFolder" => {
                 use crate::manuscript::ManuscriptDoc;

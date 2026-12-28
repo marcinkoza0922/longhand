@@ -22,7 +22,6 @@ impl Global for FailBookmarkWrite {}
 pub enum Change {
     Source(Source),
     Add(String),
-    #[cfg_attr(not(test), expect(dead_code, reason = "excerpt controls follow in phase 4"))]
     Delete(String),
 }
 
@@ -40,6 +39,10 @@ pub struct Origin {
 }
 
 impl Origin {
+    pub(super) fn published(&self) -> bool {
+        self.submitted.get()
+    }
+
     pub(super) fn excerpt(&self, id: &str) -> Option<&Excerpt> {
         self.page.excerpts().iter().find(|entry| entry.id == id)
     }

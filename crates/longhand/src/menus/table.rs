@@ -136,6 +136,7 @@ pub const MENUS: &[Menu] = &[
             cmd("Edit source…", "workspace::EditBookmarkSource"),
             cmd("Add excerpt…", "workspace::AddExcerpt"),
             cmd("Show excerpts", "workspace::ShowExcerpts"),
+            cmd("Delete excerpt…", "workspace::DeleteExcerpt"),
             SEP,
             cmd("Find", "workspace::Find"),
             cmd("Find in Project", "workspace::FindInProject"),

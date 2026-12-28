@@ -8,6 +8,7 @@ use gpui_kit::*;
 use longhand_core::note::web::Excerpt;
 use longhand_core::web::WebAddress;
 
+mod delete;
 use super::{Doc, NoteDoc, ShowExcerpts, Workspace};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -18,7 +19,7 @@ struct Page {
 }
 
 struct Detail {
-    actions: [FocusHandle; 3],
+    actions: [FocusHandle; 4],
     snapshot: Excerpt,
     quote: Entity<TextareaState>,
     address: Entity<TextareaState>,
@@ -31,12 +32,14 @@ enum Action {
     Passage,
     Address,
     Review,
+    Delete,
 }
 
-const ACTIONS: [(&str, &str, Action); 3] = [
+const ACTIONS: [(&str, &str, Action); 4] = [
     ("excerpt-copy", "Copy excerpt", Action::Passage),
     ("excerpt-address", "Copy web address", Action::Address),
     ("excerpt-open", "Open in browser…", Action::Review),
+    ("excerpt-delete", "Delete excerpt…", Action::Delete),
 ];
 
 pub(in crate::workspace) struct Browser {
@@ -232,6 +235,7 @@ impl Workspace {
         match action {
             Action::Passage => cx.write_to_clipboard(ClipboardItem::new_string(text)),
             Action::Address => cx.write_to_clipboard(ClipboardItem::new_string(address.supplied().to_owned())),
+            Action::Delete => self.confirm_excerpt_delete(origin, detail, window, cx),
             Action::Review => crate::editor::web::review::review_address(
                 address,
                 move |cx| {
@@ -356,6 +360,7 @@ impl Workspace {
     pub(in crate::workspace) fn sync_excerpts(&mut self, window: &mut Window, cx: &mut App) {
         let Some((page, entries)) = self.quotations(cx) else {
             self.panels.excerpts.page = None;
+            self.panels.excerpts.selected.clear();
             self.panels.excerpts.detail = None;
             return;
         };

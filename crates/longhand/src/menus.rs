@@ -137,6 +137,7 @@ pub struct MenuToggles {
     pub has_cuts: bool,
     pub has_source: bool,
     pub has_excerpts: bool,
+    pub has_excerpt_detail: bool,
     pub two_panes: bool,
     pub folder_combination: bool,
     pub merge_previous: bool,
@@ -212,6 +213,7 @@ fn command_item(label: &str, command: &str, checked: bool, cx: &App) -> Option<M
         || (command == "workspace::Suggesting" && !toggles.is_some_and(|t| t.can_suggest))
         || (command == "workspace::AddExcerpt" && !toggles.is_some_and(|t| t.has_source))
         || (command == "workspace::ShowExcerpts" && !toggles.is_some_and(|t| t.has_excerpts))
+        || (command == "workspace::DeleteExcerpt" && !toggles.is_some_and(|t| t.has_excerpt_detail))
         || (command == "workspace::ShowCuts" && !toggles.is_some_and(|t| t.has_cuts))
         || (command == "workspace::ClosePane" && !toggles.is_some_and(|t| t.two_panes))
         || (command == "workspace::ConsolidateFolder" && !toggles.is_some_and(|t| t.folder_combination))

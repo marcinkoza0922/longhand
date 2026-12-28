@@ -86,6 +86,7 @@ impl Workspace {
             has_cuts,
             has_source: self.has_source(cx),
             has_excerpts: self.has_excerpts(cx),
+            has_excerpt_detail: self.excerpt_target(cx).is_some(),
             two_panes: self.shows_both(),
             folder_combination: self.folder_combination(cx),
             merge_previous: self.merge_pair(true, cx).is_some(),
