@@ -66,6 +66,27 @@ by search.
 - **Changes from outside** reload as for scenes. UI state is kept by path
   and follows a rename made in the app.
 
+## Web reference pages
+
+An editable Markdown page in either section can keep its current source
+and ordered excerpt snapshots in a [fenced header](../file-formats/README.md#web-references-in-pages).
+Each record needs a URL and can include a single-line author, publication
+and Gregorian access date. The writer edits the observations below the
+header. Changing the source leaves earlier quotations and addresses intact.
+
+````markdown
+```longhand-web-v1
+{"url":"https://example.test/harbor","author":"Ada Vale","accessed":"2024-02-29"}
+{"id":"12345678-abcd-4abc-8def-123456789abc","text":"The tide turns at noon.","url":"https://example.test/harbor","author":"Ada Vale","accessed":"2024-02-29"}
+```
+Could the ferry leave before lunch?
+````
+
+The header fits in 1 MiB including fences, each quotation in 64 KiB and
+each address in 8,192 UTF-8 bytes both before and after browser encoding.
+Older clients may edit, replace or search the raw records or treat Research
+as files. Use updated clients to maintain the page.
+
 ## Notes with fields
 
 **New note from template…** offers the novel's entity types. The note gets

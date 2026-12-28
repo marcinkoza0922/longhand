@@ -49,6 +49,26 @@ fn tree(project: &Project) -> Vec<String> {
 }
 
 #[test]
+fn damaged_web_pages_remain_editable_and_reopen_after_repair() {
+    let (_dir, project) = temp_project();
+    let page = path("Harbor.md");
+    let raw = "```longhand-web-v1\n{}\n```\nObservations";
+    write(&project, page.as_str(), raw);
+    write(&project, "Other.md", "Other");
+    let mut project = Project::open(project.root()).unwrap();
+    assert!(project.problems.iter().any(|problem| problem.path == project.note_file(&page)));
+    assert_eq!(project.note(&page).unwrap().prose(), raw);
+    assert_eq!(project.note(&path("Other.md")).unwrap().prose(), "Other");
+    let fixed = raw.replace("{}", r#"{"url":"https://example.test/harbor"}"#);
+    project.save_note(&page, None, &fixed).unwrap();
+    let mut project = Project::open(project.root()).unwrap();
+    assert!(project.problems.is_empty());
+    assert_eq!(project.note(&page).unwrap().prose(), "Observations");
+    project.save_note(&page, None, "Edited").unwrap();
+    assert_eq!(read(&project, page.as_str()), fixed.replace("Observations", "Edited"));
+}
+
+#[test]
 fn folders_come_first_and_numbers_count() {
     let (_dir, project) = temp_project();
     assert!(tree(&project).is_empty(), "a new novel has none");

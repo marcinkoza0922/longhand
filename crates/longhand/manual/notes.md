@@ -162,3 +162,32 @@ Maybe Tobin's father? Decide before Part Two.
 ```
 
 Front matter without a `template`, from another program for example, is shown as part of the text, and Longhand never rewrites it. If `template` names a type that doesn't exist, the fields are shown but can't be edited.
+
+### Web references on disk
+<!-- keywords: bookmark, source, excerpt, observations, repair -->
+
+A Markdown page in Notes or Research can start with a `longhand-web-v1`
+fence. The first line inside holds the source. Each later line holds a
+quotation and the source saved with it. Write your observations below
+the closing fence. Editing those observations leaves the records intact.
+
+````markdown
+```longhand-web-v1
+{"url":"https://example.test/harbor","publication":"Port News"}
+{"id":"12345678-abcd-4abc-8def-123456789abc","text":"The tide turns at noon.","url":"https://example.test/harbor","publication":"Port News"}
+```
+Could the ferry leave before lunch?
+````
+
+Each JSON record needs a URL. You can add a single-line `author` or
+`publication` and an access date like `"accessed":"2024-02-29"`. Leave
+unused fields out. Give each quotation its own lowercase UUID v4 and
+write line breaks as `\n`. End the closing fence with a newline.
+
+Keep each quotation within 64 KiB and the whole block within 1 MiB,
+including fences and newlines. Each address must fit in 8,192 UTF-8 bytes
+both as written and after browser encoding.
+
+If the block is damaged, repair it in the page text and reopen the page.
+Use updated clients. Older versions may expose the records to editing,
+replacement and Notes search or treat Research pages as files.

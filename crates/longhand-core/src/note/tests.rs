@@ -107,3 +107,5 @@ fn keys_one_side_needs_arent_lost() {
     entity.extra.insert("template".into(), json!("x"));
     assert!(NoteMeta::from_entity(&entity).is_err());
 }
+
+mod web_pages;

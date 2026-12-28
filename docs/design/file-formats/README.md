@@ -16,3 +16,31 @@ The files of a project, and what the app and agents do with them.
 - [Review records](../improvements/unified-review/records.md) covers issues, entry feedback, suggestions and decisions.
 - [Annotations](annotations.md): comments, suggestions and links stored beside a scene, and re-anchoring.
 - [Provenance](provenance.md): who wrote a record, what agents may do with it, and staleness.
+
+## Web references in pages
+
+An editable Markdown page in Notes or Research can begin at byte zero with
+the exact line ``` ```longhand-web-v1 ```. Write one JSON object per line,
+then a line of exactly three backticks. Its terminating newline ends the
+header. The remaining Markdown holds the writer’s observations. New pages
+use LF. Readers also accept CRLF. The filename supplies the title.
+
+The first record holds the current source. Each following record holds a
+quotation and its source at capture time, in capture order. Every record
+requires a string `url`. Optional strings `author` and `publication` occupy
+one line each. Optional `accessed` is a Gregorian YYYY-MM-DD date. Omit
+absent fields. Excerpts also require a unique lowercase canonical UUID v4
+`id` and nonblank `text` without NUL. Escape line breaks, quotes and controls
+as JSON. Preserve unknown values and the original bytes of unchanged records.
+
+The entire encoded header, including fences and their newlines, fits in
+1 MiB. Each decoded excerpt fits in 64 KiB. The supplied HTTP or HTTPS
+address and its serialized browser URL each fit in 8,192 UTF-8 bytes.
+Keep the supplied spelling. Reject duplicate keys and IDs.
+
+Reserve the first-line prefix ``` ```longhand-web-v ``` for all versions.
+Show damaged or unsupported blocks as repairable text with a file problem.
+Protect through the closing newline, or through EOF if that newline falls
+outside the limit or is missing. This convention needs no format upgrade.
+Older clients may expose the block to editing, replacement and Notes search
+or treat Research as files. Use updated clients to maintain these records.

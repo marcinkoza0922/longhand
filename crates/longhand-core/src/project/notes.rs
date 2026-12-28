@@ -341,6 +341,12 @@ impl Project {
         for result in loaded {
             match result {
                 Ok((note, path)) => {
+                    if note.protected_range().is_some() {
+                        problems.push(Problem {
+                            path: self.note_file(&path),
+                            message: "Repair the web reference block in the page text.".into(),
+                        });
+                    }
                     self.notes.files.remove(&path.to_project());
                     self.notes.notes.insert(path, note);
                 }

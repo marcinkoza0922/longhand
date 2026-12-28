@@ -132,8 +132,43 @@ fn note(text: &str) {
         // Through the sheet's form, which is an entity's.
         assert_eq!(json(&meta.with_fields(&meta.as_entity(path.name()))), json(meta), "fields changed in the form");
         document(text, NoteMeta::default);
+    } else if let Some(page) = note.bookmark() {
+        assert_eq!(page.header().len() + note.prose().len(), text.len());
+        let edited = note.edited(None, text).expect("observations accept arbitrary text");
+        assert_eq!(edited.to_text(), format!("{}{text}", page.header()));
+        let unchanged = page.with_source(page.source()).expect("unchanged source is valid");
+        assert_eq!(unchanged.header(), page.header());
+        if let Some((excerpt, rest)) = page.excerpts().split_first() {
+            assert!(page.with_excerpt(excerpt).is_err());
+            let stripped = page.without_excerpt(&excerpt.id).expect("the excerpt exists");
+            assert_eq!(stripped.excerpts(), rest);
+        }
     } else {
-        assert_eq!(note.prose(), text, "without fields, the editor has the whole file");
+        assert_eq!(note.prose(), text);
+        if let Some(range) = note.protected_range() {
+            assert_eq!(range.start, 0);
+            assert!(text.get(range).is_some());
+        }
+    }
+    let plain = Note::parse(&NotePath::new("Ideas.txt").expect("a plain text page"), text);
+    assert_eq!(plain.prose(), text);
+    assert!(plain.bookmark().is_none() && plain.protected_range().is_none());
+    let source = longhand_core::note::web::Source {
+        url: "https://example.test/harbor".into(),
+        author: None,
+        publication: None,
+        accessed: None,
+    };
+    let page = longhand_core::note::web::Bookmark::new(&source).expect("a valid local example");
+    let excerpt = longhand_core::note::web::Excerpt {
+        id: "12345678-abcd-4abc-8def-123456789abc".into(),
+        text: text.to_owned(),
+        source,
+    };
+    if let Ok(saved) = page.with_excerpt(&excerpt) {
+        let parsed = Note::parse(&path, saved.header());
+        assert_eq!(parsed.bookmark().expect("the written header parses").excerpts(), &[excerpt]);
+        assert_eq!(parsed.to_text(), saved.header());
     }
 }
 

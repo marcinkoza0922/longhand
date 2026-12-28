@@ -17,6 +17,9 @@ use crate::entity::{EntityMeta, FieldChange, RESERVED_KEYS};
 use crate::frontmatter;
 use crate::{Error, Result, Slug};
 
+pub mod web;
+use web::Bookmark;
+
 /// The folder of the writer's notes.
 pub const NOTES_DIR: &str = "notes";
 
@@ -202,8 +205,11 @@ pub struct Note {
 
 #[derive(Debug, Clone)]
 enum Body {
-    /// The whole file.
+    Web(Box<Bookmark>, String),
+    Damaged(String, usize),
+    /// The whole file, including literal .txt pages.
     Text(String),
+    Literal(String),
     /// A note with fields, and the prose under them.
     Fields(Box<Document<NoteMeta>>),
 }
@@ -212,20 +218,41 @@ impl Note {
     /// The note in `text`. Frontmatter that can't be read is text like any
     /// other, for the writer to mend.
     pub fn parse(path: &NotePath, text: &str) -> Self {
+        if path.is_plain_text() {
+            return Self { body: Body::Literal(text.to_owned()) };
+        }
+        if path.is_note() && !path.is_plain_text() && web::reserved(text) {
+            return Self::web_body(text);
+        }
         let fields = || {
-            if path.is_plain_text() || frontmatter::split(text).yaml.is_none() {
-                return None;
-            }
+            frontmatter::split(text).yaml?;
             let document = Document::parse(Path::new(path.as_str()), text, NoteMeta::default).ok()?;
             (!document.meta().template.trim().is_empty()).then_some(document)
         };
         Self { body: fields().map_or_else(|| Body::Text(text.to_owned()), |d| Body::Fields(Box::new(d))) }
     }
 
+    fn web_body(text: &str) -> Self {
+        let body = match Bookmark::read(text) {
+            Ok((page, prose)) => Body::Web(Box::new(page), prose.to_owned()),
+            Err(end) => Body::Damaged(text.to_owned(), end),
+        };
+        Self { body }
+    }
+
+    pub fn bookmark(&self) -> Option<&Bookmark> {
+        if let Body::Web(page, _) = &self.body { Some(page) } else { None }
+    }
+
+    /// Bytes reserved for repair in the current raw editor text.
+    pub fn protected_range(&self) -> Option<std::ops::Range<usize>> {
+        if let Body::Damaged(_, end) = &self.body { Some(0..*end) } else { None }
+    }
+
     /// Its fields, if it has a template.
     pub fn meta(&self) -> Option<&NoteMeta> {
         match &self.body {
-            Body::Text(_) => None,
+            Body::Text(_) | Body::Literal(_) | Body::Web(..) | Body::Damaged(..) => None,
             Body::Fields(document) => Some(document.meta()),
         }
     }
@@ -233,7 +260,7 @@ impl Note {
     /// What the editor shows: the prose under the fields, or everything.
     pub fn prose(&self) -> &str {
         match &self.body {
-            Body::Text(text) => text,
+            Body::Text(text) | Body::Literal(text) | Body::Damaged(text, _) | Body::Web(_, text) => text,
             Body::Fields(document) => document.prose(),
         }
     }
@@ -241,17 +268,22 @@ impl Note {
     /// The whole file.
     pub fn to_text(&self) -> String {
         match &self.body {
-            Body::Text(text) => text.clone(),
+            Body::Text(text) | Body::Literal(text) | Body::Damaged(text, _) => text.clone(),
+            Body::Web(page, prose) => format!("{}{prose}", page.header()),
             Body::Fields(document) => document.to_text(),
         }
     }
 
     /// This with these fields and the prose under them, as edited; or,
     /// without fields, with `prose` as the whole file.
-    pub(crate) fn edited(&self, meta: Option<&NoteMeta>, prose: &str) -> Result<Self> {
+    pub fn edited(&self, meta: Option<&NoteMeta>, prose: &str) -> Result<Self> {
         let body = match (&self.body, meta) {
+            (Body::Web(page, _), None) => Body::Web(page.clone(), prose.to_owned()),
+            (Body::Literal(_), None) => Body::Literal(prose.to_owned()),
+            (Body::Text(_) | Body::Damaged(..), None) if web::reserved(prose) => return Ok(Self::web_body(prose)),
+            (Body::Web(..) | Body::Damaged(..), Some(_)) => return Err(web::template_error()),
             (_, None) => Body::Text(prose.to_owned()),
-            (Body::Text(_), Some(meta)) => return Self::with_meta(meta.clone(), prose),
+            (Body::Text(_) | Body::Literal(_), Some(meta)) => return Self::with_meta(meta.clone(), prose),
             (Body::Fields(document), Some(meta)) => {
                 let mut document = document.clone();
                 if meta != document.meta() {
@@ -270,12 +302,13 @@ impl Note {
     /// is kept as fields.
     pub(crate) fn with_template(&self, kind: &Slug) -> Result<Self> {
         let document = match &self.body {
+            Body::Web(..) | Body::Damaged(..) => return Err(web::template_error()),
             Body::Fields(document) => {
                 let mut document = document.clone();
                 document.set_meta(NoteMeta { template: kind.to_string(), ..document.meta().clone() })?;
                 document
             }
-            Body::Text(text) => {
+            Body::Text(text) | Body::Literal(text) => {
                 let split = frontmatter::split(text);
                 let unreadable = |e: String| Error::Invalid(format!("the frontmatter of this note can't be read: {e}"));
                 let mut keys = match split.yaml.filter(|yaml| !yaml.trim().is_empty()) {
