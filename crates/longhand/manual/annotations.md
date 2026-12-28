@@ -56,7 +56,8 @@ agent annotation lists omit them.
 
 Select a passage or place the cursor on a word in the active scene, then click **Comment…** on the
 editorial toolbar or choose **Story › Add Comment…**
-({scene_editor::AddComment}) or **Add comment…** in the inspector.
+({scene_editor::AddComment}). You can also right-click the word or selection
+and choose **Add comment…**.
 Type the comment and press
 Ctrl+Enter, or click **Comment**. In this box Enter starts a new line, so a
 comment can run to several paragraphs; Escape cancels.
@@ -72,7 +73,11 @@ use it in a scene, the active scene in Continuous draft or an entry’s
 editable **Notes**. Each new editor opens in **Editing**.
 
 In **Suggesting**, the editorial toolbar shows **Suggest change…**,
-**Report issue…** and **Add to issue…** directly. Click **Suggesting**
+**Report issue…** and **Add to issue…** directly. Right-click a selection
+in one scene for all four feedback commands. At the cursor, choose
+**Suggest change…** to insert text or **Add comment…** on a word.
+In **Editing**, use **More** on the editorial toolbar for suggestions and
+issues. Click **Suggesting**
 to return to **Editing** and see the formatting toolbar, **TODO…** and
 **Provisional…** again.
 

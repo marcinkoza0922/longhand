@@ -642,7 +642,7 @@ Use **Issues**, the card in the text or the scene’s **Review** tab.
 
 Select text in a scene and choose **Story › Report Issue…**. Pick a kind,
 write a summary and optionally add evidence or mark the issue **Uncertain**.
-In a Codex entry, use **Review** or right-click a field label. An issue can
+In a Codex entry, choose **Story › Report Issue…** or right-click a field label. An issue can
 start with a single entry or field.
 
 Use **Add to issue…** on another source to connect it to the same problem.

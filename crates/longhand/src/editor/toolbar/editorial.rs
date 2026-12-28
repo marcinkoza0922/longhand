@@ -13,7 +13,27 @@ use crate::editor::annotations::AddSuggestion;
 use crate::workspace::{NewFinding,AddToFinding};
 use crate::editor::marks::MarkKind;
 
+const COMMENT: (&str, &dyn Action) = ("Add comment…", &AddComment);
+const SUGGEST: (&str, &dyn Action) = ("Suggest change…", &AddSuggestion);
+const REPORT: (&str, &dyn Action) = ("Report issue…", &NewFinding);
+const ADD: (&str, &dyn Action) = ("Add to issue…", &AddToFinding);
+
 impl SceneEditor {
+    pub(in crate::editor) fn feedback_menu(&self, prose: crate::editor::ProseSelection) -> Vec<(SharedString, Box<dyn Action>)> {
+        let entry = self.suggesting_in_entry();
+        let passage = (prose.scene || entry) && prose.nonblank;
+        [
+            (prose.comment || entry && passage, COMMENT),
+            (prose.scene || prose.insertion || entry, SUGGEST),
+            (passage, REPORT),
+            (passage, ADD),
+        ]
+        .into_iter()
+        .filter(|(enabled, _)| *enabled)
+        .map(|(_, (label, action))| (label.into(), action.boxed_clone()))
+        .collect()
+    }
+
     pub(in crate::editor) fn suggesting_button(&self, cx: &Context<Self>) -> Button {
         let focus = self.state.read(cx).focus_handle(cx);
         let active = self.suggesting();
@@ -36,7 +56,7 @@ impl SceneEditor {
         let enabled = self.annotations.enabled() && !self.read_only;
         let prose = self.selected_prose(cx);
         let selected = prose.scene;
-        let comment = button("editorial-comment", MarkKind::Comment.icon(), "Add comment…", &AddComment, &focus, cx)
+        let comment = button("editorial-comment", MarkKind::Comment.icon(), COMMENT.0, COMMENT.1, &focus, cx)
             .disabled(!enabled || !prose.comment)
             .when(!prose.comment, |b| b.tooltip("Place the cursor on a word or select text"))
             .when(!compact, |b| b.label("Comment…"));
@@ -54,12 +74,12 @@ impl SceneEditor {
             .child(self.suggesting_button(cx))
             .child(control("editorial-comment", comment));
         let bar = if self.suggesting() {
-            let feedback = |id, icon, title, action: &dyn Action| {
+            let feedback = |id, icon, (title, action): (&'static str, &dyn Action)| {
                 control(id, button(id, icon, title, action, &focus, cx).label(title).disabled(!enabled))
             };
-            bar.child(feedback("editorial-suggest", MarkKind::Suggestion.icon(), "Suggest change…", &AddSuggestion))
-                .child(feedback("editorial-report", IconName::CircleAlert, "Report issue…", &NewFinding))
-                .child(feedback("editorial-add", IconName::Plus, "Add to issue…", &AddToFinding))
+            bar.child(feedback("editorial-suggest", MarkKind::Suggestion.icon(), SUGGEST))
+                .child(feedback("editorial-report", IconName::CircleAlert, REPORT))
+                .child(feedback("editorial-add", IconName::Plus, ADD))
         } else {
             self.editing_controls(bar, &focus, enabled, selected, compact, cx)
         };
@@ -75,9 +95,9 @@ impl SceneEditor {
                 let handle=menu.focus_handle(cx);
                 editor.update(cx,|e,cx|e.keep_selection_with(Some(handle),cx)).ok();
                 menu.action_context(target.clone())
-                    .menu("Suggest change…", Box::new(AddSuggestion))
-                    .menu("Report issue…", Box::new(NewFinding))
-                    .menu("Add to issue…",Box::new(AddToFinding))
+                    .menu(SUGGEST.0, SUGGEST.1.boxed_clone())
+                    .menu(REPORT.0, REPORT.1.boxed_clone())
+                    .menu(ADD.0, ADD.1.boxed_clone())
             });
         let todo: (&str, &dyn Action) = if selected {
             ("Mark as TODO…", &MarkAsTodo)

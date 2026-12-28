@@ -216,7 +216,10 @@ impl EntitySheet {
             .font_medium()
             .text_color(if has_value { muted } else { muted.opacity(0.75) })
             .truncate()
-            .when(!field.def.help.is_empty(), |d| d.tooltip(crate::keys::tip(field.def.help.clone())))
+            .when(!field.def.help.is_empty(), |d| {
+                use gpui_kit::component::tooltip::ManagedTooltipExt as _;
+                d.managed_tooltip(crate::keys::tip(field.def.help.clone()))
+            })
             .child(field.def.label());
 
         let timed = self.draft.is_none() && !field.def.kind.is_codex_only();

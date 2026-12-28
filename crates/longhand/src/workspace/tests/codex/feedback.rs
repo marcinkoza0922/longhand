@@ -8,6 +8,45 @@ use longhand_core::{
 };
 
 #[gpui::test]
+fn review_is_navigation_and_empty_fields_offer_feedback_at_the_source(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, MouseButton};
+    let (_dir, root, workspace, cx) = setup(cx);
+    let id = slug("mara-voss");
+    workspace.update_in(cx, |ws, window, cx| ws.open_entity(id.clone(), true, window, cx));
+    cx.run_until_parked();
+    let click = |cx: &mut VisualTestContext, name: &'static str| {
+        let point = cx.debug_bounds(name).unwrap().center();
+        cx.simulate_click(point, Modifiers::none());
+        cx.run_until_parked();
+    };
+    click(cx, "sheet-review-");
+    for name in ["review-add-comment", "review-suggest", "review-report", "review-add", "sheet-review-aliases"] {
+        assert!(cx.debug_bounds(name).is_none(), "{name}");
+    }
+    let point = cx.debug_bounds("field-review-aliases").unwrap().center();
+    cx.simulate_mouse_down(point, MouseButton::Right, Modifiers::none());
+    cx.simulate_mouse_up(point, MouseButton::Right, Modifiers::none());
+    cx.run_until_parked();
+    click(cx, "menu-item-Add comment…");
+    cx.simulate_input("Check aliases");
+    cx.simulate_keystrokes("ctrl-enter");
+    cx.run_until_parked();
+    click(cx, "sheet-review-aliases");
+    workspace.update_in(cx, |ws, window, cx| {
+        let Some(Doc::Entity(sheet)) = ws.pane.open.as_ref().map(|o| &o.doc) else { panic!() };
+        sheet.update(cx, |sheet, cx| sheet.reveal_feedback(None, Some(0..1), window, cx));
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("ctrl-alt-m");
+    cx.simulate_input("Check opening");
+    cx.simulate_keystrokes("ctrl-enter");
+    cx.run_until_parked();
+    let rows = Project::open(&root).unwrap().review(Some(&Document::Entry(id))).0;
+    assert!(rows.iter().any(|r| r.title == "Check aliases" && r.locations.first().unwrap().field.as_deref() == Some("aliases")));
+    assert!(rows.iter().any(|r| r.title == "Check opening" && r.locations.first().unwrap().excerpt == "A"));
+}
+
+#[gpui::test]
 fn review_entry_and_field_without_changing_ownership(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     let id = slug("mara-voss");

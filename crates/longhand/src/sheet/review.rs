@@ -170,7 +170,8 @@ impl EntitySheet {
         };
         let id = SharedString::from(format!("sheet-review-{}", key.as_deref().unwrap_or_default()));
         Some(
-            Button::new(id)
+            Button::new(id.clone())
+                .debug_selector(move || id.to_string())
                 .small()
                 .ghost()
                 .label(label)
@@ -189,6 +190,10 @@ impl EntitySheet {
         let weak = cx.weak_entity();
         v_flex()
             .id(SharedString::from(format!("field-review-{key}")))
+            .debug_selector({
+                let key = key.clone();
+                move || format!("field-review-{key}")
+            })
             .flex_none()
             .child(label)
             .children(self.review_count(&key, cx))

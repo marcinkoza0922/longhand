@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::Input;
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
@@ -85,51 +85,11 @@ impl Inspector {
         )
     }
 
-    fn feedback_actions(&self, cx: &mut Context<Self>) -> Div {
-        use crate::sheet::FeedbackAction;
-        use gpui_kit::component::button::ButtonVariants as _;
-        let selection = crate::editor::ProseSelection::shown(cx);
-        let mut actions = h_flex().flex_wrap().gap_1();
-        for action in FeedbackAction::ALL {
-            let key = self.review_field.clone();
-            let enabled = matches!(self.subject, super::Subject::Entity(_))
-                || selection.scene
-                || matches!(action, FeedbackAction::Comment) && selection.comment
-                || matches!(action, FeedbackAction::Suggest) && selection.insertion;
-            actions = actions.child(
-                Button::new(action.label())
-                    .debug_selector(move || match action {
-                        FeedbackAction::Comment => "review-add-comment".into(),
-                        FeedbackAction::Suggest => "review-suggest".into(),
-                        FeedbackAction::Report => "review-report".into(),
-                        FeedbackAction::Add => "review-add".into(),
-                    })
-                    .small()
-                    .ghost()
-                    .label(action.label())
-                    .disabled(!enabled)
-                    .tooltip(if enabled {
-                        action.label()
-                    } else if matches!(action, FeedbackAction::Comment) {
-                        "Place the cursor on a word or select text"
-                    } else {
-                        "Select text in the scene first"
-                    })
-                    .on_click(
-                        cx.listener(move |_, _, _, cx| cx.emit(super::InspectorEvent::Feedback(action, key.clone()))),
-                    ),
-            );
-        }
-        actions
-    }
 
     pub(super) fn feedback_rows(&self, scene: bool, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         use gpui_kit::component::button::ButtonVariants as _;
         use longhand_core::review::{Kind, Outcome, ReviewKey};
         let mut list = v_flex().gap_2();
-        if !scene {
-            list = list.child(self.feedback_actions(cx));
-        }
         if let Some(field) = &self.review_field {
             list = list.child(
                 Button::new("all-entry-feedback")
@@ -264,7 +224,6 @@ impl Inspector {
                     .on_click(|_, window, cx| window.dispatch_action(NextSceneReview.boxed_clone(), cx)));
             sections.push(v_flex().gap_1().child(div().text_sm().child(label)).child(controls).into_any_element());
         }
-        sections.push(self.feedback_actions(cx).into_any_element());
         if let Some(orphaned) = self.render_orphaned_annotations(c, cx) {
             sections.push(orphaned);
         }

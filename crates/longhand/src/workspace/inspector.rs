@@ -290,17 +290,6 @@ impl Workspace {
             }
             InspectorEvent::Create(create) => self.create_for(create, window, cx),
             InspectorEvent::Open(target) => self.go_to(target.clone(), false, window, cx),
-            InspectorEvent::Feedback(action,key)=>{
-                use crate::sheet::FeedbackAction;
-                if !self.entry_feedback(*action,key.clone(),window,cx){
-                    match action{
-                        FeedbackAction::Comment=>self.on_add_comment(&crate::editor::annotations::AddComment,window,cx),
-                        FeedbackAction::Suggest=>self.on_add_suggestion(&crate::editor::annotations::AddSuggestion,window,cx),
-                        FeedbackAction::Report=>self.on_new_finding(&super::NewFinding,window,cx),
-                        FeedbackAction::Add=>self.on_add_to_finding(&super::AddToFinding,window,cx),
-                    }
-                }
-            }
             InspectorEvent::Proofread(row,action)=>self.proofread(row,action,window,cx),
             InspectorEvent::Decide(row,accept)=>self.decide_feedback(row,*accept,window,cx),
             InspectorEvent::Reply(key)=>self.reply_feedback(key.clone(),window,cx),

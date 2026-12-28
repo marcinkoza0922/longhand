@@ -141,7 +141,6 @@ pub struct EntityInfo {
 #[expect(clippy::large_enum_variant, reason = "held one at a time, not in bulk; boxing would only add indirection")]
 #[derive(Debug, Clone, PartialEq)]
 pub enum InspectorEvent {
-    Feedback(crate::sheet::FeedbackAction,Option<String>),
     Decide(Rc<crate::story::issues_view::Row>,bool),
     Proofread(Rc<crate::story::issues_view::Row>,crate::story::issues_view::Proofread),
     Reply(longhand_core::review::ReviewKey),

@@ -345,13 +345,13 @@ scroll buttons move the whole entry, even when a field has focus.
 ### Reviewing an entry
 
 Choose **Review** in the entry header. Its count includes open feedback on
-the entry, its fields and Notes. Right-click a field label for the same
-commands on that field. Click a field’s count to see its feedback. Use
+the entry, its fields and Notes. Click a field’s count to see its feedback. Use
 **Show all** to return to the entry.
 
-Select text in Notes or a text field to comment on those words or suggest
-a replacement. Otherwise, use **Add comment…**, **Suggest change…** or
-**Report issue…** on the focused field or the whole entry. Check the target
+Use the **Story** menu to leave feedback on the entry. Select text in Notes
+or a text field first to target those words. Right-click a field label to
+comment, suggest a change, report an issue or add the field to an issue,
+even when the field has no feedback yet. Check the target
 in the dialog. A proposed field change uses a separate copy of the controls.
 For an entry, edit the proposed values and Notes together. Choose **Suggest**
 to save the suggestion or **Cancel** to discard it.
