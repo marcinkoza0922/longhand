@@ -15,7 +15,7 @@ Keep search and the number of matches beside the title. Put the order
 beside the results count, away from the conditions that change it.
 
 ```text
-Issues   [Search feedback…       ×]    3 items   Order [Newest first ▾]   Report issue…
+Issues   [Search feedback…       ×]    3 items   Order [Newest first ▾]
 
 Filter by   Scope             Type           Author        Status
             [Whole project ▾] [Comments ▾]   [Alex     ▾]  [Closed  ▾]   Clear filters
@@ -27,7 +27,7 @@ Align **Filter by** and **Clear filters** with the fields. Use small,
 quiet labels above compact input frames. Keep the selected value and
 chevron visible at rest. Clicking anywhere in the field opens the choices
 against that field. Keep the page undimmed and the list in place. Reserve
-buttons for actions such as **Report issue…** and **Clear filters**.
+buttons for actions such as **Clear filters**.
 
 - **Scope** and **Author** open searchable lists. Show the parent chapter
   or Codex type alongside duplicate names. Searching here only narrows

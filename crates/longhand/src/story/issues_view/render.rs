@@ -148,22 +148,11 @@ impl IssuesView {
                 .child(if self.model.checking.as_ref().is_some_and(|s|s.done<s.total) {
                     "No matching items so far."
                 } else if empty {
-                    "No open items. Select text in a scene or open a Codex entry to leave feedback."
+                    "No open items. Select text in a scene or open a Codex entry, then choose Story › Report issue…"
                 } else {
                     "No matching items."
                 })
                 .when(!empty,|d|d.child(Button::new("empty-clear").small().label("Clear filters").on_click(cx.listener(|this,_,w,cx|this.clear(w,cx)))))
-                .when(empty, |d| {
-                    d.child(
-                        Button::new("new-issue")
-                            .debug_selector(|| "new-finding".into())
-                            .small()
-                            .label("Report issue…")
-                            .on_click(|_, window, cx| {
-                                window.dispatch_action(crate::workspace::NewFinding.boxed_clone(), cx)
-                            }),
-                    )
-                })
                 .into_any_element();
         }
         let detail = div()
@@ -274,7 +263,6 @@ impl Render for IssuesView {
                             )
                             .child(div().text_sm().text_color(cx.theme().muted_foreground).child(title))
                             .child(self.order_field(cx))
-                            .when(!self.rows.is_empty(),|bar|bar.child(Button::new("report-issue").small().ghost().label("Report issue…").on_click(|_,window,cx|window.dispatch_action(crate::workspace::NewFinding.boxed_clone(),cx)))),
                     )
                     .child(self.filter_bar(compact,self.width<window.rem_size()*21.,cx))
                     .when_some(self.model.checking.as_ref(),|bar,status|{

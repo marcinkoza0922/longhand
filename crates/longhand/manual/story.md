@@ -625,6 +625,9 @@ The count includes every match, even in collapsed groups. In a narrow pane,
 expand **Filters** to change the conditions. Search inside **Scope** or
 **Author** to narrow the choices. Press Escape to cancel a choice.
 
+To report a problem, select the passage in a scene or open the relevant
+Codex entry. Choose **Story › Report issue…**.
+
 Select an item to see its discussion, evidence and locations. Use **Jump to**
 or **Open to the side** beside a location. Press Enter or double-click to
 visit the first available source in scope. In a narrow pane, Enter shows

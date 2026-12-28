@@ -54,8 +54,7 @@ for feedback on a passage. Reading mode supports copying selected text.
   to autosave. Do not offer an ID, type, provenance or schema change in this
   editor. For a suggested name change leave manuscript occurrences alone.
   Keep the writer’s separate [rename workflow](../codex-renaming.md).
-- On the Issues page **More › Report issue…** first picks a target when
-  there is no source selection. On an open issue, **Suggest change…** picks
+- Start a report from a scene or Codex entry. On an open issue, **Suggest change…** picks
   one linked target and preselects the issue. A problem report never
   requires the reviewer to invent a solution.
 
