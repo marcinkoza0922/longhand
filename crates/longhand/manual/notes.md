@@ -7,6 +7,13 @@ Notes and Research both hold pages, folders and files. Use **New research pageâ€
 
 On a Markdown page, you can write a web address like `https://example.test/harbor` or give it a label with `[Harbor map](https://example.test/harbor)`. To reuse the address, write `[Harbor map][map]` and put `[map]: https://example.test/harbor` on its own line. On a plain text page, the brackets stay visible.
 
+## Web reference pages
+<!-- keywords: bookmark, source, URL, observations, offline -->
+
+A bookmark in Notes or Research is a local Markdown page. Its filename gives it its title. You can keep several pages with different titles for the same address.
+
+The page starts with the address as you supplied it and any author, publication or access date you entered. Your observations start empty below those details. You can read and edit the local text offline. Longhand saves the address without visiting the site, looking up a title or downloading a copy.
+
 ## Attachments
 <!-- keywords: reference, recording, linked files -->
 

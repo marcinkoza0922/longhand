@@ -17,6 +17,7 @@ mod codex;
 mod combine;
 mod files;
 mod proofreading;
+mod web;
 
 pub use codex::EntityUses;
 

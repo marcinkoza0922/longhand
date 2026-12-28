@@ -12,6 +12,16 @@ keeps it in project text, and Git history and project archives can retain
 it even after you remove it from the page.
 
 
+Saving a [web reference page](notes.md#web-reference-pages) writes one
+`.md` file in `notes/` or `research/`. The source details live in a fenced
+block at the start of the file. The page needs no separate item record
+or external file permission. Creating or opening it leaves the project
+format and existing files alone.
+
+Older versions may show the block as editable text, include it in Notes
+search and replacement, or treat Research pages as files. Use an updated
+version to maintain the source details.
+
 New projects use **format 13**. Issues live in `issues/` and suggestions in
 `suggestions/`. A text suggestion keeps the original passage alongside
 its current position, so you can check a change even after editing the scene.

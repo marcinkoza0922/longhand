@@ -82,6 +82,12 @@ header. Changing the source leaves earlier quotations and addresses intact.
 Could the ferry leave before lunch?
 ````
 
+Use the filename stem as the sole title. Publish the complete header with
+empty observations in the chosen folder. Stage and sync the file there,
+recheck the folder, role and name reservations, then publish without
+replacing an existing file. Creation needs no format change, item record,
+external grant or network access.
+
 The header fits in 1 MiB including fences, each quotation in 64 KiB and
 each address in 8,192 UTF-8 bytes both before and after browser encoding.
 Older clients may edit, replace or search the raw records or treat Research
