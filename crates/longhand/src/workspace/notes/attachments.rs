@@ -6,7 +6,9 @@ use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, Window
 use longhand_core::items::{ItemPath, links, records::Index};
 
 impl Workspace {
-    pub(in crate::workspace) fn page_menu(&self, page: &NotePath) -> impl IntoElement {
+    pub(in crate::workspace) fn page_menu(&self, page: &NotePath, cx: &Context<Self>) -> impl IntoElement {
+        let workspace = cx.weak_entity();
+        let target = page.clone();
         use gpui_kit::assets::IconName;
         use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
         let focus = self.focus.clone();
@@ -15,10 +17,23 @@ impl Workspace {
         let attachments = self.project.attachments(page).is_ok_and(|items| !items.is_empty());
         let size = self.project.note_file(page).metadata().map_or(0, |meta| meta.len());
         Button::new("page-more").ghost().xsmall().icon(IconName::Ellipsis)
+            .debug_selector(|| "page-more".into())
             .tooltip("More").accessibility_label("More")
-            .dropdown_menu(move |menu, _, _| {
-                let mut menu = menu.action_context(focus.clone())
-                    .menu("Attach file…", Box::new(AttachFile));
+            .dropdown_menu(move |menu, _, cx| {
+                let mut menu = menu.action_context(focus.clone());
+                if let Some(origin) = workspace.upgrade().and_then(|ws| {
+                    let ws = ws.read(cx);
+                    (ws.open_note_path() == Some(&target)).then(|| ws.source_origin(cx, workspace.clone()))?
+                }) {
+                    for (label, open) in [("Open in browser…", true), ("Copy web address", false)] {
+                        let origin = origin.clone();
+                        menu = menu.item(PopupMenuItem::new(label).on_click(move |_, window, cx| {
+                            origin.run_source(open, window, cx);
+                        }));
+                    }
+                    menu = menu.separator();
+                }
+                menu = menu.menu("Attach file…", Box::new(AttachFile));
                 if attachments {
                     menu = menu.menu("Show attachments", Box::new(ShowAttachments));
                 }

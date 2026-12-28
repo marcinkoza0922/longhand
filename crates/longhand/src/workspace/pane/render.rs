@@ -68,7 +68,7 @@ impl Workspace {
     ) -> AnyElement {
         let leads = std::ptr::eq(pane, &self.pane);
         let handle = pane.focus.clone();
-        let content = self.render_doc(pane.open.as_ref(), cx);
+        let content = self.render_doc(pane.open.as_ref(), width, cx);
         let content = self.reading_context(pane, content, window, cx);
         let controls = self.controls(pane, width, window, cx);
         let mut body = div().flex_1().min_h_0().w_full().relative().child(content);
@@ -225,7 +225,7 @@ impl Workspace {
             .when(prose_header, |row| row.child(div().flex_1()))
             .children(navigation)
             .when_some(pane.open.as_ref().and_then(|open| open.note_path()), |row, path| {
-                row.child(self.page_menu(path))
+                row.child(self.page_menu(path, cx))
             })
             .when(!pane.is_saved(), |this| {
                 this.child(

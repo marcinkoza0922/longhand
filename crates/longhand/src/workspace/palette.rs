@@ -27,6 +27,7 @@ impl Workspace {
         self.sync_bottom_panel(cx);
         let selection = self.prose_selection(window, cx);
         let web = self.prose_editor(cx).and_then(|e| e.read(cx).web_target(None, cx));
+        let source = self.bookmark_origin(cx);
         let mut listed: Vec<(Command, Option<&'static str>)> = (commands::all(cx).into_iter())
             .map(|mut command| {
                 if command.name == "workspace::NewScene" && self.creates_scene_immediately(cx) {
@@ -77,6 +78,12 @@ impl Workspace {
                     return;
                 }
                 this.update(cx, |ws, cx| ws.remember_command(command.name, cx)).ok(); // gone with its window
+                if matches!(command.name, "workspace::OpenBookmarkSource" | "workspace::CopyBookmarkSource") {
+                    if let Some(origin) = &source {
+                        origin.run_source(command.name == "workspace::OpenBookmarkSource", window, cx);
+                    }
+                    return;
+                }
                 if matches!(command.name, "scene_editor::CopyWebAddress" | "scene_editor::OpenInBrowser" | "scene_editor::EditWebAddress") {
                     if let Some(target) = &web && let Some(editor) = this.upgrade().and_then(|ws| ws.read(cx).prose_editor(cx)) {
                         editor.update(cx, |e, cx| {
@@ -132,6 +139,7 @@ impl Workspace {
     fn lacks(&self, name: &str, window: &Window, cx: &App) -> Option<&'static str> {
         let target = || self.target(cx);
         let (has, needs) = match name {
+            "workspace::OpenBookmarkSource" | "workspace::CopyBookmarkSource" => (self.has_source(cx), "on an editable bookmark in Notes or Research"),
             "manuscript_view::ShowInFolder" => {
                 use crate::manuscript::ManuscriptDoc;
                 let available = match self.manuscript() {

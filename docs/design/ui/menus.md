@@ -66,6 +66,10 @@ Settings… (`Ctrl+K ,`), Quit (`Ctrl+Q`).
 selection inside a link in an editable Notes or Research body.
 Opening requires confirmation of the serialized destination in a dialog.
 
+**Edit** also offers **Open bookmark source in browser…** and **Copy
+bookmark source address** for the active bookmark. The source row and
+**More** use the same destination review and original spelling for copy.
+
 **Edit.** Undo, Redo, Undo Binder Change, Cut, Copy, Paste (`Ctrl+V`), Paste as
 Plain Text (`Ctrl+Shift+V`), Select All · Find (`Ctrl+F`), Find in Project
 (`Ctrl+Shift+F`), Replace in Project · Quick Note… (`Ctrl+Shift+J`), Next Time ▸

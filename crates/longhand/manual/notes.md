@@ -24,7 +24,9 @@ The address you type and the browser URL after encoding must each fit in 8,192 U
 
 A bookmark in Notes or Research is a local Markdown page. Its filename gives it its title. You can keep several pages with different titles for the same address.
 
-Click the page in the binder or press Enter on its name to write observations. The site’s host appears above the editor. Click it to review the full address, including the spelling you supplied. Choose **Copy web address**, **Open in browser** or **Cancel**. Opening the page itself keeps you in Longhand.
+Click the page in the binder or press Enter on its name to write observations. Above the editor, choose **Open in browser…** or click the host in a narrow pane. Check the host and scroll through the selectable **Browser address** and **Original address** when the spelling differs. Choose **Open in browser** or press Enter to send the reviewed address to the default handler. Longhand gets no confirmation of delivery or page load. Press Escape or choose **Cancel** to close the review.
+
+Choose **Copy web address** in the review or under **More** to copy the supplied address as plain text, even offline. **More** also offers **Open in browser…**. If nothing opens, paste the address into your browser later. These actions use the bookmark source even when the cursor is on a different [web address](#web-addresses) in your observations.
 
 To keep your draft in view, select the bookmark in **Go to anything…** and press {picker::PickToSide}. Click either pane to work there. Each keeps its own cursor and navigation history. [Focus mode](appearance.md#focus-mode) hides the source row while you write.
 

@@ -91,13 +91,13 @@ impl Workspace {
     }
 
     /// What a pane shows.
-    pub(super) fn render_doc(&self, open: Option<&OpenDoc>, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_doc(&self, open: Option<&OpenDoc>, width: Pixels, cx: &mut Context<Self>) -> AnyElement {
         match open.map(|open| &open.doc) {
             Some(Doc::Scene(editor)) => self.scene_with_reminder(editor, cx),
             Some(Doc::Entity(sheet)) => sheet.clone().into_any_element(),
             Some(Doc::Note(note)) => {
                 let note = match note {
-                    NoteDoc::Text(editor) => self.note_body(editor, cx),
+                    NoteDoc::Text(editor) => self.note_body(editor, width, cx),
                     NoteDoc::Fields { sheet, .. } => sheet.clone().into_any_element(),
                 };
                 div().size_full().key_context(NOTE_CONTEXT).child(note).into_any_element()
@@ -122,7 +122,7 @@ impl Workspace {
         }
     }
 
-    fn note_body(&self, editor: &Entity<SceneEditor>, cx: &mut Context<Self>) -> AnyElement {
+    fn note_body(&self, editor: &Entity<SceneEditor>, width: Pixels, cx: &mut Context<Self>) -> AnyElement {
         let body = editor.read(cx);
         let source = body.page_base.as_ref().and_then(|base| base.bookmark());
         let Some(page) = source.filter(|_| !self.in_focus_mode() && !body.repairing_page) else {
@@ -138,43 +138,17 @@ impl Workspace {
                 .ghost()
                 .small()
                 .max_w_full()
-                .label(host.clone())
+                .label(if width < px(360.) { host.clone() } else { format!("Open in browser…   {host}") })
                 .accessibility_label(format!("Open in browser… {host}"))
                 .tooltip("Open in browser…")
                 .on_click(cx.listener(move |ws, _, window, cx| {
-                    ws.review_source(id, window, cx);
+                    ws.open_source(id, window, cx);
                 })));
         v_flex().size_full().child(row)
             .child(div().flex_1().min_h_0().child(editor.clone()))
             .into_any_element()
     }
 
-    fn review_source(&self, id: EntityId, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(editor) = self.prose_editor(cx).filter(|e| e.entity_id() == id) else { return };
-        let body = editor.read(cx);
-        let Some(page) = body.page_base.as_ref().and_then(|base| base.bookmark()) else { return };
-        let revision = body.bookmark_revision();
-        let generation = self.web_generation.get();
-        let workspace = cx.weak_entity();
-        let address = page.address().clone();
-        let expected = address.clone();
-        let live = move |cx: &App| {
-            let ws = workspace.upgrade()?;
-            let ws = ws.read(cx);
-            if !ws.is_web_page(id, generation, cx) {
-                return None;
-            }
-            let editor = ws.prose_editor(cx)?;
-            let body = editor.read(cx);
-            let current = body.page_base.as_ref()?.bookmark()?.address();
-            if body.bookmark_revision() != revision || current != &expected {
-                return None;
-            }
-            ws.project.check_note_on_disk(ws.open_note_path()?).ok()?;
-            Some(current.clone())
-        };
-        crate::editor::web::review::review_address(address, live, window, cx);
-    }
 }
 
 impl Render for Workspace {

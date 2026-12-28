@@ -4,6 +4,10 @@
 link in the palette. Use Menu or Shift+F10 in a Notes or Research link,
 even with marks hidden. A selection must fit inside one link.
 
+**Open bookmark source in browser…** and **Copy bookmark source address**
+are bindable without default keys. They use the active bookmark even when
+the caret is inside a link in its observations.
+
 There are three keymap presets: **Standard** (CUA-style), **Helix** and
 **Vim**. They are defined in TOML files and can be overridden per user.
 

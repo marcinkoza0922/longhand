@@ -152,14 +152,14 @@ pub(crate) fn review_address<T: Render>(
                     .debug_selector(|| "web-host".into())
                     .child(address.ascii_host().to_owned()),
             )
-            .child("Browser address")
+            .child(div().debug_selector(|| "browser-address".into()).child("Browser address"))
             .child(
                 Textarea::new(&browser)
                     .readonly(true)
                     .aria_label("Browser address"),
             );
         if let Some(original) = &original {
-            body = body.child("Original address").child(
+            body = body.child(div().debug_selector(|| "original-address".into()).child("Original address")).child(
                 Textarea::new(original)
                     .readonly(true)
                     .aria_label("Original address"),

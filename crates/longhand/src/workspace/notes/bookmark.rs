@@ -6,7 +6,7 @@ use longhand_core::items::Section;
 use longhand_core::note::{NotePath, web::{Bookmark, Excerpt, Source}};
 use longhand_core::{Error, Result};
 
-use super::{NoteDoc, Workspace};
+use super::{CopyBookmarkSource, NoteDoc, OpenBookmarkSource, Workspace};
 use crate::editor::SceneEditor;
 use crate::workspace::Doc;
 
@@ -18,14 +18,25 @@ pub enum Change {
 
 /// Keep the proposal on failure. A successful submission consumes its origin,
 /// even when it was a no-op.
+#[derive(Clone)]
 pub struct Origin {
-    workspace: EntityId,
+    owner: WeakEntity<Workspace>,
     generation: u64,
     path: NotePath,
     editor: Entity<SceneEditor>,
     revision: u64,
     page: Bookmark,
     submitted: bool,
+}
+
+impl Origin {
+    pub(in crate::workspace) fn run_source(&self, open: bool, window: &mut Window, cx: &mut App) {
+        self.owner.update(cx, |ws, cx| ws.use_source(self, open, window, cx)).ok(); // The window may have closed.
+    }
+    fn live_address(&self, cx: &App) -> Option<longhand_core::web::WebAddress> {
+        let workspace = self.owner.upgrade()?;
+        workspace.read(cx).checked_bookmark_source(self, workspace.entity_id(), cx)
+    }
 }
 
 fn stale() -> Error {
@@ -41,12 +52,16 @@ impl Workspace {
     }
 
     pub fn bookmark_origin(&self, cx: &Context<Self>) -> Option<Origin> {
+        self.source_origin(cx, cx.weak_entity())
+    }
+
+    pub(super) fn source_origin(&self, cx: &App, owner: WeakEntity<Workspace>) -> Option<Origin> {
         let open = self.pane.open.as_ref()?;
         let Doc::Note(NoteDoc::Text(editor)) = &open.doc else { return None };
         let path = open.note_path()?;
         let body = editor.read(cx);
         Some(Origin {
-            workspace: cx.entity_id(),
+            owner,
             generation: self.web_generation.get(),
             path: path.clone(),
             editor: editor.clone(),
@@ -56,10 +71,15 @@ impl Workspace {
         })
     }
 
-    fn check_origin(&self, origin: &Origin, cx: &Context<Self>) -> Result<String> {
+    fn checked_bookmark_source(&self, origin: &Origin, id: EntityId, cx: &App) -> Option<longhand_core::web::WebAddress> {
+        self.check_origin(origin, id, cx).ok()?;
+        longhand_core::web::WebAddress::parse(&origin.page.source().url).ok()
+    }
+
+    fn check_origin(&self, origin: &Origin, id: EntityId, cx: &App) -> Result<String> {
         let body = origin.editor.read(cx);
         let base = body.page_base.as_ref().ok_or_else(stale)?;
-        if origin.submitted || origin.workspace != cx.entity_id()
+        if origin.submitted || origin.owner.entity_id() != id
             || !self.is_web_page(origin.editor.entity_id(), origin.generation, cx)
             || self.open_note_path() != Some(&origin.path)
             || body.bookmark_revision() != Some(origin.revision)
@@ -72,8 +92,47 @@ impl Workspace {
         Ok(expected)
     }
 
+    pub(in crate::workspace) fn has_source(&self, cx: &App) -> bool {
+        !self.in_reading_mode() && self.prose_editor(cx).is_some_and(|editor| {
+            let body = editor.read(cx);
+            body.bookmark_revision().is_some() && body.page_base.as_ref().is_some_and(|base| base.bookmark().is_some())
+        })
+    }
+
+    pub(in crate::workspace) fn open_source(&mut self, id: EntityId, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(origin) = self.bookmark_origin(cx).filter(|origin| origin.editor.entity_id() == id) {
+            self.use_source(&origin, true, window, cx);
+        }
+    }
+
+    pub(super) fn on_open_source(&mut self, _: &OpenBookmarkSource, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(origin) = self.bookmark_origin(cx) {
+            self.use_source(&origin, true, window, cx);
+        }
+    }
+
+    pub(super) fn on_copy_source(&mut self, _: &CopyBookmarkSource, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(origin) = self.bookmark_origin(cx) {
+            self.use_source(&origin, false, window, cx);
+        }
+    }
+
+    pub(in crate::workspace) fn use_source(&mut self, origin: &Origin, open: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let address = self.checked_bookmark_source(origin, cx.entity_id(), cx);
+        let Some(address) = address else {
+            self.report("The bookmark changed. Check the page and try again.".into(), cx);
+            return;
+        };
+        if open {
+            let origin = origin.clone();
+            crate::editor::web::review::review_address(address, move |cx| origin.live_address(cx), window, cx);
+        } else {
+            cx.write_to_clipboard(ClipboardItem::new_string(address.supplied().to_owned()));
+        }
+    }
+
     pub fn save_bookmark(&mut self, origin: &mut Origin, change: &Change, cx: &mut Context<Self>) -> Result<()> {
-        self.check_origin(origin, cx)?;
+        self.check_origin(origin, cx.entity_id(), cx)?;
         let page = &origin.page;
         let revised = match change {
             Change::Source(source) => page.with_source(source)?,
@@ -95,7 +154,7 @@ impl Workspace {
         if !self.save_to_leave(cx) {
             return Err(Error::Invalid("Couldn't save the observations. Check the file and retry.".into()));
         }
-        let expected = self.check_origin(origin, cx)?;
+        let expected = self.check_origin(origin, cx.entity_id(), cx)?;
         if self.project.note(&origin.path).is_none_or(|note| note.prose() != origin.editor.read(cx).text_str()) {
             return Err(stale());
         }
@@ -105,7 +164,7 @@ impl Workspace {
             self.schedule_commit(cx);
             return Err(error);
         }
-        if self.check_origin(origin, cx)? != expected {
+        if self.check_origin(origin, cx.entity_id(), cx)? != expected {
             return Err(stale());
         }
         self.project.write_bookmark(&origin.path, &expected, revised)?;

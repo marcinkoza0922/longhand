@@ -131,6 +131,8 @@ pub const MENUS: &[Menu] = &[
                 label: "Web Links",
                 items: &[cmd("Open in browser…", "scene_editor::OpenInBrowser"), cmd("Copy web address", "scene_editor::CopyWebAddress"), cmd("Edit web address…", "scene_editor::EditWebAddress")],
             },
+            cmd("Open bookmark source in browser…", "workspace::OpenBookmarkSource"),
+            cmd("Copy bookmark source address", "workspace::CopyBookmarkSource"),
             SEP,
             cmd("Find", "workspace::Find"),
             cmd("Find in Project", "workspace::FindInProject"),

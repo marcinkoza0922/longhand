@@ -7,7 +7,7 @@ file inside, even if you rename the folder. For a single file you can
 send or back up, [export a project archive](export.md#project-archives).
 Web addresses in Notes and Research can contain private query strings,
 such as access tokens. Check the full address before sharing. **Copy web
-address** includes the query string on your clipboard. Saving the page
+address** and **Copy bookmark source address** include the query string on your clipboard. Saving the page
 keeps it in project text, and Git history and project archives can retain
 it even after you remove it from the page.
 

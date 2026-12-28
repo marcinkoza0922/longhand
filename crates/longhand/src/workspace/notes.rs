@@ -36,6 +36,8 @@ actions!(
         NewPage,
         NewResearchPage,
         AddWebPage,
+        OpenBookmarkSource,
+        CopyBookmarkSource,
         PasteWebAddress,
         AttachFile,
         ShowAttachments,
@@ -58,7 +60,6 @@ actions!(
 pub(super) const NOTE_CONTEXT: &str = "Note";
 
 const NAME_DETAIL: &str = "Name (the file's name too)";
-
 mod proofreading;
 pub(crate) mod bookmark;
 
@@ -80,6 +81,8 @@ impl Workspace {
             .on_action(cx.listener(Self::on_new_page))
             .on_action(cx.listener(Self::on_new_research_page))
             .on_action(cx.listener(Self::on_add_web_page))
+            .on_action(cx.listener(Self::on_open_source))
+            .on_action(cx.listener(Self::on_copy_source))
             .on_action(cx.listener(Self::on_paste_web_address))
             .on_action(cx.listener(Self::on_quick_note))
             .on_action(cx.listener(Self::on_send_selection))
@@ -92,7 +95,6 @@ impl Workspace {
     }
 
     // ---- Opening ----------------------------------------------------------
-
     pub(super) fn open_note(&mut self, path: NotePath, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.visit_note(path, super::open::Arrival::Remember(focus), window, cx);
     }
@@ -176,7 +178,6 @@ impl Workspace {
         ty.fields.retain(|field| !NOTE_KEYS.contains(&field.key.as_str()));
         Some(ty)
     }
-
 
     fn on_note_event(
         &mut self,
