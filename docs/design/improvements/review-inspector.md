@@ -1,6 +1,6 @@
 # A quieter Review inspector
 
-**Implementation specification · planned · baseline `c1674eda`**
+**Implemented · baseline `c1674eda`**
 
 Implement all four steps in order. Follow [AGENTS.md](../../../AGENTS.md),
 the [style guide](../ui/style-guide.md), [audit](../ui/style-audit.md)

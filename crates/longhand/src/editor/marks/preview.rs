@@ -116,7 +116,7 @@ impl SceneEditor {
         }
     }
 
-    fn mark_annotation(&self, mark: &Mark) -> Option<&longhand_core::annotation::Annotation> {
+    pub(super) fn mark_annotation(&self, mark: &Mark) -> Option<&longhand_core::annotation::Annotation> {
         self.annotations.annotations.iter().find_map(|(a, r)| {
             (r == Some(&mark.range)
                 && !a.is_reply()

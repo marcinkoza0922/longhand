@@ -356,7 +356,7 @@ in the dialog. A proposed field change uses a separate copy of the controls.
 For an entry, edit the proposed values and Notes together. Choose **Suggest**
 to save the suggestion or **Cancel** to discard it.
 
-Review the proposed values in the inspector or choose **Show in Issues**.
+Open **Suggestions** in the inspector and select a row to compare the proposed values. Choose **Show in Issues** to open the same item there.
 **Accept** applies the changes together. If a proposed value has changed,
 review the source and make a fresh suggestion. **Reject** closes the
 suggestion. A proposed name change leaves manuscript wording for the

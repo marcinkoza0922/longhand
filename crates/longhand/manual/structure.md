@@ -286,9 +286,9 @@ The inspector shows the details of what is open. It starts closed in the corkboa
   - **Mentioned in this scene**: the Codex entries the prose names, grouped by top-level type, with how often. Long lists show the top entries first with **Show all**. Click one to open it.
   - **Ambiguous names**: names that more than one entry uses, which aren't linked automatically. See [The Codex](codex.md).
   - **Events shown** and **Based on this scene** list the events the scene depicts and what uses it as a source. **Based on this scene** stays collapsed until you open it or an item becomes stale.
-- **Review** shows feedback on this scene. Use the **Story** menu or the [editorial toolbar](annotations.md#comments-and-suggestions) to add feedback. Choose **Show in Issues** to see the discussion and decisions. For feedback across scenes, open [Issues](story.md#issues).
-  - **Orphaned** and **Issues** appear first when present, so problems stay at the top. Click an issue passage to go to its text; one whose text is gone has **Place at selection**.
-  - **Comments & suggestions**, **Previous edits** and **Closed** list the scene's annotations (**Previous edits** and **Closed** start collapsed). See [comments and suggestions](annotations.md#comments-and-suggestions).
+- **Review** shows the scene’s review status and feedback. Choose **Mark scene reviewed**, **Reopen review** or **Next scene**. Use the **Story** menu or the [editorial toolbar](annotations.md#comments-and-suggestions) to add feedback.
+  - Select an item to see its discussion and actions. An issue with several passages appears once. Under **Unplaced**, select the replacement text in the editor and choose **Place at selection**.
+  - **Spelling**, **Grammar**, **Previous edits** and **Resolved** start folded. Open a heading to see its items. For feedback across scenes, open [Issues](story.md#issues).
 
 **For a section (act, part or chapter):** its level, rolled-up word count, editable **Synopsis**, **Author** override, and threads.
 

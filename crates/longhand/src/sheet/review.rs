@@ -121,6 +121,21 @@ impl EntitySheet {
         }
     }
 
+    /// The inspector has focus. Read the selection in the original slot
+    /// directly instead of inferring the target from the focused control.
+    pub(crate) fn placement_target(&self,slot:&TextSlot,cx:&App)->Option<Target>{
+        let range=match slot{
+            TextSlot::Notes=>self.body.read(cx).passage_range(cx),
+            TextSlot::Field(key) if key=="name"=>self.name.read(cx).selected_range(),
+            TextSlot::Field(key)=>match &self.fields.iter().find(|f|&f.def.key==key)?.control{
+                Control::Line(input)=>input.read(cx).selected_range(),
+                Control::Long(input)=>input.read(cx).selected_range(),
+                Control::Choice(_) | Control::Bool | Control::List(_) | Control::RefSelect(_) | Control::Ref=>return None,
+            },
+        };
+        (!range.is_empty()).then(||Target::EntryText(self.id().clone(),slot.clone(),range))
+    }
+
     pub(crate) fn review_target(&self, window: &Window, cx: &App, suggest: bool) -> Target {
         let id = self.id().clone();
         let body = self.body.read(cx);

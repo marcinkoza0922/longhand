@@ -38,7 +38,6 @@ pub enum Empty {
     Mentions,
     /// An entry that no scene names.
     MentionedIn,
-    Comments,
 }
 
 /// How much room the place has.
@@ -68,7 +67,7 @@ const GO_TO_SCENE: (&str, &str) = ("Go to scene…", "picker::Scenes");
 
 impl Empty {
     #[cfg(test)]
-    const ALL: [Self; 14] = [
+    const ALL: [Self; 13] = [
         Self::Editor,
         Self::Timeline,
         Self::NothingDated,
@@ -82,7 +81,6 @@ impl Empty {
         Self::Inspector,
         Self::Mentions,
         Self::MentionedIn,
-        Self::Comments,
     ];
 
     fn content(self) -> Content {
@@ -152,11 +150,6 @@ impl Empty {
                 text: "No scenes mention this entry yet.",
                 buttons: &[],
                 manual: "codex.md#links-in-the-manuscript",
-            },
-            Self::Comments => Content {
-                text: "No open comments or suggestions. Place the cursor on a word or select text to add a comment.",
-                buttons: &[("Add comment…", "scene_editor::AddComment")],
-                manual: "annotations.md#comments-and-suggestions",
             },
         }
     }

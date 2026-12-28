@@ -601,6 +601,11 @@ one](keyboard.md#changing-keys).
 
 ### Reviewing feedback
 
+For one scene or entry, open **Review** in the inspector. Select an item
+under **Issues** to see its passages, evidence and replies. Choose
+**Show in Issues** to continue on the project page.
+
+
 Open **Issues** ({workspace::OpenIssues}) from **Story** or the fixed
 **Editorial** row below the binder. Its count includes your open comments,
 issues and suggestions. The page also lists stale entries and story items and available

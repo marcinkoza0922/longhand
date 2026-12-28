@@ -1,0 +1,67 @@
+//! Keyboard and pointer access to Review across document changes.
+use super::*;
+use crate::inspector::AnnotationList;
+use longhand_core::{
+    annotation::{Annotation, Kind, SceneAnnotations, Status},
+    review::ReviewKey,
+};
+
+#[gpui::test]
+fn folds_are_independent_and_reveal_opens_one_detail(cx: &mut TestAppContext) {
+    let (inspector, cx, events) = setup(cx, Subject::Scene(scene("quay", "Quay")));
+    let mut notes = SceneAnnotations::default();
+    let mark = |kind| Annotation::new(kind, "reader");
+    let text = "Here we are.";
+    notes.add(mark(Kind::Comment), Some(0..4), text);
+    notes.add(mark(Kind::Suggestion), Some(5..7), text);
+    let closed = notes.add(mark(Kind::Comment), Some(8..11), text);
+    notes.set_status(&closed, Status::Resolved);
+    let mut list = AnnotationList::new(&notes, text);
+    list.open[0].id = "comment".into();
+    list.open[1].id = "suggestion".into();
+    list.closed[0].id = "closed".into();
+    let refresh = |cx: &mut VisualTestContext| {
+        inspector.update(cx, |i, cx| i.set_annotations(Some(list.clone()), cx));
+        redraw(cx);
+    };
+    click(cx, "inspector-tab-review");
+    refresh(cx);
+    assert!(cx.debug_bounds("annotation-closed").is_none());
+    focus_inspector(&inspector, cx);
+    press(cx, "enter");
+    redraw(cx);
+    assert!(cx.debug_bounds("annotation-comment").is_none());
+    assert!(cx.debug_bounds("annotation-suggestion").is_some());
+    click(cx, "review-Suggestions");
+    redraw(cx);
+    assert!(cx.debug_bounds("annotation-suggestion").is_none());
+    click(cx, "inspector-tab-story");
+    click(cx, "inspector-tab-review");
+    refresh(cx);
+    assert!(cx.debug_bounds("annotation-comment").is_none());
+    inspector.update(cx, |i, cx| {
+        i.reveal_review(&ReviewKey::Scene(slug("quay"), "comment".into()), cx)
+    });
+    redraw(cx);
+    assert!(cx.debug_bounds("annotation-comment").is_some());
+    assert!(cx.debug_bounds("annotation-suggestion").is_none());
+    click(cx, "review-Suggestions");
+    redraw(cx);
+    let point = cx.debug_bounds("annotation-suggestion").unwrap().center();
+    cx.simulate_click(point, Modifiers::none());
+    redraw(cx);
+    assert!(cx.debug_bounds("review-detail").is_some());
+    assert!(matches!(
+        last_event(&events),
+        InspectorEvent::TabChanged(InspectorTab::Review)
+    ));
+    show(&inspector, Subject::Scene(scene("other", "Other")), cx);
+    inspector.update(cx, |i, cx| i.set_annotations(None, cx));
+    redraw(cx);
+    assert!(cx.debug_bounds("review-Comments").is_none());
+    assert!(cx.debug_bounds("review-detail").is_none());
+    show(&inspector, Subject::Scene(scene("quay", "Quay")), cx);
+    refresh(cx);
+    assert!(cx.debug_bounds("annotation-closed").is_none());
+    assert!(cx.debug_bounds("annotation-comment").is_some());
+}

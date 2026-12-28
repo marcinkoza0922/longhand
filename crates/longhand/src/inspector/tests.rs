@@ -416,4 +416,5 @@ fn goals_parse_as_whole_numbers() {
 }
 
 mod story;
+mod review;
 mod tabs;

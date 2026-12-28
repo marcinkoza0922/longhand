@@ -1,7 +1,7 @@
 //! Issues document. The workspace supplies snapshots and handles all writes.
 
 mod detail;
-pub(crate) use detail::{copy_original, decision_buttons, text_preview};
+pub(crate) use detail::{decision_buttons, text_preview};
 mod checks;
 pub(crate) use checks::{Proofread,check_buttons};
 mod filters;

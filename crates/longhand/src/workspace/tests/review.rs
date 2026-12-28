@@ -16,6 +16,7 @@ use crate::workspace::{AUTOSAVE_DELAY, Workspace};
 use longhand_core::review::{Outcome, ReviewKey};
 use std::rc::Rc;
 mod workflow;
+mod inspector;
 
 const MARA: &str = "codex/characters/mara-voss.md";
 const MARA_TEXT: &str =

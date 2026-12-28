@@ -37,6 +37,8 @@ mod editing;
 mod finding;
 mod form;
 mod render;
+mod groups;
+mod review;
 mod section_threads;
 mod story;
 mod subjects;
@@ -141,6 +143,9 @@ pub struct EntityInfo {
 #[expect(clippy::large_enum_variant, reason = "held one at a time, not in bulk; boxing would only add indirection")]
 #[derive(Debug, Clone, PartialEq)]
 pub enum InspectorEvent {
+    Jump(Rc<crate::story::issues_view::Row>,usize),
+    PlaceEntry(longhand_core::review::ReviewKey),
+    MarkCurrent(Rc<crate::story::issues_view::Row>),
     Decide(Rc<crate::story::issues_view::Row>,bool),
     Proofread(Rc<crate::story::issues_view::Row>,crate::story::issues_view::Proofread),
     Reply(longhand_core::review::ReviewKey),
@@ -262,6 +267,7 @@ pub struct Inspector {
     /// The open scene's annotations, when a scene is shown.
     annotations: Option<AnnotationList>,
     review_field:Option<String>,
+    review:review::Review,
     scene_review: Option<longhand_core::stats::revision::ReviewState>,
     comparisons:HashMap<String,longhand_core::diff::Diff>,
     feedback: Vec<Rc<crate::story::issues_view::Row>>,
@@ -333,6 +339,7 @@ impl Inspector {
             more,
             annotations: None,
             review_field:None,
+            review:review::Review::default(),
             scene_review: None,
             comparisons:Default::default(),
             feedback: Vec::new(),
@@ -340,30 +347,6 @@ impl Inspector {
             next_stop: 0,
             _subscriptions: subscriptions,
         }
-    }
-
-    /// Show a subject. Called whenever the open item or the project changes;
-    /// for the same scene, inputs the writer is editing keep their text.
-    pub(crate) fn set_scene_review(&mut self, state: Option<longhand_core::stats::revision::ReviewState>) {
-        self.scene_review = state;
-    }
-
-    pub(crate) fn set_review_field(&mut self,field:Option<String>,cx:&mut Context<Self>){
-        self.review_field=field;
-        cx.notify();
-    }
-    pub(crate) fn set_comparisons(&mut self, comparisons:HashMap<String,longhand_core::diff::Diff>){
-        self.comparisons=comparisons;
-    }
-
-    #[cfg(test)]
-    pub(crate) fn saved_feedback_rows(&self) -> &[Rc<crate::story::issues_view::Row>] {
-        &self.feedback
-    }
-
-    pub fn set_feedback(&mut self, rows: Vec<Rc<crate::story::issues_view::Row>>, cx:&mut Context<Self>){
-        self.feedback=rows;
-        cx.notify();
     }
 
     pub fn set_subject(&mut self, subject: Subject, cards: Cards, window: &mut Window, cx: &mut Context<Self>) {
@@ -381,6 +364,8 @@ impl Inspector {
         }
         if !same {
             self.review_field=None;
+            self.review.reset();
+            self.annotations=None;
             self.draft = None;
             self.all_facts = false;
             self.expanded_facts.clear();
@@ -412,6 +397,9 @@ impl Inspector {
                 } else {
                     self.status.focus_handle(cx).focus(window, cx);
                 }
+            }
+            Subject::Scene(_) | Subject::Entity(_) if self.tab==InspectorTab::Review=>{
+                self.review.first_handle().unwrap_or(&self.focus).focus(window,cx);
             }
             Subject::Scene(_) | Subject::Section(_) | Subject::Entity(_) | Subject::Record(_) | Subject::Finding(_) => {
                 if self.next_stop > 0

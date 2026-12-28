@@ -68,7 +68,7 @@ fn word_at_caret_enables_comments_and_selection_enables_cutting(cx: &mut TestApp
     cx.simulate_keystrokes("ctrl-2");
     select(&editor, 2..3, cx);
     check_menus(&app, true, true, cx);
-    click("empty-scene_editor::AddComment", cx);
+    click("editorial-comment", cx);
     assert!(dialog(cx));
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();

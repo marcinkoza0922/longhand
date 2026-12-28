@@ -10,7 +10,7 @@ use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::issue::{IssueKind, IssueStatus};
 
-use super::render::{SectionOpts, section_stack};
+use super::render::section_stack;
 use super::story::Link;
 use super::{Colors, Inspector, InspectorEvent, Section};
 use crate::story::colors::{finding_color, finding_icon};
@@ -60,8 +60,7 @@ pub struct ScenePassageRow {
     pub finding: Slug,
     /// Its place among the finding's passages.
     pub passage: usize,
-    pub kind: IssueKind,
-    pub summary: String,
+    pub offset: Option<usize>,
     pub row: PassageRow,
 }
 
@@ -112,7 +111,7 @@ impl Inspector {
         let count = info.passages.len().to_string();
         let passages = self.section(Section::Passages, Some(count), c, cx, |this, cx| {
             let rows: Vec<_> = (info.passages.iter().enumerate())
-                .map(|(ix, row)| this.passage_row(&info.id, ix, None, row, c, cx))
+                .map(|(ix, row)| this.passage_row(&info.id, ix, false, row, c, cx))
                 .collect();
             v_flex().gap_1().children(rows).into_any_element()
         });
@@ -178,42 +177,14 @@ impl Inspector {
         row.child(delete_btn)
     }
 
-    /// The findings with a passage in the open scene, for its subject.
-    pub(super) fn render_scene_findings(
-        &mut self,
-        findings: &[ScenePassageRow],
-        c: Colors,
-        cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
-        if findings.is_empty() {
-            return None;
-        }
-        let opts = SectionOpts {
-            detail: Some(findings.len().to_string()),
-            tooltip: Some("Open issues with a passage in this scene"),
-            alert: true,
-            expand_when_alert: true,
-        };
-        Some(self.section_with(Section::Findings, opts, c, cx, |this, cx| {
-            let rows: Vec<_> = (findings.iter())
-                .map(|f| {
-                    let key=longhand_core::review::ReviewKey::Issue(f.finding.clone());
-                    v_flex().child(this.passage_row(&f.finding, f.passage, Some((f.kind, &f.summary)), &f.row, c, cx))
-                        .child(Button::new(SharedString::from(format!("issue-{}-{}",f.finding,f.passage))).xsmall().ghost().label("Show in Issues").on_click(cx.listener(move |_,_,_,cx|cx.emit(InspectorEvent::ShowInIssues(key.clone())))))
-                })
-                .collect();
-            v_flex().gap_1().children(rows).into_any_element()
-        }))
-    }
-
     /// A passage: click, Enter or Space goes to it. In a scene's own list
-    /// (`finding`: its kind and summary) one without a place has a button
+    /// one without a place has a button
     /// that places it.
-    fn passage_row(
+    pub(super) fn passage_row(
         &mut self,
         id: &Slug,
         ix: usize,
-        finding: Option<(IssueKind, &str)>,
+        local: bool,
         row: &PassageRow,
         c: Colors,
         cx: &mut Context<Self>,
@@ -221,15 +192,7 @@ impl Inspector {
         let handle = self.next_stop(cx);
         let stop = self.next_stop;
         let selector = format!("passage-{id}-{ix}");
-        let title = match finding {
-            Some((kind, summary)) => h_flex()
-                .items_start()
-                .gap_1p5()
-                .text_sm()
-                .child(div().flex_none().pt(px(2.)).child(Icon::new(finding_icon(kind)).xsmall().text_color(finding_color(cx))))
-                .child(div().flex_1().min_w_0().line_clamp(3).child(summary.to_owned())),
-            None => h_flex().text_sm().font_medium().child(div().min_w_0().truncate().child(row.scene.clone())),
-        };
+        let title = (!local).then(|| h_flex().text_sm().font_medium().child(div().min_w_0().truncate().child(row.scene.clone())));
         let state = match row.place {
             PassagePlace::Placed if row.changed => Some("changed since"),
             PassagePlace::Placed => None,
@@ -237,7 +200,7 @@ impl Inspector {
             PassagePlace::NoScene => Some("changed since: its scene was deleted"),
         };
         let open = (id.clone(), ix);
-        let place = (finding.is_some() && row.place != PassagePlace::Placed).then(|| {
+        let place = (local && row.place != PassagePlace::Placed).then(|| {
             let (id, selector) = (id.clone(), format!("place-passage-{id}-{ix}"));
             div().px_1().debug_selector(move || selector).child(
                 Button::new(("place-passage", stop))
@@ -262,8 +225,8 @@ impl Inspector {
             .cursor_pointer()
             .hover(|s| s.bg(c.hover))
             .focus(|s| s.border_color(c.ring))
-            .child(title)
-            .child(div().text_sm().line_clamp(3).child(format!("“{}”", row.quote.trim())))
+            .children(title)
+            .child(div().text_sm().child(format!("“{}”", row.quote.trim())))
             .when(!row.note.is_empty(), |this| this.child(div().text_xs().text_color(c.muted).child(row.note.clone())))
             .children(state.map(|state| h_flex().gap_1().text_xs().text_color(c.warning).child("●").child(state)))
             .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {

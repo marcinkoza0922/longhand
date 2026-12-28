@@ -90,7 +90,15 @@ pub enum ProseKind {
     Formatted,
 }
 
+#[derive(Clone,Debug,PartialEq)]
+pub enum ReviewMark {
+    Annotation(String),
+    Issue(longhand_core::Slug),
+    Check(longhand_core::language::Diagnostic),
+}
+
 pub enum SceneEditorEvent {
+    Review(ReviewMark),
     /// A change in the separate title field at the top of a scene.
     TitleChanged(String),
     /// The text changed.
@@ -132,7 +140,7 @@ impl SceneEditorEvent {
         match self {
             Self::Changed | Self::SelectionChanged | Self::AnnotationsChanged | Self::DiagnosticsChanged | Self::Focused
             | Self::HeightChanged | Self::BoundaryUp | Self::BoundaryDown => false,
-            Self::TitleChanged(_) | Self::OpenEntity { .. } | Self::Create(_) | Self::AddAlias(..)
+            Self::Review(_) | Self::TitleChanged(_) | Self::OpenEntity { .. } | Self::Create(_) | Self::AddAlias(..)
             | Self::Finding(_) | Self::AddToDictionary(_) | Self::AddToLanguageLexicon(_)
             | Self::IgnoreDiagnostic { .. } => true,
         }
