@@ -62,6 +62,9 @@ Scrivener Project…, Theme… · Add Research… · Export ▸ Manuscript…
 (`Ctrl+Shift+X`), Project Archive… · Settings… (`Ctrl+,`), Project
 Settings… (`Ctrl+K ,`), Quit (`Ctrl+Q`).
 
+**Edit › Web Links** offers **Copy web address** for a single caret or
+selection inside a link in an editable Notes or Research body.
+
 **Edit.** Undo, Redo, Undo Binder Change, Cut, Copy, Paste (`Ctrl+V`), Paste as
 Plain Text (`Ctrl+Shift+V`), Select All · Find (`Ctrl+F`), Find in Project
 (`Ctrl+Shift+F`), Replace in Project · Quick Note… (`Ctrl+Shift+J`), Next Time ▸
@@ -203,7 +206,7 @@ Settled while building it:
 - **A context menu in the editor**, on right-click and on the Menu key:
   the fixes for the diagnostic under the cursor, then annotations, followed by a separate Codex group with
   [Add to Codex and Another name for](../editor/entity-links.md#from-the-prose-to-the-codex)
-  (milestone 20), Link to Entry, Don't Link Here, Go to Entry, then Cut, Copy,
+  (milestone 20), Link to Entry, Don't Link Here, Go to Entry, then a separate web link group on page links, then Cut, Copy,
   Paste, and [Split File](../editor/split-and-merge.md) (milestone 21).
   Items that don't apply where the cursor is are left out.
   Built: `scene_editor::ShowContextMenu` (Menu and Shift+F10 in Standard)

@@ -6,8 +6,13 @@ use longhand_core::markdown::web::{self, Format, Occurrence};
 
 use super::{ProseKind, SceneEditor};
 
+type Origin = (WeakEntity<crate::workspace::Workspace>, std::rc::Rc<std::cell::Cell<u64>>);
+
 #[derive(Default)]
 pub(super) struct Analysis {
+    editor: Option<EntityId>,
+    workspace: Option<Origin>,
+    pub(super) pointer: Option<Point<Pixels>>,
     revision: u64,
     running: bool,
     pending: Option<SharedString>,
@@ -17,8 +22,9 @@ pub(super) struct Analysis {
 }
 
 impl SceneEditor {
-    pub(crate) fn enable_web(&mut self, cx: &mut Context<Self>) {
-        self.web.get_or_insert_default();
+    pub(crate) fn enable_web(&mut self, workspace: Option<Origin>, cx: &mut Context<Self>) {
+        self.web.get_or_insert_default().workspace = workspace;
+        self.web.get_or_insert_default().editor = Some(cx.entity_id());
         self.scan_web(cx);
     }
 
@@ -91,5 +97,104 @@ impl SceneEditor {
     #[cfg(test)]
     pub(crate) fn web_stats(&self) -> (usize, usize) {
         self.web.as_ref().map_or((0, 0), |web| (web.scans, web.hits.len()))
+    }
+}
+
+use gpui_base::input::InputHitArea;
+use super::links::{next_boundary, prev_boundary};
+
+actions!(scene_editor, [CopyWebAddress]);
+
+/// A menu can outlive its selection, editor or project.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct WebTarget {
+    editor: EntityId,
+    generation: u64,
+    revision: u64,
+    selection: (std::ops::Range<usize>, bool),
+    occurrence: Occurrence,
+}
+
+#[derive(Debug, Clone, PartialEq, Action)]
+#[action(namespace = scene_editor, no_json, no_register)]
+pub(super) struct CopyFromMenu(pub WebTarget);
+
+impl SceneEditor {
+    fn character_at(&self, position: Point<Pixels>, cx: &App) -> Option<usize> {
+        let state = self.state.read(cx);
+        let hit = state.hit_test(position)?;
+        let InputHitArea::Text { offset, .. } = hit.area else { return None };
+        if hit.spacer {
+            return None;
+        }
+        let before = prev_boundary(&self.text, offset)..offset;
+        let after = offset..next_boundary(&self.text, offset);
+        [after, before].into_iter().find_map(|range| {
+            let bounds = state.range_to_bounds(&range)?;
+            (!range.is_empty() && bounds.contains(&position) && position.x < bounds.right())
+                .then_some(range.start)
+        })
+    }
+
+    pub(crate) fn web_target(&self, pointer: Option<Point<Pixels>>, cx: &App) -> Option<WebTarget> {
+        let at = match pointer {
+            Some(position) => self.character_at(position, cx)?,
+            None => self.selection(cx).start,
+        };
+        self.web_target_at(at, pointer.is_some(), cx)
+    }
+
+    fn web_target_at(&self, at: usize, character: bool, cx: &App) -> Option<WebTarget> {
+        let web = self.web.as_ref()?;
+        if self.read_only { return None; }
+        let selections = self.state.read(cx).selections();
+        let [selection] = selections.as_slice() else { return None };
+        let range = &selection.0;
+        let index = web.hits.partition_point(|hit| hit.range.start <= at);
+        let hit = web.hits.get(index.checked_sub(1)?)?;
+        if range.start < hit.range.start || range.end > hit.range.end
+            || (character && !hit.range.contains(&at)) {
+            return None;
+        }
+        let generation = match &web.workspace {
+            Some((_, generation)) => generation.get(),
+            None => 0,
+        };
+        Some(WebTarget {
+            editor: web.editor?,
+            generation,
+            revision: web.revision,
+            selection: selection.clone(),
+            occurrence: hit.clone(),
+        })
+    }
+
+    pub(crate) fn copy_web(&self, target: &WebTarget, cx: &mut App) {
+        let Some(web) = &self.web else { return };
+        let Some(ws) = web.workspace.as_ref().and_then(|(ws, _)| ws.upgrade()) else { return };
+        let ws = ws.read(cx);
+        if !ws.is_web_page(target.editor, target.generation, cx) {
+            return;
+        }
+        let Some(path) = ws.open_note_path() else { return };
+        if self.web_target_at(target.occurrence.range.start, true, cx).as_ref() != Some(target)
+            || self.text.as_ref() != self.text(cx)
+            || ws.project.check_note_on_disk(path).is_err() {
+            return;
+        }
+        let supplied = target.occurrence.target.address.supplied();
+        if longhand_core::web::WebAddress::parse(supplied).is_ok() {
+            cx.write_to_clipboard(ClipboardItem::new_string(supplied.to_owned()));
+        }
+    }
+
+    pub(super) fn web_actions(div: Div, cx: &mut Context<Self>) -> Div {
+        div.on_action(cx.listener(|this, _: &CopyWebAddress, window, cx| {
+            if this.text_focused(window, cx) && let Some(target) = this.web_target(None, cx) {
+                this.copy_web(&target, cx);
+            }
+        })).on_action(cx.listener(|this, action: &CopyFromMenu, _, cx| {
+            this.copy_web(&action.0, cx);
+        }))
     }
 }

@@ -126,6 +126,10 @@ pub const MENUS: &[Menu] = &[
             cmd("Paste", "input::Paste"),
             cmd("Paste as Plain Text", "scene_editor::PastePlain"),
             cmd("Select All", "input::SelectAll"),
+            Item::Submenu {
+                label: "Web Links",
+                items: &[cmd("Copy web address", "scene_editor::CopyWebAddress")],
+            },
             SEP,
             cmd("Find", "workspace::Find"),
             cmd("Find in Project", "workspace::FindInProject"),

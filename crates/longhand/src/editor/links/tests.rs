@@ -153,7 +153,7 @@ fn hover(cx: &mut VisualTestContext, at: Point<Pixels>) {
 #[gpui::test]
 fn web_underlines_preserve_codex_links(cx: &mut TestAppContext) {
     let (editor, cx) = editor(cx, "Mara https://a.test");
-    editor.update(cx, |e, cx| e.enable_web(cx));
+    editor.update(cx, |e, cx| e.enable_web(None, cx));
     cx.run_until_parked();
     assert_eq!(styles_on(&editor, cx, 0..4), vec![(true, false, false)]);
     assert_eq!(styles_on(&editor, cx, 5..19), vec![(true, false, false)]);

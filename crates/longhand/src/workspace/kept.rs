@@ -118,6 +118,7 @@ impl Workspace {
     /// now: what was open before, the places to go back to and the document
     /// beside follow. The open one is its command's to see to.
     pub(super) fn documents_moved(&mut self, moved: impl Fn(&BinderRef) -> Option<BinderRef>) {
+        self.web_generation.set(self.web_generation.get() + 1);
         self.kept.follow(&moved);
         self.pane.places.follow(&moved);
         for pane in std::iter::once(&mut self.pane).chain(self.beside.as_deref_mut()) {

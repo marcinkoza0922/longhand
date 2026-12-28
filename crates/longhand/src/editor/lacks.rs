@@ -34,6 +34,7 @@ impl SceneEditor {
             "scene_editor::AddToCodex" | "scene_editor::AddAlias" => {
                 (self.name_for_codex(cx).is_some(), "on a name that isn't in the Codex yet")
             }
+            "scene_editor::CopyWebAddress" => return self.selected_prose(cx).lacks(name),
             "scene_editor::GoToEntity" | "scene_editor::GoToEntityToSide" => (self.target_at(at).is_some_and(|t| t.is_name()), "on a linked name"),
             "scene_editor::AcceptRevisionMark" | "scene_editor::RevertRevisionMark" => {
                 (self.mark_for_command(cx).is_some(), "on a previous edit")

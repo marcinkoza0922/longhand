@@ -49,7 +49,7 @@ mod search;
 mod selection;
 pub(crate) use selection::ProseSelection;
 pub mod revision;
-mod web;
+pub(crate) mod web;
 mod spacing;
 mod style;
 pub(crate) mod suggesting;

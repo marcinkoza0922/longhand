@@ -50,6 +50,10 @@ impl SceneEditor {
     /// The menu's groups, in order; separators go between the ones that
     /// aren't empty.
     pub(super) fn context_menu_groups(&self, cx: &App) -> Vec<Group> {
+        self.groups(None, cx)
+    }
+
+    fn groups(&self, pointer: Option<Point<Pixels>>, cx: &App) -> Vec<Group> {
         let selection = self.state.read(cx).selected_range();
         let at = selection.start;
 
@@ -162,14 +166,27 @@ impl SceneEditor {
         if self.suggesting() && !self.read_only {
             groups.push(self.feedback_menu(prose));
         }
-        groups.extend([notes, codex, edit, scene]);
+        groups.extend([notes, codex]);
+        if let Some(target) = self.web_target(pointer, cx) {
+            groups.push(vec![("Copy web address".into(), Box::new(super::web::CopyFromMenu(target)))]);
+        }
+        groups.extend([edit, scene]);
         groups
     }
 
     /// The menu for where the cursor is.
     pub(super) fn context_menu(&self, cx: &App) -> NativeMenu {
+        Self::build_menu(self.context_menu_groups(cx))
+    }
+
+    pub(super) fn pointer_menu(&self, cx: &App) -> NativeMenu {
+        let pointer = self.web.as_ref().and_then(|web| web.pointer);
+        Self::build_menu(self.groups(pointer, cx))
+    }
+
+    fn build_menu(groups: Vec<Group>) -> NativeMenu {
         let mut menu = NativeMenu::new();
-        for (ix, group) in self.context_menu_groups(cx).into_iter().filter(|g| !g.is_empty()).enumerate() {
+        for (ix, group) in groups.into_iter().filter(|g| !g.is_empty()).enumerate() {
             if ix > 0 {
                 menu = menu.separator();
             }
@@ -206,6 +223,6 @@ impl SceneEditor {
 
     /// Handlers for the menu's own commands.
     pub(super) fn context_menu_actions(div: Div, cx: &mut Context<Self>) -> Div {
-        div.on_action(cx.listener(Self::on_show_context_menu)).on_action(cx.listener(Self::on_apply_fix))
+        Self::web_actions(div, cx).on_action(cx.listener(Self::on_show_context_menu)).on_action(cx.listener(Self::on_apply_fix))
     }
 }

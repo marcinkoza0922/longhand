@@ -220,7 +220,7 @@ impl Project {
         Ok(())
     }
 
-    pub(super) fn check_note_on_disk(&self, path: &NotePath) -> Result<()> {
+    pub fn check_note_on_disk(&self, path: &NotePath) -> Result<()> {
         let note = self.note(path).ok_or_else(|| no_note(path))?;
         check_file_unchanged(
             &crate::fsutil::checked_path(&self.root, &path.to_project())?,

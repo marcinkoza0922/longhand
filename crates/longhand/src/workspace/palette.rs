@@ -26,6 +26,7 @@ impl Workspace {
         // What Review has selected may be older than the project.
         self.sync_bottom_panel(cx);
         let selection = self.prose_selection(window, cx);
+        let web = self.prose_editor(cx).and_then(|e| e.read(cx).web_target(None, cx));
         let mut listed: Vec<(Command, Option<&'static str>)> = (commands::all(cx).into_iter())
             .map(|mut command| {
                 if command.name == "workspace::NewScene" && self.creates_scene_immediately(cx) {
@@ -72,6 +73,12 @@ impl Workspace {
                     return;
                 }
                 this.update(cx, |ws, cx| ws.remember_command(command.name, cx)).ok(); // gone with its window
+                if command.name == "scene_editor::CopyWebAddress" {
+                    if let Some(target) = &web && let Some(editor) = this.upgrade().and_then(|ws| ws.read(cx).prose_editor(cx)) {
+                        editor.update(cx, |e, cx| e.copy_web(target, cx));
+                    }
+                    return;
+                }
                 window.dispatch_action(command.action.boxed_clone(), cx);
             },
             window,

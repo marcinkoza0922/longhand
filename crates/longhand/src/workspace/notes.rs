@@ -60,6 +60,15 @@ const NAME_DETAIL: &str = "Name (the file's name too)";
 mod proofreading;
 
 impl Workspace {
+    pub(crate) fn open_note_path(&self) -> Option<&NotePath> {
+        self.pane.open.as_ref()?.note_path()
+    }
+
+    pub(crate) fn is_web_page(&self, editor: EntityId, generation: u64, cx: &App) -> bool {
+        !self.in_reading_mode() && self.web_generation.get() == generation
+            && self.prose_editor(cx).is_some_and(|e| e.entity_id() == editor)
+    }
+
     /// The notes' commands, on the workspace's root element.
     pub(super) fn note_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         root.on_action(cx.listener(Self::on_new_note))
@@ -134,7 +143,8 @@ impl Workspace {
                 body.set_checker(checker, cx);
             });
         }
-        doc.body(cx).update(cx, |body, cx| body.enable_web(cx));
+        let cx_workspace = (cx.weak_entity(), self.web_generation.clone());
+        doc.body(cx).update(cx, |body, cx| body.enable_web(Some(cx_workspace), cx));
         self.load_note_decisions(&path, &doc, cx);
         self.install_visit(OpenDoc { target, doc: Doc::Note(doc), _subscription: subscription }, arrival, window, cx);
     }

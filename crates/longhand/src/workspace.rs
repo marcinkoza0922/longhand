@@ -52,6 +52,7 @@ pub(super) struct StoryCache {
 }
 pub struct Workspace {
     pub(crate) project: Project,
+    web_generation: Rc<std::cell::Cell<u64>>,
     palette: Entity<crate::color_picker::Palette>,
     binder: Entity<TreeState>,
     binder_rows: std::cell::OnceCell<Rc<binder_panel::RowData>>,
@@ -251,6 +252,7 @@ impl Workspace {
         cx.set_global(restored.marks);
         let mut this = Self {
             project,
+            web_generation: Default::default(),
             binder,
             binder_rows: Default::default(),
             binder_filter,
@@ -360,12 +362,10 @@ impl Workspace {
     pub(crate) fn open_scene_id(&self) -> Option<&Slug> {
         self.pane.open.as_ref().and_then(OpenDoc::scene_id)
     }
-
     /// The prose editor of whatever is open (a scene, an entity sheet).
     fn prose_editor(&self, cx: &App) -> Option<Entity<SceneEditor>> {
         self.pane.open.as_ref().and_then(|open| open.prose(cx))
     }
-
     /// The prose editors in both panes.
     fn prose_editors(&self, cx: &App) -> Vec<Entity<SceneEditor>> {
         self.panes().filter_map(|pane| pane.open.as_ref()?.prose(cx)).collect()
@@ -395,6 +395,7 @@ impl Workspace {
     /// Save everything, remember the UI state and commit. Called when the
     /// app quits or another project replaces this one.
     pub fn shutdown(&mut self, cx: &mut Context<Self>) {
+        self.web_generation.set(self.web_generation.get() + 1);
         self.save_now(cx);
         self.end_session(cx);
         self.persist_ui_state(cx);

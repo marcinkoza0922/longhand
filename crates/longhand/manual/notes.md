@@ -87,6 +87,15 @@ each fit within 8,192 UTF-8 bytes.
 Use **View › Marks › Entry Links** to show or hide these underlines
 alongside Codex links. **Hide All Marks** hides both.
 
+Put the cursor in a link, even on its label or just after the link.
+You can also select text entirely inside one link. Right-click the link
+or press **Show context menu** ({scene_editor::ShowContextMenu}) and choose
+**Copy web address**. Find it under **Edit › Web Links** or search for
+“URL” in the command palette. It works with marks hidden.
+
+The clipboard gets just the address in its original spelling, including
+any private query parameters. Use **Copy** to copy selected text instead.
+
 ## Notes with fields
 <!-- keywords: template, character note, form, draft character -->
 

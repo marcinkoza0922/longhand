@@ -167,6 +167,7 @@ impl Workspace {
         }
         self.swap_panes();
         self.lead_right = !self.lead_right;
+        self.web_generation.set(self.web_generation.get() + 1);
         self.lead_changed(cx);
     }
 

@@ -1,5 +1,9 @@
 # Keymaps
 
+**Copy web address** is bindable without a default key. Search for URL or
+link in the palette. Use Menu or Shift+F10 in a Notes or Research link,
+even with marks hidden. A selection must fit inside one link.
+
 There are three keymap presets: **Standard** (CUA-style), **Helix** and
 **Vim**. They are defined in TOML files and can be overridden per user.
 

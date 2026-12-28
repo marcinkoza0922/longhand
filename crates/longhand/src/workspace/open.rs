@@ -327,6 +327,7 @@ impl Workspace {
     /// Make `item` the open document; the previous one must be saved
     /// ([`Self::may_open`]).
     pub(super) fn set_open(&mut self, item: OpenDoc, cx: &mut Context<Self>) {
+        self.web_generation.set(self.web_generation.get() + 1);
         self.pane.navigation.invalidate();
         self.review_dirty = true;
         let target = item.target.clone();
@@ -371,6 +372,7 @@ impl Workspace {
 
     /// Close the open document, dropping edits that weren't saved.
     pub(super) fn close_open(&mut self, cx: &mut Context<Self>) {
+        self.web_generation.set(self.web_generation.get() + 1);
         self.review_dirty = true;
         self.pane.reading = None;
         self.pane.pending_save = None;

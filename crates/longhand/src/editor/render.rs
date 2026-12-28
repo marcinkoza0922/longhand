@@ -214,7 +214,7 @@ impl Render for SceneEditor {
                                     .text_size(prose_size(cx).0)
                                     .line_height(relative(prose_size(cx).1))
                                     .context_menu(move |menu, _, cx| {
-                                        this.upgrade().map_or(menu, |editor| editor.read(cx).context_menu(cx))
+                                        this.upgrade().map_or(menu, |editor| editor.read(cx).pointer_menu(cx))
                                     }),
                             ).children(pointer),
                         )
@@ -272,7 +272,7 @@ impl Render for SceneEditor {
                             .text_size(prose_size(cx).0)
                             .line_height(relative(prose_size(cx).1))
                             .context_menu(move |menu, _, cx| {
-                                this.upgrade().map_or(menu, |editor| editor.read(cx).context_menu(cx))
+                                this.upgrade().map_or(menu, |editor| editor.read(cx).pointer_menu(cx))
                             })).children(pointer),
                     )
                     // After the editor, so it lays out from this frame's text.

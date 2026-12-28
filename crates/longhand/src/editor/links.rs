@@ -441,10 +441,10 @@ impl SceneEditor {
     }
 }
 
-fn prev_boundary(text: &str, offset: usize) -> usize {
+pub(super) fn prev_boundary(text: &str, offset: usize) -> usize {
     text.get(..offset).and_then(|t| t.char_indices().next_back()).map_or(0, |(i, _)| i)
 }
 
-fn next_boundary(text: &str, offset: usize) -> usize {
+pub(super) fn next_boundary(text: &str, offset: usize) -> usize {
     text.get(offset..).and_then(|t| t.chars().next()).map_or(text.len(), |c| offset + c.len_utf8())
 }

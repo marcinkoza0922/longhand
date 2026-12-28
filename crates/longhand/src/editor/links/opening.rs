@@ -33,6 +33,9 @@ impl SceneEditor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if event.button == MouseButton::Right && let Some(web) = &mut self.web {
+            web.pointer = Some(event.position);
+        }
         if event.button != MouseButton::Left || !event.modifiers.secondary(cx) || !self.visibility.links() {
             return;
         }
