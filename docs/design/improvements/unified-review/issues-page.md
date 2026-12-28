@@ -171,6 +171,9 @@ these keys in a search or reply field.
 
 ## Layout and exceptional states
 
+The [responsive layout plan](issues-layout.md) extends this baseline with a
+source preview and revises the status placement shown in the sketch above.
+
 Use the [style guide](../../ui/style-guide.md). Retain a GPUI view with
 search input and list state, scroll handles, subscriptions and focus.
 Use standard small controls, a virtualized grouped list and independently

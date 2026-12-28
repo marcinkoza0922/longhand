@@ -37,6 +37,7 @@ each assignment focused. Earlier phases supply the contracts for later ones.
 ## Parts
 
 - [Issues page and navigation](issues-page.md) defines the page, inspector, controls, keyboard paths, counts, filters and states.
+- [Responsive Issues layout](issues-layout.md) plans compact corrections and a read-only source preview for wide panes.
 - [Review records](records.md) defines identities, storage, target resolution, threads, decisions and refresh.
 - [Codex and suggestions](suggestions.md) covers human and agent feedback on entries, shared previews, acceptance and conflicts.
 - [Suggesting while typing](suggesting.md) specifies optional editing behavior, including insertion, deletion, undo and safety.
