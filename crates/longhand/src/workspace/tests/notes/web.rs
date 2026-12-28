@@ -2,11 +2,16 @@
 
 use super::*;
 mod recovery;
+mod paste;
 
 const HEADER: &str = "```longhand-web-v1\r\n{ \"url\":\"https://example.test\",\"extra\":42 }\r\n```\r\n";
 const BODY: &str = "[https://example.test/label][missing] https://example.test/map";
 
 fn web_menu(row: &'static str, plus: bool, cx: &mut VisualTestContext) {
+    click_menu(row, plus, "menu-item-Add web page…", cx);
+}
+
+fn click_menu(row: &'static str, plus: bool, item: &'static str, cx: &mut VisualTestContext) {
     let bounds = cx.debug_bounds(row).unwrap_or_else(|| panic!("Missing {row}"));
     let at = gpui::point(bounds.left() + gpui::px(60.), bounds.center().y);
     let modifiers = gpui::Modifiers::none();
@@ -22,7 +27,7 @@ fn web_menu(row: &'static str, plus: bool, cx: &mut VisualTestContext) {
     }
     cx.run_until_parked();
     assert!(cx.debug_bounds("menu-item-New page…").is_some());
-    let add = cx.debug_bounds("menu-item-Add web page…").unwrap();
+    let add = cx.debug_bounds(item).unwrap();
     cx.simulate_click(add.center(), modifiers);
     cx.run_until_parked();
 }

@@ -14,7 +14,6 @@ use crate::binder::BinderRef;
 use crate::editor::{SceneEditor, SceneEditorEvent, ProseKind};
 use crate::picker::{Picked, Picker, PickerItem};
 use crate::sheet::{EntitySheet, EntitySheetEvent};
-
 mod codex_moves;
 mod flatten;
 mod deleting;
@@ -22,14 +21,13 @@ mod destinations;
 mod attachments;
 mod repair;
 mod creating;
-mod web_form;
+pub(super) mod web_form;
 mod quick;
 pub(super) use quick::Draft;
 pub use quick::SendSelectionToNotes;
 mod rows;
 pub(super) use codex_moves::left_behind;
 pub(super) use rows::{ExpandedNotes, divider};
-
 actions!(
     workspace,
     [
@@ -38,6 +36,7 @@ actions!(
         NewPage,
         NewResearchPage,
         AddWebPage,
+        PasteWebAddress,
         AttachFile,
         ShowAttachments,
         /// Make a folder in the selected section or folder.
@@ -81,6 +80,7 @@ impl Workspace {
             .on_action(cx.listener(Self::on_new_page))
             .on_action(cx.listener(Self::on_new_research_page))
             .on_action(cx.listener(Self::on_add_web_page))
+            .on_action(cx.listener(Self::on_paste_web_address))
             .on_action(cx.listener(Self::on_quick_note))
             .on_action(cx.listener(Self::on_send_selection))
             .on_action(cx.listener(Self::on_new_note_folder))

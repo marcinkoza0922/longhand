@@ -179,6 +179,7 @@ context = "SceneEditor && (mode == normal || mode == select) > Input"
 context = "Binder > Tree"
 
 [section.bindings]
+"ctrl-v" = "workspace::PasteWebAddress"
 "j" = "ui::SelectDown"
 "k" = "ui::SelectUp"
 "h" = "ui::SelectLeft"

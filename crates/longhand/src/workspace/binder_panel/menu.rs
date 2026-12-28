@@ -137,6 +137,10 @@ fn add_items(menu: RowMenu, items: &[Addition]) -> RowMenu {
 }
 
 /// The lean context menu for the row with this id.
+fn folder_items(menu: RowMenu) -> RowMenu {
+    add_items(menu, &in_notes()).menu("Paste web address…", Box::new(super::super::notes::PasteWebAddress))
+}
+
 fn row_menu(
     menu: RowMenu,
     row: &SharedString,
@@ -168,6 +172,7 @@ fn row_menu(
             .separator()
             .menu("New page…", Box::new(super::super::notes::NewPage))
             .menu("Add web page…", Box::new(super::super::notes::AddWebPage))
+            .menu("Paste web address…", Box::new(super::super::notes::PasteWebAddress))
             .separator()
             .menu("Remove from project…", Box::new(DeleteItem)),
         Some(BinderRef::Scene(_)) => {
@@ -214,13 +219,14 @@ fn row_menu(
         Some(BinderRef::ResearchFolder(_)) => menu
             .menu("New page…", Box::new(super::super::notes::NewPage))
             .menu("Add web page…", Box::new(super::super::notes::AddWebPage))
+            .menu("Paste web address…", Box::new(super::super::notes::PasteWebAddress))
             .menu("New folder…", Box::new(super::super::notes::NewNoteFolder))
             .menu("Add files…", Box::new(super::super::research::AddFiles))
             .menu("Rename…", Box::new(RenameItem))
             .menu("Move to folder…", Box::new(MoveNote))
             .separator()
             .menu("Remove from project…", Box::new(DeleteItem)),
-        _ if *row == binder::RESEARCH.id() => add_items(menu, &in_notes()),
+        _ if *row == binder::RESEARCH.id() => folder_items(menu),
         Some(BinderRef::Note(_)) => add_items(menu, &in_notes()).separator()
             .menu("Rename…", Box::new(RenameItem))
             .menu("Move to folder…", Box::new(MoveNote))
@@ -230,13 +236,13 @@ fn row_menu(
             .separator()
             .page_action("Move to Codex…", Box::new(MoveToCodex), ctx.web_block)
             .menu("Delete…", Box::new(DeleteItem)),
-        Some(BinderRef::NoteFolder(_)) => add_items(menu, &in_notes())
+        Some(BinderRef::NoteFolder(_)) => folder_items(menu)
             .separator()
             .menu("Rename…", Box::new(RenameItem))
             .menu("Move to folder…", Box::new(MoveNote))
             .separator()
             .menu("Delete…", Box::new(DeleteItem)),
-        _ if *row == binder::NOTES.id() => add_items(menu, &in_notes()),
+        _ if *row == binder::NOTES.id() => folder_items(menu),
         Some(BinderRef::Event(_) | BinderRef::Fact(_) | BinderRef::Thread(_)) => {
             menu.menu("Rename…", Box::new(RenameItem)).separator().menu("Delete…", Box::new(DeleteItem))
         }

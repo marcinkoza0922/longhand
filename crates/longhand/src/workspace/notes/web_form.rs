@@ -152,7 +152,7 @@ impl Workspace {
             if let Some(destination) = places.get(index) {
                 workspace.update(cx, |ws, cx| {
                     if ws.web_generation.get() == generation {
-                        show_form(destination.clone(), generation, window, cx);
+                        show_form(destination.clone(), generation, Prefill::Manual, window, cx);
                     }
                 }).ok(); // Window closed.
             }
@@ -160,24 +160,100 @@ impl Workspace {
     }
 }
 
-fn show_form(destination: Destination, generation: u64, window: &mut Window, cx: &mut Context<Workspace>) {
+enum Prefill {
+    Manual,
+    Invalid,
+    Address(String),
+}
+
+impl Prefill {
+    fn clipboard(item: Option<ClipboardItem>) -> Self {
+        let Some([ClipboardEntry::String(text)]) = item.as_ref().map(ClipboardItem::entries) else {
+            return Self::Invalid;
+        };
+        match WebAddress::parse_single(text.text()) {
+            Ok(address) => Self::Address(address.supplied().to_owned()),
+            Err(_) => Self::Invalid,
+        }
+    }
+}
+
+#[cfg(test)]
+pub(in crate::workspace) struct FolderReads(pub usize);
+#[cfg(test)]
+impl Global for FolderReads {}
+
+impl Workspace {
+    pub(in crate::workspace) fn on_paste_web_address(&mut self, _: &PasteWebAddress, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(row) = self.command_row(cx) else { return };
+        let destination = match BinderRef::parse(&row) {
+            Some(BinderRef::NoteFolder(_) | BinderRef::ResearchFolder(_)) => Destination {
+                section: if self.research_place(cx) { Section::Research } else { Section::Notes },
+                folder: self.new_note_place(cx),
+            },
+            _ if row == crate::binder::NOTES.id() => Destination { section: Section::Notes, folder: None },
+            _ if row == crate::binder::RESEARCH.id() => Destination { section: Section::Research, folder: None },
+            _ => return,
+        };
+        if self.context_row.is_some() {
+            self.binder.update(cx, |tree, cx| tree.focus(window, cx));
+        }
+        let tree = self.binder.read(cx);
+        let focus = tree.focus_handle(cx);
+        if !focus.is_focused(window) || tree.index_of(&row).is_none() {
+            return;
+        }
+        let selected = tree.selected_item().map(|item| item.id.clone());
+        let generation = self.web_generation.get();
+        let project = self.project.root().to_path_buf();
+        #[cfg(test)]
+        if cx.has_global::<FolderReads>() {
+            cx.global_mut::<FolderReads>().0 += 1;
+        }
+        let read = cx.read_from_clipboard_async();
+        cx.spawn_in(window, async move |ws, cx| {
+            let item = read.await.ok().flatten();
+            ws.update_in(cx, |ws, window, cx| {
+                let tree = ws.binder.read(cx);
+                if ws.web_generation.get() == generation && ws.project.root() == project
+                    && focus.is_focused(window) && tree.index_of(&row).is_some()
+                    && tree.selected_item().map(|item| &item.id) == selected.as_ref()
+                {
+                    show_form(destination, generation, Prefill::clipboard(item), window, cx);
+                }
+            }).ok(); // Window closed.
+        }).detach();
+    }
+}
+
+fn show_form(destination: Destination, generation: u64, prefill: Prefill, window: &mut Window, cx: &mut Context<Workspace>) {
+    let address = input("https://", window, cx);
+    let title = input("Page name", window, cx);
+    let initial = if let Prefill::Address(value) = &prefill {
+        address.update(cx, |field, cx| field.set_value(value.clone(), window, cx));
+        title.clone()
+    } else {
+        address.clone()
+    };
     let form = cx.new(|cx| Form {
         generation,
         destination,
-        title: input("Page name", window, cx),
+        title,
         source: SourceFields {
-            address: input("https://", window, cx),
+            address,
             author: input("None", window, cx),
             publication: input("None", window, cx),
             accessed: input("YYYY-MM-DD", window, cx),
         },
-        error: None,
+        error: matches!(prefill, Prefill::Invalid).then(|| {
+            "Copy one HTTP or HTTPS address as plain text, or enter it here.".into()
+        }),
     });
     let workspace = cx.entity().downgrade();
     let first = Cell::new(true);
     window.open_dialog(cx, move |dialog, window, cx| {
         if first.replace(false) {
-            form.read(cx).source.address.clone().update(cx, |input, cx| input.focus(window, cx));
+            initial.update(cx, |input, cx| input.focus(window, cx));
         }
         let (submit, workspace) = (form.clone(), workspace.clone());
         dialog.title("Add web page")

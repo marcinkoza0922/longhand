@@ -421,12 +421,15 @@ In a Codex entry, **Edit or view entry** ({entity_sheet::ToggleEditMode}) switch
 | **Open item** | {workspace::OpenItem} |
 | **Open item in other pane** | {workspace::OpenToSide} |
 | **Filter binder** | {workspace::FilterBinder} |
+| **Paste web address…** on a Notes or Research folder or section heading | {workspace::PasteWebAddress} |
 | **Move item up** | {workspace::MoveItemUp} |
 | **Move item down** | {workspace::MoveItemDown} |
 | **Delete…** | {workspace::DeleteItem} |
 | **Undo binder change** | {workspace::UndoBinder} |
 
 `Up` and `Down` move (`j` and `k` in Helix and Vim), `Left` and `Right` collapse/expand or move to the parent/first child (`h` and `l`). In the filter field, `Escape` clears it and `Down` moves into the tree. See [the binder](structure.md#the-binder).
+
+Select a Notes or Research folder in the tree and press {workspace::PasteWebAddress}. Longhand reads the clipboard on this keypress. If it contains one plain-text address, check it, type the title and press Enter to create the [web reference page](notes.md#web-reference-pages). Otherwise type the address, press Tab, type the title and press Enter. In the filter, paste inserts text.
 
 ### Corkboard, Outline and Continuous draft
 

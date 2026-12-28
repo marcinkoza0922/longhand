@@ -16,6 +16,8 @@ In the binder, choose **+** or right-click a Notes or Research root or folder an
 
 Type `https://example.test/harbor` in **Web address**, press Tab and enter `Harbor map` in **Title**. Under **Source details**, you can leave **Author**, **Publication** and **Access date** blank. Enter a date as `2024-02-29`. Press Enter or choose **Create** to start writing observations. Escape or **Cancel** closes the form.
 
+Copy one plain-text web address. Right-click a Notes or Research folder or section heading and choose **Paste web address…**, or select it in the binder tree and press {workspace::PasteWebAddress}. Check **Web address**, type a **Title** and choose **Create**. If the clipboard contains anything else, enter the address yourself. Longhand reads the clipboard for this shortcut only when you ask to paste. Check for private information in the query string before saving.
+
 If the name is reserved or already taken, even with different capital letters, change **Title** and try again. To choose another folder, copy your entries before cancelling and reopen **Add web page…**. If the filter hides the saved page, choose **Reveal** to clear the filter and select it. If the page failed to open, find the saved path in the binder and press Enter on the page.
 
 The address you type and the browser URL after encoding must each fit in 8,192 UTF-8 bytes. A character like “é” takes two bytes in the address and six in the browser URL. Use **Rename…** to change the title later.

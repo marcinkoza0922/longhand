@@ -130,6 +130,7 @@ context = "Workspace"
 context = "Binder > Tree"
 
 [section.bindings]
+"ctrl-v" = "workspace::PasteWebAddress"
 "alt-up" = "workspace::MoveItemUp"
 "ctrl-z" = "workspace::UndoBinder"
 "alt-down" = "workspace::MoveItemDown"
