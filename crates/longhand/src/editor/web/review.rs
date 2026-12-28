@@ -56,170 +56,172 @@ impl SceneEditor {
         };
         let editor = cx.weak_entity();
         let target = target.clone();
-        let submission = Rc::new(Submission::default());
-        let copy_focus = cx.focus_handle();
-        let cancel_focus = cx.focus_handle();
-        let open_focus = cx.focus_handle();
-        let browser = cx.new(|cx| {
+        review_address(
+            address,
+            move |cx| editor.upgrade()?.read(cx).live_address(&target, cx),
+            window,
+            cx,
+        );
+    }
+}
+
+pub(crate) fn review_address<T: Render>(
+    address: WebAddress,
+    live: impl Fn(&App) -> Option<WebAddress> + Clone + 'static,
+    window: &mut Window,
+    cx: &mut Context<T>,
+) {
+    let submission = Rc::new(Submission::default());
+    let copy_focus = cx.focus_handle();
+    let cancel_focus = cx.focus_handle();
+    let open_focus = cx.focus_handle();
+    let browser = cx.new(|cx| {
+        TextareaState::new(window, cx)
+            .submit_on_enter(true)
+            .rows(4)
+            .default_value(address.browser_url().to_owned())
+    });
+    let original = (address.supplied() != address.browser_url()).then(|| {
+        cx.new(|cx| {
             TextareaState::new(window, cx)
                 .submit_on_enter(true)
-                .rows(4)
-                .default_value(address.browser_url().to_owned())
-        });
-        let original = (address.supplied() != address.browser_url()).then(|| {
-            cx.new(|cx| {
-                TextareaState::new(window, cx)
-                    .submit_on_enter(true)
-                    .rows(3)
-                    .default_value(address.supplied().to_owned())
-            })
-        });
-        window.open_dialog(cx, move |dialog, window, cx| {
-            let submit = {
-                let (editor, target, submission, address) = (
-                    editor.clone(),
-                    target.clone(),
-                    submission.clone(),
-                    address.clone(),
+                .rows(3)
+                .default_value(address.supplied().to_owned())
+        })
+    });
+    window.open_dialog(cx, move |dialog, window, cx| {
+        let submit = {
+            let (current, submission, address) =
+                (live.clone(), submission.clone(), address.clone());
+            move |window: &mut Window, cx: &mut App| {
+                let live = current(cx);
+                let sent = submission.submit(
+                    address.browser_url(),
+                    live.as_ref().map(WebAddress::supplied),
+                    |url| {
+                        cx.open_url(url);
+                        Ok(())
+                    },
                 );
-                move |window: &mut Window, cx: &mut App| {
-                    let live = editor
-                        .upgrade()
-                        .and_then(|e| e.read(cx).live_address(&target, cx));
-                    let sent = submission.submit(
-                        address.browser_url(),
-                        live.as_ref().map(WebAddress::supplied),
-                        |url| {
-                            cx.open_url(url);
-                            Ok(())
-                        },
-                    );
-                    window.refresh();
-                    sent
-                }
-            };
-            let copy = {
-                let (editor, target, submission) =
-                    (editor.clone(), target.clone(), submission.clone());
-                move |window: &mut Window, cx: &mut App| {
-                    if let Some(address) = editor
-                        .upgrade()
-                        .and_then(|e| e.read(cx).live_address(&target, cx))
-                    {
-                        cx.write_to_clipboard(ClipboardItem::new_string(
-                            address.supplied().to_owned(),
-                        ));
-                    } else {
-                        submission.error.set(Some(CHANGED));
-                        window.refresh();
-                    }
-                }
-            };
-            let first = browser.read(cx).focus_handle(cx);
-            let second = original
-                .as_ref()
-                .map(|state| state.read(cx).focus_handle(cx));
-            let copy_button = copy_focus.clone();
-            let last = open_focus.clone();
-            let previous = first.clone();
-            let mut body = v_flex()
-                .gap_2()
-                .text_sm()
-                .capture_action(move |_: &IndentInline, window, cx| {
-                    let next = second
-                        .as_ref()
-                        .filter(|_| first.is_focused(window))
-                        .unwrap_or(&copy_button);
-                    next.focus(window, cx);
-                    cx.stop_propagation();
-                })
-                .capture_action(move |_: &OutdentInline, window, cx| {
-                    let previous = if previous.is_focused(window) {
-                        &last
-                    } else {
-                        &previous
-                    };
-                    previous.focus(window, cx);
-                    cx.stop_propagation();
-                })
-                .child(
-                    div()
-                        .font_semibold()
-                        .text_lg()
-                        .debug_selector(|| "web-host".into())
-                        .child(address.ascii_host().to_owned()),
-                )
-                .child("Browser address")
-                .child(
-                    Textarea::new(&browser)
-                        .readonly(true)
-                        .aria_label("Browser address"),
-                );
-            if let Some(original) = &original {
-                body = body.child("Original address").child(
-                    Textarea::new(original)
-                        .readonly(true)
-                        .aria_label("Original address"),
-                );
+                window.refresh();
+                sent
             }
-            let confirm = submit.clone();
-            let copy_on_enter = copy.clone();
-            let copy_key = copy_focus.clone();
-            let cancel_key = cancel_focus.clone();
-            let closed = submission.clone();
-            dialog
-                .title("Open in browser?")
-                .close_button(false)
-                .w(px(560.).min(window.viewport_size().width * 0.9))
-                .on_close(move |_, _, _| closed.finished.set(true))
-                .on_ok(move |_, window, cx| {
-                    if copy_key.is_focused(window) {
-                        copy_on_enter(window, cx);
-                        return false;
-                    }
-                    cancel_key.is_focused(window) || confirm(window, cx)
-                })
-                .child(
-                    body.children(
-                        submission
-                            .error
-                            .get()
-                            .map(|message| div().text_color(cx.theme().danger).child(message)),
-                    ),
-                )
-                .footer(
-                    DialogFooter::new()
-                        .child(
-                            div().debug_selector(|| "web-copy".into()).child(
-                                Button::new("web-copy")
-                                    .track_focus(&copy_focus)
-                                    .outline()
-                                    .label("Copy web address")
-                                    .on_click(move |_, window, cx| copy(window, cx)),
-                            ),
-                        )
-                        .child(
-                            Button::new("web-cancel")
-                                .track_focus(&cancel_focus)
-                                .label("Cancel")
-                                .on_click(|_, window, cx| window.close_dialog(cx)),
-                        )
-                        .child(
-                            div().debug_selector(|| "web-open".into()).child(
-                                Button::new("web-open")
-                                    .track_focus(&open_focus)
-                                    .primary()
-                                    .label("Open in browser")
-                                    .on_click(move |_, window, cx| {
-                                        if submit(window, cx) {
-                                            window.close_dialog(cx);
-                                        }
-                                    }),
-                            ),
+        };
+        let copy = {
+            let (current, submission) = (live.clone(), submission.clone());
+            move |window: &mut Window, cx: &mut App| {
+                if let Some(address) = current(cx) {
+                    cx.write_to_clipboard(ClipboardItem::new_string(address.supplied().to_owned()));
+                } else {
+                    submission.error.set(Some(CHANGED));
+                    window.refresh();
+                }
+            }
+        };
+        let first = browser.read(cx).focus_handle(cx);
+        let second = original
+            .as_ref()
+            .map(|state| state.read(cx).focus_handle(cx));
+        let copy_button = copy_focus.clone();
+        let last = open_focus.clone();
+        let previous = first.clone();
+        let mut body = v_flex()
+            .gap_2()
+            .text_sm()
+            .capture_action(move |_: &IndentInline, window, cx| {
+                let next = second
+                    .as_ref()
+                    .filter(|_| first.is_focused(window))
+                    .unwrap_or(&copy_button);
+                next.focus(window, cx);
+                cx.stop_propagation();
+            })
+            .capture_action(move |_: &OutdentInline, window, cx| {
+                let previous = if previous.is_focused(window) {
+                    &last
+                } else {
+                    &previous
+                };
+                previous.focus(window, cx);
+                cx.stop_propagation();
+            })
+            .child(
+                div()
+                    .font_semibold()
+                    .text_lg()
+                    .debug_selector(|| "web-host".into())
+                    .child(address.ascii_host().to_owned()),
+            )
+            .child("Browser address")
+            .child(
+                Textarea::new(&browser)
+                    .readonly(true)
+                    .aria_label("Browser address"),
+            );
+        if let Some(original) = &original {
+            body = body.child("Original address").child(
+                Textarea::new(original)
+                    .readonly(true)
+                    .aria_label("Original address"),
+            );
+        }
+        let confirm = submit.clone();
+        let copy_on_enter = copy.clone();
+        let copy_key = copy_focus.clone();
+        let cancel_key = cancel_focus.clone();
+        let closed = submission.clone();
+        dialog
+            .title("Open in browser?")
+            .close_button(false)
+            .w(px(560.).min(window.viewport_size().width * 0.9))
+            .on_close(move |_, _, _| closed.finished.set(true))
+            .on_ok(move |_, window, cx| {
+                if copy_key.is_focused(window) {
+                    copy_on_enter(window, cx);
+                    return false;
+                }
+                cancel_key.is_focused(window) || confirm(window, cx)
+            })
+            .child(
+                body.children(
+                    submission
+                        .error
+                        .get()
+                        .map(|message| div().text_color(cx.theme().danger).child(message)),
+                ),
+            )
+            .footer(
+                DialogFooter::new()
+                    .child(
+                        div().debug_selector(|| "web-copy".into()).child(
+                            Button::new("web-copy")
+                                .track_focus(&copy_focus)
+                                .outline()
+                                .label("Copy web address")
+                                .on_click(move |_, window, cx| copy(window, cx)),
                         ),
-                )
-        });
-    }
+                    )
+                    .child(
+                        Button::new("web-cancel")
+                            .track_focus(&cancel_focus)
+                            .label("Cancel")
+                            .on_click(|_, window, cx| window.close_dialog(cx)),
+                    )
+                    .child(
+                        div().debug_selector(|| "web-open".into()).child(
+                            Button::new("web-open")
+                                .track_focus(&open_focus)
+                                .primary()
+                                .label("Open in browser")
+                                .on_click(move |_, window, cx| {
+                                    if submit(window, cx) {
+                                        window.close_dialog(cx);
+                                    }
+                                }),
+                        ),
+                    ),
+            )
+    });
 }
 
 #[::core::prelude::v1::test]

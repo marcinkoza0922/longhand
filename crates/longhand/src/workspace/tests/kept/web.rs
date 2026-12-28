@@ -25,6 +25,7 @@ fn web_copy_page_bodies_and_stale_targets(cx: &mut TestAppContext) {
                 cx,
             );
             let editor = ws.read_with(cx, |ws, cx| ws.prose_editor(cx).unwrap());
+            assert!(cx.debug_bounds("bookmark-source").is_none());
             editor.update(cx, |e, cx| {
                 e.state().update(cx, |s, cx| s.set_selected_range(1..5, cx))
             });
@@ -107,6 +108,81 @@ fn web_copy_page_bodies_and_stale_targets(cx: &mut TestAppContext) {
                 )
             });
         }
+    }
+}
+
+#[gpui::test]
+fn bookmark_reference_budget_in_both_roots(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup(cx);
+    let source = "https://source.example/";
+    let target = format!("{source}{}", "a".repeat(4096 - source.len()));
+    let label = "[https://decoy.example/][h]";
+    let body = format!("[h]: {target}\n\n{}{label} {source}", "[harbor][h] ".repeat(32));
+    let file = format!("```longhand-web-v1\n{{\"url\":\"{source}\"}}\n```\n{body}");
+    for folder in ["notes", "research"] {
+        fs::create_dir_all(root.join(folder)).unwrap();
+        let path = format!("{folder}/budget.md");
+        fs::write(root.join(&path), &file).unwrap();
+        ws.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
+        go(&ws, BinderRef::Note(NotePath::page_path(&path).unwrap()), cx);
+        let editor = ws.read_with(cx, |ws, cx| ws.prose_editor(cx).unwrap());
+        let start = body.find(label).unwrap();
+        for offset in [start, start + 3, start + label.len()] {
+            editor.update(cx, |e, cx| {
+                e.state().update(cx, |s, cx| s.set_selected_range(offset..offset, cx))
+            });
+            assert!(editor.read_with(cx, |e, cx| e.web_target(None, cx).is_none()));
+        }
+        cx.simulate_keystrokes("menu");
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("menu-item-Copy web address").is_none());
+        cx.simulate_keystrokes("escape ctrl-end");
+        cx.run_until_parked();
+        assert!(editor.read_with(cx, |e, cx| e.web_target(None, cx).is_some()));
+    }
+}
+
+#[gpui::test]
+fn bookmark_source_in_either_pane(cx: &mut TestAppContext) {
+    use crate::workspace::focus::ToggleFocusMode;
+    let (_dir, root, ws, cx) = setup(cx);
+    fs::create_dir_all(root.join("research")).unwrap();
+    let url = "HTTPS://Example.test:443/harbor#map";
+    let file = format!("```longhand-web-v1\n{{\"url\":\"{url}\"}}\n```\nObservation");
+    for folder in ["notes", "research"] {
+        let path = format!("{folder}/map.md");
+        fs::write(root.join(&path), &file).unwrap();
+        ws.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
+        go(&ws, scene("harbour"), cx);
+        cx.simulate_keystrokes("right right");
+        let draft = prose(&ws, cx);
+        assert!(cx.debug_bounds("bookmark-source").is_none());
+        let page = BinderRef::Note(NotePath::page_path(&path).unwrap());
+        ws.update_in(cx, |ws, window, cx| ws.open_to_side(page, window, cx));
+        cx.run_until_parked();
+        assert_eq!(prose(&ws, cx).0, "Observation");
+        cx.dispatch_action(ToggleFocusMode);
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("bookmark-source").is_none());
+        cx.dispatch_action(ToggleFocusMode);
+        cx.run_until_parked();
+        let row = cx.debug_bounds("bookmark-source").unwrap();
+        cx.simulate_click(gpui::point(row.left() + gpui::px(35.), row.center().y), gpui::Modifiers::none());
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("web-host").is_some());
+        let copy = cx.debug_bounds("web-copy").unwrap();
+        cx.simulate_click(copy.center(), gpui::Modifiers::none());
+        cx.run_until_parked();
+        cx.update(|_, cx| assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), url));
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        ws.update_in(cx, |ws, window, cx| ws.switch_pane(window, cx));
+        cx.run_until_parked();
+        assert_eq!(prose(&ws, cx), draft);
+        assert!(cx.debug_bounds("bookmark-source").is_some());
+        assert_eq!(fs::read_to_string(root.join(path)).unwrap(), file);
+        ws.update_in(cx, |ws, window, cx| ws.close_pane(window, cx));
+        cx.run_until_parked();
     }
 }
 

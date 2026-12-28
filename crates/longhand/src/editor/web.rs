@@ -22,7 +22,6 @@ pub(super) struct Analysis {
 }
 
 impl SceneEditor {
-    #[cfg_attr(not(test), expect(dead_code, reason = "used by structured edits ahead of the dialogs"))]
     pub(crate) fn bookmark_revision(&self) -> Option<u64> {
         let web = self.web.as_ref()?;
         (!self.read_only && !self.repairing_page).then_some(web.revision)
@@ -112,7 +111,7 @@ impl SceneEditor {
 use gpui_base::input::InputHitArea;
 use super::links::{next_boundary, prev_boundary};
 
-mod review;
+pub(crate) mod review;
 mod edit;
 
 actions!(scene_editor, [CopyWebAddress, OpenInBrowser, EditWebAddress]);

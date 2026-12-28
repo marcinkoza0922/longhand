@@ -24,7 +24,13 @@ The address you type and the browser URL after encoding must each fit in 8,192 U
 
 A bookmark in Notes or Research is a local Markdown page. Its filename gives it its title. You can keep several pages with different titles for the same address.
 
-The page starts with the address as you supplied it and any author, publication or access date you entered. Your observations start empty below those details. You can read and edit the local text offline. Longhand saves the address without visiting the site, looking up a title or downloading a copy.
+Click the page in the binder or press Enter on its name to write observations. The site’s host appears above the editor. Click it to review the full address, including the spelling you supplied. Choose **Copy web address**, **Open in browser** or **Cancel**. Opening the page itself keeps you in Longhand.
+
+To keep your draft in view, select the bookmark in **Go to anything…** and press {picker::PickToSide}. Click either pane to work there. Each keeps its own cursor and navigation history. [Focus mode](appearance.md#focus-mode) hides the source row while you write.
+
+Format, search and edit observations as on any Markdown page. Undo applies to your writing. The saved source and excerpts stay outside the editor. You can read and edit the local text offline. Longhand saves the address without visiting the site, looking up a title or downloading a copy.
+
+Choose **More** beside the page title for **Attach file…**, **Show in folder** and the file path and size. When the page has attachments, **Show attachments** opens the inspector. You can keep the inspector hidden while writing.
 
 Move a bookmark or its folder between Notes and Research to keep the page and attachments together. To recover earlier source details or excerpts, use [History](files.md#history). Restoring also replaces your observations and keeps the attachments you have now.
 

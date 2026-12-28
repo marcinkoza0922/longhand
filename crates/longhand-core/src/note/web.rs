@@ -45,6 +45,7 @@ pub struct Excerpt {
 #[derive(Debug, Clone)]
 pub struct Bookmark {
     header: String,
+    address: WebAddress,
     source: Source,
     excerpts: Vec<Excerpt>,
 }
@@ -88,19 +89,19 @@ fn field(fields: &Fields<'_>, key: &str) -> Result<Option<String>> {
 }
 
 impl Source {
-    fn read(fields: &Fields<'_>) -> Result<Self> {
+    fn read(fields: &Fields<'_>) -> Result<(Self, WebAddress)> {
         let source = Self {
             url: field(fields, "url")?.ok_or_else(invalid)?,
             author: field(fields, "author")?,
             publication: field(fields, "publication")?,
             accessed: field(fields, "accessed")?,
         };
-        source.validate()?;
-        Ok(source)
+        let address = source.validate()?;
+        Ok((source, address))
     }
 
-    fn validate(&self) -> Result<()> {
-        WebAddress::parse(&self.url).map_err(|error| Error::Invalid(error.to_string()))?;
+    fn validate(&self) -> Result<WebAddress> {
+        let address = WebAddress::parse(&self.url).map_err(|error| Error::Invalid(error.to_string()))?;
         for value in [&self.author, &self.publication].into_iter().flatten() {
             if value.trim().is_empty()
                 || value.contains(['\r', '\n', '\0', '\u{85}', '\u{2028}', '\u{2029}'])
@@ -111,7 +112,7 @@ impl Source {
         if let Some(date) = &self.accessed && !valid_access_date(date) {
             return Err(invalid());
         }
-        Ok(())
+        Ok(address)
     }
 
     fn write(&self, mut fields: Fields<'_>, excerpt: Option<&Excerpt>) -> Result<String> {
@@ -168,7 +169,7 @@ impl Excerpt {
         Ok(Self {
             id,
             text,
-            source: Source::read(fields)?,
+            source: Source::read(fields)?.0,
         })
     }
 }
@@ -211,7 +212,7 @@ impl Bookmark {
         if lines.next() != Some(OPEN) || lines.next_back() != Some(CLOSE) {
             return Err(invalid());
         }
-        let source = Source::read(&record(lines.next().ok_or_else(invalid)?)?)?;
+        let (source, address) = Source::read(&record(lines.next().ok_or_else(invalid)?)?)?;
         let mut ids = BTreeSet::new();
         let mut excerpts = Vec::new();
         for line in lines {
@@ -223,6 +224,7 @@ impl Bookmark {
         }
         Ok(Self {
             header: header.to_owned(),
+            address,
             source,
             excerpts,
         })
@@ -247,6 +249,9 @@ impl Bookmark {
     }
     pub fn source(&self) -> &Source {
         &self.source
+    }
+    pub fn address(&self) -> &WebAddress {
+        &self.address
     }
     pub fn excerpts(&self) -> &[Excerpt] {
         &self.excerpts
