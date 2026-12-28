@@ -195,6 +195,16 @@ Keep each quotation within 64 KiB and the whole block within 1 MiB,
 including fences and newlines. Each address must fit in 8,192 UTF-8 bytes
 both as written and after browser encoding.
 
-If the block is damaged, repair it in the page text and reopen the page.
+Longhand shows only your observations in the editor. If the block is
+damaged, you’ll see a file problem and the whole page, including the
+fences. Edit the records by hand. Web actions are unavailable during
+repair. Save, then reopen the page or choose **Reload from disk** if
+offered. A successful repair brings back the observations editor.
+
+If the block changed on disk while you were writing, **Keep mine** can’t
+overwrite it. Copy your unsaved observations into a separate file outside
+Longhand first. Choose **Reload from disk** to discard the local edits
+and load the changed page. Check the source before pasting your work back.
+
 Use updated clients. Older versions may expose the records to editing,
 replacement and Notes search or treat Research pages as files.

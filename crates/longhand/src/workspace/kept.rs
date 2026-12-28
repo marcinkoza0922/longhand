@@ -343,7 +343,11 @@ impl Workspace {
                 let Some(note) = self.project.note(path) else { return false };
                 let (fields, prose) = doc.content(cx);
                 let same_form = match doc {
-                    NoteDoc::Text(_) => true,
+                    NoteDoc::Text(editor) => {
+                        let editor = editor.read(cx);
+                        editor.page_base.as_ref().is_some_and(|base| base.same_page_kind(note))
+                            && editor.repairing_page == note.protected_range().is_some()
+                    }
                     NoteDoc::Fields { sheet, meta } => sheet.read(cx).entity_type() == self.note_type(meta).as_ref(),
                 };
                 same_form && note.meta() == fields.as_ref() && note.prose() == prose

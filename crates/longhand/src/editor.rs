@@ -180,6 +180,8 @@ pub struct SceneEditor {
     draft_size: (Pixels, u32, SharedString),
     kind: ProseKind,
     web: Option<web::Analysis>,
+    pub(crate) page_base: Option<longhand_core::note::Note>,
+    pub(crate) repairing_page: bool,
     /// The text as of the last change, and what was derived from it.
     text: SharedString,
     spans: Vec<longhand_core::markdown::Span>,
@@ -341,6 +343,8 @@ impl SceneEditor {
             kind,
             text: prose_owned,
             web: None,
+            page_base: None,
+            repairing_page: false,
             spans: Vec::new(),
             concealed: Vec::new(),
             defer_sync: true,

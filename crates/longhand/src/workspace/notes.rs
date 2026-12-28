@@ -106,7 +106,12 @@ impl Workspace {
         let (doc, subscription) = match note.meta().cloned() {
             None => {
                 let kind = if path.is_plain_text() { ProseKind::PlainText } else { ProseKind::Formatted };
-                let editor = cx.new(|cx| SceneEditor::new(&prose, kind, window, cx));
+                let editor = cx.new(|cx| {
+                    let mut editor = SceneEditor::new(&prose, kind, window, cx);
+                    editor.page_base = Some(note.clone());
+                    editor.repairing_page = note.protected_range().is_some();
+                    editor
+                });
                 let subscription = cx.subscribe_in(&editor, window, Self::on_note_event);
                 (NoteDoc::Text(editor), subscription)
             }
@@ -144,7 +149,11 @@ impl Workspace {
             });
         }
         let cx_workspace = (cx.weak_entity(), self.web_generation.clone());
-        doc.body(cx).update(cx, |body, cx| body.enable_web(Some(cx_workspace), cx));
+        doc.body(cx).update(cx, |body, cx| {
+            if !body.repairing_page {
+                body.enable_web(Some(cx_workspace), cx);
+            }
+        });
         self.load_note_decisions(&path, &doc, cx);
         self.install_visit(OpenDoc { target, doc: Doc::Note(doc), _subscription: subscription }, arrival, window, cx);
     }

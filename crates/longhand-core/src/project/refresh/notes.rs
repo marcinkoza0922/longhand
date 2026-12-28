@@ -53,11 +53,8 @@ impl Project {
                     continue;
                 }
             };
-            self.replace_problems(&file, []);
             if self.note(&path).is_none_or(|note| note.to_text() != text) {
-                self.notes
-                    .notes
-                    .insert(path.clone(), Note::parse(&path, &text));
+                self.cache_page(&path, Note::parse(&path, &text));
                 changes.notes.insert(path);
             }
         }

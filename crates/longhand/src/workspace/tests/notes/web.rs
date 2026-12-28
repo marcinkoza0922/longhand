@@ -1,0 +1,94 @@
+//! Web page editing through the workspace, including retained editors.
+
+use super::*;
+
+const HEADER: &str = "```longhand-web-v1\r\n{ \"url\":\"https://example.test\",\"extra\":42 }\r\n```\r\n";
+const BODY: &str = "[https://example.test/label][missing] https://example.test/map";
+
+fn refresh(ws: &Entity<Workspace>, cx: &mut VisualTestContext) {
+    ws.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
+    cx.run_until_parked();
+}
+
+fn editor(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> Entity<crate::editor::SceneEditor> {
+    ws.read_with(cx, |ws, cx| ws.prose_editor(cx).unwrap())
+}
+
+#[gpui::test]
+fn web_observations_follow_header_changes_in_both_roots(cx: &mut TestAppContext) {
+    let file = format!("{HEADER}{BODY}");
+    let (_dir, root, ws, cx) = setup(&[("map.md", &file)], cx);
+    let research = root.join("research/chart.md");
+    fs::create_dir_all(root.join("research")).unwrap();
+    fs::write(&research, &file).unwrap();
+    refresh(&ws, cx);
+    open_item(&ws, note("map.md"), cx);
+    let first = editor(&ws, cx);
+    assert_eq!(text(&ws, cx), BODY);
+    first.read_with(cx, |e, _| assert_eq!(e.web_stats(), (1, 1)));
+    cx.simulate_keystrokes("right left");
+    cx.run_until_parked();
+    first.read_with(cx, |e, _| assert_eq!(e.web_stats(), (1, 1)));
+    assert_eq!(read(&root, "notes/map.md"), file);
+    let chart = BinderRef::Note(NotePath::page_path("research/chart.md").unwrap());
+    ws.update_in(cx, |ws, window, cx| ws.open_to_side(chart, window, cx));
+    cx.run_until_parked();
+    assert_eq!(text(&ws, cx), BODY);
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("New observations");
+    autosave(cx);
+    assert_eq!(fs::read_to_string(&research).unwrap(), format!("{HEADER}New observations"));
+    let changed = file.replace("42", "123");
+    write(&root, "map.md", &changed);
+    refresh(&ws, cx);
+    ws.read_with(cx, |ws, cx| {
+        let beside = ws.beside.as_ref().unwrap().open.as_ref().unwrap();
+        assert_ne!(beside.prose(cx).unwrap(), first);
+    });
+    assert_eq!(text(&ws, cx), "New observations");
+    cx.simulate_input(" local");
+    let local = text(&ws, cx);
+    let external = changed.replace(BODY, "New observations");
+    fs::write(&research, &external).unwrap();
+    refresh(&ws, cx);
+    ws.update(cx, |ws, cx| ws.keep_open(cx));
+    assert_eq!(text(&ws, cx), local);
+    assert_eq!(fs::read_to_string(&research).unwrap(), external);
+    ws.read_with(cx, |ws, _| assert!(matches!(ws.pane.save_state, SaveState::Conflict)));
+    ws.update_in(cx, |ws, window, cx| ws.reload_open(window, cx));
+    assert_eq!(text(&ws, cx), "New observations");
+    assert_eq!(read(&root, "notes/map.md"), changed);
+}
+
+#[gpui::test]
+fn web_repair_stays_raw_until_reopened(cx: &mut TestAppContext) {
+    let raw = format!("```longhand-web-v1\n{{}}\n```\n{BODY}");
+    let (_dir, root, ws, cx) = setup(&[("a.md", &raw), ("b.md", "Other")], cx);
+    open_item(&ws, note("a.md"), cx);
+    assert_eq!(text(&ws, cx), raw);
+    let original = editor(&ws, cx);
+    original.read_with(cx, |e, _| assert_eq!(e.web_stats(), (0, 0)));
+    let fixed = raw.replace("{}", r#"{"url":"https://example.test"}"#);
+    cx.write_to_clipboard(gpui::ClipboardItem::new_string(fixed.clone()));
+    cx.simulate_keystrokes("ctrl-a ctrl-v");
+    cx.run_until_parked();
+    assert_eq!(text(&ws, cx), fixed);
+    autosave(cx);
+    cx.simulate_keystrokes("ctrl-z");
+    autosave(cx);
+    assert_eq!(read(&root, "notes/a.md"), raw);
+    cx.simulate_keystrokes("ctrl-y");
+    autosave(cx);
+    assert_eq!(read(&root, "notes/a.md"), fixed);
+    original.read_with(cx, |e, _| assert_eq!(e.web_stats(), (0, 0)));
+    open_item(&ws, note("b.md"), cx);
+    open_item(&ws, note("a.md"), cx);
+    assert_eq!(text(&ws, cx), BODY);
+    let retained = editor(&ws, cx);
+    open_item(&ws, note("b.md"), cx);
+    write(&root, "a.md", BODY);
+    refresh(&ws, cx);
+    open_item(&ws, note("a.md"), cx);
+    assert_ne!(editor(&ws, cx), retained);
+    assert_eq!(text(&ws, cx), BODY);
+}

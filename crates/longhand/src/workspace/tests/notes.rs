@@ -3,6 +3,7 @@
 //! outside, and the way to the Codex and back.
 
 use std::fs;
+mod web;
 use std::path::{Path, PathBuf};
 
 use gpui::{Entity, TestAppContext, VisualTestContext};

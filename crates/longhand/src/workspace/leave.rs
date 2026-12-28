@@ -185,6 +185,7 @@ impl Workspace {
         }
 
         let description: SharedString = match &self.pane.save_state {
+            SaveState::Conflict if self.open_note_path().is_some() => "The page changed on disk. Cancel and copy your edits to a separate file before reloading. Keep mine requires the same web reference block.".into(),
             SaveState::Conflict => "Its file changed on disk, so Longhand stopped saving it. To keep your edits, \
                                     cancel and choose Keep mine in the status bar."
                 .into(),

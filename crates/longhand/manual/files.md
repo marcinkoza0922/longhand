@@ -18,6 +18,11 @@ block at the start of the file. The page needs no separate item record
 or external file permission. Creating or opening it leaves the project
 format and existing files alone.
 
+If another editor changes the web reference block, Longhand protects
+the version on disk even when you choose **Keep mine**. Copy unsaved
+observations to a separate file before choosing **Reload from disk**.
+For a damaged block, edit the full page by hand, save and reopen it.
+
 Older versions may show the block as editable text, include it in Notes
 search and replacement, or treat Research pages as files. Use an updated
 version to maintain the source details.

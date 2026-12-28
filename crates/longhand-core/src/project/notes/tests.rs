@@ -49,6 +49,29 @@ fn tree(project: &Project) -> Vec<String> {
 }
 
 #[test]
+fn web_saves_check_the_original_header_even_after_refresh() {
+    let (_dir, mut project) = temp_project();
+    let page = path("Map.md");
+    let original = "```longhand-web-v1\n{\"url\":\"https://example.test\"}\n```\nSame";
+    write(&project, page.as_str(), original);
+    project.refresh();
+    let base = project.note(&page).unwrap().clone();
+    for theirs in [original.replace("test", "test/map"), "Same".into(), original.replace("url", "bad")] {
+        write(&project, page.as_str(), &theirs);
+        assert!(matches!(project.save_note(&page, None, "Mine"), Err(Error::ChangedOnDisk(_))));
+        assert!(matches!(project.overwrite_note(&page, None, "Mine"), Err(Error::ChangedOnDisk(_))));
+        project.refresh();
+        for keep in [false, true] {
+            assert!(matches!(project.save_text_page(&page, &base, "Mine", false, keep), Err(Error::ChangedOnDisk(_))));
+        }
+        assert_eq!(read(&project, page.as_str()), theirs);
+        assert_eq!(project.problems.is_empty(), !theirs.contains("bad"));
+        write(&project, page.as_str(), original);
+        project.reload_note(&page).unwrap();
+    }
+}
+
+#[test]
 fn damaged_web_pages_remain_editable_and_reopen_after_repair() {
     let (_dir, project) = temp_project();
     let page = path("Harbor.md");

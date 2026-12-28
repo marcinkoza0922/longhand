@@ -244,6 +244,24 @@ impl Note {
         if let Body::Web(page, _) = &self.body { Some(page) } else { None }
     }
 
+    /// A prose editor can only be reused with the same hidden bytes and
+    /// the same interpretation of its visible text.
+    pub fn same_page_kind(&self, other: &Self) -> bool {
+        match (&self.body, &other.body) {
+            (Body::Web(a, _), Body::Web(b, _)) => a.header() == b.header(),
+            (Body::Damaged(a, end), Body::Damaged(b, other_end)) => {
+                a.get(..*end) == b.get(..*other_end)
+            }
+            (Body::Text(_), Body::Text(_)) | (Body::Literal(_), Body::Literal(_))
+            | (Body::Fields(_), Body::Fields(_)) => true,
+            _ => false,
+        }
+    }
+
+    pub fn has_web_block(&self) -> bool {
+        matches!(self.body, Body::Web(..) | Body::Damaged(..))
+    }
+
     /// Bytes reserved for repair in the current raw editor text.
     pub fn protected_range(&self) -> Option<std::ops::Range<usize>> {
         if let Body::Damaged(_, end) = &self.body { Some(0..*end) } else { None }

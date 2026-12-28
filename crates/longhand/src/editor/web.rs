@@ -38,6 +38,9 @@ impl SceneEditor {
     }
 
     pub(super) fn scan_web(&mut self, cx: &mut Context<Self>) {
+        if self.repairing_page {
+            return;
+        }
         let Some(web) = &mut self.web else { return };
         web.revision += 1;
         web.hits.clear();

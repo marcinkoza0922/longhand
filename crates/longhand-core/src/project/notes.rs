@@ -154,8 +154,7 @@ impl Project {
         if note.prose() == prose && note.meta() == meta {
             return Ok(());
         }
-        self.check_note_on_disk(path)?;
-        self.overwrite_note(path, meta, prose)
+        self.write_page_edit(path, &note.to_text(), note.edited(meta, prose)?)
     }
 
     /// Like [`Self::save_note`], but writes even if the file changed on disk.
@@ -166,7 +165,50 @@ impl Project {
         prose: &str,
     ) -> Result<()> {
         let note = self.note(path).ok_or_else(|| no_note(path))?;
-        self.write_note(path, note.edited(meta, prose)?)
+        let edited = note.edited(meta, prose)?;
+        let disk = read_page(&self.root, path)?;
+        let current = Note::parse(path, &disk);
+        if (note.has_web_block() || current.has_web_block()) && !note.same_page_kind(&current) {
+            return Err(Error::ChangedOnDisk(self.note_file(path)));
+        }
+        self.write_page_edit(path, &disk, edited)
+    }
+
+    /// The editor's base predates any watcher refresh. A repair editor
+    /// continues to supply the entire file until it is reopened.
+    pub fn save_text_page(&mut self, path: &NotePath, base: &Note, text: &str, raw: bool, keep: bool) -> Result<()> {
+        let current = self.note(path).ok_or_else(|| no_note(path))?;
+        if !base.same_page_kind(current) && (base.has_web_block() || current.has_web_block())
+            || !keep && base.to_text() != current.to_text()
+        {
+            return Err(Error::ChangedOnDisk(self.note_file(path)));
+        }
+        if keep && !raw {
+            return self.overwrite_note(path, None, text);
+        }
+        let edited = if raw { Note::parse(path, text) } else { base.edited(None, text)? };
+        let before = base.to_text();
+        if edited.to_text() == before && !keep {
+            return Ok(());
+        }
+        self.write_page_edit(path, &before, edited)
+    }
+
+    fn write_page_edit(&mut self, path: &NotePath, before: &str, note: Note) -> Result<()> {
+        let file = crate::fsutil::checked_path(&self.root, &path.to_project())?;
+        crate::fsutil::write_checked(&file, Some(before), &note.to_text())?;
+        self.cache_page(path, note);
+        Ok(())
+    }
+
+    pub(super) fn cache_page(&mut self, path: &NotePath, note: Note) {
+        let file = self.note_file(path);
+        let problem = note.protected_range().map(|_| Problem {
+            path: file.clone(),
+            message: "Repair the web reference block in the page text.".into(),
+        });
+        self.replace_problems(&file, problem);
+        self.notes.notes.insert(path.clone(), note);
     }
 
     /// Look at a note's text anew, before it is opened: in one open as text
@@ -180,9 +222,7 @@ impl Project {
     /// Read a note from disk again, replacing what's in memory.
     pub fn reload_note(&mut self, path: &NotePath) -> Result<()> {
         let text = read_page(&self.root, path)?;
-        self.notes
-            .notes
-            .insert(path.clone(), Note::parse(path, &text));
+        self.cache_page(path, Note::parse(path, &text));
         Ok(())
     }
 

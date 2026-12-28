@@ -163,9 +163,8 @@ impl Workspace {
                 result.map_err(SaveError::from)
             }
             Doc::Note(note) => {
-                let (fields, prose) = note.content(cx);
                 open.note_path().map_or(Ok(()), |path| {
-                    self.project.save_note(path, fields.as_ref(), &prose)
+                    save_page(&mut self.project, path, note, false, cx)
                         .and_then(|()| self.project.save_note_decisions(path, open.prose(cx).expect("note editor").read(cx).annotations()))
                         .map_err(SaveError::from)
                 })
@@ -293,6 +292,10 @@ impl Workspace {
         let result = result.and_then(|()| self.reload_inspected_scenes());
         self.pane.save_state = match result {
             Ok(()) => SaveState::Saved,
+            Err(Error::ChangedOnDisk(_)) if self.open_note_path().is_some() => {
+                self.report("The web reference block changed. Copy your edits to a separate file, then reload from disk.".into(), cx);
+                SaveState::Conflict
+            }
             Err(e) => SaveState::Failed(e.to_string().into()),
         };
         if matches!(self.pane.save_state, SaveState::Saved) {
@@ -324,8 +327,7 @@ impl Workspace {
                 self.project.overwrite_entity(meta, &prose)
             }
             Doc::Note(note) => {
-                let (fields, prose) = note.content(cx);
-                open.note_path().map_or(Ok(()), |path| self.project.overwrite_note(path, fields.as_ref(), &prose))
+                open.note_path().map_or(Ok(()), |path| save_page(&mut self.project, path, note, true, cx))
             }
             Doc::Timeline(_)
             | Doc::Knowledge(_)
@@ -433,4 +435,36 @@ impl From<Error> for SaveError {
     fn from(e: Error) -> Self {
         Self::Core(e)
     }
+}
+
+fn save_page(
+    project: &mut longhand_core::Project,
+    path: &longhand_core::note::NotePath,
+    doc: &super::doc::NoteDoc,
+    keep: bool,
+    cx: &mut Context<Workspace>,
+) -> longhand_core::Result<()> {
+    let (fields, prose) = doc.content(cx);
+    let super::doc::NoteDoc::Text(editor) = doc else {
+        return if keep {
+            project.overwrite_note(path, fields.as_ref(), &prose)
+        } else {
+            project.save_note(path, fields.as_ref(), &prose)
+        };
+    };
+    let body = editor.read(cx);
+    let base = body.page_base.as_ref().expect("text pages retain their original file");
+    project.save_text_page(path, base, &prose, body.repairing_page, keep)?;
+    let saved = project.note(path).expect("a successful save caches the page");
+    let changed = saved.to_text() != base.to_text();
+    if !body.repairing_page && (saved.has_web_block() && saved.prose() != prose || saved.protected_range().is_some()) {
+        editor.update(cx, |body, cx| {
+            body.repairing_page = true;
+            body.suspend_web(cx);
+        });
+    }
+    if changed {
+        editor.update(cx, |body, _| body.page_base = Some(saved.clone()));
+    }
+    Ok(())
 }
