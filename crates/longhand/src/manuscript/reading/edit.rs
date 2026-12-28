@@ -229,7 +229,7 @@ impl ReadingView {
             | SceneEditorEvent::Finding(_)
             | SceneEditorEvent::AddToDictionary(_)
             | SceneEditorEvent::AddToLanguageLexicon(_)
-            | SceneEditorEvent::IgnoreDiagnostic { .. } => {}
+            | SceneEditorEvent::IgnoreHere { .. } | SceneEditorEvent::IgnoreDiagnostic { .. } => {}
         }
     }
 

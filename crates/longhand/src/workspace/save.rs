@@ -145,7 +145,14 @@ impl Workspace {
                 }
                 let before = self.project.entity(&meta.id).map(|e| (e.meta().clone(), e.prose().to_owned()));
                 let changed = before.as_ref().is_none_or(|(m, p)| m != &meta || p != &prose);
-                let result = self.project.save_entity(meta.clone(), &prose);
+                let decisions = sheet.body().read(cx).annotations().ignored();
+                let had_decisions = self.project.entry_annotations(&meta.id).is_some_and(|n| !n.ignored().is_empty());
+                let result = self.project.save_entity(meta.clone(), &prose).and_then(|()| {
+                    if had_decisions || !decisions.is_empty() {
+                        self.project.save_proofreading(&longhand_core::review::Document::Entry(meta.id.clone()), decisions.to_vec())?;
+                    }
+                    Ok(())
+                });
                 if result.is_ok() && changed {
                     codex_changed = true;
                     let provenance = self.project.entity(&meta.id).map(|e| e.meta().provenance);
@@ -158,7 +165,9 @@ impl Workspace {
             Doc::Note(note) => {
                 let (fields, prose) = note.content(cx);
                 open.note_path().map_or(Ok(()), |path| {
-                    self.project.save_note(path, fields.as_ref(), &prose).map_err(SaveError::from)
+                    self.project.save_note(path, fields.as_ref(), &prose)
+                        .and_then(|()| self.project.save_note_decisions(path, open.prose(cx).expect("note editor").read(cx).annotations()))
+                        .map_err(SaveError::from)
                 })
             }
             Doc::Manuscript(crate::manuscript::ManuscriptDoc::Reading(view)) => {

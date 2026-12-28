@@ -5,6 +5,7 @@ pub(super) use checks::Checks;
 mod decisions;
 mod source;
 mod locations;
+mod preview;
 mod draft;
 
 use std::rc::Rc;

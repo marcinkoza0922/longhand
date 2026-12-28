@@ -164,7 +164,7 @@ impl Manuscript {
         cx: &mut Context<V>,
     ) -> AnyElement {
         let n = scope.count(self, &self.planning.filters);
-        let title = scope.label(n);
+        let title = format!("Filter · {}",scope.label(n));
         menu.render(
             Some(title),
             self.choices(scope).0,
@@ -234,8 +234,19 @@ impl Manuscript {
                         .gap_1()
                         .children(self.active_filters().into_iter().enumerate().map(|(ix, (label, next))| {
                             let name = label.clone();
+                            let keyboard = next.clone();
+                            let handle = cx.focus_handle().tab_stop(true);
                             h_flex()
                                 .id(("remove-filter", ix))
+                                .track_focus(&handle)
+                                .focus(|chip|chip.border_1().border_color(cx.theme().ring))
+                                .on_key_down(cx.listener(move |view,event:&KeyDownEvent,window,cx|{
+                                    if matches!(event.keystroke.key.as_str(),"enter"|"space"|"delete"|"backspace"){
+                                        cx.stop_propagation();
+                                        view.focus_handle(cx).focus(window,cx);
+                                        cx.emit(StoryEvent::FilterScenes(keyboard.clone()));
+                                    }
+                                }))
                                 .debug_selector(move || format!("remove-filter-{name}"))
                                 .flex_none()
                                 .max_w_full()

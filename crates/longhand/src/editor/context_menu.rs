@@ -59,18 +59,19 @@ impl SceneEditor {
             for fix in &diagnostic.fixes {
                 fixes.push((fix.label.clone().into(), Box::new(ApplyFix { index, fix: fix.clone() })));
             }
+            fixes.push(("Ignore here".into(), Box::new(super::diagnostics::IgnoreHere)));
             if diagnostic.kind == DiagnosticKind::Spelling
-                && let Some(word) = self.text.get(diagnostic.range.clone())
+                && let Some(_word) = self.text.get(diagnostic.range.clone())
             {
-                fixes.push((format!("Add “{word}” to dictionary").into(), Box::new(AddWordToDictionary)));
+                fixes.push(("Add to dictionary".into(), Box::new(AddWordToDictionary)));
                 if self.diagnostics.has_languages {
                     fixes.push((
-                        format!("Add “{word}” to language lexicon…").into(),
+                        "Add to language lexicon…".into(),
                         Box::new(AddWordToLanguageLexicon),
                     ));
                 }
             } else if diagnostic.kind != DiagnosticKind::Spelling && !diagnostic.rule.is_empty() {
-                fixes.push(("Ignore".into(), Box::new(IgnoreDiagnostic)));
+                fixes.push(("Ignore in this project".into(), Box::new(IgnoreDiagnostic)));
             }
         }
 

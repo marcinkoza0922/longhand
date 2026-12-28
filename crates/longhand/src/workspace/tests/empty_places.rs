@@ -86,21 +86,19 @@ fn an_empty_place_leads_to_its_part_of_the_manual(cx: &mut TestAppContext) {
     });
 }
 
-/// From the Findings view there is no text to go by: it asks for the scene,
-/// and says what to do there.
+/// Report an issue from the source passage after checking the empty Issues page.
 #[gpui::test]
 fn a_first_finding_starts_with_its_scene(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup_with_root(cx);
     cx.simulate_input("The gun was in the drawer.");
     open_view(&workspace, StoryView::Issues, cx);
-    press("new-finding",cx);
-    assert_eq!(testing::rows(cx), ["The gun was in the drawer."]);
-    cx.simulate_keystrokes("enter");
-    cx.run_until_parked();
-    workspace.read_with(cx, |ws, _| {
-        let (said, _) = ws.info.clone().expect("what to do next");
-        assert!(said.starts_with("Select text and choose Report issue"), "{said}");
+    cx.update(|window,cx| {
+        window.refresh();
+        window.draw(cx).clear(cx);
     });
+    assert!(cx.debug_bounds("new-finding").is_none());
+    cx.simulate_keystrokes("alt-left");
+    cx.run_until_parked();
     select(&workspace, 4..7, cx);
     cx.dispatch_action(crate::workspace::NewFinding);
     cx.run_until_parked();

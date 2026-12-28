@@ -18,6 +18,15 @@ pub(super) struct Sidecar {
 }
 
 impl Project {
+    pub fn save_proofreading(&mut self, document: &Document, decisions: Vec<crate::annotation::Ignored>) -> Result<()> {
+        let mut notes = self.checked_notes(document)?;
+        if let Document::Entry(id) = document {
+            self.check_entry_source(id)?;
+        }
+        notes.replace_ignored(decisions);
+        self.write_notes(document, notes)
+    }
+
     pub fn entry_feedback_path(&self, id: &Slug) -> PathBuf {
         self.root.join(ENTRY_ANNOTATIONS_DIR).join(format!("{id}.jsonl"))
     }
@@ -60,6 +69,13 @@ impl Project {
             self.attach_sidecar(id, &mut file.notes);
             self.entry_feedback.insert(id.clone(), file);
         }
+    }
+
+    pub(super) fn clean_entry_decisions(&mut self, id: &Slug) -> Result<()> {
+        let Some(file) = self.entry_feedback.get(id) else { return Ok(()) };
+        let old = SceneAnnotations::parse_entry(&file.text).0;
+        if old.ignored() == file.notes.ignored() { return Ok(()); }
+        self.save_proofreading(&Document::Entry(id.clone()), file.notes.ignored().to_vec())
     }
 
     fn checked_notes(&self, document: &Document) -> Result<SceneAnnotations> {
@@ -124,6 +140,11 @@ impl Project {
                 let text = notes.entry_jsonl();
                 if !SceneAnnotations::parse_entry(&text).1.is_empty() {
                     return Err(Error::Invalid("Invalid entry feedback.".into()));
+                }
+                if text.is_empty() {
+                    super::remove_file_if_exists(&path)?;
+                    self.entry_feedback.remove(id);
+                    return Ok(());
                 }
                 write_checked(&path, before, &text)?;
                 self.attach_sidecar(id, &mut notes);

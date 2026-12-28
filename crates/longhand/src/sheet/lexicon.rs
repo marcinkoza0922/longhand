@@ -12,11 +12,6 @@ use super::{EntitySheet, EntitySheetEvent, card, fields};
 const PREVIEW_LIMIT: usize = 8;
 
 impl EntitySheet {
-    /// Index of the lexicon field with key `key`, if present on this sheet.
-    pub fn lexicon_index(&self, key: &str) -> Option<usize> {
-        self.fields.iter().position(|f| f.def.key == key && f.def.kind == longhand_core::entity::FieldKind::Lexicon)
-    }
-
     /// Read the current lexicon entries stored in field `ix`.
     pub fn lexicon(&self, ix: usize) -> Option<(String, Vec<LexiconEntry>)> {
         let field = self.fields.get(ix)?;

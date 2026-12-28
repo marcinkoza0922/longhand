@@ -26,6 +26,8 @@ use crate::mentions::LinkOverride;
 
 mod attach;
 mod entry;
+mod ignored;
+pub use ignored::Ignored;
 mod cuts;
 mod draft;
 mod highlight;
@@ -63,6 +65,7 @@ enum Line {
 /// A scene's annotations and where each is in its prose.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SceneAnnotations {
+    ignored: Vec<Ignored>,
     items: Vec<Annotation>,
     /// Index-aligned with `items`: the range in the prose, `None` for an
     /// orphan or a reply.
@@ -100,6 +103,7 @@ impl SceneAnnotations {
             if line.trim().is_empty() {
                 continue;
             }
+            if this.parse_ignored(line) { continue; }
             match serde_json::from_str::<Annotation>(line) {
                 Ok(mut annotation) => {
                     annotation.capture_expected();
@@ -136,6 +140,7 @@ impl SceneAnnotations {
             }
             out.push('\n');
         }
+        self.write_ignored(&mut out, Some(prose));
         out
     }
 
@@ -147,6 +152,7 @@ impl SceneAnnotations {
     /// An empty quote marks a point between its prefix and suffix. Ranges
     /// are always on char boundaries. Anchors are left as they are.
     pub fn attach(&mut self, prose: &str) {
+        self.attach_ignored(|_| Some(prose.to_owned()));
         let prose = attach::Prose::new(prose);
         for (annotation, slot) in self.items.iter().zip(&mut self.ranges) {
             *slot = annotation.anchor.as_ref().and_then(|anchor| {
@@ -193,6 +199,7 @@ impl SceneAnnotations {
     /// Returns the ids of the revision marks the edit did more to than move
     /// (see [`Self::restore_revision_marks`]).
     pub fn apply_edit(&mut self, range: Range<usize>, new_len: usize) -> Vec<String> {
+        self.edit_ignored(&range, new_len);
         let mut touched = Vec::new();
         for (item, slot) in self.items.iter().zip(&mut self.ranges) {
             let Some(r) = slot.clone() else { continue };
@@ -210,7 +217,7 @@ impl SceneAnnotations {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.lines.is_empty()
+        self.lines.is_empty() && self.ignored.is_empty()
     }
 
     /// Every annotation with its range, in file order.

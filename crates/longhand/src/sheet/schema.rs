@@ -1,6 +1,7 @@
 //! Build the editable part of a sheet without replacing its prose or undo history.
 
 use super::*;
+use gpui_kit::component::input::InputEditsEvent;
 use longhand_core::Project;
 
 impl EntitySheet {
@@ -255,7 +256,11 @@ impl EntitySheet {
                     InputEvent::PressEnter { .. } => {}
                 }
             });
-            (Control::Line(input), vec![subscription])
+            let key = def.key.clone();
+            let edits = cx.subscribe(&input, move |sheet, _, event: &InputEditsEvent, cx| {
+                sheet.body.update(cx, |editor, _| editor.edit_field_decisions(&key, event));
+            });
+            (Control::Line(input), vec![subscription, edits])
         };
         let (control, subscriptions) = match def.kind {
             FieldKind::Text | FieldKind::Number => line(
@@ -320,7 +325,11 @@ impl EntitySheet {
                     InputEvent::Focus | InputEvent::Blur => cx.notify(),
                     InputEvent::PressEnter { .. } => {}
                 });
-                (Control::Long(input), vec![subscription])
+                let key = def.key.clone();
+                let edits = cx.subscribe(&input, move |sheet, _, event: &InputEditsEvent, cx| {
+                    sheet.body.update(cx, |editor, _| editor.edit_field_decisions(&key, event));
+                });
+                (Control::Long(input), vec![subscription, edits])
             }
             FieldKind::Enum if def.multiple => (Control::Ref, Vec::new()),
             FieldKind::Bool => (Control::Bool, Vec::new()),

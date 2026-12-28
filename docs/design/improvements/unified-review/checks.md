@@ -97,3 +97,5 @@ on one line. A fix in one must leave the other untouched. Confirm the
 project can be closed mid-scan, a project with no eligible text reaches
 zero, and reopening Issues reuses valid results. On a long manuscript,
 verify typing, navigation and cancel work before the scan finishes.
+
+Match explicit ignored occurrences against raw results before folding suggestions or counting issues. Review can display the matching ignored rows separately.

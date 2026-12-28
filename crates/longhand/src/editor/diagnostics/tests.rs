@@ -296,10 +296,31 @@ fn vim_brackets_and_spelling_keys(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn fixing_with_one_fix_applies_it(cx: &mut TestAppContext) {
+fn ignored_occurrences_survive_late_checks(cx: &mut TestAppContext) {
+    let mut s = setup(cx, Preset::Standard, "teh teh");
+    s.editor.update(s.cx, |e, cx| {
+        let issue = e.diagnostics().last().unwrap().clone();
+        let mut notes = e.annotations().clone();
+        assert!(notes.ignore(&longhand_core::review::TextSlot::Notes, e.text_str(), &issue, "teh"));
+        e.set_ignored(notes.ignored().to_vec(), cx);
+        let generation = e.diagnostics.generation;
+        let text = e.text_str().to_owned();
+        let raw = e.diagnostics.raw.clone();
+        e.check_finished(generation, &text, raw, cx);
+    });
+    assert_eq!(s.ranges(), vec![0..3]);
+    s.editor.update(s.cx, |e, cx| e.set_ignored(vec![], cx));
+    assert_eq!(s.ranges(), vec![0..3, 4..7]);
+}
+
+#[gpui::test]
+fn fixing_with_one_fix_offers_a_choice(cx: &mut TestAppContext) {
     let mut s = setup(cx, Preset::Standard, "It could of rained.");
     s.set_cursor(5);
     s.keys("ctrl-.");
+    assert_eq!(s.text(), "It could of rained.");
+    s.cx.simulate_input("have");
+    s.keys("enter");
     assert_eq!(s.text(), "It could have rained.");
     assert_eq!(s.cursor(), 13);
 }
@@ -328,11 +349,12 @@ fn fixing_a_misspelling_picks_from_its_fixes(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_diagnostic_without_fixes_shows_its_card(cx: &mut TestAppContext) {
+fn a_diagnostic_without_fixes_does_not_auto_ignore(cx: &mut TestAppContext) {
     let mut s = setup(cx, Preset::Standard, "Well, hmm.");
     s.set_cursor(7);
     s.keys("ctrl-.");
-    assert_eq!(s.card(), Some(Target::Diagnostic { range: 6..9, index: 0 }));
+    assert_eq!(s.ranges(), vec![6..9]);
+    s.keys("escape");
     assert_eq!(s.text(), "Well, hmm.");
 }
 
@@ -368,7 +390,7 @@ fn ignore_diagnostic_from_the_card_menu_and_command(cx: &mut TestAppContext) {
     s.editor.update_in(s.cx, |e, window, cx| e.go_to_diagnostic(true, window, cx));
     s.cx.run_until_parked();
     s.cx.update(|window, cx| window.draw(cx).clear(cx));
-    assert_eq!(menu_labels(&mut s)[0], ["Replace with “could have”", "Ignore"]);
+    assert_eq!(menu_labels(&mut s)[0], ["Replace with “could have”", "Ignore here", "Ignore in this project"]);
     let ignore = s.cx.debug_bounds("diagnostic-ignore").expect("a grammar card offers Ignore");
     s.cx.simulate_click(ignore.center(), Modifiers::none());
     s.cx.run_until_parked();
@@ -411,7 +433,7 @@ fn the_context_menu_offers_the_fixes_under_the_cursor(cx: &mut TestAppContext) {
     let paste_only: Vec<Vec<String>> = vec![vec![], vec![], vec![], vec!["Paste".into()], vec![]];
     assert_eq!(menu_labels(&mut s), paste_only, "no issue, no selection, no annotations here");
     s.set_cursor(14);
-    assert_eq!(menu_labels(&mut s)[0], ["Replace with “the”", "Replace with “ten”", "Add “teh” to dictionary"]);
+    assert_eq!(menu_labels(&mut s)[0], ["Replace with “the”", "Replace with “ten”", "Ignore here", "Add to dictionary"]);
     s.editor.update(s.cx, |e, cx| e.state.update(cx, |s, cx| s.set_selected_range(2..5, cx)));
     assert_eq!(menu_labels(&mut s)[3], ["Cut", "Copy", "Send selection to notes", "Paste"]);
 
@@ -453,4 +475,24 @@ fn hiding_spelling_keeps_the_checker_running(cx: &mut TestAppContext) {
     assert!(s.editor.read_with(s.cx, |e, _| e.marks().is_empty() && e.target_at(4).is_none()));
     s.editor.update(s.cx, |e, cx| e.set_mark_settings(Default::default(), cx));
     assert_eq!(s.squiggles(), vec![3..6]);
+}
+
+#[gpui::test]
+fn undo_restores_an_ignored_occurrence(cx: &mut TestAppContext) {
+    let mut s = setup(cx, Preset::Standard, "teh teh");
+    s.editor.update(s.cx, |e, cx| {
+        let mut notes = e.annotations().clone();
+        assert!(notes.ignore(&longhand_core::review::TextSlot::Notes, e.text_str(), e.diagnostics().first().unwrap(), "teh"));
+        e.set_ignored(notes.ignored().to_vec(), cx);
+    });
+    s.set_cursor(1);
+    s.keys("backspace");
+    s.wait(CHECK_DELAY * 2);
+    assert_eq!(s.ranges(), vec![3..6]);
+    s.keys("ctrl-z");
+    s.wait(CHECK_DELAY * 2);
+    assert_eq!(s.ranges(), vec![4..7]);
+    s.keys("ctrl-y");
+    s.wait(CHECK_DELAY * 2);
+    assert_eq!(s.ranges(), vec![3..6]);
 }

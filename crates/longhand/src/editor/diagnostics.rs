@@ -29,6 +29,11 @@ use super::SceneEditor;
 use super::links::Target;
 use super::marks::{Mark, MarkKind, MarkLayer};
 
+pub(crate) const HERE: &str = "Hide this issue only here until you change or remove the marked text.";
+pub(crate) const DICTIONARY: &str = "Accept this spelling throughout the project without creating a Codex entry.";
+pub(crate) const LEXICON: &str = "Open a new Language entry in the Codex. Save it to record this word and accept its spelling throughout the project.";
+pub(crate) const PROJECT: &str = "Ignore this rule wherever the same wording appears in this project.";
+
 mod card;
 mod commands;
 #[cfg(test)]
@@ -49,6 +54,8 @@ actions!(
         AddWordToLanguageLexicon,
         /// Ignore the grammar or style issue at the cursor in this project.
         IgnoreDiagnostic,
+        /// Hide this issue only here until you change or remove the marked text.
+        IgnoreHere,
     ]
 );
 
@@ -71,6 +78,7 @@ pub(super) struct DiagnosticLayer {
     lint: Option<Arc<dyn Lint>>,
     /// Sorted by start; ranges refer to the editor's current text.
     pub(super) diagnostics: Vec<Diagnostic>,
+    raw: Vec<Diagnostic>,
     /// Whether the project has at least one Language entry with a lexicon field.
     pub(super) has_languages: bool,
     /// Bumped by every edit and every new checker: a check started at an
@@ -86,6 +94,7 @@ impl DiagnosticLayer {
     /// after it move; those it touches, edges included, are dropped.
     pub(super) fn edited(&mut self, range: Range<usize>, new_len: usize) {
         self.generation += 1;
+        self.raw.clear();
         if self.diagnostics.is_empty() {
             return;
         }
@@ -210,6 +219,7 @@ impl SceneEditor {
         let checking = lint.is_some();
         layer.lint = lint;
         if !checking {
+            self.diagnostics.raw.clear();
             self.set_diagnostics(Vec::new(), cx);
         } else {
             // Keep the old diagnostics on screen until the new ones arrive.
@@ -268,9 +278,30 @@ impl SceneEditor {
         if self.diagnostics.generation != generation || self.text != text {
             return;
         }
-        let found = validated(found, &self.text);
+        self.diagnostics.raw = validated(found, &self.text);
         self.diagnostics.completed = Some(generation);
         cx.emit(super::SceneEditorEvent::DiagnosticsChanged);
+        self.filter_diagnostics(cx);
+    }
+
+    pub(crate) fn edit_field_decisions(&mut self, key: &str, event: &super::InputEditsEvent) {
+        let slot = longhand_core::review::TextSlot::Field(key.to_owned());
+        let notes = &mut self.annotations.annotations;
+        if !notes.has_ignored_slot(&slot) { return; }
+        for (edit, after) in event.edits() {
+            notes.edit_ignored_slot(&slot, &(edit.start_byte..edit.old_end_byte), edit.new_end_byte - edit.start_byte);
+            notes.check_ignored(&slot, &after.to_string());
+        }
+    }
+
+    pub(crate) fn set_ignored(&mut self, decisions: Vec<longhand_core::annotation::Ignored>, cx: &mut Context<Self>) {
+        self.annotations.annotations.replace_ignored(decisions);
+        self.filter_diagnostics(cx);
+    }
+
+    pub(super) fn filter_diagnostics(&mut self, cx: &mut Context<Self>) {
+        let found = self.diagnostics.raw.iter().filter(|d| !self.annotations().ignored().iter().any(|i|
+            i.matches(&longhand_core::review::TextSlot::Notes, &self.text, d))).cloned().collect();
         self.set_diagnostics(found, cx);
     }
 
@@ -294,7 +325,7 @@ impl SceneEditor {
     pub(crate) fn current_diagnostics(&self, checker: &Arc<Checker>) -> Option<&[Diagnostic]> {
         let lint: Arc<dyn Lint> = checker.clone();
         let layer = &self.diagnostics;
-        (layer.completed == Some(layer.generation) && layer.lint.as_ref().is_some_and(|l| Arc::ptr_eq(l, &lint))).then_some(&layer.diagnostics)
+        (layer.completed == Some(layer.generation) && layer.lint.as_ref().is_some_and(|l| Arc::ptr_eq(l, &lint))).then_some(&layer.raw)
     }
 
     /// The current diagnostics, sorted by start.

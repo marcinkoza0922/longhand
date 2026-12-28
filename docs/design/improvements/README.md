@@ -6,6 +6,7 @@
 - [Binder hierarchy in Corkboard and Outline](planning-hierarchy.md) (done) covers sibling cards, expandable rows and filters independent of item kind.
 - [Rearranging folders on the corkboard](corkboard-folders.md) (done) covers direct child cards, chapter moves and the expanded *Harbour*.
 - [Custom colors and palettes](custom-colors/README.md) specifies a visual picker for formatting and private highlights, editable project colors and a reversible return to Longhand’s original eight swatches.
+- [Ignore one proofreading issue](proofreading-decisions.md) plans persistent per-occurrence decisions, Language entry creation and aligned Review actions.
 - [A quieter Review inspector](review-inspector.md) specifies grouped feedback, review badges, document context actions and direct proofreading fixes.
 - [Unified review and manuscript stages](unified-review/README.md) specifies one Issues page, manuscript and Codex feedback, shared suggestion controls, review progress without passes and optional stages starting at Draft.
 - [Codex schema redesign and manuscript field simplification](codex-schema-redesign/README.md) removes custom manuscript fields, adds built-in scene/folder `location` and `author` fields, hardcodes the 16 top-level Codex types (including `Race`, `Creature`, `Plant`, `Magic`, `Technology`, and `Culture`), and supports bidirectional Show/Hide visibility for built-in and inherited fields.

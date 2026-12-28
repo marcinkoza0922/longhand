@@ -620,9 +620,22 @@ choosing **Mark up to date**.
 Search by author, passage, reply or proposed wording. Combine the scope,
 type, author and status filters. Choose a chapter to see items linked to
 any of its scenes. **Closed** shows past decisions. Use **Clear filters**
-to return to open feedback across the project.
+to clear search and return to open items across the project. Your order stays in place.
+The count includes every match, even in collapsed groups. In a narrow pane,
+expand **Filters** to change the conditions. Search inside **Scope** or
+**Author** to narrow the choices. Press Escape to cancel a choice.
 
-Select an item to see its discussion, evidence and locations. Use **Jump to**
+To report a problem, select the passage in a scene or open the relevant
+Codex entry. Choose **Story › Report issue…**.
+
+Select an item to see its discussion, evidence and locations. Read the
+highlighted passage below the decisions. In a wide pane the source has
+its own scrolling column. Drag the dividers to adjust the widths.
+For an item with several locations, choose **Preview** beside the one
+you want to read. **Recorded excerpt** shows the text saved with the
+item when Longhand can’t locate the current passage.
+
+Use **Jump to**
 or **Open to the side** beside a location. Press Enter or double-click to
 visit the first available source in scope. In a narrow pane, Enter shows
 the details first. **Back to list** returns to the selected row. Use Back

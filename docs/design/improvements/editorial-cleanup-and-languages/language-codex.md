@@ -241,10 +241,10 @@ of Longhand:
 Keep the right-click context menu clean and fast:
 
 - **Add “word” to dictionary** stays unchanged and writes to `longhand.toml` (`[language] dictionary`) — fast path for foreign words, surnames and general exceptions.
-- When the project has **at least one Language entry** (an entity whose resolved type has a `FieldKind::Lexicon` field), also offer **"Add “word” to language lexicon…"** in the editor context menu (`crates/longhand/src/editor/context_menu.rs`, right under `Add “word” to dictionary`) and on the spelling hover card (`crates/longhand/src/editor/diagnostics/card.rs`):
-  - If there is exactly one Language entry, open a compact modal pre-filled with `term = word` (plus optional `forms`, `kind`, `meaning`) targeting that Language.
-  - If there are multiple Language entries, show a picker to choose which Language entry first, then open the compact add-entry modal (or append directly with optional meaning).
-  - Saving appends the `LexiconEntry` to that Language entity's `lexicon` field, saves it, and triggers `codex_changed(cx)` so the red squiggle vanishes immediately.
+- **Add to language lexicon…** opens a detached New Language sheet with a
+  blank name and an editable term when Languages is visible and has a Lexicon
+  field. Saving creates the entry and refreshes the checker. See
+  [Proofreading decisions](../proofreading-decisions.md).
 
 ### 4.3 Documentation and manual updates
 
@@ -276,7 +276,7 @@ Before marking the work complete, verify all of the following:
    - `menus::tests` verifies **Story › Agent**.
    - `wording` tests pass with zero banned words in any new UI label or command.
    - `assets::tests::type_icons_are_lucides_by_name` passes for `language.toml`.
-   - Workspace test: creating a Language entry, editing its Lexicon via the sheet/modal, verifying red squiggles clear in an open scene, and verifying **Add “word” to language lexicon…** appends cleanly.
+   - Workspace test: creating a Language entry, editing its Lexicon via the sheet/modal, verifying red squiggles clear in an open scene, and verifying **Add to language lexicon…** creates a new entry.
 3. **Lints & visual check:**
    - `cargo xtask lint` passes with zero errors (every `.rs` file ≤ 500 lines, every doc link valid).
    - `cargo lint-rs` passes with zero warnings.

@@ -42,6 +42,9 @@ impl SceneAnnotations {
     pub fn merge(&mut self, base: &SceneAnnotations, theirs: &SceneAnnotations, prose: &str) {
         let ours = std::mem::take(self);
         let mut out = SceneAnnotations::default();
+        let contains = |set: &Self, id: &str| set.ignored.iter().any(|i| i.id == id);
+        out.ignored.extend(ours.ignored.iter().filter(|i| !contains(base, &i.id) || contains(theirs, &i.id)).cloned());
+        out.ignored.extend(theirs.ignored.iter().filter(|i| !contains(base, &i.id) && !contains(&ours, &i.id)).cloned());
         let mut seen = HashSet::new();
 
         for line in &theirs.lines {

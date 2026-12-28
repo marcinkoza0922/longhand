@@ -141,6 +141,7 @@ fn open(
                     EntitySheetEvent::OpenManuscript(item) => format!("open {}", item.id()),
                     EntitySheetEvent::AddToDictionary(word) => format!("learn {word}"),
                     EntitySheetEvent::AddToLanguageLexicon(word) => format!("lexicon {word}"),
+                    EntitySheetEvent::IgnoreHere { .. }  => "ignore here".into(),
                     EntitySheetEvent::IgnoreDiagnostic { rule, text } => format!("ignore {rule}:{text}"),
                     EntitySheetEvent::MarkUpToDate(id) => format!("up to date {id}"),
                     EntitySheetEvent::Create(create) => format!("create {create:?}"),

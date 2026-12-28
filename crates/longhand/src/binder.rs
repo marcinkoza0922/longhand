@@ -203,6 +203,11 @@ fn counted(name: &str, n: usize) -> String {
 
 /// Build a binder tree row for a Codex type and recursively its subtypes and
 /// direct entries.
+pub(crate) fn visible_type(project: &Project, kind: &Slug, everything: bool) -> bool {
+    project.entity_type(kind).is_some_and(|ty| everything || ty.is_shown_when_empty(kind)
+        || !project.entities_in_subtree(kind).is_empty())
+}
+
 fn codex_type_item(
     project: &Project,
     kind: &Slug,
@@ -214,7 +219,7 @@ fn codex_type_item(
 ) -> Option<TreeItem> {
     let ty = project.entity_type(kind)?;
     let total_entries = project.entities_in_subtree(kind).len();
-    if total_entries == 0 && !everything && !ty.is_shown_when_empty(kind) {
+    if !visible_type(project, kind, everything) {
         return None;
     }
     let display = if is_subtype { ty.name.clone() } else { capitalize(ty.plural.as_str()) };

@@ -41,6 +41,7 @@ pub enum EntitySheetEvent {
     AddToLanguageLexicon(String),
     /// The writer asked to ignore a specific grammar or style issue in this project.
     IgnoreDiagnostic { rule: String, text: String },
+    IgnoreHere { issue: longhand_core::language::Diagnostic, quote: String, revision: String },
     /// The writer checked the stale entity against its changed scenes.
     MarkUpToDate(Slug),
     /// Choose the date in this field in a panel.
@@ -120,6 +121,7 @@ impl EntitySheetEvent {
             | Self::AddAlias(..)
             | Self::AddToDictionary(_)
             | Self::AddToLanguageLexicon(_)
+            | Self::IgnoreHere { .. }
             | Self::IgnoreDiagnostic { .. }
             | Self::MarkUpToDate(_)
             | Self::ChooseDate(_)

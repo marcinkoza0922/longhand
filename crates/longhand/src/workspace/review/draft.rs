@@ -67,7 +67,7 @@ impl Workspace {
                 | EntitySheetEvent::AddAlias(..)
                 | EntitySheetEvent::AddToDictionary(_)
                 | EntitySheetEvent::AddToLanguageLexicon(_)
-                | EntitySheetEvent::IgnoreDiagnostic { .. }
+                | EntitySheetEvent::IgnoreHere { .. } | EntitySheetEvent::IgnoreDiagnostic { .. }
                 | EntitySheetEvent::MarkUpToDate(_)
                 | EntitySheetEvent::ChangeType(_)
                 | EntitySheetEvent::PreviewAt(_)

@@ -111,6 +111,7 @@ impl Workspace {
                     v
                 });
                 let s = cx.subscribe_in(&v, window, Self::on_issue_event);
+                v.update(cx, |page, cx| page.request_preview(cx));
                 (Doc::Issues(v), s)
             }
             StoryView::Progress => {

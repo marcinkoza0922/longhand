@@ -134,11 +134,7 @@ fn language_lexicon_updates_checker_and_clears_squiggles(cx: &mut TestAppContext
     )
     .unwrap();
     let (workspace, cx) = open(cx, &root, UiStateStore::none());
-    let languages = workspace.read_with(cx, |ws, _| ws.language_entries());
-    assert_eq!(
-        languages,
-        vec![(Slug::new("aelish").unwrap(), "Aelish".into(), "lexicon".into())]
-    );
+    assert_eq!(workspace.read_with(cx, |ws, _| ws.language_field()).as_deref(), Some("lexicon"));
 
     cx.simulate_input("He whispered zephryx at dusk.");
     cx.executor().advance_clock(std::time::Duration::from_secs(1));
@@ -155,7 +151,10 @@ fn language_lexicon_updates_checker_and_clears_squiggles(cx: &mut TestAppContext
     workspace.update(cx, |ws, cx| {
         let id = Slug::new("aelish").unwrap();
         let entry = longhand_core::entity::LexiconEntry::new("zephryx", vec![], "word", "cold wind");
-        ws.append_lexicon_entry(&id, "lexicon", entry, cx);
+        let mut meta = ws.project.entity(&id).unwrap().meta().clone();
+        meta.extra.insert("lexicon".into(), longhand_core::entity::lexicon_to_json(&[entry]).unwrap());
+        ws.project.save_entity(meta, "Spoken in the north.").unwrap();
+        ws.codex_changed(cx);
     });
     cx.executor().advance_clock(std::time::Duration::from_secs(1));
     cx.run_until_parked();
@@ -207,6 +206,17 @@ fn proofreading_unopened_sources_and_folding_suggestions(cx: &mut TestAppContext
             .any(|r| matches!(&r.summary.key,ReviewKey::Language{slot:TextSlot::Field(key),..} if key=="summary"))
     );
     let row=words.iter().find(|r|matches!(&r.summary.key,ReviewKey::Language{document:Document::Scene(id),range,..} if id==&scene && range.start==4)).unwrap();
+    let other = words.iter().find(|r| matches!(&r.summary.key,ReviewKey::Language{document:Document::Scene(id),range,..} if id==&scene && range.start!=4)).unwrap();
+    workspace.update_in(cx, |ws, window, cx| ws.proofread(other, &Proofread::Here, window, cx));
+    cx.run_until_parked();
+    let hidden = workspace.read_with(cx, |ws, _| {
+        assert_eq!(ws.story_doc.feedback.ignored.len(), 1);
+        assert!(ws.story_doc.feedback.rows.iter().all(|r| r.summary.key != other.summary.key));
+        ws.story_doc.feedback.ignored.first().unwrap().clone()
+    });
+    workspace.update_in(cx, |ws, window, cx| ws.proofread(&hidden, &Proofread::Stop, window, cx));
+    cx.run_until_parked();
+    assert!(workspace.read_with(cx, |ws, _| ws.story_doc.feedback.ignored.is_empty()));
     let fix = row
         .diagnostic
         .as_ref()
@@ -236,6 +246,17 @@ fn proofreading_unopened_sources_and_folding_suggestions(cx: &mut TestAppContext
             .iter()
             .any(|r| r.summary.key == row.summary.key && r.linked.is_none())
     }));
+
+    let page = workspace.read_with(cx, |ws, _| ws.issues().unwrap());
+    for (result, expected) in [(row, 4), (other, 28), (row, 4)] {
+        page.update_in(cx, |page, window, cx| page.reveal_key(&result.summary.key, window, cx));
+        cx.run_until_parked();
+        page.read_with(cx, |page, _| {
+            let preview = page.source_preview().unwrap();
+            assert_eq!(preview.range, Some(expected..expected + 6));
+            assert!(!preview.recorded);
+        });
+    }
     workspace.update_in(cx, |ws, window, cx| {
         ws.proofread(row, &Proofread::Apply(fix.clone()), window, cx)
     });
@@ -255,6 +276,16 @@ fn proofreading_unopened_sources_and_folding_suggestions(cx: &mut TestAppContext
     workspace.update(cx, |ws, cx| ws.save_both(cx).unwrap());
     run("workspace::OpenIssues", cx);
     let rows = workspace.read_with(cx, |ws, _| ws.story_doc.feedback.clone());
+    let remaining = rows.rows.iter().find(|r| matches!(&r.summary.key,
+        ReviewKey::Language { document: Document::Scene(id), .. } if id == &scene)).unwrap();
+    let page = workspace.read_with(cx, |ws, _| ws.issues().unwrap());
+    page.update_in(cx, |page, window, cx| page.reveal_key(&remaining.summary.key, window, cx));
+    cx.run_until_parked();
+    page.read_with(cx, |page, _| {
+        let preview = page.source_preview().unwrap();
+        assert_eq!(preview.text, "The waiting ended. They were waitng.");
+        assert_eq!(preview.range, Some(29..35));
+    });
     let field = rows.rows.iter().find(|r| matches!(&r.summary.key,
         ReviewKey::Language { slot: TextSlot::Field(key), .. } if key == "summary")).unwrap();
     let field_fix = field.diagnostic.as_ref().unwrap().fixes.iter().find(|f| f.text == "waiting").unwrap();

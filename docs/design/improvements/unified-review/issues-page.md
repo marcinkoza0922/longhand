@@ -32,12 +32,13 @@ Illustrative layout with one issue selected. Numbers here describe the
 displayed group totals before collapsing.
 
 ```text
-Issues   [Search feedback…         ×]                    7 open items
-[Whole project ▾] [All types ▾] [Everyone ▾] [Open ▾] [Order ▾] [More ▾]
+Issues   [Search feedback…         ×]                    7 items   Order [Stage priority ▾]
+Filter by   Scope              Type           Author         Status
+            [Whole project ▾]  [All types ▾]  [Everyone ▾]  [Open ▾]
 ─────────────────────────────────────────────────────────────────────
-▾ Feedback · 3                 │ Issue · Contradiction        Open
+▾ Feedback · 3                 │ Issue · Contradiction
   Issue · Mara’s eye color     │ Mara’s eye color changes
-  Ch. 2, Ch. 8, Mara    Alex   │ Alex · 12 December
+  Ch. 2, Ch. 8, Mara    Open   │ Alex · 12 December
   Comment · Does she know?     │
   Ch. 5 · Arrival       Me     │ Chapter 2 · The quay        Jump to
   Suggestion · Appearance      │ “Her blue eyes …”
@@ -170,12 +171,19 @@ these keys in a search or reply field.
 
 ## Layout and exceptional states
 
+The [responsive layout](issues-layout.md) shows the source below the
+decisions or in a separate scrolling column. The list shows every outcome.
+The detail byline includes outcomes other than Open.
+
 Use the [style guide](../../ui/style-guide.md). Retain a GPUI view with
 search input and list state, scroll handles, subscriptions and focus.
 Use standard small controls, a virtualized grouped list and independently
-scrolling detail. Aim for a 20 rem list, clamp between 16 and 28 rem,
-give detail remaining width with a 22 rem minimum. Switch to one pane
-below their combined minima including divider. Collapse secondary filters
+scrolling detail. Below 38.1 rem show list then detail. From 38.1 rem
+clamp the list between 16 and 28 rem and reserve at least 22 rem for detail.
+From 84 rem start with 22 rem for the list and 28 rem for decisions.
+Reserve at least 30 rem for the source when present. Each divider takes
+one pixel. Remember dragged widths separately per arrangement.
+Collapse secondary filters
 into **Filters** with active count before clipping search or actions.
 Use standard header geometry, aligned insets, semantic tokens, active row
 and separate focus border. Remeasure after zoom, content or width changes.

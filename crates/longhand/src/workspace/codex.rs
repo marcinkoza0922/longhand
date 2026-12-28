@@ -56,6 +56,10 @@ impl Workspace {
                 cards,
                 |body, cx| {
                     body.set_links(Some(links), cx);
+                    body.set_has_languages(self.language_field().is_some());
+                    if let Some(notes) = self.project.entry_annotations(&id) {
+                        body.set_ignored(notes.ignored().to_vec(), cx);
+                    }
                     body.set_checker(checker, cx);
                 },
                 window,
@@ -136,6 +140,8 @@ impl Workspace {
                 EntitySheetEvent::OpenManuscript(item) => this.go_to(item.clone(), false, window, cx),
                 EntitySheetEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
                 EntitySheetEvent::AddToLanguageLexicon(word) => this.add_word_to_language_lexicon(word, window, cx),
+                EntitySheetEvent::IgnoreHere { issue, quote, revision } => this.ignore_here(
+                    longhand_core::review::Document::Entry(sheet.read(cx).id().clone()), issue, quote, revision, cx),
                 EntitySheetEvent::IgnoreDiagnostic { rule, text } => this.ignore_diagnostic(rule, text, cx),
                 EntitySheetEvent::AddAlias(id, name) => this.add_alias(id, name, window, cx),
                 EntitySheetEvent::Create(create) => this.create_for(create, window, cx),

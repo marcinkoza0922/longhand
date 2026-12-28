@@ -25,7 +25,7 @@ pub enum ReviewKey {
     Stale(crate::story::RecordRef),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash,PartialOrd,Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash,PartialOrd,Ord,serde::Serialize,serde::Deserialize)]
 pub enum TextSlot {
     Notes,
     Field(String),

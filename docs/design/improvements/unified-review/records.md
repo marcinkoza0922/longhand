@@ -161,3 +161,5 @@ Support zero scene passages everywhere. Preserve the six issue kinds,
    unsaved input. Use checked paths, checked writes and atomic replacement.
    Preserve the last known good data on read errors, flag it and block
    mutations until refreshed. See [conflicts](../../agents/conflicts.md).
+
+Ignored occurrences use the owning document and text slot with an exact diagnostic anchor. The source revision validates actions at click time.

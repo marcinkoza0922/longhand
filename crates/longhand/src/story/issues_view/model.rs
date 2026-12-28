@@ -64,8 +64,10 @@ impl Group {
 pub struct Model {
     pub stages: HashMap<Scope, longhand_core::levels::Stage>,
     pub rows: Vec<Rc<Row>>,
+    pub ignored: Vec<Rc<Row>>,
     pub problems: Vec<String>,
     pub scopes: Vec<(Scope, String)>,
+    pub scope_details: HashMap<Scope,String>,
     pub previous: Option<Document>,
     pub readonly: bool,
     pub checking: Option<Checking>,
@@ -200,6 +202,7 @@ pub struct Row {
     pub diagnostic: Option<Diagnostic>,
     pub linked: Option<Rc<Row>>,
     pub has_languages: bool,
+    pub ignored: Option<String>,
     pub stale: Option<StaleItem>,
     pub discussion: Vec<(String, String)>,
     pub evidence: Vec<String>,
@@ -233,17 +236,20 @@ impl Row {
 
     pub fn first_location(&self, scope: &Scope) -> Option<usize> {
         self.summary.locations.iter().position(|l| {
-            let fits = match scope {
+            self.in_scope(l, scope) && !matches!(
+                l.availability,
+                longhand_core::review::Availability::Missing | longhand_core::review::Availability::Unplaced | longhand_core::review::Availability::Unreadable
+            )
+        })
+    }
+
+    pub fn in_scope(&self, l: &longhand_core::review::Location, scope: &Scope) -> bool {
+            match scope {
                 Scope::Project => true,
                 Scope::Codex => matches!(l.document, Document::Entry(_)),
                 Scope::Document(doc) => doc == &l.document,
                 Scope::Section(id) => self.sections.get(&l.document).is_some_and(|v| v.contains(id)),
-            };
-            fits && !matches!(
-                l.availability,
-                longhand_core::review::Availability::Missing | longhand_core::review::Availability::Unplaced
-            )
-        })
+            }
     }
 }
 

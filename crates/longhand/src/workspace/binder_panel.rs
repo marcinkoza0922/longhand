@@ -161,6 +161,8 @@ impl Workspace {
 
     pub(super) fn on_toggle_empty_types(&mut self, _: &ToggleEmptyTypes, _: &mut Window, cx: &mut Context<Self>) {
         self.show_empty_types = !self.show_empty_types;
+        self.update_editor_checkers(cx);
+        self.review_changed(cx);
         self.refresh_binder(cx);
         self.persist_ui_state(cx);
     }

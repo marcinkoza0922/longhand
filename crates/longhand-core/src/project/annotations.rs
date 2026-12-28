@@ -69,6 +69,7 @@ impl Project {
             self.ensure_review_format()?;
         }
         let prose = self.scenes.get(scene).ok_or_else(|| no_scene(scene))?.prose();
+        annotations.check_ignored(&crate::review::TextSlot::Notes, prose);
         let path = self.annotations_path(scene);
         let on_disk = crate::fsutil::read_optional(self.root(), &format!("annotations/{scene}.jsonl"))?;
         let last_read = self.annotation_files.get(scene).map_or("", String::as_str);

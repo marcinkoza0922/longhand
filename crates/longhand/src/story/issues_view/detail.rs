@@ -92,24 +92,22 @@ impl IssuesView {
         let summary = &row.summary;
         let c = Colors::new(cx);
         let key = summary.key.clone();
+        let mut byline = row.author.clone();
+        if !summary.created.is_empty() {
+            byline.push_str(" · ");
+            byline.push_str(&crate::editor::annotations::time_label(&summary.created));
+        }
+        if summary.outcome != Outcome::Open {
+            byline.push_str(" · ");
+            byline.push_str(outcome_label(summary.outcome));
+        }
         let mut body = v_flex()
             .p_4()
-            .gap_3()
+            .gap_2()
             .text_sm()
-            .child(
-                h_flex()
-                    .flex_wrap()
-                    .justify_between()
-                    .gap_2()
-                    .child(div().font_semibold().child(row.kind.clone()))
-                    .child(outcome_label(summary.outcome)),
-            )
+            .child(div().font_semibold().child(row.kind.clone()))
             .when(summary.kind != Kind::PreviousEdit, |body| body.child(div().text_base().font_medium().child(row.title.clone())))
-            .child(div().text_xs().text_color(c.muted).child(if summary.created.is_empty() {
-                row.author.clone()
-            } else {
-                format!("{} · {}", row.author, crate::editor::annotations::time_label(&summary.created))
-            }))
+            .child(div().text_xs().text_color(c.muted).child(byline))
             .when(summary.uncertain, |body| body.child("Uncertain"))
             .when_some(summary.decided_at.as_ref(), |body, time| {
                 body.child(crate::editor::annotations::time_label(time))
@@ -270,7 +268,7 @@ impl IssuesView {
             }
         }
         if row.diagnostic.is_some() {
-            body = body.child(check_buttons(row,writable,cx,|_,row,action,cx|cx.emit(Event::Proofread(row,action))));
+            body = body.child(check_buttons(row,writable,false,cx,|_,row,action,cx|cx.emit(Event::Proofread(row,action))));
         }
         if !writable {
             body = body.child(
@@ -302,13 +300,18 @@ impl IssuesView {
                     .gap_1()
                     .child(div().font_medium().child(label))
                     .children(status)
-                    .when(!loc.excerpt.is_empty(), |d| {
+                    .when(self.preview.index != Some(ix) && !loc.excerpt.is_empty(), |d| {
                         d.child(div().italic().child(loc.excerpt.clone()))
                     })
                     .child(
                         h_flex()
                             .flex_wrap()
                             .gap_2()
+                            .when(summary.locations.len() > 1, |line| line.child(
+                                Button::new(("preview",ix)).small().outline()
+                                    .label(if self.preview.index == Some(ix) {"Previewing"} else {"Preview"})
+                                    .on_click(cx.listener(move |this, _, _, cx| this.choose_location(ix,cx)))
+                            ))
                             .child(
                                 Button::new(("jump", ix))
                                     .small()
@@ -331,6 +334,10 @@ impl IssuesView {
                             ),
                     ),
             );
+            if self.preview.index == Some(ix) && !self.wide_preview()
+                && let Some(source) = &self.preview.source {
+                body = body.child(source.context(true,cx));
+            }
         }
         if row.proposal.is_some() || row.stale.is_some() {
             let target = row.clone();

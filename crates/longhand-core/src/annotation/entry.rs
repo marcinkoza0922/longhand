@@ -11,6 +11,7 @@ impl SceneAnnotations {
             if raw.trim().is_empty() {
                 continue;
             }
+            if set.parse_ignored(raw) { continue; }
             match serde_json::from_str::<Annotation>(raw) {
                 Ok(mut item) if item.valid_entry() && set.get(&item.id).is_none() => {
                     item.extra.retain(|key, _| !crate::review::EVIDENCE_KEYS.contains(&key.as_str()));
@@ -36,6 +37,7 @@ impl SceneAnnotations {
     }
 
     pub(crate) fn attach_entry(&mut self, source: impl Fn(&TextSlot) -> Option<String>) {
+        self.attach_ignored(&source);
         let mut slots = std::collections::HashMap::new();
         for (item, range) in self.items.iter().zip(&mut self.ranges) {
             *range = None;
@@ -52,7 +54,9 @@ impl SceneAnnotations {
     pub(crate) fn entry_jsonl(&self) -> String {
         let mut copy = self.clone();
         copy.ranges.fill(None);
-        copy.to_jsonl("")
+        let mut out = copy.to_jsonl("");
+        self.write_ignored(&mut out, None);
+        out
     }
 }
 

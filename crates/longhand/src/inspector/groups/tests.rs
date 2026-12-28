@@ -49,6 +49,7 @@ fn row(doc: &Document, id: &str, kind: Kind, at: usize) -> Row {
         diagnostic: None,
         linked: None,
         has_languages: false,
+            ignored: None,
         stale: None,
         discussion: vec![],
         evidence: vec![],

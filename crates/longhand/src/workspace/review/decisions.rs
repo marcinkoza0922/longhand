@@ -50,6 +50,11 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         if let Event::Preview(key) = event {
+            let page = view.read(cx);
+            let Some(row) = page.row().filter(|row| &row.summary.key == key) else { return };
+            let source = page.preview_location().and_then(|loc| self.preview_source(row, loc, cx));
+            view.update(cx, |page, cx| page.set_preview(source, cx));
+            if !matches!(key, ReviewKey::Record(_)) { return; }
             if let Some(p) = view
                 .read(cx)
                 .row()

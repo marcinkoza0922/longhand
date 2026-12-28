@@ -124,6 +124,7 @@ pub enum SceneEditorEvent {
     AddToLanguageLexicon(String),
     /// The writer asked to ignore a specific grammar or style issue in this project.
     IgnoreDiagnostic { rule: String, text: String },
+    IgnoreHere { issue: longhand_core::language::Diagnostic, quote: String, revision: String },
     /// The editor received keyboard focus (used by inline parent views).
     Focused,
     /// An inline editor's wrapped content height changed.
@@ -142,6 +143,7 @@ impl SceneEditorEvent {
             | Self::HeightChanged | Self::BoundaryUp | Self::BoundaryDown => false,
             Self::Review(_) | Self::TitleChanged(_) | Self::OpenEntity { .. } | Self::Create(_) | Self::AddAlias(..)
             | Self::Finding(_) | Self::AddToDictionary(_) | Self::AddToLanguageLexicon(_)
+            | Self::IgnoreHere { .. }
             | Self::IgnoreDiagnostic { .. } => true,
         }
     }

@@ -72,7 +72,7 @@ impl SceneEditor {
                 .xsmall()
                 .label("Add to dictionary")
                 .tooltip(crate::keys::tooltip(
-                    "Add the word to the project's dictionary, so it isn't flagged again",
+                    super::DICTIONARY,
                     &AddWordToDictionary,
                     cx,
                 ))
@@ -85,9 +85,9 @@ impl SceneEditor {
                 .custom(quiet_style)
                 .outline()
                 .xsmall()
-                .label("Add to lexicon…")
+                .label("Add to language lexicon…")
                 .tooltip(crate::keys::tooltip(
-                    "Add the word to a Language entry's lexicon",
+                    super::LEXICON,
                     &AddWordToLanguageLexicon,
                     cx,
                 ))
@@ -101,30 +101,23 @@ impl SceneEditor {
                 .custom(quiet_style)
                 .outline()
                 .xsmall()
-                .label("Ignore")
+                .label("Ignore in this project")
                 .tooltip(crate::keys::tooltip(
-                    "Ignore this phrasing for this rule in the project, so it isn't flagged again",
+                    super::PROJECT,
                     &IgnoreDiagnostic,
                     cx,
                 ))
                 .on_click(cx.listener(move |this, _, _, cx| this.ignore_diagnostic(&rule, &text, cx)))
         });
+        let issue = diagnostic.clone();
+        let here = Button::new("ignore-here").outline().xsmall().label("Ignore here")
+            .tooltip(crate::keys::tooltip(super::HERE, &super::IgnoreHere, cx))
+            .on_click(cx.listener(move |this, _, _, cx| this.ignore_here(&issue, cx)));
         let card = glow_card(card, color)
             .child(header)
             .child(div().line_height(relative(1.4)).child(diagnostic.message.clone()))
-            .when(!diagnostic.fixes.is_empty() || add.is_some() || add_lexicon.is_some() || ignore.is_some(), |card| {
-                card.child(
-                    h_flex()
-                        .pt_1()
-                        .gap_1()
-                        .items_center()
-                        .flex_wrap()
-                        .children(fixes)
-                        .children(add)
-                        .children(add_lexicon)
-                        .children(ignore),
-                )
-            })
+            .when(!diagnostic.fixes.is_empty(), |card| card.child(h_flex().pt_1().gap_1().flex_wrap().children(fixes)))
+            .child(h_flex().pt_1().gap_1().flex_wrap().child(here).children(add).children(add_lexicon).children(ignore))
             .children(self.fix_hint(window, cx).map(|hint| div().pt_1().text_xs().text_color(muted).child(hint)));
         Some(card.into_any_element())
     }

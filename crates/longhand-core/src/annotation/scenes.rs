@@ -28,11 +28,26 @@ impl SceneAnnotations {
             let to_second = placed.get(self.root(ix)).is_some_and(|(second, _)| *second);
             if to_second { &mut second } else { &mut first }.append(item.clone(), range.clone());
         }
+        for i in &self.ignored {
+            let marker = Annotation::new(super::Kind::Other("ignored-proofreading".into()), super::AUTHOR_HUMAN);
+            let (next, range) = place(&marker, &i.range());
+            if let Some(range) = range.filter(|r| r.len() == i.range().len()) {
+                let mut moved = i.clone();
+                moved.anchor.hint = range.start;
+                if next { &mut second } else { &mut first }.ignored.push(moved);
+            }
+        }
         (first, second)
     }
 
     /// Put each annotation where `place` says it is now.
     pub(crate) fn moved(mut self, place: impl Fn(&Annotation, &Range<usize>) -> Option<Range<usize>>) -> Self {
+        let marker = Annotation::new(super::Kind::Other("ignored-proofreading".into()), super::AUTHOR_HUMAN);
+        self.ignored.retain_mut(|i| {
+            let Some(r) = place(&marker, &i.range()).filter(|r| r.len() == i.range().len()) else { return false };
+            i.anchor.hint = r.start;
+            true
+        });
         for (item, slot) in self.items.iter().zip(&mut self.ranges) {
             *slot = slot.take().and_then(|range| place(item, &range));
         }
@@ -42,6 +57,7 @@ impl SceneAnnotations {
     /// Add the annotations of `other`, with their ranges. One whose id is
     /// taken gets another, and its replies follow.
     pub(crate) fn join(mut self, mut other: Self) -> Self {
+        self.ignored.append(&mut other.ignored);
         for ix in 0..other.items.len() {
             let Some(old) = other.items.get(ix).map(|item| item.id.clone()) else { continue };
             if self.get(&old).is_none() {
