@@ -34,7 +34,13 @@ external deletion automatically.
 
 Distinguish web pages, text, structured pages, PDFs, pictures, audio,
 video and other files with binder icons. Show format, location, size and
-**Notes** alongside available previews. Open PDFs straight in the reader
+**Notes** alongside available previews. When there is no preview, centre
+the details and notes in the same rounded, content-sized card used for
+[bookmarks](bookmarks.md). Enlarge the binder’s file type icon beside the
+file name. On this card, **Open file** hands the checked local copy or
+linked original to the system’s default app. Disable it for unavailable
+files. Selecting a binder row never launches another app.
+Open PDFs straight in the reader
 with **File details and notes** collapsed. Store file-wide notes in the
 item record's optional top-level `notes` string. Keep them independent of
 image marks, page annotations and recording timestamps. Check for concurrent

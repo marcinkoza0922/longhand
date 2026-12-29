@@ -41,6 +41,12 @@ impl SceneEditor {
         self.embedded = true;
     }
 
+    /// Grow with the observations until the card fills its pane, then scroll.
+    pub fn set_card_body(&mut self) {
+        self.set_inline_document(true);
+        self.bounded_inline = true;
+    }
+
     /// The active caret bounds in window coordinates after layout, if available.
     pub fn caret_bounds(&self, cx: &App) -> Option<Bounds<Pixels>> {
         self.state.read(cx).prepaint_caret_geometry().map(|g| g.cursor_bounds())
@@ -179,11 +185,15 @@ impl Render for SceneEditor {
             let height = self.inline_height(cx);
             if (height - self.inline_height).abs() > 0.5 {
                 self.inline_height = height;
+                if self.bounded_inline && self.is_focused(window, cx) {
+                    self.state.update(cx, |state, cx| state.reveal_cursor(cx));
+                }
                 cx.emit(SceneEditorEvent::HeightChanged);
             }
             return v_flex()
                 .w_full()
                 .h(px(height))
+                .when(self.bounded_inline, |body| body.min_h_0().overflow_hidden())
                 .relative()
                 .child(
                     div()

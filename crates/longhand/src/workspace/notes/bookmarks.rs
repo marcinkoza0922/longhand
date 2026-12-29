@@ -170,28 +170,22 @@ impl Workspace {
             ("Publication", &source.publication),
             ("Accessed", &source.accessed),
         ];
-        let width = px(760.);
         let id = editor.entity_id();
         let video = source.video();
         let online = self.online_controls(path.clone(), source.clone(), video.as_ref(), id, cx);
-        v_flex()
-            .size_full()
-            .relative()
-            .items_center()
-            .key_context(NOTE_CONTEXT)
-            .child(crate::page::backdrop(width, cx))
+        let card = crate::page::source_card(cx)
             .child(
                 v_flex()
                     .id(("source-fields", id))
                     .w_full()
-                    .max_w(width)
+                    .flex_shrink_0()
                     .max_h(relative(0.6))
                     .overflow_y_scrollbar()
                     .px_6()
                     .py_4()
                     .gap_2()
                     .text_sm()
-                    .child(div().text_xl().font_semibold().child(title))
+                    .child(crate::page::source_title(IconName::Globe, title, cx))
                     .child(
                         h_flex()
                             .flex_wrap()
@@ -268,8 +262,11 @@ impl Workspace {
                         )
                     })),
             )
-            .child(div().w_full().max_w(width).px_6().pt_2().font_semibold().child("Notes"))
-            .child(div().w_full().max_w(width).flex_1().min_h_0().child(editor.clone()))
+            .child(div().flex_shrink_0().px_6().pt_2().font_semibold().child("Notes"))
+            .child(editor.clone());
+        crate::page::source_desk(cx)
+            .key_context(NOTE_CONTEXT)
+            .child(card)
             .into_any_element()
     }
 }

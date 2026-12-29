@@ -190,3 +190,28 @@ Observations"#
     assert!(last.bottom() <= first.top() + gpui::px(140.));
     assert_eq!(cx.debug_bounds("edit-moments"), Some(edit));
 }
+
+#[gpui::test]
+fn bookmark_card_fits_the_notes_and_stays_in_its_pane(cx: &mut TestAppContext) {
+    let page = "<!-- longhand-bookmark {\"address\":\"https://example.org\"} -->\n";
+    let (_dir, _, workspace, cx) = setup(&[("A.md", page)], cx);
+    open_item(&workspace, note("A.md"), cx);
+    let desk = cx.debug_bounds("source-desk").unwrap();
+    let small = cx.debug_bounds("source-card").unwrap();
+    assert!((small.center() - desk.center()).magnitude() <= 1.);
+    cx.write_to_clipboard(gpui::ClipboardItem::new_string("More observations about the harbour. ".repeat(10)));
+    cx.simulate_keystrokes("ctrl-v");
+    cx.run_until_parked();
+    let medium = cx.debug_bounds("source-card").unwrap();
+    assert!(medium.size.height > small.size.height, "{small:?} {medium:?}");
+    cx.write_to_clipboard(gpui::ClipboardItem::new_string("Another line.\n".repeat(100)));
+    cx.simulate_keystrokes("ctrl-v");
+    cx.run_until_parked();
+    let large = cx.debug_bounds("source-card").unwrap();
+    assert!(large.size.height > medium.size.height && large.size.height < desk.size.height);
+    let caret = workspace.read_with(cx, |ws, cx| ws.prose_editor(cx).unwrap().read(cx).caret_bounds(cx).unwrap());
+    assert!(large.contains(&caret.center()), "{large:?} {caret:?}");
+    cx.simulate_keystrokes("ctrl-a backspace");
+    cx.run_until_parked();
+    assert_eq!(cx.debug_bounds("source-card"), Some(small));
+}

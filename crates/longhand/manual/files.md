@@ -400,6 +400,10 @@ Longhand refreshes the list and skips symbolic links.
 
 Icons beside binder items distinguish web pages, text, pictures, recordings,
 PDFs and other files. Select a file for its format, location and size.
+If Longhand can’t preview the file, a centred card shows these details
+and grows to fit your notes. Choose **Open file** to use your system’s
+default app for that file type. For a linked file, this opens the original.
+Only open files you trust.
 Choose **Add notes…**, write about the file and save. Use **Edit notes…**
 to change or clear them. Longhand keeps these notes in the project and
 leaves the original file untouched.

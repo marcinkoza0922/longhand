@@ -62,6 +62,42 @@ pub(crate) fn desk_side(
     })
 }
 
+/// Sources without a viewer share a compact desk in each editor pane.
+pub(crate) fn source_desk(cx: &App) -> Div {
+    component::v_flex()
+        .debug_selector(|| "source-desk".into())
+        .size_full()
+        .bg(crate::theme::page_colors(cx).desk)
+        .p_3()
+        .items_center()
+        .justify_center()
+}
+
+/// Let the contents set the height, with room for wrapping in a narrow pane.
+pub(crate) fn source_card(cx: &App) -> Div {
+    component::v_flex()
+        .debug_selector(|| "source-card".into())
+        .w(px(600.))
+        .max_w_full()
+        .max_h_full()
+        .min_h_0()
+        .rounded_lg()
+        .border_1()
+        .border_color(crate::theme::page_colors(cx).border)
+        .bg(cx.theme().background)
+        .py_2()
+        .overflow_hidden()
+}
+
+pub(crate) fn source_title(icon: assets::IconName, title: String, cx: &App) -> Div {
+    use component::{Icon, StyledExt as _, h_flex};
+    h_flex()
+        .flex_shrink_0()
+        .gap_3()
+        .child(Icon::new(icon).size(px(36.)).text_color(cx.theme().primary))
+        .child(div().min_w_0().text_xl().font_semibold().child(title))
+}
+
 /// Keep web and file source values aligned, including in a split pane.
 pub(crate) fn source_field(label: &'static str, value: String) -> impl IntoElement {
     use gpui_kit::component::{StyledExt as _, h_flex};

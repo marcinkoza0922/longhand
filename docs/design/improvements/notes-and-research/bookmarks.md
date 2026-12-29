@@ -8,8 +8,10 @@ Tab through optional author, publication, access date and a multiline
 excerpt. Save locally. Leave folder paste, title fetching and archiving
 out of this increment.
 
-Show the page title, labelled source fields, saved excerpt and editable
-**Notes** together on one sheet. Make **Open in browser** the primary
+Show a globe beside the page title. Keep labelled source fields, saved excerpt and editable
+**Notes** together on a rounded card centred in the pane. Fit its height
+to the source and wrapped notes as the writer edits. Scroll within the
+card once it reaches the pane edges. Make **Open in browser** the primary
 action beside the title. Offer **Copy address**
 and **Edit source…**. Rename through the binder. Keep observations editable
 and undoable independently of the source. Never fetch on load.

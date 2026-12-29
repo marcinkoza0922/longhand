@@ -33,7 +33,9 @@ Right-click the link or place the cursor in it and press Shift+F10. Choose **Ope
 
 In Notes or Research, choose **+** beside a folder or section, then **Add web page…**. Enter the web address and title. You can add the author, publication and date you visited, and paste a passage into **Saved excerpt**. Choose **Save**. Longhand keeps the excerpt in the project without downloading the site.
 
-Write your own notes under **Notes**. **Open in browser** returns to the source. **Copy address** keeps the spelling you entered. Use **Edit source…** to change the address, details or quotation. Longhand saves the previous version in History first. If that fails, your changes stay in the dialog for you to retry. Rename the page in the binder to change its title.
+Write under **Notes**. The bookmark card grows as you type. When it fills the pane, scroll within your notes.
+
+**Open in browser** returns to the source. **Copy address** keeps the spelling you entered. Use **Edit source…** to change the address, details or quotation. Longhand saves the previous version in History first. If that fails, your changes stay in the dialog for you to retry. Rename the page in the binder to change its title.
 
 Project search and replacement cover the title and observations. The source and excerpt live in a comment on the first line of the Markdown file. If that line is damaged, edit the raw text or open a previous version in History and copy the intact line. Project search skips the body until you repair and reopen the page.
 
