@@ -48,7 +48,9 @@ impl ResearchView {
                 .size(0)
                 .map(|d| px(f32::lossy_from(u32::from(d)) / window.scale_factor()));
             let picture = div()
+                .id("video-picture")
                 .debug_selector(|| "video-picture".into())
+                .relative()
                 .size_full()
                 .when(p.original_size, |el| {
                     el.max_w(native.width).max_h(native.height)
@@ -57,7 +59,29 @@ impl ResearchView {
                     img(frame.clone())
                         .size_full()
                         .object_fit(ObjectFit::Contain),
-                );
+                )
+                .when(ready, |el| {
+                    el.on_click(cx.listener(|v, _, window, cx| {
+                        v.focus.focus(window, cx);
+                        v.transport("space", window, cx);
+                    }))
+                })
+                .when(ready && !playing, |el| {
+                    el.child(
+                        h_flex().absolute().inset_0().justify_center().child(
+                            div()
+                                .debug_selector(|| "video-play-overlay".into())
+                                .rounded_full()
+                                .bg(rgba(0x00000070))
+                                .p_2()
+                                .child(
+                                    component::Icon::new(IconName::Play)
+                                        .size(px(56.))
+                                        .text_color(rgba(0xffffffcc)),
+                                ),
+                        ),
+                    )
+                });
             content = content.child(
                 div().relative().flex_1().min_h_16().child(
                     h_flex()
@@ -182,6 +206,29 @@ impl ResearchView {
                         .text_color(muted)
                         .child(format!("/ {}", time(s.duration))),
                 );
+            row = if s.has_audio {
+                row.child(
+                    h_flex()
+                        .gap_1()
+                        .child(
+                            Self::glyph("quieter", IconName::Minus, "Decrease volume", cx)
+                                .ghost()
+                                .disabled(s.volume == 0),
+                        )
+                        .child(
+                            Self::control("volume", format!("Volume {}%", s.volume), cx)
+                                .ghost()
+                                .tooltip("Set volume…"),
+                        )
+                        .child(
+                            Self::glyph("louder", IconName::Plus, "Increase volume", cx)
+                                .ghost()
+                                .disabled(s.volume == 100),
+                        ),
+                )
+            } else {
+                row.child(div().text_color(muted).child("No playable audio track"))
+            };
             if s.digest.is_none() {
                 content = content.child("Checking recording…")
             }
@@ -292,11 +339,11 @@ impl ResearchView {
         let Some(p) = &self.player else { return };
         let mut options = vec![];
         if let Some(s) = p.state().filter(|s| s.ready()) {
-            options.extend([
-                ("Go to time…", "g"),
-                ("Volume…", "volume"),
-                ("Speed…", "speed"),
-            ]);
+            options.push(("Go to time…", "g"));
+            if s.has_audio {
+                options.push(("Volume…", "volume"));
+            }
+            options.push(("Speed…", "speed"));
             if p.frame.is_some() {
                 options.push((
                     if p.original_size {

@@ -11,7 +11,7 @@ See [runtime limits](playback-runtime.md#implementation-status) and
 [release checks](#release-checks). Use the existing file pane in both
 roots. Keep plain pages, file import, recording backup rules,
 manuscript exports, project search and agent tools unchanged. No recording,
-streaming, automatic transcription or new permanent controls.
+streaming or automatic transcription.
 
 ## 1. Listen beside the draft
 
@@ -20,6 +20,12 @@ Ctrl+Enter opens it beside the draft. Keep the title and file actions.
 Center the five-second skip icons around Play, Pause or Replay. Center
 elapsed time, duration and **More…** below them. Fit the picture in the
 remaining space, centered with its aspect ratio and orientation preserved.
+Click the picture to focus the player and toggle playback, including
+replay at the end. Center a translucent play icon over the paused picture.
+Beside the time, show **−**, **Volume** with the current percentage
+and **+**. Step by five percentage points or click **Volume** for an
+exact value. Replace these controls with **No playable audio track**
+and omit **Volume** from **More…** when no audio stream is available.
 Under **More…**, switch between **Original video size** (cap enlargement
 at the decoded frame size) and **Fit video to pane** (default per view).
 Audio needs no picture. Restored panes and Back show saved text and

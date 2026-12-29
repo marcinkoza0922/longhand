@@ -50,10 +50,19 @@ impl Tracks {
             {
                 ("audio", format!("aacparse ! avdec_aac ! {SOUND}"))
             }
-            ("webm", "audio/x-opus") if self.audio.is_none() => {
+            ("mp4", "audio/mpeg")
+                if self.audio.is_none() && s.get::<i32>("mpegversion") == Ok(1) =>
+            {
+                // qtdemux can omit the layer. Verify it after parsing.
+                (
+                    "audio",
+                    format!("mpegaudioparse ! audio/mpeg,layer=3 ! mpg123audiodec ! {SOUND}"),
+                )
+            }
+            ("webm" | "mp4", "audio/x-opus") if self.audio.is_none() => {
                 ("audio", format!("opusdec ! {SOUND}"))
             }
-            ("ogg", "audio/x-vorbis") if self.audio.is_none() => {
+            ("ogg" | "webm", "audio/x-vorbis") if self.audio.is_none() => {
                 ("audio", format!("vorbisdec ! {SOUND}"))
             }
             (_, "text/x-raw") if self.text.len() < 16 && s.get::<&str>("format") == Ok("utf8") => (

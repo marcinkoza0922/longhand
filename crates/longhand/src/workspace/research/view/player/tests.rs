@@ -91,6 +91,33 @@ fn video_fits_remaining_space_and_centers_transport(cx: &mut gpui::TestAppContex
         picture.size.map(|length| length * scale),
         size(px(160.), px(90.))
     );
+    let overlay = cx.debug_bounds("video-play-overlay").unwrap();
+    assert_eq!(overlay.center(), picture.center());
+    let click = |name: &'static str, cx: &mut gpui::VisualTestContext| {
+        let center = cx.debug_bounds(name).unwrap().center();
+        cx.simulate_click(center, gpui::Modifiers::none());
+        cx.run_until_parked();
+    };
+    click("video-play-overlay", cx);
+    assert!(cx.debug_bounds("video-play-overlay").is_none());
+    click("recording-quieter", cx);
+    view.update(cx, |v, _| {
+        let state = v.player.as_ref().unwrap().state().unwrap();
+        assert!(state.playing());
+        assert_eq!(state.volume, 70);
+    });
+    click("recording-louder", cx);
+    click("video-picture", cx);
+    assert!(cx.debug_bounds("video-play-overlay").is_some());
+    view.update(cx, |v, cx| {
+        let mut state = v.player.as_ref().unwrap().state().unwrap();
+        assert!(!state.playing());
+        assert_eq!(state.volume, 75);
+        state.has_audio = false;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("recording-volume").is_none());
 }
 
 #[gpui::test]

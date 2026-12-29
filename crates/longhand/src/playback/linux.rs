@@ -234,6 +234,7 @@ pub(super) fn decode(file: File, ext: &str, s: Arc<Shared>) -> Result<()> {
     {
         let mut state = s.lock();
         state.duration = duration;
+        state.has_audio = has_audio;
         state.received = Instant::now();
         state.labels = (1..=count).map(|i| format!("Track {i}")).collect();
         state.cues = vec![None; count];

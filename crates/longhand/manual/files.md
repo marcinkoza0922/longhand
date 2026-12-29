@@ -427,6 +427,12 @@ Select a recording in Notes or Research to load it paused. Press **Enter**
 to focus the player or **Ctrl+Enter** to keep the draft beside it.
 After reopening a project or returning with Back, choose **Load recording**.
 
+Click the video to play or pause it. A translucent play symbol appears
+when paused. Use **−** and **+** beside **Volume** to change the level
+by five percentage points, or click **Volume** to enter a value from
+0 to 100. **No playable audio track** means the video has no sound
+track or Longhand can’t decode it.
+
 Video fits the available space without cropping. To keep small videos
 at their original size, choose **More… › Original video size**. Choose
 **More… › Fit video to pane** to enlarge them again.
@@ -513,7 +519,8 @@ Run `longhand-player --check` to find missing GStreamer components.
 Playback needs permission
 to create isolated user namespaces. Supported files include seekable
 PCM WAV, MP3, FLAC, Ogg Vorbis, M4A with AAC, MP4 with H.264 and optional
-AAC, and WebM with VP9 and optional Opus. On other platforms and when
+AAC, MP3 or Opus, and WebM with VP9 and optional Opus or Vorbis.
+On other platforms and when
 playback is unavailable, you can still open the file details and saved text.
 
 ### Reading PDFs

@@ -143,6 +143,15 @@ ffmpeg -f lavfi -i "color=black:s=320x180:r=25,drawbox=color=white:t=fill:enable
   -t 8 -c:v libx264 -c:a aac test.mp4
 ```
 
+To check additional audio formats, make these optional fixtures beside
+`test.mp4`. The monitor checks each one it finds at both speeds.
+
+```sh
+ffmpeg -i test.mp4 -c:v copy -c:a libopus opus.mp4
+ffmpeg -i test.mp4 -c:v copy -c:a libmp3lame mp3.mp4
+ffmpeg -i test.mp4 -c:v libvpx-vp9 -c:a libvorbis vorbis.webm
+```
+
 From the repository root with the helper built as above, run
 
 ```sh

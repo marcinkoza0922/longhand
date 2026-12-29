@@ -44,6 +44,7 @@ pub struct State {
     last_confirmed: u64,
     volume_changed: bool,
     pub duration: u64,
+    pub has_audio: bool,
     pub volume: u8,
     pub labels: Vec<String>,
     pub cues: Vec<Option<(u64, String)>>,
@@ -240,6 +241,7 @@ impl Session {
             state: Mutex::new(State {
                 last_confirmed: 0,
                 volume_changed: false,
+                has_audio: false,
                 command: Command {
                     rate: 100,
                     ..Default::default()
@@ -277,6 +279,7 @@ impl Session {
                     .to_string(),
             );
             state.duration = 10000;
+            state.has_audio = true;
             state.sample = Some((ms, false));
         }
         Self(shared)

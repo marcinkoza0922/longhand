@@ -95,7 +95,8 @@ constructing the graph. If isolation fails, keep file actions and text.
 Never retry outside isolation.
 
 Support seekable PCM WAV, MP3, FLAC, Ogg Vorbis, AAC in M4A, H.264
-in MP4 with optional AAC and VP9 in WebM with optional Opus. Check
+in MP4 with optional AAC, MP3 or Opus and VP9 in WebM with optional
+Opus or Vorbis. Check
 container and stream types before connecting explicit decoder elements.
 Use the first supported picture and audio tracks. Report unavailable
 sound before playing video silently. Send timestamped raw PCM through

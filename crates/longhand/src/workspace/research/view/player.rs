@@ -397,7 +397,10 @@ impl ResearchView {
             return;
         }
         let (at, play, duration) = (s.position(), s.playing(), s.duration);
+        let volume = s.volume;
         match k {
+            "quieter" => s.set_volume(volume.saturating_sub(5)),
+            "louder" => s.set_volume(volume + 5),
             "size" => p.original_size = !p.original_size,
             "space" => s.seek(if at == duration { 0 } else { at }, !play),
             "left" => s.seek(at.saturating_sub(5000), play),
