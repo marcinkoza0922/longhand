@@ -21,6 +21,7 @@ use crate::large_files::{LargeFileAction, LargeFilesDialog};
 use crate::research_dialog::{ImageChoice, ResearchDialog};
 
 mod view;
+mod gallery;
 mod import;
 mod deleting;
 pub(super) use view::ResearchView;
@@ -32,6 +33,7 @@ actions!(
         AddResearch,
         /// Add files beside the current item in Notes or Research.
         AddFiles,
+        BrowseImages,
         /// Files held back from commits for their size, and what to do with them.
         LargeFiles,
     ]

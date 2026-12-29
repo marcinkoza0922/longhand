@@ -407,6 +407,40 @@ The file view tells you whether a new snapshot can recover the file.
 [Held-back](#large-files) and excluded files need a separate backup or
 a [project archive](export.md#project-archives).
 
+### Studying images
+
+Select a picture in Notes or Research. Drag to pan or use the arrow keys.
+Roll the wheel over a detail to zoom there. Use **−** and **+** (or the
+**−** and **=** keys), **Fit** (**0**), **100%** (**1**) and **Rotate**
+(**R**). **More…** (**M**) includes **Fullscreen** (**F**). Longhand
+remembers your position on this device.
+
+- Choose **More… → Add pin** (**P**) and click a detail. For **Add rectangle**
+  (**B**) or **Add arrow** (**A**), click both corners or the start and tip.
+  With the keyboard, pan to put each point in the center and press Enter.
+  Escape cancels placement. Type your observation and press Ctrl+Enter.
+- Select a mark to read it. **More…** lets you edit or remove the selected
+  detail, or hide all marks (**H**). Select a rectangle and choose **More… →
+  Save rectangle as crop** (**C**) to save a separate PNG in the same folder.
+  The crop keeps its source name and region. Rotation and marks stay
+  out of the saved pixels.
+- Choose **More… → Save view…** (**V**) to name the current position.
+  **Find…** (**/**) searches this image’s observations and views. Select a
+  result to return to it. If you replace an image, reopen it. Earlier
+  observations remain readable but their marks stay hidden until the
+  original bytes return.
+- Right-click a folder and choose **Browse folder images…** or press **G**
+  in an image. Use the arrows and Enter to open a thumbnail. Page Up and
+  Page Down change pages.
+
+The first saved detail can require the same format 14 upgrade as attachments.
+History tracks the details. Include the images and crops in a project archive
+to back up their contents. The viewer shows the first frame and accepts up
+to 128 MiB, 40 million pixels and 65,536 pixels per side. For larger files,
+use **Show in folder** to open the original in another application.
+
+### Image import settings
+
 For images (PNG, JPEG, WebP, GIF, BMP, TIFF), Longhand asks two separate
 questions, because images make the history large for good:
 

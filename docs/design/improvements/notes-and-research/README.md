@@ -6,7 +6,9 @@ contain several independently specified releases. The PDF viewer alone
 deserves a full feature design. Finishing one phase never authorizes
 starting the next from this outline.
 
-Implementation specs cover Phase 1 and the first two increments of Phase 2.
+Implementation specs cover Phase 1, the first two increments of Phase 2 and Phase 3.
+
+- [Visual references](images.md) covers the image viewer, observations, saved views, crops and folder thumbnails.
 
 - [Page links](page-links.md) covers opening, copying and editing web addresses.
 - [Bookmarks](bookmarks.md) covers local quotations, observations and source history.

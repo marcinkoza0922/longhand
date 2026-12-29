@@ -133,7 +133,7 @@ fn target_size(width: u32, height: u32, max_edge: Option<u32>) -> Option<(u32, u
     Some(if width >= height { (max_edge, scaled) } else { (scaled, max_edge) })
 }
 
-fn guess_format(path: &Path, data: &[u8]) -> Result<ImageFormat> {
+pub(super) fn guess_format(path: &Path, data: &[u8]) -> Result<ImageFormat> {
     let reader = ImageReader::new(Cursor::new(data)).with_guessed_format().map_err(|e| Error::io(path, e))?;
     reader.format().ok_or_else(|| Error::image(path, "not an image Longhand can read"))
 }
@@ -146,22 +146,22 @@ fn reader<'a>(path: &Path, data: &'a [u8], format: ImageFormat) -> Result<ImageR
 }
 
 /// What an image's header says, read without decoding its pixels.
-struct Header {
+pub(super) struct Header {
     /// Width and height as shown, after the orientation (EXIF).
-    width: u32,
-    height: u32,
+    pub(super) width: u32,
+    pub(super) height: u32,
     /// The pixels have an alpha channel (which may still be all opaque).
     alpha_channel: bool,
 }
 
-fn header(path: &Path, data: &[u8], format: ImageFormat) -> Result<Header> {
+pub(super) fn header(path: &Path, data: &[u8], format: ImageFormat) -> Result<Header> {
     let mut decoder = reader(path, data, format)?.into_decoder().map_err(|e| unreadable(path, e))?;
     let (width, height) = oriented(decoder.dimensions(), orientation(&mut decoder));
     Ok(Header { width, height, alpha_channel: decoder.color_type().has_alpha() })
 }
 
 /// The image's pixels, turned as its orientation (EXIF) says.
-fn decode(path: &Path, data: &[u8], format: ImageFormat) -> Result<DynamicImage> {
+pub(super) fn decode(path: &Path, data: &[u8], format: ImageFormat) -> Result<DynamicImage> {
     let mut decoder = reader(path, data, format)?.into_decoder().map_err(|e| unreadable(path, e))?;
     let orientation = orientation(&mut decoder);
     let mut image = DynamicImage::from_decoder(decoder).map_err(|e| unreadable(path, e))?;
@@ -263,7 +263,7 @@ fn default_extension(format: ImageFormat) -> String {
     format.extensions_str().first().copied().unwrap_or("img").to_owned()
 }
 
-fn unreadable(path: &Path, error: image::ImageError) -> Error {
+pub(super) fn unreadable(path: &Path, error: image::ImageError) -> Error {
     Error::image(path, format!("can't read the image ({error})"))
 }
 

@@ -144,6 +144,11 @@ impl Render for Workspace {
                 .child(self.render_reading_mode(size.width, size.height, window, cx));
         }
         self.sync_panes(window, cx);
+        if let Some(Doc::Research(view)) = self.pane.open.as_ref().map(|open| &open.doc)
+            && view.read(cx).fullscreen
+        {
+            return v_flex().id("workspace").size_full().track_focus(&self.focus).child(view.clone());
+        }
         // A missing synopsis has just been filled in. Keep the selection
         // through autosaves, until the keyboard leaves the actual field.
         if self.planning.editing_synopsis.is_some() && !self.inspector.read(cx).editing_synopsis(window, cx) {
@@ -290,6 +295,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_version_control_settings))
             .on_action(cx.listener(Self::on_add_research))
             .on_action(cx.listener(Self::on_add_files))
+            .on_action(cx.listener(Self::on_browse_images))
             .on_action(cx.listener(Self::on_large_files))
             .on_action(cx.listener(Self::on_accept_suggestion))
             .on_action(cx.listener(Self::on_reject_suggestion))

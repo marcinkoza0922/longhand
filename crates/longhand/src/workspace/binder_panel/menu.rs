@@ -201,11 +201,12 @@ fn row_menu(
             .menu("Add web page…", Box::new(super::super::notes::AddWebPage))
             .menu("New folder…", Box::new(super::super::notes::NewNoteFolder))
             .menu("Add files…", Box::new(super::super::research::AddFiles))
+            .menu("Browse folder images…", Box::new(super::super::research::BrowseImages))
             .menu("Rename…", Box::new(RenameItem))
             .menu("Move to folder…", Box::new(MoveNote))
             .separator()
             .menu("Remove from project…", Box::new(DeleteItem)),
-        _ if *row == binder::RESEARCH.id() => add_items(menu, &in_notes()),
+        _ if *row == binder::RESEARCH.id() => add_items(menu, &in_notes()).menu("Browse folder images…", Box::new(super::super::research::BrowseImages)),
         Some(BinderRef::Note(_)) => add_items(menu, &in_notes()).separator()
             .menu("Rename…", Box::new(RenameItem))
             .menu("Move to folder…", Box::new(MoveNote))
@@ -216,12 +217,13 @@ fn row_menu(
             .menu("Move to Codex…", Box::new(MoveToCodex))
             .menu("Delete…", Box::new(DeleteItem)),
         Some(BinderRef::NoteFolder(_)) => add_items(menu, &in_notes())
+            .menu("Browse folder images…", Box::new(super::super::research::BrowseImages))
             .separator()
             .menu("Rename…", Box::new(RenameItem))
             .menu("Move to folder…", Box::new(MoveNote))
             .separator()
             .menu("Delete…", Box::new(DeleteItem)),
-        _ if *row == binder::NOTES.id() => add_items(menu, &in_notes()),
+        _ if *row == binder::NOTES.id() => add_items(menu, &in_notes()).menu("Browse folder images…", Box::new(super::super::research::BrowseImages)),
         Some(BinderRef::Event(_) | BinderRef::Fact(_) | BinderRef::Thread(_)) => {
             menu.menu("Rename…", Box::new(RenameItem)).separator().menu("Delete…", Box::new(DeleteItem))
         }

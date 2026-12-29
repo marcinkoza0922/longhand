@@ -283,3 +283,51 @@ fn removing_a_reference_folder_rechecks_hidden_files_before_deleting(cx: &mut Te
     cx.run_until_parked();
     assert!(!root.join(folder).exists());
 }
+
+#[gpui::test]
+fn image_details_from_keyboard_and_pointer_and_folder_navigation(cx: &mut TestAppContext) {
+    use longhand_core::items::{ItemPath, records::Index};
+    use longhand_core::research::visual::{Album, Kind};
+    let (_dir, root, workspace, cx) = super::setup_with_root(cx);
+    fs::create_dir_all(root.join("notes")).unwrap();
+    let path = "notes/a.png";
+    write_png(&root.join(path), 2400, 300);
+    write_png(&root.join("notes/b.png"), 40, 20);
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.project.enable_item_links().unwrap();
+        ws.refresh_from_disk(window, cx);
+        ws.open_research(path.into(), true, window, cx);
+    });
+    cx.run_until_parked();
+    let center = cx.debug_bounds("research-image").unwrap().center();
+    cx.simulate_click(center, gpui::Modifiers::none());
+    cx.simulate_keystrokes("1 right p enter");
+    cx.simulate_input("Ferry stop");
+    cx.simulate_keystrokes("ctrl-enter");
+    cx.run_until_parked();
+    let index = Index::read(&root).unwrap();
+    let id = index.find(&ItemPath::parse(path).unwrap()).unwrap();
+    let album = Album::read(&index, id).unwrap();
+    assert_eq!(album.details.len(), 1);
+    let pin = &album.details[0];
+    assert_eq!(pin.text, "Ferry stop");
+    assert_eq!(pin.kind, Kind::Pin);
+    assert!(pin.start.x > 0.5);
+    cx.simulate_keystrokes("r");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("v");
+    cx.simulate_input("Dock");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let album = Album::read(&Index::read(&root).unwrap(), id).unwrap();
+    assert_eq!(album.details[1].camera.turns, 1);
+    cx.simulate_keystrokes("g");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("image-gallery").is_some());
+    cx.simulate_keystrokes("right enter");
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, cx| {
+        assert!(details(ws, cx).0.contains("40 × 20"));
+        assert!(ws.current_view_states(cx).contains_key(&format!("picture-{id}")));
+    });
+}
