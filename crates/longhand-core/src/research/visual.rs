@@ -86,6 +86,7 @@ impl Camera {
 pub enum Kind {
     Pin,
     Rectangle,
+    Highlight,
     Arrow,
     View,
 }
@@ -96,6 +97,8 @@ pub struct Detail {
     pub id: Uuid,
     pub digest: String,
     pub kind: Kind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<usize>,
     pub start: Spot,
     pub end: Spot,
     pub text: String,
@@ -129,7 +132,10 @@ impl Album {
                 || !d.camera.valid()
                 || !d.start.valid()
                 || !d.end.valid()
-                || d.text.trim().is_empty()
+                || (d.text.trim().is_empty() && d.kind != Kind::Highlight)
+                || (d.page.is_none() && d.kind == Kind::Highlight)
+                || d.page
+                    .is_some_and(|page| !(1..=1_000_000).contains(&page) || d.camera.turns != 0)
                 || blake3::Hash::from_hex(&d.digest).is_err()
         }) || self.origin.as_ref().is_some_and(|o| {
             !o.start.valid()
@@ -138,7 +144,7 @@ impl Album {
                 || blake3::Hash::from_hex(&o.digest).is_err()
         }) {
             return Err(Error::Invalid(
-                "Invalid image details. Check the item record.".into(),
+                "Invalid file details. Check the item record.".into(),
             ));
         }
         Ok(())
@@ -165,7 +171,7 @@ impl Album {
         let index = Index::read(root)?;
         if &Self::read(&index, id)? != previous {
             return Err(Error::Invalid(
-                "Image details changed. Reopen the file before editing.".into(),
+                "File details changed. Reopen the file before editing.".into(),
             ));
         }
         let text = toml::to_string(self).map_err(|e| Error::Invalid(e.to_string()))?;
@@ -252,7 +258,9 @@ mod tests {
         let root = dir.path();
         std::fs::create_dir(root.join("notes")).unwrap();
         let path = "notes/banner.png";
-        image::GrayImage::new(65537, 1).save(root.join(path)).unwrap();
+        image::GrayImage::new(65537, 1)
+            .save(root.join(path))
+            .unwrap();
         assert!(load(root, path).unwrap_err().to_string().contains("65,536"));
         std::fs::write(root.join(path), b"broken").unwrap();
         assert!(load(root, path).is_err());
@@ -288,6 +296,7 @@ mod tests {
             id: Uuid::new_v4(),
             digest,
             kind: Kind::Rectangle,
+            page: None,
             start,
             end,
             text: "Waterfront".into(),

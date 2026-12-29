@@ -184,12 +184,7 @@ impl ResearchView {
         self.album
             .iter()
             .flat_map(|a| a.details.iter())
-            .filter(|d| {
-                self.pdf.is_none()
-                    && !self.hidden
-                    && d.kind != Kind::View
-                    && self.image.as_ref().is_some_and(|p| p.digest == d.digest)
-            })
+            .filter(|d| !self.hidden && d.kind != Kind::View && self.matches(d))
     }
     pub(super) fn surface(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let picture = self.image.as_ref().expect("surface needs a loaded image");
@@ -203,6 +198,7 @@ impl ResearchView {
         let placing = self.tool.is_some();
         let color = cx.theme().primary;
         let contrast = cx.theme().primary_foreground;
+        let highlight = cx.theme().warning;
         div()
             .relative()
             .flex_1()
@@ -241,6 +237,17 @@ impl ResearchView {
                             }
                         }
                         for (kind, a, z, active) in marks {
+                            if kind == Kind::Highlight {
+                                let (p, q) = (f.screen(a), f.screen(z));
+                                let bounds = Bounds::from_corners(
+                                    point(p.x.min(q.x), p.y.min(q.y)),
+                                    point(p.x.max(q.x), p.y.max(q.y)),
+                                );
+                                window.paint_quad(fill(bounds, highlight.opacity(0.38)));
+                                if !active {
+                                    continue;
+                                }
+                            }
                             draw(
                                 window,
                                 kind,
@@ -293,7 +300,7 @@ fn draw(
         let mut path = PathBuilder::stroke(px(weight));
         path.move_to(a);
         match kind {
-            Kind::Rectangle => {
+            Kind::Rectangle | Kind::Highlight => {
                 path.line_to(point(z.x, a.y));
                 path.line_to(z);
                 path.line_to(point(a.x, z.y));

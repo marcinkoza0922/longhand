@@ -34,6 +34,22 @@ marks to the wrong page. Share only display controls. Keep search temporary
 and separate from project indexing. An unavailable text layer or failed
 page must leave navigation usable. A slow result must never take focus
 from a writer who has returned to the draft. Use physical positions even
-when printed labels differ. Bookmarks, regions, highlights and linked
-excerpts need separate storage and edition decisions before implementation.
-OCR and full-project indexing remain separate investigations.
+when printed labels differ. Linked excerpts and full-project indexing remain separate work.
+
+## Page annotations and OCR
+
+Share the image controls and the item record’s `image.details` array.
+A PDF detail adds a one-based physical `page` to the file digest and
+normalized coordinates. Image details omit it. Match both digest and
+page before painting or hit testing. Keep old observations available
+for review without guessing a destination in a new edition. A named
+view saves a page and camera. A highlight fills the region between two
+corners and can have an empty observation. This works on diagrams and
+scans without a text layer. Keep source bytes unchanged.
+
+Run optional Tesseract with English data on a fresh raster from the
+open snapshot. Use a private temporary directory, one thread, 30 seconds
+and at most 1 MiB of returned text per page. Cancel on navigation,
+replacement or close. Keep up to 8 MiB per open reader for Page text
+and Find. Search native and recognized text separately and return each
+physical page once. Keep recognized text out of project history.

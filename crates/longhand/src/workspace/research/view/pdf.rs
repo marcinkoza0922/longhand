@@ -6,7 +6,9 @@ use gpui_kit::component::{
     input::{Textarea, TextareaState},
 };
 use std::sync::atomic::Ordering;
+mod ocr;
 mod source;
+type Scans = std::collections::BTreeMap<usize, Arc<str>>;
 use source::Document;
 
 #[derive(serde::Serialize, serde::Deserialize, Clone)]
@@ -22,9 +24,11 @@ pub(super) struct Reader {
     saved: Option<Position>,
     message: String,
     rendering: bool,
+    scans: Scans,
 }
 
 enum Request {
+    Ocr,
     Outline,
     Text,
     Find(String),
@@ -35,6 +39,19 @@ enum Content {
 }
 
 impl ResearchView {
+    #[cfg(test)]
+    pub(in crate::workspace) fn visible_marks(&self) -> usize {
+        self.marks().count()
+    }
+
+    #[cfg(test)]
+    pub(in crate::workspace) fn ocr_text(&self) -> &str {
+        self.pdf
+            .as_ref()
+            .and_then(|r| r.scans.get(&r.page))
+            .map_or("", AsRef::as_ref)
+    }
+
     fn pdf_key(&self) -> String {
         format!(
             "pdf-{}",
@@ -85,7 +102,11 @@ impl ResearchView {
         }));
     }
 
-    fn go_to(&mut self, page: usize, cx: &mut Context<Self>) {
+    pub(super) fn pdf_page(&self) -> Option<usize> {
+        self.pdf.as_ref().map(|r| r.page)
+    }
+
+    pub(super) fn go_to(&mut self, page: usize, cx: &mut Context<Self>) {
         let Some(reader) = &mut self.pdf else { return };
         let Some(doc) = reader.doc.clone() else {
             return;
@@ -93,6 +114,9 @@ impl ResearchView {
         if !(1..=doc.pages).contains(&page) {
             return;
         }
+        self.tool = None;
+        self.start = None;
+        self.selected = None;
         reader.page = page;
         reader.rendering = true;
         reader.message = "Loading page…".into();
@@ -149,6 +173,14 @@ impl ResearchView {
                 ("Find…", "/", reader.rendering),
                 ("Outline…", "o", reader.rendering),
                 ("Page text…", "t", reader.rendering),
+                ("OCR page…", "x", self.image.is_none()),
+                ("Annotate…", "m", self.image.is_none()),
+                (
+                    "Annotations…",
+                    "n",
+                    self.image.is_none()
+                        || !self.album.as_ref().is_ok_and(|a| !a.details.is_empty()),
+                ),
             ] {
                 row = row.child(
                     Button::new(key)
@@ -179,7 +211,7 @@ impl ResearchView {
         };
         let Some(doc) = &reader.doc else { return false };
         let (page, pages) = (reader.page, doc.pages);
-        if reader.rendering && matches!(key, "t" | "o" | "/") {
+        if reader.rendering && matches!(key, "t" | "o" | "/" | "x" | "n" | "m") {
             return true;
         }
         match key {
@@ -230,6 +262,9 @@ impl ResearchView {
                     })
                     .ok();
             }
+            "x" if self.image.is_some() => self.extract(Request::Ocr, window, cx),
+            "m" if self.image.is_some() => self.more(window, cx),
+            "n" if self.image.is_some() => self.find(window, cx),
             "t" => self.extract(Request::Text, window, cx),
             "o" => self.extract(Request::Outline, window, cx),
             _ => return false,
@@ -243,15 +278,29 @@ impl ResearchView {
             return;
         };
         let page = reader.page;
-        reader.message = "Reading PDF text…".into();
+        let ocr = matches!(request, Request::Ocr);
+        let scans = reader.scans.clone();
+        let recognized = ocr || scans.contains_key(&page);
+        reader.message = if ocr {
+            "Recognizing page text…"
+        } else {
+            "Reading PDF text…"
+        }
+        .into();
         self.cancel.store(true, Ordering::Relaxed);
         self.cancel = Arc::default();
         let cancel = self.cancel.clone();
         let task = cx.background_spawn(async move {
             match request {
-                Request::Text => doc.text(page, &cancel).map(Content::Text),
+                Request::Ocr => {
+                    ocr::recognize(&doc.render(page, &cancel)?, &cancel).map(Content::Text)
+                }
+                Request::Text => scans
+                    .get(&page)
+                    .map_or_else(|| doc.text(page, &cancel), |s| Ok(s.to_string()))
+                    .map(Content::Text),
                 Request::Outline => doc.outline(&cancel).map(Content::Pages),
-                Request::Find(query) => doc.find(&query, &cancel).map(Content::Pages),
+                Request::Find(query) => doc.find(&query, &scans, &cancel).map(Content::Pages),
             }
         });
         self.preview = Some(cx.spawn_in(window, async move |this, cx| {
@@ -259,8 +308,19 @@ impl ResearchView {
             this.update_in(cx, |v, window, cx| {
                 let Some(reader) = &mut v.pdf else { return };
                 reader.message.clear();
+                if ocr && let Ok(Content::Text(text)) = &result {
+                    while reader.scans.values().map(|s| s.len()).sum::<usize>() + text.len()
+                        > 8 * 1024 * 1024
+                    {
+                        reader.scans.pop_first();
+                    }
+                    reader.scans.insert(page, Arc::from(text.as_str()));
+                }
                 match result {
                     Err(e) => reader.message = e.to_string(),
+                    Ok(_) if ocr && !v.focus.is_focused(window) => {
+                        reader.message = "OCR complete. Choose Page text… to copy.".into()
+                    }
                     Ok(_) if !v.focus.is_focused(window) => {
                         reader.message = "Return to the PDF and try again.".into()
                     }
@@ -269,7 +329,11 @@ impl ResearchView {
                             .new(|cx| TextareaState::new(window, cx).rows(12).default_value(text));
                         window.open_dialog(cx, move |dialog, _, _| {
                             dialog
-                                .title(format!("Page {page}"))
+                                .title(if recognized {
+                                    format!("Page {page} · OCR")
+                                } else {
+                                    format!("Page {page}")
+                                })
                                 .child(Textarea::new(&input).readonly(true))
                         });
                     }

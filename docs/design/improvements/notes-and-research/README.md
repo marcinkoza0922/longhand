@@ -131,10 +131,9 @@ scans, inaccessible or damaged files, packaging and keyboard navigation.
 A useful first release lets the writer read beside the draft and find a
 page again.
 
-Specify bookmarks, highlights, page-linked excerpts and regions on scanned
-pages separately. Reuse image interactions where possible. Account for
-printed page labels, missing text and changed editions. Evaluate full-text
-project search and OCR independently.
+The reader supports named views, page annotations, region highlights
+and local OCR. See [Documents](documents.md) for edition matching and
+text limits. Page-linked excerpts and project search remain separate work.
 
 ## 5. Audio and video
 

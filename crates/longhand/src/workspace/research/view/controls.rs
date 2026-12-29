@@ -43,7 +43,7 @@ impl ResearchView {
         self.workspace.update(cx, |_, cx| cx.notify()).ok();
         cx.notify();
     }
-    fn more(&self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn more(&self, window: &mut Window, cx: &mut Context<Self>) {
         let mut choices = vec![
             ("Add pin", "p"),
             ("Add rectangle", "b"),
@@ -67,10 +67,14 @@ impl ResearchView {
             ),
             ("Browse folder images…", "g"),
         ];
+        if self.pdf.is_some() {
+            choices.retain(|(_, key)| !matches!(*key, "f" | "g"));
+            choices.insert(1, ("Highlight region", "l"));
+        }
         if let Some(d) = self.current() {
             choices.push(("Edit selected detail…", "e"));
             choices.push(("Remove selected detail…", "d"));
-            if d.kind == Kind::Rectangle && self.matches(d) {
+            if self.pdf.is_none() && d.kind == Kind::Rectangle && self.matches(d) {
                 choices.push(("Save rectangle as crop", "c"));
             }
         }
@@ -80,7 +84,11 @@ impl ResearchView {
             .collect();
         let view = cx.entity().downgrade();
         Picker::open(
-            "Image actions",
+            if self.pdf.is_some() {
+                "Annotate PDF"
+            } else {
+                "Image actions"
+            },
             items,
             move |i, window, cx| {
                 if let Some((_, key)) = choices.get(i) {
@@ -114,7 +122,23 @@ impl ResearchView {
         if self.pdf.is_some()
             && !matches!(
                 key,
-                "-" | "=" | "+" | "0" | "left" | "right" | "up" | "down"
+                "-" | "="
+                    | "+"
+                    | "0"
+                    | "left"
+                    | "right"
+                    | "up"
+                    | "down"
+                    | "p"
+                    | "b"
+                    | "a"
+                    | "enter"
+                    | "escape"
+                    | "e"
+                    | "d"
+                    | "h"
+                    | "v"
+                    | "l"
             )
         {
             return self.pdf_command(key, window, cx);
@@ -149,10 +173,11 @@ impl ResearchView {
                 };
                 self.camera.center = frame.source(center + delta);
             }
-            "p" | "b" | "a" => {
+            "p" | "b" | "a" | "l" if key != "l" || self.pdf.is_some() => {
                 self.tool = Some(match key {
                     "p" => Kind::Pin,
                     "b" => Kind::Rectangle,
+                    "l" => Kind::Highlight,
                     _ => Kind::Arrow,
                 });
                 self.start = None;
@@ -254,7 +279,7 @@ impl ResearchView {
             return;
         }
         let start = self.start.unwrap_or(spot);
-        if (kind == Kind::Rectangle
+        if (matches!(kind, Kind::Rectangle | Kind::Highlight)
             && ((start.x - spot.x).abs() < f32::EPSILON || (start.y - spot.y).abs() < f32::EPSILON))
             || (kind == Kind::Arrow && start == spot)
         {
@@ -269,7 +294,7 @@ impl ResearchView {
 fn hit(kind: Kind, a: Point<Pixels>, b: Point<Pixels>, p: Point<Pixels>) -> bool {
     let (x, y) = (f32::from(p.x - a.x), f32::from(p.y - a.y));
     let (dx, dy) = (f32::from(b.x - a.x), f32::from(b.y - a.y));
-    if kind == Kind::Rectangle {
+    if matches!(kind, Kind::Rectangle | Kind::Highlight) {
         return (dx.min(0.) - 6. ..=dx.max(0.) + 6.).contains(&x)
             && (dy.min(0.) - 6. ..=dy.max(0.) + 6.).contains(&y);
     }

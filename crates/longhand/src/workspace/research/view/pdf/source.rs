@@ -1,5 +1,5 @@
 //! Private snapshot and bounded PDFium invocations for one open reference.
-use super::Position;
+use super::{Position, Scans};
 use crate::pdf_worker::{self, Request};
 use anyhow::{Context as _, Result, bail, ensure};
 use std::{
@@ -141,9 +141,14 @@ impl Document {
         Ok(String::from_utf8(self.run(Request::Text(page), cancel)?)?)
     }
 
-    pub fn find(&self, query: &str, cancel: &AtomicBool) -> Result<Vec<(usize, String)>> {
+    pub fn find(
+        &self,
+        query: &str,
+        scans: &Scans,
+        cancel: &AtomicBool,
+    ) -> Result<Vec<(usize, String)>> {
         let bytes = self.run(Request::Search, cancel)?;
-        matches(std::str::from_utf8(&bytes)?, query, self.pages)
+        matches(std::str::from_utf8(&bytes)?, query, self.pages, scans)
     }
 }
 
@@ -165,7 +170,7 @@ fn bitmap(bytes: &[u8]) -> Result<image::DynamicImage> {
     Ok(image::DynamicImage::ImageRgba8(pixels))
 }
 
-fn matches(text: &str, query: &str, pages: usize) -> Result<Vec<(usize, String)>> {
+fn matches(text: &str, query: &str, pages: usize, scans: &Scans) -> Result<Vec<(usize, String)>> {
     let normalize = |s: &str| {
         s.split_whitespace()
             .collect::<Vec<_>>()
@@ -173,10 +178,18 @@ fn matches(text: &str, query: &str, pages: usize) -> Result<Vec<(usize, String)>
             .to_lowercase()
     };
     let query = normalize(query);
-    ensure!(!text.trim().is_empty(), "No searchable text in this PDF.");
+    ensure!(
+        !scans.is_empty() || !text.trim().is_empty(),
+        "No searchable text in this PDF."
+    );
     let mut rows = Vec::new();
     for (i, page) in text.split('\x0c').take(pages).enumerate() {
         let line = normalize(page);
+        let scan = scans
+            .get(&(i + 1))
+            .map(|s| normalize(s))
+            .unwrap_or_default();
+        let line = if line.contains(&query) { line } else { scan };
         if let Some((before, after)) = line.split_once(&query) {
             let start = before.char_indices().rev().nth(32).map_or(0, |(i, _)| i);
             let snippet = before
@@ -213,11 +226,13 @@ mod tests {
     fn pdf_reader_search_counts_blank_sheets_and_stays_on_one_page() {
         let text = "\x0cFÉRRY\n  crossing\x0cPort\x0c";
         assert_eq!(
-            matches(text, "férry crossing", 3).unwrap(),
+            matches(text, "férry crossing", 3, &Scans::new()).unwrap(),
             [(2, "férry crossing".into())]
         );
-        assert!(matches(text, "crossing port", 3).is_err());
-        assert!(matches("\x0c", "letters", 1).is_err());
+        assert!(matches(text, "crossing port", 3, &Scans::new()).is_err());
+        assert!(matches("\x0c", "letters", 1, &Scans::new()).is_err());
+        let scans = Scans::from([(1, "Letters".into())]);
+        assert_eq!(matches(text, "letters", 3, &scans).unwrap()[0].0, 1);
     }
 
     #[test]

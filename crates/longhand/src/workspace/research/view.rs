@@ -394,7 +394,7 @@ impl Render for ResearchView {
             .when(self.pdf.is_some() && self.image.is_some(), |el| {
                 el.child(self.surface(cx))
             })
-            .when(self.pdf.is_none(), |el| el.children(self.caption(cx)))
+            .children(self.caption(cx))
     }
 }
 

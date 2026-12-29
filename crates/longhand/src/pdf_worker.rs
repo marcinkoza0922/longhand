@@ -168,7 +168,7 @@ fn read(doc: &PdfDocument<'_>, request: Request) -> Result<Vec<u8>> {
         }
         Request::Text(n) => {
             let text = pages.get(i32::try_from(n)? - 1)?.text()?.all();
-            ensure!(!text.trim().is_empty(), "No selectable text on this page.");
+            ensure!(!text.trim().is_empty(), "No selectable text. Try OCR page…");
             Ok(text.into_bytes())
         }
         Request::Search => {

@@ -408,7 +408,7 @@ The file view tells you whether a new snapshot can recover the file.
 a [project archive](export.md#project-archives).
 
 ### Reading PDFs
-<!-- keywords: PDF, page number, outline, scanned document, PDFium -->
+<!-- keywords: PDF, page number, outline, scanned document, PDFium, annotations, highlights, OCR, Tesseract -->
 
 Open a PDF in Notes or Research. To read beside the draft, right-click
 the file and choose **Open in right pane** or **Open in left pane**.
@@ -424,7 +424,26 @@ the file and choose **Open in right pane** or **Open in left pane**.
   outline. **Find…** (**/**) lists pages containing a word or phrase.
   Choose a result with the arrows and Enter. Use **Page text…** (**T**)
   to select and copy text. Check quotations against the page, especially
-  for columns. Scans may have no text to copy or search.
+  for columns.
+- Choose **Annotate…** (**M**) to add a pin (**P**), rectangle (**B**),
+  arrow (**A**) or **Highlight region** (**L**). Click the pin location,
+  the two ends of the arrow or opposite corners of a region. With the
+  keyboard, pan with the arrows and press Enter at each point. Escape
+  cancels placement. Add an observation and press Ctrl+Enter to save.
+  A highlight can be left without an observation.
+- Save a named view with **V**. Use **Annotations…** (**N**) to find a
+  view or mark across pages. Select a mark to edit its text (**E**) or
+  remove it (**D**). **H** hides or shows marks. Longhand keeps these
+  details in the project and leaves the PDF untouched. The first save
+  may require upgrading to format 14. Marks from an earlier version
+  remain in the list but stay off the new pages.
+- For a scan, choose **OCR page…** (**X**) to recognize English text
+  locally. Install Tesseract with English data and make sure Longhand
+  can find `tesseract` on PATH. Check the result against the scan.
+  **Page text…** shows the recognized text and **Find…** searches it
+  alongside the PDF’s own text. Copy anything you want to keep before
+  closing the file. Longhand keeps up to 8 MiB of OCR text in memory
+  and drops lower-numbered pages when it needs space.
 
 The PDF reader comes with Longhand on supported platforms.
 Longhand makes a temporary copy up to 256 MiB and displays one page at

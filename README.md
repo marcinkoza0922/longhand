@@ -89,6 +89,7 @@ See the [Agents chapter](crates/longhand/manual/agents.md) of the manual for det
 - A recent stable [Rust](https://www.rust-lang.org/tools/install) toolchain.
 - **On Linux:** the desktop and graphics libraries required by GPUI—Wayland and/or X11, `xkbcommon`, `fontconfig`, `freetype`, and Vulkan drivers.
 - The desktop build embeds PDFium for reading PDFs on Linux (glibc), Windows and macOS on x86-64 and ARM64. Run `longhand --pdfium-licenses` for the bundled notices. PDF export works independently.
+- Optional local OCR for scanned PDF pages uses Tesseract with English language data. Make `tesseract` available on PATH.
 
 ### Build and run
 
