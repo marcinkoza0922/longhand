@@ -25,6 +25,7 @@ pub(super) struct Player {
     session: Option<Session>,
     generation: Uuid,
     frame: Option<Arc<RenderImage>>,
+    original_size: bool,
     timer: Option<Task<()>>,
     seen: Rc<std::cell::Cell<Instant>>,
     marks: Result<Marks, String>,
@@ -66,6 +67,7 @@ impl Player {
             session: None,
             generation: Uuid::new_v4(),
             frame: None,
+            original_size: false,
             timer: None,
             seen: Rc::new(std::cell::Cell::new(Instant::now())),
             marks,
@@ -396,6 +398,7 @@ impl ResearchView {
         }
         let (at, play, duration) = (s.position(), s.playing(), s.duration);
         match k {
+            "size" => p.original_size = !p.original_size,
             "space" => s.seek(if at == duration { 0 } else { at }, !play),
             "left" => s.seek(at.saturating_sub(5000), play),
             "right" => s.seek(at.saturating_add(5000), play),

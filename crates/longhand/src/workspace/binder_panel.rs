@@ -47,7 +47,8 @@ impl Workspace {
         };
         if selected
             .as_ref()
-            .is_some_and(|item| self.is_beside(item) || self.is_manuscript_selection(item) || is_timeline_selection(item))
+            .is_some_and(|item| self.is_beside(item) || self.is_manuscript_selection(item) || is_timeline_selection(item)
+                || (matches!(item, BinderRef::Research(_)) && self.is_open(item)))
         {
             return;
         }
@@ -56,12 +57,11 @@ impl Workspace {
         match selected {
             Some(BinderRef::Scene(id)) => self.open_scene(id, false, window, cx),
             Some(BinderRef::Entity(id)) => self.open_entity(id, false, window, cx),
-            Some(BinderRef::Research(path)) => self.open_research(path, false, window, cx),
+            Some(BinderRef::Research(path)) => self.select_research(path, false, true, window, cx),
             Some(BinderRef::Note(path)) => self.open_note(path, false, window, cx),
             _ => {}
         }
     }
-
     pub(super) fn set_binder_tab(&mut self, tab: BinderTab, cx: &mut Context<Self>) {
         if self.binder_tab == tab {
             return;

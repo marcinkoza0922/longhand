@@ -207,7 +207,11 @@ impl Workspace {
                         | BinderRef::History
                         | BinderRef::Import
                 );
-            self.open_item(row.clone(), focus_pane, window, cx);
+            if let BinderRef::Research(path) = &row {
+                self.select_research(path.clone(), focus_pane, true, window, cx);
+            } else {
+                self.open_item(row.clone(), focus_pane, window, cx);
+            }
             if self.is_open(&row) {
                 self.pane.places.visited();
                 if matches!(row, BinderRef::Section(_)) {

@@ -48,3 +48,81 @@ fn related_jump_yields_to_a_seek_during_verification(cx: &mut gpui::TestAppConte
         }
     });
 }
+
+#[gpui::test]
+fn video_fits_remaining_space_and_centers_transport(cx: &mut gpui::TestAppContext) {
+    use gpui::{px, size};
+    let (_dir, root, workspace, cx) = setup_with_root(cx);
+    let path = "research/video.mp4";
+    std::fs::write(root.join(path), "video").unwrap();
+    let view = workspace.update_in(cx, |ws, window, cx| {
+        ws.refresh_from_disk(window, cx);
+        ws.open_research(path.into(), false, window, cx);
+        let Doc::Research(view) = &ws.pane.open.as_ref().unwrap().doc else {
+            panic!("video")
+        };
+        view.clone()
+    });
+    view.update(cx, |v, cx| {
+        v.fixture_clock(0, cx);
+        v.player.as_ref().unwrap().state().unwrap().frame = Some((160, 90, vec![0; 160 * 90 * 4]));
+        v.tick(cx);
+        cx.notify();
+    });
+    for width in [1600., 700.] {
+        cx.simulate_resize(size(px(width), px(800.)));
+        cx.run_until_parked();
+        let surface = cx.debug_bounds("recording-surface").unwrap();
+        let picture = cx.debug_bounds("video-picture").unwrap();
+        let play = cx.debug_bounds("recording-space").unwrap();
+        assert!(picture.size.height > px(350.), "{picture:?} {surface:?}");
+        assert_eq!(picture.size.width, surface.size.width);
+        assert!((play.center().x - surface.center().x).abs() <= px(1.));
+        assert!(play.top() >= picture.bottom() && play.bottom() <= surface.bottom());
+    }
+    let scale = view.update_in(cx, |v, window, cx| {
+        v.transport("size", window, cx);
+        window.scale_factor()
+    });
+    cx.run_until_parked();
+    let picture = cx.debug_bounds("video-picture").unwrap();
+    // One decoded pixel per physical display pixel, including on HiDPI.
+    assert_eq!(
+        picture.size.map(|length| length * scale),
+        size(px(160.), px(90.))
+    );
+}
+
+#[gpui::test]
+fn single_click_loads_a_restored_recording_paused(cx: &mut gpui::TestAppContext) {
+    let (_dir, root, workspace, cx) = setup_with_root(cx);
+    let path = "research/video.mp4";
+    std::fs::write(root.join(path), "video").unwrap();
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.refresh_from_disk(window, cx);
+        ws.open_research(path.into(), false, window, cx);
+    });
+    cx.run_until_parked();
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.click_row_name(
+            crate::binder::BinderRef::Research(path.into()),
+            1,
+            false,
+            window,
+            cx,
+        );
+        let Doc::Research(view) = &ws.pane.open.as_ref().unwrap().doc else {
+            panic!("video")
+        };
+        assert!(
+            !view
+                .read(cx)
+                .player
+                .as_ref()
+                .unwrap()
+                .state()
+                .unwrap()
+                .playing()
+        );
+    });
+}

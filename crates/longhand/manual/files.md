@@ -423,9 +423,15 @@ a [project archive](export.md#project-archives).
 
 ### Playing recordings
 
-Open a recording in Notes or Research with **Enter**. Use **Ctrl+Enter**
-to keep the draft beside it. On a preview or after returning with Back,
-choose **Load recording**. Playback starts paused. You can play from the
+Select a recording in Notes or Research to load it paused. Press **Enter**
+to focus the player or **Ctrl+Enter** to keep the draft beside it.
+After reopening a project or returning with Back, choose **Load recording**.
+
+Video fits the available space without cropping. To keep small videos
+at their original size, choose **More… › Original video size**. Choose
+**More… › Fit video to pane** to enlarge them again.
+
+Use the arrows beside Play to skip five seconds. You can play from the
 beginning during **Checking recording…**. Longhand checks the contents
 before offering a saved position or letting you save a new observation.
 Position, volume and speed stay on this device. If you change the volume,

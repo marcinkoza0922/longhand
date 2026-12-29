@@ -1,5 +1,6 @@
 //! Transport, seek gesture and recording options.
 use super::*;
+use gpui_kit::assets::IconName;
 use longhand_core::num::LossyFrom as _;
 
 fn percent(at: u64, total: u64) -> f32 {
@@ -12,6 +13,14 @@ fn destination(p: &Player, x: Pixels, total: u64) -> u64 {
 }
 
 impl ResearchView {
+    fn glyph(key: &'static str, icon: IconName, hint: &'static str, cx: &Context<Self>) -> Button {
+        Button::new(key)
+            .debug_selector(move || format!("recording-{key}"))
+            .small()
+            .icon(icon)
+            .tooltip(hint)
+            .on_click(cx.listener(move |v, _, window, cx| v.transport(key, window, cx)))
+    }
     fn control(key: &'static str, label: impl Into<SharedString>, cx: &Context<Self>) -> Button {
         Button::new(key)
             .debug_selector(move || format!("recording-{key}"))
@@ -21,6 +30,7 @@ impl ResearchView {
     }
     pub(in crate::workspace::research::view) fn player_surface(
         &self,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let Some(p) = &self.player else {
@@ -32,16 +42,33 @@ impl ResearchView {
         let ready = s.is_some_and(playback::State::ready);
         let playing = s.is_some_and(playback::State::playing);
         let muted = cx.theme().muted_foreground;
-        let mut content = v_flex().gap_2().min_w_0().text_sm();
+        let mut content = v_flex().gap_2().min_w_0().min_h_full().text_sm();
         if let Some(frame) = &p.frame {
+            let native = frame
+                .size(0)
+                .map(|d| px(f32::lossy_from(u32::from(d)) / window.scale_factor()));
+            let picture = div()
+                .debug_selector(|| "video-picture".into())
+                .size_full()
+                .when(p.original_size, |el| {
+                    el.max_w(native.width).max_h(native.height)
+                })
+                .child(
+                    img(frame.clone())
+                        .size_full()
+                        .object_fit(ObjectFit::Contain),
+                );
             content = content.child(
-                img(frame.clone())
-                    .w_full()
-                    .h_48()
-                    .object_fit(ObjectFit::Contain),
+                div().relative().flex_1().min_h_16().child(
+                    h_flex()
+                        .absolute()
+                        .inset_0()
+                        .justify_center()
+                        .child(picture),
+                ),
             );
         }
-        let mut row = h_flex().gap_1().flex_wrap();
+        let mut row = h_flex().justify_center().gap_1().flex_wrap();
         if let Some(s) = s.filter(|s| s.ready()) {
             let at = p.drag.map_or_else(|| s.position(), |drag| drag.0);
             let caption = p.subtitle.and_then(|ix| {
@@ -124,20 +151,27 @@ impl ResearchView {
                     .on_mouse_up(MouseButton::Left, cx.listener(Self::finish_drag))
                     .on_mouse_up_out(MouseButton::Left, cx.listener(Self::finish_drag)),
             );
+            let (icon, hint) = if playing {
+                (IconName::Pause, "Pause (Space)")
+            } else if at == s.duration {
+                (IconName::RotateCcw, "Replay (Space)")
+            } else {
+                (IconName::Play, "Play (Space)")
+            };
+            content = content.child(
+                h_flex()
+                    .justify_center()
+                    .gap_1()
+                    .child(Self::glyph("left", IconName::Rewind, "Back 5 s (←)", cx))
+                    .child(Self::glyph("space", icon, hint, cx))
+                    .child(Self::glyph(
+                        "right",
+                        IconName::FastForward,
+                        "Forward 5 s (→)",
+                        cx,
+                    )),
+            );
             row = row
-                .child(Self::control("left", "Back 5 s", cx))
-                .child(Self::control(
-                    "space",
-                    if playing {
-                        "Pause"
-                    } else if at == s.duration {
-                        "Replay"
-                    } else {
-                        "Play"
-                    },
-                    cx,
-                ))
-                .child(Self::control("right", "Forward 5 s", cx))
                 .child(
                     Self::control("g", time(at), cx)
                         .ghost()
@@ -187,7 +221,7 @@ impl ResearchView {
             row = row.child(Self::control("m", "More…", cx))
         }
         content = content.child(row);
-        let mut details = h_flex().gap_2().flex_wrap();
+        let mut details = h_flex().justify_center().gap_2().flex_wrap();
         if let Some(start) = p.start {
             details = details
                 .child(time(start))
@@ -236,6 +270,7 @@ impl ResearchView {
         }
         div()
             .id("recording")
+            .debug_selector(|| "recording-surface".into())
             .flex_1()
             .min_h_0()
             .overflow_y_scrollbar()
@@ -262,6 +297,16 @@ impl ResearchView {
                 ("Volume…", "volume"),
                 ("Speed…", "speed"),
             ]);
+            if p.frame.is_some() {
+                options.push((
+                    if p.original_size {
+                        "Fit video to pane"
+                    } else {
+                        "Original video size"
+                    },
+                    "size",
+                ));
+            }
             if !s.labels.is_empty() || p.text.is_some() {
                 options.push(("Subtitles…", "subtitles"))
             }

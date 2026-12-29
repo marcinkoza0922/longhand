@@ -1,7 +1,8 @@
 # Phase 5 · Playback runtime
 
-Part of [Audio and video](playback.md). Start a session only on explicit
-open or **Load recording**. Verify the source before applying saved state.
+Part of [Audio and video](playback.md). Start a paused session on binder
+selection, explicit open or **Load recording**. Verify the source before
+applying saved state.
 
 ## Implementation status
 

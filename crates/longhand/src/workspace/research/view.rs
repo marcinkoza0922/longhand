@@ -69,6 +69,17 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.select_research(path, focus, focus, window, cx);
+    }
+
+    pub(in crate::workspace) fn select_research(
+        &mut self,
+        path: String,
+        focus: bool,
+        load: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if let Some(page) = longhand_core::note::NotePath::page_path(&path)
             .filter(|p| self.project.note(p).is_some())
         {
@@ -87,7 +98,7 @@ impl Workspace {
             let entry = entry.clone();
             let again = path.clone();
             if !self.may_open(
-                move |ws, window, cx| ws.open_research(again, focus, window, cx),
+                move |ws, window, cx| ws.select_research(again, focus, load, window, cx),
                 window,
                 cx,
             ) {
@@ -105,8 +116,10 @@ impl Workspace {
                 cx,
             );
         }
+        if load && let Some(Doc::Research(v)) = self.pane.open.as_ref().map(|o| &o.doc) {
+            v.update(cx, |v,cx| v.load_recording(false,cx));
+        }
         if focus {
-            if let Some(Doc::Research(v)) = self.pane.open.as_ref().map(|o| &o.doc) { v.update(cx, |v,cx| v.load_recording(false,cx)); }
             self.focus_open(window, cx);
         }
     }
@@ -419,7 +432,7 @@ impl Render for ResearchView {
                         cx.notify();
                     })))))
             .when(self.pdf.is_none() || self.show_details, |el| el.child(details))
-            .when(self.player.is_some(), |el| el.on_key_down(cx.listener(Self::player_key)).child(self.player_surface(cx)))
+            .when(self.player.is_some(), |el| el.on_key_down(cx.listener(Self::player_key)).child(self.player_surface(window, cx)))
             .when(self.pdf.is_some(), |el| {
                 el.on_key_down(cx.listener(Self::key))
                     .child(self.pdf_controls(cx))
