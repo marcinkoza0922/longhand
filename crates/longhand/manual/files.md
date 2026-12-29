@@ -407,6 +407,81 @@ The file view tells you whether a new snapshot can recover the file.
 [Held-back](#large-files) and excluded files need a separate backup or
 a [project archive](export.md#project-archives).
 
+### Playing recordings
+
+Open a recording in Notes or Research with **Enter**. Use **Ctrl+Enter**
+to keep the draft beside it. On a preview or after returning with Back,
+choose **Load recording**. Playback starts paused. You can play from the
+beginning during **Checking recording…**. Longhand checks the contents
+before offering a saved position or letting you save a new observation.
+Position, volume and speed stay on this device.
+
+| With the player focused | Action |
+|---|---|
+| Space | Play or pause |
+| Left, Right | Skip five seconds |
+| Home, End | Go to the beginning or end |
+| G | Go to time… |
+| M | More… for volume, speed, subtitles and observations |
+| A | Add observation… |
+| I, O | Start and end a range |
+
+Drag the seek bar to preview a time and release to jump. Escape cancels.
+Click the elapsed time to enter seconds, minutes and seconds, or hours,
+minutes and seconds. For example, `1:05.250` means 65¼ seconds.
+
+Switch to the draft with **F6**. Keep listening even when a narrow
+window or focus mode hides the recording. Use **Edit › Recording** or
+the command palette to control playback while writing. These commands
+start without shortcuts. Assign them in **Settings › Keyboard**.
+With two recordings open the active pane takes priority. Playing one
+pauses the other. Closing the pane or replacing its document stops playback.
+
+#### Observations and ranges
+
+Choose **More… › Add observation…** to capture the current moment.
+Correct the time if needed, enter the observation and press **Ctrl+Enter**.
+For a passage, choose **Start range** and then **End range…**. Use
+**Observations…** to search by text or time. Enter selects the observation
+and pauses at its start. **Replay range** plays it once. **Loop range**
+repeats a passage of at least half a second. Choose **Stop loop** to finish.
+Use **More…** to edit or remove the selected observation.
+
+#### Transcripts
+
+Use **More… › Import transcript…** to preview a UTF-8 SRT or WebVTT file
+up to 2 MiB and 10,000 cues. Use plain text without styling or cue settings.
+Overlapping speech is fine. Confirm to keep one transcript per recording
+version. The first import upgrades the project to format 15. Older versions
+of Longhand cannot open it. **Transcript…** searches the text and jumps
+to a cue. Choose the transcript under **More… › Subtitles…** to follow
+along. Embedded plain text subtitles are available there too. Use **More…
+› Remove transcript…** to remove the selected transcript.
+
+Longhand stores observations in `item-links/` and transcripts in
+`transcripts/`. Both enter History, pushes and archives, even when
+you omit linked recordings. Import only material you want to share with
+everyone who receives the project. Playback and transcript search run
+locally. Removing text leaves earlier revisions in History. To retrieve
+it, select an earlier revision in **History** and choose **Open as a copy…**.
+Back up recordings separately or include them in a project archive.
+
+If a recording disappears, read and copy saved text in the file pane.
+Use **Locate…** to reconnect it. For a local recording choose an
+unassigned file inside Notes or Research. **Other versions** keeps text
+from a different recording available without jumping to the wrong time.
+You can still edit observation text offline.
+
+#### Linux playback setup
+
+Install the matching `longhand-player` beside Longhand, Bubblewrap,
+GStreamer with the base, good, bad and libav plugins, and `paplay`
+with a PulseAudio or PipeWire sound service. Playback needs permission
+to create isolated user namespaces. Supported files include seekable
+PCM WAV, MP3, FLAC, Ogg Vorbis, M4A with AAC, MP4 with H.264 and optional
+AAC, and WebM with VP9 and optional Opus. On other platforms and when
+playback is unavailable, you can still open the file details and saved text.
+
 ### Reading PDFs
 <!-- keywords: PDF, page number, outline, scanned document, PDFium, annotations, highlights, OCR, Tesseract -->
 

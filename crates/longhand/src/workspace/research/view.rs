@@ -11,6 +11,7 @@ use uuid::Uuid;
 mod controls;
 mod observations;
 mod pdf;
+mod player;
 mod picture;
 use picture::Picture;
 
@@ -32,6 +33,7 @@ pub(in crate::workspace) struct ResearchView {
     entry: Entry,
     size: String,
     image: Option<Picture>,
+    player: Option<player::Player>,
     pdf: Option<pdf::Reader>,
     identity: Option<Uuid>,
     album: Result<Album, String>,
@@ -98,6 +100,7 @@ impl Workspace {
             );
         }
         if focus {
+            if let Some(Doc::Research(v)) = self.pane.open.as_ref().map(|o| &o.doc) { v.update(cx, |v,cx| v.load_recording(false,cx)); }
             self.focus_open(window, cx);
         }
     }
@@ -160,9 +163,9 @@ impl ResearchView {
             .and_then(|t| Camera::deserialize(t.clone()).ok())
             .filter(|c| c.valid())
             .unwrap_or_default();
-        cx.on_release(|v, cx| v.release_picture(cx)).detach();
+        cx.on_release(|v, cx| { v.release_picture(cx); v.release_video(cx); }).detach();
         let mut view = Self {
-            focus: cx.focus_handle(),
+            focus: cx.focus_handle().tab_stop(true),
             workspace,
             root: root.clone(),
             path: path.clone(),
@@ -183,6 +186,7 @@ impl ResearchView {
             size,
             image: None,
             pdf: None,
+            player: player::Player::new(&path,identity,&index,&root),
             cover: String::new(),
             coverage: "Checking snapshot coverage…".into(),
             checking: None,
@@ -382,6 +386,7 @@ impl Render for ResearchView {
                     .text_color(muted)
                     .child(self.coverage.clone()),
             )
+            .when(self.player.is_some(), |el| el.on_key_down(cx.listener(Self::player_key)).child(self.player_surface(cx)))
             .when(self.pdf.is_some(), |el| {
                 el.on_key_down(cx.listener(Self::key))
                     .child(self.pdf_controls(cx))
@@ -410,6 +415,7 @@ impl ResearchView {
         &self,
         states: &mut std::collections::BTreeMap<String, toml::Table>,
     ) {
+        self.remember_player(states);
         if self.pdf.is_some() {
             return self.remember_pdf(states);
         }

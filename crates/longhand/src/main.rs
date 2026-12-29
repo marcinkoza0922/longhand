@@ -51,6 +51,7 @@ mod navigation;
 mod menus;
 mod page;
 mod picker;
+mod playback;
 mod pdf_worker;
 mod progress;
 mod recent_projects;

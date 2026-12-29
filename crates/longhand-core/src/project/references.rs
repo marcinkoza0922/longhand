@@ -94,6 +94,12 @@ pub(crate) fn register_files(root: &Path, manifest: &Manifest) -> Result<Index> 
 }
 
 impl Project {
+    /// Called after consent and a successful History checkpoint.
+    pub fn enable_transcripts(&mut self) -> Result<()> {
+        self.enable_item_links()?;
+        self.ensure_format(crate::manifest::TRANSCRIPT_FORMAT)
+    }
+
     /// Called after the writer has approved the migration and saved both panes.
     pub fn enable_item_links(&mut self) -> Result<()> {
         let mut vcs = crate::vcs::Vcs::open_or_init(self.root())?;

@@ -64,7 +64,7 @@ mod proofreading;
 impl Workspace {
     /// The notes' commands, on the workspace's root element.
     pub(super) fn note_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
-        root.on_action(cx.listener(Self::on_new_note))
+        Self::recording_actions(root,cx).on_action(cx.listener(Self::on_new_note))
             .on_action(cx.listener(Self::on_attach_file))
             .on_action(cx.listener(Self::on_show_attachments))
             .on_action(cx.listener(Self::on_new_page))

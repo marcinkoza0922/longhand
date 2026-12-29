@@ -176,6 +176,8 @@ impl Workspace {
     ) {
         let Ok(index) = Index::read(self.root()) else { return };
         let count = index.uses(id).len();
+        let Some(record) = index.record(id) else { return };
+        let original = BinderRef::Research(record.path.project_path());
         let paths = cx.prompt_for_paths(PathPromptOptions {
             directory: None,
             files: true,
@@ -190,6 +192,7 @@ impl Workspace {
             this.update_in(cx, |_, window, cx| {
                 window.open_alert_dialog(cx, move |alert, _, _| {
                     let (this, path) = (workspace.clone(), path.clone());
+                    let original = original.clone();
                     alert
                         .confirm()
                         .title("Reconnect this file?")
@@ -201,7 +204,13 @@ impl Workspace {
                                 Ok(()) => {
                                     ws.project.refresh();
                                     ws.refresh_binder(cx);
-                                    ws.reopen_reference(window, cx);
+                                    if ws.pane.target() == Some(&original)
+                                        && let Ok(index) = Index::read(ws.root())
+                                        && let Some(record) = index.record(id)
+                                    {
+                                        ws.close_open(cx);
+                                        ws.open_research(record.path.project_path(), true, window, cx);
+                                    }
                                     ws.commit(Some("Reconnected a reference file".into()), cx);
                                 }
                                 Err(error) => ws.report_error(error, cx),

@@ -8,6 +8,8 @@ use longhand_core::{Error, Result};
 
 #[derive(Default, PartialEq)]
 struct Removal {
+    observations: usize,
+    transcripts: usize,
     files: Vec<String>,
     local: Vec<String>,
     links: Vec<String>,
@@ -32,6 +34,8 @@ impl Workspace {
                 Some(Storage::Local) => plan.local.push(record.path.project_path()),
                 None => continue,
             }
+            plan.observations += research::media::Marks::read(&index,id)?.observations.len();
+            plan.transcripts += research::media::transcript::editions(self.root(),id)?.len();
             plan.uses += index
                 .uses(id)
                 .iter()
@@ -85,6 +89,9 @@ impl Workspace {
         } else {
             path.clone()
         };
+        if plan.observations + plan.transcripts > 0 {
+            description.push_str(&format!("\nAffected observations: {}. Transcripts: {}. Recover saved text through History.",plan.observations,plan.transcripts));
+        }
         if !plan.local.is_empty() {
             description.push_str(&format!(
                 "\nHistory cannot recover these {} files.\n{}",

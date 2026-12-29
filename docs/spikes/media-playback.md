@@ -109,6 +109,25 @@ fake audio sink. The probe inherited stdin at launch, exposed all of
 read-only `/usr` and used the default scanner. Test the narrower runtime,
 post-handshake descriptor transfer and parent audio output separately.
 
+## Editor integration test
+
+Build the standalone helper and run the editor test from the repository
+root. Set the fixture directory to the location of the seven files above.
+The test needs Bubblewrap and a working PulseAudio or PipeWire service.
+
+```sh
+cargo build --locked --manifest-path playback/Cargo.toml
+LONGHAND_TEST_PLAYER="$PWD/playback/target/debug/longhand-player" \
+LONGHAND_PLAYBACK_FIXTURES=/path/to/fixtures \
+  cargo nextest run --profile agent -p longhand isolated_recordings
+```
+
+All seven fixtures played with the restricted plugin set, descriptor
+handoff after the handshake and parent-side audio output. The test checks
+the digest, video frames, playback at 1× and 1.5×, stopping at the end
+of a range, repeating a range and seeking outside it. The audio tracks
+contain silence. Listening tests and device latency measurements remain open.
+
 ## Transcript storage cost
 
 A temporary Rust example timed one debug build call to

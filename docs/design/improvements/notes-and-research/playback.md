@@ -5,8 +5,10 @@ a boat, mark the moment without leaving the sentence. Replay the name
 slowly, then find that passage again after moving the interview from
 Notes to Research.
 
-**Proposed for review.** Deliver playback first, then observations and
-ranges, then imported transcripts. Use the existing file pane in both
+**Implementation status.** The editor supports observations, ranges and
+imported transcripts. Playback requires the optional Linux helper.
+See [runtime limits](playback-runtime.md#implementation-status) and
+[release checks](#release-checks). Use the existing file pane in both
 roots. Keep plain pages, binder previews, file import, recording backup rules,
 manuscript exports, project search and agent tools unchanged. No recording,
 streaming, automatic transcription or new permanent controls.

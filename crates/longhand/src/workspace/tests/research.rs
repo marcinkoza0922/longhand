@@ -371,3 +371,101 @@ fn crop_refreshes_the_other_pane_and_notes_images_follow_disk_changes(cx: &mut T
 }
 
 mod pdf;
+
+#[cfg(target_os = "linux")]
+#[gpui::test]
+fn recording_preview_marks_and_offline_edits(cx: &mut TestAppContext) {
+    use longhand_core::items::{ItemPath, records::Index};
+    use longhand_core::research::media::Marks;
+    let (_dir, root, workspace, cx) = super::setup_with_root(cx);
+    let path = "research/interview.ogg";
+    fs::write(root.join(path), "interview").unwrap();
+    let view = workspace.update_in(cx, |ws, window, cx| {
+        ws.project.enable_item_links().unwrap();
+        ws.refresh_from_disk(window, cx);
+        ws.open_research(path.into(), false, window, cx);
+        ws.focus_open(window,cx);
+        let Some(super::super::Doc::Research(view)) = ws.pane.open.as_ref().map(|o| &o.doc) else {panic!("recording")};
+        view.clone()
+    });
+    view.update(cx,|v,cx|v.fixture_clock(3456,cx));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("a");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("ctrl-enter");
+    cx.run_until_parked();
+    assert!(cx.update(gpui_kit::component::WindowExt::has_active_dialog));
+    cx.simulate_input("The boat is Linnet");
+    cx.simulate_keystrokes("ctrl-enter");
+    cx.run_until_parked();
+    let index=Index::read(&root).unwrap();
+    let id=index.find(&ItemPath::parse(path).unwrap()).unwrap();
+    let marks=Marks::read(&index,id).unwrap();
+    assert_eq!(marks.observations.len(),1);
+    assert_eq!(marks.observations[0].start_ms,3456);
+    assert_eq!(marks.observations[0].text,"The boat is Linnet");
+    drop(view);
+    fs::remove_file(root.join(path)).unwrap();
+    workspace.update_in(cx,|ws,window,cx|{
+        ws.close_open(cx);
+        ws.refresh_from_disk(window,cx);
+        ws.open_research(path.into(),false,window,cx);
+        ws.focus_open(window,cx);
+    });
+    cx.run_until_parked();
+    let button=cx.debug_bounds("recording-find").unwrap();
+    cx.simulate_click(button.center(),gpui::Modifiers::none());
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let more=cx.debug_bounds("recording-m").unwrap();
+    cx.simulate_click(more.center(),gpui::Modifiers::none());
+    cx.simulate_input("Edit observation");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.simulate_input("Earlier version");
+    cx.simulate_keystrokes("ctrl-enter");
+    cx.run_until_parked();
+    let updated=Marks::read(&Index::read(&root).unwrap(),id).unwrap();
+    assert_eq!(updated.observations[0].text,"Earlier version");
+    assert_eq!(updated.observations[0].start_ms,3456);
+    assert_eq!(updated.observations[0].digest,marks.observations[0].digest);
+}
+
+#[cfg(target_os = "linux")]
+#[gpui::test]
+fn recording_from_draft_preserves_selection(cx: &mut TestAppContext) {
+    use crate::binder::BinderRef;
+    use longhand_core::Slug;
+    let (_dir, root, workspace, cx) = super::setup_with_root(cx);
+    let path = "notes/interview.ogg";
+    fs::write(root.join(path), "interview").unwrap();
+    let view = workspace.update_in(cx, |ws, window, cx| {
+        ws.project.enable_item_links().unwrap();
+        ws.refresh_from_disk(window, cx);
+        ws.open_research(path.into(), false, window, cx);
+        let Some(super::super::Doc::Research(view)) = ws.pane.open.as_ref().map(|o| &o.doc) else {
+            panic!("recording")
+        };
+        let view = view.clone();
+        ws.open_to_side(BinderRef::Scene(Slug::new("untitled-scene").unwrap()), window, cx);
+        ws.focus_open(window, cx);
+        view
+    });
+    cx.run_until_parked();
+    cx.simulate_input("Linnet");
+    cx.simulate_keystrokes("shift-left shift-left");
+    let editor = workspace.read_with(cx, |ws, cx| ws.prose_editor(cx).unwrap());
+    assert_eq!(editor.read_with(cx, |e, cx| e.selection(cx)), 4..6);
+    view.update(cx, |v, cx| v.fixture_clock(3456, cx));
+    cx.update(|window, cx| {
+        let action = cx.build_action("workspace::RecordingObservation", None).unwrap();
+        window.dispatch_action(action, cx);
+    });
+    cx.run_until_parked();
+    assert!(cx.update(gpui_kit::component::WindowExt::has_active_dialog));
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(editor.read_with(cx, |e, cx| e.selection(cx)), 4..6);
+    cx.simulate_input("a");
+    assert_eq!(editor.read_with(cx, |e, cx| e.text(cx)), "Linna");
+}

@@ -6,9 +6,9 @@ contain several independently specified releases. The PDF viewer alone
 deserves a full feature design. Finishing one phase never authorizes
 starting the next from this outline.
 
-Implementation specs cover Phase 1, the first two increments of Phase 2, Phase 3 and the reader in Phase 4. Phase 5 is ready for design review.
+Implementation specs cover Phase 1, the first two increments of Phase 2, Phase 3, the reader in Phase 4 and recordings in Phase 5.
 
-- [Audio and video](playback.md) proposes local playback, timed observations and imported transcripts.
+- [Audio and video](playback.md) covers local playback, timed observations and imported transcripts.
 - [Playback runtime](playback-runtime.md) covers source validation, resume, isolation and Linux packaging.
 
 - [PDF reader](documents.md) covers reading, resume, outline and text in the file pane.
@@ -141,15 +141,15 @@ text limits. Page-linked excerpts and project search remain separate work.
 ## 5. Audio and video
 
 The [Linux investigation](../../../spikes/media-playback.md) informs the
-[playback proposal](playback.md). Review supported formats,
+[playback implementation](playback.md). Review supported formats,
 fallbacks, packaging, seeking, subtitles, resource use and releasing the
 player on close. Keep play, seek, skip, volume, speed and resume local
 to the item. Let playback continue while writing in the other pane.
 
 Capture the playhead immediately when adding an observation. Jump back to
-a timestamp or replay and loop a marked range. Specify bindable commands
-that work from the draft, including how to choose between two players.
-Consider imported transcripts before automatic transcription.
+a timestamp or replay and loop a marked range. Bindable commands work
+from the draft and prefer the active player. Import plain text cues
+from SRT or WebVTT files.
 
 Use [Phase 1 file handling](files.md) for local and linked recordings.
 Keep observations available if the recording disappears and reconnect

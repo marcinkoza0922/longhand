@@ -135,6 +135,19 @@ pub const MENUS: &[Menu] = &[
             SEP,
             cmd("Quick Note…", "workspace::QuickNote"),
             Item::Submenu {
+                label: "Recording",
+                items: &[
+                    cmd("Play or Pause Recording", "workspace::PlayRecording"),
+                    cmd("Skip Recording Back 5 s", "workspace::RecordingBack"),
+                    cmd("Skip Recording Forward 5 s", "workspace::RecordingForward"),
+                    cmd("Add Observation…", "workspace::RecordingObservation"),
+                    cmd("Start Range", "workspace::RecordingStart"),
+                    cmd("End Range…", "workspace::RecordingEnd"),
+                    cmd("Replay Range", "workspace::RecordingReplay"),
+                    cmd("Loop Range", "workspace::RecordingLoop"),
+                ],
+            },
+            Item::Submenu {
                 label: "Reminder",
                 items: &[
                     cmd("Leave a Reminder…", "workspace::NextTime"),

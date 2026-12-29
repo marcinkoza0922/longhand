@@ -1,0 +1,16 @@
+[workspace]
+
+[package]
+name = "longhand-player"
+version = "0.1.0"
+license = "Apache-2.0"
+description = "Isolated recording playback helper for Longhand"
+edition = "2024"
+publish = false
+
+[dependencies]
+anyhow = "1"
+blake3 = "1"
+gst = { package = "gstreamer", version = "0.25", features = ["v1_22"] }
+gstreamer-app = { version = "0.25", features = ["v1_22"] }
+rustix = { version = "1", features = ["net", "process", "stdio"] }

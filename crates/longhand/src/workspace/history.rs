@@ -132,6 +132,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         match event {
+            HistoryEvent::CopyRevision(id) => self.copy_revision(id.clone(),format!("Revision {}",id.chars().take(8).collect::<String>()),window,cx),
             HistoryEvent::OpenFile(path) => self.open_history_file(path, window, cx),
             HistoryEvent::OpenCommit(id) => self.open_history_commit(id, window, cx),
             HistoryEvent::ScopeChanged(_) => self.persist_ui_state(cx),

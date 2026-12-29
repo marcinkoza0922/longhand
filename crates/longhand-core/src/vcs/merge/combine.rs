@@ -38,6 +38,8 @@ pub(super) fn combine(
         return Ok(Options::same(incoming));
     }
     let conflict = Options { local, incoming };
+    // A transcript is one edition. Combining cue lines can splice different imports.
+    if path.starts_with("transcripts/") { return Ok(conflict); }
     let (Some((left_mode, left)), Some((right_mode, right))) = (local, incoming) else {
         return Ok(conflict);
     };

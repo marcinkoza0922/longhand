@@ -79,6 +79,22 @@ impl Copies {
 }
 
 #[test]
+fn update_rejects_a_transcript_without_its_recording_identity() {
+    if !remote::git_available() {
+        return;
+    }
+    let c = copies();
+    Project::open(&c.there).unwrap().enable_transcripts().unwrap();
+    let dir = c.there.join("transcripts").join(Uuid::new_v4().to_string());
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join(format!("{}.json", "a".repeat(64))), "{}").unwrap();
+    c.send();
+    let error = c.check().prepare().err().expect("orphan transcript");
+    assert!(error.to_string().contains("no recording record"), "{error}");
+    c.clean();
+}
+
+#[test]
 fn cancel_then_fast_forward_and_recover_the_previous_draft() {
     if !remote::git_available() {
         return;

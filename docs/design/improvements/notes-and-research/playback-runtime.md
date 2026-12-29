@@ -3,6 +3,20 @@
 Part of [Audio and video](playback.md). Start a session only on explicit
 open or **Load recording**. Verify the source before applying saved state.
 
+## Implementation status
+
+Build the optional helper with the [editor build instructions](../../../../README.md).
+The editor sends decoded PCM to `paplay` with a requested 30 ms latency.
+The GStreamer clock drives timing. Measured device latency and consumed
+samples are still missing from clock feedback. Verify audible sync and
+loop gaps on hardware before release.
+
+Validation currently uses background threads with a watchdog. The
+save-time metadata check still runs synchronously. A blocked filesystem
+call can outlive its session. Disposable validation processes, scheduling
+under drive stalls and clean package installation remain release work.
+The sections below describe the target behavior.
+
 ## Source identity and resume
 
 Follow [file handling](files.md). Resolve through the device grant or

@@ -9,6 +9,7 @@ mod browse;
 pub use browse::{Entry, file_path, is_symlink, remove, valid_path};
 mod convert;
 pub mod visual;
+pub mod media;
 mod settings;
 #[cfg(test)]
 mod tests;

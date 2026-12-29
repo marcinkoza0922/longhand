@@ -26,10 +26,15 @@ impl Workspace {
         // What Review has selected may be older than the project.
         self.sync_bottom_panel(cx);
         let selection = self.prose_selection(window, cx);
+        let recording = self.recording_target("workspace::PlayRecording",cx);
         let mut listed: Vec<(Command, Option<&'static str>)> = (commands::all(cx).into_iter())
             .map(|mut command| {
                 if command.name == "workspace::NewScene" && self.creates_scene_immediately(cx) {
                     command.title = "New scene".into();
+                }
+                if let Some((path,_,reason))=self.recording_target(command.name,cx) {
+                    if !path.is_empty(){ command.title=format!("{} · {path}",command.title).into(); }
+                    return (command,reason);
                 }
                 let lacks = selection.lacks(command.name).or_else(|| self.command_lacks(&command, &focus, window, cx));
                 (command, lacks)
@@ -71,6 +76,7 @@ impl Workspace {
                     this.update(cx, |ws, cx| ws.report(message.into(), cx)).ok(); // gone with its window
                     return;
                 }
+                if this.read_with(cx, |ws,cx|ws.recording_target(command.name,cx).is_some_and(|(_,id,_)|recording.as_ref().is_none_or(|(_,original,_)|id!=*original))).unwrap_or(true){return}
                 this.update(cx, |ws, cx| ws.remember_command(command.name, cx)).ok(); // gone with its window
                 window.dispatch_action(command.action.boxed_clone(), cx);
             },

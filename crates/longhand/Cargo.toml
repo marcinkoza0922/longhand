@@ -39,7 +39,7 @@ blake3 = "1"
 pdfium-render = { version = "=0.9.8", default-features = false, features = ["pdfium_8179", "thread_safe"] }
 
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "1", features = ["process"] }
+rustix = { version = "1", features = ["process","net","fs"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"

@@ -14,6 +14,8 @@ const STAGED: &str = ".git/longhand-deleted-item";
 
 #[derive(Serialize, Deserialize)]
 struct Change {
+    #[serde(default)]
+    transcripts: std::collections::BTreeMap<String, String>,
     id: Uuid,
     before: String,
     after: Option<String>,
@@ -68,7 +70,7 @@ fn missing_text(before: &str) -> Result<String> {
     Ok(doc.to_string())
 }
 
-fn changes(index: &Index, source: &str) -> Result<Vec<Change>> {
+fn changes(root: &Path, index: &Index, source: &str) -> Result<Vec<Change>> {
     let Some(item) = NotePath::page_path(source) else {
         return Ok(Vec::new());
     };
@@ -85,7 +87,16 @@ fn changes(index: &Index, source: &str) -> Result<Vec<Change>> {
                 .is_some_and(|page| page != item && !page.is_in(&item))
         });
         let after = keep.then(|| missing_text(&record.original)).transpose()?;
+        let mut transcripts = std::collections::BTreeMap::new();
+        if !keep && record.storage.is_some() {
+            for hash in crate::research::media::transcript::editions(root,id)? {
+                let path = crate::fsutil::checked_path(root,&format!("transcripts/{id}/{hash}.json"))?;
+                if !path.is_file() { return Err(Error::ChangedOnDisk(path)); }
+                transcripts.insert(hash,super::moves::fingerprint(&path)?);
+            }
+        }
         records.push(Change {
+            transcripts,
             id,
             before: record.original.clone(),
             after,
@@ -109,7 +120,7 @@ fn start(root: &Path, source: &str, target: Option<&str>, published: Option<&str
     index.check()?;
     let physical = checked(root, source)?;
     let fingerprint = physical.as_deref().map(super::moves::fingerprint).transpose()?;
-    let records = changes(&index, source)?;
+    let records = changes(root,&index, source)?;
     if fingerprint.is_none() && records.is_empty() {
         return Err(Error::ChangedOnDisk(root.join(source)));
     }
@@ -166,7 +177,8 @@ impl Operation {
             let path = root.join(format!("item-links/{}.toml", change.id));
             let (_, before) = parse(&path, change.before.clone())?;
             let item = before.path.project_path();
-            if before.missing
+            if !change.transcripts.is_empty() && (change.after.is_some() || before.storage.is_none())
+                || before.missing
                 || (item != self.source && !item.starts_with(&format!("{}/", self.source)))
                 || change.after.as_ref().is_some_and(|text| {
                     before.storage.is_none() || missing_text(&change.before).as_ref().ok() != Some(text)
@@ -200,6 +212,23 @@ impl Operation {
                     return Err(Error::ChangedOnDisk(file));
                 }
                 fs::remove_file(&file).map_err(|e| Error::io(file, e))?;
+            }
+            for change in &self.records {
+                for (hash, expected) in &change.transcripts {
+                    if !crate::research::media::digest(hash) {
+                        return Err(Error::Invalid("Invalid transcript journal".into()));
+                    }
+                    let relative=format!("transcripts/{}/{hash}.json",change.id);
+                    let file=match crate::fsutil::checked_path(root,&relative){
+                        Ok(file)=>file,
+                        Err(Error::Io{source,..}) if source.kind()==std::io::ErrorKind::NotFound=>continue,
+                        Err(e)=>return Err(e),
+                    };
+                    if !file.is_file() || super::moves::fingerprint(&file)? != *expected {
+                        return Err(Error::ChangedOnDisk(file));
+                    }
+                    fs::remove_file(&file).map_err(|e|Error::io(file,e))?;
+                }
             }
             for change in remaining {
                 let file = record_path(root, change.id)?;

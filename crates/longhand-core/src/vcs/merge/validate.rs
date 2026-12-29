@@ -32,6 +32,9 @@ pub(super) fn project(repo: &Repository, files: &Files, id: Uuid) -> Result<()> 
     if project.manifest.id != id {
         return Err(vcs("The result would change the project's ID."));
     }
+    if project.manifest.format >= crate::manifest::TRANSCRIPT_FORMAT {
+        check_transcripts(root, files)?;
+    }
     let (_, suggestions) = project.proposals();
     if let Some(issue) = project.problems.first().or_else(|| suggestions.first()) {
         return Err(Error::parse(issue.path.strip_prefix(root).unwrap_or(&issue.path), &issue.message));
@@ -46,6 +49,28 @@ pub(super) fn project(repo: &Repository, files: &Files, id: Uuid) -> Result<()> 
     let check = Check(&project);
     check.manuscript()?;
     check.story()
+}
+
+/// One branch may have removed the recording while the other added a
+/// new edition. Those changes touch different paths and merge cleanly in Git.
+fn check_transcripts(root: &std::path::Path, files: &Files) -> Result<()> {
+    use crate::items::records::Index;
+    use crate::research::media::transcript;
+    let index = Index::read(root)?;
+    for path in files.keys() {
+        let Some(name) = path.strip_prefix("transcripts/") else { continue };
+        let Some((owner, hash)) = name.strip_suffix(".json").and_then(|s| s.split_once('/')) else {
+            return Err(vcs(format!("Invalid transcript path {path}")));
+        };
+        let id = Uuid::parse_str(owner).map_err(vcs)?;
+        if id.to_string() != owner || index.record(id).is_none_or(|r| r.storage.is_none()) {
+            return Err(vcs(format!("The transcript in {path} has no recording record.")));
+        }
+        if transcript::read(root, id, hash)?.is_none() {
+            return Err(vcs(format!("Missing transcript {path}")));
+        }
+    }
+    Ok(())
 }
 
 /// An incoming migration can remove a tracked blob while keeping its file
