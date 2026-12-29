@@ -11,6 +11,30 @@ mod source;
 type Scans = std::collections::BTreeMap<usize, Arc<str>>;
 use source::Document;
 
+// Worker responses, page rasters and OCR output can contain private text.
+fn private_dir() -> std::io::Result<tempfile::TempDir> {
+    let mut builder = tempfile::Builder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        builder.permissions(std::fs::Permissions::from_mode(0o700));
+    }
+    builder.tempdir()
+}
+
+fn cache_scan(scans: &mut Scans, page: usize, text: &str) {
+    const LIMIT: usize = 8 * 1024 * 1024;
+    scans.remove(&page);
+    let mut bytes = scans.values().map(|s| s.len()).sum::<usize>() + text.len();
+    while bytes > LIMIT {
+        let Some((_, removed)) = scans.pop_first() else {
+            return;
+        };
+        bytes -= removed.len();
+    }
+    scans.insert(page, Arc::from(text));
+}
+
 #[derive(serde::Serialize, serde::Deserialize, Clone)]
 struct Position {
     page: usize,
@@ -309,12 +333,7 @@ impl ResearchView {
                 let Some(reader) = &mut v.pdf else { return };
                 reader.message.clear();
                 if ocr && let Ok(Content::Text(text)) = &result {
-                    while reader.scans.values().map(|s| s.len()).sum::<usize>() + text.len()
-                        > 8 * 1024 * 1024
-                    {
-                        reader.scans.pop_first();
-                    }
-                    reader.scans.insert(page, Arc::from(text.as_str()));
+                    cache_scan(&mut reader.scans, page, text);
                 }
                 match result {
                     Err(e) => reader.message = e.to_string(),
@@ -363,5 +382,34 @@ impl ResearchView {
             .ok(); // The pane may have closed.
         }));
         cx.notify();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Scans, cache_scan};
+
+    #[cfg(unix)]
+    #[test]
+    fn pdf_reader_work_directory_is_owner_only() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = super::private_dir().unwrap();
+        let mode = dir.path().metadata().unwrap().permissions().mode();
+        assert_eq!(mode & 0o077, 0);
+    }
+
+    #[test]
+    fn pdf_reader_replacing_ocr_only_evicts_pages_when_needed() {
+        let mut scans = Scans::new();
+        let full = "a".repeat(1024 * 1024);
+        for page in 1..=8 {
+            cache_scan(&mut scans, page, &full);
+        }
+        cache_scan(&mut scans, 8, "corrected");
+        assert_eq!(scans.len(), 8);
+        assert_eq!(&*scans[&8], "corrected");
+        cache_scan(&mut scans, 9, &full);
+        assert_eq!(scans.len(), 8);
+        assert!(!scans.contains_key(&1));
     }
 }

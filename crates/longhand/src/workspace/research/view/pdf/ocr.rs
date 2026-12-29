@@ -9,7 +9,7 @@ use std::{
 };
 
 pub(super) fn recognize(image: &image::DynamicImage, cancel: &AtomicBool) -> Result<String> {
-    let dir = tempfile::tempdir()?;
+    let dir = super::private_dir()?;
     image.save(dir.path().join("page.png"))?;
     ensure!(!cancel.load(Ordering::Relaxed), "Cancelled");
     let mut cmd = Command::new("tesseract");

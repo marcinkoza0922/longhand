@@ -70,7 +70,7 @@ impl Document {
 
     fn run(&self, request: Request, cancel: &AtomicBool) -> Result<Vec<u8>> {
         ensure!(!cancel.load(Ordering::Relaxed), "Cancelled");
-        let dir = tempfile::tempdir()?;
+        let dir = super::private_dir()?;
         let mut cmd = Command::new(std::env::current_exe()?);
         #[cfg(not(test))]
         cmd.arg("--pdf-worker");
