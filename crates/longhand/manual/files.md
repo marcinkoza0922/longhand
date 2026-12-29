@@ -517,6 +517,9 @@ You can still edit observation text offline.
 
 #### Linux playback setup
 
+If you build Longhand from source, use `cargo xtask run --release` to
+build the editor and matching player together and start Longhand.
+
 Install the matching `longhand-player` beside Longhand, Bubblewrap,
 GStreamer with the base, good, bad and libav plugins, and the PulseAudio
 client libraries. Use PulseAudio or PipeWire with PulseAudio support.

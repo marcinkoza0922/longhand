@@ -6,7 +6,9 @@ applying saved state.
 
 ## Implementation status
 
-Build the optional helper with the [editor build instructions](../../../../README.md).
+On Linux, `cargo xtask build` and `cargo xtask run` build the matching
+helper beside the editor. Keep the ordinary editor build independent of
+the helper. See [build and run with playback](../../../../README.md#build-and-run-with-playback).
 The LH3 protocol carries PCM running times, audio clock feedback and an
 optional cover before the ready message. For audio-only recordings, read
 embedded JPEG or PNG tags inside the helper (including ID3 for MP3). Cap

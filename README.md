@@ -110,19 +110,30 @@ You can also open a `.longhand` project folder, its `longhand.toml` file, or a `
 cargo run --release -p longhand -- path/to/MyNovel.longhand
 ```
 
-For optional Linux recording playback, install the GStreamer 1.22 or
-newer core and base development packages and the PulseAudio client
-development package (`pulseaudio-libs-devel` on Fedora). Build the helper into
-the same directory as the editor.
+### Build and run with playback
+
+On Linux, build the editor and matching recording player together. Use
+`run` to launch the editor or `build` to leave both binaries in
+`target/release`. Omit `--release` for `target/debug`. Both commands accept
+`--no-default-features` to omit PDF export.
 
 ```sh
-cargo build --locked --release --manifest-path playback/Cargo.toml --target-dir target
+cargo xtask run --release
+cargo xtask run --release -- path/to/MyNovel.longhand
+cargo xtask build --release
 ```
+
+Install the GStreamer 1.22 or newer core and base development packages
+and the PulseAudio client development package (`pulseaudio-libs-devel`
+on Fedora). If system pkg-config cannot find GStreamer, the player build
+can use an installed Freedesktop Flatpak SDK. Explicit pkg-config paths
+take precedence. The runtime libraries and plugins still need to be
+installed on the host. On other platforms these commands build the editor alone.
 
 See [Linux playback setup](crates/longhand/manual/files.md#linux-playback-setup)
 for the runtime packages. Run `target/release/longhand-player --check`
 to check the installed GStreamer elements. See the [playback checks](docs/spikes/media-playback.md#editor-integration-test)
-for isolated transport and output timing tests. Omit `--release` for a debug editor.
+for isolated transport and output timing tests.
 
 For a Fedora-compatible RPM, package the helper built on the target
 distribution. The package installs alongside an editor in `/usr/bin`.
