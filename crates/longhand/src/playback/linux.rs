@@ -10,7 +10,7 @@ use std::{
         fd::{AsFd, OwnedFd},
         unix::{fs::MetadataExt, net::UnixStream},
     },
-    process::{Child, Command, Stdio},
+    process::Child,
     sync::Mutex,
     thread,
 };
@@ -40,16 +40,16 @@ pub(super) fn open(root: &Path, path: &str) -> Result<(File, Stamp)> {
     ))
 }
 
-fn helper() -> Result<PathBuf> {
+pub(super) fn helper() -> Result<PathBuf> {
     #[cfg(test)]
     if let Some(path) = std::env::var_os("LONGHAND_TEST_PLAYER") {
         return Ok(path.into());
     }
     Ok(std::env::current_exe()?.with_file_name("longhand-player"))
 }
-struct Worker {
-    socket: BufReader<UnixStream>,
-    child: Child,
+pub(super) struct Worker {
+    pub(super) socket: BufReader<UnixStream>,
+    pub(super) child: Child,
 }
 impl Drop for Worker {
     fn drop(&mut self) {
@@ -68,6 +68,17 @@ impl Drop for Worker {
         self.child.wait().ok();
     }
 }
+impl Shared {
+    pub(super) fn pair(&self, role: &'static str) -> Result<(UnixStream, UnixStream)> {
+        let (local, remote) = UnixStream::pair()?;
+        {
+            let mut channels = self.channels.lock().unwrap_or_else(|e| e.into_inner());
+            ensure!(!self.stopped(), "Playback cancelled.");
+            channels.insert(role, local.try_clone()?);
+        }
+        Ok((local, remote))
+    }
+}
 impl Worker {
     fn start(file: &File, ext: &str, session: &Shared) -> Result<Self> {
         let bin = helper()?;
@@ -75,12 +86,7 @@ impl Worker {
             bin.is_file(),
             "Install longhand-player beside Longhand to play recordings."
         );
-        let (local, remote) = UnixStream::pair()?;
-        {
-            let mut channels = session.channels.lock().unwrap_or_else(|e| e.into_inner());
-            ensure!(!session.stopped(), "Playback cancelled.");
-            channels.push(local.try_clone()?);
-        }
+        let (local, remote) = session.pair(if ext == "digest" { "digest" } else { "decoder" })?;
         local.set_read_timeout(Some(Duration::from_secs(10)))?;
         local.set_write_timeout(Some(Duration::from_secs(1)))?;
         let child = isolation::command(&bin)?
@@ -96,7 +102,7 @@ impl Worker {
             w.line()
                 .context("Could not start the isolated player")?
                 .trim()
-                == "LH1",
+                == "LH2",
             "Update the playback package."
         );
         let mut space = [MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(1))];
@@ -133,14 +139,70 @@ impl Worker {
         Ok(data)
     }
 }
-pub(super) fn digest(file: &File, shared: &Shared) -> Result<String> {
-    static LOCK: Mutex<()> = Mutex::new(());
-    let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    ensure!(!shared.stopped(), "Cancelled");
+// A playing pane can take priority over a paused pane. Drop and reap the
+// old helper before releasing the slot. Its partial hash is never published.
+static DIGEST: Mutex<()> = Mutex::new(());
+static WAITING: Mutex<Vec<std::sync::Weak<Shared>>> = Mutex::new(Vec::new());
+
+struct Request<'a>(&'a Arc<Shared>);
+impl Drop for Request<'_> {
+    fn drop(&mut self) {
+        WAITING
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .retain(|w| !w.ptr_eq(&Arc::downgrade(self.0)));
+    }
+}
+
+fn yield_digest(shared: &Shared) -> bool {
+    if shared.lock().playing() {
+        return false;
+    }
+    WAITING
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .filter_map(std::sync::Weak::upgrade)
+        .any(|s| !s.stopped() && s.lock().playing())
+}
+
+pub(super) fn digest(file: &File, shared: &Arc<Shared>) -> Result<String> {
+    let _request = Request(shared);
+    WAITING
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(Arc::downgrade(shared));
+    let mut waiting = Instant::now();
+    while !shared.stopped() {
+        if !yield_digest(shared)
+            && let Ok(_guard) = DIGEST.try_lock()
+        {
+            if let Some(hash) = hash_file(file, shared)? {
+                return Ok(hash);
+            }
+            waiting = Instant::now();
+        }
+        ensure!(
+            waiting.elapsed() < Duration::from_secs(10),
+            "The recording drive is busy. Retry when it responds."
+        );
+        thread::sleep(Duration::from_millis(20));
+    }
+    bail!("Cancelled")
+}
+
+fn hash_file(file: &File, shared: &Shared) -> Result<Option<String>> {
     let mut w = Worker::start(file, "digest", shared)?;
     while !shared.stopped() {
-        let line = w.line()?;
+        let line = w.line().inspect_err(|_| {
+            shared.fail(
+                "Could not finish checking the recording. Retry when the drive responds.".into(),
+            );
+        })?;
         if line.trim() == "progress" {
+            if yield_digest(shared) {
+                return Ok(None);
+            }
             continue;
         }
         let hash = line
@@ -148,83 +210,12 @@ pub(super) fn digest(file: &File, shared: &Shared) -> Result<String> {
             .strip_prefix("digest ")
             .context("Missing digest")?;
         ensure!(blake3::Hash::from_hex(hash).is_ok(), "Invalid digest");
-        return Ok(hash.into());
+        return Ok(Some(hash.into()));
     }
     bail!("Cancelled")
 }
 
-struct Output(Child);
-impl Drop for Output {
-    fn drop(&mut self) {
-        // Closing an already failed device is harmless.
-        self.0.kill().ok();
-        self.0.wait().ok();
-    }
-}
-impl Output {
-    fn start() -> Result<Self> {
-        let output = Self(
-            Command::new("/usr/bin/paplay")
-                .args([
-                    "--raw",
-                    "--format=float32le",
-                    "--rate=48000",
-                    "--channels=2",
-                    "--latency-msec=30",
-                    "--client-name=Longhand",
-                ])
-                .stdin(Stdio::piped())
-                .spawn()
-                .context("Install paplay for sound")?,
-        );
-        let pipe = output.0.stdin.as_ref().context("Audio output closed")?;
-        fcntl_setfl(pipe, fcntl_getfl(pipe)? | OFlags::NONBLOCK)?;
-        Ok(output)
-    }
-    fn write(&mut self, mut data: Vec<u8>, volume: u8, s: &Shared, seq: u64) -> Result<()> {
-        for frame in data.as_chunks_mut::<4>().0 {
-            let sample = f32::from_le_bytes(*frame);
-            ensure!(sample.is_finite(), "Invalid audio sample");
-            frame
-                .copy_from_slice(&(sample.clamp(-1., 1.) * f32::from(volume) / 100.).to_le_bytes());
-        }
-        let pipe = self.0.stdin.as_mut().context("Audio output closed")?;
-        let start = Instant::now();
-        let mut rest = data.as_slice();
-        while !rest.is_empty() && !s.stopped() && s.lock().command.seq == seq {
-            ensure!(
-                start.elapsed() < Duration::from_millis(200),
-                "The sound device stopped responding."
-            );
-            match pipe.write(rest) {
-                Ok(0) => bail!("Audio output closed"),
-                Ok(n) => rest = rest.get(n..).context("Invalid audio write")?,
-                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                    thread::sleep(Duration::from_millis(2))
-                }
-                Err(e) => {
-                    return Err(e).context("Audio output unavailable. Check the sound device.");
-                }
-            }
-        }
-        Ok(())
-    }
-    fn finish(mut self) -> Result<()> {
-        drop(self.0.stdin.take());
-        for _ in 0..100 {
-            if let Some(status) = self.0.try_wait()? {
-                ensure!(
-                    status.success(),
-                    "Audio output unavailable. Check the sound device."
-                );
-                return Ok(());
-            }
-            thread::sleep(Duration::from_millis(2));
-        }
-        bail!("The sound device stopped responding.")
-    }
-}
-
+use super::audio::Output;
 pub(super) fn decode(file: File, ext: &str, s: Arc<Shared>) -> Result<()> {
     let mut w = Worker::start(&file, ext, &s)?;
     let header = w.line()?;
@@ -254,12 +245,13 @@ pub(super) fn decode(file: File, ext: &str, s: Arc<Shared>) -> Result<()> {
         let mut sent = 0;
         let mut visible = true;
         while !sender.stopped() {
-            let (cmd, show, stall) = {
-                let state = sender.lock();
+            let (cmd, show, stall, feedback) = {
+                let mut state = sender.lock();
                 (
                     state.command,
                     state.visible,
                     state.received.elapsed() > Duration::from_secs(6),
+                    state.feedback.take(),
                 )
             };
             if stall {
@@ -283,6 +275,13 @@ pub(super) fn decode(file: File, ext: &str, s: Arc<Shared>) -> Result<()> {
                     break;
                 }
             }
+            if let Some((cycle, heard, time)) = feedback {
+                let now = heard
+                    .saturating_add(i64::try_from(time.elapsed().as_micros()).unwrap_or_default());
+                if writeln!(writer, "heard {sent} {cycle} {now}").is_err() {
+                    break;
+                }
+            }
             if show != visible {
                 visible = show;
                 if writeln!(writer, "{}", if show { "show" } else { "hide" }).is_err() {
@@ -296,6 +295,7 @@ pub(super) fn decode(file: File, ext: &str, s: Arc<Shared>) -> Result<()> {
     });
     let mut sound: Option<Output> = None;
     let mut generation = 0;
+    let mut cycle = 0;
     while !s.stopped() {
         let line = w.line()?;
         let parts = line.split_whitespace().collect::<Vec<_>>();
@@ -310,16 +310,19 @@ pub(super) fn decode(file: File, ext: &str, s: Arc<Shared>) -> Result<()> {
             continue;
         }
         let seq = parts.get(1).context("Missing generation")?.parse::<u64>()?;
-        let (active, volume) = {
-            let state = s.lock();
-            (seq == state.command.seq, state.volume)
-        };
+        let active = seq == s.lock().command.seq;
         if generation != seq {
             sound = None;
             generation = seq;
+            cycle = 0;
         }
         match parts.as_slice() {
             ["time", _, ms, _] | ["end", _, ms] | ["miss", _, ms] => {
+                if parts.first() == Some(&"end")
+                    && let Some(out) = sound.take()
+                {
+                    out.finish()?;
+                }
                 let mut state = s.lock();
                 if seq != state.command.seq {
                     continue;
@@ -339,15 +342,11 @@ pub(super) fn decode(file: File, ext: &str, s: Arc<Shared>) -> Result<()> {
                     ));
                     state.command.repeat = None;
                 }
-                drop(state);
-                if !playing
-                    && let Some(out) = sound.take()
-                    && parts.first() == Some(&"end")
-                {
-                    out.finish()?;
-                }
             }
-            ["pcm", _, len, _] => {
+            ["loop", _, lap] => {
+                cycle = lap.parse()?;
+            }
+            ["pcm", _, len, time] => {
                 let size = len.parse::<usize>()?;
                 ensure!(
                     has_audio && size <= 38400 && size % 8 == 0,
@@ -356,10 +355,15 @@ pub(super) fn decode(file: File, ext: &str, s: Arc<Shared>) -> Result<()> {
                 let bytes = w.bytes(size)?;
                 if active && s.lock().command.play {
                     if sound.is_none() {
-                        sound = Some(Output::start()?);
+                        sound = Some(Output::start(s.clone(), seq));
                     }
                     if let Some(out) = &mut sound {
-                        out.write(bytes, volume, &s, seq)?;
+                        let running = time.parse::<u64>()?;
+                        ensure!(
+                            running <= duration * 2000 + 1_000_000,
+                            "Invalid audio timestamp"
+                        );
+                        out.write(&bytes, running, cycle)?;
                     }
                 }
             }

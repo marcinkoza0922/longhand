@@ -1,0 +1,145 @@
+//! Opt-in end-to-end clock test with a dedicated PulseAudio monitor and flash/tone fixture.
+use super::*;
+use std::{
+    io::Read,
+    process::{Child, Command, Stdio},
+    thread,
+};
+
+struct Monitor(Child);
+impl Drop for Monitor {
+    fn drop(&mut self) {
+        // The server may have already closed the monitor.
+        self.0.kill().ok();
+        self.0.wait().ok();
+    }
+}
+
+#[test]
+fn flash_and_tone() {
+    let Ok(sink) = std::env::var("LONGHAND_TEST_SINK") else {
+        return;
+    };
+    assert_eq!(std::env::var("PULSE_SINK").unwrap(), sink);
+    let root = tempfile::tempdir().unwrap();
+    std::fs::create_dir(root.path().join("research")).unwrap();
+    let path = "research/test.mp4";
+    std::fs::copy(
+        PathBuf::from(std::env::var_os("LONGHAND_PLAYBACK_FIXTURES").unwrap()).join("test.mp4"),
+        root.path().join(path),
+    )
+    .unwrap();
+    let session = Session::start(root.path().into(), path.into(), Default::default());
+    let mut monitor = Monitor(
+        Command::new("parec")
+            .args([
+                "--raw",
+                "--rate=48000",
+                "--channels=1",
+                "--format=s16le",
+                "--latency-msec=10",
+                "--process-time-msec=5",
+                "--device",
+                &format!("{sink}.monitor"),
+            ])
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap(),
+    );
+    let mut pcm = monitor.0.stdout.take().unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    thread::spawn(move || {
+        let mut data = [0; 480];
+        let mut sound = false;
+        while pcm.read_exact(&mut data).is_ok() {
+            let next = data
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .any(|v| i16::from_le_bytes(*v).unsigned_abs() > 100);
+            if next && !sound && tx.send(Instant::now()).is_err() {
+                break;
+            }
+            sound = next;
+        }
+    });
+    let start = Instant::now();
+    for rate in [100, 150] {
+        let mut white = false;
+        let mut flashes = vec![];
+        let mut tones = vec![];
+        let mut started = false;
+        loop {
+            thread::sleep(Duration::from_millis(3));
+            let mut state = session.state();
+            assert!(state.error.is_none(), "{:?}", state.error);
+            assert!(start.elapsed() < Duration::from_secs(20));
+            if !started && state.capture().is_some() && state.digest.is_some() {
+                state.speed(rate);
+                state.range(500, 3500, false);
+                started = true;
+            }
+            if !started {
+                continue;
+            }
+            if let Some((_, _, data)) = state.frame.take() {
+                let bright = data[0] > 200;
+                if bright && !white {
+                    flashes.push(Instant::now());
+                }
+                white = bright;
+            }
+            for time in rx.try_iter() {
+                if tones
+                    .last()
+                    .is_none_or(|(last, _)| time.duration_since(*last) > Duration::from_millis(300))
+                {
+                    tones.push((time, state.position()));
+                }
+            }
+            if !state.playing() {
+                break;
+            }
+        }
+        assert_eq!(flashes.len(), 3);
+        assert_eq!(tones.len(), 3);
+        for (ix, (flash, (tone, at))) in flashes.into_iter().zip(tones).enumerate() {
+            let gap = flash.duration_since(tone).max(tone.duration_since(flash));
+            eprintln!(
+                "{rate}% pulse {}: picture gap {gap:?}, clock {at} ms",
+                ix + 1
+            );
+            assert!(gap < Duration::from_millis(100));
+            assert!(at.abs_diff((ix as u64 + 1) * 1000) < 150);
+        }
+    }
+
+    // Loop across a single pulse. Compare output intervals to the requested
+    // segment duration, including the time spent seeking back to its start.
+    for rate in [100, 150] {
+        {
+            let mut state = session.state();
+            state.speed(rate);
+            state.range(500, 1500, true);
+        }
+        let mut last = rx.recv_timeout(Duration::from_secs(3)).unwrap();
+        for _ in 0..3 {
+            let now = loop {
+                let now = rx.recv_timeout(Duration::from_secs(2)).unwrap();
+                if now.duration_since(last) > Duration::from_millis(300) {
+                    break now;
+                }
+            };
+            let interval = now.duration_since(last);
+            eprintln!("{rate}% loop interval {interval:?}");
+            assert!(
+                interval.abs_diff(Duration::from_micros(100_000_000 / u64::from(rate)))
+                    < Duration::from_millis(50)
+            );
+            last = now;
+        }
+        session.state().seek(500, false);
+        thread::sleep(Duration::from_millis(300));
+        assert!(!session.state().playing());
+    }
+}

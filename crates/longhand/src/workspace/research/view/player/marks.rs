@@ -130,13 +130,13 @@ impl ResearchView {
         } else {
             "Add observation"
         };
+        let check = editable.then(|| recording_check(view.clone(), generation));
         let submit: crate::workspace::prompt::Submit = Rc::new(move |ws, text, _, cx| {
             if text.trim().is_empty() || text.len() > 16384 {
                 return Err("Enter an observation up to 16 KiB.".into());
             }
             let (digest, start_ms, end_ms) = if editable {
-                let (hash, duration, stamp, path) = verified(&view, generation, cx)?;
-                playback::verify(ws.root(), &path, stamp).map_err(|e| e.to_string())?;
+                let (hash, duration) = verified(&view, generation, cx)?;
                 let a = parse_time(&from.read(cx).value(), duration)
                     .ok_or("Enter a time within the recording.")?;
                 let b = until
@@ -180,7 +180,10 @@ impl ResearchView {
                     "Future snapshots and pushes omit reference files. Back up other checkouts first.")
             } else {"Observation *"};
             let button=if upgrade{"Upgrade and save"}else{"Save"};
-            ws.ask_feedback(title,label.into(),initial,button,extra,submit,w,cx);
+            let input = cx.new(|cx| component::input::TextareaState::new(w,cx)
+                .auto_grow(3,7).default_value(initial));
+            ws.ask_after(crate::workspace::prompt::PromptBox::Text(input),title.into(),
+                label.into(),button,submit,Some(extra),check,w,cx);
         }).ok();
     }
 }
@@ -203,15 +206,51 @@ fn resume_after_form(view: WeakEntity<ResearchView>, generation: Uuid, w: &mut W
         .ok();
     });
 }
+pub(super) fn recording_check(
+    view: WeakEntity<ResearchView>,
+    generation: Uuid,
+) -> crate::workspace::ask::Check {
+    Rc::new(move |cx| {
+        let view = view.clone();
+        cx.spawn(async move |_, cx| {
+            let mut ticket = None;
+            loop {
+                let checked = view
+                    .read_with(cx, |v, _| {
+                        let p = v.player.as_ref().filter(|p| p.generation == generation)?;
+                        let mut s = p.state()?;
+                        s.digest.as_ref()?;
+                        let number = *ticket.get_or_insert_with(|| s.request_check());
+                        Some(s.checked(number))
+                    })
+                    .ok()
+                    .flatten();
+                match checked {
+                    Some(true) => return Ok(()),
+                    None => return Err(
+                        "Wait for the recording check or copy your text and reopen the recording."
+                            .into(),
+                    ),
+                    Some(false) => {
+                        cx.background_executor()
+                            .timer(Duration::from_millis(20))
+                            .await
+                    }
+                }
+            }
+        })
+    })
+}
+
 pub(super) fn verified(
     view: &WeakEntity<ResearchView>,
     generation: Uuid,
     cx: &App,
-) -> Result<(String, u64, playback::Stamp, String), String> {
+) -> Result<(String, u64), String> {
     view.read_with(cx, |v, _| {
         let p = v.player.as_ref().filter(|p| p.generation == generation)?;
         let s = p.state()?;
-        Some((s.digest.clone()?, s.duration, s.stamp?, v.path.clone()))
+        Some((s.digest.clone()?, s.duration))
     })
     .ok()
     .flatten()

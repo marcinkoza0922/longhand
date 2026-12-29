@@ -162,7 +162,11 @@ impl ResearchView {
         p.generation = Uuid::new_v4();
         p.loaded = false;
         p.request = Uuid::new_v4();
-        p.session = Some(Session::start(self.root.clone(), self.path.clone()));
+        p.session = Some(Session::start(
+            self.root.clone(),
+            self.path.clone(),
+            self.recording_slot.clone(),
+        ));
         p.drag = None;
         p.start = None;
         p.verified = None;
@@ -196,6 +200,16 @@ impl ResearchView {
             return (false, true);
         };
         let mut s = session.state();
+        if s.source_failed {
+            self.location = None;
+            self.size = "File unavailable".into();
+        } else if let Some(bytes) = s.source_size.take() {
+            self.size = size_label(bytes);
+            self.location = match self.linked {
+                Some(id) => longhand_core::items::links::recorded_location(&self.root, id).ok(),
+                None => Some(self.root.join(&self.path)),
+            };
+        }
         if s.error.is_some() {
             p.verified = None;
             cx.notify();

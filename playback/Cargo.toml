@@ -14,3 +14,5 @@ blake3 = "1"
 gst = { package = "gstreamer", version = "0.25", features = ["v1_22"] }
 gstreamer-app = { version = "0.25", features = ["v1_22"] }
 rustix = { version = "1", features = ["net", "process", "stdio"] }
+libpulse-binding = "2"
+libpulse-simple-binding = "2"

@@ -34,6 +34,7 @@ pub(in crate::workspace) struct ResearchView {
     size: String,
     image: Option<Picture>,
     player: Option<player::Player>,
+    recording_slot: Arc<std::sync::Mutex<()>>,
     pdf: Option<pdf::Reader>,
     identity: Option<Uuid>,
     album: Result<Album, String>,
@@ -136,14 +137,9 @@ impl ResearchView {
         cx: &mut Context<Self>,
     ) -> Self {
         let root = ws.project.root().to_owned();
-        let source = longhand_core::items::links::source(&root, &path);
         let bytes = match entry {
             Entry::File { bytes, .. } => bytes,
             Entry::Folder => 0,
-        };
-        let size = match &source {
-            Ok(file) => size_label(file.metadata().map_or(bytes, |meta| meta.len())),
-            Err(_) => "File unavailable".into(),
         };
         let index = Index::read(&root).unwrap_or_default();
         let identity = ItemPath::parse(&path).and_then(|p| index.find(&p));
@@ -152,6 +148,24 @@ impl ResearchView {
                 .record(*id)
                 .is_some_and(|r| r.storage == Some(longhand_core::items::records::Storage::Linked))
         });
+        let player = player::Player::new(&path, identity, &index, &root);
+        let location = if player.is_some() {
+            if let Some(id) = linked {
+                longhand_core::items::links::recorded_location(&root, id).ok()
+            } else if identity.and_then(|id| index.record(id)).is_some_and(|r| r.missing) {
+                None
+            } else {
+                Some(root.join(&path))
+            }
+        } else {
+            longhand_core::items::links::source(&root, &path).ok()
+        };
+        let size = match &location {
+            None => "File unavailable".into(),
+            Some(_) if player.is_some() && linked.is_some() => String::new(),
+            Some(_) if player.is_some() => size_label(bytes),
+            Some(file) => size_label(file.metadata().map_or(bytes, |meta| meta.len())),
+        };
         let album = identity
             .map(|id| Album::read(&index, id))
             .transpose()
@@ -181,12 +195,13 @@ impl ResearchView {
             hidden: false,
             fullscreen: false,
             restore_window: false,
-            location: source.ok(),
+            location,
             cancel: Default::default(),
             size,
             image: None,
             pdf: None,
-            player: player::Player::new(&path,identity,&index,&root),
+            player,
+            recording_slot: ws.pane.recording_slot.clone(),
             cover: String::new(),
             coverage: "Checking snapshot coverage…".into(),
             checking: None,
@@ -333,10 +348,15 @@ impl Render for ResearchView {
                             .small()
                             .label("Show in folder")
                             .on_click(move |_, _, cx| {
-                                if let Ok(file) = longhand_core::items::links::source(&root, &path)
-                                {
-                                    cx.reveal_path(&file);
-                                }
+                                let (root, path) = (root.clone(), path.clone());
+                                let task = cx.background_spawn(async move {
+                                    longhand_core::items::links::source(&root, &path)
+                                });
+                                cx.spawn(async move |cx| {
+                                    if let Ok(file) = task.await {
+                                        cx.update(|cx| cx.reveal_path(&file));
+                                    }
+                                }).detach();
                             }),
                     ),
             )

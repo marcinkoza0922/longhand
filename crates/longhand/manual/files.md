@@ -416,6 +416,12 @@ beginning during **Checking recording…**. Longhand checks the contents
 before offering a saved position or letting you save a new observation.
 Position, volume and speed stay on this device.
 
+Longhand uses the sound device’s reported delay to time playback and
+observations. If the device disconnects, check your sound output and
+choose **Retry**. If the recording drive stops responding, copy any
+unsaved observation before closing its form. Reconnect the drive and
+choose **Retry**. Use **Locate…** if the file moved.
+
 | With the player focused | Action |
 |---|---|
 | Space | Play or pause |
@@ -475,8 +481,11 @@ You can still edit observation text offline.
 #### Linux playback setup
 
 Install the matching `longhand-player` beside Longhand, Bubblewrap,
-GStreamer with the base, good, bad and libav plugins, and `paplay`
-with a PulseAudio or PipeWire sound service. Playback needs permission
+GStreamer with the base, good, bad and libav plugins, and the PulseAudio
+client libraries. Use PulseAudio or PipeWire with PulseAudio support.
+For H.264, install OpenH264 if your libav package omits that decoder.
+Run `longhand-player --check` to find missing GStreamer components.
+Playback needs permission
 to create isolated user namespaces. Supported files include seekable
 PCM WAV, MP3, FLAC, Ogg Vorbis, M4A with AAC, MP4 with H.264 and optional
 AAC, and WebM with VP9 and optional Opus. On other platforms and when

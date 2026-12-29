@@ -45,10 +45,15 @@ fn external(root: &Path, source: &Path) -> Result<PathBuf> {
     Ok(path)
 }
 
-pub fn resolve(root: &Path, id: Uuid) -> Result<PathBuf> {
+/// Display a device grant without touching the linked drive. Never open this
+/// path directly. Use `source` or `resolve` to check access first.
+pub fn recorded_location(root: &Path, id: Uuid) -> Result<PathBuf> {
     let file = grant(root, id)?;
-    let path = crate::fsutil::read_to_string(&file)?;
-    external(root, Path::new(&path))
+    crate::fsutil::read_to_string(&file).map(PathBuf::from)
+}
+
+pub fn resolve(root: &Path, id: Uuid) -> Result<PathBuf> {
+    external(root, &recorded_location(root, id)?)
 }
 
 pub fn source(root: &Path, path: &str) -> Result<PathBuf> {

@@ -6,16 +6,24 @@ open or **Load recording**. Verify the source before applying saved state.
 ## Implementation status
 
 Build the optional helper with the [editor build instructions](../../../../README.md).
-The editor sends decoded PCM to `paplay` with a requested 30 ms latency.
-The GStreamer clock drives timing. Measured device latency and consumed
-samples are still missing from clock feedback. Verify audible sync and
-loop gaps on hardware before release.
+The LH2 protocol carries PCM running times and audio clock feedback.
+A trusted instance of the helper in `--output` mode accepts only validated
+PCM from the editor. It uses the PulseAudio simple API, including on
+PipeWire. The decoder stays isolated. The editor subtracts measured
+latency from the end time of accepted samples and returns that clock
+with the seek generation and loop number. The decoder aligns picture
+and embedded text sinks to that clock and reports media time at the
+requested speed. Silent tracks and gaps use pipeline time.
 
-Validation currently uses background threads with a watchdog. The
-save-time metadata check still runs synchronously. A blocked filesystem
-call can outlive its session. Disposable validation processes, scheduling
-under drive stalls and clean package installation remain release work.
-The sections below describe the target behavior.
+A disposable instance of the editor resolves the device grant, hands
+back an open descriptor and rechecks identity. Save dialogs wait
+asynchronously for a fresh check. Playback takes priority over a paused
+pane’s digest. A preempted digest restarts from zero. The editor keeps
+slots occupied through reaping, even if a drive stalls after cancellation.
+
+See [Linux playback measurements](../../../spikes/media-playback.md#editor-integration-test)
+for clean installation and virtual audio checks. Physical speaker and
+display timing, including wireless outputs, still needs a listening test.
 
 ## Source identity and resume
 
@@ -69,7 +77,8 @@ bindings in a standalone Cargo workspace outside the default build.
 Ship it beside the editor in a matching optional playback package.
 Require a versioned handshake before sending media. Reject unknown protocol
 versions with instructions to update the package. Declare Bubblewrap,
-GStreamer core, app, base, good, bad and libav plugin requirements in
+PulseAudio client libraries, GStreamer core, app, base, good, bad,
+OpenH264 and libav plugin requirements in
 Linux packaging and check individual elements at runtime. Exercise the
 shipped package on a clean installation. Keep the editor build independent
 of native player headers.

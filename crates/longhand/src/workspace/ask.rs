@@ -14,6 +14,7 @@ use gpui_kit::*;
 
 use super::{Workspace, prompt};
 
+pub(super) type Check = Rc<dyn Fn(&mut Context<Workspace>) -> Task<Result<(), String>>>;
 pub(super) type Extra = Rc<dyn Fn(&mut App) -> AnyElement>;
 
 impl Workspace {
@@ -29,7 +30,8 @@ impl Workspace {
         detail: impl Into<SharedString>,
         initial: String,
         ok: &'static str,
-        submit: impl Fn(&mut Self, String, &mut Window, &mut Context<Self>) -> Result<(), String> + 'static,
+        submit: impl Fn(&mut Self, String, &mut Window, &mut Context<Self>) -> Result<(), String>
+        + 'static,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -58,7 +60,8 @@ impl Workspace {
         detail: impl Into<SharedString>,
         initial: String,
         ok: &'static str,
-        submit: impl Fn(&mut Self, String, &mut Window, &mut Context<Self>) -> Result<(), String> + 'static,
+        submit: impl Fn(&mut Self, String, &mut Window, &mut Context<Self>) -> Result<(), String>
+        + 'static,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -78,7 +81,10 @@ impl Workspace {
         );
     }
 
-    #[expect(clippy::too_many_arguments, reason = "feedback form controls and submission")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "feedback form controls and submission"
+    )]
     pub(super) fn ask_feedback(
         &mut self,
         title: &str,
@@ -126,7 +132,10 @@ impl Workspace {
         self.ask_with(input, title, detail, ok, submit, None, window, cx);
     }
 
-    #[expect(clippy::too_many_arguments, reason = "shared dialog controls and submission")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "shared dialog controls and submission"
+    )]
     pub(super) fn ask_with(
         &mut self,
         input: prompt::PromptBox,
@@ -135,6 +144,25 @@ impl Workspace {
         ok: &'static str,
         submit: prompt::Submit,
         extra: Option<Extra>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.ask_after(input, title, detail, ok, submit, extra, None, window, cx);
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "shared dialog controls and submission"
+    )]
+    pub(super) fn ask_after(
+        &mut self,
+        input: prompt::PromptBox,
+        title: SharedString,
+        detail: SharedString,
+        ok: &'static str,
+        submit: prompt::Submit,
+        extra: Option<Extra>,
+        check: Option<Check>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -147,42 +175,91 @@ impl Workspace {
         // dialog) isn't overwritten by dialog close focus restoration.
         let done = Rc::new(Cell::new(false));
         let previous_focus = window.focused(cx);
-        let run = {
+        let lifetime = Rc::new(Cell::new(true));
+        let alive = Rc::downgrade(&lifetime);
+        let finish = {
             let error = error.clone();
-            let input = input.clone();
             let previous_focus = previous_focus.clone();
-            Rc::new(move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
-                if done.replace(true) {
-                    return;
-                }
-                let value = input.value(cx);
-                if retain {
-                    if let Err(message) = submit(this, value.clone(), window, cx) {
-                        *error.borrow_mut() = Some(message);
-                        done.set(false);
-                        window.refresh();
+            let done = done.clone();
+            Rc::new(
+                move |this: &mut Self,
+                      value: String,
+                      window: &mut Window,
+                      cx: &mut Context<Self>| {
+                    if retain {
+                        if let Err(message) = submit(this, value.clone(), window, cx) {
+                            *error.borrow_mut() = Some(message);
+                            done.set(false);
+                            window.refresh();
+                            return;
+                        }
+                        this.notice = None;
+                    }
+                    window.close_dialog(cx);
+                    if let Some(focus) = &previous_focus {
+                        focus.focus(window, cx);
+                    }
+                    if retain {
                         return;
                     }
-                    this.notice = None;
-                }
-                window.close_dialog(cx);
-                if let Some(focus) = &previous_focus {
-                    focus.focus(window, cx);
-                }
-                if retain {
-                    return;
-                }
-                match submit(this, value, window, cx) {
-                    Ok(()) => this.notice = None,
-                    Err(message) => this.report(message.into(), cx),
-                }
-            })
+                    match submit(this, value, window, cx) {
+                        Ok(()) => this.notice = None,
+                        Err(message) => this.report(message.into(), cx),
+                    }
+                },
+            )
+        };
+        let run = {
+            let input = input.clone();
+            let error = error.clone();
+            Rc::new(
+                move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+                    if done.replace(true) {
+                        return;
+                    }
+                    let value = input.value(cx);
+                    let Some(check) = &check else {
+                        return finish(this, value, window, cx);
+                    };
+                    let task = check(cx);
+                    let (alive, finish, input, done, error) = (
+                        alive.clone(),
+                        finish.clone(),
+                        input.clone(),
+                        done.clone(),
+                        error.clone(),
+                    );
+                    cx.spawn_in(window, async move |this, cx| {
+                        let result = task.await;
+                        if alive.upgrade().is_none_or(|open| !open.get()) {
+                            return;
+                        }
+                        this.update_in(cx, |this, window, cx| {
+                            let message = match result {
+                                Err(message) => message,
+                                Ok(()) if value != input.value(cx) => {
+                                    "The text changed. Save again.".into()
+                                }
+                                Ok(()) => return finish(this, value, window, cx),
+                            };
+                            *error.borrow_mut() = Some(message);
+                            done.set(false);
+                            window.refresh();
+                        })
+                        .ok();
+                    })
+                    .detach();
+                },
+            )
         };
         // Several lines: Enter is a new line, and only Ctrl+Enter submits.
         let multi_line = matches!(input, prompt::PromptBox::Text(_));
         let on_event = {
             let run = run.clone();
-            move |this: &mut Self, event: &InputEvent, window: &mut Window, cx: &mut Context<Self>| {
+            move |this: &mut Self,
+                  event: &InputEvent,
+                  window: &mut Window,
+                  cx: &mut Context<Self>| {
                 if let InputEvent::PressEnter { secondary, .. } = event
                     && (*secondary || !multi_line)
                 {
@@ -192,10 +269,14 @@ impl Workspace {
         };
         self._dialog_subscription = Some(match &input {
             prompt::PromptBox::Line(line) => {
-                cx.subscribe_in(line, window, move |this, _, e, w, cx| on_event(this, e, w, cx))
+                cx.subscribe_in(line, window, move |this, _, e, w, cx| {
+                    on_event(this, e, w, cx)
+                })
             }
             prompt::PromptBox::Text(text) => {
-                cx.subscribe_in(text, window, move |this, _, e, w, cx| on_event(this, e, w, cx))
+                cx.subscribe_in(text, window, move |this, _, e, w, cx| {
+                    on_event(this, e, w, cx)
+                })
             }
         });
         let this = cx.entity().downgrade();
@@ -210,6 +291,7 @@ impl Workspace {
             ok.to_lowercase()
         );
         window.open_dialog(cx, move |dialog, window, cx| {
+            let open = lifetime.clone();
             if initial_focus.replace(false) {
                 input.focus_handle(cx).focus(window, cx);
             }
@@ -236,12 +318,9 @@ impl Workspace {
                         )
                         .child(input.element())
                         .children(extra.as_ref().map(|render| render(cx)))
-                        .children(
-                            error
-                                .borrow()
-                                .clone()
-                                .map(|message| div().text_sm().text_color(cx.theme().danger).child(message)),
-                        ),
+                        .children(error.borrow().clone().map(|message| {
+                            div().text_sm().text_color(cx.theme().danger).child(message)
+                        })),
                 )
                 .footer(
                     DialogFooter::new()
@@ -265,6 +344,7 @@ impl Workspace {
                             ),
                         ),
                 )
+                .on_close(move |_, _, _| open.set(false))
                 .on_ok(move |_, window, cx| {
                     this.update(cx, |this, cx| run(this, window, cx)).ok();
                     false

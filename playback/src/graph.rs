@@ -5,8 +5,16 @@ use gstreamer_app::AppSink;
 use std::sync::{Arc, Mutex};
 
 const QUEUE: &str = "queue max-size-bytes=8388608 max-size-time=2000000000";
-const SOUND: &str = "audioconvert ! audioresample ! audio/x-raw,format=F32LE,channels=2,rate=48000,layout=interleaved ! scaletempo ! appsink name=audio max-buffers=8 sync=true wait-on-eos=false";
+const SOUND: &str = "audioconvert ! audioresample ! audio/x-raw,format=F32LE,channels=2,rate=48000,layout=interleaved ! scaletempo ! appsink name=audio max-buffers=2 ts-offset=-50000000 sync=true wait-on-eos=false";
 const VIDEO: &str = "videoconvert ! videoflip video-direction=auto ! videoscale add-borders=false ! videorate drop-only=true ! video/x-raw,format=BGRA,width=(int)[1,1280],height=(int)[1,720],framerate=(fraction)[0/1,30/1],pixel-aspect-ratio=1/1 ! appsink name=video max-buffers=1 drop=true sync=true wait-on-eos=false";
+
+fn h264() -> &'static str {
+    if gst::ElementFactory::find("avdec_h264").is_some() {
+        "avdec_h264"
+    } else {
+        "openh264dec"
+    }
+}
 
 #[derive(Default, Clone)]
 pub struct Tracks {
@@ -14,6 +22,7 @@ pub struct Tracks {
     pub video: Option<AppSink>,
     pub text: Vec<AppSink>,
     error: Option<String>,
+    complete: bool,
 }
 impl Tracks {
     fn connect(&mut self, pipeline: &gst::Pipeline, pad: &gst::Pad, container: &str) -> Result<()> {
@@ -27,7 +36,9 @@ impl Tracks {
                     (1..=4096).contains(&w) && (1..=4096).contains(&h) && w * h <= 3840 * 2160,
                     "Video exceeds the picture limit"
                 );
-                let decoder = if container == "mp4" {
+                let decoder = if container == "mp4" && h264() == "openh264dec" {
+                    "h264parse config-interval=-1 ! video/x-h264,stream-format=byte-stream,alignment=au ! openh264dec"
+                } else if container == "mp4" {
                     "h264parse ! avdec_h264 max-threads=2"
                 } else {
                     "vp9dec threads=2"
@@ -93,6 +104,15 @@ pub fn open(ext: &str) -> Result<(gst::Pipeline, Tracks)> {
         .context("Invalid pipeline")?;
     let tracks = Arc::new(Mutex::new(Tracks::default()));
     if dynamic {
+        let discovered = tracks.clone();
+        pipeline
+            .by_name("container")
+            .context("Missing demuxer")?
+            .connect_no_more_pads(move |_| {
+                if let Ok(mut streams) = discovered.lock() {
+                    streams.complete = true;
+                }
+            });
         let streams = tracks.clone();
         let weak = pipeline.downgrade();
         let kind = ext.to_owned();
@@ -127,7 +147,8 @@ pub fn open(ext: &str) -> Result<(gst::Pipeline, Tracks)> {
             if let Some(e) = &t.error {
                 bail!("{e}")
             }
-            if (t.video.is_some() || t.audio.is_some())
+            if (!dynamic || t.complete)
+                && (t.video.is_some() || t.audio.is_some())
                 && pipeline.state(gst::ClockTime::ZERO).1 == gst::State::Paused
             {
                 return Ok(t.clone());
@@ -142,4 +163,47 @@ pub fn open(ext: &str) -> Result<(gst::Pipeline, Tracks)> {
         pipeline.set_state(gst::State::Null)?;
     }
     Ok((pipeline, result?))
+}
+
+/// Check factories rather than plugin filenames. Distribution codec builds differ.
+pub fn check() -> Result<()> {
+    gst::init()?;
+    let mut missing = Vec::new();
+    for name in [
+        "filesrc",
+        "queue",
+        "appsink",
+        "audioconvert",
+        "audioresample",
+        "scaletempo",
+        "videoconvert",
+        "videoflip",
+        "videoscale",
+        "videorate",
+        "wavparse",
+        "mpegaudioparse",
+        "mpg123audiodec",
+        "flacparse",
+        "flacdec",
+        "oggdemux",
+        "vorbisdec",
+        "qtdemux",
+        "aacparse",
+        "avdec_aac",
+        "h264parse",
+        h264(),
+        "matroskademux",
+        "vp9dec",
+        "opusdec",
+    ] {
+        if gst::ElementFactory::make(name).build().is_err() {
+            missing.push(name);
+        }
+    }
+    ensure!(
+        missing.is_empty(),
+        "Missing GStreamer elements: {}",
+        missing.join(", ")
+    );
+    Ok(())
 }

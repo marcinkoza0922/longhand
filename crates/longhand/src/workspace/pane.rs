@@ -40,6 +40,7 @@ actions!(
 
 /// A document in the editor area, and what is kept for it while it is open.
 pub(super) struct Pane {
+    pub(super) recording_slot: std::sync::Arc<std::sync::Mutex<()>>,
     pub(super) navigation: navigation::Measurements,
     pub(super) open: Option<OpenDoc>,
     /// Editing one scene on the reading page. The page keeps its own scroll.
@@ -73,6 +74,7 @@ impl Pane {
         ];
         Self {
             navigation: navigation::Measurements::new(cx),
+            recording_slot: Default::default(),
             open: None,
             reading: None,
             save_state: SaveState::Saved,

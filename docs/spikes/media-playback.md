@@ -125,8 +125,82 @@ LONGHAND_PLAYBACK_FIXTURES=/path/to/fixtures \
 All seven fixtures played with the restricted plugin set, descriptor
 handoff after the handshake and parent-side audio output. The test checks
 the digest, video frames, playback at 1× and 1.5×, stopping at the end
-of a range, repeating a range and seeking outside it. The audio tracks
-contain silence. Listening tests and device latency measurements remain open.
+of a range, repeating a range and seeking outside it. The original
+audio tracks contain silence.
+
+### Output timing
+
+For an audible fixture replace the first FFmpeg command above with the
+following, then convert to the other six formats as above. This gives a
+white flash and a quiet 620 Hz tone for the first 200 ms of each second.
+Run the monitor test alone on a dedicated PipeWire or PulseAudio sink.
+It records only that sink’s monitor using `parec`. The playback package
+does not need the test utilities.
+
+```sh
+ffmpeg -f lavfi -i "color=black:s=320x180:r=25,drawbox=color=white:t=fill:enable='lt(mod(t,1),0.2)'" \
+  -f lavfi -i "sine=frequency=620:sample_rate=48000,volume='if(lt(mod(t,1),0.2),0.25,0)':eval=frame" \
+  -t 8 -c:v libx264 -c:a aac test.mp4
+```
+
+From the repository root with the helper built as above, run
+
+```sh
+sink=$(pactl load-module module-null-sink sink_name=lh_av_test rate=48000) || exit 1
+trap 'pactl unload-module "$sink"' EXIT
+PULSE_SINK=lh_av_test LONGHAND_TEST_SINK=lh_av_test \
+LONGHAND_TEST_PLAYER="$PWD/playback/target/debug/longhand-player" \
+LONGHAND_PLAYBACK_FIXTURES=/path/to/fixtures \
+  cargo nextest run --profile agent -p longhand --success-output immediate -j1 playback::
+```
+
+On Nobara 44 with PipeWire, writing PCM synchronously on the decoder
+socket reader delayed a flash by 109 ms at 1.5×. A separate bounded
+output queue brought the six observed differences between flash delivery
+and tone detection to 5–12 ms at 1× and 1.5×. The playhead was within
+22 ms of the corresponding pulse. This measures frame arrival in the
+editor and audio at the sink monitor. It excludes display scanout,
+physical speaker delay and human judgements of pitch.
+
+The test then loops a one-second passage and measures three pulse
+intervals at each rate. The observed intervals were 1.008–1.013 s
+at 1× and 0.688–0.715 s at 1.5×. Interval error includes the segment
+seek and monitor jitter. It does not measure the exact length of a
+silent gap. The output-loss test terminates its own audio process
+between writes. A separate test stops a validator with SIGSTOP and
+checks timeout and reaping.
+
+### Clean RPM installation
+
+Build the [RPM](../../README.md) and install it into a new Fedora 44
+container without optional dependencies.
+
+```sh
+podman run --rm -v "$PWD/target/rpm/RPMS/x86_64:/pkg:ro" registry.fedoraproject.org/fedora:44 \
+  sh -ec 'dnf -y --setopt=install_weak_deps=False install /pkg/*.rpm && rpm -V longhand-player && longhand-player --check'
+```
+
+The first install had the libav plugin but no `avdec_h264`. Requiring
+`gstreamer1-plugin-openh264` and allowing `openh264dec` when libav lacks
+H.264 passed the element check. The check instantiates each required
+element without opening media or connecting to a sound device.
+
+Podman denied the nested Bubblewrap procfs mount. To exercise the
+installed decoder under host Bubblewrap, also mount an empty directory
+at `/stage` in the container. After the check, run
+`cp -a --parents /usr/lib64 /usr/lib /usr/libexec/gstreamer-1.0 /usr/bin/longhand-player /stage/`
+inside the container. Repeat the monitor tests with
+`LONGHAND_TEST_RUNTIME` set to the absolute staging directory and
+`LONGHAND_TEST_PLAYER` set to the installed binary under its `usr/bin`.
+These overrides exist only in the test build. The trusted output process
+uses the host’s sound service and libraries.
+
+All seven formats passed with the Fedora runtime. The repeated MP4
+seek initially returned the previous segment’s end. Using running time
+after the seek and resending H.264 configuration at keyframes restored
+picture delivery. With the final RPM payload the six flash-to-tone
+differences were 1–41 ms and playhead errors were 7–18 ms. The six
+loop intervals differed from the target by at most 43 ms.
 
 ## Transcript storage cost
 

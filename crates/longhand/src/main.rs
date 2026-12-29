@@ -78,6 +78,11 @@ use gpui_kit::*;
 fn main() {
     let mut args = std::env::args_os().skip(1);
     let first = args.next();
+    #[cfg(target_os = "linux")]
+    if first.as_deref() == Some(std::ffi::OsStr::new("--recording-source")) {
+        playback::source_worker();
+        return;
+    }
     if first.as_deref() == Some(std::ffi::OsStr::new("--pdf-worker")) {
         pdf_worker::run();
         return;

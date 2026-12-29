@@ -247,28 +247,61 @@ impl ResearchView {
         } else {
             ("Remove","Keep observations. To recover the transcript, select the earlier revision in History and choose Open as a copy…".into())
         };
+        let pending = Rc::new(std::cell::Cell::new(false));
         w.open_alert_dialog(cx, move |a, _, _| {
+            let alive = Rc::downgrade(&pending);
+            let closing = pending.clone();
             let (view, ws, before, next) = (view.clone(), ws.clone(), before.clone(), next.clone());
             a.confirm()
                 .title(format!("{action} transcript?"))
                 .description(detail.clone())
                 .ok_text(action)
-                .on_ok(move |_, _, cx| {
+                .on_close(move |_, _, _| closing.set(false))
+                .on_ok(move |_, w, cx| {
                     ws.update(cx, |ws, cx| {
-                        match change(
-                            ws,
-                            &view,
-                            generation,
-                            before.as_deref(),
-                            next.as_deref(),
-                            cx,
-                        ) {
-                            Ok(()) => true,
-                            Err(e) => {
-                                ws.report(e.into(), cx);
-                                false
-                            }
+                        if next.is_none() {
+                            return match change(ws, &view, generation, before.as_deref(), None, cx)
+                            {
+                                Ok(()) => true,
+                                Err(e) => {
+                                    ws.report(e.into(), cx);
+                                    false
+                                }
+                            };
                         }
+                        if alive.upgrade().is_none_or(|p| p.replace(true)) {
+                            return false;
+                        }
+                        let task = marks::recording_check(view.clone(), generation)(cx);
+                        let (view, before, next, alive) =
+                            (view.clone(), before.clone(), next.clone(), alive.clone());
+                        cx.spawn_in(w, async move |ws, cx| {
+                            let result = task.await;
+                            let Some(pending) = alive.upgrade() else {
+                                return;
+                            };
+                            if !pending.replace(false) {
+                                return;
+                            }
+                            ws.update_in(cx, |ws, w, cx| {
+                                match result.and_then(|()| {
+                                    change(
+                                        ws,
+                                        &view,
+                                        generation,
+                                        before.as_deref(),
+                                        next.as_deref(),
+                                        cx,
+                                    )
+                                }) {
+                                    Ok(()) => w.close_dialog(cx),
+                                    Err(e) => ws.report(e.into(), cx),
+                                }
+                            })
+                            .ok();
+                        })
+                        .detach();
+                        false
                     })
                     .unwrap_or(true)
                 })
@@ -284,9 +317,8 @@ fn change(
     cx: &mut Context<Workspace>,
 ) -> Result<(), String> {
     let hash = if let Some(t) = next {
-        let (hash, duration, stamp, path) = verified(view, generation, cx)?;
+        let (hash, duration) = verified(view, generation, cx)?;
         t.check(&hash, duration).map_err(|e| e.to_string())?;
-        playback::verify(ws.root(), &path, stamp).map_err(|e| e.to_string())?;
         hash
     } else {
         before

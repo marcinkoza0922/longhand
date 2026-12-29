@@ -9,9 +9,17 @@ use std::{
     time::{Duration, Instant},
 };
 #[cfg(target_os = "linux")]
+mod audio;
+#[cfg(target_os = "linux")]
 mod isolation;
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg(all(test, target_os = "linux"))]
+mod monitor;
+#[cfg(target_os = "linux")]
+mod validation;
+#[cfg(target_os = "linux")]
+pub use validation::source_worker;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Stamp(u64, u64, u64, i64, i64, i64, i64);
@@ -39,15 +47,26 @@ pub struct State {
     pub cues: Vec<Option<(u64, String)>>,
     pub frame: Option<(u32, u32, Vec<u8>)>,
     pub digest: Option<String>,
-    pub stamp: Option<Stamp>,
+    pub source_size: Option<u64>,
+    pub source_failed: bool,
+    pending_digest: Option<String>,
+    request: u64,
+    confirmed: u64,
     pub error: Option<String>,
     pub warning: Option<String>,
     pub visible: bool,
+    feedback: Option<(u64, i64, Instant)>,
     sample: Option<(u64, bool)>,
     received: Instant,
-    checked: Instant,
 }
 impl State {
+    pub fn request_check(&mut self) -> u64 {
+        self.request += 1;
+        self.request
+    }
+    pub fn checked(&self, ticket: u64) -> bool {
+        self.confirmed >= ticket
+    }
     pub fn ready(&self) -> bool {
         self.error.is_none() && self.duration > 0
     }
@@ -141,6 +160,7 @@ impl State {
         if !self.ready() {
             return;
         }
+        self.feedback = None;
         self.sample = None;
         self.frame = None;
         self.cues.fill(None);
@@ -153,7 +173,7 @@ struct Shared {
     state: Mutex<State>,
     stop: AtomicBool,
     #[cfg(target_os = "linux")]
-    channels: Mutex<Vec<std::os::unix::net::UnixStream>>,
+    channels: Mutex<std::collections::BTreeMap<&'static str, std::os::unix::net::UnixStream>>,
 }
 impl Shared {
     fn lock(&self) -> MutexGuard<'_, State> {
@@ -165,14 +185,13 @@ impl Shared {
     fn cancel(&self) {
         self.stop.store(true, Ordering::Release);
         #[cfg(target_os = "linux")]
-        for socket in self
-            .channels
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .drain(..)
         {
-            // A worker that finished has already closed its side.
-            socket.shutdown(std::net::Shutdown::Both).ok();
+            let mut channels = self.channels.lock().unwrap_or_else(|e| e.into_inner());
+            for socket in channels.values() {
+                // A worker that finished has already closed its side.
+                socket.shutdown(std::net::Shutdown::Both).ok();
+            }
+            channels.clear();
         }
     }
     fn fail(&self, error: String) {
@@ -211,23 +230,27 @@ impl Session {
                 duration: 0,
                 frame: None,
                 digest: None,
-                stamp: None,
+                source_size: None,
+                source_failed: false,
+                pending_digest: None,
+                request: 0,
+                confirmed: 0,
                 error: None,
                 warning: None,
                 visible: true,
+                feedback: None,
                 sample: None,
                 received: Instant::now(),
-                checked: Instant::now(),
             }),
         })
     }
     #[cfg(all(test, target_os = "linux"))]
     pub fn fixture(root: &Path, path: &str, ms: u64) -> Self {
         let shared = Self::idle();
-        let (_, stamp) = linux::open(root, path).expect("recording fixture");
+
         {
             let mut state = shared.lock();
-            state.stamp = Some(stamp);
+            state.confirmed = u64::MAX;
             state.digest = Some(
                 blake3::hash(&std::fs::read(root.join(path)).expect("read recording fixture"))
                     .to_hex()
@@ -238,13 +261,13 @@ impl Session {
         }
         Self(shared)
     }
-    pub fn start(root: PathBuf, path: String) -> Self {
+    pub fn start(root: PathBuf, path: String, slot: Arc<Mutex<()>>) -> Self {
         let shared = Self::idle();
         #[cfg(target_os = "linux")]
         {
             let group = shared.clone();
             std::thread::spawn(move || {
-                if let Err(e) = run(group.clone(), &root, &path) {
+                if let Err(e) = validation::run(group.clone(), &root, &path, slot) {
                     group.fail(format!("{e:#}"))
                 }
             });
@@ -262,55 +285,6 @@ pub fn verify(root: &Path, path: &str, stamp: Stamp) -> anyhow::Result<()> {
     }
     anyhow::bail!("The recording changed. Reopen it before saving.")
 }
-#[cfg(target_os = "linux")]
-fn run(s: Arc<Shared>, root: &Path, path: &str) -> anyhow::Result<()> {
-    use std::thread;
-    let watchdog = s.clone();
-    thread::spawn(move || {
-        while !watchdog.stopped() {
-            thread::sleep(Duration::from_millis(100));
-            if watchdog.lock().checked.elapsed() > Duration::from_secs(2) {
-                watchdog.fail("The recording drive stopped responding.".into());
-            }
-        }
-    });
-    let (file, stamp) = linux::open(root, path)?;
-    if s.stopped() {
-        return Ok(());
-    }
-    let ext = path
-        .rsplit('.')
-        .next()
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    s.lock().stamp = Some(stamp);
-    let decoder = s.clone();
-    let input = file.try_clone()?;
-    thread::spawn(move || {
-        if let Err(e) = linux::decode(input, &ext, decoder.clone()) {
-            decoder.fail(format!("{e:#}"));
-        }
-    });
-    let hash = s.clone();
-    let base = root.to_owned();
-    let name = path.to_owned();
-    thread::spawn(move || {
-        match linux::digest(&file, &hash)
-            .and_then(|digest| verify(&base, &name, stamp).map(|()| digest))
-        {
-            Ok(digest) if !hash.stopped() => hash.lock().digest = Some(digest),
-            Ok(_) => {}
-            Err(e) => hash.fail(format!("Could not verify recording. {e:#}")),
-        }
-    });
-    while !s.stopped() {
-        verify(root, path, stamp)?;
-        s.lock().checked = Instant::now();
-        thread::sleep(Duration::from_secs(1));
-    }
-    Ok(())
-}
-
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
     use super::*;
@@ -365,7 +339,7 @@ mod tests {
                 dir.path().join(&path),
             )
             .unwrap();
-            let session = Session::start(dir.path().into(), path);
+            let session = Session::start(dir.path().into(), path, Default::default());
             let start = Instant::now();
             let mut phase = 0;
             loop {
