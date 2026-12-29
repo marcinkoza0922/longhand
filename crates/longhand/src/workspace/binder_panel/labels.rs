@@ -109,8 +109,19 @@ impl Workspace {
             .project
             .research()
             .iter()
-            .filter(|(_, entry)| matches!(entry, longhand_core::research::Entry::Folder))
-            .map(|(path, _)| (BinderRef::ResearchFolder(path.clone()).id(), LucideIcon::Folder.path()));
+            .chain(self.project.note_files())
+            .map(|(path, entry)| match entry {
+                longhand_core::research::Entry::Folder =>
+                    (BinderRef::ResearchFolder(path.clone()).id(), LucideIcon::Folder.path()),
+                longhand_core::research::Entry::File { .. } =>
+                    (BinderRef::Research(path.clone()).id(), crate::workspace::research::file_icon(path).path()),
+            });
+        let pages = self.project.notes().map(|(path, note)| {
+            let icon = if note.bookmark().is_some() { LucideIcon::Globe }
+                else if note.meta().is_some() { LucideIcon::List }
+                else { LucideIcon::FileText };
+            (BinderRef::Note(path.clone()).id(), icon.path())
+        });
         let levels = self.project.levels();
         let container_sections = self
             .project
@@ -133,6 +144,7 @@ impl Workspace {
             .chain(container_sections)
             .chain(manuscripts)
             .chain(research)
+            .chain(pages)
             .chain(folders)
             .chain(sections.map(|(row, icon)| (row.id(), icon.path())))
             .collect()

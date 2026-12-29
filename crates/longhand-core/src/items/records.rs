@@ -85,6 +85,32 @@ pub struct Index {
 }
 
 impl Index {
+    /// Notes belong to the file identity, independent of preview or media annotations.
+    pub fn file_notes(&self, id: Uuid) -> Result<String> {
+        #[derive(serde::Deserialize)]
+        struct Fields {
+            #[serde(default)]
+            notes: String,
+        }
+        let record = self.record(id).filter(|r| r.storage.is_some() && !r.missing)
+            .ok_or_else(|| Error::Invalid("File record unavailable.".into()))?;
+        toml::from_str::<Fields>(&record.original).map(|f| f.notes)
+            .map_err(|e| Error::Invalid(e.to_string()))
+    }
+
+    pub fn save_file_notes(&self, root: &Path, id: Uuid, previous: &str, notes: &str) -> Result<()> {
+        if self.file_notes(id)? != previous {
+            return Err(Error::Invalid("Notes changed. Reopen the file before editing.".into()));
+        }
+        self.edit_record(root, id, |doc| {
+            if notes.is_empty() {
+                doc.remove("notes");
+            } else {
+                doc.insert("notes", toml_edit::value(notes));
+            }
+        })
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = (Uuid, &Record)> {
         self.records.iter().map(|(id, record)| (*id, record))
     }
@@ -295,6 +321,24 @@ fn record_path(root: &Path, id: Uuid) -> Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn file_notes_preserve_metadata_and_reject_concurrent_edits() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let mut index = Index::read(root).unwrap();
+        let path = ItemPath::parse("research/map.png").unwrap();
+        let id = index.identify(root, &path, Some(Storage::Local)).unwrap();
+        let text = "Harbour\nSouth pier";
+        index.save_file_notes(root, id, "", text).unwrap();
+        assert!(index.save_file_notes(root, id, "", "late").is_err());
+        let index = Index::read(root).unwrap();
+        assert_eq!(index.find(&path), Some(id));
+        assert_eq!(index.file_notes(id).unwrap(), text);
+        assert!(index.save_file_notes(root, id, "", "late").is_err());
+        index.save_file_notes(root, id, text, "").unwrap();
+        assert_eq!(Index::read(root).unwrap().file_notes(id).unwrap(), "");
+    }
 
     #[test]
     fn missing_records_allow_reuse_but_duplicate_live_claims_are_ambiguous() {

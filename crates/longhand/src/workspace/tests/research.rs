@@ -370,6 +370,7 @@ fn crop_refreshes_the_other_pane_and_notes_images_follow_disk_changes(cx: &mut T
     workspace.read_with(cx, |ws, cx| assert!(details(ws, cx).0.contains("100 × 80")));
 }
 
+mod actions;
 mod pdf;
 
 #[cfg(target_os = "linux")]
@@ -468,4 +469,32 @@ fn recording_from_draft_preserves_selection(cx: &mut TestAppContext) {
     assert_eq!(editor.read_with(cx, |e, cx| e.selection(cx)), 4..6);
     cx.simulate_input("a");
     assert_eq!(editor.read_with(cx, |e, cx| e.text(cx)), "Linna");
+}
+
+#[gpui::test]
+fn file_notes_leave_the_original_alone(cx: &mut TestAppContext) {
+    use longhand_core::items::{ItemPath, records::Index};
+    let (_dir, root, workspace, cx) = super::setup_with_root(cx);
+    let path = "research/Survey.bin";
+    fs::create_dir_all(root.join("research")).unwrap();
+    fs::write(root.join(path), b"original").unwrap();
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.refresh_from_disk(window, cx);
+        ws.open_research(path.into(), true, window, cx);
+    });
+    cx.run_until_parked();
+    let card = cx.debug_bounds("source-card").unwrap();
+    let pane = cx.debug_bounds("research-view").unwrap();
+    assert!((card.center() - pane.center()).magnitude() <= 1.);
+    assert!(card.size.height < pane.size.height);
+    let button = cx.debug_bounds("edit-file-notes").unwrap();
+    cx.simulate_click(button.center(), gpui::Modifiers::none());
+    cx.simulate_input("Check the survey date");
+    cx.simulate_keystrokes("ctrl-enter");
+    cx.run_until_parked();
+    let index = Index::read(&root).unwrap();
+    let id = index.find(&ItemPath::parse(path).unwrap()).unwrap();
+    assert_eq!(index.file_notes(id).unwrap(), "Check the survey date");
+    assert!(cx.debug_bounds("source-card").unwrap().size.height > card.size.height);
+    assert_eq!(fs::read(root.join(path)).unwrap(), b"original");
 }

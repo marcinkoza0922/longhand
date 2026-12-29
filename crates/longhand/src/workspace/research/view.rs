@@ -8,8 +8,10 @@ use longhand_core::research::visual::{self, Album, Camera, Detail, Kind, Spot};
 use std::path::PathBuf;
 use std::sync::Arc;
 use uuid::Uuid;
+mod actions;
 mod controls;
 mod observations;
+mod notes;
 mod pdf;
 mod player;
 mod picture;
@@ -37,6 +39,8 @@ pub(in crate::workspace) struct ResearchView {
     recording_slot: Arc<std::sync::Mutex<()>>,
     pdf: Option<pdf::Reader>,
     identity: Option<Uuid>,
+    notes: Result<String, String>,
+    show_details: bool,
     album: Result<Album, String>,
     camera: Camera,
     viewport: std::rc::Rc<std::cell::Cell<Bounds<Pixels>>>,
@@ -186,6 +190,9 @@ impl ResearchView {
             path: path.clone(),
             entry,
             identity,
+            notes: identity.map(|id| index.file_notes(id)).transpose()
+                .map(Option::unwrap_or_default).map_err(|e| e.to_string()),
+            show_details: false,
             album,
             camera,
             viewport: Default::default(),
@@ -301,68 +308,25 @@ impl Render for ResearchView {
             .next()
             .unwrap_or(&self.path)
             .to_owned();
-        let (root, path) = (self.root.clone(), self.path.clone());
-        let (workspace, remove_path) = (self.workspace.clone(), self.path.clone());
         let repair = self.workspace.clone();
         let copy = self.workspace.clone();
         let folder = self.workspace.clone();
-        v_flex()
-            .size_full()
-            .p_5()
+        let extension = name.rsplit_once('.').map_or("File".into(), |(_, ext)| ext.to_uppercase());
+        let preview = self.image.is_some() || self.player.is_some() || self.pdf.is_some();
+        let details = v_flex()
+            .id("file-details")
+            .overflow_y_scroll()
+            .w_full()
             .gap_2()
-            .debug_selector(|| "research-view".into())
-            .track_focus(&self.focus)
-            .child(
-                h_flex()
-                    .gap_2()
-                    .child(
-                        div()
-                            .min_w_0()
-                            .flex_1()
-                            .font_semibold()
-                            .truncate()
-                            .child(name),
-                    )
-                    .child(
-                        Button::new("remove-research")
-                            .small()
-                            .ghost()
-                            .label(if self.linked.is_some() {
-                                "Remove link"
-                            } else {
-                                "Remove"
-                            })
-                            .on_click(move |_, window, cx| {
-                                workspace
-                                    .update(cx, |ws, cx| {
-                                        ws.ask_to_remove_research(
-                                            remove_path.clone(),
-                                            false,
-                                            window,
-                                            cx,
-                                        )
-                                    })
-                                    .ok();
-                            }),
-                    )
-                    .child(
-                        Button::new("show-in-folder")
-                            .small()
-                            .label("Show in folder")
-                            .on_click(move |_, _, cx| {
-                                let (root, path) = (root.clone(), path.clone());
-                                let task = cx.background_spawn(async move {
-                                    longhand_core::items::links::source(&root, &path)
-                                });
-                                cx.spawn(async move |cx| {
-                                    if let Ok(file) = task.await {
-                                        cx.update(|cx| cx.reveal_path(&file));
-                                    }
-                                }).detach();
-                            }),
-                    ),
-            )
-            .child(div().text_sm().text_color(muted).child(self.path.clone()))
+            .px_4()
+            .py_2()
+            .max_h(relative(if preview { 0.45 } else { 1.0 }))
+            .when(!preview, |el| {
+                el.child(crate::page::source_title(super::file_icon(&self.path), name.clone(), cx))
+            })
+            .child(self.file_actions(preview, name, cx))
+            .child(crate::page::source_field("Format", extension))
+            .child(crate::page::source_field("Location", self.path.clone()))
             .children(
                 self.location
                     .as_ref()
@@ -373,7 +337,7 @@ impl Render for ResearchView {
                             .child(format!("Linked · {}", source.display()))
                     }),
             )
-            .child(div().text_sm().child(self.size.clone()))
+            .when(!self.size.is_empty(), |el| el.child(crate::page::source_field("Size", self.size.clone())))
             .children(self.linked.map(|id| {
                 if self.location.is_none() {
                     Button::new("locate-link")
@@ -408,6 +372,28 @@ impl Render for ResearchView {
                     .text_color(muted)
                     .child(self.coverage.clone()),
             )
+            .child(self.notes_section(cx));
+        if !preview {
+            return crate::page::source_desk(cx)
+                .debug_selector(|| "research-view".into())
+                .track_focus(&self.focus)
+                .child(crate::page::source_card(cx).child(details).children(self.caption(cx)));
+        }
+        v_flex()
+            .size_full()
+            .p_2()
+            .gap_2()
+            .relative()
+            .debug_selector(|| "research-view".into())
+            .track_focus(&self.focus)
+            .when(self.pdf.is_some(), |el| el.child(
+                h_flex().child(Button::new("toggle-file-details").small().ghost()
+                    .label(if self.show_details { "Hide details" } else { "File details and notes" })
+                    .on_click(cx.listener(|view, _, _, cx| {
+                        view.show_details = !view.show_details;
+                        cx.notify();
+                    })))))
+            .when(self.pdf.is_none() || self.show_details, |el| el.child(details))
             .when(self.player.is_some(), |el| el.on_key_down(cx.listener(Self::player_key)).child(self.player_surface(cx)))
             .when(self.pdf.is_some(), |el| {
                 el.on_key_down(cx.listener(Self::key))

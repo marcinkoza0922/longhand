@@ -1,9 +1,10 @@
 //! Source details stay outside the editable observations.
 use super::super::prompt::PromptBox;
 use super::*;
+use gpui_kit::assets::IconName;
 use gpui_kit::component::{
     button::{Button, ButtonVariants as _},
-    h_flex,
+    StyledExt as _, h_flex,
     input::{InputState, TextareaState},
     scroll::ScrollableElement as _,
     v_flex,
@@ -162,31 +163,36 @@ impl Workspace {
         let source = Rc::new(source.clone());
         let address = source.address.clone();
         let copy = address.clone();
-        let details = [&source.author, &source.publication]
-            .into_iter()
-            .filter(|s| !s.is_empty())
-            .cloned()
-            .chain((!source.accessed.is_empty()).then(|| format!("Accessed {}", source.accessed)))
-            .collect::<Vec<_>>()
-            .join(" · ");
+        let title = path.name().to_owned();
+        let details = [
+            ("Address", &source.address),
+            ("Author", &source.author),
+            ("Publication", &source.publication),
+            ("Accessed", &source.accessed),
+        ];
         let id = editor.entity_id();
         let video = source.video();
         let online = self.online_controls(path.clone(), source.clone(), video.as_ref(), id, cx);
-        v_flex()
-            .size_full()
-            .key_context(NOTE_CONTEXT)
+        let card = crate::page::source_card(cx)
             .child(
                 v_flex()
-                    .px_4()
-                    .py_2()
-                    .gap_1()
+                    .id(("source-fields", id))
+                    .w_full()
+                    .flex_shrink_0()
+                    .max_h(relative(0.6))
+                    .overflow_y_scrollbar()
+                    .px_6()
+                    .py_4()
+                    .gap_2()
                     .text_sm()
+                    .child(crate::page::source_title(IconName::Globe, title, cx))
                     .child(
                         h_flex()
                             .flex_wrap()
                             .child(
                                 Button::new(("open-web", id))
-                                    .ghost()
+                                    .primary()
+                                    .icon(IconName::ExternalLink)
                                     .label("Open in browser")
                                     .on_click(move |_, _, cx| {
                                         if let Some(url) = browser_url(&address) {
@@ -222,7 +228,9 @@ impl Workspace {
                             )
                             .children(online),
                     )
-                    .child(div().truncate().child(source.address.clone()))
+                    .children(details.into_iter().filter(|(_, value)| !value.is_empty()).map(|(label, value)| {
+                        crate::page::source_field(label, value.clone())
+                    }))
                     .children(video.filter(|_| !source.moments.is_empty()).map(|video| {
                         v_flex()
                             .max_h(px(140.))
@@ -244,7 +252,6 @@ impl Workspace {
                                     .child(div().min_w_0().truncate().child(moment.label.clone()))
                             }))
                     }))
-                    .children((!details.is_empty()).then(|| div().truncate().child(details)))
                     .children((!source.excerpt.is_empty()).then(|| {
                         v_flex().gap_1().child("Saved excerpt").child(
                             div()
@@ -253,10 +260,13 @@ impl Workspace {
                                 .overflow_y_scrollbar()
                                 .child(source.excerpt.clone()),
                         )
-                    }))
-                    .child("Observations"),
+                    })),
             )
-            .child(div().flex_1().min_h_0().child(editor.clone()))
+            .child(div().flex_shrink_0().px_6().pt_2().font_semibold().child("Notes"))
+            .child(editor.clone());
+        crate::page::source_desk(cx)
+            .key_context(NOTE_CONTEXT)
+            .child(card)
             .into_any_element()
     }
 }

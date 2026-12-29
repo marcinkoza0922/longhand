@@ -223,6 +223,8 @@ pub struct SceneEditor {
     /// When stacked inline inside a parent combined view:
     /// auto-sizes to its wrapped content height so the outer page scrolls.
     inline: bool,
+    /// A bookmark card caps the inline editor at the remaining pane height.
+    bounded_inline: bool,
     /// Whether Up/Down at the first/last line in inline mode emit boundary
     /// events instead of staying inside the editor (used by `ReadingView`).
     inline_boundaries: bool,
@@ -367,6 +369,7 @@ impl SceneEditor {
             diagnostics: diagnostics::DiagnosticLayer::default(),
             embedded: false,
             inline: false,
+            bounded_inline: false,
             inline_boundaries: false,
             read_only: false,
             highlighter: highlight::Tool::new(cx),

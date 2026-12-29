@@ -7,6 +7,7 @@ use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
@@ -376,4 +377,20 @@ fn converted_for(
 
 fn files(n: usize) -> String {
     if n == 1 { "1 file".to_owned() } else { format!("{n} files") }
+}
+
+pub(super) fn file_icon(path: &str) -> LucideIcon {
+    if research::is_image(Path::new(path)) {
+        return LucideIcon::Image;
+    }
+    let ext = path.rsplit_once('.').map_or("", |(_, ext)| ext);
+    match ext.to_ascii_lowercase().as_str() {
+        "pdf" => LucideIcon::FileScan,
+        "mp3" | "m4a" | "ogg" | "wav" | "flac" | "aac" => LucideIcon::Music,
+        "mp4" | "webm" | "mov" | "mkv" | "avi" => LucideIcon::Film,
+        "zip" | "gz" | "rar" | "7z" | "tar" => LucideIcon::FileArchive,
+        "csv" | "xlsx" | "ods" => LucideIcon::FileSpreadsheet,
+        "txt" | "md" | "docx" | "doc" | "odt" | "rtf" => LucideIcon::FileText,
+        _ => LucideIcon::File,
+    }
 }
