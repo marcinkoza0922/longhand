@@ -31,13 +31,17 @@ impl ResearchView {
                     let Some(p) = &mut v.player else { return };
                     p.selected = ids.get(i).cloned();
                     p.line = None;
-                    if let Some(m) = p.current()
-                        && let Some(mut s) = p.state()
-                        && s.digest.as_ref() == Some(&m.digest)
-                        && m.start_ms <= s.duration
-                    {
-                        s.clear_range();
-                        s.seek(m.start_ms, false);
+                    if let Some(mut s) = p.state() {
+                        if let Some(m) = p.current()
+                            && s.digest
+                                .as_deref()
+                                .is_some_and(|hash| m.matches(hash, s.duration))
+                        {
+                            s.clear_range();
+                            s.seek(m.start_ms, false);
+                        } else {
+                            s.stop_range();
+                        }
                     }
                     cx.notify()
                 })
@@ -47,7 +51,13 @@ impl ResearchView {
             cx,
         );
     }
-    pub(super) fn mark_form(&mut self, k: &str, w: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn mark_form(
+        &mut self,
+        k: &str,
+        captured: Option<u64>,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(p) = &mut self.player else { return };
         let Ok(marks) = p.marks.clone() else { return };
         let view = cx.entity().downgrade();
@@ -79,7 +89,6 @@ impl ResearchView {
             }
             return;
         }
-        let captured = p.captured.take().or_else(|| p.state()?.capture());
         let start = if k == "o" {
             p.start
         } else {
@@ -305,6 +314,9 @@ fn save(
         .map_err(|e| e.to_string())?;
     view.update(cx, |v, cx| {
         if let Some(p) = &mut v.player {
+            if let Some(mut s) = p.state() {
+                s.stop_range();
+            }
             p.marks = Ok(next);
             p.selected = selected;
             p.line = None;

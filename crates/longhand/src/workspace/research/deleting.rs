@@ -8,6 +8,7 @@ use longhand_core::{Error, Result};
 
 #[derive(Default, PartialEq)]
 struct Removal {
+    checkpoints: Vec<(uuid::Uuid, Option<String>)>,
     observations: usize,
     transcripts: usize,
     files: Vec<String>,
@@ -34,9 +35,7 @@ impl Workspace {
                 Some(Storage::Local) => plan.local.push(record.path.project_path()),
                 None => continue,
             }
-            plan.observations += research::media::Marks::read(&index,id)?.observations.len();
-            plan.transcripts += research::media::transcript::editions(self.root(),id)?.len();
-            plan.uses += index
+            let uses = index
                 .uses(id)
                 .iter()
                 .filter(|owner| {
@@ -47,6 +46,19 @@ impl Workspace {
                         .is_some_and(|p| !inside(p))
                 })
                 .count();
+            plan.uses += uses;
+            // Surviving attachments keep the missing record and all its text.
+            if uses == 0 {
+                let marks = research::media::Marks::read(&index, id)?;
+                let editions = research::media::transcript::editions(self.root(), id)?;
+                plan.observations += marks.observations.len();
+                plan.transcripts += editions.len();
+                if !marks.observations.is_empty() || !editions.is_empty() {
+                    plan.checkpoints.push((id, None));
+                    plan.checkpoints
+                        .extend(editions.into_iter().map(|hash| (id, Some(hash))));
+                }
+            }
         }
         let vcs = self
             .vcs
@@ -90,7 +102,10 @@ impl Workspace {
             path.clone()
         };
         if plan.observations + plan.transcripts > 0 {
-            description.push_str(&format!("\nAffected observations: {}. Transcripts: {}. Recover saved text through History.",plan.observations,plan.transcripts));
+            description.push_str(&format!(
+                "\nAffected observations: {}. Transcripts: {}. Recover saved text through History.",
+                plan.observations, plan.transcripts
+            ));
         }
         if !plan.local.is_empty() {
             description.push_str(&format!(
@@ -137,6 +152,9 @@ impl Workspace {
                     "The folder or its attachments changed. Review the deletion again.".into(),
                 ));
             }
+            for (id, edition) in &plan.checkpoints {
+                research::media::require_checkpoint(self.root(), *id, edition.as_deref())?;
+            }
             self.project.delete_note(item)
         });
         if let Err(error) = result {
@@ -156,5 +174,47 @@ impl Workspace {
         self.in_other_pane(cx, close);
         self.refresh_binder(cx);
         self.commit(Some(format!("Removed {}", item.to_project())), cx);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Index, NotePath, research};
+    use gpui::TestAppContext;
+    #[gpui::test]
+    fn ignored_transcript_blocks_recording_deletion(cx: &mut TestAppContext) {
+        use longhand_core::items::ItemPath;
+        use research::media::transcript::{self, Transcript};
+
+        let (_dir, root, ws, cx) = crate::workspace::tests::setup_with_root(cx);
+        let path = "research/interview.wav";
+        let item = NotePath::page_path(path).unwrap();
+        std::fs::write(root.join(path), "recording").unwrap();
+        ws.update_in(cx, |ws, window, cx| {
+            ws.project.enable_transcripts().unwrap();
+            ws.refresh_from_disk(window, cx);
+            let index = Index::read(&root).unwrap();
+            let id = index.find(&ItemPath::parse(path).unwrap()).unwrap();
+            let hash = "a".repeat(64);
+            let text = "00:00:00,000 --> 00:00:01,000\nOnly copy";
+            let t = Transcript::parse(text, false, "Interview", &hash, 1000).unwrap();
+            std::fs::write(root.join(".gitignore"), "/transcripts/\n").unwrap();
+            transcript::change(&root, id, &hash, None, Some(&t)).unwrap();
+            let plan = ws.removal(&item).unwrap();
+            ws.remove_reference(&item, &plan, cx);
+            assert!(root.join(path).exists());
+            assert_eq!(
+                transcript::read(&root, id, &hash)
+                    .unwrap()
+                    .unwrap()
+                    .transcript,
+                t
+            );
+
+            std::fs::write(root.join(".gitignore"), "").unwrap();
+            ws.remove_reference(&item, &plan, cx);
+            assert!(!root.join(path).exists());
+            assert!(transcript::read(&root, id, &hash).unwrap().is_none());
+        });
     }
 }

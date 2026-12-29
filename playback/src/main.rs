@@ -306,7 +306,7 @@ fn drive(p: &gst::Pipeline, t: graph::Tracks, rx: mpsc::Receiver<String>) -> Res
             }
         }
         if let Some(video) = &t.video
-            && (playing || preroll)
+            && (playing || (preroll && !hidden))
         {
             let frame = if playing {
                 video.try_pull_sample(Time::ZERO)

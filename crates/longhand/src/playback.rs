@@ -41,6 +41,8 @@ pub struct Resume {
 pub const RATES: [u16; 6] = [50, 75, 100, 125, 150, 200];
 pub struct State {
     command: Command,
+    last_confirmed: u64,
+    volume_changed: bool,
     pub duration: u64,
     pub volume: u8,
     pub labels: Vec<String>,
@@ -79,6 +81,10 @@ impl State {
     pub fn rate(&self) -> u16 {
         self.command.rate
     }
+    pub fn set_volume(&mut self, volume: u8) {
+        self.volume = volume.min(100);
+        self.volume_changed = true;
+    }
     pub fn position(&self) -> u64 {
         let Some((at, running)) = self.sample else {
             return self.command.position;
@@ -105,7 +111,7 @@ impl State {
     }
     pub fn resume(&self) -> Resume {
         Resume {
-            position: self.sample.map_or(self.command.position, |s| s.0),
+            position: self.sample.map_or(self.last_confirmed, |s| s.0),
             volume: self.volume,
             rate: self.rate(),
         }
@@ -114,19 +120,18 @@ impl State {
         if !RATES.contains(&r.rate) || r.volume > 100 || r.position > self.duration {
             return None;
         }
-        if self.command.seq != 0 {
-            return Some(r.position);
+        let position = if r.position == self.duration {
+            0
+        } else {
+            r.position
+        };
+        if self.command.seq != 0 || self.volume_changed {
+            return (position != 0).then_some(position);
         }
         self.volume = r.volume;
         self.command.rate = r.rate;
-        self.seek(
-            if r.position == self.duration {
-                0
-            } else {
-                r.position
-            },
-            false,
-        );
+        self.seek(position, false);
+        self.last_confirmed = position;
         None
     }
     pub fn speed(&mut self, rate: u16) {
@@ -148,6 +153,13 @@ impl State {
         self.command.end = None;
         self.command.repeat = None;
     }
+    pub fn stop_range(&mut self) {
+        if self.command.end.is_some() {
+            let at = self.position();
+            self.clear_range();
+            self.send(at, self.playing());
+        }
+    }
     pub fn seek(&mut self, at: u64, play: bool) {
         if self.command.repeat.is_none_or(|start| at < start)
             || self.command.end.is_some_and(|end| at >= end)
@@ -161,7 +173,9 @@ impl State {
             return;
         }
         self.feedback = None;
-        self.sample = None;
+        if let Some((at, _)) = self.sample.take() {
+            self.last_confirmed = at;
+        }
         self.frame = None;
         self.cues.fill(None);
         self.command.position = at.min(self.duration);
@@ -220,6 +234,8 @@ impl Session {
             #[cfg(target_os = "linux")]
             channels: Mutex::default(),
             state: Mutex::new(State {
+                last_confirmed: 0,
+                volume_changed: false,
                 command: Command {
                     rate: 100,
                     ..Default::default()
@@ -308,6 +324,49 @@ mod tests {
     }
 
     #[test]
+    fn pending_seeks_keep_the_last_confirmed_resume_point() {
+        let session = Session(Session::idle());
+        let mut state = session.state();
+        state.duration = 8000;
+        state.sample = Some((0, false));
+        state.restore(Resume {
+            position: 4500,
+            volume: 30,
+            rate: 100,
+        });
+        assert_eq!(state.resume().position, 4500);
+        state.sample = Some((4600, true));
+        state.seek(7000, false);
+        state.seek(2000, false);
+        assert_eq!(state.resume().position, 4600);
+        assert_eq!(state.capture(), None);
+    }
+
+    #[test]
+    fn changing_volume_during_verification_prevents_auto_resume() {
+        let session = Session(Session::idle());
+        let mut state = session.state();
+        state.duration = 8000;
+        state.set_volume(0);
+        let saved = Resume {
+            position: 4500,
+            volume: 75,
+            rate: 150,
+        };
+        assert_eq!(state.restore(saved), Some(4500));
+        assert_eq!(state.volume, 0);
+        assert_eq!(state.position(), 0);
+        assert_eq!(state.rate(), 100);
+        assert_eq!(
+            state.restore(Resume {
+                position: 8000,
+                ..saved
+            }),
+            None
+        );
+    }
+
+    #[test]
     fn late_verification_preserves_the_new_position() {
         let session = Session(Session::idle());
         let mut state = session.state();
@@ -323,6 +382,23 @@ mod tests {
         assert_eq!(state.position(), 2300);
         assert_eq!(state.rate(), 100);
         assert!(state.playing());
+    }
+
+    #[test]
+    fn deselecting_a_loop_preserves_the_playhead_and_play_state() {
+        let session = Session(Session::idle());
+        let mut state = session.state();
+        state.duration = 8000;
+        state.range(1000, 2000, true);
+        state.seek(1300, false);
+        assert!(state.looping());
+        let seq = state.command.seq;
+        state.stop_range();
+        assert!(!state.looping());
+        assert_eq!(state.command.end, None);
+        assert_eq!(state.command.seq, seq + 1);
+        assert_eq!(state.position(), 1300);
+        assert!(!state.playing());
     }
 
     #[test]
@@ -383,8 +459,19 @@ mod tests {
                     6 if s.capture().is_some() => {
                         assert!(!s.looping() && !s.playing());
                         assert!(s.position().abs_diff(4000) < 100);
-                        break;
+                        if !matches!(ext, "mp4" | "webm") {
+                            break;
+                        }
+                        s.visible = false;
+                        s.seek(5000, false);
+                        phase = 7;
                     }
+                    7 if s.capture().is_some() => {
+                        assert!(s.frame.is_none());
+                        s.visible = true;
+                        phase = 8;
+                    }
+                    8 if s.frame.is_some() => break,
                     _ => {}
                 }
             }

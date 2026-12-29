@@ -380,12 +380,13 @@ impl ResearchView {
                                 .and_then(Player::state)
                                 .ok_or("Recording closed.")?;
                             if volume {
-                                s.volume = value
+                                let volume = value
                                     .trim()
                                     .parse::<u8>()
                                     .ok()
                                     .filter(|n| *n <= 100)
-                                    .ok_or("Enter a percentage from 0 to 100.")?
+                                    .ok_or("Enter a percentage from 0 to 100.")?;
+                                s.set_volume(volume);
                             } else {
                                 let at = parse_time(&value, s.duration)
                                     .ok_or("Enter a time within the recording.")?;

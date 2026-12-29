@@ -127,12 +127,16 @@ impl ResearchView {
                     }
                     p.line = Some(i);
                     p.selected = None;
-                    if let Some(cue) = t.transcript.cues.get(i)
-                        && let Some(mut s) = p.state()
-                        && s.digest.as_ref() == Some(&t.transcript.digest)
-                    {
-                        s.clear_range();
-                        s.seek(cue.start_ms, false)
+                    if let Some(mut s) = p.state() {
+                        if let Some(cue) = t.transcript.cues.get(i)
+                            && s.digest.as_ref() == Some(&t.transcript.digest)
+                            && cue.end_ms <= s.duration
+                        {
+                            s.clear_range();
+                            s.seek(cue.start_ms, false)
+                        } else {
+                            s.stop_range();
+                        }
                     }
                     cx.notify();
                 })

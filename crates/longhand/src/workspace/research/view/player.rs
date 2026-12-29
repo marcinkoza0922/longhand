@@ -20,7 +20,6 @@ mod transcripts;
 
 pub(super) struct Player {
     request: Uuid,
-    captured: Option<u64>,
     session: Option<Session>,
     generation: Uuid,
     frame: Option<Arc<RenderImage>>,
@@ -61,7 +60,6 @@ impl Player {
         let message = editions.as_ref().err().map(ToString::to_string);
         Some(Self {
             request: Uuid::new_v4(),
-            captured: None,
             session: None,
             generation: Uuid::new_v4(),
             frame: None,
@@ -253,8 +251,9 @@ impl ResearchView {
             changed = true;
         }
         let playing = s.playing();
-        if playing {
-            s.visible = p.seen.get().elapsed() < Duration::from_millis(500);
+        let visible = p.seen.get().elapsed() < Duration::from_millis(500);
+        if playing || visible {
+            s.visible = visible;
         }
         let save =
             (p.playing && !playing) || playing && p.saved.elapsed() >= Duration::from_secs(5);
@@ -309,6 +308,23 @@ impl ResearchView {
         }
     }
     fn transport(&mut self, k: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let captured = self
+            .player
+            .as_ref()
+            .and_then(Player::state)
+            .and_then(|s| s.capture());
+        self.transport_at(k, captured, window, cx);
+    }
+    fn transport_at(
+        &mut self,
+        k: &str,
+        captured: Option<u64>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if matches!(k, "a" | "o" | "i") && captured.is_none() {
+            return;
+        }
         if k == "copy" {
             if let Some(p) = &self.player
                 && let Some(text) = p
@@ -330,7 +346,7 @@ impl ResearchView {
             return self.find_mark(window, cx);
         }
         if matches!(k, "a" | "o" | "edit" | "remove") {
-            return self.mark_form(k, window, cx);
+            return self.mark_form(k, captured, window, cx);
         }
         if k == "g" || k == "volume" {
             return self.number(k == "volume", window, cx);
@@ -378,7 +394,7 @@ impl ResearchView {
                     s.seek(pos, false)
                 }
             }
-            "i" => p.start = p.captured.take().or_else(|| s.capture()),
+            "i" => p.start = captured,
             "cancel" => p.start = None,
             "escape" => {
                 if let Some((_, old, was)) = p.drag.take() {

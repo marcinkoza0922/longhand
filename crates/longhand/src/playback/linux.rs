@@ -258,6 +258,14 @@ pub(super) fn decode(file: File, ext: &str, s: Arc<Shared>) -> Result<()> {
                 sender.fail("The player stopped responding. Retry playback.".into());
                 break;
             }
+            // A paused seek has just one preroll frame. Hide before seeking
+            // so the decoder can keep it until the pane is shown again.
+            if show != visible {
+                visible = show;
+                if writeln!(writer, "{}", if show { "show" } else { "hide" }).is_err() {
+                    break;
+                }
+            }
             if cmd.seq != sent {
                 sent = cmd.seq;
                 if writeln!(
@@ -279,12 +287,6 @@ pub(super) fn decode(file: File, ext: &str, s: Arc<Shared>) -> Result<()> {
                 let now = heard
                     .saturating_add(i64::try_from(time.elapsed().as_micros()).unwrap_or_default());
                 if writeln!(writer, "heard {sent} {cycle} {now}").is_err() {
-                    break;
-                }
-            }
-            if show != visible {
-                visible = show;
-                if writeln!(writer, "{}", if show { "show" } else { "hide" }).is_err() {
                     break;
                 }
             }
@@ -310,7 +312,6 @@ pub(super) fn decode(file: File, ext: &str, s: Arc<Shared>) -> Result<()> {
             continue;
         }
         let seq = parts.get(1).context("Missing generation")?.parse::<u64>()?;
-        let active = seq == s.lock().command.seq;
         if generation != seq {
             sound = None;
             generation = seq;
@@ -340,11 +341,17 @@ pub(super) fn decode(file: File, ext: &str, s: Arc<Shared>) -> Result<()> {
                         "Seek settled at {}. Looping stopped.",
                         longhand_core::research::media::time(at)
                     ));
-                    state.command.repeat = None;
+                    state.clear_range();
+                } else if parts.first() == Some(&"end") {
+                    state.clear_range();
                 }
             }
             ["loop", _, lap] => {
                 cycle = lap.parse()?;
+                let mut state = s.lock();
+                if seq == state.command.seq {
+                    state.cues.fill(None);
+                }
             }
             ["pcm", _, len, time] => {
                 let size = len.parse::<usize>()?;
@@ -353,7 +360,11 @@ pub(super) fn decode(file: File, ext: &str, s: Arc<Shared>) -> Result<()> {
                     "Invalid audio length"
                 );
                 let bytes = w.bytes(size)?;
-                if active && s.lock().command.play {
+                let active = {
+                    let state = s.lock();
+                    seq == state.command.seq && state.playing()
+                };
+                if active {
                     if sound.is_none() {
                         sound = Some(Output::start(s.clone(), seq));
                     }
@@ -383,7 +394,10 @@ pub(super) fn decode(file: File, ext: &str, s: Arc<Shared>) -> Result<()> {
                 let size = len.parse::<usize>()?;
                 ensure!(size <= 16384, "Subtitle too long");
                 let text = String::from_utf8(w.bytes(size)?)?;
-                if active && let Some(slot) = s.lock().cues.get_mut(ix.parse::<usize>()?) {
+                let mut state = s.lock();
+                if seq == state.command.seq
+                    && let Some(slot) = state.cues.get_mut(ix.parse::<usize>()?)
+                {
                     *slot = Some((end.parse()?, text));
                 }
             }

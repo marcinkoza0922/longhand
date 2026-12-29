@@ -414,7 +414,9 @@ to keep the draft beside it. On a preview or after returning with Back,
 choose **Load recording**. Playback starts paused. You can play from the
 beginning during **Checking recording…**. Longhand checks the contents
 before offering a saved position or letting you save a new observation.
-Position, volume and speed stay on this device.
+Position, volume and speed stay on this device. If you change the volume,
+speed or position during the check, Longhand keeps your changes and
+offers **Resume at** when there’s a saved position.
 
 Longhand uses the sound device’s reported delay to time playback and
 observations. If the device disconnects, check your sound output and
@@ -470,6 +472,9 @@ you omit linked recordings. Import only material you want to share with
 everyone who receives the project. Playback and transcript search run
 locally. Removing text leaves earlier revisions in History. To retrieve
 it, select an earlier revision in **History** and choose **Open as a copy…**.
+Before deleting a recording, Longhand checks that History saved any
+observations and transcripts that would be deleted with it. If the check
+fails, review ignore rules and **Large files…** before trying again.
 Back up recordings separately or include them in a project archive.
 
 If a recording disappears, read and copy saved text in the file pane.

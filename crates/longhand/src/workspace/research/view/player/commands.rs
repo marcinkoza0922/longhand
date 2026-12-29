@@ -83,20 +83,19 @@ impl Workspace {
     fn recording_command(&self, k: &'static str, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(v) = self.recording(cx) {
             let view = v.downgrade();
-            let captured = v
-                .read(cx)
-                .player
-                .as_ref()
-                .and_then(Player::state)
-                .and_then(|s| s.capture());
+            let Some(player) = &v.read(cx).player else {
+                return;
+            };
+            let generation = player.generation;
+            let captured = player.state().and_then(|s| s.capture());
             window.defer(cx, move |w, cx| {
                 view.update(cx, |v, cx| {
-                    if matches!(k, "a" | "o" | "i") {
-                        let Some(time) = captured else { return };
-                        let Some(p) = &mut v.player else { return };
-                        p.captured = Some(time);
+                    if v.player
+                        .as_ref()
+                        .is_some_and(|p| p.generation == generation)
+                    {
+                        v.transport_at(k, captured, w, cx);
                     }
-                    v.transport(k, w, cx)
                 })
                 .ok();
             });
