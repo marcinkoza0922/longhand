@@ -68,6 +68,20 @@ fn duplicate_definitions_and_embedded_addresses_are_inert() {
 }
 
 #[test]
+fn opaque_uris_do_not_expose_nested_addresses() {
+    let text = "mailto:writer@example.test?body=https://decoy.test/ urn:foo=http://bad.test x+app:go?url=https://bad.test (https://ok.test) see:https://ok.test a=https://ok.test";
+    for format in [Format::Markdown, Format::Literal] {
+        assert_eq!(sources(text, &occurrences(text, format)), ["https://ok.test"; 3]);
+    }
+}
+
+#[test]
+fn a_single_bracket_between_exclusions_still_opens_a_label() {
+    let text = "`code`[`code` https://decoy.test/] https://ok.test";
+    assert_eq!(sources(text, &occurrences(text, Format::Markdown)), ["https://ok.test"]);
+}
+
+#[test]
 fn bare_boundaries() {
     let text = "éhttps://bad.test xhttp://bad.test “https://example.test/harbor,” **HTTP://[::1]:80/a(b)?x=1&y=2** (https://example.test/a{b}]). https://example.test/harbor?!;: https://user@bad.test";
     let hits = occurrences(text, Format::Markdown);

@@ -63,9 +63,12 @@ pub struct Input {
     links: Vec<(Range<usize>, Link)>,
     image_depth: usize,
     visible_end: usize,
+    last_reference: Option<(String, usize)>,
 }
 
 enum Link {
+    // The parser's decoded destination is the exact suffix before ')'.
+    Simple(usize),
     Inline(String, String),
     Autolink(String),
     Reference(usize),
@@ -80,6 +83,7 @@ impl Input {
             links: Vec::new(),
             image_depth: 0,
             visible_end: 0,
+            last_reference: None,
         }
     }
 
@@ -124,10 +128,18 @@ impl Input {
                 self.excluded.push(range.clone());
                 let link = match link_type {
                     LinkType::Autolink => Link::Autolink(dest_url.to_string()),
+                    LinkType::Inline if title.is_empty() && text.get(range.start..range.end - 1)
+                        .is_some_and(|source| source.ends_with(dest_url.as_ref())) =>
+                        Link::Simple(dest_url.len()),
                     LinkType::Inline => Link::Inline(dest_url.to_string(), title.to_string()),
                     LinkType::Reference | LinkType::Collapsed | LinkType::Shortcut => {
-                        let Some(def) = defs.get(id) else { return };
-                        Link::Reference(def.span.start)
+                        if let Some((label, key)) = &self.last_reference && label == id.as_ref() {
+                            Link::Reference(*key)
+                        } else {
+                            let Some(def) = defs.get(id) else { return };
+                            self.last_reference = Some((id.to_string(), def.span.start));
+                            Link::Reference(def.span.start)
+                        }
                     }
                     LinkType::Email | LinkType::ReferenceUnknown | LinkType::CollapsedUnknown
                     | LinkType::ShortcutUnknown | LinkType::WikiLink { .. } => return,
@@ -167,9 +179,28 @@ impl Input {
             }
         }
         let mut hits = Vec::with_capacity(self.links.len());
+        let mut previous = None;
+        let mut reference = None;
         for (range, link) in self.links {
             let Some(source) = text.get(range.clone()) else { continue };
             let (form, display, target) = match link {
+                Link::Simple(len) => {
+                    let Some(end) = label_end(source) else { continue };
+                    let end = range.start + end;
+                    let destination = range.end - 1 - len..range.end - 1;
+                    let Some(dest) = text.get(destination.clone()) else { continue };
+                    let address = if let Some((last, address)) = &previous && *last == dest {
+                        Arc::clone(address)
+                    } else {
+                        let Ok(address) = WebAddress::parse(dest) else { continue };
+                        let address = Arc::new(address);
+                        previous = Some((dest, address.clone()));
+                        address
+                    };
+                    (Form::Inline, range.start + 1..end, Some(Arc::new(Target {
+                        address, destination, title: String::new(),
+                    })))
+                }
                 Link::Autolink(dest) => {
                     let display = range.start + 1..range.end - 1;
                     (Form::Autolink, display.clone(), target(&mut addresses, text, display, &dest, ""))
@@ -182,7 +213,11 @@ impl Input {
                 }
                 Link::Reference(key) => {
                     let Some(end) = label_end(source) else { continue };
-                    (Form::Reference, range.start + 1..range.start + end, targets.get(&key).cloned())
+                    if !matches!(reference, Some((last, _)) if last == key) {
+                        reference = Some((key, targets.get(&key)));
+                    }
+                    let target = reference.and_then(|(_, target)| target).cloned();
+                    (Form::Reference, range.start + 1..range.start + end, target)
                 }
             };
             if let Some(target) = target {
@@ -198,6 +233,11 @@ impl Input {
 }
 
 fn label_end(source: &str) -> Option<usize> {
+    if let Some(label) = source.strip_prefix('[')
+        && let Some((prefix, _)) = label.split_once(']')
+        && !prefix.contains('[') && !prefix.contains('\\') {
+        return Some(prefix.len() + 1);
+    }
     let mut depth = 0usize;
     for (offset, ch) in unescaped(source) {
         match ch {

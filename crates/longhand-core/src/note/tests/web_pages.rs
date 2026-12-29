@@ -102,6 +102,16 @@ fn damaged(text: &str, end: usize) {
 }
 
 #[test]
+fn erased_opening_version_keeps_metadata_protected() {
+    for newline in ["\n", "\r\n"] {
+        let raw = format!("```{newline}Harbor{newline}");
+        assert_eq!(web::repair_header_end(&raw), raw.len());
+        let closed = format!("{raw}```{newline}");
+        assert_eq!(web::repair_header_end(&format!("{closed}Harbor")), closed.len());
+    }
+}
+
+#[test]
 fn damaged_records_keep_the_whole_original_and_protect_the_fences() {
     let line = format!(r#"{{"url":"{URL}"}}"#);
     let saved = format!(r#"{{"url":"{URL}","id":"{ID}","text":"sea"}}"#);

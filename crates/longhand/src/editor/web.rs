@@ -22,8 +22,20 @@ pub(super) struct Analysis {
     // completed scans and require byte equality before reusing any ranges.
     recent: std::collections::VecDeque<(SharedString, std::sync::Arc<[Occurrence]>)>,
     painted: std::ops::Range<usize>,
+    viewport: Option<(usize, u64, u64, u64)>,
     #[cfg(test)]
     scans: usize,
+}
+
+impl Analysis {
+    fn hit_at(&self, at: usize) -> Option<&Occurrence> {
+        let index = self.hits.partition_point(|hit| hit.range.start <= at);
+        self.hits.get(index.checked_sub(1)?)
+    }
+
+    pub(super) fn allows_actions(&self, at: usize) -> bool {
+        self.hit_at(at).is_some_and(|hit| at <= hit.range.end)
+    }
 }
 
 impl SceneEditor {
@@ -45,6 +57,7 @@ impl SceneEditor {
             web.hits = Default::default();
             web.recent.clear();
             web.painted = 0..0;
+            web.viewport = None;
             self.restyle(cx);
         }
     }
@@ -64,6 +77,7 @@ impl SceneEditor {
         web.revision += 1;
         web.hits = Default::default();
         web.painted = 0..0;
+        web.viewport = None;
         web.pending = None;
         if let Some((_, hits)) = web.recent.iter().find(|(text, _)| text == &self.text) {
             web.hits = hits.clone();
@@ -104,9 +118,10 @@ impl SceneEditor {
                     web.hits = hits.clone();
                     web.recent.push_front((text, hits));
                     web.recent.truncate(2);
-                    editor.update_web_window(cx);
-                    editor.restyle(cx);
-                    cx.notify();
+                    if editor.update_web_window(cx) {
+                        editor.restyle(cx);
+                        cx.notify();
+                    }
                 }
                 editor.start_web_scan(cx);
             }).ok();
@@ -116,17 +131,24 @@ impl SceneEditor {
     // GPUI normalizes every decoration against the rope. Keep the complete
     // hit index for actions, but only submit marks near the viewport.
     pub(super) fn update_web_window(&mut self, cx: &App) -> bool {
-        let Some(web) = &self.web else { return false };
+        let Some(web) = &mut self.web else { return false };
         let hits = &web.hits;
         let range = if hits.len() <= 512 {
             0..hits.len()
         } else {
-            let screen = self.screen(cx);
-            let map = self.state.read(cx).display_map();
-            let line = screen.line.max(1.);
-            let top = map.display_row_at_y(screen.top.max(0.) / line);
-            let bottom = map.display_row_at_y((screen.top + screen.height).max(0.) / line);
-            let start = map.display_row_column_to_offset(top, 0);
+            let state = self.state.read(cx);
+            let map = state.display_map();
+            let top = -state.scroll_y_f64();
+            let height = state.text_bounds().map_or(0., |bounds| crate::navigation::pixels(bounds.size.height));
+            let line = state.line_height().map_or(1., crate::navigation::pixels).max(1.);
+            let viewport = (map.version(), top.to_bits(), height.to_bits(), line.to_bits());
+            if web.viewport == Some(viewport) {
+                return false;
+            }
+            web.viewport = Some(viewport);
+            let top_row = map.display_row_at_y(top.max(0.) / line);
+            let bottom = map.display_row_at_y((top + height).max(0.) / line);
+            let start = map.display_row_column_to_offset(top_row, 0);
             let end = map.display_row_column_to_offset(bottom, usize::MAX);
             let first = hits.partition_point(|hit| hit.range.end <= start);
             let last = hits.partition_point(|hit| hit.range.start < end);
@@ -135,12 +157,12 @@ impl SceneEditor {
                 && visible.end <= web.painted.end {
                 return false;
             }
-            first.saturating_sub(32)..(visible.end + 32).min(hits.len())
+            first.saturating_sub(1)..(visible.end + 1).min(hits.len())
         };
         if range == web.painted {
             return false;
         }
-        self.web.as_mut().expect("web analysis is present").painted = range;
+        web.painted = range;
         true
     }
 
@@ -228,8 +250,7 @@ impl SceneEditor {
         let selections = self.state.read(cx).selections();
         let [selection] = selections.as_slice() else { return None };
         let range = &selection.0;
-        let index = web.hits.partition_point(|hit| hit.range.start <= at);
-        let hit = web.hits.get(index.checked_sub(1)?)?;
+        let hit = web.hit_at(at)?;
         if range.start < hit.range.start || range.end > hit.range.end
             || (character && !hit.range.contains(&at)) {
             return None;

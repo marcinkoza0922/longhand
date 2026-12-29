@@ -142,11 +142,30 @@ impl SceneEditor {
         if selection == self.selection {
             return false;
         }
+        let old = self.selection.clone();
         self.selection_words = self.text.get(selection.clone()).map(word_count).unwrap_or(0);
         self.selection = selection;
-        let text_unchanged = *self.state.read(cx).text() == self.text.as_ref();
-        self.pending_style_selection_changed(text_unchanged);
-        self.toolbar_state = None;
+        // Only a waiting style needs to distinguish a caret move from an edit.
+        // Comparing the whole rope on every move scales with the page size.
+        if self.has_pending_style() {
+            let text_unchanged = *self.state.read(cx).text() == self.text.as_ref();
+            self.pending_style_selection_changed(text_unchanged);
+            self.toolbar_state = None;
+        } else if !self.resolved_runs.get().is_some_and(|runs| {
+            matches!(runs.as_slice(), [run] if run.range == (0..self.text.len()))
+        }) {
+            // A single run covering the page has the same formatting at
+            // every selection. Edits and style changes invalidate it separately.
+            self.toolbar_state = None;
+        } else if self.web.as_ref().is_some_and(|web| {
+            old.is_empty() && self.selection.is_empty()
+                && web.allows_actions(old.start) == web.allows_actions(self.selection.start)
+        }) {
+            // The input repaints its own caret. On a uniformly formatted
+            // page, a caret move within the same command state doesn't
+            // change the toolbar or menus.
+            return true;
+        }
         cx.notify();
         true
     }

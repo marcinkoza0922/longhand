@@ -138,22 +138,23 @@ unreported source gaps to exclude duplicate definitions and scans
 only the gaps between protected ranges for bare addresses. A smaller
 margin around the visible rows limits decoration work on navigation.
 
-Each cell below is the median of three alternating runs in milliseconds,
+Each cell below is the median of alternating runs in milliseconds,
 baseline followed by revised. Each run took nine samples per key.
+Plain and Scene used three runs. The link fixtures used five.
 
 | Fixture | Right | Left | x | Backspace | Unique first frame | Unique settled |
 | --- | --- | --- | --- | --- | --- | --- |
-| Plain | 3.3 / 3.2 | 3.3 / 3.2 | 3.9 / 3.4 | 3.9 / 3.4 | 4.0 / 3.7 | 5.6 / 7.1 |
-| Scene | 9.3 / 9.4 | 9.3 / 9.3 | 14.7 / 14.7 | 14.7 / 14.7 | 14.5 / 14.5 | 19.1 / 19.0 |
-| Inline | 5.4 / 6.2 | 5.4 / 6.1 | 89.9 / 18.8 | 91.3 / 20.1 | 88.3 / 96.3 | 90.4 / 141.4 |
-| References | 7.3 / 7.6 | 7.3 / 7.6 | 105.5 / 21.3 | 103.7 / 21.7 | 106.8 / 110.3 | 110.3 / 158.1 |
+| Plain | 3.33 / 3.27 | 3.34 / 3.22 | 3.81 / 3.36 | 3.80 / 3.39 | 3.76 / 3.53 | 5.30 / 5.39 |
+| Scene | 9.37 / 9.16 | 9.39 / 9.16 | 14.63 / 14.55 | 14.58 / 14.53 | 14.54 / 14.53 | 19.09 / 19.09 |
+| Inline | 5.10 / 5.26 | 5.11 / 5.26 | 83.08 / 17.00 | 84.46 / 17.79 | 83.85 / 68.03 | 85.87 / 81.76 |
+| References | 6.88 / 6.73 | 6.89 / 6.76 | 99.11 / 19.73 | 97.48 / 20.21 | 99.28 / 82.13 | 102.26 / 99.98 |
 
-The original separate pass took 227 ms for a unique inline edit.
-The shared pass reduced that to 141 ms settled. Navigation still
-costs up to 0.8 ms more per key. The viewport updates and underlines
-remain active during navigation. The first frame for unique edits
-still costs 8 ms more on inline links and 3.5 ms more on references.
-Waiting for the new address index adds about 45 ms after that frame.
+The shared pass previously took 141 ms settled for inline edits and
+158 ms for references. Scanning ASCII brackets directly cut the dense
+label scan from 30 to 7 ms. Inline destinations reuse source offsets
+when the decoded bytes match. The editor caches the visible range and
+skips redundant toolbar updates. Inline navigation still costs up to
+0.16 ms more per key with underlines visible.
 
 **Headless screenshots.** In Longhand Light, Longhand Dark and Github
 Dark High Contrast the excerpt detail showed the focused quotation,
@@ -207,6 +208,24 @@ In all three presets, Escape kept the Island excerpt and Tab followed
 by Enter removed it. Each file retained its original source. The
 confirmation now focuses Cancel first and includes the delete button
 in keyboard navigation.
+
+The keyboard-only X11 checks used a private KWin display, direct key
+events, isolated project copies and a recording `xdg-open`. In Standard,
+Helix and Vim, Focus Binder opened Page. Copy web address pasted
+`https://Port.test/a` beside the inline link. Open in browser submitted
+`https://port.test/a` once per preset. Edit web address saved
+`[Port](https://new.test/)` and preserved the pasted spelling.
+On Map, Edit source saved `https://b.test/`. Show excerpts, Enter,
+four Tabs and two Enters sent the first passage’s original
+`https://example.test/harbor#map` once in each preset. The saved
+source and excerpt records confirmed the two addresses.
+
+With only Git on the executable path and no application D-Bus,
+each preset confirmed the review, reopened it, tabbed to Copy web
+address and pasted `https://new.test/` into Page. The recorder stayed
+unchanged. The compositor sometimes showed an earlier frame. Saved
+files and the recording established the results independently of
+the simulated tests.
 
 ### Rules for both roots
 

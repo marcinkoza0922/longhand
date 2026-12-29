@@ -191,13 +191,15 @@ pub fn repair_header_end(text: &str) -> usize {
 
 fn boundary(text: &str) -> Option<usize> {
     let mut end = 0;
-    for line in text
+    for (index, line) in text
         .as_bytes()
         .get(..text.len().min(MAX_HEADER_BYTES))?
         .split_inclusive(|byte| *byte == b'\n')
+        .enumerate()
     {
         end += line.len();
-        if matches!(line, b"```\n" | b"```\r\n") {
+        // The writer may have erased just the version on the opening line.
+        if index != 0 && matches!(line, b"```\n" | b"```\r\n") {
             return Some(end);
         }
     }
