@@ -66,10 +66,23 @@ impl Note {
     pub(super) fn parse_web(text: &str) -> Option<Self> {
         let (line, prose) = text.split_once('\n')?;
         let json = line.trim_end().strip_prefix(MARK)?.strip_suffix("-->")?;
+        // Serde also accepts positional arrays for structs. Only named
+        // fields are part of the bookmark format.
+        if !json.trim_start().starts_with('{') {
+            return None;
+        }
         let data: Bookmark = serde_json::from_str(json).ok()?;
         browser_url(&data.address)?;
         Some(Self {
             body: Body::Web(format!("{line}\n"), Box::new(data), prose.to_owned()),
         })
     }
+}
+
+#[test]
+fn positional_metadata_stays_visible_as_raw_text() {
+    let text = "<!-- longhand-bookmark [\"https://example.org\"] -->\nNotes";
+    let note = Note::parse(&NotePath::new("Source.md").unwrap(), text);
+    assert!(note.bookmark().is_none());
+    assert_eq!(note.prose(), text);
 }

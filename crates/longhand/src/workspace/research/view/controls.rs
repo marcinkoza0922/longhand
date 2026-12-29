@@ -158,7 +158,7 @@ impl ResearchView {
             "/" => self.find(window, cx),
             "e" if self.current().is_some() => self.edit(window, cx),
             "d" if self.current().is_some() => self.remove_detail(window, cx),
-            "c" => self.crop(cx),
+            "c" => self.crop(window, cx),
             "g" => {
                 if self.fullscreen {
                     self.toggle_fullscreen(window, cx);

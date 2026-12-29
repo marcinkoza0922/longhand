@@ -331,3 +331,41 @@ fn image_details_from_keyboard_and_pointer_and_folder_navigation(cx: &mut TestAp
         assert!(ws.current_view_states(cx).contains_key(&format!("picture-{id}")));
     });
 }
+
+#[gpui::test]
+fn crop_refreshes_the_other_pane_and_notes_images_follow_disk_changes(cx: &mut TestAppContext) {
+    use crate::binder::BinderRef;
+    use longhand_core::note::NotePath;
+
+    let (_dir, root, workspace, cx) = super::setup_with_root(cx);
+    fs::create_dir_all(root.join("notes")).unwrap();
+    let image = "notes/map.png";
+    let note = root.join("notes/page.md");
+    write_png(&root.join(image), 400, 300);
+    fs::write(&note, "Before").unwrap();
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.project.enable_item_links().unwrap();
+        ws.refresh_from_disk(window, cx);
+        ws.open_note(NotePath::new("page.md").unwrap(), true, window, cx);
+        ws.open_to_side(BinderRef::Research(image.into()), window, cx);
+    });
+    cx.run_until_parked();
+    let center = cx.debug_bounds("research-image").unwrap().center();
+    cx.simulate_click(center, gpui::Modifiers::none());
+    cx.simulate_keystrokes("1 b enter right down enter");
+    cx.simulate_input("Dock");
+    cx.simulate_keystrokes("ctrl-enter");
+    cx.run_until_parked();
+    fs::write(&note, "Updated externally").unwrap();
+    cx.simulate_keystrokes("c");
+    cx.run_until_parked();
+    assert!(root.join("notes/map-crop.png").exists());
+    workspace.read_with(cx, |ws, cx| {
+        let other = ws.beside.as_ref().unwrap().open.as_ref().unwrap();
+        assert_eq!(other.prose(cx).unwrap().read(cx).text(cx), "Updated externally");
+    });
+    write_png(&root.join(image), 100, 80);
+    workspace.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, cx| assert!(details(ws, cx).0.contains("100 × 80")));
+}

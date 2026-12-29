@@ -14,13 +14,15 @@ pub(super) struct Link {
 }
 
 
-fn destination(text: &str, span: Range<usize>, dest: &str, marker: &str) -> Option<Range<usize>> {
+fn destination(text: &str, span: Range<usize>, dest: &str) -> Option<Range<usize>> {
     browser_url(dest)?;
-    let source = text.get(span.clone())?;
-    let tail = source.split_once(marker)?.1.trim_start();
-    let tail = tail.strip_prefix('<').unwrap_or(tail);
-    let start = span.end - tail.len();
-    tail.starts_with(dest).then_some(start..start + dest.len())
+    // The parser borrows literal destinations from the input. A label can
+    // contain the very same URL in an image or code span. Only offer editing
+    // when the parser identifies an exact source slice.
+    let start = dest.as_ptr().addr().checked_sub(text.as_ptr().addr())?;
+    let end = start.checked_add(dest.len())?;
+    (span.start <= start && end <= span.end && text.get(start..end) == Some(dest))
+        .then_some(start..end)
 }
 
 pub(super) fn scan(text: &str) -> Vec<Link> {
@@ -30,7 +32,7 @@ pub(super) fn scan(text: &str) -> Vec<Link> {
     let mut definitions = std::collections::HashMap::new();
     for (_, def) in parser.reference_definitions().iter() {
         skip.push(def.span.clone());
-        if let Some(address) = destination(text, def.span.clone(), &def.dest, "]:") {
+        if let Some(address) = destination(text, def.span.clone(), &def.dest) {
             definitions.insert(def.span.start, address.clone());
             links.push(Link {
                 range: address.clone(),
@@ -46,12 +48,7 @@ pub(super) fn scan(text: &str) -> Vec<Link> {
         }
         if let Event::Start(Tag::Link { dest_url, id, .. }) = event {
             let address = if id.is_empty() {
-                let marker = if text.get(range.clone()).is_some_and(|s| s.starts_with('<')) {
-                    "<"
-                } else {
-                    "]("
-                };
-                destination(text, range.clone(), &dest_url, marker)
+                destination(text, range.clone(), &dest_url)
             } else {
                 events
                     .reference_definitions()
@@ -251,6 +248,14 @@ mod tests {
                 "https://source.org"
             ]
         );
+    }
+
+    #[test]
+    fn edit_the_outer_link_even_when_its_label_contains_the_same_address() {
+        let text = "[![map](https://example.org)](https://example.org)";
+        let found = scan(text);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].address.start, text.rfind("https").unwrap());
     }
 
     #[test]

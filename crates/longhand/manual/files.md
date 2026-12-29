@@ -10,7 +10,7 @@ New projects use **format 13**. Issues live in `issues/` and suggestions in
 `suggestions/`. A text suggestion keeps the original passage alongside
 its current position, so you can check a change even after editing the scene.
 
-Longhand opens formats 4 through 13. Opening a project or changing your
+Longhand opens formats 4 through 14. Opening a project or changing your
 screen font leaves the format alone. Saving an issue, suggestion or text
 suggestion upgrades an older project to format 13.
 
@@ -426,7 +426,8 @@ remembers your position on this device.
   out of the saved pixels.
 - Choose **More… → Save view…** (**V**) to name the current position.
   **Find…** (**/**) searches this image’s observations and views. Select a
-  result to return to it. If you replace an image, reopen it. Earlier
+  result to return to it. Longhand reloads an open project image when it
+  detects a change on disk. If you replace a linked image, reopen it. Earlier
   observations remain readable but their marks stay hidden until the
   original bytes return.
 - Right-click a folder and choose **Browse folder images…** or press **G**

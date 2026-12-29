@@ -229,7 +229,7 @@ impl ResearchView {
         });
     }
 
-    pub(super) fn crop(&self, cx: &mut Context<Self>) {
+    pub(super) fn crop(&self, window: &mut Window, cx: &mut Context<Self>) {
         let (Some(source), Some(d)) = (self.identity, self.current()) else {
             return;
         };
@@ -255,12 +255,11 @@ impl ResearchView {
                     }
                     Some(visual::crop(&root, &origin))
                 });
-                cx.spawn(async move |ws, cx| {
+                cx.spawn_in(window, async move |ws, cx| {
                     let result = task.await;
-                    ws.update(cx, |ws, cx| {
+                    ws.update_in(cx, |ws, window, cx| {
                         ws.end_file_import(usize::from(matches!(result, Some(Ok(_)))), cx);
-                        ws.project.refresh();
-                        ws.refresh_binder(cx);
+                        ws.refresh_from_disk(window, cx);
                         match result {
                             Some(Ok(path)) => {
                                 ws.commit(Some(format!("Saved {path}")), cx);

@@ -28,6 +28,7 @@ pub(in crate::workspace) struct ResearchView {
     workspace: WeakEntity<Workspace>,
     root: PathBuf,
     path: String,
+    entry: Entry,
     size: String,
     image: Option<Picture>,
     identity: Option<Uuid>,
@@ -65,7 +66,7 @@ impl Workspace {
         }
         let target = BinderRef::Research(path.clone());
         if !self.show_open(&target, window, cx) {
-            let Some(Entry::File { bytes, .. }) = self
+            let Some(entry @ Entry::File { .. }) = self
                 .project
                 .research()
                 .get(&path)
@@ -73,7 +74,7 @@ impl Workspace {
             else {
                 return;
             };
-            let bytes = *bytes;
+            let entry = entry.clone();
             let again = path.clone();
             if !self.may_open(
                 move |ws, window, cx| ws.open_research(again, focus, window, cx),
@@ -83,7 +84,7 @@ impl Workspace {
                 return;
             }
             let workspace = cx.entity().downgrade();
-            let view = cx.new(|cx| ResearchView::new(self, workspace, path, bytes, cx));
+            let view = cx.new(|cx| ResearchView::new(self, workspace, path, entry, cx));
             let subscription = cx.observe(&view, |_, _, _| {});
             self.set_open(
                 OpenDoc {
@@ -109,6 +110,11 @@ impl Workspace {
 }
 
 impl ResearchView {
+    pub(in crate::workspace) fn file_changed(&self, ws: &Workspace) -> bool {
+        ws.project.research().get(&self.path).or_else(|| ws.project.note_files().get(&self.path))
+            != Some(&self.entry)
+    }
+
     #[cfg(test)]
     pub(in crate::workspace) fn details(&self) -> (&str, &str, &str) {
         (&self.size, &self.cover, &self.coverage)
@@ -118,11 +124,15 @@ impl ResearchView {
         ws: &Workspace,
         workspace: WeakEntity<Workspace>,
         path: String,
-        bytes: u64,
+        entry: Entry,
         cx: &mut Context<Self>,
     ) -> Self {
         let root = ws.project.root().to_owned();
         let source = longhand_core::items::links::source(&root, &path);
+        let bytes = match entry {
+            Entry::File { bytes, .. } => bytes,
+            Entry::Folder => 0,
+        };
         let size = match &source {
             Ok(file) => size_label(file.metadata().map_or(bytes, |meta| meta.len())),
             Err(_) => "File unavailable".into(),
@@ -151,6 +161,7 @@ impl ResearchView {
             workspace,
             root: root.clone(),
             path: path.clone(),
+            entry,
             identity,
             album,
             camera,

@@ -278,7 +278,10 @@ impl Workspace {
             BinderRef::Event(id) => of("event", id, &changes.events),
             BinderRef::Fact(id) => of("fact", id, &changes.facts),
             BinderRef::Thread(id) => of("thread", id, &changes.threads),
-            BinderRef::Research(path) => Some(("research file", path.clone(), changes.research)),
+            BinderRef::Research(path) => {
+                let changed = matches!(&open.doc, Doc::Research(view) if view.read(cx).file_changed(self));
+                Some(("research file", path.clone(), changed))
+            }
             BinderRef::Note(path) => Some(("note", path.to_string(), changes.notes.contains(path))),
             // Views follow every change (`story_changed`); nothing to reload.
             BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Finding(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::History | BinderRef::Import | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => {

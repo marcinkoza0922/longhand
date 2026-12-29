@@ -160,8 +160,10 @@ impl Project {
     pub fn update_bookmark(&mut self, path: &NotePath, data: crate::note::bookmark::Bookmark) -> Result<()> {
         let note = self.note(path).filter(|note| note.bookmark().is_some()).ok_or_else(|| no_note(path))?;
         let updated = Note::web(data, note.prose())?;
-        self.check_note_on_disk(path)?;
-        self.write_note(path, updated)
+        let file = crate::fsutil::checked_path(&self.root, &path.to_project())?;
+        crate::fsutil::write_checked(&file, Some(&note.to_text()), &updated.to_text())?;
+        self.notes.notes.insert(path.clone(), updated);
+        Ok(())
     }
 
     /// Write a note's fields and the prose under them, or, for one without
