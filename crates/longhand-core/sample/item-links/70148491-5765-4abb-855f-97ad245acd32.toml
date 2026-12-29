@@ -1,0 +1,10 @@
+path = "research/Bells.mp3"
+storage = "local"
+
+[media]
+[[media.observations]]
+id = "66949abe-7cc9-4aa5-98da-b21dd82a55c0"
+digest = "9c088ed9897f206b0338eeb2924aff2299e38c14c62d6aab0a5c97df2ec19bbe"
+start_ms = 3000
+end_ms = 9000
+text = "Two strokes. The plank comes in on the second."

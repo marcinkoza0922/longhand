@@ -1,0 +1,26 @@
+path = "research/Register.pdf"
+storage = "local"
+
+[image]
+[[image.details]]
+id = "95844d91-fedc-4b5d-94c3-91369bea9595"
+digest = "dfb53366d2269417c2b88b41c58bfa52ad8452a3050351848b104702d649f744"
+kind = "highlight"
+page = 1
+text = "Tobin stood surety three days before the Kestrel arrived."
+
+[image.details.start]
+x = 0.115
+y = 0.221
+
+[image.details.end]
+x = 0.54
+y = 0.237
+
+[image.details.camera]
+scale = 0.0
+turns = 0
+
+[image.details.camera.center]
+x = 0.5
+y = 0.5

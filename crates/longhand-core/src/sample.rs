@@ -37,6 +37,12 @@ macro_rules! sample_bytes {
 /// Every file, by its path in the project.
 const FILES: &[(&str, &str)] = &[
     sample!("annotations/untitled-scene.jsonl"),
+    sample!("related.toml"),
+    sample!("item-links/0849262d-7f8f-407f-9f35-da74b59aaea8.toml"),
+    sample!("item-links/30a06871-70fe-4892-aac1-b8ff38cbca96.toml"),
+    sample!("item-links/70148491-5765-4abb-855f-97ad245acd32.toml"),
+    sample!("item-links/a0cee5f9-d90a-457c-b50c-7d7d0474a5f5.toml"),
+    sample!("item-links/b78c17f1-62db-4ba7-b4d8-aaa1211f16ec.toml"),
     sample!("codex/calendars/calder.toml"),
     sample!("codex/main-characters/admiral-hale.md"),
     sample!("codex/main-characters/mara-voss.md"),
@@ -76,17 +82,23 @@ const FILES: &[(&str, &str)] = &[
     sample!("codex/events/tobin-borrows.md"),
 ];
 
-/// Binary assets (manuscript illustrations), by their path in the project.
+/// Manuscript illustrations and research files, by their path in the project.
 pub(crate) const BINARY_FILES: &[(&str, &[u8])] = &[
     sample_bytes!("media/admiralty-plate.webp"),
     sample_bytes!("media/dockside-quay.webp"),
     sample_bytes!("media/port-calder-map.webp"),
     sample_bytes!("media/sealed-letter.webp"),
+    sample_bytes!("research/Bells.mp3"),
+    sample_bytes!("research/Pilot.epub"),
+    sample_bytes!("research/Quayside.mp4"),
+    sample_bytes!("research/Register.pdf"),
 ];
 
 /// What its `longhand.toml` has besides what every novel's has. The prose is
 /// British ("harbourmaster", "quarrelled"); dates are in its own calendar.
 const SETTINGS: &str = r#"
+format = 16
+
 [language]
 dialect = "british"
 

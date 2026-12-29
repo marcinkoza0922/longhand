@@ -1,0 +1,10 @@
+path = "research/Quayside.mp4"
+storage = "local"
+
+[media]
+[[media.observations]]
+id = "8c5f8d8c-c8ec-40e6-9773-f40d1ac43c6c"
+digest = "f34365ea120f23e79ae122dfd01bebcd378bcce875ed4263f17ca6563912ad07"
+start_ms = 1500
+end_ms = 5500
+text = "Follow the line of the quay from the water to the landing."

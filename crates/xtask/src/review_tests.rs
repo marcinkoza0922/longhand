@@ -48,7 +48,10 @@ fn legacy(root: &Path) {
     fixture(root);
     let path = root.join("longhand.toml");
     let text = fs::read_to_string(&path).unwrap();
-    fs::write(&path, text.replace("format = 13", "format = 12")).unwrap();
+    // Format 12 predates item identities and relations.
+    fs::remove_file(root.join("related.toml")).unwrap();
+    fs::remove_dir_all(root.join("item-links")).unwrap();
+    fs::write(&path, text.replace("format = 16", "format = 12")).unwrap();
     for entry in fs::read_dir(root.join("issues")).unwrap() {
         let path = entry.unwrap().path();
         let text = fs::read_to_string(&path).unwrap();

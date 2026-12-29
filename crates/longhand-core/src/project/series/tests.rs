@@ -37,7 +37,8 @@ fn old_books_remain_one_work_until_explicitly_converted() {
     p.change_levels(&LevelChange::Manuscript { level: slug("book"), on: true }).unwrap();
     assert_eq!(p.structure, order);
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("format = 13") && text.contains("role = \"manuscript\""), "{text}");
+    let format = format!("format = {}", crate::manifest::RELATED_FORMAT);
+    assert!(text.contains(&format) && text.contains("role = \"manuscript\""), "{text}");
     assert!(Book::from_project(&p, None, &BookOptions::default()).is_err());
     assert_eq!(
         export(&p, Some(&slug("book-1"))).divisions,
@@ -50,7 +51,7 @@ fn old_books_remain_one_work_until_explicitly_converted() {
             })
             .collect::<Vec<_>>()
     );
-    fs::write(&path, text.replace("format = 13", "format = 4")).unwrap();
+    fs::write(&path, text.replace(&format, "format = 4")).unwrap();
     assert!(Project::open(dir.path()).is_err());
 }
 
@@ -170,7 +171,7 @@ words = 12345
     assert_eq!(a.word_count() + b.word_count(), p.manuscript_word_count());
     p.change_levels(&LevelChange::Manuscript { level: slug("manuscript"), on: false }).unwrap();
     let p = Project::open(dir.path()).unwrap();
-    assert_eq!(p.manifest.format, crate::manifest::REVIEW_FORMAT);
+    assert_eq!(p.manifest.format, crate::manifest::RELATED_FORMAT);
     assert!(p.manifest.manuscript.books.is_empty());
     assert_eq!(export(&p, None).chapters.len(), 5);
 }
