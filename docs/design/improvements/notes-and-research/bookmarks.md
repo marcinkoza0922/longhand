@@ -27,6 +27,11 @@ repaired. Valid pages expose only title and observations to project search.
 Keep ordinary file identity, moves, attachments, history and archives.
 Reject templates and page combinations that would discard source identity.
 
+Merge observations separately from the complete source line. Conflicting
+source edits require a choice. Restore bookmarks in place only over a valid
+bookmark with compatible page identity. Offer inspection of the older copy
+when the current source line needs repair.
+
 Before each source update save observations, checkpoint and verify the file
 in History, then check disk freshness and write. Keep the form on failure.
 Test consecutive edits without idle saves, retrieval of both predecessors,

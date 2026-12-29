@@ -10,6 +10,8 @@ Notes and Research both hold pages, folders and files. Use **New research pageâ€
 
 In Notes or Research, hold Ctrl (Command on Mac) and click an underlined web address or Markdown link to open it in your default browser. A normal click places the cursor.
 
+Use a complete HTTP or HTTPS address without a username or password. Longhand leaves malformed addresses, including incomplete percent escapes, as ordinary text. Both the address and its browser-encoded form must fit in 8,192 bytes.
+
 Right-click the link or place the cursor in it and press Shift+F10. Choose **Open in browser**, **Copy link address** or **Edit link address**. Edit selects the address so you can type over it. For a Markdown reference, changing the definition updates every link that uses it.
 
 ## Bookmarks and saved excerpts
@@ -19,7 +21,7 @@ In Notes or Research, choose **+** beside a folder or section, then **Add web pa
 
 Write your own notes under **Observations**. **Open in browser** returns to the source. **Copy address** keeps the spelling you entered. Use **Edit sourceâ€¦** to change the address, details or quotation. Longhand saves the previous version in History first. If that fails, your changes stay in the dialog for you to retry. Rename the page in the binder to change its title.
 
-Project search and replacement cover the title and observations. The source and excerpt live in a comment on the first line of the Markdown file. If that line is damaged, you can edit the raw text or restore a previous version from History. Project search skips the body until you repair and reopen the page.
+Project search and replacement cover the title and observations. The source and excerpt live in a comment on the first line of the Markdown file. If that line is damaged, edit the raw text or open a previous version in History and copy the intact line. Project search skips the body until you repair and reopen the page.
 
 ## Attachments
 <!-- keywords: reference, recording, linked files -->

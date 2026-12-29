@@ -3,7 +3,7 @@ use std::ops::Range;
 
 use gpui_kit::component::input::InputHitArea;
 use gpui_kit::*;
-use pulldown_cmark::{Event, Parser, Tag};
+use longhand_core::markdown::{spans_with_web, web::Format};
 use super::SceneEditor;
 use longhand_core::note::bookmark::browser_url;
 #[cfg(test)] use longhand_core::note::bookmark::LIMIT;
@@ -11,140 +11,17 @@ use longhand_core::note::bookmark::browser_url;
 pub(super) struct Link {
     pub range: Range<usize>,
     address: Range<usize>,
+    target: std::sync::Arc<longhand_core::web::WebAddress>,
 }
 
-
-fn destination(text: &str, span: Range<usize>, dest: &str) -> Option<Range<usize>> {
-    browser_url(dest)?;
-    // The parser borrows literal destinations from the input. A label can
-    // contain the very same URL in an image or code span. Only offer editing
-    // when the parser identifies an exact source slice.
-    let start = dest.as_ptr().addr().checked_sub(text.as_ptr().addr())?;
-    let end = start.checked_add(dest.len())?;
-    (span.start <= start && end <= span.end && text.get(start..end) == Some(dest))
-        .then_some(start..end)
-}
-
-pub(super) fn scan(text: &str) -> Vec<Link> {
-    let mut links = Vec::new();
-    let parser = Parser::new(text);
-    let mut skip = Vec::new();
-    let mut definitions = std::collections::HashMap::new();
-    for (_, def) in parser.reference_definitions().iter() {
-        skip.push(def.span.clone());
-        if let Some(address) = destination(text, def.span.clone(), &def.dest) {
-            definitions.insert(def.span.start, address.clone());
-            links.push(Link {
-                range: address.clone(),
-                address,
-            });
-        }
-    }
-    let mut events = parser.into_offset_iter();
-    let mut covered = 0;
-    while let Some((event, range)) = events.next() {
-        if range.start < covered {
-            continue;
-        }
-        if let Event::Start(Tag::Link { dest_url, id, .. }) = event {
-            let address = if id.is_empty() {
-                destination(text, range.clone(), &dest_url)
-            } else {
-                events
-                    .reference_definitions()
-                    .get(&id)
-                    .and_then(|def| definitions.get(&def.span.start))
-                    .cloned()
-            };
-            if let Some(address) = address {
-                links.push(Link {
-                    range: range.clone(),
-                    address,
-                });
-            }
-        } else if !matches!(
-            event,
-            Event::Code(_)
-                | Event::Start(Tag::CodeBlock(_) | Tag::Image { .. })
-                | Event::Html(_)
-                | Event::InlineHtml(_)
-        ) {
-            continue;
-        }
-        covered = range.end;
-        skip.push(range);
-    }
-    skip.sort_unstable_by_key(|r| r.start);
-    let mut start = 0;
-    let mut depth = 0;
-    for range in skip {
-        bare(text, start..range.start, &mut links, &mut depth);
-        start = start.max(range.end);
-    }
-    bare(text, start..text.len(), &mut links, &mut depth);
-    links.sort_unstable_by_key(|l| l.range.start);
-    links
-}
-
-// Unresolved reference labels (including after parser expansion exhaustion)
-// must never become bare links, even if they spell another address.
-fn bare(text: &str, range: Range<usize>, links: &mut Vec<Link>, depth: &mut usize) {
-    let Some(source) = text.get(range.clone()) else {
-        return;
-    };
-    let mut end = 0;
-    for (i, ch) in source.char_indices() {
-        if ch == '\n' && source.get(..i).is_some_and(|s| s.ends_with('\n')) {
-            *depth = 0;
-        }
-        if ch == '[' {
-            *depth += 1;
-        }
-        if ch == ']' {
-            *depth = depth.saturating_sub(1);
-        }
-        if *depth != 0 || i < end || !matches!(ch, 'h' | 'H') {
-            continue;
-        }
-        if source
-            .get(..i)
-            .and_then(|s| s.chars().next_back())
-            .is_some_and(|c| c.is_alphanumeric() || c == '_')
-        {
-            continue;
-        }
-        let Some(tail) = source.get(i..) else {
-            continue;
-        };
-        if ![7, 8].into_iter().any(|n| {
-            tail.get(..n).is_some_and(|s| {
-                s.eq_ignore_ascii_case("http://") || s.eq_ignore_ascii_case("https://")
-            })
-        }) {
-            continue;
-        }
-        let token = tail
-            .split(|c: char| c.is_whitespace() || "<>“”‘’\"[]".contains(c))
-            .next()
-            .unwrap_or_default();
-        end = i + token.len();
-        let mut raw = token.trim_end_matches(['.', ',', '!', '?', ':', ';', '\'', '}']);
-        let extra = raw
-            .matches(')')
-            .count()
-            .saturating_sub(raw.matches('(').count());
-        for _ in 0..extra {
-            raw = raw.strip_suffix(')').unwrap_or(raw);
-        }
-        if browser_url(raw).is_some() {
-            let start = range.start + i;
-            let address = start..start + raw.len();
-            links.push(Link {
-                range: address.clone(),
-                address,
-            });
-        }
-    }
+fn scan(text: &str, format: Format) -> (Vec<longhand_core::markdown::Span>, Vec<Link>) {
+    let (spans, input) = spans_with_web(text, format);
+    let links = input.editor_links(text).into_iter().map(|hit| Link {
+        range: hit.range,
+        address: hit.target.destination.clone(),
+        target: hit.target.address.clone(),
+    }).collect();
+    (spans, links)
 }
 
 #[derive(Clone, Debug, PartialEq, Action)]
@@ -156,8 +33,19 @@ pub(super) enum WebAction {
 }
 
 impl SceneEditor {
+    pub(super) fn scan_web(&mut self) {
+        let format = if matches!(self.kind, super::ProseKind::PlainText) {
+            Format::Literal
+        } else {
+            Format::Markdown
+        };
+        let (spans, links) = scan(&self.text, format);
+        self.spans = spans;
+        self.web = Some(links);
+    }
+
     pub(crate) fn enable_web_links(&mut self, cx: &mut Context<Self>) {
-        self.web = Some(scan(&self.text));
+        self.scan_web();
         self.restyle(cx);
     }
 
@@ -184,9 +72,7 @@ impl SceneEditor {
         let Some(link) = self.web_at(self.state.read(cx).selected_range().start) else {
             return;
         };
-        let Some(raw) = self.text.get(link.address.clone()) else {
-            return;
-        };
+        let raw = link.target.supplied();
         match action {
             WebAction::Open => {
                 if let Some(url) = browser_url(raw) {
@@ -214,7 +100,7 @@ impl SceneEditor {
             if glyph.is_empty() || !state.range_to_bounds(&glyph)?.contains(&position) {
                 return None;
             }
-            self.text.get(link.address.clone())
+            Some(link.target.supplied())
         })
     }
 
@@ -229,7 +115,11 @@ impl SceneEditor {
 
 #[cfg(test)]
 mod tests {
-    use super::{LIMIT, browser_url, scan};
+    use super::{LIMIT, browser_url};
+
+    fn scan(text: &str) -> Vec<super::Link> {
+        super::scan(text, super::Format::Markdown).1
+    }
 
     #[test]
     fn prose_and_markdown() {

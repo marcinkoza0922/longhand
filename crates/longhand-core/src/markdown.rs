@@ -10,6 +10,7 @@ use std::ops::Range;
 use pulldown_cmark::{Event, Options, Parser, Tag};
 
 pub mod images;
+pub mod web;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SpanKind {
@@ -39,14 +40,30 @@ pub struct Span {
 
 /// Styling spans for `text`, ordered by start offset.
 pub fn spans(text: &str) -> Vec<Span> {
+    collect_spans(text, None)
+}
+
+pub fn spans_with_web(text: &str, format: web::Format) -> (Vec<Span>, web::Input) {
+    let mut input = web::Input::new(format);
+    let spans = collect_spans(text, Some(&mut input));
+    (spans, input)
+}
+
+fn collect_spans(text: &str, mut web: Option<&mut web::Input>) -> Vec<Span> {
     let mut out = Vec::new();
     let mut push = |range: Range<usize>, kind| {
         if range.start < range.end {
             out.push(Span { range, kind });
         }
     };
-    let parser = Parser::new_ext(text, Options::ENABLE_FOOTNOTES).into_offset_iter();
-    for (event, range) in parser {
+    let mut parser = Parser::new_ext(text, Options::ENABLE_FOOTNOTES).into_offset_iter();
+    if let Some(input) = &mut web {
+        input.definitions(parser.reference_definitions());
+    }
+    while let Some((event, range)) = parser.next() {
+        if let Some(input) = &mut web {
+            input.record(text, &event, &range, parser.reference_definitions());
+        }
         match event {
             Event::Start(Tag::Emphasis) => {
                 push(range.clone(), SpanKind::Emphasis);

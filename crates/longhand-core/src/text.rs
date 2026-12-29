@@ -26,7 +26,23 @@ pub(crate) fn roman(mut number: usize) -> Option<String> {
 /// dash-joined words ("well—maybe") count once.
 pub fn word_count(text: &str) -> usize {
     let projected = crate::draft::projection::Projection::new(text);
-    strip_images_and_fences(&projected.text)
+    let text = projected.text.as_ref();
+    if text.is_ascii() && !text.contains("![") && !text.contains(":::") {
+        let mut count = 0;
+        let mut counted = false;
+        for byte in text.as_bytes() {
+            match byte {
+                b'\t'..=b'\r' | b' ' => counted = false,
+                b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' if !counted => {
+                    count += 1;
+                    counted = true;
+                }
+                _ => {}
+            }
+        }
+        return count;
+    }
+    strip_images_and_fences(text)
         .split_whitespace()
         .filter(|w| w.chars().any(char::is_alphanumeric))
         .count()

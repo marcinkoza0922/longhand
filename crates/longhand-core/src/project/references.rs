@@ -137,6 +137,11 @@ impl Project {
             .filter(|_| self.note(page).is_some())
             .ok_or_else(|| Error::Invalid("Choose an editable page".into()))?;
         self.check_note_on_disk(page)?;
+        for target in targets {
+            if self.pages().any(|(page, _)| ItemPath::from_note(page).as_ref() == Some(target)) {
+                return Err(Error::Invalid("Choose a reference file".into()));
+            }
+        }
         self.enable_item_links()?;
         let mut index = Index::read(self.root())?;
         let mut attachments = self.attachments(page)?;

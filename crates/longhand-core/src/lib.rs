@@ -64,6 +64,7 @@ pub mod templates;
 pub mod text;
 pub mod vcs;
 pub mod views;
+pub mod web;
 pub mod world;
 
 pub use error::{Error, Result};

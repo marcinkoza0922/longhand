@@ -41,7 +41,7 @@ struct Fields {
     attachments: Vec<Uuid>,
 }
 
-fn parse(file: &Path, original: String) -> Result<(Uuid, Record)> {
+pub(crate) fn parse(file: &Path, original: String) -> Result<(Uuid, Record)> {
     let invalid = || Error::Invalid(format!("Invalid item record {}", file.display()));
     let name = file
         .file_stem()

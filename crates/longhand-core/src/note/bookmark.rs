@@ -1,20 +1,9 @@
 //! Local web references. Keep the original header byte-for-byte across prose edits.
 use super::*;
 use url::Url;
-pub const LIMIT: usize = 8192;
+pub const LIMIT: usize = crate::web::MAX_ADDRESS_BYTES;
 pub fn browser_url(raw: &str) -> Option<Url> {
-    if raw.len() > LIMIT || raw.contains(|c: char| c.is_whitespace() || c.is_control() || c == '\\')
-    {
-        return None;
-    }
-    let (scheme, rest) = raw.split_once("://")?;
-    if !(scheme.eq_ignore_ascii_case("https") || scheme.eq_ignore_ascii_case("http"))
-        || rest.starts_with(['/', '?', '#'])
-    {
-        return None;
-    }
-    let url = Url::parse(raw).ok()?;
-    (url.has_host() && url.as_str().len() <= LIMIT).then_some(url)
+    crate::web::WebAddress::parse(raw).ok().map(|address| address.into_url())
 }
 
 const MARK: &str = "<!-- longhand-bookmark";
@@ -37,6 +26,10 @@ pub fn marked(text: &str) -> bool {
 }
 
 impl Note {
+    pub(crate) fn bookmark_header(&self) -> Option<&str> {
+        if let Body::Web(header, ..) = &self.body { Some(header) } else { None }
+    }
+
     pub fn bookmark(&self) -> Option<&Bookmark> {
         match &self.body {
             Body::Web(_, data, _) => Some(data),

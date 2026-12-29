@@ -65,9 +65,10 @@ impl SceneEditor {
         cx.notify();
         self.words = word_count(&self.text);
         if self.web.is_some() {
-            self.web = Some(super::web::scan(&self.text));
+            self.scan_web();
+        } else {
+            self.spans = markdown::spans(&self.text);
         }
-        self.spans = markdown::spans(&self.text);
         self.concealed = markdown::concealed_from_spans(&self.text, &self.spans);
         self.refresh_images(cx);
         let overrides = self.link_overrides();
