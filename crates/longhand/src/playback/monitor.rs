@@ -157,3 +157,38 @@ fn check_video(sink: &str, source: &Path) -> anyhow::Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn embedded_covers() {
+    let Some(folder) = std::env::var_os("LONGHAND_PLAYBACK_FIXTURES") else {
+        return;
+    };
+    let root = tempfile::tempdir().unwrap();
+    std::fs::create_dir(root.path().join("research")).unwrap();
+    for ext in ["mp3", "m4a", "flac", "ogg"] {
+        let source = Path::new(&folder).join(format!("cover.{ext}"));
+        if !source.exists() {
+            continue;
+        }
+        let path = format!("research/cover.{ext}");
+        std::fs::copy(source, root.path().join(&path)).unwrap();
+        let session = Session::start(root.path().into(), path, Default::default());
+        let start = Instant::now();
+        loop {
+            thread::sleep(Duration::from_millis(20));
+            let s = session.state();
+            assert!(s.error.is_none(), "{ext} {:?}", s.error);
+            assert!(start.elapsed() < Duration::from_secs(15));
+            if s.ready() {
+                assert!(!s.has_video);
+                let (w, h, bytes) = s
+                    .frame
+                    .as_ref()
+                    .unwrap_or_else(|| panic!("missing cover for {ext}"));
+                assert!(*w <= 512 && *h <= 512);
+                assert_eq!(bytes.len() as u32, w * h * 4);
+                break;
+            }
+        }
+    }
+}

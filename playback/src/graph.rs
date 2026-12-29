@@ -91,12 +91,22 @@ impl Tracks {
     }
 }
 
+fn has_id3() -> bool {
+    use std::os::unix::fs::FileExt;
+    let mut magic = [0; 3];
+    std::fs::File::open("/proc/self/fd/0")
+        .and_then(|f| f.read_exact_at(&mut magic, 0))
+        .is_ok()
+        && magic == *b"ID3"
+}
+
 pub fn open(ext: &str) -> Result<(gst::Pipeline, Tracks)> {
     let demux = match ext {
         "mp4" | "m4a" => "qtdemux",
         "webm" => "matroskademux",
         "ogg" => "oggdemux",
         "wav" => "wavparse ! audio/x-raw",
+        "mp3" if has_id3() => "id3demux ! mpegaudioparse ! audio/mpeg,layer=3 ! mpg123audiodec",
         "mp3" => "mpegaudioparse ! audio/mpeg,layer=3 ! mpg123audiodec",
         "flac" => "flacparse ! flacdec",
         _ => bail!("Unsupported recording format"),
@@ -190,6 +200,7 @@ pub fn check() -> Result<()> {
         "videoscale",
         "videorate",
         "wavparse",
+        "id3demux",
         "mpegaudioparse",
         "mpg123audiodec",
         "flacparse",

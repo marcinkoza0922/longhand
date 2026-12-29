@@ -62,6 +62,9 @@ impl Device {
         let heard = audible(running, u64::try_from(data.len() / 8)?, latency)?;
         let mut state = s.lock();
         if state.command.seq == seq {
+            if !state.has_video && state.visible {
+                state.waveform.push(&data);
+            }
             state.feedback = Some((cycle, heard, Instant::now()));
         }
         Ok(())

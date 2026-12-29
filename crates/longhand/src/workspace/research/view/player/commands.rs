@@ -102,3 +102,23 @@ impl Workspace {
         }
     }
 }
+impl ResearchView {
+    pub(in crate::workspace::research::view) fn player_key(
+        &mut self,
+        e: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.focus.is_focused(window) || e.keystroke.modifiers.modified() {
+            return;
+        }
+        let key = e.keystroke.key.as_str();
+        if matches!(
+            key,
+            "space" | "left" | "right" | "home" | "end" | "g" | "m" | "a" | "i" | "o" | "escape"
+        ) {
+            self.transport(key, window, cx);
+            cx.stop_propagation();
+        }
+    }
+}

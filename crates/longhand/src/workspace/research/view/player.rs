@@ -15,10 +15,11 @@ use std::{
 };
 mod commands;
 mod marks;
+mod options;
 mod surface;
-mod transcripts;
 #[cfg(all(test, target_os = "linux"))]
 mod tests;
+mod transcripts;
 
 pub(super) struct Player {
     request: Uuid,
@@ -239,7 +240,10 @@ impl ResearchView {
                 .ok()
                 .flatten();
             // Restoring a saved position can itself issue a seek.
-            let pending = p.pending_mark.take().filter(|(_, seq)| *seq == s.command_sequence());
+            let pending = p
+                .pending_mark
+                .take()
+                .filter(|(_, seq)| *seq == s.command_sequence());
             if let Some(resume) = state.and_then(|t| Resume::deserialize(t).ok()) {
                 p.resume = s.restore(resume);
             }
@@ -306,24 +310,6 @@ impl ResearchView {
             })
             .ok();
     }
-    pub(super) fn player_key(
-        &mut self,
-        e: &KeyDownEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if !self.focus.is_focused(window) || e.keystroke.modifiers.modified() {
-            return;
-        }
-        let key = e.keystroke.key.as_str();
-        if matches!(
-            key,
-            "space" | "left" | "right" | "home" | "end" | "g" | "m" | "a" | "i" | "o" | "escape"
-        ) {
-            self.transport(key, window, cx);
-            cx.stop_propagation();
-        }
-    }
     fn transport(&mut self, k: &str, window: &mut Window, cx: &mut Context<Self>) {
         let captured = self
             .player
@@ -352,6 +338,9 @@ impl ResearchView {
                 cx.write_to_clipboard(ClipboardItem::new_string(text));
             }
             return;
+        }
+        if k == "visualizer" {
+            return self.toggle_visualizer(cx);
         }
         if k == "load" {
             return self.load_recording(true, cx);
@@ -470,9 +459,10 @@ impl ResearchView {
             p.marks = Ok(marks);
             p.selected = Some(key.clone());
             p.line = None;
-            p.pending_mark = p.verified.is_none().then(|| {
-                (key, p.state().map_or(0, |s| s.command_sequence()))
-            });
+            p.pending_mark = p
+                .verified
+                .is_none()
+                .then(|| (key, p.state().map_or(0, |s| s.command_sequence())));
             if let Some(mut s) = p.state()
                 && let Some(m) = p.current()
                 && s.digest

@@ -427,6 +427,12 @@ Select a recording in Notes or Research to load it paused. Press **Enter**
 to focus the player or **Ctrl+Enter** to keep the draft beside it.
 After reopening a project or returning with Back, choose **Load recording**.
 
+For audio recordings, Longhand shows embedded JPEG or PNG album art
+when available. The visualizer shows the last two seconds of sound as
+you listen. Choose **More… › Hide visualizer** or **More… › Show visualizer**.
+Longhand remembers the choice for this project on this device. With
+reduced motion enabled, the visualizer starts hidden.
+
 Click the video to play or pause it. A translucent play symbol appears
 when paused. Use **−** and **+** beside **Volume** to change the level
 by five percentage points, or click **Volume** to enter a value from

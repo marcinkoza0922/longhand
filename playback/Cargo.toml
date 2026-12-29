@@ -10,6 +10,7 @@ publish = false
 
 [dependencies]
 anyhow = "1"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 blake3 = "1"
 gst = { package = "gstreamer", version = "0.25", features = ["v1_22"] }
 gstreamer-app = { version = "0.25", features = ["v1_22"] }

@@ -43,7 +43,12 @@ impl ResearchView {
         let playing = s.is_some_and(playback::State::playing);
         let muted = cx.theme().muted_foreground;
         let mut content = v_flex().gap_2().min_w_0().min_h_full().text_sm();
-        if let Some(frame) = &p.frame {
+        let audio = s.filter(|s| s.ready() && !s.has_video);
+        if let Some(audio) = audio {
+            content = content
+                .justify_center()
+                .child(self.audio_picture(p, audio, cx));
+        } else if let Some(frame) = &p.frame {
             let native = frame
                 .size(0)
                 .map(|d| px(f32::lossy_from(u32::from(d)) / window.scale_factor()));
@@ -321,7 +326,15 @@ impl ResearchView {
             .flex_1()
             .min_h_0()
             .overflow_y_scrollbar()
-            .child(content)
+            .child(if audio.is_some() {
+                h_flex()
+                    .min_h_full()
+                    .justify_center()
+                    .child(content.w_full().max_w(px(560.)))
+                    .into_any_element()
+            } else {
+                content.into_any_element()
+            })
             .into_any_element()
     }
     fn finish_drag(&mut self, e: &MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
@@ -335,165 +348,69 @@ impl ResearchView {
             cx.notify();
         }
     }
-    pub(super) fn options(&self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(p) = &self.player else { return };
-        let mut options = vec![];
-        if let Some(s) = p.state().filter(|s| s.ready()) {
-            options.push(("Go to time…", "g"));
-            if s.has_audio {
-                options.push(("Volume…", "volume"));
-            }
-            options.push(("Speed…", "speed"));
-            if p.frame.is_some() {
-                options.push((
-                    if p.original_size {
-                        "Fit video to pane"
-                    } else {
-                        "Original video size"
-                    },
-                    "size",
-                ));
-            }
-            if !s.labels.is_empty() || p.text.is_some() {
-                options.push(("Subtitles…", "subtitles"))
-            }
-            if p.marks.is_ok() {
-                options.push(("Add observation…", "a"));
-                if p.start.is_some() {
-                    options.extend([("End range…", "o"), ("Cancel range", "cancel")])
-                } else {
-                    options.push(("Start range", "i"))
-                }
-            }
-            if s.digest.is_some() {
-                options.push(("Import transcript…", "import"))
-            }
-        }
-        if p.current().is_some() {
-            options.extend([
-                ("Edit observation…", "edit"),
-                ("Remove observation…", "remove"),
-            ])
-        }
-        if p.text.is_some() {
-            options.push(("Remove transcript…", "forget"))
-        }
-        let view = cx.entity().downgrade();
-        Picker::open(
-            "Recording actions",
-            options
-                .iter()
-                .map(|(name, k)| {
-                    PickerItem::new(*name).detail(if k.len() == 1 {
-                        k.to_uppercase()
-                    } else {
-                        String::new()
-                    })
-                })
-                .collect(),
-            move |i, w, cx| {
-                if let Some((_, key)) = options.get(i) {
-                    view.update(cx, |v, cx| v.transport(key, w, cx)).ok();
-                }
-            },
-            window,
-            cx,
-        );
+}
+
+impl ResearchView {
+    pub(super) fn visualizer(&self, cx: &App) -> bool {
+        self.workspace
+            .read_with(cx, |ws, cx| {
+                ws.view_states
+                    .get("playback")
+                    .and_then(|t| t.get("visualizer")?.as_bool())
+                    .unwrap_or_else(|| !cx.reduce_motion())
+            })
+            .unwrap_or(false)
     }
-    pub(super) fn choose_option(&self, speed: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(p) = &self.player else { return };
-        let Some(s) = p.state() else { return };
-        let mut items = vec![];
-        if speed {
-            items.extend(
-                playback::RATES.map(|n| PickerItem::new(format!("{}×", f32::from(n) / 100.))),
-            )
-        } else {
-            items.push(PickerItem::new("Off"));
-            items.extend(s.labels.iter().cloned().map(PickerItem::new));
-            if let Some(t) = &p.text
-                && Some(&t.transcript.digest) == s.digest.as_ref()
-            {
-                items.push(PickerItem::new(t.transcript.title.clone()))
-            }
-        }
-        let count = s.labels.len();
-        let view = cx.entity().downgrade();
-        Picker::open(
-            if speed { "Speed" } else { "Subtitles" },
-            items,
-            move |i, _, cx| {
-                view.update(cx, |v, cx| {
-                    if let Some(p) = &mut v.player {
-                        if speed {
-                            if let Some(rate) = playback::RATES.get(i)
-                                && let Some(mut s) = p.state()
-                            {
-                                s.speed(*rate)
-                            }
-                        } else {
-                            p.subtitle = if i > count {
-                                Some(usize::MAX)
-                            } else {
-                                i.checked_sub(1)
-                            }
-                        }
-                        cx.notify()
-                    }
-                })
-                .ok();
-            },
-            window,
-            cx,
-        );
-    }
-    pub(super) fn number(&self, volume: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(s) = self.player.as_ref().and_then(Player::state) else {
-            return;
-        };
-        let (title, detail, value) = if volume {
-            ("Volume", "Volume (%) *", s.volume.to_string())
-        } else {
-            ("Go to time", "Time *", time(s.position()))
-        };
-        let view = cx.entity().downgrade();
+
+    pub(super) fn toggle_visualizer(&self, cx: &mut Context<Self>) {
+        let enabled = !self.visualizer(cx);
         self.workspace
             .update(cx, |ws, cx| {
-                ws.prompt(
-                    title,
-                    detail,
-                    value,
-                    "Apply",
-                    move |_, value, _, cx| {
-                        view.update(cx, |v, cx| {
-                            let mut s = v
-                                .player
-                                .as_ref()
-                                .and_then(Player::state)
-                                .ok_or("Recording closed.")?;
-                            if volume {
-                                let volume = value
-                                    .trim()
-                                    .parse::<u8>()
-                                    .ok()
-                                    .filter(|n| *n <= 100)
-                                    .ok_or("Enter a percentage from 0 to 100.")?;
-                                s.set_volume(volume);
-                            } else {
-                                let at = parse_time(&value, s.duration)
-                                    .ok_or("Enter a time within the recording.")?;
-                                let play = s.playing();
-                                s.seek(at, play)
-                            }
-                            cx.notify();
-                            Ok(())
-                        })
-                        .map_err(|e| e.to_string())?
-                    },
-                    window,
-                    cx,
-                )
+                ws.view_states
+                    .entry("playback".into())
+                    .or_default()
+                    .insert("visualizer".into(), enabled.into());
+                let workspace = cx.entity().downgrade();
+                cx.defer(move |cx| {
+                    workspace
+                        .read_with(cx, |ws, cx| ws.persist_ui_state(cx))
+                        .ok();
+                });
+                cx.notify();
             })
             .ok();
+        cx.notify();
+    }
+
+    fn audio_picture(&self, p: &Player, state: &playback::State, cx: &App) -> impl IntoElement {
+        v_flex()
+            .items_center()
+            .gap_2()
+            .when_some(p.frame.clone(), |el, cover| {
+                el.child(
+                    div()
+                        .debug_selector(|| "album-cover".into())
+                        .w_full()
+                        .h(px(208.))
+                        .child(img(cover).size_full().object_fit(ObjectFit::Contain)),
+                )
+            })
+            .when(self.visualizer(cx), |el| {
+                el.child(h_flex().h_10().w_full().max_w(px(272.)).gap_1().when(
+                    state.playing(),
+                    |bars| {
+                        bars.debug_selector(|| "audio-waveform".into()).children(
+                            state.waveform.peaks.iter().map(|peak| {
+                                div()
+                                    .flex_1()
+                                    .min_h(px(2.))
+                                    .h(relative(*peak))
+                                    .rounded_full()
+                                    .bg(cx.theme().primary)
+                            }),
+                        )
+                    },
+                ))
+            })
     }
 }

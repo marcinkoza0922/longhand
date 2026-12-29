@@ -7,7 +7,12 @@ applying saved state.
 ## Implementation status
 
 Build the optional helper with the [editor build instructions](../../../../README.md).
-The LH2 protocol carries PCM running times and audio clock feedback.
+The LH3 protocol carries PCM running times, audio clock feedback and an
+optional cover before the ready message. For audio-only recordings, read
+embedded JPEG or PNG tags inside the helper (including ID3 for MP3). Cap
+encoded art at 8 MiB and each axis at 4096 pixels. Send one BGRA thumbnail
+up to 512 × 512. Ignore unreadable art. Compute waveform peaks from decoded
+stereo samples over 62.5 ms windows.
 A trusted instance of the helper in `--output` mode accepts only validated
 PCM from the editor. It uses the PulseAudio simple API, including on
 PipeWire. The decoder stays isolated. The editor subtracts measured

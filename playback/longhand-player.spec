@@ -1,7 +1,7 @@
 # Package the binary built with playback/Cargo.lock on the target distribution.
 Name: longhand-player
 Version: 0.1.0
-Release: 2%{?dist}
+Release: 3%{?dist}
 Summary: Optional audio and video playback for Longhand
 License: Apache-2.0
 Source0: longhand-player

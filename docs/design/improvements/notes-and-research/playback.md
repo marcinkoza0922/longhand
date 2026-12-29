@@ -15,6 +15,12 @@ streaming or automatic transcription.
 
 ## 1. Listen beside the draft
 
+Center the audio player as a group in the pane. Show embedded album art
+above the controls and a rolling waveform during playback. Reserve its
+space on pause so the controls stay put. Offer **Hide visualizer** and
+**Show visualizer** under **More…**. Remember the choice per project on
+this device and default to hidden with reduced motion.
+
 Selecting a recording in the binder loads it paused. Enter focuses it and
 Ctrl+Enter opens it beside the draft. Keep the title and file actions.
 Center the five-second skip icons around Play, Pause or Replay. Center

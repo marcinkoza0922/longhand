@@ -1,5 +1,6 @@
 //! Isolated Linux playback worker. The parent owns audio output and file grants.
 #![forbid(unsafe_code)]
+mod cover;
 mod graph;
 mod output;
 use anyhow::{Context, Result, bail, ensure};
@@ -52,7 +53,7 @@ fn run() -> Result<()> {
         },
     )?;
     let socket = UnixStream::from(rustix::io::dup(io::stdin())?);
-    println!("LH2");
+    println!("LH3");
     let mut space = [MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(1))];
     let mut control = RecvAncillaryBuffer::new(&mut space);
     let mut token = [0];
@@ -130,6 +131,12 @@ fn drive(p: &gst::Pipeline, t: graph::Tracks, rx: mpsc::Receiver<String>) -> Res
         .context("Unknown recording duration")?
         .mseconds();
     ensure!(duration > 0, "Empty recording");
+    if t.video.is_none()
+        && let Some(art) = t.audio.as_ref().and_then(cover::read)
+    {
+        println!("cover {} {}", art.width(), art.height());
+        io::stdout().write_all(art.as_raw())?;
+    }
     seek(p, 0, 1., None)?;
     println!(
         "ready {duration} {} {} {}",

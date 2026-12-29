@@ -153,3 +153,55 @@ fn single_click_loads_a_restored_recording_paused(cx: &mut gpui::TestAppContext)
         );
     });
 }
+
+#[gpui::test]
+fn audio_centers_cover_and_controls_and_toggles_live_peaks(cx: &mut gpui::TestAppContext) {
+    use gpui::{px, size};
+    let (_dir, root, workspace, cx) = setup_with_root(cx);
+    cx.update(|_, cx| cx.set_reduce_motion(false));
+    let path = "research/interview.mp3";
+    std::fs::write(root.join(path), "audio").unwrap();
+    let view = workspace.update_in(cx, |ws, window, cx| {
+        ws.refresh_from_disk(window, cx);
+        ws.open_research(path.into(), false, window, cx);
+        let Doc::Research(view) = &ws.pane.open.as_ref().unwrap().doc else {
+            panic!("audio")
+        };
+        view.clone()
+    });
+    view.update(cx, |v, cx| {
+        v.fixture_clock(0, cx);
+        v.player.as_ref().unwrap().state().unwrap().frame = Some((80, 80, vec![0; 80 * 80 * 4]));
+        v.tick(cx);
+        cx.notify();
+    });
+    for width in [1600., 700.] {
+        cx.simulate_resize(size(px(width), px(800.)));
+        cx.run_until_parked();
+        let surface = cx.debug_bounds("recording-surface").unwrap();
+        let cover = cx.debug_bounds("album-cover").unwrap();
+        let play = cx.debug_bounds("recording-space").unwrap();
+        assert!((cover.center().x - surface.center().x).abs() <= px(1.));
+        assert!((play.center().x - surface.center().x).abs() <= px(1.));
+        assert!(
+            cover.top() > surface.top() + px(60.),
+            "{cover:?} {surface:?}"
+        );
+        assert!(cx.debug_bounds("video-picture").is_none());
+    }
+    let play = cx.debug_bounds("recording-space").unwrap();
+    assert!(cx.debug_bounds("audio-waveform").is_none());
+    for (key, visible) in [
+        ("space", true),
+        ("visualizer", false),
+        ("visualizer", true),
+        ("space", false),
+    ] {
+        view.update_in(cx, |v, w, cx| v.transport(key, w, cx));
+        cx.run_until_parked();
+        assert_eq!(cx.debug_bounds("audio-waveform").is_some(), visible);
+        if visible {
+            assert_eq!(cx.debug_bounds("recording-space").unwrap(), play);
+        }
+    }
+}

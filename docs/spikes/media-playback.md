@@ -152,6 +152,14 @@ ffmpeg -i test.mp4 -c:v copy -c:a libmp3lame mp3.mp4
 ffmpeg -i test.mp4 -c:v libvpx-vp9 -c:a libvorbis vorbis.webm
 ```
 
+The separate `embedded_covers` test checks any `cover.mp3`, `cover.m4a`,
+`cover.flac` or `cover.ogg` in the same directory. Embed a JPEG or PNG
+in each. For example, create an MP3 with a cover using
+
+```sh
+ffmpeg -i test.mp4 -i cover.jpg -map 0:a -map 1:v -c:v copy -disposition:v attached_pic cover.mp3
+```
+
 From the repository root with the helper built as above, run
 
 ```sh
