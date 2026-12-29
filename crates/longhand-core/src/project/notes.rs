@@ -187,7 +187,13 @@ impl Project {
         if keep && !raw {
             return self.overwrite_note(path, None, text);
         }
-        let edited = if raw { Note::parse(path, text) } else { base.edited(None, text)? };
+        let edited = if raw && base.has_web_block() {
+            Note::reparse_repair(path, text)
+        } else if raw {
+            Note::parse(path, text)
+        } else {
+            base.edited(None, text)?
+        };
         let before = base.to_text();
         if edited.to_text() == before && !keep {
             return Ok(());

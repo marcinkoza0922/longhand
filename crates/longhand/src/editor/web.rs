@@ -16,7 +16,7 @@ pub(super) struct Analysis {
     pub(super) pointer: Option<Point<Pixels>>,
     revision: u64,
     running: bool,
-    pending: Option<SharedString>,
+    pending: Option<(SharedString, Option<web::Input>)>,
     hits: std::sync::Arc<[Occurrence]>,
     // A backspace or undo can return to an identical buffer. Keep only
     // completed scans and require byte equality before reusing any ranges.
@@ -35,7 +35,7 @@ impl SceneEditor {
     pub(crate) fn enable_web(&mut self, workspace: Option<Origin>, cx: &mut Context<Self>) {
         self.web.get_or_insert_default().workspace = workspace;
         self.web.get_or_insert_default().editor = Some(cx.entity_id());
-        self.scan_web(cx);
+        self.scan_web(None, cx);
     }
 
     pub(crate) fn suspend_web(&mut self, cx: &mut Context<Self>) {
@@ -49,7 +49,14 @@ impl SceneEditor {
         }
     }
 
-    pub(super) fn scan_web(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn web_format(&self) -> Format {
+        match self.kind {
+            ProseKind::Formatted => Format::Markdown,
+            ProseKind::PlainText => Format::Literal,
+        }
+    }
+
+    pub(super) fn scan_web(&mut self, input: Option<web::Input>, cx: &mut Context<Self>) {
         if self.repairing_page {
             return;
         }
@@ -63,7 +70,7 @@ impl SceneEditor {
             self.update_web_window(cx);
             return;
         }
-        web.pending = Some(self.text.clone());
+        web.pending = Some((self.text.clone(), input));
         self.start_web_scan(cx);
     }
 
@@ -72,19 +79,19 @@ impl SceneEditor {
         if web.running {
             return;
         }
-        let Some(text) = web.pending.take() else { return };
+        let Some((text, input)) = web.pending.take() else { return };
         web.running = true;
         #[cfg(test)]
         {
             web.scans += 1;
         }
         let revision = web.revision;
-        let format = match self.kind {
-            ProseKind::Formatted => Format::Markdown,
-            ProseKind::PlainText => Format::Literal,
-        };
+        let format = self.web_format();
         let task = cx.background_spawn(async move {
-            let hits = web::occurrences(&text, format);
+            let hits = match input {
+                Some(input) => input.resolve(&text),
+                None => web::occurrences(&text, format),
+            };
             (text, std::sync::Arc::<[Occurrence]>::from(hits))
         });
         cx.spawn(async move |this, cx| {
@@ -128,7 +135,7 @@ impl SceneEditor {
                 && visible.end <= web.painted.end {
                 return false;
             }
-            first.saturating_sub(128)..(visible.end + 128).min(hits.len())
+            first.saturating_sub(32)..(visible.end + 32).min(hits.len())
         };
         if range == web.painted {
             return false;

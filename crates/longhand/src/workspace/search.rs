@@ -156,7 +156,9 @@ impl Workspace {
                 let mut doc = SearchDoc::note(&self.project, path, fields.as_ref(), &prose);
                 if let super::doc::NoteDoc::Text(editor) = note {
                     let body = editor.read(cx);
-                    if !body.repairing_page {
+                    if body.repairing_page {
+                        doc.protected_end = longhand_core::note::web::repair_header_end(&prose);
+                    } else {
                         doc = doc.with_bookmark(body.page_base.as_ref().and_then(|base| base.bookmark()));
                     }
                 }

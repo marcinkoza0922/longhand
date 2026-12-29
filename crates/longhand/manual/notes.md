@@ -70,7 +70,7 @@ Scroll through the full passage and select text in the quotation or the saved ad
 
 From the passage, press Tab twice to reach **Copy excerpt**. Press Enter to copy the full passage as plain text. Tab again for **Copy web address** and once more for **Open in browser…**. These use the excerpt’s saved address. The page controls use the current source. For a link in your observations, use the link’s own menu.
 
-Press Tab once more for **Delete excerpt…**, or choose it from **Edit** with the passage open. Check the preview and saved address. Press Escape or choose **Cancel** to keep it. Choose **Delete excerpt** to remove just that capture, even if another passage has identical wording. The inspector selects the next excerpt, or the previous one if you deleted the last. With none left, focus returns to your observations.
+Press Tab once more for **Delete excerpt…**, or choose it from **Edit** with the passage open. Check the preview and saved address. **Cancel** has focus. Press Escape or Enter to keep the excerpt. Press Tab then Enter to choose **Delete excerpt** and remove just that capture, even if another passage has identical wording. The inspector selects the next excerpt, or the previous one if you deleted the last. With none left, focus returns to your observations.
 
 Longhand saves your observations and checks the complete previous page in [History](files.md#history) first. If the checkpoint fails, fix the problem and retry in the dialog. If the page changed or Longhand couldn’t verify the save, copy any unsaved observations, reload and check **Show excerpts** before trying again.
 

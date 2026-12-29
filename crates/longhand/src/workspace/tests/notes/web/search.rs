@@ -285,6 +285,68 @@ fn bookmark_search_counts_beyond_the_display_limit(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn bookmark_search_invalidates_source_after_publication(cx: &mut TestAppContext) {
+    let raw = excerpts::fixture(1, "Tide");
+    let (_dir, root, ws, cx) = setup(&[("map.md", &raw)], cx);
+    open_item(&ws, note("map.md"), cx);
+    for (url, author) in [("https://current.test", "Ada"), ("https://port.test", "Ada")] {
+        find(&ws, "current.test", false, cx);
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("source-details").is_some());
+        run(crate::workspace::notes::EditBookmarkSource, cx);
+        cx.simulate_keystrokes("ctrl-a");
+        cx.simulate_input(url);
+        cx.simulate_keystrokes("tab ctrl-a");
+        cx.simulate_input(author);
+        source::click("save-web-source", cx);
+        assert!(!ws.read_with(cx, |ws, _| ws.panels.excerpts.has_source_match()));
+        let saved = read(&root, "notes/map.md");
+        assert!(saved.contains(url) && saved.contains(author));
+    }
+}
+
+#[gpui::test]
+fn bookmark_search_protects_edited_opening_fences(cx: &mut TestAppContext) {
+    let raw = "```longhand-web-v1\n{\"url\":\"https://harbor.test\"}\n{\"text\":\"Harbor\"}\n```\nHarbor";
+    let (_dir, root, ws, cx) = setup(&[("map.md", raw)], cx);
+    let research = root.join("research/map.md");
+    fs::create_dir_all(research.parent().unwrap()).unwrap();
+    fs::write(&research, raw).unwrap();
+    refresh(&ws, cx);
+    open_item(&ws, note("map.md"), cx);
+    let broken = raw.strip_prefix('`').unwrap();
+    cx.write_to_clipboard(gpui::ClipboardItem::new_string(broken.into()));
+    cx.simulate_keystrokes("ctrl-a ctrl-v");
+    cx.run_until_parked();
+    let side = BinderRef::Note(NotePath::page_path("research/map.md").unwrap());
+    ws.update_in(cx, |ws, window, cx| ws.open_to_side(side, window, cx));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("ctrl-a ctrl-v");
+    cx.run_until_parked();
+    find(&ws, "Harbor", true, cx);
+    ws.update_in(cx, |ws, window, cx| {
+        ws.search.panel.update(cx, |panel, cx| {
+            panel.set_show_replace(true, cx);
+            panel.set_areas(SearchIn::ALL, cx);
+        });
+        let corpus = ws.search_corpus(SearchIn::ALL, true, cx);
+        for path in ["notes/map.md", "research/map.md"] {
+            let doc = corpus.doc(&DocRef::Note(path.into())).unwrap();
+            assert_eq!(doc.text(&Field::Prose), Some(broken));
+            assert_eq!(doc.protected_end, broken.len() - "Harbor".len());
+        }
+        assert_eq!(ws.replacement_title(cx).as_deref(), Some("Replace 2 matches in 2 documents?"));
+        ws.replace_all(window, cx);
+    });
+    cx.run_until_parked();
+    let expected = broken.strip_suffix("Harbor").unwrap().to_owned() + "Port";
+    for path in ["notes/map.md", "research/map.md"] {
+        assert_eq!(read(&root, path), expected);
+    }
+}
+
+#[gpui::test]
 fn bookmark_search_switches_from_raw_to_fields_on_reopen(cx: &mut TestAppContext) {
     let raw = "```longhand-web-v99\nHarbor";
     let (_dir, root, ws, cx) = setup(&[("a.md", raw), ("b.md", "Other")], cx);

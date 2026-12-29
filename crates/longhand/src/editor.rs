@@ -427,7 +427,7 @@ impl SceneEditor {
     /// writer left it, but with no hover card, and in the mode a document
     /// opens in. Draws everything anew, since the theme may have changed.
     pub fn resume(&mut self, cx: &mut Context<Self>) {
-        self.scan_web(cx);
+        self.scan_web(None, cx);
         if self.suggesting() && self.typed_change(true, cx).is_none() {
             self.set_suggesting(None, cx);
         }

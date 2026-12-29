@@ -50,7 +50,7 @@ fn bookmark_delete_selection_and_cancel(cx: &mut TestAppContext) {
         assert!(cx.debug_bounds("delete-preview").is_some());
         keys("escape", cx);
         run(DeleteExcerpt, cx);
-        click("cancel-delete", cx);
+        keys("enter", cx);
         assert_eq!(read(&root, name), file);
         assert_eq!(ids(&ws, cx), original);
         assert!(cx.debug_bounds("excerpt-detail").is_some());
@@ -65,7 +65,7 @@ fn bookmark_delete_selection_and_cancel(cx: &mut TestAppContext) {
             }
             let before = ids(&ws, cx);
             click("excerpt-delete", cx);
-            click("delete-excerpt", cx);
+            keys("tab enter", cx);
             assert_eq!(
                 ids(&ws, cx),
                 before

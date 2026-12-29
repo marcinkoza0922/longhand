@@ -181,7 +181,12 @@ pub fn valid_access_date(date: &str) -> bool {
 
 /// A raw editor may still show the header after a repair, until reopen.
 pub fn raw_header_end(text: &str) -> usize {
-    if reserved(text) { boundary(text).unwrap_or(text.len()) } else { 0 }
+    if reserved(text) { repair_header_end(text) } else { 0 }
+}
+
+/// Once repair starts, the opening fence itself is editable.
+pub fn repair_header_end(text: &str) -> usize {
+    boundary(text).unwrap_or(text.len())
 }
 
 fn boundary(text: &str) -> Option<usize> {

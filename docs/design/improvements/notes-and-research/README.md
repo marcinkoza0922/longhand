@@ -123,8 +123,37 @@ most recent completed scans and reuses ranges only for identical bytes.
 An exact reversal also reuses word counts and Markdown styling. The
 editor keeps all targets available and supplies underlines near the
 viewport. Scrolling to the end and back kept the scan count at one.
-The repeated pair measures a warm cache. Individual keystroke latency
-and a sequence of unique edits remain unmeasured.
+The repeated pair measures a warm cache. The retained
+[`harbor_timings` test](../../../../crates/longhand/src/editor/tests/timings.rs)
+also measures each key separately and nine successive insertions. Use
+`LH_FIXTURE` with `plain`, `scene`, `links` or `adversarial`. Run each
+fixture in a separate process on both trees. For the baseline use
+`db6621ac` and omit only the web setup. The first frame uses direct
+dispatch because simulated keystrokes drain the background queue.
+The settled measurement includes that drain and another draw.
+
+The editor now collects link offsets during ordinary Markdown styling
+and resolves the addresses in the background. It uses the parser's
+unreported source gaps to exclude duplicate definitions and scans
+only the gaps between protected ranges for bare addresses. A smaller
+margin around the visible rows limits decoration work on navigation.
+
+Each cell below is the median of three alternating runs in milliseconds,
+baseline followed by revised. Each run took nine samples per key.
+
+| Fixture | Right | Left | x | Backspace | Unique first frame | Unique settled |
+| --- | --- | --- | --- | --- | --- | --- |
+| Plain | 3.3 / 3.2 | 3.3 / 3.2 | 3.9 / 3.4 | 3.9 / 3.4 | 4.0 / 3.7 | 5.6 / 7.1 |
+| Scene | 9.3 / 9.4 | 9.3 / 9.3 | 14.7 / 14.7 | 14.7 / 14.7 | 14.5 / 14.5 | 19.1 / 19.0 |
+| Inline | 5.4 / 6.2 | 5.4 / 6.1 | 89.9 / 18.8 | 91.3 / 20.1 | 88.3 / 96.3 | 90.4 / 141.4 |
+| References | 7.3 / 7.6 | 7.3 / 7.6 | 105.5 / 21.3 | 103.7 / 21.7 | 106.8 / 110.3 | 110.3 / 158.1 |
+
+The original separate pass took 227 ms for a unique inline edit.
+The shared pass reduced that to 141 ms settled. Navigation still
+costs up to 0.8 ms more per key. The viewport updates and underlines
+remain active during navigation. The first frame for unique edits
+still costs 8 ms more on inline links and 3.5 ms more on references.
+Waiting for the new address index adds about 45 ms after that frame.
 
 **Headless screenshots.** In Longhand Light, Longhand Dark and Github
 Dark High Contrast the excerpt detail showed the focused quotation,
@@ -160,8 +189,24 @@ without opening File. Standard, Helix and Vim found all three passages and
 opened Excerpt 2 by keyboard. Find on the page returned both earlier
 addresses for “harbor#map”. Vim repeated that search after restarting.
 The failing handler test exercised manual copy after a launcher error.
-The desktop tried another launcher, so a system with no URL handler
-remains unverified.
+The desktop tried another launcher. The subsequent X11 runs used a
+private display, an isolated executable path with Git and a recording
+`xdg-open`, and an unavailable application D-Bus address. Standard,
+Helix and Vim each created Island from the palette and confirmed
+`https://island.test/` once. In a separate run with only Git on the
+path, each preset edited the source, captured a passage, copied it
+into observations and confirmed the browser review. Copying the
+source afterward produced the supplied `https://port.test` in the
+saved observations. The clipboard started empty in the private session.
+The saved pages showed the earlier addresses and the new attribution.
+XTest input was unreliable under the virtual compositor. Direct X11
+key events reached the mapped Longhand window. Screenshots sometimes
+lagged the interaction, so the saved bytes and handler log supplied
+the evidence for the changes and handoffs.
+In all three presets, Escape kept the Island excerpt and Tab followed
+by Enter removed it. Each file retained its original source. The
+confirmation now focuses Cancel first and includes the delete button
+in keyboard navigation.
 
 ### Rules for both roots
 

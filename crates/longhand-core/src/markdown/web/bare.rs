@@ -8,47 +8,65 @@ pub(super) fn scan(text: &str, mut excluded: Vec<Range<usize>>, hits: &mut Vec<O
     // Even after pulldown exhausts its expansion budget, both labels must
     // remain inert. Each bracket enters and leaves the stack at most once.
     excluded.sort_unstable_by_key(|range| range.start);
-    let mut protected = excluded.iter().peekable();
-    let mut protected_until = 0;
     let mut labels = Vec::new();
     let mut stack = Vec::new();
-    for (offset, ch) in unescaped(text) {
-        while let Some(range) = protected.next_if(|range| range.start <= offset) {
-            protected_until = protected_until.max(range.end);
-        }
-        if offset < protected_until {
-            continue;
-        }
-        match ch {
-            '[' => stack.push(offset),
-            ']' => {
-                if let Some(start) = stack.pop() {
-                    labels.push(start..offset + 1);
+    let mut start = 0;
+    for range in excluded.iter().chain(std::iter::once(&(text.len()..text.len()))) {
+        if let Some(gap) = text.get(start..range.start) {
+            for (offset, ch) in unescaped(gap) {
+                match ch {
+                    '[' => stack.push(start + offset),
+                    ']' => {
+                        if let Some(open) = stack.pop() {
+                            labels.push(open..start + offset + 1);
+                        }
+                    }
+                    _ => {}
                 }
             }
-            _ => {}
         }
+        start = start.max(range.end);
     }
     labels.sort_unstable_by_key(|range| range.start);
     let mut labels = labels.into_iter().peekable();
-    let mut excluded = excluded.into_iter().peekable();
     let mut blocked_until = 0;
+    let mut start = 0;
+    for range in excluded.iter().chain(std::iter::once(&(text.len()..text.len()))) {
+        if let Some(gap) = text.get(start..range.start) {
+            scan_gap(text, start, gap, &mut labels, &mut blocked_until, hits);
+        }
+        start = start.max(range.end);
+    }
+}
+
+fn scan_gap(
+    text: &str,
+    base: usize,
+    gap: &str,
+    labels: &mut std::iter::Peekable<std::vec::IntoIter<Range<usize>>>,
+    blocked_until: &mut usize,
+    hits: &mut Vec<Occurrence>,
+) {
     let mut consumed = 0;
-    for (start, ch) in text.char_indices() {
-        if start < consumed || !matches!(ch, 'h' | 'H') {
+    let mut address_token = false;
+    for (offset, ch) in gap.char_indices() {
+        let start = base + offset;
+        if ch.is_whitespace() || ch.is_control() || matches!(ch, '"' | '\'' | '<' | '>' | '“' | '”' | '‘' | '’' | '«' | '»' | '‹' | '›' | '`') {
+            address_token = false;
+        } else if ch == ':' && text.get(start..).is_some_and(|rest| rest.starts_with("://")) {
+            address_token = true;
+        }
+        if address_token || start < consumed || !matches!(ch, 'h' | 'H') {
             continue;
         }
-        while let Some(range) = excluded.next_if(|range| range.start <= start) {
-            blocked_until = blocked_until.max(range.end);
-        }
+        // A label blocks a start, but brackets inside an address can be IPv6.
         while let Some(range) = labels.next_if(|range| range.start <= start) {
-            blocked_until = blocked_until.max(range.end);
+            *blocked_until = (*blocked_until).max(range.end);
         }
-        if start < blocked_until {
+        if start < *blocked_until {
             continue;
         }
-        let limit = excluded.peek().map_or(text.len(), |range| range.start);
-        let Some(rest) = text.get(start..limit) else {
+        let Some(rest) = gap.get(offset..) else {
             continue;
         };
         if !scheme(rest) || !boundary(text, start) {

@@ -4,7 +4,7 @@ use super::*;
 use crate::workspace::notes::bookmark::{Change, Origin};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::ButtonVariants as _;
-use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
+use gpui_kit::component::dialog::{DialogClose, DialogFooter};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use std::cell::Cell;
 
@@ -82,17 +82,22 @@ impl Workspace {
         });
         let owner = cx.weak_entity();
         let cancel = cx.focus_handle();
+        let delete = cx.focus_handle();
         let first = Cell::new(true);
         window.open_dialog(cx, move |dialog, window, cx| {
             if first.replace(false) {
                 cancel.focus(window, cx);
             }
             let (submit, owner) = (form.clone(), owner.clone());
+            let cancel_key = cancel.clone();
+            let confirm = submit.clone();
+            let workspace = owner.clone();
             dialog
                 .title("Delete excerpt?")
+                .close_button(false)
                 .child(form.clone())
                 .footer(
-                    DialogFooter::new()
+                    crate::sheet::tab_moves_focus(div().id("delete-actions")).child(DialogFooter::new()
                         .child(DialogClose::new().trigger(|button| {
                             button
                                 .track_focus(&cancel)
@@ -100,15 +105,22 @@ impl Workspace {
                                 .label("Cancel")
                         }))
                         .child(
-                            DialogAction::new().child(
-                                Button::new("delete-excerpt")
-                                    .debug_selector(|| "delete-excerpt".into())
-                                    .danger()
-                                    .label("Delete excerpt"),
-                            ),
-                        ),
+                            Button::new("delete-excerpt")
+                                .track_focus(&delete)
+                                .debug_selector(|| "delete-excerpt".into())
+                                .danger()
+                                .label("Delete excerpt")
+                                .on_click(move |_, window, cx| {
+                                    if workspace.update(cx, |ws, cx| ws.delete_excerpt(&confirm, window, cx)).unwrap_or(true) {
+                                        window.close_dialog(cx);
+                                    }
+                                }),
+                        )),
                 )
                 .on_ok(move |_, window, cx| {
+                    if cancel_key.is_focused(window) {
+                        return true;
+                    }
                     owner
                         .update(cx, |ws, cx| ws.delete_excerpt(&submit, window, cx))
                         .unwrap_or(true)

@@ -60,12 +60,12 @@ impl SceneEditor {
             let text = self.text(cx).into();
             std::mem::replace(&mut self.text, text)
         });
-        self.scan_web(cx);
         self.annotations.annotations.check_ignored(&longhand_core::review::TextSlot::Notes, &self.text);
         self.resolved_runs.take();
         self.toolbar_state = None;
         cx.notify();
-        self.refresh_prose(previous);
+        let input = self.refresh_prose(previous);
+        self.scan_web(input, cx);
         self.refresh_images(cx);
         let overrides = self.link_overrides();
         if let Some(links) = &mut self.links {
@@ -85,9 +85,8 @@ impl SceneEditor {
         cx.emit(SceneEditorEvent::Changed);
     }
 
-    fn refresh_prose(&mut self, previous: Option<SharedString>) {
-        // The web scan and the ordinary Markdown pass both parse the entire
-        // page. Reuse the preceding page's derived data on an exact reversal.
+    fn refresh_prose(&mut self, previous: Option<SharedString>) -> Option<markdown::web::Input> {
+        // Reuse the preceding page's derived data on an exact reversal.
         if let (Some(web), Some(text)) = (&mut self.web, previous) {
             let old = web.previous_prose.replace(Prose {
                 text,
@@ -99,12 +98,20 @@ impl SceneEditor {
                 self.words = old.words;
                 self.spans = old.spans;
                 self.concealed = old.concealed;
-                return;
+                return None;
             }
         }
         self.words = word_count(&self.text);
-        self.spans = markdown::spans(&self.text);
+        let input = if self.web.is_some() && !self.repairing_page {
+            let (spans, input) = markdown::spans_with_web(&self.text, self.web_format());
+            self.spans = spans;
+            Some(input)
+        } else {
+            self.spans = markdown::spans(&self.text);
+            None
+        };
         self.concealed = markdown::concealed_from_spans(&self.text, &self.spans);
+        input
     }
 
     /// Called whenever the state notifies: cursor moves, selection, focus.

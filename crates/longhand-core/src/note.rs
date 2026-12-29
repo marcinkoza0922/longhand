@@ -232,6 +232,14 @@ impl Note {
         Self { body: fields().map_or_else(|| Body::Text(text.to_owned()), |d| Body::Fields(Box::new(d))) }
     }
 
+    pub(crate) fn reparse_repair(path: &NotePath, text: &str) -> Self {
+        let parsed = Self::parse(path, text);
+        if parsed.has_web_block() {
+            return parsed;
+        }
+        Self { body: Body::Damaged(text.to_owned(), web::repair_header_end(text)) }
+    }
+
     fn web_body(text: &str) -> Self {
         let body = match Bookmark::read(text) {
             Ok((page, prose)) => Body::Web(Box::new(page), prose.to_owned()),
@@ -306,6 +314,7 @@ impl Note {
             (Body::Web(page, _), None) => Body::Web(page.clone(), prose.to_owned()),
             (Body::Literal(_), None) => Body::Literal(prose.to_owned()),
             (Body::Text(_) | Body::Damaged(..), None) if web::reserved(prose) => return Ok(Self::web_body(prose)),
+            (Body::Damaged(..), None) => Body::Damaged(prose.to_owned(), web::repair_header_end(prose)),
             (Body::Web(..) | Body::Damaged(..), Some(_)) => return Err(Error::Invalid(web::COPY_OBSERVATIONS.into())),
             (_, None) => Body::Text(prose.to_owned()),
             (Body::Text(_) | Body::Literal(_), Some(meta)) => return Self::with_meta(meta.clone(), prose),

@@ -58,6 +58,16 @@ fn offsets_and_shared_definitions() {
 }
 
 #[test]
+fn duplicate_definitions_and_embedded_addresses_are_inert() {
+    let text = "[h]: https://first.test\n[h]: https://second.test\n[H]:\n  <https://third.test>\n  \"https://title.test\"\n\n[h]\nftp://example.test/https://decoy.test/ custom://host?q=http://other.test\n(https://ok.test) “http://ok.test”";
+    for format in [Format::Markdown, Format::Literal] {
+        let hits = occurrences(text, format);
+        assert_eq!(sources(text, &hits), ["[h]", "https://ok.test", "http://ok.test"]);
+        assert_eq!(hits.first().unwrap().target.address.supplied(), "https://first.test");
+    }
+}
+
+#[test]
 fn bare_boundaries() {
     let text = "éhttps://bad.test xhttp://bad.test “https://example.test/harbor,” **HTTP://[::1]:80/a(b)?x=1&y=2** (https://example.test/a{b}]). https://example.test/harbor?!;: https://user@bad.test";
     let hits = occurrences(text, Format::Markdown);

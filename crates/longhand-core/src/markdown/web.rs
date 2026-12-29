@@ -45,132 +45,156 @@ pub struct Occurrence {
 }
 
 pub fn occurrences(text: &str, format: Format) -> Vec<Occurrence> {
-    let parser = Parser::new_ext(text, Options::ENABLE_FOOTNOTES);
-    let mut events = parser.into_offset_iter();
-    let mut excluded = Vec::new();
-    let mut targets = HashMap::new();
-    let mut addresses = HashMap::new();
-    for (_, def) in events.reference_definitions().iter() {
-        excluded.push(def.span.clone());
-        let Some(source) = text.get(def.span.clone()) else {
-            continue;
-        };
-        let Some((_, rest)) = source.split_once("]:") else {
-            continue;
-        };
-        let start = def.span.end - rest.len();
-        if let Some(target) = target(
-            &mut addresses,
-            text,
-            start..def.span.end,
-            &def.dest,
-            def.title.as_deref().unwrap_or_default(),
-        ) {
-            targets.insert(def.span.start, target);
+    let mut events = Parser::new_ext(text, Options::ENABLE_FOOTNOTES).into_offset_iter();
+    let mut input = Input::new(format);
+    input.definitions(events.reference_definitions());
+    while let Some((event, range)) = events.next() {
+        input.record(text, &event, &range, events.reference_definitions());
+    }
+    input.resolve(text)
+}
+
+/// Offset data from the styling pass. Reference uses retain only a definition
+/// key so an expanded destination is never copied for every occurrence.
+pub struct Input {
+    format: Format,
+    excluded: Vec<Range<usize>>,
+    definitions: Vec<(Range<usize>, String, String)>,
+    links: Vec<(Range<usize>, Link)>,
+    image_depth: usize,
+    visible_end: usize,
+}
+
+enum Link {
+    Inline(String, String),
+    Autolink(String),
+    Reference(usize),
+}
+
+impl Input {
+    pub(super) fn new(format: Format) -> Self {
+        Self {
+            format,
+            excluded: Vec::new(),
+            definitions: Vec::new(),
+            links: Vec::new(),
+            image_depth: 0,
+            visible_end: 0,
         }
     }
 
-    let mut hits = Vec::new();
-    let mut image_depth = 0;
-    while let Some((event, mut range)) = events.next() {
+    pub(super) fn definitions(&mut self, defs: &pulldown_cmark::RefDefs<'_>) {
+        for (_, def) in defs.iter() {
+            self.excluded.push(def.span.clone());
+            self.definitions.push((
+                def.span.clone(),
+                def.dest.to_string(),
+                def.title.as_deref().unwrap_or_default().to_owned(),
+            ));
+        }
+    }
+
+    pub(super) fn record(
+        &mut self,
+        text: &str,
+        event: &Event<'_>,
+        range: &Range<usize>,
+        defs: &pulldown_cmark::RefDefs<'_>,
+    ) {
+        // Pulldown skips definitions entirely, even duplicates discarded
+        // by the label map. Track gaps between successive leaf events.
+        if matches!(event, Event::Text(_) | Event::Code(_) | Event::Html(_) | Event::InlineHtml(_)
+            | Event::Start(Tag::CodeBlock(_) | Tag::HtmlBlock | Tag::Image { .. } | Tag::Link { .. })) {
+            self.exclude_gap(text, range.start);
+            self.visible_end = self.visible_end.max(range.end);
+        }
         match event {
             Event::Start(Tag::Image { .. }) => {
-                image_depth += 1;
-                excluded.push(range);
+                self.image_depth += 1;
+                self.excluded.push(range.clone());
             }
-            Event::End(TagEnd::Image) => image_depth -= 1,
-            Event::Start(Tag::Link {
-                link_type,
-                dest_url,
-                title,
-                id,
-            }) if image_depth == 0 => {
-                // Pulldown's collapsed offset ends at the first closing bracket.
-                if link_type == LinkType::Collapsed
+            Event::End(TagEnd::Image) => self.image_depth -= 1,
+            Event::Start(Tag::Link { link_type, dest_url, title, id }) if self.image_depth == 0 => {
+                let mut range = range.clone();
+                if *link_type == LinkType::Collapsed
                     && text.get(range.end..).is_some_and(|s| s.starts_with("[]"))
                 {
                     range.end += 2;
                 }
-                excluded.push(range.clone());
-                let Some(source) = text.get(range.clone()) else {
-                    continue;
-                };
-                let (form, display, target) = match link_type {
-                    LinkType::Autolink => {
-                        let display = range.start + 1..range.end - 1;
-                        (
-                            Form::Autolink,
-                            display.clone(),
-                            target(&mut addresses, text, display, &dest_url, &title),
-                        )
-                    }
-                    LinkType::Inline => {
-                        let Some(end) = label_end(source) else {
-                            continue;
-                        };
-                        let end = range.start + end;
-                        let token = end + 2..range.end - 1;
-                        (
-                            Form::Inline,
-                            range.start + 1..end,
-                            target(&mut addresses, text, token, &dest_url, &title),
-                        )
-                    }
+                self.excluded.push(range.clone());
+                let link = match link_type {
+                    LinkType::Autolink => Link::Autolink(dest_url.to_string()),
+                    LinkType::Inline => Link::Inline(dest_url.to_string(), title.to_string()),
                     LinkType::Reference | LinkType::Collapsed | LinkType::Shortcut => {
-                        let Some(end) = label_end(source) else {
-                            continue;
-                        };
-                        let shared = events
-                            .reference_definitions()
-                            .get(&id)
-                            .and_then(|def| targets.get(&def.span.start));
-                        (
-                            Form::Reference,
-                            range.start + 1..range.start + end,
-                            shared.cloned(),
-                        )
+                        let Some(def) = defs.get(id) else { return };
+                        Link::Reference(def.span.start)
                     }
-                    LinkType::Email
-                    | LinkType::ReferenceUnknown
-                    | LinkType::CollapsedUnknown
-                    | LinkType::ShortcutUnknown
-                    | LinkType::WikiLink { .. } => continue,
+                    LinkType::Email | LinkType::ReferenceUnknown | LinkType::CollapsedUnknown
+                    | LinkType::ShortcutUnknown | LinkType::WikiLink { .. } => return,
                 };
-                if let Some(target) = target {
-                    hits.push(Occurrence {
-                        form,
-                        range,
-                        display,
-                        target,
-                    });
-                }
+                self.links.push((range, link));
             }
             Event::Start(Tag::CodeBlock(_) | Tag::HtmlBlock)
-            | Event::Code(_)
-            | Event::Html(_)
-            | Event::InlineHtml(_)
-                if format == Format::Markdown =>
-            {
-                excluded.push(range)
-            }
-            Event::Start(_)
-            | Event::End(_)
-            | Event::Text(_)
-            | Event::Code(_)
-            | Event::Html(_)
-            | Event::InlineHtml(_)
-            | Event::InlineMath(_)
-            | Event::DisplayMath(_)
-            | Event::FootnoteReference(_)
-            | Event::SoftBreak
-            | Event::HardBreak
-            | Event::Rule
-            | Event::TaskListMarker(_) => {}
+            | Event::Code(_) | Event::Html(_) | Event::InlineHtml(_)
+                if self.format == Format::Markdown => self.excluded.push(range.clone()),
+            Event::Start(_) | Event::End(_) | Event::Text(_) | Event::Code(_)
+            | Event::Html(_) | Event::InlineHtml(_) | Event::InlineMath(_)
+            | Event::DisplayMath(_) | Event::FootnoteReference(_) | Event::SoftBreak
+            | Event::HardBreak | Event::Rule | Event::TaskListMarker(_) => {}
         }
     }
-    bare::scan(text, excluded, &mut hits);
-    hits.sort_unstable_by_key(|hit| hit.range.start);
-    hits
+
+    fn exclude_gap(&mut self, text: &str, end: usize) {
+        if end.saturating_sub(self.visible_end) < 3 {
+            return;
+        }
+        let gap = self.visible_end..end;
+        if text.get(gap.clone()).is_some_and(|source| source.contains("]:")) {
+            self.excluded.push(gap);
+        }
+    }
+
+    pub fn resolve(mut self, text: &str) -> Vec<Occurrence> {
+        self.exclude_gap(text, text.len());
+        let mut targets = HashMap::new();
+        let mut addresses = HashMap::new();
+        for (span, dest, title) in self.definitions {
+            let Some(source) = text.get(span.clone()) else { continue };
+            let Some((_, rest)) = source.split_once("]:") else { continue };
+            let start = span.end - rest.len();
+            if let Some(target) = target(&mut addresses, text, start..span.end, &dest, &title) {
+                targets.insert(span.start, target);
+            }
+        }
+        let mut hits = Vec::with_capacity(self.links.len());
+        for (range, link) in self.links {
+            let Some(source) = text.get(range.clone()) else { continue };
+            let (form, display, target) = match link {
+                Link::Autolink(dest) => {
+                    let display = range.start + 1..range.end - 1;
+                    (Form::Autolink, display.clone(), target(&mut addresses, text, display, &dest, ""))
+                }
+                Link::Inline(dest, title) => {
+                    let Some(end) = label_end(source) else { continue };
+                    let end = range.start + end;
+                    let token = end + 2..range.end - 1;
+                    (Form::Inline, range.start + 1..end, target(&mut addresses, text, token, &dest, &title))
+                }
+                Link::Reference(key) => {
+                    let Some(end) = label_end(source) else { continue };
+                    (Form::Reference, range.start + 1..range.start + end, targets.get(&key).cloned())
+                }
+            };
+            if let Some(target) = target {
+                hits.push(Occurrence { form, range, display, target });
+            }
+        }
+        bare::scan(text, self.excluded, &mut hits);
+        if hits.len() > 1 && !hits.is_sorted_by_key(|hit| hit.range.start) {
+            hits.sort_unstable_by_key(|hit| hit.range.start);
+        }
+        hits
+    }
 }
 
 fn label_end(source: &str) -> Option<usize> {

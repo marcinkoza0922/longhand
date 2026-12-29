@@ -226,7 +226,9 @@ impl Doc {
             fields.extend(sheet_fields(ty.as_ref(), &meta.as_entity(path.name())));
         }
         fields.push((Field::Prose, prose.to_owned()));
-        let protected_end = if meta.is_none() && !path.is_plain_text() {
+        let protected_end = if project.note(path).is_some_and(|note| note.protected_range().is_some()) {
+            crate::note::web::repair_header_end(prose)
+        } else if meta.is_none() && !path.is_plain_text() {
             crate::note::web::raw_header_end(prose)
         } else {
             0

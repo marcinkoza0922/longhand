@@ -238,6 +238,7 @@ impl Workspace {
             editor.page_base = Some(saved.clone());
             cx.notify();
         });
+        self.clear_source_match(cx);
         self.record_local_save();
         self.search_changed(cx);
         self.schedule_commit(cx);
