@@ -118,6 +118,16 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
             &file[..8],
             ["New Project…", "Open Project…", "Open Recent >", "Open Project Archive…", "-", "New Document…", "New Folder…", "New Manuscript…"]
         );
+        assert_eq!(
+            labels(submenu(find(&menus, "File"), "Import")),
+            ["Document…", "Files…", "Web Bookmark…", "Scrivener Project…", "Theme…"]
+        );
+        for old in [
+            "New Note…", "New Page…", "New Research Page…", "New Notes or Research Folder…",
+            "Add Research…", "Add Files…", "Add Web Page…", "Browse Folder Images…",
+        ] {
+            assert!(!file.iter().any(|item| item.eq_ignore_ascii_case(old)));
+        }
         assert_eq!(file.last().map(String::as_str), Some("Quit"));
         let settings = file.iter().position(|l| l == "Settings…").expect("File has Settings…");
         assert_eq!(file.get(settings + 1).map(String::as_str), Some("Manuscript Settings…"), "{file:?}");
@@ -227,7 +237,7 @@ fn the_welcome_screen_has_file_view_and_help(cx: &mut TestAppContext) {
             labels(find(&menus, "File")),
             ["New Project…", "Open Project…", "Open Recent >", "Open Project Archive…", "-", "Import >", "-", "Settings…", "Quit"]
         );
-        assert_eq!(labels(submenu(find(&menus, "File"), "Import")), ["Manuscript…", "Scrivener Project…"]);
+        assert_eq!(labels(submenu(find(&menus, "File"), "Import")), ["Document…", "Scrivener Project…"]);
         assert_eq!(labels(find(&menus, "View")), ["Color Theme…", "Keymap >"]);
         let help = labels(find(&menus, "Help"));
         assert_eq!(help, ["Manual", "Search Manual", "Keyboard Reference", "-", "Open the Sample Novel", "-", "About Longhand…"]);

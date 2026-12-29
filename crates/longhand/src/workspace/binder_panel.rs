@@ -373,9 +373,10 @@ impl Workspace {
                     // Folder rows (and rows with a **+** button) open from their
                     // name so the chevron expands or collapses them; leaf rows
                     // open from anywhere on the row.
-                    let name = div().id(("binder-name", ix)).flex_1().min_w_0().pr_2().text_sm().truncate().child(item.label.clone());
+                    let name = div().id(("binder-name", ix)).flex_1().min_w_0().pr_2().text_sm().truncate()
+                        .child(drag.action(&item.id).unwrap_or_else(|| item.label.clone()));
                     let opens = BinderRef::of_row(&item.id).filter(opens_on_click);
-                    let add_button = rows.adding.button(ix, &item.id, selected);
+                    let add_button = rows.adding.button(ix, &item.id, selected, this.clone());
                     let click_whole_row = !entry.is_folder() && add_button.is_none() && rename_input.is_none();
                     let name = match &opens {
                         Some(target) if rename_input.is_none() => {
@@ -439,13 +440,6 @@ impl Workspace {
                     let is_beside = beside_id.as_ref() == Some(&item.id);
                     let row = h_flex()
                         .id(("binder-row", ix))
-                        .when_some(labels::drop_folder(&item.id), |row, folder| {
-                            let ws = this.clone();
-                            row.on_drop(move |paths: &ExternalPaths, window, cx| {
-                                cx.stop_propagation();
-                                ws.update(cx, |ws, cx| ws.offer_drop(folder.clone(), paths.paths().to_vec(), window, cx)).ok();
-                            })
-                        })
                         .when(is_book && !selected, |row| {
                             row.rounded_sm().bg(book_color.opacity(0.08))
                         })

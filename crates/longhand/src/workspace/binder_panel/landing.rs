@@ -196,13 +196,13 @@ impl Workspace {
         })
     }
 
-    fn depth_of(&self, row: &SharedString, cx: &App) -> usize {
+    pub(super) fn depth_of(&self, row: &SharedString, cx: &App) -> usize {
         let tree = self.binder.read(cx);
         tree.index_of(row).and_then(|ix| tree.entry(ix)).map_or(0, |entry| entry.depth())
     }
 
     /// The last row shown of those in `row`, or the row itself.
-    fn last_row_in(&self, row: SharedString, cx: &App) -> SharedString {
+    pub(super) fn last_row_in(&self, row: SharedString, cx: &App) -> SharedString {
         let tree = self.binder.read(cx);
         let Some(ix) = tree.index_of(&row) else { return row };
         let depth = self.depth_of(&row, cx);

@@ -139,7 +139,7 @@ pub fn decode_text(bytes: &[u8]) -> String {
 
 /// Whether `input` starts like an RTF document (`{\rtf`), after any
 /// whitespace or byte-order mark.
-fn is_rtf(input: &[u8]) -> bool {
+pub fn is_rtf(input: &[u8]) -> bool {
     let input = input.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(input);
     input.trim_ascii_start().starts_with(b"{\\rtf")
 }

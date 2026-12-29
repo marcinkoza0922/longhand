@@ -5,7 +5,7 @@ and Research, including files added through a page's attachment picker.
 
 ## Adding files
 
-See [Adding documents to the project](../adding-documents.md) for proposed
+See [Adding documents to the project](../adding-documents.md) for
 conversion to editable pages and read-only previews of rich documents.
 
 Show the destination and the effect on the original in the chooser and

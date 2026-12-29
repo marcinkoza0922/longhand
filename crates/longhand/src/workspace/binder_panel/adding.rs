@@ -16,7 +16,7 @@ use gpui_kit::component::{IconName, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::super::notes::{NewPage, NewNoteFolder, NewNoteFromTemplate};
+use super::super::notes::{NewNoteFolder, NewNoteFromTemplate, NewPage};
 use super::super::{NewCalendar, NewDocument, NewEntity, NewManuscriptFolder, NewTopLevelFolder, Workspace};
 use crate::binder::{self, BinderRef};
 
@@ -35,10 +35,7 @@ fn addition(label: &'static str, action: impl Action) -> Addition {
 
 /// Every manuscript folder and root offers plain documents and folders.
 pub(super) fn in_manuscript() -> Vec<Addition> {
-    vec![
-        addition("New document…", NewDocument),
-        addition("New folder…", NewManuscriptFolder),
-    ]
+    vec![addition("New document…", NewDocument), addition("New folder…", NewManuscriptFolder)]
 }
 
 pub(super) fn in_codex() -> Vec<Addition> {
@@ -90,11 +87,6 @@ fn in_row(
     }
 }
 
-/// Put `additions` in a menu.
-pub(super) fn add_items(menu: PopupMenu, additions: &[Addition]) -> PopupMenu {
-    additions.iter().fold(menu, |menu, (label, action)| menu.menu(label.clone(), action.boxed_clone()))
-}
-
 /// What the rows' **+** need to know of the project, taken once for all rows.
 pub(super) struct Adding {
     binder: Entity<TreeState>,
@@ -109,7 +101,13 @@ pub(super) struct Adding {
 impl Adding {
     /// The **+** of row `ix`, if it can hold something. It shows with the
     /// pointer on the row, and on the selected row.
-    pub(super) fn button(&self, ix: usize, row: &SharedString, selected: bool) -> Option<AnyElement> {
+    pub(super) fn button(
+        &self,
+        ix: usize,
+        row: &SharedString,
+        selected: bool,
+        workspace: WeakEntity<Workspace>,
+    ) -> Option<AnyElement> {
         let additions = in_row(row, &self.folders, &self.entity_types);
         let (label, action) = additions.first()?;
         let only = (additions.len() == 1).then(|| (label.clone(), action.boxed_clone()));
@@ -121,8 +119,10 @@ impl Adding {
             let action = action.boxed_clone();
             button.on_click(move |_, window, cx| focus.dispatch_action(action.as_ref(), window, cx)).into_any_element()
         } else {
+            let target = row.clone();
             let menu = move |menu: PopupMenu, _: &mut Window, _: &mut Context<PopupMenu>| {
-                add_items(menu.action_context(focus.clone()), &additions)
+                super::RowMenu::new(menu.action_context(focus.clone()), workspace.clone(), &target)
+                    .additions(&additions)
             };
             button.dropdown_menu(menu).into_any_element()
         };
@@ -146,27 +146,34 @@ impl Adding {
     }
 }
 
+#[derive(Clone, PartialEq, Debug, Action)]
+#[action(namespace = workspace, no_register, no_json)]
+struct NewRootDocument;
+
 impl Workspace {
+    pub(in crate::workspace) fn root_creation(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        root.on_action(cx.listener(|ws, _: &NewRootDocument, window, cx| {
+            ws.prompt_item(crate::workspace::items::NewItem::Document, None, None, window, cx);
+        }))
+    }
+
     /// Permanent **+** beside Filter on the Manuscript tab: adds at the top of the tree.
     pub(super) fn add_top_level_button(&self) -> impl IntoElement {
         let focus = self.focus.clone();
         let label = "Add a document or folder";
-        div()
-            .debug_selector(|| "binder-add-top-level".into())
-            .flex_none()
-            .child(
-                Button::new("binder-add-top-level")
-                    .icon(IconName::Plus)
-                    .small()
-                    .ghost()
-                    .accessibility_label(label)
-                    .tooltip(label)
-                    .dropdown_menu(move |menu: PopupMenu, _, _| {
-                        menu.action_context(focus.clone())
-                            .menu("New document…", Box::new(NewDocument))
-                            .menu("New folder…", Box::new(NewTopLevelFolder))
-                    }),
-            )
+        div().debug_selector(|| "binder-add-top-level".into()).flex_none().child(
+            Button::new("binder-add-top-level")
+                .icon(IconName::Plus)
+                .small()
+                .ghost()
+                .accessibility_label(label)
+                .tooltip(label)
+                .dropdown_menu(move |menu: PopupMenu, _, _| {
+                    menu.action_context(focus.clone())
+                        .menu("New document…", Box::new(NewRootDocument))
+                        .menu("New folder…", Box::new(NewTopLevelFolder))
+                }),
+        )
     }
 
     pub(super) fn adding(&self) -> Adding {
@@ -184,11 +191,6 @@ impl Workspace {
             .entity_types()
             .map(|(id, ty)| (BinderRef::EntityType(id.clone()).id(), ty.name.clone()))
             .collect();
-        Adding {
-            binder: self.binder.clone(),
-            focus: self.focus.clone(),
-            folders,
-            entity_types,
-        }
+        Adding { binder: self.binder.clone(), focus: self.focus.clone(), folders, entity_types }
     }
 }

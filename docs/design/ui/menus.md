@@ -45,7 +45,7 @@ for Manuscript, Notes and Research.
   Ctrl or the platform key) or while a menu opened from the keyboard is
   open; at rest the menu bar is plain.
 - **The welcome screen** has File (Customize New Project…, Open Project, Open Recent,
-  Open Archive, Import Manuscript or Scrivener Project, Settings, Quit), View
+  Open Archive, Import Document or Scrivener Project, Settings, Quit), View
   (Color Theme, Keymap) and Help.
 
 ## The menus
@@ -55,14 +55,12 @@ with no duplicate commands across menus. View-specific micro-toggles live in
 their views and the command palette rather than the global menu bar. Keys
 shown are Standard's.
 
-**File.** Customize New Project… (`Ctrl+Shift+N`), Open Project… (`Ctrl+O`), Open
-Recent ▸, Open Archive…, Close Project · New Scene (`Ctrl+N`), New Chapter
-(`Ctrl+Alt+N`; named after the novel's lowest level), New Section…, New in
-Notes ▸ Note…, Note from Template…, Folder… · Save (`Ctrl+S`), Version
+**File.** New Project…, Open Project… (`Ctrl+O`), Open
+Recent ▸, Open Project Archive… · New Document…, New Folder…, New Manuscript… · Save (`Ctrl+S`), Version
 Control ▸ Checkpoint… (`Ctrl+Alt+S`), History (`Ctrl+Shift+H`), Save
 Snapshot…, Snapshots and Backups…, Restore Version…, Check for Changes,
-Push, Large Files… · Import ▸ Manuscript…, Compare Returned Draft…,
-Scrivener Project…, Theme… · Add Research… · Export ▸ Manuscript…
+Push, Large Files… · Import ▸ Document…, Files…, Web Bookmark…,
+Scrivener Project…, Theme… · Collate… · Export ▸ Manuscript…
 (`Ctrl+Shift+X`), Project Archive… · Settings… (`Ctrl+,`), Project
 Settings… (`Ctrl+K ,`), Quit (`Ctrl+Q`).
 

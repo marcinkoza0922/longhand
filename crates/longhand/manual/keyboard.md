@@ -143,7 +143,7 @@ In the Helix and Vim presets, `:` opens the palette too, like a command line. A 
 | `history`, `log` | **Show history** |
 | `timeline`, `knowledge`, `threads`, `issues`, `progress` | Open the timeline, the knowledge matrix, the thread graph, Issues, progress |
 | `export` | **Export…** |
-| `import` | **Import manuscript…** |
+| `import` | **Import document…** |
 
 Saving is automatic, so `:w` only saves sooner, and `:q` saves before quitting.
 
@@ -245,7 +245,7 @@ Longhand reads the file again when you save it. **Reload keymaps** ({longhand::R
 | `Manual` | This manual |
 | `DatePanel` | The panel that [chooses a date](story.md#choosing-a-date) |
 | `ExportDialog` | The Export and project archive dialogs |
-| `ImportView` | Import manuscript's view; its pattern field is `ImportView > Input` |
+| `ImportView` | Import document's view; its pattern field is `ImportView > Input` |
 | `ScrivenerPreview` | The Scrivener import's preview |
 | `Welcome` | The welcome screen, before a project is open |
 
@@ -278,7 +278,7 @@ Every command, with its key in your keymap.
 | **Open recent project…** | {longhand::OpenRecent} |
 | **Close project** | {longhand::CloseProject} |
 | **Import Scrivener project…** | {longhand::ImportScrivener} |
-| **Import manuscript…** | {workspace::ImportManuscript} |
+| **Import document…** | {workspace::ImportManuscript} |
 | **Quit Longhand** | {longhand::Quit} |
 | **Open settings** | {workspace::OpenSettings} |
 | **Open project settings** | {workspace::OpenNovelSettings} |

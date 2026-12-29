@@ -43,6 +43,9 @@ by search.
 
 ## In the app
 
+- **File › New Document…** and **New Folder…** use the focused location.
+  [Import](../improvements/adding-documents.md) can create editable pages
+  or keep files as references.
 - **New note** and **Add research…** target the top of Notes and Research respectively.
   **New page…**, **New folder…** and **Add files…** use the selected folder or the
   parent of the selected file. **New page…** defaults to Notes. The binder menu

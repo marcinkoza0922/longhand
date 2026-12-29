@@ -32,7 +32,7 @@ In the middle are the projects you opened last, most recent first, each with its
 
 On the right are links to this manual, the keyboard reference, every command and Settings, with their keys. At the bottom, untick **Show this screen when Longhand starts** to have Longhand open your last project instead (the same as [**When Longhand starts**](settings.md#startup) in Settings).
 
-Inside a project, **Import manuscript…** adds chapters to that novel. To import into a new novel, choose **File › Close Project** ({longhand::CloseProject}) first. This saves your work and goes back to the welcome screen. The [command palette](keyboard.md#the-command-palette) works there too.
+Inside a project, **File › Import › Document…** adds material at the selected location in the manuscript, Notes or Research. To import into a new novel, choose **File › Close Project** ({longhand::CloseProject}) first. This saves your work and goes back to the welcome screen. The [command palette](keyboard.md#the-command-palette) works there too.
 
 You can also start Longhand on a project from a terminal, giving the folder, its `longhand.toml` file or a `.longhand.zip` archive:
 

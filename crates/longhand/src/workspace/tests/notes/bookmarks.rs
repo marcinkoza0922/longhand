@@ -84,6 +84,8 @@ fn replace_only_observations(cx: &mut TestAppContext) {
 fn add_web_page_from_keyboard(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(&[], cx);
     select(&workspace, &NOTES, cx);
+    cx.simulate_keystrokes("ctrl-1");
+    cx.run_until_parked();
     run(crate::workspace::notes::AddWebPage, cx);
     answer("https://example.org/Book", cx);
     assert!(asking(cx), "a title is required");

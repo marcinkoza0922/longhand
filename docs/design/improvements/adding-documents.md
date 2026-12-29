@@ -1,14 +1,12 @@
 # Adding documents to the project
 
-**Proposal.** Use the binder destination to choose the default action.
-For example, drop `Interview.docx` into a chapter to add prose, into Notes
-to edit the interview as a page, or into Research to keep the Word file.
+The binder destination chooses the default action. Drop `Interview.docx`
+into a chapter to add prose, into Notes to edit the interview as a page,
+or into Research to keep the Word file.
 
-Longhand already [imports all five formats](../import-export/import.md).
-Today the manuscript command appends chapters. Notes and Research handle
-external drops, but a drop over the manuscript can reach the window's
-general **Add research…** handler. Give manuscript rows and insertion
-points their own handling, including when a file fails to load.
+The [document readers](../import-export/import.md) serve all three
+sections. Manuscript rows and insertion points handle their own drops,
+including when a file fails to load.
 
 | Source | Manuscript | Notes | Research |
 |---|---|---|---|

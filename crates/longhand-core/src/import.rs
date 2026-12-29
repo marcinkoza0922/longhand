@@ -33,6 +33,8 @@ mod warnings;
 /// What an import would write.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ImportPlan {
+    /// Group scenes by input file for the preview, without creating folders.
+    pub flat: bool,
     pub chapters: Vec<PlannedChapter>,
     /// The parts and the like that the chapters are in, in reading order,
     /// one before those inside it. Ranges are inside each other or apart,
@@ -139,11 +141,39 @@ pub fn apply(project: &mut Project, plan: &ImportPlan, source: &str) -> Result<I
 /// Append to the selected book. A missing or stale destination fails before
 /// writing the first chapter.
 pub fn apply_into(project: &mut Project, plan: &ImportPlan, source: &str, manuscript: Option<&Slug>) -> Result<ImportSummary> {
-    use crate::structure::CollationHint;
     if project.book_section(manuscript)?.is_some_and(|s| s.is_file(project.levels())) {
         return Err(Error::Invalid("Convert this document to a folder before importing into it.".into()));
     }
-    let modern = project.structure.has_format_11() || project.structure.has_roles() || project.structure.sections.is_empty();
+    apply_at(project, plan, source, manuscript, None)
+}
+
+/// Insert the preview at a direct child position. Only top-level items in
+/// the plan advance the cursor. Nested children append to their new folder.
+pub fn apply_at(
+    project: &mut Project,
+    plan: &ImportPlan,
+    source: &str,
+    manuscript: Option<&Slug>,
+    at: Option<usize>,
+) -> Result<ImportSummary> {
+    use crate::structure::CollationHint;
+    project.structure.check_folder_parent(manuscript, project.levels())?;
+    let mut cursor = at;
+    if at.is_some_and(|n| n > project.structure.direct_children(manuscript).len()) {
+        return Err(Error::Invalid("Choose a new import position.".into()));
+    }
+    let mut next = || {
+        cursor.as_mut().map(|n| {
+            let at = *n;
+            *n += 1;
+            at
+        })
+    };
+    let modern = plan.flat
+        || at.is_some()
+        || project.structure.has_format_11()
+        || project.structure.has_roles()
+        || project.structure.sections.is_empty();
     // Check every path before writing anything, so a bad plan writes nothing.
     let notes: Vec<(PathBuf, &str)> =
         plan.notes.iter().map(|n| Ok((safe_relative(&n.path)?, n.text.as_str()))).collect::<Result<_>>()?;
@@ -177,7 +207,8 @@ pub fn apply_into(project: &mut Project, plan: &ImportPlan, source: &str, manusc
                     3 => Some(CollationHint::Volume),
                     _ => None,
                 };
-                project.new_folder(title, inside.as_ref(), None, hint)?
+                let pos = if inside.as_ref() == manuscript { next() } else { None };
+                project.new_folder(title, inside.as_ref(), pos, hint)?
             } else {
                 let divisions = levels.divisions();
                 let Some(level) = divisions.iter().nth_back(section.up.saturating_sub(1)) else { continue };
@@ -188,17 +219,23 @@ pub fn apply_into(project: &mut Project, plan: &ImportPlan, source: &str, manusc
             summary.sections += 1;
         }
         let title = non_empty(&chapter.title, "Untitled chapter");
-        let chapter_id = if modern {
-            project.new_folder(title, inside.as_ref(), None, Some(CollationHint::Chapter))?
+        let chapter_id = if plan.flat {
+            inside
         } else {
-            project.append_section(&levels.chapter_level().id, title, inside.as_ref())?
+            summary.chapters += 1;
+            Some(if modern {
+                let pos = if inside.as_ref() == manuscript { next() } else { None };
+                project.new_folder(title, inside.as_ref(), pos, Some(CollationHint::Chapter))?
+            } else {
+                project.append_section(&levels.chapter_level().id, title, inside.as_ref())?
+            })
         };
-        summary.chapters += 1;
         for (index, scene) in chapter.scenes.iter().enumerate() {
             let title = non_empty(&scene.title, crate::scene::UNTITLED);
             let compile_off = scene.extra.get("compile").and_then(serde_json::Value::as_bool) == Some(false);
             let id = if modern {
-                project.new_document(title, Some(&chapter_id), Some(index), None, &scene.prose, |meta| {
+                let pos = if plan.flat { next() } else { Some(index) };
+                project.new_document(title, chapter_id.as_ref(), pos, None, &scene.prose, |meta| {
                     meta.synopsis = scene.synopsis.clone();
                     if let Some(status) = scene.status {
                         meta.status = status;
@@ -206,13 +243,19 @@ pub fn apply_into(project: &mut Project, plan: &ImportPlan, source: &str, manusc
                     meta.extra.extend(scene.extra.iter().map(|(k, v)| (k.clone(), v.clone())));
                 })?
             } else {
-                project.create_scene_with(&chapter_id, index, title, &scene.prose, |meta| {
-                    meta.synopsis = scene.synopsis.clone();
-                    if let Some(status) = scene.status {
-                        meta.status = status;
-                    }
-                    meta.extra.extend(scene.extra.iter().map(|(k, v)| (k.clone(), v.clone())));
-                })?
+                project.create_scene_with(
+                    chapter_id.as_ref().expect("legacy plans always create chapters"),
+                    index,
+                    title,
+                    &scene.prose,
+                    |meta| {
+                        meta.synopsis = scene.synopsis.clone();
+                        if let Some(status) = scene.status {
+                            meta.status = status;
+                        }
+                        meta.extra.extend(scene.extra.iter().map(|(k, v)| (k.clone(), v.clone())));
+                    },
+                )?
             };
             if compile_off && let Some(sec_id) = project.structure.section_of(&id).map(|s| s.id.clone()) {
                 project.set_section_excluded(&sec_id, true)?;
@@ -244,8 +287,9 @@ pub fn apply_into(project: &mut Project, plan: &ImportPlan, source: &str, manusc
     if summary.research > 0 {
         project.refresh_research();
     }
-    let scenes = if summary.scenes == 1 { "scene" } else { "scenes" };
-    summary.message = format!("Imported {} {scenes} from {source}", summary.scenes);
+    let item = if plan.flat { "document" } else { "scene" };
+    let suffix = if summary.scenes == 1 { "" } else { "s" };
+    summary.message = format!("Imported {} {item}{suffix} from {source}", summary.scenes);
     Ok(summary)
 }
 

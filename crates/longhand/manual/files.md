@@ -59,7 +59,7 @@ removes the named pass settings.
 | `submissions/` | [Recorded exports](export.md#submissions-and-reader-copies), including the exported passages and the revision they came from. |
 | `exports/` | Files you exported (see [Import and export](export.md#the-exports-folder)). It is in `.gitignore`, so exports aren't versioned. |
 | `notes/` | Your [notes](notes.md), in Markdown or plain text, in folders as you like. |
-| `research/` | Reference material, in any format. Longhand creates this folder and versions what you put in it; **Add research…** copies files there (see [Adding research](#adding-research)). The binder shows Research below Notes once it contains files. |
+| `research/` | Reference material, in any format. Longhand keeps editable pages in History. Use [Import](#adding-research) to add pages and reference files. The binder shows Research below Notes once it contains files. |
 | `AGENTS.md`, `CLAUDE.md`, `.mcp.json` | Instructions and settings for AI agents (see [Agents](agents.md#connecting-an-agent)). |
 | `.agents/`, `.claude/skills/`, `.codex/config.toml`, `.pi/mcp.json`, `opencode.json` | Skills and server settings added when you prepare an [external tool](agents.md#tools-and-settings). |
 | `.gitignore` | Files version control leaves out. |
@@ -369,12 +369,28 @@ separate copy of that edit before restoring the expected version.
 ### Adding research
 <!-- keywords: pictures, photos, attachments, references -->
 
-Choose **Add research…** to add files at the top of Research. Use **+ → Add files…** in
-Notes or Research to choose a folder. You can also drop files on the window.
+Choose **File › Import › Document…** to bring in writing or **File › Import › Files…**
+for images, PDFs, recordings and other files. You can also use **+ › Add files…**
+or drop files onto Notes or Research. A folder receives files directly.
+A page or file adds them to its parent folder. Check the destination and
+the action for each file before adding it.
 
-- **Copy** keeps the originals and adds independent copies. Copied text files stay references, even in Notes. A name already taken gets a number.
+- **Copy** keeps the originals and adds independent copies. Markdown and plain text become editable pages. Plain text keeps punctuation literal. Files added through **Attach file…** remain references. A name already taken gets a number.
 - **Link** keeps the originals in place. The chain marks linked files. Each computer needs its own permission to open them.
 - **Move** removes the originals after copying and verifying them. Binder undo cannot return them to their old locations.
+
+For Word, OpenDocument and Rich Text, Notes starts with **Convert to
+editable page**. Research starts with your Copy or Link preference. Check
+the Markdown preview and warnings. The page keeps its headings. Leave
+**Attach original file** selected to keep an unchanged project copy beside
+the page. Page edits never change the original. Snapshots and pushes omit
+the reference file's contents. **Move unchanged files…** instead moves the
+originals after a separate confirmation.
+
+Select a Word, OpenDocument or Rich Text reference to preview it.
+**Open file** uses the system application. **Create editable page…** can
+attach the existing reference. **Import into manuscript…** asks for a
+position and opens the split preview. Both leave the reference in place.
 
 Use **Cancel import** in the status bar to stop before the next file.
 Longhand keeps completed imports. Under **Settings › Images**, choose

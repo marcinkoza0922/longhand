@@ -90,20 +90,13 @@ pub const MENUS: &[Menu] = &[
             Item::Submenu {
                 label: "Import",
                 items: &[
-                    app("Manuscript…", "workspace::ImportManuscript"),
-                    cmd("Compare Returned Draft…", "workspace::CompareReturnedDraft"),
+                    app("Document…", "workspace::ImportManuscript"),
+                    cmd("Files…", "workspace::AddFiles"),
+                    cmd("Web Bookmark…", "workspace::AddWebPage"),
                     app("Scrivener Project…", "longhand::ImportScrivener"),
                     cmd("Theme…", "workspace::ImportTheme"),
                 ],
             },
-            cmd("New Note…", "workspace::NewNote"),
-            cmd("New Page…", "workspace::NewPage"),
-            cmd("Add Web Page…", "workspace::AddWebPage"),
-            cmd("New Notes or Research Folder…", "workspace::NewNoteFolder"),
-            cmd("Add Files…", "workspace::AddFiles"),
-            cmd("Browse Folder Images…", "workspace::BrowseImages"),
-            cmd("Add Research…", "workspace::AddResearch"),
-            cmd("New research page…", "workspace::NewResearchPage"),
             cmd("Collate…", "workspace::OpenCollate"),
             Item::Submenu {
                 label: "Export",

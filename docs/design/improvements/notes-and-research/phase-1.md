@@ -23,8 +23,8 @@ each need later specs. Keep book artwork in the separate
 |---|---|
 | Section or folder **+** | **New page…**, **New folder…**, **Add files…**. Use the chosen folder even when another pane has focus. |
 | Binder item context menu | Offer the same creation commands beside the item. Add **Rename…**, **Move to folder…** and **Delete…** for the selection. |
-| File and palette | Keep **New note** and **Add research…** as direct shortcuts to their existing roots. Offer the shared creation commands in context. **New page…** outside either root defaults to Notes. |
-| Empty Research | Keep the existing hidden empty root. **Add research…** still opens the file chooser. Include Research as a destination in **Move to folder…** and offer **New research page…** in the palette and File menu for the first page. |
+| File and palette | Use the [document and import commands](../adding-documents.md#file-menu) in File. Keep **New note** and **Add research…** as direct shortcuts to their existing roots in the palette. |
+| Empty Research | Keep the existing hidden empty root. **Add research…** still opens the file chooser. Include Research as a destination in **Move to folder…** and the File menu's destination picker. Keep **New research page…** in the palette. |
 | File drop | A section or folder accepts files there. A file row targets its parent. Keep scene image insertion and the current fallback for drops outside these targets. |
 | Internal drag | Move within or between roots. Use the same destination validation and result as **Move to folder…**. Never import a second copy on an internal drag. |
 

@@ -36,6 +36,22 @@ struct Preview {
     choices: BTreeMap<usize, usize>,
 }
 
+pub(super) const RECORD_DOCX: &str = "When exporting a DOCX, choose “Keep a record of this export”.";
+
+pub(super) fn is_word(draft: &Snapshot) -> bool {
+    draft.submission.as_ref().is_some_and(|s| s.format == "docx")
+}
+
+pub(super) fn prerequisite(drafts: &[(Snapshot, bool)]) -> Option<&'static str> {
+    if drafts.iter().any(|(d, available)| *available && is_word(d)) {
+        None
+    } else if drafts.iter().any(|(d, _)| is_word(d)) {
+        Some("History unavailable")
+    } else {
+        Some(RECORD_DOCX)
+    }
+}
+
 fn description(draft: &Snapshot) -> String {
     let Some(s) = draft.submission.as_ref() else { return String::new() };
     let when = match s.sent_at {
@@ -57,14 +73,11 @@ impl Workspace {
             Err(e) => return self.report_error(e, cx),
             Ok(drafts) => drafts
                 .into_iter()
-                .filter(|(d, _)| d.submission.as_ref().is_some_and(|s| s.format == "docx"))
+                .filter(|(d, _)| is_word(d))
                 .collect::<Vec<_>>(),
         };
-        if drafts.is_empty() {
-            return self.report(
-                "No recorded Word exports. When exporting a DOCX, choose “Keep a record of this export”.".into(),
-                cx,
-            );
+        if let Some(reason) = prerequisite(&drafts) {
+            return self.report(reason.into(), cx);
         }
         let items = drafts
             .iter()
@@ -98,7 +111,7 @@ impl Workspace {
         );
     }
 
-    fn choose_return(&mut self, draft: Snapshot, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn choose_return(&mut self, draft: Snapshot, window: &mut Window, cx: &mut Context<Self>) {
         let paths = cx.prompt_for_paths(PathPromptOptions {
             directory: None,
             files: true,

@@ -85,10 +85,11 @@ sent** beside its entry in **Snapshots and backups…**.
 ### Comparing a returned draft
 <!-- keywords: Word, DOCX, reader comments, tracked changes, redline, editor, compare returned draft -->
 
-Choose **File › Import › Compare Returned Draft…**. Pick the recorded
-Word export the reader received, then their returned DOCX. If the
-original revision is unavailable, open the original project or recover
-an archive with history. **Import manuscript…** still adds new chapters.
+Choose **File › Version Control › Snapshots and Backups…**. Beside the
+recorded Word export the reader received, choose **Compare returned draft…**.
+The palette command asks you to pick the export first. If History is
+unavailable, open the original project or an archive with history.
+**File › Import › Document…** adds new material even for a returned draft.
 
 Check the book, date and included chapters. The preview shows **Sent**,
 **Returned** and **Current** together. It counts plain edits and tracked
@@ -354,12 +355,26 @@ How Scrivener's binder becomes chapters and scenes:
 
 Rich Text import keeps paragraphs, bold and italics. Check the preview for missing content such as pictures and footnotes.
 
-Choose a Word (`.docx`), OpenDocument (`.odt`), Rich Text (`.rtf`), Markdown (`.md`) or text (`.txt`) file with **File › Import › Manuscript…** ({workspace::ImportManuscript}). Where you start matters.
+Choose a Word (`.docx`), OpenDocument (`.odt`), Rich Text (`.rtf`), Markdown (`.md`) or text (`.txt`) file with **File › Import › Document…** ({workspace::ImportManuscript}). Where you start matters.
 
 - On the **welcome screen**, choose **Import…** and the file format. This starts a new novel with just the chapters in the preview. Its title comes from the file name. **Create project…** asks for a new or empty folder and suggests one beside the original file. Cancel the folder picker to return to the preview.
-- **Inside a project**, **Import** adds the chapters after the last chapter of the selected manuscript. Check its title in the preview. If several books are possible, choose one when prompted. To start a separate project, use **File › Close Project** first.
+- **Inside a project**, select a binder row or focus the pane with the destination. Longhand asks where to import if the current item can't receive a document. To start a separate project, use **File › Close Project** first.
 
-The manuscript opens in a view of its own. The **rules** on the left split it into chapters and scenes. The **result** on the right shows totals, warnings and a list of chapters with each scene's word count and opening words. The preview updates as you change the rules.
+You can also drop files onto the binder. In the manuscript, drop on a
+folder to add at its end, on a document to add after it, or between rows
+at the insertion line. The preview shows the destination and whether it
+is excluded from the draft. Existing prose stays intact.
+
+The manuscript root and folders with a Part hint start with **Split into
+chapters**. Elsewhere, **One document per file** keeps headings and breaks
+together. Edit **Title** or choose **Split into scenes**. For several
+files, use **Move up**, **Move down** and **Remove** to adjust the order
+and remove unreadable files. Check the list before **Import**. Longhand
+saves the import in one history entry.
+
+In Notes or Research, choose how to [add each file](files.md#adding-research).
+
+In the manuscript preview, choose how to split the files on the left. The **result** on the right shows totals, warnings and the word count and opening words of each document. The preview updates as you change the rules.
 
 Check the warnings before importing a Word or Writer draft. Longhand flags
 comments, tracked changes, pictures and other embedded objects, hidden text
@@ -385,7 +400,7 @@ A scene without a heading is called after its chapter ("Arrival – 2"). The lin
 
 DOCX and ODT bring across supported character and paragraph formatting, including fonts, sizes, colors and indents. Check the import preview for warnings about unsupported styles. Both formats bring across paragraphs, headings, italics, bold, quotes, centered paragraphs, line breaks and footnotes. Endnotes become footnotes. Page layout, images, comments and revision history stay in the original document. Keep that file if you need them. Longhand skips its own generated cover and closing “END” when their paragraph styles are intact. Check the preview for text before the first chapter, which becomes a chapter of its own with a warning.
 
-Press `Enter` in the preview or {import_view::Import} from any field to confirm the split. **Cancel** ({import_view::Cancel}) closes the view without importing. `Tab` moves between the rules and the buttons, {import_view::FocusRules} goes to the pattern, and `Escape` there leaves it. `Up`, `Down`, `Page Up` and `Page Down` scroll the result (`j`, `k`, `Ctrl+D` and `Ctrl+U` in Helix and Vim).
+Press `Enter` in the preview or {import_view::Import} from any field to confirm the split. **Cancel** ({import_view::Cancel}) closes the view without importing. `Tab` moves between the fields and buttons. Use {import_view::FocusRules} to focus the first title or, when splitting into chapters, the pattern. Press `Escape` to leave that field. `Up`, `Down`, `Page Up` and `Page Down` scroll the result (`j`, `k`, `Ctrl+D` and `Ctrl+U` in Helix and Vim).
 
 ## Images, spreads and print guides
 

@@ -1,4 +1,4 @@
-//! Import manuscript… in the workspace: the split view's rules and result,
+//! Import document… in the workspace: the split view's rules and result,
 //! Import as one commit opening the first new scene, Cancel, errors in the
 //! status bar, and the commands in the palette.
 
@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use gpui::{Entity, Focusable as _, TestAppContext, VisualTestContext};
 use longhand_core::Project;
 use longhand_core::export::{self, ManuscriptOptions};
-use longhand_core::levels::Levels;
 use longhand_core::import::split::{ChapterRule, SplitRules};
+use longhand_core::levels::Levels;
 use longhand_core::manuscript::{Book, BookOptions};
 
 use super::{head_summary, setup_with_root};
@@ -50,8 +50,12 @@ fn info(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Option<Str
     workspace.read_with(cx, |ws, _| ws.info.as_ref().map(|(m, _)| m.to_string()))
 }
 
-/// Run Import manuscript… from the palette and pick `file`.
+/// Run Import document… by its previous name in the palette and pick `file`.
 fn import_file(file: &Path, cx: &mut VisualTestContext) {
+    cx.simulate_keystrokes("ctrl-1");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("home");
+    cx.run_until_parked();
     cx.simulate_keystrokes("ctrl-shift-p");
     cx.run_until_parked();
     cx.simulate_input("import manuscript");
@@ -277,7 +281,7 @@ fn import_commands_are_in_the_palette(cx: &mut TestAppContext) {
     cx.update(|_, cx| {
         let commands = crate::commands::all(cx);
         let title = |name: &str| commands.iter().find(|c| c.name == name).map(|c| c.title.to_string());
-        assert_eq!(title("workspace::ImportManuscript").as_deref(), Some("Import manuscript…"));
+        assert_eq!(title("workspace::ImportManuscript").as_deref(), Some("Import document…"));
         assert_eq!(title("longhand::ImportScrivener").as_deref(), Some("Import Scrivener project…"));
         assert_eq!(title("import_view::Import").as_deref(), Some("Import: use these chapters"));
         assert_eq!(title("import_view::ScrollDown"), None, "keys only");
@@ -295,3 +299,5 @@ fn f1_in_the_view_opens_its_section(cx: &mut TestAppContext) {
         _ => panic!("the manual isn't open"),
     });
 }
+
+mod documents;

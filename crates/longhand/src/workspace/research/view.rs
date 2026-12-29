@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use uuid::Uuid;
 mod actions;
+mod document;
 mod controls;
 mod observations;
 mod notes;
@@ -58,6 +59,7 @@ pub(in crate::workspace) struct ResearchView {
     coverage: String,
     checking: Option<Task<()>>,
     preview: Option<Task<()>>,
+    document: Option<Result<super::documents::Page, String>>,
     linked: Option<Uuid>,
 }
 
@@ -233,6 +235,7 @@ impl ResearchView {
             coverage: "Checking snapshot coverage…".into(),
             checking: None,
             preview: None,
+            document: None,
             linked,
         };
         view.check(ws, cx);
@@ -240,6 +243,8 @@ impl ResearchView {
             view.load_picture(cx);
         } else if path.to_ascii_lowercase().ends_with(".pdf") && view.location.is_some() {
             view.open_pdf(ws, cx);
+        } else if super::documents::rich(std::path::Path::new(&path)) {
+            view.load_document(cx);
         }
         view
     }
@@ -330,7 +335,8 @@ impl Render for ResearchView {
         let copy = self.workspace.clone();
         let folder = self.workspace.clone();
         let extension = name.rsplit_once('.').map_or("File".into(), |(_, ext)| ext.to_uppercase());
-        let preview = self.image.is_some() || self.player.is_some() || self.pdf.is_some();
+        let document = super::documents::rich(std::path::Path::new(&self.path));
+        let preview = document || self.image.is_some() || self.player.is_some() || self.pdf.is_some();
         let compact = self.compact_header();
         let metadata = if compact {
             let summary = if self.size.is_empty() {
@@ -361,7 +367,8 @@ impl Render for ResearchView {
             .when(!preview, |el| {
                 el.child(crate::page::source_title(super::file_icon(&self.path), name.clone(), cx))
             })
-            .child(self.file_actions(preview, name, cx));
+            .child(self.file_actions(preview, name, cx))
+            .when(document, |el| el.child(self.document_controls(cx)));
         let metadata = metadata
             .children(
                 self.location
@@ -432,6 +439,7 @@ impl Render for ResearchView {
                         cx.notify();
                     })))))
             .when(self.pdf.is_none() || self.show_details, |el| el.child(details))
+            .when(document, |el| el.child(self.document_body(cx)))
             .when(self.player.is_some(), |el| el.on_key_down(cx.listener(Self::player_key)).child(self.player_surface(window, cx)))
             .when(self.pdf.is_some(), |el| {
                 el.on_key_down(cx.listener(Self::key))

@@ -19,6 +19,7 @@ use longhand_core::num::LossyFrom;
 use super::super::Workspace;
 use super::landing::{Landing, Over};
 use crate::binder::BinderRef;
+use crate::workspace::import::{Destination, folder_label};
 
 /// How long the pointer rests on a folded row before it opens.
 const OPENS_AFTER: Duration = Duration::from_millis(600);
@@ -73,6 +74,7 @@ pub(super) enum Mark {
 #[derive(Default)]
 pub(in crate::workspace) struct Dragging {
     item: Option<BinderRef>,
+    external: Option<(SharedString, Mark, String)>,
     /// Where the pointer was last, in the window.
     pointer: Point<Pixels>,
     /// Where the row would land, and the row with the mark.
@@ -89,9 +91,15 @@ pub(super) struct DragMarks {
     this: WeakEntity<Workspace>,
     dragged: Option<SharedString>,
     mark: Option<(SharedString, Mark)>,
+    action: Option<String>,
 }
 
 impl DragMarks {
+    pub(super) fn action(&self, id: &SharedString) -> Option<SharedString> {
+        self.mark.as_ref().filter(|(row, _)| row == id)?;
+        self.action.clone().map(Into::into)
+    }
+
     /// Let `row` be dragged, if it can be, and draw the mark on it.
     pub(super) fn row(&self, row: Stateful<Div>, id: &SharedString, title: &SharedString, cx: &App) -> Stateful<Div> {
         let mark = self.mark.as_ref().filter(|(marked, _)| marked == id).map(|(_, mark)| *mark);
@@ -106,12 +114,14 @@ impl DragMarks {
             })
             .when(matches!(mark, Some(Mark::Combine)), |this| {
                 let color = cx.theme().drag_border;
-                this.rounded(cx.theme().radius).bg(cx.theme().drop_target)
+                this.rounded(cx.theme().radius)
+                    .bg(cx.theme().drop_target)
                     .debug_selector(|| "binder-drop-combine".into())
-                    .child(div().absolute().inset_0().rounded(cx.theme().radius).border_1()
-                        .with_animation("combine-target", Animation::new(Duration::from_millis(180)), move |edge, t| {
-                            edge.border_color(color.opacity(0.25 + 0.55 * t))
-                        }))
+                    .child(div().absolute().inset_0().rounded(cx.theme().radius).border_1().with_animation(
+                        "combine-target",
+                        Animation::new(Duration::from_millis(180)),
+                        move |edge, t| edge.border_color(color.opacity(0.25 + 0.55 * t)),
+                    ))
             })
             .map(|this| {
                 // Between this row and the next, whichever of them draws it.
@@ -142,10 +152,12 @@ impl Workspace {
     pub(super) fn drag_marks(&self, cx: &mut Context<Self>) -> DragMarks {
         let dragging = cx.has_active_drag();
         let mark = self.dragging.landing.as_ref().map(|(_, row, mark)| (row.clone(), *mark));
+        let external = self.dragging.external.as_ref().filter(|_| dragging && self.dragging.item.is_none());
         DragMarks {
+            action: external.map(|(_, _, action)| action.clone()),
             this: cx.entity().downgrade(),
             dragged: self.dragging.item.as_ref().filter(|_| dragging).map(BinderRef::id),
-            mark: mark.filter(|_| dragging),
+            mark: external.map(|(row, mark, _)| (row.clone(), *mark)).or(mark.filter(|_| dragging)),
         }
     }
 
@@ -183,6 +195,28 @@ impl Workspace {
                     this.leave_drag(cx);
                 }
             }))
+            .on_drag_move(cx.listener(|ws, event: &DragMoveEvent<ExternalPaths>, _, cx| {
+                let pointer = event.event.position;
+                let next = if event.bounds.contains(&pointer) {
+                    ws.external_target(pointer, event.drag(cx).paths().len(), cx).map(|(_, mark)| mark)
+                } else {
+                    None
+                };
+                if ws.dragging.external != next {
+                    ws.dragging.external = next;
+                    cx.notify();
+                }
+            }))
+            .on_drop(cx.listener(|ws, paths: &ExternalPaths, window, cx| {
+                cx.stop_propagation();
+                ws.end_drag(cx);
+                let paths = paths.paths().to_vec();
+                match ws.external_target(window.mouse_position(), paths.len(), cx).map(|(dest, _)| dest) {
+                    Some(Destination::Files(folder)) => ws.offer_drop(folder, paths, window, cx),
+                    Some(Destination::Manuscript(pos)) => ws.read_import(paths, pos, window, cx),
+                    None => ws.report("Drop on a manuscript item, Notes or Research.".into(), cx),
+                }
+            }))
             // Wherever in the list: at the mark, which is what shows.
             .on_drop(cx.listener(|this, dragged: &Dragged, window, cx| {
                 let landing = this.dragging.landing.take();
@@ -192,6 +226,40 @@ impl Workspace {
                 }
             }))
             .child(rows)
+    }
+
+    fn external_target(
+        &self,
+        pointer: Point<Pixels>,
+        count: usize,
+        cx: &App,
+    ) -> Option<(Destination, (SharedString, Mark, String))> {
+        let tree = self.binder.read(cx);
+        let Over { row, down, .. } = over(tree, pointer)?;
+        let edge = if self.binder_filter.read(cx).value().trim().is_empty() && !(0.25..0.75).contains(&down) {
+            Some(down >= 0.75)
+        } else {
+            None
+        };
+        let dest = self.row_destination(&row, edge)?;
+        let label = &tree.entry(tree.index_of(&row)?)?.item().label;
+        let noun = if count == 1 { "document".to_owned() } else { format!("{count} documents") };
+        let mark = match &dest {
+            Destination::Files(folder) => (row, Mark::Into, format!("Add to {}", folder_label(folder))),
+            Destination::Manuscript(pos) => {
+                if let Some((_, after)) = &pos.beside {
+                    let depth = self.depth_of(&row, cx);
+                    if *after {
+                        (self.last_row_in(row, cx), Mark::Below { depth }, format!("Insert {noun} after {label}"))
+                    } else {
+                        (row, Mark::Above { depth }, format!("Insert {noun} before {label}"))
+                    }
+                } else {
+                    (row, Mark::Into, format!("Add {noun} to {label}"))
+                }
+            }
+        };
+        Some((dest, mark))
     }
 
     /// The pointer went out of the list: nothing would happen there.

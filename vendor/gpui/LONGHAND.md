@@ -1,5 +1,9 @@
 # Longhand changes to 0.3.0
 
+External file drags restore pointer input on entry, motion and release.
+Otherwise a preceding keystroke suppresses hit testing for the drop even
+when the destination already shows a highlight.
+
 The corkboard and outline use paint-only scaling to keep pointer targets
 and layout stable. GPUI adds `paint_scale` around a window point and a
 reversible `hover_scale` around the element center. The scene scales

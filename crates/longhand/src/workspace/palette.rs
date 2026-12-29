@@ -72,7 +72,11 @@ impl Workspace {
             move |ix, window, cx| {
                 let Some((command, lacks)) = listed.get(ix) else { return };
                 if let Some(lacks) = lacks {
-                    let message = format!("“{}” works {lacks}.", command.title.trim_end_matches('…'));
+                    let message = if command.name == "workspace::CompareReturnedDraft" {
+                        (*lacks).to_owned()
+                    } else {
+                        format!("“{}” works {lacks}.", command.title.trim_end_matches('…'))
+                    };
                     this.update(cx, |ws, cx| ws.report(message.into(), cx)).ok(); // gone with its window
                     return;
                 }
@@ -119,6 +123,10 @@ impl Workspace {
     fn lacks(&self, name: &str, window: &Window, cx: &App) -> Option<&'static str> {
         let target = || self.target(cx);
         let (has, needs) = match name {
+            "workspace::CompareReturnedDraft" => {
+                return longhand_core::vcs::snapshot::list(self.root())
+                    .map_or(Some("History unavailable"), |drafts| super::returned::prerequisite(&drafts));
+            }
             "manuscript_view::ShowInFolder" => {
                 use crate::manuscript::ManuscriptDoc;
                 let available = match self.manuscript() {

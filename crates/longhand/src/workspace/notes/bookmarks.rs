@@ -14,24 +14,25 @@ use longhand_core::note::bookmark::{Bookmark, Moment, Video, browser_url};
 use std::rc::Rc;
 
 impl Workspace {
-    pub(super) fn on_add_web_page(
-        &mut self,
-        _: &AddWebPage,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.source_dialog(None, Bookmark::default(), window, cx);
+    pub(super) fn on_add_web_page(&mut self, _: &AddWebPage, window: &mut Window, cx: &mut Context<Self>) {
+        use crate::workspace::import::{Destination, Scope};
+        self.focused_location(Scope::Files, window, cx, |ws, target, window, cx| {
+            if let Destination::Files(folder) = target {
+                ws.source_dialog(None, Bookmark::default(), folder, window, cx);
+            }
+        });
     }
 
     fn source_dialog(
         &mut self,
         path: Option<NotePath>,
         source: Bookmark,
+        dir: String,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let folder = self.new_note_place(cx);
-        let research = self.research_place(cx);
+        let folder = NotePath::page_path(&dir);
+        let research = dir.split('/').next() == Some("research");
         let mut line = |value: String| {
             PromptBox::Line(cx.new(|cx| InputState::new(window, cx).default_value(value)))
         };
@@ -57,9 +58,9 @@ impl Workspace {
             ])
             .collect::<Vec<_>>();
         let heading = if path.is_some() {
-            "Edit source"
+            "Edit source".to_owned()
         } else {
-            "Add web page"
+            format!("Add web bookmark to {}", crate::workspace::import::folder_label(&dir))
         };
         self.ask_with(
             address,
@@ -220,6 +221,7 @@ impl Workspace {
                                             this.source_dialog(
                                                 Some(path.clone()),
                                                 original.as_ref().clone(),
+                                                path.to_project(),
                                                 window,
                                                 cx,
                                             )

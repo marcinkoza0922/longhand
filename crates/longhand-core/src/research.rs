@@ -48,17 +48,49 @@ pub fn add_to_research(root: &Path, source: &Path, converted: Option<&Converted>
 /// Add to an existing folder selected in the binder. Only the top level
 /// can be created here. A moved folder must be selected again.
 pub fn add_in(root: &Path, folder: &str, source: &Path, converted: Option<&Converted>) -> Result<String> {
-    copy_in(root, folder, source, converted, false)
+    copy_in(root, folder, source, converted.map(|c| (c.extension.as_str(), c.bytes.as_slice())), false)
 }
 
 /// Copy after the writer has enabled item links. Even Markdown and plain text
 /// imported as attachments must stay out of page discovery and agent search.
 pub fn copy_reference(root: &Path, folder: &str, source: &Path, converted: Option<&Converted>) -> Result<String> {
-    copy_in(root, folder, source, converted, true)
+    copy_in(root, folder, source, converted.map(|c| (c.extension.as_str(), c.bytes.as_slice())), true)
 }
 
-fn copy_in(root: &Path, folder: &str, source: &Path, converted: Option<&Converted>, reference: bool) -> Result<String> {
-    use crate::items::{ItemPath, records::{Index, Storage}};
+/// Publish the bytes used for a document preview, numbering collisions in
+/// the same namespace as copies, linked files and converted images.
+pub fn add_page(root: &Path, folder: &str, source: &Path, text: &str) -> Result<String> {
+    let extension = source
+        .extension()
+        .and_then(|e| e.to_str())
+        .filter(|e| e.eq_ignore_ascii_case("txt") || e.eq_ignore_ascii_case("md"))
+        .unwrap_or("md");
+    if text.contains('\0') {
+        return Err(Error::Invalid("A page cannot contain NUL characters.".into()));
+    }
+    copy_in(root, folder, source, Some((extension, text.as_bytes())), false)
+}
+
+/// Keep exactly the rich document used to create the editable page.
+pub fn add_original(root: &Path, folder: &str, source: &Path, bytes: &[u8]) -> Result<String> {
+    let extension = source
+        .extension()
+        .and_then(|e| e.to_str())
+        .ok_or_else(|| Error::Invalid("Missing document extension.".into()))?;
+    copy_in(root, folder, source, Some((extension, bytes)), true)
+}
+
+fn copy_in(
+    root: &Path,
+    folder: &str,
+    source: &Path,
+    converted: Option<(&str, &[u8])>,
+    reference: bool,
+) -> Result<String> {
+    use crate::items::{
+        ItemPath,
+        records::{Index, Storage},
+    };
     let name = source
         .file_name()
         .and_then(|n| n.to_str()).map(str::to_owned)
@@ -67,7 +99,7 @@ fn copy_in(root: &Path, folder: &str, source: &Path, converted: Option<&Converte
         return Err(Error::Invalid(format!("Invalid research file name {name:?}")));
     }
     let (stem, extension) = split_name(&name);
-    let extension = converted.map_or(extension, |c| Some(c.extension.as_str()));
+    let extension = converted.map_or(extension, |(extension, _)| Some(extension));
     if matches!(folder, RESEARCH_DIR | "notes") {
         fs::create_dir_all(root).map_err(|e| Error::io(root, e))?;
         let dir = root.join(folder);
@@ -90,7 +122,7 @@ fn copy_in(root: &Path, folder: &str, source: &Path, converted: Option<&Converte
             identity = Some(index.identify(root, &item, Some(Storage::Local))?);
         }
         match converted {
-            Some(converted) => write_atomic(&path, &converted.bytes),
+            Some((_, bytes)) => write_atomic(&path, bytes),
             None => copy_atomic(source, &path),
         }
     })();

@@ -14,7 +14,7 @@ mod render;
 mod tests;
 
 pub use markdown::read_markdown;
-pub use plan::split;
+pub use plan::{documents, split};
 
 /// A manuscript as a flat list of blocks, before splitting.
 #[derive(Debug, Clone, Default, PartialEq)]

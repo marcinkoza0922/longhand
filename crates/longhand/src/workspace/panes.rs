@@ -21,6 +21,7 @@ impl Workspace {
 
     pub(super) fn on_focus_binder(&mut self, _: &FocusBinder, window: &mut Window, cx: &mut Context<Self>) {
         self.show_binder = true;
+        self.binder_active = true;
         self.binder.update(cx, |tree, cx| tree.focus(window, cx));
         cx.notify();
     }
@@ -187,7 +188,7 @@ impl Render for Workspace {
         let root = Self::navigation_actions(Self::note_actions(self.zoom_actions(root, cx), cx), cx);
         let root = Self::cut_actions(Self::reminder_actions(Self::reading_actions(root, cx), cx), cx);
         let root = Self::split_merge_actions(Self::manuscript_doc_actions(Self::pane_actions(root, cx), cx), cx);
-        let root = Self::mark_actions(root, cx);
+        let root = Self::root_creation(Self::mark_actions(root, cx), cx);
         Self::search_actions(Self::revision_actions(root, cx), cx)
             .key_context(CONTEXT)
             .track_focus(&self.focus)

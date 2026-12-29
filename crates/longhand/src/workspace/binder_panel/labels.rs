@@ -304,21 +304,6 @@ impl Workspace {
 
 /// Which sidebar tab owns `item`, or `None` for items that live outside the
 /// sidebar tree (Editorial, Findings, Progress, Manual, Settings).
-pub(super) fn drop_folder(id: &str) -> Option<String> {
-    if id == binder::NOTES.id().as_str() { return Some("notes".into()); }
-    if id == binder::RESEARCH.id().as_str() { return Some("research".into()); }
-    match BinderRef::parse(id)? {
-        BinderRef::NoteFolder(path) => Some(path.to_project()),
-        BinderRef::ResearchFolder(path) => Some(path),
-        BinderRef::Note(path) => Some(path.parent().map_or_else(|| path.section().directory().to_owned(), |folder| folder.to_project())),
-        BinderRef::Research(path) => path.rsplit_once('/').map(|(parent, _)| parent.to_owned()),
-        BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::Scene(_) | BinderRef::EntityType(_)
-        | BinderRef::Entity(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Calendar(_)
-        | BinderRef::Event(_) | BinderRef::Fact(_) | BinderRef::Thread(_) | BinderRef::Finding(_)
-        | BinderRef::Manual | BinderRef::Settings | BinderRef::History | BinderRef::Import => None,
-    }
-}
-
 pub(super) fn tab_for(item: &BinderRef) -> Option<BinderTab> {
     match item {
         BinderRef::Group("manuscript" | "unplaced")

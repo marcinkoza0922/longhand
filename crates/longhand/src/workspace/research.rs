@@ -24,6 +24,7 @@ use crate::research_dialog::{ImageChoice, ResearchDialog};
 mod view;
 mod gallery;
 mod import;
+mod documents;
 mod deleting;
 pub(super) use view::ResearchView;
 
@@ -60,8 +61,12 @@ impl Workspace {
     }
 
     pub(super) fn on_add_files(&mut self, _: &AddFiles, window: &mut Window, cx: &mut Context<Self>) {
-        let folder = self.file_destination(cx);
-        self.choose_files(folder, None, window, cx);
+        use super::import::{Destination, Scope};
+        self.focused_location(Scope::Files, window, cx, |ws, target, window, cx| {
+            if let Destination::Files(folder) = target {
+                ws.choose_files(folder, None, window, cx);
+            }
+        });
     }
 
     /// Copy `paths` into `research/`: other files as they are, images as

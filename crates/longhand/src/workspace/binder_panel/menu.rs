@@ -37,6 +37,10 @@ impl RowMenu {
         Self { menu, workspace, row: row.clone() }
     }
 
+    pub(super) fn additions(self, items: &[Addition]) -> PopupMenu {
+        add_items(self, items).menu
+    }
+
     pub(super) fn build(self, _levels: &Levels, empty_types: bool, split: &'static str, cx: &App) -> PopupMenu {
         let row = self.row.clone();
         let parsed = BinderRef::parse(&row);

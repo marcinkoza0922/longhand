@@ -3,7 +3,7 @@
 
 Notes are for whatever fits nowhere else: ideas, outlines, cut passages, questions for later. You organise them as you like, in folders to any depth. Nothing in the story depends on them: they stay out of manuscript word counts and exports, and agents are told that they aren't canon.
 
-Notes and Research both hold pages, folders and files. Use **New research page…** to start Research, or choose **+** on either section and select **New page…**. Select **Research** under **Search in** to find pages there. To replace text in Research, select it again after opening Replace. Moving a page to Notes makes it available to agent search.
+Notes and Research both hold pages, folders and files. Choose **File › New Document…** or **File › New Folder…** with a folder or page focused to create a Markdown page or folder there. Use **File › Import › Web Bookmark…** to save a web address with notes. Select **Research** under **Search in** to find pages there. To replace text in Research, select it again after opening Replace. Moving a page to Notes makes it available to agent search.
 
 ## Related items
 <!-- keywords: Relate, connections, map, interview, references -->
@@ -105,7 +105,7 @@ If the passage disappears, save the reminder again at the right place. For disca
 | Move a note or folder | [Drag it](structure.md#dragging) onto a folder, or **Move to folder…** ({workspace::MoveTo}), which can also make the folder |
 | Delete a note or folder | **Delete…** ({workspace::DeleteItem}) |
 
-**New note…** always starts at the top of Notes. **New page…** and **New folder…** use the selected folder or the parent of the selected file in Notes or Research. Elsewhere they default to Notes. Folders are listed first, then notes, both by name.
+**New note…** always starts at the top of Notes. **New page…** and **New folder…** use the selected folder or the parent of the selected file in Notes or Research. The File menu asks for a destination when the current item cannot receive the new page or folder. Folders are listed first, then notes, both by name.
 
 Drop a note on the middle of another note to preview **Prepend** and **Append**, or choose **Create folder** to keep both notes separate. Right-click a folder containing only notes and choose **Consolidate folder…** to combine them in binder order into one Markdown note. Longhand includes the full text of each note, including any fields. Press **Ctrl+Z** in the binder to undo the entire change.
 
