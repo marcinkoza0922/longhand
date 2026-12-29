@@ -137,6 +137,9 @@ impl Workspace {
         };
         if let NoteDoc::Text(editor) = &doc {
             editor.update(cx, |body, cx| {
+                if note.bookmark().is_some() {
+                    body.set_inline_document(false);
+                }
                 body.set_links(Some(links), cx);
                 body.set_has_languages(self.language_field().is_some());
                 body.set_checker(checker, cx);

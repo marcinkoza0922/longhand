@@ -8,8 +8,9 @@ Tab through optional author, publication, access date and a multiline
 excerpt. Save locally. Leave folder paste, title fetching and archiving
 out of this increment.
 
-Show the source and scrollable quotation above the ordinary observations
-editor on bookmark pages only. Offer **Open in browser**, **Copy address**
+Show the page title, labelled source fields, saved excerpt and editable
+**Notes** together on one sheet. Make **Open in browser** the primary
+action beside the title. Offer **Copy address**
 and **Edit source…**. Rename through the binder. Keep observations editable
 and undoable independently of the source. Never fetch on load.
 

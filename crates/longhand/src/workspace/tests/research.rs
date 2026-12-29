@@ -469,3 +469,26 @@ fn recording_from_draft_preserves_selection(cx: &mut TestAppContext) {
     cx.simulate_input("a");
     assert_eq!(editor.read_with(cx, |e, cx| e.text(cx)), "Linna");
 }
+
+#[gpui::test]
+fn file_notes_leave_the_original_alone(cx: &mut TestAppContext) {
+    use longhand_core::items::{ItemPath, records::Index};
+    let (_dir, root, workspace, cx) = super::setup_with_root(cx);
+    let path = "research/Survey.bin";
+    fs::create_dir_all(root.join("research")).unwrap();
+    fs::write(root.join(path), b"original").unwrap();
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.refresh_from_disk(window, cx);
+        ws.open_research(path.into(), true, window, cx);
+    });
+    cx.run_until_parked();
+    let button = cx.debug_bounds("edit-file-notes").unwrap();
+    cx.simulate_click(button.center(), gpui::Modifiers::none());
+    cx.simulate_input("Check the survey date");
+    cx.simulate_keystrokes("ctrl-enter");
+    cx.run_until_parked();
+    let index = Index::read(&root).unwrap();
+    let id = index.find(&ItemPath::parse(path).unwrap()).unwrap();
+    assert_eq!(index.file_notes(id).unwrap(), "Check the survey date");
+    assert_eq!(fs::read(root.join(path)).unwrap(), b"original");
+}

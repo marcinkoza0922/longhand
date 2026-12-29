@@ -398,7 +398,13 @@ add files there. The binder filter finds files and folders, including
 those imported from Scrivener. You can move files in your file manager.
 Longhand refreshes the list and skips symbolic links.
 
-Select a file for its path and size. For a picture you can see the image,
+Icons beside binder items distinguish web pages, text, pictures, recordings,
+PDFs and other files. Select a file for its format, location and size.
+Choose **Add notes…**, write about the file and save. Use **Edit notes…**
+to change or clear them. Longhand keeps these notes in the project and
+leaves the original file untouched.
+
+For a picture you can see the image,
 its dimensions and whether it serves as a cover. If a cover moves outside Longhand, check
 **Project settings › Export** to select it again. Right-click and choose
 **Open in right pane** or **Open in left pane** to keep the draft in view. Use **Show in folder**
@@ -500,7 +506,9 @@ playback is unavailable, you can still open the file details and saved text.
 ### Reading PDFs
 <!-- keywords: PDF, page number, outline, scanned document, PDFium, annotations, highlights, OCR, Tesseract -->
 
-Open a PDF in Notes or Research. To read beside the draft, right-click
+Open a PDF in Notes or Research to read it directly. Choose **File details and notes**
+for the location, snapshot coverage and notes about the whole document.
+Choose **Hide details** to return to the full reader. To read beside the draft, right-click
 the file and choose **Open in right pane** or **Open in left pane**.
 
 - Use **Previous** and **Next** or Page Up and Page Down. Select the page

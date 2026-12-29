@@ -109,8 +109,19 @@ impl Workspace {
             .project
             .research()
             .iter()
-            .filter(|(_, entry)| matches!(entry, longhand_core::research::Entry::Folder))
-            .map(|(path, _)| (BinderRef::ResearchFolder(path.clone()).id(), LucideIcon::Folder.path()));
+            .chain(self.project.note_files())
+            .map(|(path, entry)| match entry {
+                longhand_core::research::Entry::Folder =>
+                    (BinderRef::ResearchFolder(path.clone()).id(), LucideIcon::Folder.path()),
+                longhand_core::research::Entry::File { .. } =>
+                    (BinderRef::Research(path.clone()).id(), file_icon(path).path()),
+            });
+        let pages = self.project.notes().map(|(path, note)| {
+            let icon = if note.bookmark().is_some() { LucideIcon::Globe }
+                else if note.meta().is_some() { LucideIcon::List }
+                else { LucideIcon::FileText };
+            (BinderRef::Note(path.clone()).id(), icon.path())
+        });
         let levels = self.project.levels();
         let container_sections = self
             .project
@@ -133,6 +144,7 @@ impl Workspace {
             .chain(container_sections)
             .chain(manuscripts)
             .chain(research)
+            .chain(pages)
             .chain(folders)
             .chain(sections.map(|(row, icon)| (row.id(), icon.path())))
             .collect()
@@ -333,5 +345,21 @@ pub(super) fn tab_for(item: &BinderRef) -> Option<BinderTab> {
         | BinderRef::Settings
         | BinderRef::History
         | BinderRef::Import => None,
+    }
+}
+
+fn file_icon(path: &str) -> LucideIcon {
+    if longhand_core::research::is_image(std::path::Path::new(path)) {
+        return LucideIcon::Image;
+    }
+    let ext = path.rsplit_once('.').map_or("", |(_, ext)| ext);
+    match ext.to_ascii_lowercase().as_str() {
+        "pdf" => LucideIcon::FileScan,
+        "mp3" | "m4a" | "ogg" | "wav" | "flac" | "aac" => LucideIcon::Music,
+        "mp4" | "webm" | "mov" | "mkv" | "avi" => LucideIcon::Film,
+        "zip" | "gz" | "rar" | "7z" | "tar" => LucideIcon::FileArchive,
+        "csv" | "xlsx" | "ods" => LucideIcon::FileSpreadsheet,
+        "txt" | "md" | "docx" | "doc" | "odt" | "rtf" => LucideIcon::FileText,
+        _ => LucideIcon::File,
     }
 }

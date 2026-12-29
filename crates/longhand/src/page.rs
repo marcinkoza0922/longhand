@@ -62,6 +62,18 @@ pub(crate) fn desk_side(
     })
 }
 
+/// Keep web and file source values aligned, including in a split pane.
+pub(crate) fn source_field(label: &'static str, value: String) -> impl IntoElement {
+    use gpui_kit::component::{StyledExt as _, h_flex};
+    h_flex()
+        .items_start()
+        .gap_3()
+        .flex_shrink_0()
+        .text_sm()
+        .child(div().w_24().flex_shrink_0().font_semibold().child(label))
+        .child(div().min_w_0().flex_1().child(value))
+}
+
 #[cfg(test)]
 mod tests {
     // Not `use super::*`: GPUI's `test` attribute would come with it.

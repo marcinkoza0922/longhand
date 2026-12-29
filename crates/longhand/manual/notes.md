@@ -33,7 +33,7 @@ Right-click the link or place the cursor in it and press Shift+F10. Choose **Ope
 
 In Notes or Research, choose **+** beside a folder or section, then **Add web page…**. Enter the web address and title. You can add the author, publication and date you visited, and paste a passage into **Saved excerpt**. Choose **Save**. Longhand keeps the excerpt in the project without downloading the site.
 
-Write your own notes under **Observations**. **Open in browser** returns to the source. **Copy address** keeps the spelling you entered. Use **Edit source…** to change the address, details or quotation. Longhand saves the previous version in History first. If that fails, your changes stay in the dialog for you to retry. Rename the page in the binder to change its title.
+Write your own notes under **Notes**. **Open in browser** returns to the source. **Copy address** keeps the spelling you entered. Use **Edit source…** to change the address, details or quotation. Longhand saves the previous version in History first. If that fails, your changes stay in the dialog for you to retry. Rename the page in the binder to change its title.
 
 Project search and replacement cover the title and observations. The source and excerpt live in a comment on the first line of the Markdown file. If that line is damaged, edit the raw text or open a previous version in History and copy the intact line. Project search skips the body until you repair and reopen the page.
 
@@ -58,7 +58,7 @@ Save the article with **Add web page…**. Include the section in the address to
 
 Before changing articles, choose **Set revision…**, clear the permanent link and save. If you filed a permanent link as the original address, use **Open in browser** to revisit that revision and **Edit source…** to change it.
 
-List contributors under **Author**, the edition and license under **Publication**, and when you read it under **Date accessed**. Keep quoted text in **Saved excerpt** and describe your changes in **Observations**.
+List contributors under **Author**, the edition and license under **Publication**, and when you read it under **Date accessed**. Keep quoted text in **Saved excerpt** and describe your changes in **Notes**.
 
 Both kinds of bookmark keep their details and your text offline. Longhand sends a link to your browser only when you open it. It doesn't download articles or videos. Older versions of Longhand may show the raw bookmark comment when you save moments or a revision.
 
