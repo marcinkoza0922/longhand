@@ -5,6 +5,13 @@ Notes are for whatever fits nowhere else: ideas, outlines, cut passages, questio
 
 Notes and Research both hold pages, folders and files. Use **New research page…** to start Research, or choose **+** on either section and select **New page…**. Select **Research** under **Search in** to find pages there. To replace text in Research, select it again after opening Replace. Moving a page to Notes makes it available to agent search.
 
+## Web links
+<!-- keywords: URL, browser, hyperlink, Markdown -->
+
+In Notes or Research, hold Ctrl (Command on Mac) and click an underlined web address or Markdown link to open it in your default browser. A normal click places the cursor.
+
+Right-click the link or place the cursor in it and press Shift+F10. Choose **Open in browser**, **Copy link address** or **Edit link address**. Edit selects the address so you can type over it. For a Markdown reference, changing the definition updates every link that uses it.
+
 ## Attachments
 <!-- keywords: reference, recording, linked files -->
 

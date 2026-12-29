@@ -159,7 +159,7 @@ fn name_at<T>(items: &[T], range: impl Fn(&T) -> &Range<usize>, offset: usize) -
     items.get(from..)?.iter().take(2).rev().find(|m| range(m).start <= offset && offset <= range(m).end)
 }
 
-fn link_style(theme: &Theme) -> HighlightStyle {
+pub(super) fn link_style(theme: &Theme) -> HighlightStyle {
     HighlightStyle {
         underline: Some(UnderlineStyle { thickness: px(1.), color: Some(theme.blue.opacity(0.6)), wavy: false }),
         ..Default::default()
@@ -305,8 +305,9 @@ impl SceneEditor {
         if self.highlighting(cx) || event.pressed_button.is_some() || self.marks.over_gutter() {
             return;
         }
-        let target = self.target_at_point(event.position, cx);
-        let ctrl_link = event.modifiers.secondary(cx) && target.as_ref().is_some_and(Target::is_name);
+        let web = self.web_hit(event.position, cx).is_some();
+        let target = if web { None } else { self.target_at_point(event.position, cx) };
+        let ctrl_link = event.modifiers.secondary(cx) && (web || target.as_ref().is_some_and(Target::is_name));
         if self.hover.ctrl_link != ctrl_link {
             self.hover.ctrl_link = ctrl_link;
             cx.notify();
@@ -318,10 +319,11 @@ impl SceneEditor {
     pub(super) fn on_link_modifiers_changed(
         &mut self,
         event: &ModifiersChangedEvent,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let ctrl_link = event.modifiers.secondary(cx) && self.hover.pointer.as_ref().is_some_and(Target::is_name);
+        let ctrl_link = event.modifiers.secondary(cx) && (self.hover.pointer.as_ref().is_some_and(Target::is_name)
+            || self.web_hit(window.mouse_position(), cx).is_some());
         if self.hover.ctrl_link != ctrl_link {
             self.hover.ctrl_link = ctrl_link;
             cx.notify();
@@ -441,10 +443,10 @@ impl SceneEditor {
     }
 }
 
-fn prev_boundary(text: &str, offset: usize) -> usize {
+pub(super) fn prev_boundary(text: &str, offset: usize) -> usize {
     text.get(..offset).and_then(|t| t.char_indices().next_back()).map_or(0, |(i, _)| i)
 }
 
-fn next_boundary(text: &str, offset: usize) -> usize {
+pub(super) fn next_boundary(text: &str, offset: usize) -> usize {
     text.get(offset..).and_then(|t| t.chars().next()).map_or(text.len(), |c| offset + c.len_utf8())
 }

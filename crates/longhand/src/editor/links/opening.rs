@@ -36,6 +36,11 @@ impl SceneEditor {
         if event.button != MouseButton::Left || !event.modifiers.secondary(cx) || !self.visibility.links() {
             return;
         }
+        if self.open_web_at(event.position, cx) {
+            cx.stop_propagation();
+            window.prevent_default();
+            return;
+        }
         match self.target_at_point(event.position, cx) {
             Some(Target::Entity { id, .. }) => {
                 cx.stop_propagation();

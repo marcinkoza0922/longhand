@@ -159,6 +159,9 @@ impl SceneEditor {
             scene.push(("Split file".into(), Box::new(SplitScene)));
         }
         let mut groups = vec![fixes];
+        if self.web_at(at).is_some() {
+            groups.push(self.web_menu());
+        }
         if self.suggesting() && !self.read_only {
             groups.push(self.feedback_menu(prose));
         }
@@ -206,6 +209,6 @@ impl SceneEditor {
 
     /// Handlers for the menu's own commands.
     pub(super) fn context_menu_actions(div: Div, cx: &mut Context<Self>) -> Div {
-        div.on_action(cx.listener(Self::on_show_context_menu)).on_action(cx.listener(Self::on_apply_fix))
+        div.on_action(cx.listener(Self::on_web_action)).on_action(cx.listener(Self::on_show_context_menu)).on_action(cx.listener(Self::on_apply_fix))
     }
 }

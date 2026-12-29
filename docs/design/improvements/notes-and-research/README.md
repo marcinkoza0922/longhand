@@ -6,7 +6,9 @@ contain several independently specified releases. The PDF viewer alone
 deserves a full feature design. Finishing one phase never authorizes
 starting the next from this outline.
 
-Only Phase 1 has an implementation proposal here.
+Implementation specs cover Phase 1 and the first increment of Phase 2.
+
+- [Page links](page-links.md) covers opening, copying and editing web addresses.
 
 - [Phase 1 implementation](phase-1.md) covers the writer's workflow, application changes, delivery order and acceptance checks.
 - [Phase 1 storage and recovery](storage.md) specifies file discovery, identity, attachments, moves and compatibility.
