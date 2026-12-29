@@ -14,6 +14,10 @@ struct Page {
 }
 
 impl Page {
+    fn same_article(&self, other: &Self) -> bool {
+        self.edition == other.edition && self.title == other.title
+    }
+
     fn parse(raw: &str) -> Option<Self> {
         let url = browser_url(raw)?;
         let host = url.host_str()?.strip_suffix(".wikipedia.org")?;
@@ -64,6 +68,12 @@ impl Page {
 }
 
 impl Bookmark {
+    pub(super) fn keeps_article(&self, next: &Self) -> bool {
+        Page::parse(&self.address)
+            .zip(Page::parse(&next.address))
+            .is_some_and(|(old, new)| old.same_article(&new) && new.article.revision.is_none())
+    }
+
     pub fn article(&self) -> Option<Article> {
         let page = Page::parse(&self.address)?;
         if self.revision.is_empty() {
@@ -72,8 +82,7 @@ impl Bookmark {
         let mut pin = Page::parse(&self.revision)?;
         if page.article.revision.is_some()
             || pin.article.revision.is_none()
-            || page.edition != pin.edition
-            || page.title != pin.title
+            || !page.same_article(&pin)
         {
             return None;
         }

@@ -53,7 +53,12 @@ fn collect_only_the_same_video() {
         .collect::<Vec<_>>()
         .join("\n");
     assert_eq!(video.moments(&list).unwrap().len(), 100);
-    assert!(video.moments(&format!("{list}\n100")).is_err());
+    assert!(
+        video
+            .moments(&format!("{list}\n\n100"))
+            .unwrap_err()
+            .contains("Line 102")
+    );
     assert!(video.moments(&format!("1 {}", "a".repeat(257))).is_err());
 }
 
@@ -98,4 +103,42 @@ fn permanent_link_matches_the_edition_and_retains_the_section() {
     data.revision = "https://en.wikipedia.org/wiki/A?oldid=42".into();
     assert!(browser_url(&data.address).is_some());
     assert!(data.article().is_none());
+}
+
+#[test]
+fn malformed_moments_keep_the_whole_header_visible() {
+    for entry in [
+        r#"[42,"Bell"]"#,
+        r#"{"seconds":42,"seconds":43,"label":"Bell"}"#,
+        r#"{"seconds":42,"label":"Bell","extra":true}"#,
+    ] {
+        let text = format!(
+            r#"<!-- longhand-bookmark {{"address":"https://youtu.be/abcdef_-123","moments":[{entry}]}} -->
+Notes"#
+        );
+        let note = Note::parse(&NotePath::new("Source.md").unwrap(), &text);
+        assert!(note.bookmark().is_none());
+        assert_eq!(note.prose(), text);
+    }
+}
+
+#[test]
+fn changing_a_pinned_article_requires_a_separate_unpin() {
+    let mut original = source("https://en.wikipedia.org/wiki/Port_of_Dover");
+    original.revision = "https://en.wikipedia.org/wiki/Port_of_Dover?oldid=42".into();
+    let mut next = source("https://en.m.wikipedia.org/w/index.php?title=Port+of+Dover#Map");
+    assert!(original.check_retarget(&next).is_ok());
+    for article in [
+        "en.wikipedia.org/wiki/Ship",
+        "fr.wikipedia.org/wiki/Port_of_Dover",
+    ] {
+        next.address = format!("https://{article}");
+        next.revision = format!("https://{article}?oldid=43");
+        reopen(&next);
+        assert!(original.check_retarget(&next).is_err());
+        next.revision.clear();
+        assert!(original.check_retarget(&next).is_err());
+    }
+    original.revision.clear();
+    assert!(original.check_retarget(&next).is_ok());
 }

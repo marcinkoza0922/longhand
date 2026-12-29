@@ -87,7 +87,9 @@ impl Video {
                 ));
             }
             if result.len() >= 100 {
-                return Err("Keep up to 100 moments per page.".into());
+                return Err(format!(
+                    "Line {number} exceeds the limit of 100 moments per page."
+                ));
             }
             result.push(Moment {
                 seconds,
@@ -98,11 +100,38 @@ impl Video {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Moment {
     pub seconds: u32,
     pub label: String,
+}
+
+// Serde's derived struct reader also accepts [seconds, label]. Require
+// named fields so malformed headers remain visible for repair.
+impl<'de> Deserialize<'de> for Moment {
+    fn deserialize<D: serde::Deserializer<'de>>(reader: D) -> Result<Self, D::Error> {
+        struct Object;
+        impl<'de> serde::de::Visitor<'de> for Object {
+            type Value = Moment;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("a moment with seconds and label")
+            }
+
+            fn visit_map<M: serde::de::MapAccess<'de>>(self, map: M) -> Result<Moment, M::Error> {
+                #[derive(Deserialize)]
+                #[serde(deny_unknown_fields)]
+                struct Fields {
+                    seconds: u32,
+                    label: String,
+                }
+                let Fields { seconds, label } =
+                    Fields::deserialize(serde::de::value::MapAccessDeserializer::new(map))?;
+                Ok(Moment { seconds, label })
+            }
+        }
+        reader.deserialize_map(Object)
+    }
 }
 
 impl Moment {

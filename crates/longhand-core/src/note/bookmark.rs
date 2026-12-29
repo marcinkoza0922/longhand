@@ -116,6 +116,11 @@ impl Bookmark {
     }
 
     pub(crate) fn check_retarget(&self, next: &Self) -> Result<()> {
+        if !self.revision.is_empty() && self.address != next.address && !self.keeps_article(next) {
+            return Err(Error::Invalid(
+                "Clear the saved link in Set revision… before changing articles or using a permanent link as the source.".into(),
+            ));
+        }
         if !self.moments.is_empty() && self.video().map(|v| v.id) != next.video().map(|v| v.id) {
             return Err(Error::Invalid(
                 "Clear the saved moments before changing videos.".into(),

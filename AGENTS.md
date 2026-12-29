@@ -106,6 +106,7 @@ each is there; thresholds and test exemptions are in `clippy.toml`.
 
 - Keep every `.rs` file at or under 500 lines. Split along clean seams:
   submodules, one concern per file.
+  Do not remove comments from a `.rs` file to meet the 500-line limit.
 - Exception: a file holding one large function with no clean seam to split
   on, or a file that is only large constant tables, may stay over the limit.
 - Every `.rs` file in `crates/` starts with a `//!` doc saying what it holds.

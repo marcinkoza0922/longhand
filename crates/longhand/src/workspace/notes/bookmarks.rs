@@ -9,7 +9,7 @@ use gpui_kit::component::{
     v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
-use longhand_core::note::bookmark::{Bookmark, browser_url};
+use longhand_core::note::bookmark::{Bookmark, Moment, Video, browser_url};
 use std::rc::Rc;
 
 impl Workspace {
@@ -170,7 +170,8 @@ impl Workspace {
             .collect::<Vec<_>>()
             .join(" · ");
         let id = editor.entity_id();
-        let online = self.online_controls(path.clone(), source.clone(), id, cx);
+        let video = source.video();
+        let online = self.online_controls(path.clone(), source.clone(), video.as_ref(), id, cx);
         v_flex()
             .size_full()
             .key_context(NOTE_CONTEXT)
@@ -218,10 +219,31 @@ impl Workspace {
                                             )
                                         }
                                     })),
-                            ),
+                            )
+                            .children(online),
                     )
                     .child(div().truncate().child(source.address.clone()))
-                    .children(online)
+                    .children(video.filter(|_| !source.moments.is_empty()).map(|video| {
+                        v_flex()
+                            .max_h(px(140.))
+                            .overflow_y_scrollbar()
+                            .id(("youtube", id))
+                            .children(source.moments.iter().map(|moment| {
+                                let seconds = moment.seconds;
+                                let url = video.destination(seconds);
+                                h_flex()
+                                    .flex_shrink_0()
+                                    .gap_2()
+                                    .child(
+                                        Button::new(("moment", seconds))
+                                            .debug_selector(move || format!("moment-{seconds}"))
+                                            .ghost()
+                                            .label(Moment::time(seconds))
+                                            .on_click(move |_, _, cx| cx.open_url(&url)),
+                                    )
+                                    .child(div().min_w_0().truncate().child(moment.label.clone()))
+                            }))
+                    }))
                     .children((!details.is_empty()).then(|| div().truncate().child(details)))
                     .children((!source.excerpt.is_empty()).then(|| {
                         v_flex().gap_1().child("Saved excerpt").child(
@@ -244,55 +266,27 @@ impl Workspace {
         &self,
         path: NotePath,
         source: Rc<Bookmark>,
+        video: Option<&Video>,
         id: EntityId,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        use longhand_core::note::bookmark::Moment;
-        if let Some(video) = source.video() {
-            let times = source
-                .moments
-                .iter()
-                .map(|moment| {
-                    let url = video.destination(moment.seconds);
-                    h_flex()
-                        .gap_2()
-                        .child(
-                            Button::new(("moment", moment.seconds))
-                                .ghost()
-                                .label(Moment::time(moment.seconds))
-                                .on_click(move |_, _, cx| cx.open_url(&url)),
-                        )
-                        .child(div().min_w_0().truncate().child(moment.label.clone()))
-                })
-                .collect::<Vec<_>>();
+        if let Some(video) = video {
             let start = video
                 .start
                 .map(|s| format!("Source starts at {}", Moment::time(s)));
             return Some(
-                v_flex()
-                    .id(("youtube", id))
-                    .max_h(px(140.))
-                    .overflow_y_scrollbar()
+                h_flex()
+                    .flex_wrap()
                     .child(
-                        h_flex()
-                            .flex_wrap()
-                            .child(
-                                Button::new(("moments", id))
-                                    .debug_selector(|| "edit-moments".into())
-                                    .ghost()
-                                    .label("Edit moments…")
-                                    .on_click(cx.listener(move |this, _, window, cx| {
-                                        this.edit_online(
-                                            path.clone(),
-                                            source.as_ref().clone(),
-                                            window,
-                                            cx,
-                                        );
-                                    })),
-                            )
-                            .children(start),
+                        Button::new(("moments", id))
+                            .debug_selector(|| "edit-moments".into())
+                            .ghost()
+                            .label("Edit moments…")
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.edit_online(path.clone(), source.as_ref().clone(), window, cx);
+                            })),
                     )
-                    .children(times)
+                    .children(start)
                     .into_any_element(),
             );
         }
@@ -333,7 +327,6 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        use longhand_core::note::bookmark::Moment;
         let video = source.video();
         let (input, title, detail, hint) = if video.is_some() {
             let text = source

@@ -163,3 +163,30 @@ fn a_saved_moment_stays_with_its_video_in_both_sections(cx: &mut TestAppContext)
         }
     });
 }
+
+#[gpui::test]
+fn scrolling_moments_keeps_edit_available(cx: &mut TestAppContext) {
+    let moments = (0..100)
+        .map(|seconds| format!(r#"{{"seconds":{seconds},"label":"Bell"}}"#))
+        .collect::<Vec<_>>()
+        .join(",");
+    let video = format!(
+        r#"<!-- longhand-bookmark {{"address":"https://youtu.be/abcdef_-123","moments":[{moments}]}} -->
+Observations"#
+    );
+    let (_dir, _root, workspace, cx) = setup(&[("Video.md", &video)], cx);
+    open_item(&workspace, note("Video.md"), cx);
+    cx.run_until_parked();
+    let edit = cx.debug_bounds("edit-moments").unwrap();
+    let first = cx.debug_bounds("moment-0").unwrap();
+    cx.simulate_event(gpui::ScrollEvent {
+        position: first.center(),
+        delta: gpui::ScrollDelta::Pixels(gpui::point(gpui::px(0.), gpui::px(-5000.))),
+        touch_phase: gpui::TouchPhase::Moved,
+        ..Default::default()
+    });
+    cx.run_until_parked();
+    let last = cx.debug_bounds("moment-99").unwrap();
+    assert!(last.bottom() <= first.top() + gpui::px(140.));
+    assert_eq!(cx.debug_bounds("edit-moments"), Some(edit));
+}

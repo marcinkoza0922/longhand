@@ -42,7 +42,7 @@ Choose **Save** or press Ctrl+Enter to replace the list. Escape cancels. Keep up
 
 Save the article with **Add web page…**. Include the section in the address to return to it. Choose **Set revision…** and paste a permanent link from Wikipedia with the article title and `oldid`. Choose **Save**, then **Open revision** to check it in the browser. Longhand checks the title and language edition locally. Only Wikipedia can confirm the revision. A section on the permanent link takes precedence.
 
-Clear the permanent link and save to remove it. If you filed a permanent link as the original address, use **Open in browser** to revisit that revision and **Edit source…** to change it.
+Before changing articles, choose **Set revision…**, clear the permanent link and save. If you filed a permanent link as the original address, use **Open in browser** to revisit that revision and **Edit source…** to change it.
 
 List contributors under **Author**, the edition and license under **Publication**, and when you read it under **Date accessed**. Keep quoted text in **Saved excerpt** and describe your changes in **Observations**.
 
