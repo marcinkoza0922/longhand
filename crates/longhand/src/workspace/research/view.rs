@@ -121,6 +121,11 @@ impl Workspace {
 }
 
 impl ResearchView {
+    fn compact_header(&self) -> bool {
+        // The PDF reader also renders its pages as pictures.
+        self.player.is_some() || (self.image.is_some() && self.pdf.is_none())
+    }
+
     pub(in crate::workspace) fn file_changed(&self, ws: &Workspace) -> bool {
         ws.project
             .research()
@@ -313,20 +318,38 @@ impl Render for ResearchView {
         let folder = self.workspace.clone();
         let extension = name.rsplit_once('.').map_or("File".into(), |(_, ext)| ext.to_uppercase());
         let preview = self.image.is_some() || self.player.is_some() || self.pdf.is_some();
+        let compact = self.compact_header();
+        let metadata = if compact {
+            let summary = if self.size.is_empty() {
+                extension
+            } else {
+                format!("{extension} · {}", self.size)
+            };
+            h_flex()
+                .flex_wrap()
+                .gap_x_4()
+                .gap_y_1()
+                .text_sm()
+                .child(div().child(summary))
+                .child(div().min_w_0().child(self.path.clone()))
+        } else {
+            v_flex()
+                .gap_2()
+                .child(crate::page::source_field("Format", extension))
+                .child(crate::page::source_field("Location", self.path.clone()))
+        };
         let details = v_flex()
             .id("file-details")
             .overflow_y_scroll()
             .w_full()
-            .gap_2()
-            .px_4()
-            .py_2()
+            .when(compact, |el| el.gap_1())
+            .when(!compact, |el| el.gap_2().px_4().py_2())
             .max_h(relative(if preview { 0.45 } else { 1.0 }))
             .when(!preview, |el| {
                 el.child(crate::page::source_title(super::file_icon(&self.path), name.clone(), cx))
             })
-            .child(self.file_actions(preview, name, cx))
-            .child(crate::page::source_field("Format", extension))
-            .child(crate::page::source_field("Location", self.path.clone()))
+            .child(self.file_actions(preview, name, cx));
+        let metadata = metadata
             .children(
                 self.location
                     .as_ref()
@@ -337,7 +360,7 @@ impl Render for ResearchView {
                             .child(format!("Linked · {}", source.display()))
                     }),
             )
-            .when(!self.size.is_empty(), |el| el.child(crate::page::source_field("Size", self.size.clone())))
+            .when(!compact && !self.size.is_empty(), |el| el.child(crate::page::source_field("Size", self.size.clone())))
             .children(self.linked.map(|id| {
                 if self.location.is_none() {
                     Button::new("locate-link")
@@ -371,8 +394,10 @@ impl Render for ResearchView {
                     .text_sm()
                     .text_color(muted)
                     .child(self.coverage.clone()),
-            )
-            .child(self.notes_section(cx));
+            );
+        let details = details
+            .child(metadata.flex_shrink_0())
+            .children(self.notes_section(cx));
         if !preview {
             return crate::page::source_desk(cx)
                 .debug_selector(|| "research-view".into())

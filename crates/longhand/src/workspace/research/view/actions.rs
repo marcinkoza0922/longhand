@@ -14,11 +14,15 @@ impl ResearchView {
                     div()
                         .min_w_0()
                         .flex_1()
+                        .when(self.compact_header(), |title| title.flex_basis(rems(12.)))
                         .font_semibold()
                         .truncate()
                         .text_lg()
                         .child(name),
                 )
+            })
+            .when(self.compact_header(), |row| {
+                row.children(self.notes.as_deref().ok().map(|text| self.notes_button(text, cx)))
             })
             .when(!preview, |row| {
                 row.child(
