@@ -53,6 +53,7 @@ pub(super) fn in_entity_type(name: &str) -> Vec<Addition> {
 pub(super) fn in_notes() -> Vec<Addition> {
     vec![
         addition("New page…", NewPage),
+        addition("Add web page…", super::super::notes::AddWebPage),
         addition("Add files…", super::super::research::AddFiles),
         addition("New note from template…", NewNoteFromTemplate),
         addition("New folder…", NewNoteFolder),

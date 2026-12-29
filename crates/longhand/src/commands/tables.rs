@@ -61,6 +61,7 @@ pub(super) const TITLES: &[(&str, &str)] = &[
     ("workspace::MergeWithNextScene", "Merge with next file…"),
     ("workspace::NewNote", "New note…"),
     ("workspace::NewPage", "New page…"),
+    ("workspace::AddWebPage", "Add web page…"),
     ("workspace::AddFiles", "Add files…"),
     ("workspace::AttachFile", "Attach file…"),
     ("workspace::ShowAttachments", "Show attachments"),

@@ -495,3 +495,4 @@ fn a_blank_note_asks_which_type_to_become(cx: &mut TestAppContext) {
     assert!(!asking(cx));
     assert_eq!(open_id(&workspace, cx), "note:The Gull.md");
 }
+mod bookmarks;

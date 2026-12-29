@@ -41,6 +41,9 @@ impl Project {
             }
             self.check_note_on_disk(path)?;
             let note = self.note(path).ok_or_else(|| no_note(path))?;
+            if note.bookmark().is_some() || crate::note::bookmark::marked(note.prose()) {
+                return Err(Error::Invalid("Web pages must stay separate to preserve their sources.".into()));
+            }
             texts.push(note.to_text());
         }
         if prepend {

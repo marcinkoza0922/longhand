@@ -94,6 +94,11 @@ impl Workspace {
             Some(Doc::Scene(editor)) => self.scene_with_reminder(editor, cx),
             Some(Doc::Entity(sheet)) => sheet.clone().into_any_element(),
             Some(Doc::Note(note)) => {
+                if let Some(crate::binder::BinderRef::Note(path)) = open.map(|doc| &doc.target)
+                    && let Some(source) = self.project.note(path).and_then(|n| n.bookmark())
+                    && let NoteDoc::Text(editor) = note {
+                    return self.bookmark_view(path, source, editor, cx);
+                }
                 let note = match note {
                     NoteDoc::Text(editor) => editor.clone().into_any_element(),
                     NoteDoc::Fields { sheet, .. } => sheet.clone().into_any_element(),

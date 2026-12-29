@@ -6,6 +6,7 @@
 //! has that type's fields ([`NoteMeta`]). Any other frontmatter is the
 //! writer's own, and part of the note's text.
 
+pub mod bookmark;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -202,6 +203,7 @@ pub struct Note {
 
 #[derive(Debug, Clone)]
 enum Body {
+    Web(String, Box<bookmark::Bookmark>, String),
     /// The whole file.
     Text(String),
     /// A note with fields, and the prose under them.
@@ -212,6 +214,7 @@ impl Note {
     /// The note in `text`. Frontmatter that can't be read is text like any
     /// other, for the writer to mend.
     pub fn parse(path: &NotePath, text: &str) -> Self {
+        if !path.is_plain_text() && let Some(note) = Self::parse_web(text) { return note; }
         let fields = || {
             if path.is_plain_text() || frontmatter::split(text).yaml.is_none() {
                 return None;
@@ -225,7 +228,7 @@ impl Note {
     /// Its fields, if it has a template.
     pub fn meta(&self) -> Option<&NoteMeta> {
         match &self.body {
-            Body::Text(_) => None,
+            Body::Text(_) | Body::Web(..) => None,
             Body::Fields(document) => Some(document.meta()),
         }
     }
@@ -233,7 +236,7 @@ impl Note {
     /// What the editor shows: the prose under the fields, or everything.
     pub fn prose(&self) -> &str {
         match &self.body {
-            Body::Text(text) => text,
+            Body::Text(text) | Body::Web(_, _, text) => text,
             Body::Fields(document) => document.prose(),
         }
     }
@@ -242,6 +245,7 @@ impl Note {
     pub fn to_text(&self) -> String {
         match &self.body {
             Body::Text(text) => text.clone(),
+            Body::Web(header, _, text) => format!("{header}{text}"),
             Body::Fields(document) => document.to_text(),
         }
     }
@@ -250,6 +254,8 @@ impl Note {
     /// without fields, with `prose` as the whole file.
     pub(crate) fn edited(&self, meta: Option<&NoteMeta>, prose: &str) -> Result<Self> {
         let body = match (&self.body, meta) {
+            (Body::Web(header, data, _), None) => Body::Web(header.clone(), data.clone(), prose.to_owned()),
+            (Body::Web(..), Some(_)) => return Err(Error::Invalid("Web pages cannot use templates.".into())),
             (_, None) => Body::Text(prose.to_owned()),
             (Body::Text(_), Some(meta)) => return Self::with_meta(meta.clone(), prose),
             (Body::Fields(document), Some(meta)) => {
@@ -270,6 +276,7 @@ impl Note {
     /// is kept as fields.
     pub(crate) fn with_template(&self, kind: &Slug) -> Result<Self> {
         let document = match &self.body {
+            Body::Web(..) => return Err(Error::Invalid("Web pages cannot use templates.".into())),
             Body::Fields(document) => {
                 let mut document = document.clone();
                 document.set_meta(NoteMeta { template: kind.to_string(), ..document.meta().clone() })?;

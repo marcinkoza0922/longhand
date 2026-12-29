@@ -98,6 +98,7 @@ pub const MENUS: &[Menu] = &[
             },
             cmd("New Note…", "workspace::NewNote"),
             cmd("New Page…", "workspace::NewPage"),
+            cmd("Add Web Page…", "workspace::AddWebPage"),
             cmd("New Notes or Research Folder…", "workspace::NewNoteFolder"),
             cmd("Add Files…", "workspace::AddFiles"),
             cmd("Add Research…", "workspace::AddResearch"),

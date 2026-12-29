@@ -24,7 +24,6 @@ serde.workspace = true
 serde_json.workspace = true
 percent-encoding = "2"
 pulldown-cmark.workspace = true
-url = "2"
 toml.workspace = true
 uuid.workspace = true
 jiff.workspace = true

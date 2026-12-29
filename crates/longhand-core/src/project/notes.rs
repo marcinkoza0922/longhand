@@ -103,16 +103,32 @@ impl Project {
         name: &str,
         template: Option<&Slug>,
     ) -> Result<NotePath> {
+        self.create_page(folder, name, template, false, None)
+    }
+
+    pub fn create_bookmark(
+        &mut self, folder: Option<&NotePath>, name: &str, research: bool, source: crate::note::bookmark::Bookmark,
+    ) -> Result<NotePath> {
+        self.create_page(folder, name, None, research, Some(source))
+    }
+
+    fn create_page(
+        &mut self, folder: Option<&NotePath>, name: &str, template: Option<&Slug>, research: bool, source: Option<crate::note::bookmark::Bookmark>,
+    ) -> Result<NotePath> {
         self.check_folder(folder)?;
         if let Some(kind) = template.filter(|kind| self.entity_type(kind).is_none()) {
             return Err(no_type(kind));
         }
-        if folder.is_some_and(|folder| folder.section() == crate::items::Section::Research) {
-            return self.create_research_page(folder, name, template);
+        let note = match source {
+            Some(data) => Note::web(data, "")?,
+            None => Note::new(template)?,
+        };
+        if research || folder.is_some_and(|folder| folder.section() == crate::items::Section::Research) {
+            return self.write_research_page(folder, name, note);
         }
         let path = self.free_note_path(folder, check_name(name)?, ".md", None);
         self.check_reservation(&path)?;
-        self.write_note(&path, Note::new(template)?)?;
+        self.write_note(&path, note)?;
         Ok(path)
     }
 
@@ -138,6 +154,14 @@ impl Project {
         fs::create_dir(&dir).map_err(|e| Error::io(&dir, e))?;
         self.notes.folders.insert(path.clone());
         Ok(path)
+    }
+
+    /// Replace only the source after the caller checkpoints the old page.
+    pub fn update_bookmark(&mut self, path: &NotePath, data: crate::note::bookmark::Bookmark) -> Result<()> {
+        let note = self.note(path).filter(|note| note.bookmark().is_some()).ok_or_else(|| no_note(path))?;
+        let updated = Note::web(data, note.prose())?;
+        self.check_note_on_disk(path)?;
+        self.write_note(path, updated)
     }
 
     /// Write a note's fields and the prose under them, or, for one without
@@ -288,10 +312,10 @@ impl Project {
     }
 
     pub fn create_research_page(&mut self, folder: Option<&NotePath>, name: &str, template: Option<&Slug>) -> Result<NotePath> {
-        self.check_folder(folder)?;
-        if let Some(kind) = template.filter(|kind| self.entity_type(kind).is_none()) {
-            return Err(no_type(kind));
-        }
+        self.create_page(folder, name, template, true, None)
+    }
+
+    fn write_research_page(&mut self, folder: Option<&NotePath>, name: &str, note: Note) -> Result<NotePath> {
         let parent = folder.map_or_else(|| "research".to_owned(), NotePath::to_project);
         let path = NotePath::page_path(&format!("{parent}/{}.md", check_name(name)?))
             .ok_or_else(|| Error::Invalid("Invalid page name".into()))?;
@@ -303,7 +327,6 @@ impl Project {
             fs::create_dir_all(self.root.join("research")).map_err(|e| Error::io(&file, e))?;
             crate::fsutil::checked_path(&self.root, "research")?;
         }
-        let note = Note::new(template)?;
         crate::fsutil::write_checked(&file, None, &note.to_text())?;
         self.notes.notes.insert(path.clone(), note);
         self.refresh_research();

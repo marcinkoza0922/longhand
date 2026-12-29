@@ -21,6 +21,7 @@ mod destinations;
 mod attachments;
 mod repair;
 mod creating;
+mod bookmarks;
 mod quick;
 pub(super) use quick::Draft;
 pub use quick::SendSelectionToNotes;
@@ -34,6 +35,7 @@ actions!(
         /// Make a note at the top of Notes.
         NewNote,
         NewPage,
+        AddWebPage,
         NewResearchPage,
         AttachFile,
         ShowAttachments,
@@ -66,6 +68,7 @@ impl Workspace {
             .on_action(cx.listener(Self::on_attach_file))
             .on_action(cx.listener(Self::on_show_attachments))
             .on_action(cx.listener(Self::on_new_page))
+            .on_action(cx.listener(Self::on_add_web_page))
             .on_action(cx.listener(Self::on_new_research_page))
             .on_action(cx.listener(Self::on_quick_note))
             .on_action(cx.listener(Self::on_send_selection))

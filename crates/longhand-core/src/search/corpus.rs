@@ -217,7 +217,7 @@ impl Doc {
             let ty = meta.kind().and_then(|kind| project.resolved_entity_type(&kind));
             fields.extend(sheet_fields(ty.as_ref(), &meta.as_entity(path.name())));
         }
-        fields.push((Field::Prose, prose.to_owned()));
+        if !crate::note::bookmark::marked(prose) { fields.push((Field::Prose, prose.to_owned())); }
         Self { target: DocRef::Note(path.to_project()), title: path.to_string(), group: if path.section() == crate::items::Section::Research { "Research".into() } else { "Notes".into() }, fields }
     }
 

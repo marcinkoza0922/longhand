@@ -4,31 +4,15 @@ use std::ops::Range;
 use gpui_kit::component::input::InputHitArea;
 use gpui_kit::*;
 use pulldown_cmark::{Event, Parser, Tag};
-use url::Url;
-
 use super::SceneEditor;
-
-const LIMIT: usize = 8192;
+use longhand_core::note::bookmark::browser_url;
+#[cfg(test)] use longhand_core::note::bookmark::LIMIT;
 
 pub(super) struct Link {
     pub range: Range<usize>,
     address: Range<usize>,
 }
 
-fn browser_url(raw: &str) -> Option<Url> {
-    if raw.len() > LIMIT || raw.contains(|c: char| c.is_whitespace() || c.is_control() || c == '\\')
-    {
-        return None;
-    }
-    let (scheme, rest) = raw.split_once("://")?;
-    if !(scheme.eq_ignore_ascii_case("https") || scheme.eq_ignore_ascii_case("http"))
-        || rest.starts_with(['/', '?', '#'])
-    {
-        return None;
-    }
-    let url = Url::parse(raw).ok()?;
-    (url.has_host() && url.as_str().len() <= LIMIT).then_some(url)
-}
 
 fn destination(text: &str, span: Range<usize>, dest: &str, marker: &str) -> Option<Range<usize>> {
     browser_url(dest)?;

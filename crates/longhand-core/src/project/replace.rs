@@ -139,6 +139,9 @@ impl Project {
         let (name_edits, content_edits): (Vec<Replacement>, Vec<Replacement>) =
             edits.iter().cloned().partition(|e| e.field == Field::Name);
         if !content_edits.is_empty() {
+            if crate::note::bookmark::marked(note.prose()) {
+                return Err(Error::Invalid("Repair the web page source before replacing text.".into()));
+            }
             let mut prose = note.prose().to_owned();
             match note.meta() {
                 None => {

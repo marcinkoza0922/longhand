@@ -79,7 +79,7 @@ impl Workspace {
         );
     }
 
-    fn research_place(&self, cx: &App) -> bool {
+    pub(super) fn research_place(&self, cx: &App) -> bool {
         match self.target(cx) {
             Some(BinderRef::Research(path) | BinderRef::ResearchFolder(path)) => path.starts_with("research/"),
             Some(BinderRef::Note(path)) => path.section() == longhand_core::items::Section::Research,
@@ -114,7 +114,7 @@ impl Workspace {
 
     /// Give the keyboard to what is open once the dialog that led to it has
     /// closed and put it back where it was.
-    fn focus_open_after_dialog(&self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn focus_open_after_dialog(&self, window: &mut Window, cx: &mut Context<Self>) {
         cx.spawn_in(window, async move |this, cx| {
             // Gone with its window.
             this.update_in(cx, |this, window, cx| this.on_focus_editor(&FocusEditor, window, cx))

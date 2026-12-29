@@ -12,6 +12,15 @@ In Notes or Research, hold Ctrl (Command on Mac) and click an underlined web add
 
 Right-click the link or place the cursor in it and press Shift+F10. Choose **Open in browser**, **Copy link address** or **Edit link address**. Edit selects the address so you can type over it. For a Markdown reference, changing the definition updates every link that uses it.
 
+## Bookmarks and saved excerpts
+<!-- keywords: Add web page, quotation, source, observations -->
+
+In Notes or Research, choose **+** beside a folder or section, then **Add web page…**. Enter the web address and title. You can add the author, publication and date you visited, and paste a passage into **Saved excerpt**. Choose **Save**. Longhand keeps the excerpt in the project without downloading the site.
+
+Write your own notes under **Observations**. **Open in browser** returns to the source. **Copy address** keeps the spelling you entered. Use **Edit source…** to change the address, details or quotation. Longhand saves the previous version in History first. If that fails, your changes stay in the dialog for you to retry. Rename the page in the binder to change its title.
+
+Project search and replacement cover the title and observations. The source and excerpt live in a comment on the first line of the Markdown file. If that line is damaged, you can edit the raw text or restore a previous version from History. Project search skips the body until you repair and reopen the page.
+
 ## Attachments
 <!-- keywords: reference, recording, linked files -->
 

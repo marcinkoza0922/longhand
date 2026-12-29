@@ -7347,7 +7347,6 @@ dependencies = [
  "tempfile",
  "toml 1.2.3+spec-1.1.0",
  "toml_edit 0.25.22+spec-1.1.0",
- "url",
  "uuid",
  "zip 9.10.1",
 ]
@@ -7382,6 +7381,7 @@ dependencies = [
  "toml 1.2.3+spec-1.1.0",
  "toml_edit 0.25.22+spec-1.1.0",
  "unicode-segmentation",
+ "url",
  "uuid",
  "webp",
  "zip 9.10.1",
