@@ -2,31 +2,33 @@
 use super::*;
 
 impl ResearchView {
-    pub(super) fn notes_section(&self, cx: &Context<Self>) -> impl IntoElement {
-        let mut section = v_flex().gap_2().text_sm();
+    pub(super) fn notes_section(&self, cx: &Context<Self>) -> Option<Div> {
+        let section = v_flex().gap_2().text_sm();
         let text = match &self.notes {
             Ok(text) => text,
-            Err(error) => return section.child(error.clone()),
+            Err(error) => return Some(section.child(error.clone())),
         };
-        section = section.child(
+        // Pictures and recordings put the edit button beside the filename.
+        if self.compact_header() {
+            return (!text.is_empty()).then(|| section.child(text.clone()));
+        }
+        let section = section.child(
             h_flex()
                 .gap_2()
                 .child(div().font_semibold().child("Notes"))
-                .child(
-                    Button::new("edit-file-notes")
-                        .debug_selector(|| "edit-file-notes".into())
-                        .small()
-                        .label(if text.is_empty() {
-                            "Add notes…"
-                        } else {
-                            "Edit notes…"
-                        })
-                        .on_click(cx.listener(|view, _, window, cx| view.edit_notes(window, cx))),
-                ),
+                .child(self.notes_button(text, cx)),
         );
-        section.when(!text.is_empty(), |section| {
+        Some(section.when(!text.is_empty(), |section| {
             section.child(div().child(text.clone()))
-        })
+        }))
+    }
+
+    pub(super) fn notes_button(&self, text: &str, cx: &Context<Self>) -> Button {
+        Button::new("edit-file-notes")
+            .debug_selector(|| "edit-file-notes".into())
+            .small()
+            .label(if text.is_empty() { "Add notes…" } else { "Edit notes…" })
+            .on_click(cx.listener(|view, _, window, cx| view.edit_notes(window, cx)))
     }
 
     fn edit_notes(&self, window: &mut Window, cx: &mut Context<Self>) {

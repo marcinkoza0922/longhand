@@ -40,6 +40,9 @@ the details and notes in the same rounded, content-sized card used for
 file name. On this card, **Open file** hands the checked local copy or
 linked original to the system’s default app. Disable it for unavailable
 files. Selecting a binder row never launches another app.
+For pictures, audio and video, group file actions and the notes button with the
+filename. Let format, dimensions, size, location and snapshot coverage share a line
+and wrap in narrow panes. Show saved notes below these details.
 Open PDFs straight in the reader
 with **File details and notes** collapsed. Store file-wide notes in the
 item record's optional top-level `notes` string. Keep them independent of

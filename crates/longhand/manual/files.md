@@ -408,8 +408,11 @@ Choose **Add notes…**, write about the file and save. Use **Edit notes…**
 to change or clear them. Longhand keeps these notes in the project and
 leaves the original file untouched.
 
-For a picture you can see the image,
-its dimensions and whether it serves as a cover. If a cover moves outside Longhand, check
+For pictures, audio and video, **Add notes…** or **Edit notes…** appears
+beside the filename. The line below shows the format, size when available,
+location and whether a snapshot can recover the file. For pictures it also
+shows the dimensions and whether the picture serves as a cover.
+If a cover moves outside Longhand, check
 **Project settings › Export** to select it again. Right-click and choose
 **Open in right pane** or **Open in left pane** to keep the draft in view. Use **Show in folder**
 to find a PDF or any other file on disk.
