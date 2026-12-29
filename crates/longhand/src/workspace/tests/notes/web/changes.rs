@@ -101,34 +101,41 @@ fn bookmark_change_add_delete_and_retry(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn bookmark_change_failed_flush_and_second_checkpoint(cx: &mut TestAppContext) {
-    let (_dir, root, ws, cx) = setup(&[("map.md", HEADER)], cx);
-    open_item(&ws, note("map.md"), cx);
-    cx.simulate_input("Tide");
-    cx.run_until_parked();
-    ws.update(cx, |ws, cx| {
-        let file = "notes/map.md";
-        let mut origin = ws.bookmark_origin(cx).unwrap();
-        let b = Change::Source(source("https://example.test/b", None));
-        let sidecar = root.join("annotations/notes/map.md.jsonl");
-        fs::create_dir_all(&sidecar).unwrap();
-        let initial = head_id(&root);
-        assert!(ws.save_bookmark(&mut origin, &b, cx).is_err());
-        assert_eq!(head_id(&root), initial);
-        assert_eq!(read(&root, file), format!("{HEADER}Tide"));
-        fs::remove_dir(&sidecar).unwrap();
-        ws.save_bookmark(&mut origin, &b, cx).unwrap();
-        let previous = read(&root, file);
-        let mut origin = ws.bookmark_origin(cx).unwrap();
-        let c = Change::Source(source("https://example.test/c", None));
-        let journal = root.join(".git/longhand-update.json");
-        fs::write(&journal, "{}").unwrap();
-        assert!(ws.save_bookmark(&mut origin, &c, cx).is_err());
-        assert_eq!(read(&root, file), previous);
-        fs::remove_file(journal).unwrap();
-        ws.save_bookmark(&mut origin, &c, cx).unwrap();
-        assert_eq!(recorded(&root, file, &head_id(&root).unwrap()), previous);
-        assert!(ws.save_bookmark(&mut origin, &c, cx).is_err());
-    });
+    let (_dir, root, ws, cx) = setup(&[], cx);
+        for section in [Section::Notes, Section::Research] {
+        let a = source("https://example.test/a", None);
+        let page = ws.update(cx, |ws, cx| ws.create_bookmark(section, None, "map", &a, cx).unwrap());
+        let file = page.to_project();
+        let initial_page = read(&root, &file);
+        open_item(&ws, BinderRef::Note(page), cx);
+        cx.simulate_input("Tide");
+        cx.run_until_parked();
+        ws.update(cx, |ws, cx| {
+            let file = file.as_str();
+            let mut origin = ws.bookmark_origin(cx).unwrap();
+            let b = Change::Source(source("https://example.test/b", None));
+            let sidecar = root.join("annotations").join(format!("{file}.jsonl"));
+            fs::create_dir_all(sidecar.parent().unwrap()).unwrap();
+            fs::create_dir_all(&sidecar).unwrap();
+            let initial = head_id(&root);
+            assert!(ws.save_bookmark(&mut origin, &b, cx).is_err());
+            assert_eq!(head_id(&root), initial);
+            assert_eq!(read(&root, file), format!("{initial_page}Tide"));
+            fs::remove_dir(&sidecar).unwrap();
+            ws.save_bookmark(&mut origin, &b, cx).unwrap();
+            let previous = read(&root, file);
+            let mut origin = ws.bookmark_origin(cx).unwrap();
+            let c = Change::Source(source("https://example.test/c", None));
+            let journal = root.join(".git/longhand-update.json");
+            fs::write(&journal, "{}").unwrap();
+            assert!(ws.save_bookmark(&mut origin, &c, cx).is_err());
+            assert_eq!(read(&root, file), previous);
+            fs::remove_file(journal).unwrap();
+            ws.save_bookmark(&mut origin, &c, cx).unwrap();
+            assert_eq!(recorded(&root, file, &head_id(&root).unwrap()), previous);
+            assert!(ws.save_bookmark(&mut origin, &c, cx).is_err());
+        });
+    }
 }
 
 #[gpui::test]

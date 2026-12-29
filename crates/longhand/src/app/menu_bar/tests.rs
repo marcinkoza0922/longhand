@@ -121,6 +121,20 @@ fn alt_alone_opens_the_menu_bar_in_every_preset(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn cycling_search_scope_does_not_open_file_on_alt_release(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let root = novel(dir.path());
+    let (app, cx) = open(Preset::Standard, Some(&root), cx);
+    cx.simulate_keystrokes("ctrl-shift-f");
+    cx.run_until_parked();
+    cx.simulate_modifiers_change(Modifiers::alt());
+    cx.simulate_keystrokes("alt-s");
+    cx.simulate_modifiers_change(Modifiers::none());
+    cx.run_until_parked();
+    assert!(open_menu(&app, cx).is_none());
+}
+
+#[gpui::test]
 fn the_menus_letters_are_underlined_only_while_alt_is_held(cx: &mut TestAppContext) {
     let (app, cx) = open(Preset::Standard, None, cx);
     let shown = |cx: &mut VisualTestContext| app.read_with(cx, |app, cx| app.menu_bar.read(cx).shows_mnemonics());

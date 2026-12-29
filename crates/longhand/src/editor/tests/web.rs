@@ -85,6 +85,58 @@ fn web_latest_revision_only(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn web_underlines_follow_scrolling_without_rescanning(cx: &mut TestAppContext) {
+    let text = "[port](https://example.test/a)\n".repeat(1000);
+    let (editor, cx) = editor(cx, ProseKind::Formatted, &text);
+    editor.update(cx, |e, cx| {
+        e.set_mark_settings(MarkSettings::default(), cx);
+        e.enable_web(None, cx);
+    });
+    cx.run_until_parked();
+    draw(cx);
+    let marks = |cx: &mut gpui::VisualTestContext| editor.read_with(cx, |e, cx| {
+        assert_eq!(e.web_stats(), (1, 1000));
+        e.decorations(cx).into_iter().filter(|d| d.style.underline.is_some())
+            .map(|d| d.range).collect::<Vec<_>>()
+    });
+    let first = marks(cx);
+    assert_eq!(first.first(), Some(&(1..5)));
+    assert!(first.len() < 512);
+    cx.simulate_keystrokes("ctrl-end");
+    cx.run_until_parked();
+    draw(cx);
+    draw(cx);
+    assert_eq!(marks(cx).last(), Some(&(text.len() - 30..text.len() - 26)));
+    cx.simulate_keystrokes("ctrl-home");
+    cx.run_until_parked();
+    draw(cx);
+    draw(cx);
+    assert_eq!(marks(cx).first(), Some(&(1..5)));
+}
+
+#[gpui::test]
+fn web_reuses_only_exact_buffers_after_backspace(cx: &mut TestAppContext) {
+    let (editor, cx) = editor(cx, ProseKind::Formatted, "[port](https://example.test/a)");
+    editor.update(cx, |e, cx| e.enable_web(None, cx));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("ctrl-home x");
+    cx.run_until_parked();
+    editor.read_with(cx, |e, _| assert_eq!(e.web_stats(), (2, 1)));
+    cx.simulate_keystrokes("backspace");
+    cx.run_until_parked();
+    editor.read_with(cx, |e, cx| {
+        assert_eq!(e.web_stats(), (2, 1));
+        assert!(e.lacks("scene_editor::CopyWebAddress", cx).is_none());
+    });
+    cx.simulate_keystrokes("y");
+    cx.run_until_parked();
+    editor.read_with(cx, |e, cx| {
+        assert_eq!(e.web_stats(), (3, 1));
+        assert!(e.lacks("scene_editor::CopyWebAddress", cx).is_none());
+    });
+}
+
+#[gpui::test]
 fn web_menu_boundaries_and_selection(cx: &mut TestAppContext) {
     let text = "[a](https://a.test)[b](https://b.test) https://c.test ";
     let (editor, cx) = editor(cx, ProseKind::PlainText, text);

@@ -331,8 +331,9 @@ source details and each saved excerpt with its original source. Open a source
 or excerpt match to see the selected text in the inspector. Excerpt numbers
 follow capture order. Project search includes unsaved observations in both panes.
 
-For example, press {workspace::FindInProject}, type “harbor” and press
-Enter. Use Down and Enter to open **Excerpt 2**. Its original address
+For example, press {workspace::FindInProject} and use {search::CycleScope}
+to select the bookmark’s section under **Search in**. Type “harbor” and
+press Enter. Use Down and Enter to open **Excerpt 2**. Its original address
 appears below the quotation. Use **Edit › Find** on the page to search
 for “old.example”, then choose **Excerpt 2 · Web address** with the
 arrow keys and Enter. **Source · Web address** shows the current address.

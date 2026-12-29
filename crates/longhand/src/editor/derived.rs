@@ -56,17 +56,16 @@ impl SceneEditor {
 
     pub(super) fn text_changed_inner(&mut self, read_state: bool, cx: &mut Context<Self>) {
         self.clear_arrival(cx);
-        if read_state {
-            self.text = self.text(cx).into();
-        }
+        let previous = read_state.then(|| {
+            let text = self.text(cx).into();
+            std::mem::replace(&mut self.text, text)
+        });
         self.scan_web(cx);
         self.annotations.annotations.check_ignored(&longhand_core::review::TextSlot::Notes, &self.text);
         self.resolved_runs.take();
         self.toolbar_state = None;
         cx.notify();
-        self.words = word_count(&self.text);
-        self.spans = markdown::spans(&self.text);
-        self.concealed = markdown::concealed_from_spans(&self.text, &self.spans);
+        self.refresh_prose(previous);
         self.refresh_images(cx);
         let overrides = self.link_overrides();
         if let Some(links) = &mut self.links {
@@ -86,9 +85,34 @@ impl SceneEditor {
         cx.emit(SceneEditorEvent::Changed);
     }
 
+    fn refresh_prose(&mut self, previous: Option<SharedString>) {
+        // The web scan and the ordinary Markdown pass both parse the entire
+        // page. Reuse the preceding page's derived data on an exact reversal.
+        if let (Some(web), Some(text)) = (&mut self.web, previous) {
+            let old = web.previous_prose.replace(Prose {
+                text,
+                words: self.words,
+                spans: std::mem::take(&mut self.spans),
+                concealed: std::mem::take(&mut self.concealed),
+            });
+            if let Some(old) = old.filter(|old| old.text == self.text) {
+                self.words = old.words;
+                self.spans = old.spans;
+                self.concealed = old.concealed;
+                return;
+            }
+        }
+        self.words = word_count(&self.text);
+        self.spans = markdown::spans(&self.text);
+        self.concealed = markdown::concealed_from_spans(&self.text, &self.spans);
+    }
+
     /// Called whenever the state notifies: cursor moves, selection, focus.
     pub(super) fn state_notified(&mut self, cx: &mut Context<Self>) {
         let prev_empty = self.selection.is_empty();
+        if self.update_web_window(cx) {
+            self.restyle(cx);
+        }
         let prev_words = self.selection_words;
         if self.update_selection(cx) {
             self.hide_card(cx);
@@ -301,6 +325,13 @@ impl SceneEditor {
             state.set_tokens(content, cx).ok();
         });
     }
+}
+
+pub(super) struct Prose {
+    text: SharedString,
+    words: usize,
+    spans: Vec<markdown::Span>,
+    concealed: Vec<markdown::Concealed>,
 }
 
 /// Whether `before` can be the text `edit` applied to: the lengths agree.

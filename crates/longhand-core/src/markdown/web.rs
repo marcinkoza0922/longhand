@@ -29,7 +29,7 @@ pub enum Form {
 /// Definitions share this allocation across all resolved uses.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Target {
-    pub address: WebAddress,
+    pub address: Arc<WebAddress>,
     /// Encoded source, excluding any surrounding angle brackets.
     pub destination: Range<usize>,
     pub title: String,
@@ -49,6 +49,7 @@ pub fn occurrences(text: &str, format: Format) -> Vec<Occurrence> {
     let mut events = parser.into_offset_iter();
     let mut excluded = Vec::new();
     let mut targets = HashMap::new();
+    let mut addresses = HashMap::new();
     for (_, def) in events.reference_definitions().iter() {
         excluded.push(def.span.clone());
         let Some(source) = text.get(def.span.clone()) else {
@@ -59,6 +60,7 @@ pub fn occurrences(text: &str, format: Format) -> Vec<Occurrence> {
         };
         let start = def.span.end - rest.len();
         if let Some(target) = target(
+            &mut addresses,
             text,
             start..def.span.end,
             &def.dest,
@@ -99,7 +101,7 @@ pub fn occurrences(text: &str, format: Format) -> Vec<Occurrence> {
                         (
                             Form::Autolink,
                             display.clone(),
-                            target(text, display, &dest_url, &title),
+                            target(&mut addresses, text, display, &dest_url, &title),
                         )
                     }
                     LinkType::Inline => {
@@ -111,7 +113,7 @@ pub fn occurrences(text: &str, format: Format) -> Vec<Occurrence> {
                         (
                             Form::Inline,
                             range.start + 1..end,
-                            target(text, token, &dest_url, &title),
+                            target(&mut addresses, text, token, &dest_url, &title),
                         )
                     }
                     LinkType::Reference | LinkType::Collapsed | LinkType::Shortcut => {
@@ -199,8 +201,20 @@ fn unescaped(source: &str) -> impl Iterator<Item = (usize, char)> + '_ {
     })
 }
 
-fn target(text: &str, range: Range<usize>, decoded: &str, title: &str) -> Option<Arc<Target>> {
-    let address = WebAddress::parse(decoded).ok()?;
+fn target(
+    addresses: &mut HashMap<String, Arc<WebAddress>>,
+    text: &str,
+    range: Range<usize>,
+    decoded: &str,
+    title: &str,
+) -> Option<Arc<Target>> {
+    let address = if let Some(address) = addresses.get(decoded) {
+        address.clone()
+    } else {
+        let address = Arc::new(WebAddress::parse(decoded).ok()?);
+        addresses.insert(decoded.to_owned(), address.clone());
+        address
+    };
     let source = text.get(range.clone())?;
     let token = source.trim_start();
     let start = range.end - token.len();

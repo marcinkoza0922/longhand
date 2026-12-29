@@ -1,22 +1,15 @@
 # Notes and Research roadmap
 
-**Planning only. Every feature needs a reviewed implementation spec before
-work starts on it.** This roadmap sets direction and order. A phase can
-contain several independently specified releases. The PDF viewer alone
-deserves a full feature design. Finishing one phase never authorizes
-starting the next from this outline.
-
-Only Phase 1 has an implementation proposal here.
+Each feature needs a reviewed implementation spec. This roadmap sets
+the order and records checks for web references.
 
 - [Phase 1 implementation](phase-1.md) covers the writer's workflow, application changes, delivery order and acceptance checks.
 - [Phase 1 storage and recovery](storage.md) specifies file discovery, identity, attachments, moves and compatibility.
 - [Phase 1 file handling](files.md) covers Copy, Link, Move, binder indicators, Git coverage and portable archives.
 
-Start each subsequent spec with a writer's task, what stays unchanged and
-where controls appear. Resolve file formats, compatibility, failure and
-recovery, keyboard use, performance, manual changes and tests before
-implementation. Run a technical investigation first where feasibility
-could change the experience.
+Specify the writer's task, controls, scope, formats, compatibility,
+recovery, keyboard use, performance, manual changes and tests. Investigate
+feasibility first where it could change the experience.
 
 ## One set of capabilities
 
@@ -74,21 +67,10 @@ Editing one reference use converts it to an inline link with its
 label and title. The definition and other uses stay intact. Page Undo
 and autosave apply.
 
-### Text action checks
-
-- `cargo xtask shot` showed the focused field and both buttons without
-  clipping in Longhand Light, Longhand Dark and Github Dark High Contrast
-  at 1200×800 and 460×680 at 1.5× scale. The reference example also
-  showed the conversion notice in Longhand Light at 1200×800.
-- Linux window runs used simulated keyboard and pointer input. Keyboard
-  confirmation sent `https://example.test/` once to a local logging
-  handler. Right-click, **Edit web address…** and **Save** changed the
-  bare link to `https://example.test/port` on disk.
-- For offline use, **Copy web address** and paste in an X11 window
-  preserved `HTTPS://Example.test:443/harbor` by keyboard and
-  `https://example.test` by pointer. Simulated Wayland input lacked
-  the press serial for clipboard ownership. The Wayland paste check
-  returned the previous clipboard contents.
+Earlier shots showed the focused field and both buttons at 1200×800 and
+460×680 at 1.5× scale. Simulated Linux input confirmed one local handoff
+and saved a pointer edit. X11 preserved the original spelling on paste.
+Simulated Wayland input lacked the press serial for clipboard ownership.
 
 ### Bookmark pages
 
@@ -104,19 +86,82 @@ to change the address or clear optional details. Save pending observations
 before checkpointing the full page. Keep the proposed details available
 for retry if History fails. Cancel and unchanged Save create no revisions.
 
-### Source edit checks
+Earlier shots showed all four source fields and both actions in three
+themes at 1280×820 and 900×680 at 1.5× scale. An X11 run confirmed one
+handoff, pasted the source over selected observations and saved an author
+with the observations intact.
 
-- Headless `cargo xtask shot` runs showed all four fields, the focused
-  address and both actions in Longhand Light, Longhand Dark and Github
-  Dark High Contrast. The bookmark and draft shared the window at
-  1280×820 and at 900×680 with 1.5× scale.
-- In an X11 window with simulated input, keyboard confirmation sent
-  `https://example.test/a` once to a local logging handler. Copying the
-  source address and pasting into the observations produced
-  `jhttps://example.test/a` on disk in the combined run. A separate run
-  selected all observations before pasting and saved exactly the address.
-  Opening **Edit source…** by keyboard, typing Ada and clicking **Save**
-  preserved those observations and added the author to the header.
+### Harbor checks
+
+The network-free project test saves two identical passages at A and a
+third at B. Replacing the observations, reopening, moving the parent
+from Research to Notes and reopening again preserves all three IDs,
+their sources and the manifest. The failed flush and second checkpoint
+tests run in both roots. Archive extraction covers all four combinations
+of history and linked media.
+
+The editor tests count one scan across caret movement, menu construction,
+hover and repaint. A burst of three edits starts one scan and queues
+only the latest revision. The stale result leaves no active ranges.
+
+Debug GPUI tests compared `db6621ac` with the revised editor on identical
+buffers. Each value is the median of nine pairs of keystrokes in ms,
+including settling background tasks and drawing a frame. The plain page
+and formatted scene used 256 lines each. The two 1 MiB pages repeated
+inline links or references with URL labels and an 8,000-character path.
+
+| Buffer | Right, Left before | After | Type x, Backspace before | After |
+| --- | ---: | ---: | ---: | ---: |
+| Plain page | 6.9 | 6.3 | 8.5 | 7.4 |
+| Scene | 19.9 | 17.6 | 35.4 | 32.1 |
+| Inline links | 11.8 | 12.4 | 227.5 | 173.3 |
+| Repeated references | 14.8 | 14.9 | 247.5 | 154.9 |
+
+The first implementation took 820.4 ms for the inline typing pair.
+Repeated destinations now share validation. The editor retains the two
+most recent completed scans and reuses ranges only for identical bytes.
+An exact reversal also reuses word counts and Markdown styling. The
+editor keeps all targets available and supplies underlines near the
+viewport. Scrolling to the end and back kept the scan count at one.
+The repeated pair measures a warm cache. Individual keystroke latency
+and a sequence of unique edits remain unmeasured.
+
+**Headless screenshots.** In Longhand Light, Longhand Dark and Github
+Dark High Contrast the excerpt detail showed the focused quotation,
+its original address, author and four actions. At 1280×820 both panes
+were visible. At 1040×680 with 1.5× scale the split fit with the binder
+hidden. With the binder visible at 900×680 the panes became tabs.
+
+**Native Linux.** In a private X server with a local URL handler,
+Standard, Helix and Vim each opened the command palette by keyboard
+and confirmed the current source. Each run added one handler entry.
+Standard opened the review by pointer, tabbed from Browser address to
+Copy web address and pasted the address into observations. Helix and
+Vim opened the first excerpt by pointer and showed its earlier address
+and author. Helix tabbed from the quotation to the address and Copy
+excerpt. Vim clicked Copy excerpt. Both pasted the passage into the
+page and saved it. The first Xwayland attempts produced no visible
+response. Waiting for the X11 window to redraw before checking each
+action resolved the earlier missing handoff and paste evidence.
+In Standard, Tab moved from Browser address through Copy web address,
+Cancel and Open in browser. Shift+Tab reversed that order. The palette
+showed that Delete excerpt requires an excerpt open in the inspector.
+When the local handler returned an error, a Firefox troubleshooting
+window appeared. Reopening the review and copying the address still
+worked. The keyboard walkthrough saved two copies of “High
+tide at noon” at the harbor address and a third after changing the
+source to the port address. The file held three IDs and both earlier
+addresses. A separate fixture with incomplete History refused the
+source change and kept the proposed address in the form. Project search
+retained the previous section. The manual now includes selecting the
+bookmark’s section before searching. Alt+S initially opened File on
+release after changing the scope. The revised editor handled the chord
+without opening File. Standard, Helix and Vim found all three passages and
+opened Excerpt 2 by keyboard. Find on the page returned both earlier
+addresses for “harbor#map”. Vim repeated that search after restarting.
+The failing handler test exercised manual copy after a launcher error.
+The desktop tried another launcher, so a system with no URL handler
+remains unverified.
 
 ### Rules for both roots
 

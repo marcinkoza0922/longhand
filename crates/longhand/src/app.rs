@@ -202,6 +202,7 @@ impl LonghandApp {
             cx.observe_window_appearance(window, |_, window, cx| crate::theme::appearance_changed(window.appearance(), cx));
         Self::ask_before_closing(window, cx);
         let mut menus = Self::observe_menus(cx);
+        menus.push(Self::observe_alt_chords(window, cx));
         // Alt held while switching windows isn't Alt alone, and its release
         // may never arrive: stop underlining the menus' letters.
         menus.push(cx.observe_window_activation(window, |this, _, cx| {

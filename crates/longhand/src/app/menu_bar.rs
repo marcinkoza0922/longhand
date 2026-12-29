@@ -23,6 +23,18 @@ pub(super) const IN_WINDOW: bool = !cfg!(target_os = "macos");
 pub(super) const HEIGHT: Pixels = px(30.);
 
 impl LonghandApp {
+    // A handled shortcut can bypass the root's key-down listener. Record
+    // the chord before dispatch so releasing Alt doesn't also open File.
+    pub(super) fn observe_alt_chords(window: &Window, cx: &mut Context<Self>) -> Subscription {
+        let id = window.window_handle().window_id();
+        let app = cx.entity().downgrade();
+        cx.intercept_keystrokes(move |event, window, cx| {
+            if event.keystroke.modifiers.alt && window.window_handle().window_id() == id {
+                app.update(cx, |this, _| this.not_lone_alt()).ok();
+            }
+        })
+    }
+
     /// Follow what the menus are built from.
     pub(super) fn observe_menus(cx: &mut Context<Self>) -> Vec<Subscription> {
         vec![

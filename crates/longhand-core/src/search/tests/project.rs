@@ -56,6 +56,59 @@ fn query(pattern: &str) -> Query {
 }
 
 #[test]
+fn harbor_snapshots_survive_observation_replacement_restart_and_parent_move() {
+    use crate::items::Section;
+    use crate::note::web::{Excerpt, Source};
+
+    let (_dir, mut project) = project();
+    let root = project.root().to_owned();
+    let manifest = fs::read(root.join("longhand.toml")).unwrap();
+    let folder = project.create_research_folder(None, "Maps").unwrap();
+    let mut source = Source {
+        url: "https://example.test/a#map".into(),
+        author: Some("Ada".into()),
+        publication: Some("Port".into()),
+        accessed: Some("2024-02-29".into()),
+    };
+    let page = project.create_bookmark(Section::Research, Some(&folder), "Chart", &source).unwrap();
+    let mut snapshots = Vec::new();
+    for index in 0..3 {
+        let note = project.note(&page).unwrap();
+        let mut header = note.bookmark().unwrap().clone();
+        if index == 2 {
+            source.url = "https://example.test/b".into();
+            source.author = Some("Bea".into());
+            header = header.with_source(&source).unwrap();
+        }
+        let excerpt = Excerpt {
+            id: format!("3dc30c85-d183-4a70-b778-4d8a877c99c{index}"),
+            text: "Tide at noon".into(),
+            source: source.clone(),
+        };
+        let header = header.with_excerpt(&excerpt).unwrap();
+        project.write_bookmark(&page, &note.to_text(), &header).unwrap();
+        snapshots.push(excerpt);
+    }
+    let original = project.note(&page).unwrap().clone();
+    project.save_text_page(&page, &original, "Tide at noon", false, false).unwrap();
+    let target = DocRef::Note(page.to_project());
+    let mut corpus = Corpus::build(&project, Scope::Everything);
+    corpus.add_research_pages(&project);
+    let edits = plan_doc(corpus.doc(&target).unwrap(), &query("Tide"), "Flood");
+    assert_eq!(project.replace_text(&target, &edits).unwrap(), 1);
+    drop(project);
+    let mut reopened = Project::open(&root).unwrap();
+    let moved = reopened.move_item(&folder, None, Section::Notes).unwrap();
+    let path = page.moved(&folder, &moved).unwrap();
+    let reopened = Project::open(&root).unwrap();
+    let note = reopened.note(&path).unwrap();
+    assert_eq!(note.prose(), "Flood at noon");
+    assert_eq!(note.bookmark().unwrap().excerpts(), snapshots);
+    assert_eq!(note.bookmark().unwrap().source(), &source);
+    assert_eq!(fs::read(root.join("longhand.toml")).unwrap(), manifest);
+}
+
+#[test]
 fn web_replacement_checks_the_whole_page_before_moving_it() {
     let (_dir, mut project) = project();
     let header = "```longhand-web-v99\r\n{\"url\":\"https://example.test/harbor\",\"id\":\"harbor\",\"author\":\"harbor\",\"text\":\"harbor\"}\r\n```\r\n";

@@ -2,7 +2,7 @@
 
 ## Workspace usability
 
-- [Notes and Research](notes-and-research/README.md) maps eight phases, their impact on Longhand and the Phase 1 implementation spec.
+- [Notes and Research](notes-and-research/README.md) covers page storage, web references and the remaining research roadmap.
 - [Document navigation controls](document-navigation.md) specifies viewport paging, pane placement and when adjacent documents open at the beginning.
 - [Binder hierarchy in Corkboard and Outline](planning-hierarchy.md) (done) covers sibling cards, expandable rows and filters independent of item kind.
 - [Rearranging folders on the corkboard](corkboard-folders.md) (done) covers direct child cards, chapter moves and the expanded *Harbour*.

@@ -70,7 +70,7 @@ pub(super) fn scan(text: &str, mut excluded: Vec<Range<usize>>, hits: &mut Vec<O
                 form: Form::Bare,
                 display: range.clone(),
                 target: Arc::new(Target {
-                    address,
+                    address: Arc::new(address),
                     destination: range.clone(),
                     title: String::new(),
                 }),

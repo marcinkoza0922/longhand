@@ -140,6 +140,7 @@ In the Helix and Vim presets, `:` opens the palette too, like a command line. A 
 | `new` | **New scene…** |
 | `rename` | **Rename…** |
 | `entry`, `entity` | **New entry…** |
+| `bookmark` | **Add web page…** |
 | `comment` | **Add comment…** |
 | `read` | **Continuous draft** |
 | `history`, `log` | **Show history** |
@@ -175,12 +176,14 @@ Where you choose something for a form (a scene's point of view or threads, an ev
 
 If Longhand can't tell what type a new Codex entry should be, it asks after the name, with the type you used last on top.
 
-## Finding a saved quotation
+## Find a saved quotation
 
-Press {workspace::FindInProject}, type “harbor” and press Enter. Move to
+Follow the [harbor example](notes.md#web-reference-pages), then press
+{workspace::FindInProject}. Use {search::CycleScope} to select the
+bookmark’s section, type “High tide” and press Enter. Move to
 **Excerpt 2** with Down and press Enter to read the quotation and its
 original address. To find the address itself, use **Edit › Find**, type
-“old.example” and choose **Excerpt 2 · Web address**. Use
+“harbor#map” and choose **Excerpt 2 · Web address**. Use
 {workspace::NextSearchResult} and {workspace::PreviousSearchResult} to
 step through matches. Escape from the results returns to the page.
 
@@ -514,7 +517,7 @@ In the Search tab:
 | Replace all… | {search::ReplaceAll} |
 | Match case, whole word, regular expression | {search::ToggleMatchCase}, {search::ToggleWholeWord}, {search::ToggleRegex} |
 | Matching case in replacements | {search::TogglePreserveCase} |
-| Search the manuscript, the Codex, everything or planning fields | {search::CycleScope} |
+| Cycle through Manuscript, Codex, Notes, Research and all sections | {search::CycleScope} |
 | Back to the editor | `Escape` |
 
 See [Find and replace in the project](writing.md#find-and-replace-in-the-project).

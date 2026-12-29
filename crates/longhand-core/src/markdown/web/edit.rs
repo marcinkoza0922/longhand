@@ -49,7 +49,7 @@ pub fn replacement(
         .into_iter()
         .find(|other| other.range == range)?;
     if parsed.form != expected
-        || parsed.target.address != *address
+        || parsed.target.address.as_ref() != address
         || parsed.target.title != hit.target.title
     {
         return None;
@@ -131,7 +131,7 @@ mod tests {
                 let address = WebAddress::parse(&url).unwrap();
                 let new = replacement(text, Format::Markdown, hit, &address).unwrap();
                 let parsed = occurrences(&new, Format::Markdown);
-                assert_eq!(parsed.first().unwrap().target.address, address);
+                assert_eq!(parsed.first().unwrap().target.address.as_ref(), &address);
             }
         }
     }

@@ -35,7 +35,7 @@ pub fn run(data: &[u8]) {
                     page.replace_range(hit.range.clone(), &new);
                     assert!(markdown::web::occurrences(&page, format).iter().any(|other| {
                         other.range.start == hit.range.start && other.range.len() == new.len()
-                            && other.target.address == address
+                            && other.target.address.as_ref() == &address
                     }));
                 }
             }

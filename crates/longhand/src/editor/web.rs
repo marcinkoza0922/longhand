@@ -10,13 +10,18 @@ type Origin = (WeakEntity<crate::workspace::Workspace>, std::rc::Rc<std::cell::C
 
 #[derive(Default)]
 pub(super) struct Analysis {
+    pub(super) previous_prose: Option<super::derived::Prose>,
     editor: Option<EntityId>,
     workspace: Option<Origin>,
     pub(super) pointer: Option<Point<Pixels>>,
     revision: u64,
     running: bool,
     pending: Option<SharedString>,
-    hits: Vec<Occurrence>,
+    hits: std::sync::Arc<[Occurrence]>,
+    // A backspace or undo can return to an identical buffer. Keep only
+    // completed scans and require byte equality before reusing any ranges.
+    recent: std::collections::VecDeque<(SharedString, std::sync::Arc<[Occurrence]>)>,
+    painted: std::ops::Range<usize>,
     #[cfg(test)]
     scans: usize,
 }
@@ -37,7 +42,9 @@ impl SceneEditor {
         if let Some(web) = &mut self.web {
             web.revision += 1;
             web.pending = None;
-            web.hits.clear();
+            web.hits = Default::default();
+            web.recent.clear();
+            web.painted = 0..0;
             self.restyle(cx);
         }
     }
@@ -48,7 +55,14 @@ impl SceneEditor {
         }
         let Some(web) = &mut self.web else { return };
         web.revision += 1;
-        web.hits.clear();
+        web.hits = Default::default();
+        web.painted = 0..0;
+        web.pending = None;
+        if let Some((_, hits)) = web.recent.iter().find(|(text, _)| text == &self.text) {
+            web.hits = hits.clone();
+            self.update_web_window(cx);
+            return;
+        }
         web.pending = Some(self.text.clone());
         self.start_web_scan(cx);
     }
@@ -69,21 +83,58 @@ impl SceneEditor {
             ProseKind::Formatted => Format::Markdown,
             ProseKind::PlainText => Format::Literal,
         };
-        let task = cx.background_spawn(async move { web::occurrences(&text, format) });
+        let task = cx.background_spawn(async move {
+            let hits = web::occurrences(&text, format);
+            (text, std::sync::Arc::<[Occurrence]>::from(hits))
+        });
         cx.spawn(async move |this, cx| {
-            let hits = task.await;
+            let (text, hits) = task.await;
             // A closed editor no longer needs the result.
             this.update(cx, |editor, cx| {
                 let Some(web) = &mut editor.web else { return };
                 web.running = false;
                 if revision == web.revision {
-                    web.hits = hits;
+                    web.hits = hits.clone();
+                    web.recent.push_front((text, hits));
+                    web.recent.truncate(2);
+                    editor.update_web_window(cx);
                     editor.restyle(cx);
                     cx.notify();
                 }
                 editor.start_web_scan(cx);
             }).ok();
         }).detach();
+    }
+
+    // GPUI normalizes every decoration against the rope. Keep the complete
+    // hit index for actions, but only submit marks near the viewport.
+    pub(super) fn update_web_window(&mut self, cx: &App) -> bool {
+        let Some(web) = &self.web else { return false };
+        let hits = &web.hits;
+        let range = if hits.len() <= 512 {
+            0..hits.len()
+        } else {
+            let screen = self.screen(cx);
+            let map = self.state.read(cx).display_map();
+            let line = screen.line.max(1.);
+            let top = map.display_row_at_y(screen.top.max(0.) / line);
+            let bottom = map.display_row_at_y((screen.top + screen.height).max(0.) / line);
+            let start = map.display_row_column_to_offset(top, 0);
+            let end = map.display_row_column_to_offset(bottom, usize::MAX);
+            let first = hits.partition_point(|hit| hit.range.end <= start);
+            let last = hits.partition_point(|hit| hit.range.start < end);
+            let visible = first..last.max(first);
+            if !web.painted.is_empty() && web.painted.start <= visible.start
+                && visible.end <= web.painted.end {
+                return false;
+            }
+            first.saturating_sub(128)..(visible.end + 128).min(hits.len())
+        };
+        if range == web.painted {
+            return false;
+        }
+        self.web.as_mut().expect("web analysis is present").painted = range;
+        true
     }
 
     pub(super) fn decorate_web(&self, decorations: &mut Vec<TextDecoration>, cx: &App) {
@@ -96,7 +147,8 @@ impl SceneEditor {
             }),
             ..Default::default()
         };
-        decorations.extend(web.hits.iter().map(|hit| {
+        let Some(hits) = web.hits.get(web.painted.clone()) else { return };
+        decorations.extend(hits.iter().map(|hit| {
             let range = if hit.display.is_empty() { &hit.target.destination } else { &hit.display };
             TextDecoration::new(range.clone(), style)
         }));
