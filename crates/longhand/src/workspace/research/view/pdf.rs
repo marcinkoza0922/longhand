@@ -1,0 +1,303 @@
+//! PDF navigation in the file pane. Only the last successfully drawn page survives close.
+use super::*;
+use crate::picker::{Picker, PickerItem};
+use gpui_kit::component::{
+    Disableable as _, WindowExt as _,
+    input::{Textarea, TextareaState},
+};
+use std::sync::atomic::Ordering;
+mod source;
+use source::Document;
+
+#[derive(serde::Serialize, serde::Deserialize, Clone)]
+struct Position {
+    page: usize,
+    digest: String,
+}
+
+#[derive(Default)]
+pub(super) struct Reader {
+    doc: Option<Arc<Document>>,
+    page: usize,
+    saved: Option<Position>,
+    message: String,
+    rendering: bool,
+}
+
+enum Request {
+    Outline,
+    Text,
+    Find(String),
+}
+enum Content {
+    Pages(Vec<(usize, String)>),
+    Text(String),
+}
+
+impl ResearchView {
+    fn pdf_key(&self) -> String {
+        format!(
+            "pdf-{}",
+            self.identity
+                .map_or_else(|| self.path.clone(), |id| id.to_string())
+        )
+    }
+
+    pub(super) fn remember_pdf(
+        &self,
+        states: &mut std::collections::BTreeMap<String, toml::Table>,
+    ) {
+        if let Some(saved) = self.pdf.as_ref().and_then(|r| r.saved.as_ref())
+            && let Ok(table) = toml::Table::try_from(saved)
+        {
+            states.insert(self.pdf_key(), table);
+        }
+    }
+
+    pub(super) fn open_pdf(&mut self, ws: &Workspace, cx: &mut Context<Self>) {
+        let saved = ws
+            .view_states
+            .get(&self.pdf_key())
+            .and_then(|t| Position::deserialize(t.clone()).ok());
+        self.pdf = Some(Reader {
+            message: "Opening PDF…".into(),
+            ..Reader::default()
+        });
+        let (root, path, cancel) = (self.root.clone(), self.path.clone(), self.cancel.clone());
+        let task = cx.background_spawn(async move { Document::open(&root, &path, &cancel) });
+        self.preview = Some(cx.spawn(async move |this, cx| {
+            let result = task.await;
+            this.update(cx, |v, cx| {
+                let Some(reader) = &mut v.pdf else { return };
+                match result {
+                    Ok(doc) => {
+                        let page = doc.resume(saved);
+                        reader.doc = Some(Arc::new(doc));
+                        v.go_to(page, cx);
+                    }
+                    Err(e) => {
+                        reader.message = e.to_string();
+                        cx.notify();
+                    }
+                }
+            })
+            .ok(); // The pane may have closed.
+        }));
+    }
+
+    fn go_to(&mut self, page: usize, cx: &mut Context<Self>) {
+        let Some(reader) = &mut self.pdf else { return };
+        let Some(doc) = reader.doc.clone() else {
+            return;
+        };
+        if !(1..=doc.pages).contains(&page) {
+            return;
+        }
+        reader.page = page;
+        reader.rendering = true;
+        reader.message = "Loading page…".into();
+        self.release_picture(cx);
+        self.drag = None;
+        self.camera = Camera::default();
+        self.cancel = Arc::default();
+        let cancel = self.cancel.clone();
+        let task = cx.background_spawn(async move {
+            let pixels = doc.render(page, &cancel)?;
+            let picture = Picture::tile(pixels, doc.digest.clone(), &cancel)?;
+            anyhow::Ok(picture)
+        });
+        self.preview = Some(cx.spawn(async move |this, cx| {
+            let result = task.await;
+            this.update(cx, |v, cx| {
+                let Some(reader) = &mut v.pdf else { return };
+                reader.rendering = false;
+                match result {
+                    Ok(p) => {
+                        reader.saved = Some(Position {
+                            page,
+                            digest: p.digest.clone(),
+                        });
+                        reader.message.clear();
+                        v.image = Some(p);
+                    }
+                    Err(e) => reader.message = format!("Page {page} · {e}"),
+                }
+                cx.notify();
+            })
+            .ok(); // The pane may have closed.
+        }));
+        cx.notify();
+    }
+
+    pub(super) fn pdf_controls(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let reader = self.pdf.as_ref().expect("PDF controls need a reader");
+        let mut column = v_flex()
+            .gap_1()
+            .text_sm()
+            .debug_selector(|| "pdf-reader".into());
+        if let Some(doc) = &reader.doc {
+            let page = reader.page;
+            let mut row = h_flex().flex_wrap().gap_1();
+            let number = format!("{page} / {}…", doc.pages);
+            for (label, key, disabled) in [
+                ("Previous", "pageup", page <= 1),
+                (number.as_str(), "g", false),
+                ("Next", "pagedown", page >= doc.pages),
+                ("−", "-", self.image.is_none()),
+                ("+", "=", self.image.is_none()),
+                ("Fit", "0", self.image.is_none()),
+                ("Find…", "/", reader.rendering),
+                ("Outline…", "o", reader.rendering),
+                ("Page text…", "t", reader.rendering),
+            ] {
+                row = row.child(
+                    Button::new(key)
+                        .small()
+                        .label(label.to_owned())
+                        .disabled(disabled)
+                        .on_click(cx.listener(move |v, _, window, cx| {
+                            window.focus(&v.focus, cx);
+                            v.command(key, window, cx);
+                        })),
+                );
+            }
+            column = column.child(row);
+        }
+        column.when(!reader.message.is_empty(), |el| {
+            el.child(reader.message.clone())
+        })
+    }
+
+    pub(super) fn pdf_command(
+        &mut self,
+        key: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(reader) = &self.pdf else {
+            return false;
+        };
+        let Some(doc) = &reader.doc else { return false };
+        let (page, pages) = (reader.page, doc.pages);
+        if reader.rendering && matches!(key, "t" | "o" | "/") {
+            return true;
+        }
+        match key {
+            "pageup" => self.go_to(page.saturating_sub(1), cx),
+            "pagedown" => self.go_to(page + 1, cx),
+            "home" => self.go_to(1, cx),
+            "end" => self.go_to(pages, cx),
+            "g" | "/" => {
+                let jump = key == "g";
+                let (title, label, button) = if jump {
+                    ("Go to page", format!("Page (1–{pages}) *"), "Go")
+                } else {
+                    ("Find in PDF", "Text *".to_owned(), "Find")
+                };
+                let view = cx.entity().downgrade();
+                self.workspace
+                    .update(cx, |ws, cx| {
+                        ws.prompt(
+                            title,
+                            label,
+                            String::new(),
+                            button,
+                            move |_, input, window, cx| {
+                                let value = input.trim();
+                                if jump {
+                                    let target = value
+                                        .parse::<usize>()
+                                        .ok()
+                                        .filter(|n| (1..=pages).contains(n))
+                                        .ok_or_else(|| {
+                                            format!("Enter a page from 1 to {pages}.")
+                                        })?;
+                                    view.update(cx, |v, cx| v.go_to(target, cx)).ok();
+                                } else {
+                                    if value.is_empty() {
+                                        return Err("Enter text to find.".into());
+                                    }
+                                    view.update(cx, |v, cx| {
+                                        v.extract(Request::Find(value.into()), window, cx)
+                                    })
+                                    .ok();
+                                }
+                                Ok(())
+                            },
+                            window,
+                            cx,
+                        )
+                    })
+                    .ok();
+            }
+            "t" => self.extract(Request::Text, window, cx),
+            "o" => self.extract(Request::Outline, window, cx),
+            _ => return false,
+        }
+        true
+    }
+
+    fn extract(&mut self, request: Request, window: &Window, cx: &mut Context<Self>) {
+        let Some(reader) = &mut self.pdf else { return };
+        let Some(doc) = reader.doc.clone() else {
+            return;
+        };
+        let page = reader.page;
+        reader.message = "Reading PDF text…".into();
+        self.cancel.store(true, Ordering::Relaxed);
+        self.cancel = Arc::default();
+        let cancel = self.cancel.clone();
+        let task = cx.background_spawn(async move {
+            match request {
+                Request::Text => doc.text(page, &cancel).map(Content::Text),
+                Request::Outline => doc.outline(&cancel).map(Content::Pages),
+                Request::Find(query) => doc.find(&query, &cancel).map(Content::Pages),
+            }
+        });
+        self.preview = Some(cx.spawn_in(window, async move |this, cx| {
+            let result = task.await;
+            this.update_in(cx, |v, window, cx| {
+                let Some(reader) = &mut v.pdf else { return };
+                reader.message.clear();
+                match result {
+                    Err(e) => reader.message = e.to_string(),
+                    Ok(_) if !v.focus.is_focused(window) => {
+                        reader.message = "Return to the PDF and try again.".into()
+                    }
+                    Ok(Content::Text(text)) => {
+                        let input = cx
+                            .new(|cx| TextareaState::new(window, cx).rows(12).default_value(text));
+                        window.open_dialog(cx, move |dialog, _, _| {
+                            dialog
+                                .title(format!("Page {page}"))
+                                .child(Textarea::new(&input).readonly(true))
+                        });
+                    }
+                    Ok(Content::Pages(rows)) => {
+                        let items = rows
+                            .iter()
+                            .map(|(n, title)| {
+                                PickerItem::new(title.clone()).detail(format!("Page {n}"))
+                            })
+                            .collect();
+                        let view = cx.entity().downgrade();
+                        Picker::open(
+                            "Choose a page",
+                            items,
+                            move |i, _, cx| {
+                                if let Some((n, _)) = rows.get(i) {
+                                    view.update(cx, |v, cx| v.go_to(*n, cx)).ok();
+                                }
+                            },
+                            window,
+                            cx,
+                        );
+                    }
+                }
+                cx.notify();
+            })
+            .ok(); // The pane may have closed.
+        }));
+        cx.notify();
+    }
+}

@@ -105,7 +105,20 @@ impl ResearchView {
             cx.stop_propagation();
         }
     }
-    fn command(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    pub(super) fn command(
+        &mut self,
+        key: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.pdf.is_some()
+            && !matches!(
+                key,
+                "-" | "=" | "+" | "0" | "left" | "right" | "up" | "down"
+            )
+        {
+            return self.pdf_command(key, window, cx);
+        }
         let Some(frame) = self.frame() else {
             return false;
         };

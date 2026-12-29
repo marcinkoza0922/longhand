@@ -407,6 +407,32 @@ The file view tells you whether a new snapshot can recover the file.
 [Held-back](#large-files) and excluded files need a separate backup or
 a [project archive](export.md#project-archives).
 
+### Reading PDFs
+<!-- keywords: PDF, page number, outline, scanned document, PDFium -->
+
+Open a PDF in Notes or Research. To read beside the draft, right-click
+the file and choose **Open in right pane** or **Open in left pane**.
+
+- Use **Previous** and **Next** or Page Up and Page Down. Select the page
+  number or press **G** to jump. Home and End go to the first and last
+  pages. Page numbers include the cover and front matter.
+  Longhand remembers the last page on this computer. A changed file
+  starts on page one. Reopen a linked file to see external changes.
+- Zoom with the wheel or **−** and **=**. Drag or use the arrows to pan.
+  **Fit** (**0**) shows the whole page again.
+- Choose **Outline…** (**O**) to jump to a heading, if the PDF has an
+  outline. **Find…** (**/**) lists pages containing a word or phrase.
+  Choose a result with the arrows and Enter. Use **Page text…** (**T**)
+  to select and copy text. Check quotations against the page, especially
+  for columns. Scans may have no text to copy or search.
+
+The PDF reader comes with Longhand on supported platforms.
+Longhand makes a temporary copy up to 256 MiB and displays one page at
+a time, up to 2,048 pixels along its longer edge. Search reads up to
+8 MiB of text. For a locked or unusually large document, or to see finer
+detail, use **Show in folder** and open it in a dedicated PDF reader.
+For a missing link, use **Locate…**.
+
 ### Studying images
 
 Select a picture in Notes or Research. Drag to pan or use the arrow keys.

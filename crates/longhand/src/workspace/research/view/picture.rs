@@ -39,11 +39,20 @@ impl Picture {
             3 => raw.rotate270(),
             _ => raw,
         };
+        Self::tile(image, digest, cancel)
+    }
+    pub(super) fn tile(
+        image: image::DynamicImage,
+        digest: String,
+        cancel: &AtomicBool,
+    ) -> longhand_core::Result<Self> {
         let (w, h) = (image.width(), image.height());
         let mut tiles = Vec::new();
         for y in (0..h).step_by(1024) {
             for x in (0..w).step_by(1024) {
-                check()?;
+                if cancel.load(Ordering::Relaxed) {
+                    return Err(longhand_core::Error::Invalid("Cancelled".into()));
+                }
                 let (tw, th) = ((w - x).min(1024), (h - y).min(1024));
                 let mut rgba = image.crop_imm(x, y, tw, th).into_rgba8();
                 for pixel in rgba.pixels_mut() {
@@ -176,7 +185,8 @@ impl ResearchView {
             .iter()
             .flat_map(|a| a.details.iter())
             .filter(|d| {
-                !self.hidden
+                self.pdf.is_none()
+                    && !self.hidden
                     && d.kind != Kind::View
                     && self.image.as_ref().is_some_and(|p| p.digest == d.digest)
             })

@@ -51,6 +51,7 @@ mod navigation;
 mod menus;
 mod page;
 mod picker;
+mod pdf_worker;
 mod progress;
 mod recent_projects;
 mod research_dialog;
@@ -76,6 +77,14 @@ use gpui_kit::*;
 fn main() {
     let mut args = std::env::args_os().skip(1);
     let first = args.next();
+    if first.as_deref() == Some(std::ffi::OsStr::new("--pdf-worker")) {
+        pdf_worker::run();
+        return;
+    }
+    if first.as_deref() == Some(std::ffi::OsStr::new("--pdfium-licenses")) {
+        pdf_worker::licenses();
+        return;
+    }
     // `longhand mcp [--project PATH]`: the MCP server, headless.
     if first.as_deref() == Some(std::ffi::OsStr::new("mcp")) {
         std::process::exit(run_mcp(args));

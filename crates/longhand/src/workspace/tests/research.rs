@@ -369,3 +369,76 @@ fn crop_refreshes_the_other_pane_and_notes_images_follow_disk_changes(cx: &mut T
     cx.run_until_parked();
     workspace.read_with(cx, |ws, cx| assert!(details(ws, cx).0.contains("100 × 80")));
 }
+
+/// Two physical pages, one outline destination and one searchable passage.
+fn reference_pdf() -> String {
+    use std::fmt::Write as _;
+    let text = "BT /F1 18 Tf 20 80 Td (Ferry crossing) Tj ET";
+    let objects = [
+        "<< /Type /Catalog /Pages 2 0 R /Outlines 7 0 R >>",
+        "<< /Type /Pages /Count 2 /Kids [3 0 R 4 0 R] /MediaBox [0 0 200 300] >>",
+        "<< /Type /Page /Parent 2 0 R >>",
+        "<< /Type /Page /Parent 2 0 R /Contents 5 0 R /Resources << /Font << /F1 6 0 R >> >> >>",
+        &format!("<< /Length {} >>\nstream\n{text}\nendstream", text.len()),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        "<< /Type /Outlines /First 8 0 R /Last 8 0 R /Count 1 >>",
+        "<< /Title (Route) /Parent 7 0 R /Dest [4 0 R /Fit] >>",
+    ];
+    let mut pdf = String::from("%PDF-1.4\n");
+    let mut table = String::from("xref\n0 9\n0000000000 65535 f \n");
+    for (i, object) in objects.iter().enumerate() {
+        writeln!(table, "{:010} 00000 n ", pdf.len()).unwrap();
+        writeln!(pdf, "{} 0 obj\n{object}\nendobj", i + 1).unwrap();
+    }
+    format!("{pdf}{table}trailer\n<< /Size 9 /Root 1 0 R >>\nstartxref\n{}\n%%EOF\n", pdf.len())
+}
+
+#[gpui::test]
+fn pdf_reader_finds_pages_and_resumes_only_the_same_edition(cx: &mut TestAppContext) {
+    if !crate::pdf_worker::supported() { return; }
+    let (_dir, root, workspace, cx) = super::setup_with_root(cx);
+    let path = "notes/Route.PDF";
+    let other = "research/Route.pdf";
+    for file in [path, other] {
+        fs::create_dir_all(root.join(file).parent().unwrap()).unwrap();
+        fs::write(root.join(file), reference_pdf()).unwrap();
+    }
+    let open = |path: &str, cx: &mut gpui::VisualTestContext| {
+        workspace.update_in(cx, |ws, window, cx| {
+            ws.refresh_from_disk(window, cx);
+            ws.open_research(path.into(), true, window, cx);
+        });
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("pdf-reader").is_some());
+        assert!(cx.debug_bounds("research-image").is_some());
+    };
+    let page = |cx: &mut gpui::VisualTestContext| workspace.read_with(cx, |ws, cx| {
+        ws.current_view_states(cx)[&format!("pdf-{path}")]["page"].as_integer().unwrap()
+    });
+    open(path,cx);
+    assert_eq!(page(cx),1);
+    let center = cx.debug_bounds("research-image").unwrap().center();
+    cx.simulate_click(center, gpui::Modifiers::none());
+    cx.simulate_keystrokes("pageup o");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(page(cx),2);
+    open(other,cx);
+    open(path,cx);
+    assert_eq!(page(cx),2);
+    cx.simulate_keystrokes("home");
+    cx.run_until_parked();
+    assert_eq!(page(cx),1);
+    cx.simulate_keystrokes("/");
+    cx.simulate_input("FERRY");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(page(cx),2);
+    open(other,cx);
+    fs::write(root.join(path), reference_pdf().replace("Ferry","River")).unwrap();
+    open(path,cx);
+    assert_eq!(page(cx),1);
+}

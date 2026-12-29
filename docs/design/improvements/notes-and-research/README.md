@@ -6,7 +6,9 @@ contain several independently specified releases. The PDF viewer alone
 deserves a full feature design. Finishing one phase never authorizes
 starting the next from this outline.
 
-Implementation specs cover Phase 1, the first two increments of Phase 2 and Phase 3.
+Implementation specs cover Phase 1, the first two increments of Phase 2, Phase 3 and the reader in Phase 4.
+
+- [PDF reader](documents.md) covers reading, resume, outline and text in the file pane.
 
 - [Visual references](images.md) covers the image viewer, observations, saved views, crops and folder thumbnails.
 

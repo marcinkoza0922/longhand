@@ -10,6 +10,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 mod controls;
 mod observations;
+mod pdf;
 mod picture;
 use picture::Picture;
 
@@ -31,6 +32,7 @@ pub(in crate::workspace) struct ResearchView {
     entry: Entry,
     size: String,
     image: Option<Picture>,
+    pdf: Option<pdf::Reader>,
     identity: Option<Uuid>,
     album: Result<Album, String>,
     camera: Camera,
@@ -111,7 +113,10 @@ impl Workspace {
 
 impl ResearchView {
     pub(in crate::workspace) fn file_changed(&self, ws: &Workspace) -> bool {
-        ws.project.research().get(&self.path).or_else(|| ws.project.note_files().get(&self.path))
+        ws.project
+            .research()
+            .get(&self.path)
+            .or_else(|| ws.project.note_files().get(&self.path))
             != Some(&self.entry)
     }
 
@@ -177,6 +182,7 @@ impl ResearchView {
             cancel: Default::default(),
             size,
             image: None,
+            pdf: None,
             cover: String::new(),
             coverage: "Checking snapshot coverage…".into(),
             checking: None,
@@ -186,6 +192,8 @@ impl ResearchView {
         view.check(ws, cx);
         if research::is_image(std::path::Path::new(&path)) {
             view.load_picture(cx);
+        } else if path.to_ascii_lowercase().ends_with(".pdf") && view.location.is_some() {
+            view.open_pdf(ws, cx);
         }
         view
     }
@@ -374,12 +382,19 @@ impl Render for ResearchView {
                     .text_color(muted)
                     .child(self.coverage.clone()),
             )
-            .when(self.image.is_some(), |el| {
+            .when(self.pdf.is_some(), |el| {
+                el.on_key_down(cx.listener(Self::key))
+                    .child(self.pdf_controls(cx))
+            })
+            .when(self.image.is_some() && self.pdf.is_none(), |el| {
                 el.on_key_down(cx.listener(Self::key))
                     .child(self.controls(window, cx))
                     .child(self.surface(cx))
             })
-            .children(self.caption(cx))
+            .when(self.pdf.is_some() && self.image.is_some(), |el| {
+                el.child(self.surface(cx))
+            })
+            .when(self.pdf.is_none(), |el| el.children(self.caption(cx)))
     }
 }
 
@@ -395,6 +410,9 @@ impl ResearchView {
         &self,
         states: &mut std::collections::BTreeMap<String, toml::Table>,
     ) {
+        if self.pdf.is_some() {
+            return self.remember_pdf(states);
+        }
         if self.image.is_some()
             && let Ok(table) = toml::Table::try_from(self.camera)
         {
