@@ -2,6 +2,7 @@
 
 ## Workspace usability
 
+- [Adding documents to the project](adding-documents.md) proposes manuscript import at the drop position, editable notes and previews of original documents.
 - [Notes and Research](notes-and-research/README.md) maps eight phases, their impact on Longhand and implementation specs through Phase 7.
 - [Document navigation controls](document-navigation.md) specifies viewport paging, pane placement and when adjacent documents open at the beginning.
 - [Binder hierarchy in Corkboard and Outline](planning-hierarchy.md) (done) covers sibling cards, expandable rows and filters independent of item kind.

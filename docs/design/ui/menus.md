@@ -7,6 +7,10 @@ teach the keys.
 [Milestone 30](../improvements/binder-and-menus.md) covers panel focus and commands
 that require highlighted prose.
 
+[Adding documents to the project](../improvements/adding-documents.md#file-menu)
+proposes shared creation commands, a shorter File menu and import choices
+for Manuscript, Notes and Research.
+
 ## The menu bar
 
 - One definition, as GPUI menus (`cx.set_menus`). On Linux and Windows GPUI
