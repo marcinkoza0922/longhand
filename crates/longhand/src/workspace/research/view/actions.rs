@@ -24,7 +24,7 @@ impl ResearchView {
             .when(self.compact_header(), |row| {
                 row.children(self.notes.as_deref().ok().map(|text| self.notes_button(text, cx)))
             })
-            .when(!preview || super::super::documents::rich(Path::new(&self.path)), |row| {
+            .when(!preview || self.epub.is_some() || super::super::documents::rich(Path::new(&self.path)), |row| {
                 row.child(
                     Button::new("open-file")
                         .debug_selector(|| "open-file".into())

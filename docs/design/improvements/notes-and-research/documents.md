@@ -1,11 +1,30 @@
-# Phase 4 · PDF reader
+# Phase 4 · Document readers
 
 Read an interview beside the draft, find a phrase and return tomorrow
 to the same page. Open a PDF in either root using the existing file pane.
 Keep plain pages, images, original files, archive rules, exports and project
 search unchanged.
 
-## Implementation and acceptance
+## Reading EPUBs
+
+Read a book beside the draft in either binder root. Use the PDF pane’s
+collapsed **File details and notes**, wrapping controls and pickers.
+An EPUB section follows the book’s reading order. Reflow the text in
+the pane, let the writer change its size and scroll within each section.
+Use Left and Right for sections, Page Up and Page Down for scrolling,
+G for a section number, O for contents and / to find a passage.
+Keep the section, paragraph and text size in device view state. Check
+the item and file digest before resuming.
+
+Resolve local and linked files as for PDFs. Read a bounded ZIP snapshot
+on a worker, including EPUB 3 navigation or EPUB 2 NCX destinations.
+Use headings when contents are missing. Render selectable text, simple
+emphasis and local raster images. Ignore scripts, external resources,
+publisher styles and fixed layouts. Keep file actions and notes available
+on failure. Check both roots, keyboard and pointer navigation, edition
+changes, malformed books and resource limits.
+
+## PDF implementation and acceptance
 
 1. Follow the [rendering investigation](../../../spikes/pdf-reader.md).
    Embed the target PDFium library and notices in Longhand. Resolve local and

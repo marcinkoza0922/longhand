@@ -370,7 +370,7 @@ separate copy of that edit before restoring the expected version.
 <!-- keywords: pictures, photos, attachments, references -->
 
 Choose **File › Import › Document…** to bring in writing or **File › Import › Files…**
-for images, PDFs, recordings and other files. You can also use **+ › Add files…**
+for images, PDFs, EPUBs, recordings and other files. You can also use **+ › Add files…**
 or drop files onto Notes or Research. A folder receives files directly.
 A page or file adds them to its parent folder. Check the destination and
 the action for each file before adding it.
@@ -415,7 +415,7 @@ those imported from Scrivener. You can move files in your file manager.
 Longhand refreshes the list and skips symbolic links.
 
 Icons beside binder items distinguish web pages, text, pictures, recordings,
-PDFs and other files. Select a file for its format, location and size.
+PDFs, EPUBs and other files. Select a file for its format, location and size.
 If Longhand can’t preview the file, a centred card shows these details
 and grows to fit your notes. Choose **Open file** to use your system’s
 default app for that file type. For a linked file, this opens the original.
@@ -547,6 +547,36 @@ PCM WAV, MP3, FLAC, Ogg Vorbis, M4A with AAC, MP4 with H.264 and optional
 AAC, MP3 or Opus, and WebM with VP9 and optional Opus or Vorbis.
 On other platforms and when
 playback is unavailable, you can still open the file details and saved text.
+
+### Reading EPUBs
+<!-- keywords: EPUB, ebook, e-book, reader, chapters, contents, text size, find -->
+
+Open an EPUB in Notes or Research. To read beside the draft, right-click
+the book and choose **Open in right pane** or **Open in left pane**.
+The text wraps to fit the pane. Section numbers follow the book’s reading
+order and can include a cover, title page and other front matter.
+
+- Choose **Previous** or **Next** (Left or Right) to change sections.
+  Select the section number or press **G** to go to a section by number.
+  Home and End open the first and last sections.
+- Scroll with the wheel, Up and Down, or Page Up and Page Down. The page
+  keys also cross section boundaries.
+- Choose **Contents…** (**O**) to jump to a heading. **Find…** (**/**)
+  lists matching passages throughout the book. Choose one with the arrows
+  and Enter. Escape clears the highlight. Drag across text to select it
+  and press Ctrl+C to copy.
+- Use **−** and **+** (keys **−** and **=**) to change the text size.
+  Select the size or press **0** to reset it.
+
+Longhand remembers your paragraph and text size on this computer.
+Reopen a linked book to see changes. A changed book starts at the beginning.
+Choose **File details and notes** for file actions and notes on the book.
+
+The reader opens unprotected EPUB 2 and 3 books up to 128 MiB. It displays
+text, basic formatting and embedded pictures. Large or unsupported pictures
+may appear as descriptions. Scripts and external resources stay off.
+For a fixed layout, the publisher’s styling or a book too large to display,
+choose **File details and notes** and **Open file** to use your default app.
 
 ### Reading PDFs
 <!-- keywords: PDF, page number, outline, scanned document, PDFium, annotations, highlights, OCR, Tesseract -->

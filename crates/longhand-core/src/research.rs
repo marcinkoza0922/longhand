@@ -8,6 +8,7 @@
 mod browse;
 pub use browse::{Entry, file_path, is_symlink, remove, valid_path};
 mod convert;
+pub mod epub;
 pub mod visual;
 pub mod media;
 mod settings;

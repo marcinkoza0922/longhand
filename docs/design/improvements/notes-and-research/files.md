@@ -35,7 +35,7 @@ external deletion automatically.
 
 ## Binder and repair
 
-Distinguish web pages, text, structured pages, PDFs, pictures, audio,
+Distinguish web pages, text, structured pages, PDFs, EPUBs, pictures, audio,
 video and other files with binder icons. Show format, location, size and
 **Notes** alongside available previews. When there is no preview, centre
 the details and notes in the same rounded, content-sized card used for
@@ -46,7 +46,7 @@ files. Selecting a binder row never launches another app.
 For pictures, audio and video, group file actions and the notes button with the
 filename. Let format, dimensions, size, location and snapshot coverage share a line
 and wrap in narrow panes. Show saved notes below these details.
-Open PDFs straight in the reader
+Open PDFs and EPUBs straight in the reader
 with **File details and notes** collapsed. Store file-wide notes in the
 item record's optional top-level `notes` string. Keep them independent of
 image marks, page annotations and recording timestamps. Check for concurrent

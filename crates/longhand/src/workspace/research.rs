@@ -391,6 +391,7 @@ pub(super) fn file_icon(path: &str) -> LucideIcon {
     let ext = path.rsplit_once('.').map_or("", |(_, ext)| ext);
     match ext.to_ascii_lowercase().as_str() {
         "pdf" => LucideIcon::FileScan,
+        "epub" => LucideIcon::BookOpen,
         "mp3" | "m4a" | "ogg" | "wav" | "flac" | "aac" => LucideIcon::Music,
         "mp4" | "webm" | "mov" | "mkv" | "avi" => LucideIcon::Film,
         "zip" | "gz" | "rar" | "7z" | "tar" => LucideIcon::FileArchive,

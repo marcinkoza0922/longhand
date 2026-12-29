@@ -10,6 +10,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 mod actions;
 mod document;
+mod epub;
 mod controls;
 mod observations;
 mod notes;
@@ -39,6 +40,7 @@ pub(in crate::workspace) struct ResearchView {
     player: Option<player::Player>,
     recording_slot: Arc<std::sync::Mutex<()>>,
     pdf: Option<pdf::Reader>,
+    epub: Option<epub::Reader>,
     identity: Option<Uuid>,
     notes: Result<String, String>,
     show_details: bool,
@@ -202,7 +204,7 @@ impl ResearchView {
             .and_then(|t| Camera::deserialize(t.clone()).ok())
             .filter(|c| c.valid())
             .unwrap_or_default();
-        cx.on_release(|v, cx| { v.release_picture(cx); v.release_video(cx); }).detach();
+        cx.on_release(|v, cx| { v.release_picture(cx); v.release_video(cx); v.release_epub(cx); }).detach();
         let mut view = Self {
             focus: cx.focus_handle().tab_stop(true),
             workspace,
@@ -229,6 +231,7 @@ impl ResearchView {
             size,
             image: None,
             pdf: None,
+            epub: None,
             player,
             recording_slot: ws.pane.recording_slot.clone(),
             cover: String::new(),
@@ -243,6 +246,8 @@ impl ResearchView {
             view.load_picture(cx);
         } else if path.to_ascii_lowercase().ends_with(".pdf") && view.location.is_some() {
             view.open_pdf(ws, cx);
+        } else if path.to_ascii_lowercase().ends_with(".epub") && view.location.is_some() {
+            view.open_epub(ws, cx);
         } else if super::documents::rich(std::path::Path::new(&path)) {
             view.load_document(cx);
         }
@@ -336,7 +341,8 @@ impl Render for ResearchView {
         let folder = self.workspace.clone();
         let extension = name.rsplit_once('.').map_or("File".into(), |(_, ext)| ext.to_uppercase());
         let document = super::documents::rich(std::path::Path::new(&self.path));
-        let preview = document || self.image.is_some() || self.player.is_some() || self.pdf.is_some();
+        let reader = self.pdf.is_some() || self.epub.is_some();
+        let preview = document || self.image.is_some() || self.player.is_some() || reader;
         let compact = self.compact_header();
         let metadata = if compact {
             let summary = if self.size.is_empty() {
@@ -431,14 +437,18 @@ impl Render for ResearchView {
             .relative()
             .debug_selector(|| "research-view".into())
             .track_focus(&self.focus)
-            .when(self.pdf.is_some(), |el| el.child(
+            .when(reader, |el| el.child(
                 h_flex().child(Button::new("toggle-file-details").small().ghost()
+                    .debug_selector(|| "toggle-file-details".into())
                     .label(if self.show_details { "Hide details" } else { "File details and notes" })
                     .on_click(cx.listener(|view, _, _, cx| {
                         view.show_details = !view.show_details;
                         cx.notify();
                     })))))
-            .when(self.pdf.is_none() || self.show_details, |el| el.child(details))
+            .when(!reader || self.show_details, |el| el.child(details))
+            .when(self.epub.is_some(), |el| {
+                el.on_key_down(cx.listener(Self::epub_key)).child(self.epub_body(cx))
+            })
             .when(document, |el| el.child(self.document_body(cx)))
             .when(self.player.is_some(), |el| el.on_key_down(cx.listener(Self::player_key)).child(self.player_surface(window, cx)))
             .when(self.pdf.is_some(), |el| {
@@ -470,6 +480,7 @@ impl ResearchView {
         states: &mut std::collections::BTreeMap<String, toml::Table>,
     ) {
         self.remember_player(states);
+        self.remember_epub(states);
         if self.pdf.is_some() {
             return self.remember_pdf(states);
         }
