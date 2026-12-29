@@ -388,11 +388,12 @@ impl ResearchView {
             .gap_2()
             .when_some(p.frame.clone(), |el, cover| {
                 el.child(
-                    div()
+                    img(cover)
                         .debug_selector(|| "album-cover".into())
                         .w_full()
                         .h(px(208.))
-                        .child(img(cover).size_full().object_fit(ObjectFit::Contain)),
+                        .flex_shrink_0()
+                        .object_fit(ObjectFit::Contain),
                 )
             })
             .when(self.visualizer(cx), |el| {

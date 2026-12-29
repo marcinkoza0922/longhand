@@ -171,7 +171,8 @@ fn audio_centers_cover_and_controls_and_toggles_live_peaks(cx: &mut gpui::TestAp
     });
     view.update(cx, |v, cx| {
         v.fixture_clock(0, cx);
-        v.player.as_ref().unwrap().state().unwrap().frame = Some((80, 80, vec![0; 80 * 80 * 4]));
+        v.player.as_ref().unwrap().state().unwrap().frame =
+            Some((512, 512, vec![255; 512 * 512 * 4]));
         v.tick(cx);
         cx.notify();
     });
@@ -201,6 +202,10 @@ fn audio_centers_cover_and_controls_and_toggles_live_peaks(cx: &mut gpui::TestAp
         cx.run_until_parked();
         assert_eq!(cx.debug_bounds("audio-waveform").is_some(), visible);
         if visible {
+            let cover = cx.debug_bounds("album-cover").unwrap();
+            let waveform = cx.debug_bounds("audio-waveform").unwrap();
+            assert!(cover.bottom() <= waveform.top(), "{cover:?} {waveform:?}");
+            assert!(waveform.bottom() <= play.top(), "{waveform:?} {play:?}");
             assert_eq!(cx.debug_bounds("recording-space").unwrap(), play);
         }
     }
